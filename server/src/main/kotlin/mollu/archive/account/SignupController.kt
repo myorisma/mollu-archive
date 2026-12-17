@@ -8,11 +8,14 @@ import jakarta.servlet.http.HttpServletResponse
 import mollu.archive.security.AuthClock
 import mollu.archive.security.MemberLogin
 import mollu.archive.security.SignInProviders
+import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
 import org.springframework.security.web.csrf.CsrfTokenRepository
+import org.springframework.session.FindByIndexNameSessionRepository
+import org.springframework.session.Session
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -36,7 +39,11 @@ class SignupController(
     private val csrfTokens: CsrfTokenRepository,
     private val clock: AuthClock,
     private val providers: SignInProviders,
+    private val settings: AccountSettings,
+    private val sessions: FindByIndexNameSessionRepository<out Session>,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /**
      * The login popup tells its steps apart by this answer alone (spec 7, 14 item 70): the
      * `?login=signup` and `?login=consent` flags only say to look. It makes no session.
@@ -73,6 +80,49 @@ class SignupController(
         ],
     )
     fun cancelSignup(request: HttpServletRequest) = pendings.clear(request)
+
+    /**
+     * 탈퇴 at the re-consent step (spec 3.1, 8; 2026-12-15): a member who does not agree to the new
+     * terms leaves without signing in. The deletion is the one of `DELETE /me`, and so are the
+     * sessions: this one ends, and the member's others with it.
+     */
+    @DeleteMapping("/signup/member")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponse(responseCode = "204", description = "The member and their data are deleted; the session ends.")
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `noPendingReconsent`. Nothing waits here to agree to new terms.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun withdrawAtReconsent(
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        val pending =
+            pendings.get(request)?.takeIf { it.reason == PendingReason.RECONSENT }
+                ?: throw AccountException(AccountError.NO_PENDING_RECONSENT)
+        val memberId = settings.withdrawAtReconsent(pending.provider, pending.subject)
+        // As DELETE /me: this session first, then the member's sessions elsewhere.
+        request.getSession(false)?.invalidate()
+        sessions.findByPrincipalName(memberId.toString()).keys.forEach(sessions::deleteById)
+        csrfTokens.saveToken(null, request, response)
+        log.info("Member left the service at the re-consent step")
+    }
 
     @PostMapping("/signup")
     @ApiResponse(

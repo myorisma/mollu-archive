@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signup/member": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["withdrawAtReconsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -3214,7 +3230,8 @@ export interface operations {
                 boss?: string;
                 content?: "total_assault" | "grand_assault";
                 terrain?: "street" | "outdoor" | "indoor";
-                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description Repeated: a tactic of any of them. A repeated value counts once. */
+                armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
                 /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];
@@ -3410,6 +3427,42 @@ export interface operations {
             };
         };
     };
+    withdrawAtReconsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member and their data are deleted; the session ends. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `noPendingReconsent`. Nothing waits here to agree to new terms. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     students: {
         parameters: {
             query?: never;
@@ -3437,7 +3490,8 @@ export interface operations {
                 boss?: string;
                 content?: "total_assault" | "grand_assault";
                 terrain?: "street" | "outdoor" | "indoor";
-                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description Repeated: a tactic of any of them. A repeated value counts once. */
+                armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
                 /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];

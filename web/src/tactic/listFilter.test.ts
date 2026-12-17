@@ -30,6 +30,22 @@ const NAMES = {
 };
 
 describe('the address of the conditions', () => {
+  it("reads several types in the toggles' order, once each, and writes them back (40.6)", () => {
+    const read = parseFilter('?armorType=heavy&armorType=x&armorType=light&armorType=heavy');
+    expect(read.armorTypes).toEqual(['light', 'heavy']);
+    expect(filterQuery(read)).toBe('armorType=light&armorType=heavy');
+    expect(parseFilter('?armorType=special').armorTypes).toEqual(['special']);
+    expect(parseFilter('').armorTypes).toEqual([]);
+  });
+
+  it('makes several types one condition, with one chip of their names (40.6)', () => {
+    const both = filter({ armorTypes: ['light', 'heavy'] });
+    const chips = conditionChips(both, NAMES);
+    expect(chips.map((chip) => chip.text)).toEqual(['폭발·관통']);
+    expect(chips[0].without.armorTypes).toEqual([]);
+    expect(conditionCount(both)).toBe(1);
+  });
+
   it('reads every condition in the API names and forms', () => {
     const read = parseFilter(
       '?boss=binah&content=total_assault&terrain=indoor&armorType=heavy&difficulty=torment' +
@@ -40,7 +56,7 @@ describe('the address of the conditions', () => {
       boss: 'binah',
       content: 'total_assault',
       terrain: 'indoor',
-      armorType: 'heavy',
+      armorTypes: ['heavy'],
       difficulty: 'torment',
       include: [
         { id: 1, grade: 5 },

@@ -52,6 +52,13 @@ enum class AccountError(
     /** Spec 3.1 and 6.6: the admin's account stays. */
     ADMIN_CANNOT_WITHDRAW(HttpStatus.FORBIDDEN, "adminCannotWithdraw", "The admin account cannot leave."),
 
+    /** `DELETE /signup/member` (spec 8): nothing in this session waits to agree to new terms. */
+    NO_PENDING_RECONSENT(
+        HttpStatus.NOT_FOUND,
+        "noPendingReconsent",
+        "No member waits in this session to agree to new terms.",
+    ),
+
     // 쓰기 정지 and the settings, for the admin (spec 7, 11.4).
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "memberNotFound", "There is no such member."),
     ADMIN_NOT_SUSPENDABLE(HttpStatus.BAD_REQUEST, "adminNotSuspendable", "The admin's writing cannot be suspended."),

@@ -3,6 +3,7 @@ package mollu.archive.account
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.jooq.tables.references.USER_ENTITIES
 import mollu.archive.picture.CardPictures
+import mollu.archive.security.AuthClock
 import mollu.archive.security.SignInProviders
 import org.jooq.DSLContext
 import org.springframework.dao.DataIntegrityViolationException
@@ -49,6 +50,7 @@ class AccountSettings(
     private val roles: MemberRoles,
     private val dsl: DSLContext,
     private val pictures: CardPictures,
+    private val clock: AuthClock,
     transactionManager: PlatformTransactionManager,
 ) {
     private val transactions = TransactionTemplate(transactionManager)
@@ -167,12 +169,45 @@ class AccountSettings(
         transactions.executeWithoutResult {
             val user = lockedMember(memberId) ?: throw AccountException(AccountError.NOT_A_MEMBER)
             if (user.role == Role.ADMIN) throw AccountException(AccountError.ADMIN_CANNOT_WITHDRAW)
-            // Every card picture the member owns is removed first; the delete empties the owner (spec 6.6).
-            pictures.removeOfOwner(memberId)
-            // The credentials go with their user entity (V23).
-            dsl.deleteFrom(USER_ENTITIES).where(USER_ENTITIES.NAME.eq(memberId.toString())).execute()
-            dsl.deleteFrom(USERS).where(USERS.ID.eq(memberId)).execute()
+            delete(memberId)
         }
+    }
+
+    /**
+     * Leaves at the re-consent step (spec 3.1, 8): the member of [provider]'s [subject], only while
+     * they are still on old terms, so a pending login left in a session cannot delete one who
+     * agreed since. The deletion is [withdraw]'s.
+     *
+     * @return the member's id, for the caller to end their sessions.
+     * @throws AccountException [AccountError.NO_PENDING_RECONSENT] when no such member waits,
+     *   [AccountError.ADMIN_CANNOT_WITHDRAW] for the admin, by the row or by the settings.
+     */
+    fun withdrawAtReconsent(
+        provider: Provider,
+        subject: String,
+    ): Long =
+        transactions.execute {
+            val memberId =
+                identities.findByProviderAndSubject(provider, subject)?.userId
+                    ?: throw AccountException(AccountError.NO_PENDING_RECONSENT)
+            val user = lockedMember(memberId)
+            if (user == null || user.termsVersion >= clock.termsVersion()) {
+                throw AccountException(AccountError.NO_PENDING_RECONSENT)
+            }
+            if (user.role == Role.ADMIN || roles.isAdmin(provider, subject)) {
+                throw AccountException(AccountError.ADMIN_CANNOT_WITHDRAW)
+            }
+            delete(memberId)
+            memberId
+        }!!
+
+    /** The deletion of [withdraw], in the caller's transaction, the member row locked. */
+    private fun delete(memberId: Long) {
+        // Every card picture the member owns is removed first; the delete empties the owner (spec 6.6).
+        pictures.removeOfOwner(memberId)
+        // The credentials go with their user entity (V23).
+        dsl.deleteFrom(USER_ENTITIES).where(USER_ENTITIES.NAME.eq(memberId.toString())).execute()
+        dsl.deleteFrom(USERS).where(USERS.ID.eq(memberId)).execute()
     }
 
     /** The member row, locked until the transaction ends; null when there is none. */

@@ -1373,11 +1373,15 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         }, {
+          "description" : "Repeated: a tactic of any of them. A repeated value counts once.",
           "in" : "query",
           "name" : "armorType",
           "schema" : {
-            "type" : "string",
-            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
           }
         }, {
           "in" : "query",
@@ -1652,6 +1656,37 @@
         "tags" : [ "signup-controller" ]
       }
     },
+    "/api/v1/signup/member" : {
+      "delete" : {
+        "operationId" : "withdrawAtReconsent",
+        "responses" : {
+          "204" : {
+            "description" : "The member and their data are deleted; the session ends."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `noPendingReconsent`. Nothing waits here to agree to new terms."
+          }
+        },
+        "tags" : [ "signup-controller" ]
+      }
+    },
     "/api/v1/students" : {
       "get" : {
         "operationId" : "students",
@@ -1695,11 +1730,15 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         }, {
+          "description" : "Repeated: a tactic of any of them. A repeated value counts once.",
           "in" : "query",
           "name" : "armorType",
           "schema" : {
-            "type" : "string",
-            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+            }
           }
         }, {
           "in" : "query",
