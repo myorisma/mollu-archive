@@ -1,8 +1,8 @@
 import {
   type CSSProperties,
-  Fragment,
   type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -76,31 +76,11 @@ export function FuturePage() {
   return (
     <div className="future">
       <title>미래시 · 몰루 아카이브</title>
-      <h1 ref={heading} tabIndex={-1}>
-        미래시
-      </h1>
-      <p className="future-intro">
-        {INTRO.map((sentence, index) => {
-          const [before, after] = sentence.split(INTRO_KEEP);
-          return (
-            <Fragment key={sentence}>
-              {/* A space between the sentences for text readers; the lines are blocks. */}
-              {index > 0 && ' '}
-              <span className="future-intro-line">
-                {after === undefined ? (
-                  sentence
-                ) : (
-                  <>
-                    {before}
-                    <span className="future-intro-keep">{INTRO_KEEP}</span>
-                    {after}
-                  </>
-                )}
-              </span>
-            </Fragment>
-          );
-        })}
-      </p>
+      <FutureTitle>
+        <h1 ref={heading} tabIndex={-1}>
+          미래시
+        </h1>
+      </FutureTitle>
       {status && <p className="future-status">{status}</p>}
       {answer === null && <p role="status">불러오는 중입니다.</p>}
       {answer?.status === 'failed' && (
@@ -472,5 +452,88 @@ function FitName({ text }: { text: string }) {
     <span ref={name} className="future-name future-fit">
       {text}
     </span>
+  );
+}
+
+/** Who opened the intro: a mouse resting on the button, or a click (a press, Enter or Space). */
+type HelpOpen = 'hover' | 'press' | null;
+
+/**
+ * The title row: the h1, then the intro behind a "?", a toggletip (direction.md 52.8). A mouse
+ * hover opens it and leaving the title row closes that; a click, Enter or Space toggles it (a click
+ * on a hover's bubble keeps it, now pressed); Esc and a press outside close it. Focus alone opens
+ * nothing, as a standard toggletip: the press/focus race of touch and Safari is gone (QA of PR
+ * 255). The bubble is in the DOM only while open.
+ */
+function FutureTitle({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState<HelpOpen>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const row = button.current?.parentElement;
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setOpen(null);
+      button.current?.focus();
+    }
+    function onPress(event: PointerEvent) {
+      if (!row?.contains(event.target as Node)) setOpen(null);
+    }
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPress);
+    };
+  }, [open]);
+
+  return (
+    <div
+      className="future-title"
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse' && open === 'hover') setOpen(null);
+      }}
+    >
+      {children}
+      <button
+        ref={button}
+        type="button"
+        className="future-help-button"
+        aria-label="미래시 안내"
+        aria-expanded={open !== null}
+        aria-controls={id}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse' && !open) setOpen('hover');
+        }}
+        onClick={() => {
+          // A click on a hover's bubble keeps it: it becomes a press (QA of PR 255).
+          setOpen(open === null || open === 'hover' ? 'press' : null);
+        }}
+      >
+        <span aria-hidden="true">?</span>
+      </button>
+      {open && (
+        <div id={id} role="note" className="future-help">
+          {INTRO.map((sentence) => {
+            const [before, after] = sentence.split(INTRO_KEEP);
+            return (
+              <p key={sentence}>
+                {after === undefined ? (
+                  sentence
+                ) : (
+                  <>
+                    {before}
+                    <span className="future-intro-keep">{INTRO_KEEP}</span>
+                    {after}
+                  </>
+                )}
+              </p>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

@@ -90,6 +90,8 @@ class SecurityConfig {
                 authorize(HttpMethod.POST, "/api/v1/signup", permitAll)
                 // The popup's 취소 drops the waiting login (spec 14 item 70), with the CSRF token.
                 authorize(HttpMethod.DELETE, "/api/v1/signup", permitAll)
+                // Leaving at the re-consent step: the controller checks the pending login (spec 8).
+                authorize(HttpMethod.DELETE, "/api/v1/signup/member", permitAll)
                 // The palette's lists (plan step 8, section 3.3): gimmick names are public, like
                 // the base data.
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/gimmicks", permitAll)

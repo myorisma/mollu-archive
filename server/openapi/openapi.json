@@ -1656,6 +1656,37 @@
         "tags" : [ "signup-controller" ]
       }
     },
+    "/api/v1/signup/member" : {
+      "delete" : {
+        "operationId" : "withdrawAtReconsent",
+        "responses" : {
+          "204" : {
+            "description" : "The member and their data are deleted; the session ends."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `noPendingReconsent`. Nothing waits here to agree to new terms."
+          }
+        },
+        "tags" : [ "signup-controller" ]
+      }
+    },
     "/api/v1/students" : {
       "get" : {
         "operationId" : "students",

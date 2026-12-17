@@ -794,3 +794,108 @@ test('the cards fill the frame in columns of at least 34rem', async ({ page, con
     await expect.poll(columns).toBe(1);
   });
 });
+
+// 31.1 (user 2026-12-15 "로고랑 4개 메인 메뉴는 스크롤이 안 돼야해"): the logo and the four tiles stay
+// at the top and the foot at the bottom; only the menu list between them scrolls, with its own bar.
+for (const height of [600, 800]) {
+  test(`at 1280×${height} only the menu list scrolls, the logo, the tiles and the foot stay`, async ({
+    page,
+  }) => {
+    await setSignupOpen(true);
+    try {
+      await page.setViewportSize({ width: WIDTH, height });
+      await signUp(page, MEMBER_SUBJECT, '시험회원');
+      await page.goto('/future');
+      const side = sideOf(page);
+      // The member's foot and 나의 집무실: every group open, the tallest sidebar.
+      await expect(footOf(page).getByText('시험회원 선생님')).toBeVisible();
+      await expect(side.getByRole('list', { name: '나의 집무실' })).toBeVisible();
+      const logo = side.locator('.frame-logo');
+      const tile = side.getByRole('link', { name: '쿠폰' });
+      const before = [await logo.boundingBox(), await tile.boundingBox()];
+
+      // The sidebar itself never scrolls; the list does, under the tiles.
+      await side.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      expect(await side.evaluate((element) => element.scrollTop)).toBe(0);
+      const list = side.locator('.frame-nav-list');
+      await expect(list).toHaveCSS('overflow-y', 'auto');
+
+      // The keyboard reaches the last item of the list: it comes into view, the head stays.
+      const last = list.locator('a:visible').last();
+      await last.focus();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      expect([await logo.boundingBox(), await tile.boundingBox()]).toEqual(before);
+      await expect(footOf(page)).toBeInViewport({ ratio: 1 });
+      // At 600 the member's list is longer than its place: the focus scrolled the list.
+      if (height === 600) {
+        expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+      }
+    } finally {
+      await setSignupOpen(false);
+    }
+  });
+}
+
+// 31.1: the rail keeps its own layout: at 1280×600 every group icon ends above the foot.
+test('the rail at 1280×600 keeps its group icons above the foot', async ({ page }) => {
+  await setSignupOpen(true);
+  try {
+    await page.setViewportSize({ width: WIDTH, height: 600 });
+    await signUp(page, MEMBER_SUBJECT, '시험회원');
+    await page.goto('/future');
+    await expect(footOf(page).getByText('시험회원 선생님')).toBeVisible();
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    const heads = sideOf(page).locator('.frame-nav-head');
+    const last = await heads.last().boundingBox();
+    const foot = await footOf(page).boundingBox();
+    expect(last && foot && last.y + last.height <= foot.y).toBe(true);
+  } finally {
+    await setSignupOpen(false);
+  }
+});
+
+// QA of PR 262: below 29rem the whole sidebar scrolls; a focused menu row is fully visible, never
+// under the foot, for a guest and a member.
+for (const role of ['guest', 'member'] as const) {
+  test(`at 1280×450 every focused menu row of a ${role} is clear of the foot`, async ({ page }) => {
+    await setSignupOpen(true);
+    try {
+      await page.setViewportSize({ width: WIDTH, height: 450 });
+      if (role === 'member') {
+        await signUp(page, MEMBER_SUBJECT, '시험회원');
+      }
+      await page.goto('/future');
+      const foot = footOf(page);
+      await expect(
+        foot.getByRole('button', {
+          name: role === 'member' ? '로그아웃' : '로그인',
+        }),
+      ).toBeVisible();
+      const rows = sideOf(page).locator('.frame-side-nav').locator('a:visible, button:visible');
+      const count = await rows.count();
+      expect(count).toBeGreaterThan(2);
+      const hidden: string[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const row = rows.nth(index);
+        await row.focus();
+        const clear = await row.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const foot = document.querySelector('.frame-side .frame-foot');
+          if (!foot) {
+            throw new Error('no .frame-foot in the sidebar');
+          }
+          const footBox = foot.getBoundingClientRect();
+          const under = box.bottom > footBox.top + 0.5 && box.top < footBox.bottom - 0.5;
+          return box.top >= -0.5 && box.bottom <= window.innerHeight + 0.5 && !under;
+        });
+        if (!clear) {
+          hidden.push((await row.textContent())?.trim() ?? String(index));
+        }
+      }
+      expect(hidden, 'rows under the foot or out of view').toEqual([]);
+    } finally {
+      await setSignupOpen(false);
+    }
+  });
+}

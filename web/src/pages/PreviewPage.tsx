@@ -3,7 +3,6 @@ import { IconsGiven } from '../components/GameIcons';
 import { ReadPicturesContext } from '../components/tactic/CardPicture';
 import { shownTitle, TacticHead } from '../components/tactic/TacticHead';
 import { type PressedCards, pressCard, TacticView } from '../components/tactic/TacticView';
-import { WindowFooter } from '../components/WindowFooter';
 import type { PreviewData, PreviewMessage } from '../tactic/editor/preview';
 import { TacticNames } from '../tactic/names';
 
@@ -54,7 +53,6 @@ export function PreviewPage({ channel }: { channel: string }) {
           <NoContent why={!channel ? 'noChannel' : closed ? 'closed' : late ? 'noAnswer' : null} />
         )}
       </main>
-      <WindowFooter />
     </div>
   );
 }
