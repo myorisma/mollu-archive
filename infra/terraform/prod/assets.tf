@@ -1,8 +1,8 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
 # ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
-# events/banner/, events/enter/, multi-floor-raids/, enemies/drill/, ui/timeattack-rules/,
-# ui/arena-maps/, user/card-pictures/), and only the prefixes the screen uses are
+# events/banner/, events/enter/, events/main/, events/logo/, multi-floor-raids/, enemies/drill/,
+# ui/timeattack-rules/, ui/arena-maps/, user/card-pictures/), and only the prefixes the screen uses are
 # served (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so
 # objects are cached for a year. Card pictures (user/card-pictures/) are the exception: members
 # upload them, their keys are random, and they are cached for a day (the objects' own Cache-Control).
@@ -50,6 +50,7 @@ locals {
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
+  # fill-event-main, fill-event-logo,
   # fill-raid-pictures).
   asset_read_only_prefixes = [
     "ui/class/",
@@ -61,6 +62,8 @@ locals {
     "bosses/lobby-bg/",
     "events/banner/",
     "events/enter/",
+    "events/main/",
+    "events/logo/",
     "multi-floor-raids/",
     "enemies/drill/",
     "ui/timeattack-rules/",
@@ -86,6 +89,8 @@ locals {
     "bosses/lobby-bg/",
     "events/banner/",
     "events/enter/",
+    "events/main/",
+    "events/logo/",
     "multi-floor-raids/",
     "enemies/drill/",
     "ui/timeattack-rules/",

@@ -22,6 +22,13 @@ class UploadPicture(
     val isFile: (key: String) -> Boolean,
     /** PNG but for the 준비 중 clip, an MP4 (spec 11.1). */
     val format: ImageFormat = ImageFormat.PNG,
+    /**
+     * What is stored in place of the file, for the one kind made smaller before the upload (the
+     * home's event main picture, spec 11.1): the file is checked, then this is applied, and the
+     * SHA-256, the key and the type are the result's. Null: the file is stored as it is.
+     */
+    val convert: ((ByteArray) -> ByteArray)? = null,
+    val stored: ImageFormat = format,
 )
 
 /**
@@ -46,7 +53,15 @@ object PictureUpload {
         store: AssetStore,
         out: (String) -> Unit,
         finished: String,
+        /** The largest stored object, after a [UploadPicture.convert]. */
+        storedMaxBytes: DataSize = maxBytes,
     ): Int {
+        // A kind whose pictures are not pinned yet has nothing to upload; saying "finished" would
+        // read as done.
+        if (pictures.isEmpty()) {
+            out("$label failed: no known picture in the code yet (add the SHA-256 pins first)")
+            return EXIT_FAILED
+        }
         val checked =
             pictures.map { picture ->
                 val file = folder.resolve(picture.fileName)
@@ -75,12 +90,26 @@ object PictureUpload {
                     out("$label failed: $file $it")
                     return EXIT_FAILED
                 }
-                val hash = AssetKeys.sha256(bytes)
+                val stored =
+                    try {
+                        picture.convert?.invoke(bytes) ?: bytes
+                    } catch (e: IOException) {
+                        out("$label failed: $file cannot be converted: ${e.message}")
+                        return EXIT_FAILED
+                    } catch (e: RuntimeException) {
+                        out("$label failed: $file cannot be converted: ${e.message}")
+                        return EXIT_FAILED
+                    }
+                if (stored.size > storedMaxBytes.toBytes()) {
+                    out("$label failed: $file is larger than $storedMaxBytes once converted (${stored.size} bytes)")
+                    return EXIT_FAILED
+                }
+                val hash = AssetKeys.sha256(stored)
                 if (hash != picture.sha256) {
                     out("$label failed: $file was changed (SHA-256 $hash, expected ${picture.sha256})")
                     return EXIT_FAILED
                 }
-                Triple(picture, picture.key(bytes), bytes)
+                Triple(picture, picture.key(stored), stored)
             }
         return try {
             if (store.isStopped()) {
@@ -94,7 +123,7 @@ object PictureUpload {
                 if (same) {
                     out("${picture.name}: $key is already in $store")
                 } else {
-                    store.put(key, bytes, picture.format.contentType)
+                    store.put(key, bytes, picture.stored.contentType)
                     out("${picture.name}: uploaded $key to $store")
                 }
                 val others = listed.filter { it != key && picture.isFile(it) }

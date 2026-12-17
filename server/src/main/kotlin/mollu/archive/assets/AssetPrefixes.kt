@@ -87,6 +87,21 @@ object AssetPrefixes {
     const val EVENT_ENTER = "events/enter/"
 
     /**
+     * The home's event main pictures (spec 11.1, home plan 2a), one per SchaleDB event ID: the
+     * event's main screen scenery, scaled to 1600px wide and encoded as WebP by the upload. Written
+     * only by the upload a person runs ([EventPictureUpload]); the server role may only read and
+     * list it.
+     */
+    const val EVENT_MAIN = "events/main/"
+
+    /**
+     * The home's event title logos (spec 11.1, home plan 2a), one per SchaleDB event ID. PNG,
+     * unchanged. Written only by the upload a person runs ([EventPictureUpload]); the server role
+     * may only read and list it.
+     */
+    const val EVENT_LOGO = "events/logo/"
+
+    /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
      * drill enemy pictures by type, the drill rule icons by icon key, and the 전술대항전 maps. PNG
@@ -126,6 +141,8 @@ object AssetPrefixes {
             BOSS_LOBBY_BG to setOf("image/png"),
             EVENT_BANNER to setOf("image/png"),
             EVENT_ENTER to setOf("image/png"),
+            EVENT_MAIN to setOf("image/webp"),
+            EVENT_LOGO to setOf("image/png"),
             MULTI_FLOOR_RAID to setOf("image/png", "image/webp"),
             // The drill background is a JPEG, stored as the file it is (52.3).
             DRILL_ENEMY to setOf("image/png", "image/jpeg"),
