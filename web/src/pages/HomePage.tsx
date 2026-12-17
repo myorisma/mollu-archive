@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
+import { fetchHome, type Home } from '../api';
 import { LoginButton } from '../components/Guards';
 import { UNOFFICIAL_NOTICE } from '../components/SiteNotices';
 import {
@@ -11,11 +12,14 @@ import {
   withdrawnOf,
 } from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { HomeBirthdays, HomeNotes } from './HomeMonth';
 import { HomeOngoing } from './HomeOngoing';
 
 /**
  * `/` (direction.md 5.7 "홈", 50, spec 7): the title, the unofficial fan site notice in the
- * footer's words, then 지금 진행 중 (50.1–50.4). The old guide text is gone (home plan 1).
+ * footer's words, then 지금 진행 중 (50.1–50.4), 이번 달 생일 and 게임 업데이트 노트 (50.5), the last
+ * two and the maintenance line's notice link from one `GET /home`. The old guide text is gone (home
+ * plan 1).
  * Writing starts from the tactic list's "작성" (direction.md 5.9), not here.
  *
  * An address the site does not serve comes here with one of two notices in its history entry
@@ -34,6 +38,19 @@ export function HomePage() {
   // 5.10b), shown once in the same way.
   const [withdrawn, setWithdrawn] = useState(() => withdrawnOf(location.state));
   const { account, setWithdrawnShown } = useAccount();
+  // `GET /home`, once: null while it loads; a failed answer leaves its blocks out (AI pick).
+  const [home, setHome] = useState<Home | 'failed' | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchHome(controller.signal)
+      .then((answer) => {
+        if (!controller.signal.aborted) setHome(answer);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHome('failed');
+      });
+    return () => controller.abort();
+  }, []);
   // A guard's way here replaces the entry: the notice is read as a status, the focus stays.
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -84,7 +101,13 @@ export function HomePage() {
         몰루 아카이브
       </h1>
       <p className="home-notice">{UNOFFICIAL_NOTICE}</p>
-      <HomeOngoing />
+      <HomeOngoing notes={home === null ? null : home === 'failed' ? [] : home.updateNotes} />
+      {home !== null && home !== 'failed' && (
+        <>
+          <HomeBirthdays birthdays={home.birthdays} now={new Date()} />
+          <HomeNotes notes={home.updateNotes} now={new Date()} />
+        </>
+      )}
     </div>
   );
 }

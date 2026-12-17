@@ -38,6 +38,8 @@ export function StudentPortrait({
   band = null,
   size = 'normal',
   sticker = null,
+  caption = null,
+  past = false,
 }: {
   name: string;
   collectionUrl?: string | null;
@@ -46,12 +48,16 @@ export function StudentPortrait({
   size?: PortraitSize;
   /** A mark over the card's top-left corner, silent (the 미래시 "New" sticker, design standard 55.3). */
   sticker?: ReactNode;
+  /** A line under the name (the home's birthday "D-3", "오늘" or date, direction.md 50.5). */
+  caption?: ReactNode;
+  /** A birthday already past this month (50.5): only the picture fades; the text turns muted. */
+  past?: boolean;
 }) {
   const collection = useFace(collectionUrl);
   const face = useFace(imageUrl);
   const picture = portraitPicture(collection.src, face.src);
   return (
-    <li className={`portrait portrait-${size}`}>
+    <li className={`portrait portrait-${size}${past ? ' is-past' : ''}`}>
       {/* The panel's casting box: a shadow on the panel itself would be cut by its slant. */}
       <span className="portrait-cast">
         <span className={`portrait-pic is-${picture}`}>
@@ -83,6 +89,7 @@ export function StudentPortrait({
         </span>
       </span>
       <PortraitName name={name} />
+      {caption}
       {band && (
         <span className="portrait-badge">
           <span>{band}</span>
