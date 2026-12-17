@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 
 /**
  * `GET /api/v1/home` against the test database (spec 8, home plan 4, 5.1, 7): the birthdays of the
- * current Korean month, one per character, and the latest three Korean notices with their entries
+ * current Korean month (base forms only), and the latest three Korean notices with their entries
  * and names. Made-up students and notices only.
  */
 @SpringBootTest
@@ -37,12 +37,12 @@ class HomeApiTest {
     }
 
     @Test
-    fun `the birthdays are the current Korean month's, by day, one per character`() {
+    fun `the birthdays are the current Korean month's base forms, by day`() {
         student(10001, "시험학생가", 12, 20, keys = true)
         student(10002, "시험학생나", 12, 3)
-        // A costume form of 나: the base student stands for the character.
+        // A costume form "이름(옷)" is left out (user 2026-12-18): 나 only.
         student(10003, "시험학생나(수영복)", 12, 3)
-        // Only costume forms: the lowest ID stands for the character.
+        // Only costume forms that month: nobody for 다.
         student(10005, "시험학생다(교복)", 12, 31)
         student(10004, "시험학생다(체육복)", 12, 31)
         student(10006, "시험학생라", 1, 1)
@@ -54,7 +54,6 @@ class HomeApiTest {
             listOf(
                 listOf(10002, "시험학생나", 12, 3),
                 listOf(10001, "시험학생가", 12, 20),
-                listOf(10004, "시험학생다(체육복)", 12, 31),
             ),
             december.map { listOf(it.id, it.name, it.month, it.day) },
         )

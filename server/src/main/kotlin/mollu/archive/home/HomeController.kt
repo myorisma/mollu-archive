@@ -23,7 +23,7 @@ import java.time.ZoneId
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 data class HomeResponse(
-    /** The current Korean month's, by day then ID, one per character. */
+    /** The current Korean month's, by day then ID, base forms only (no costume forms). */
     val birthdays: List<HomeBirthday>,
     /** The latest three Korean notices of the confirmed schedule, newest first. */
     val updateNotes: List<HomeUpdateNote>,
@@ -76,9 +76,8 @@ class HomeService(
     fun home(now: Instant): HomeResponse = HomeResponse(birthdays(now), updateNotes())
 
     /**
-     * Home plan 4: the students born in the current Korean month, one per character. A costume form
-     * "이름(옷)" shares its base student's birthday; the student named the base name stands for the
-     * character, or the lowest ID when only costume forms exist.
+     * Home plan 4: the students born in the current Korean month, base forms only. A costume form
+     * "이름(옷)" is left out (user 2026-12-18), also when the month has no base form of it.
      */
     private fun birthdays(now: Instant): List<HomeBirthday> {
         val month = now.atZone(KST).monthValue
@@ -93,8 +92,7 @@ class HomeService(
             .where(STUDENTS.BIRTH_MONTH.eq(month.toShort()))
             .orderBy(STUDENTS.ID)
             .fetch()
-            .groupBy { baseName(it.value2()!!) }
-            .map { (base, forms) -> forms.firstOrNull { it.value2() == base } ?: forms.first() }
+            .filterNot { COSTUME.matches(it.value2()!!) }
             .map {
                 HomeBirthday(
                     id = it.value1()!!,
@@ -132,7 +130,5 @@ class HomeService(
         private val KST: ZoneId = ZoneId.of("Asia/Seoul")
         private const val NOTES = 3
         private val COSTUME = Regex("""^(.+)\((.+)\)$""")
-
-        private fun baseName(name: String): String = COSTUME.matchEntire(name)?.groupValues?.get(1) ?: name
     }
 }
