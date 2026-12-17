@@ -151,6 +151,27 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
+// 52.8: the "?" sits beside the h1 without moving the layout: the title row is the h1's height,
+// at every width (pre-release QA: at 390 the 44px button made the row 3px taller).
+for (const width of [390, 1280]) {
+  test(`at ${width} the "?" does not make the title row taller than the h1`, async ({ page }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    const help = page.getByRole('button', { name: '미래시 안내' });
+    await expect(help).toBeVisible();
+    const [row, title] = await Promise.all([
+      page.locator('.future-title').boundingBox(),
+      page.locator('main h1').boundingBox(),
+    ]);
+    expect(row?.height, 'the row is the h1').toBeCloseTo(title?.height ?? 0, 0);
+    expect(row?.y).toBeCloseTo(title?.y ?? 0, 0);
+    // The button is still a 44px target.
+    const button = await help.boundingBox();
+    expect([button?.width, button?.height]).toEqual([44, 44]);
+  });
+}
+
 // The toggletip (52.8, QA of PR 255): a click opens it and it stays; focus alone opens nothing;
 // Enter toggles it; Esc closes it and keeps the focus on the "?".
 test('the intro opens on a click and stays, and on Enter, not on focus', async ({ page }) => {
