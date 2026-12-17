@@ -583,7 +583,7 @@ describe('App by address', () => {
     const list = headings.at(-1)?.nextElementSibling as HTMLElement;
     expect(list.tagName).toBe('UL');
     const item = list.querySelector(':scope > li') as HTMLElement;
-    expect(item.firstChild?.textContent).toBe('판 1 (2026년 12월 1일~2026년 12월 18일)');
+    expect(item.firstChild?.textContent).toBe('판 1 (2026년 12월 1일~2026년 12월 17일)');
     expect(item.textContent).toContain(
       '가입을 열기 전의 임시본이었습니다. 판 2에서 전체를 새로 썼습니다.',
     );

@@ -34,7 +34,7 @@ describe('the blanks in the legal texts', () => {
   it('are all filled', () => {
     expect(text('terms').match(/〔[^〕]*〕/g)).toBeNull();
     expect(text('privacy').match(/〔[^〕]*〕/g)).toBeNull();
-    // The earlier editions' list ends edition 1 on the day edition 2 starts.
+    // The earlier editions' list ends edition 1 the day before edition 2 starts.
     const page = readFileSync(join(import.meta.dirname, 'pages/PrivacyPage.tsx'), 'utf8');
     expect(page.match(/〔[^〕]*〕/g)).toBeNull();
   });

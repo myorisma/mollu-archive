@@ -9,7 +9,7 @@ import privacy from './legal/privacy.md?raw';
 const EARLIER = [
   {
     edition: 1,
-    dates: '2026년 12월 1일~2026년 12월 18일',
+    dates: '2026년 12월 1일~2026년 12월 17일',
     changes: ['가입을 열기 전의 임시본이었습니다. 판 2에서 전체를 새로 썼습니다.'],
   },
 ];
