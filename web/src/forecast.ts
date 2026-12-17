@@ -781,7 +781,10 @@ export function updateNote(note: HomeUpdateNote, now: Date): UpdateNoteView {
     const period = entry.endsAt
       ? `${dayLabel(entry.startsAt, year)} ~ ${dayLabel(entry.endsAt, year)}`
       : `${dayLabel(entry.startsAt, year)}부터`;
-    lines.push(`${KIND_LABELS[entry.kind]}${what ? ` ${what}` : ''} · ${period}`);
+    // 50.5: an 기타 entry is its own label ("{label} · period"); the others lead with their kind.
+    const head =
+      entry.kind === 'other' && what ? what : `${KIND_LABELS[entry.kind]}${what ? ` ${what}` : ''}`;
+    lines.push(`${head} · ${period}`);
   }
   return { date: dayLabel(note.noticeDate, year), maintenance, lines };
 }
