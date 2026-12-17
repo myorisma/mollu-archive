@@ -968,6 +968,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.portrait-shape::before',
     '.portrait-shape > span',
     '.account-state.is-linked::before',
+    // The 미래시 "?" (direction.md 52.8).
+    '.future-help-button > span',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1609,7 +1611,8 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
     );
     // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
     // narrower than any window with a classic scrollbar. The 단축키 list hangs off a button, so it
-    // has no wider box to size from; its 100vw only trims it to the window.
+    // has no wider box to size from; its 100vw only trims it to the window. The 미래시 intro
+    // (direction.md 52.8) sizes from its title row instead (QA of PR 255).
     expect(wide.map((rule) => rule.selector)).toEqual([
       '.keys-menu-list:not([hidden])',
       '.dropdown-list',

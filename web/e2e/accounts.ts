@@ -121,7 +121,9 @@ export async function logInWithGoogle(page: Page, subject: string, from = '/'): 
 export async function fillSignUpForm(page: Page, name: string): Promise<void> {
   const dialog = signupDialog(page);
   await dialog.getByRole('textbox', { name: '닉네임', exact: true }).fill(name);
-  await dialog.getByRole('checkbox', { name: '이용약관과 개인정보처리방침에 동의합니다' }).check();
+  await dialog
+    .getByRole('checkbox', { name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다' })
+    .check();
   await dialog.getByRole('checkbox', { name: '만 14세 이상입니다' }).check();
   await expect(dialog.getByRole('button', { name: '가입하기' })).not.toHaveAttribute(
     'aria-disabled',
