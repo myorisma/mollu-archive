@@ -28,23 +28,14 @@ describe('TERMS_VERSION', () => {
   });
 });
 
-// The texts are published with these blanks still open: main fills each from the account or the
-// user's decision before release (legal-draft-notes.md, section 1). Release needs this list empty;
-// a blank added or filled without updating it fails here.
-describe('the blanks left in the legal texts', () => {
-  it('are exactly these, until release fills them', () => {
-    const blanks = (name: 'terms' | 'privacy') => text(name).match(/〔[^〕]*〕/g) ?? [];
-    expect(blanks('terms')).toEqual(['〔시행일: 사용자 결정〕']);
-    expect(blanks('privacy')).toEqual([
-      '〔AWS 계약 법인명: 계정에서 확인 후 기입〕',
-      '〔AWS 계약 법인명: 계정에서 확인 후 기입〕',
-      '〔국가 목록: AWS 안내에서 확인 후 기입, 확인한 날짜 함께〕',
-      '〔AWS 계약 법인명: 계정에서 확인 후 기입〕',
-      '〔AWS 연락처: 확인 후 기입〕',
-      '〔시행일: 사용자 결정〕',
-    ]);
+// The texts were published with blanks (〔…〕) that were filled from the account or the user's
+// decision before release (legal-draft-notes.md, section 1). Released, none is left.
+describe('the blanks in the legal texts', () => {
+  it('are all filled', () => {
+    expect(text('terms').match(/〔[^〕]*〕/g)).toBeNull();
+    expect(text('privacy').match(/〔[^〕]*〕/g)).toBeNull();
     // The earlier editions' list ends edition 1 on the day edition 2 starts.
     const page = readFileSync(join(import.meta.dirname, 'pages/PrivacyPage.tsx'), 'utf8');
-    expect(page.match(/〔[^〕]*〕/g)).toEqual(['〔시행일: 사용자 결정〕']);
+    expect(page.match(/〔[^〕]*〕/g)).toBeNull();
   });
 });
