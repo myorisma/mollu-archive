@@ -3422,6 +3422,11 @@ input {
 
 /* The links rest muted with no underline, each alone in its box; hover and keyboard focus turn them
    to the link colour with a 1px underline (direction.md 5.6). */
+/* The contact address keeps one line (direction.md 5.6). */
+.site-footer .footer-contact a {
+  white-space: nowrap;
+}
+
 .site-footer a:hover,
 .site-footer a:focus-visible {
   color: var(--link);
@@ -3493,6 +3498,17 @@ input {
 
 .home-alert-line {
   margin: 0;
+}
+
+/* 탈퇴 under the re-consent check (direction.md 5.10a): a body link in look, 44px to press. */
+.login-leave {
+  margin: 0;
+}
+
+.login-leave .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 /* The share window's 로그인 after a session ended: a body link in look, a button in kind. */
@@ -4236,6 +4252,32 @@ p.hint.me-leave {
 
 .legal li::marker {
   color: var(--line-strong);
+}
+
+/* The final texts (terms.md, privacy.md): a sub-heading under an h2, the nested lists of the
+   moderation log, and the one table (처리 위탁), ruled between rows like the cookie list. Long
+   cells (the blanks left for release) wrap anywhere so 320 does not scroll sideways. */
+.legal h3 {
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.legal li > ul {
+  margin-block: var(--space-1) 0;
+}
+
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-xs);
+}
+
+.legal th,
+.legal td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
 }
 
 /* The references page's links end their item, none inside running text, so each gets a 44px box
@@ -9826,8 +9868,10 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* A row (50.4): the 미래시 row; the date column 9.5rem for the time. 총력전 and 대결전 are links in
-   the list cards' look: no underline, the border --line-strong on hover, the focus ring 2px off. */
-.home-row {
+   the list cards' look: no underline, the border --line-strong on hover, the focus ring 2px off.
+   .future-row.home-row: the row is also a .future-row, whose columns come later in the file (QA of
+   PR 265). */
+.future-row.home-row {
   grid-template-columns: 9.5rem minmax(0, 1fr) auto;
 }
 
@@ -9932,7 +9976,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 @media (width < 40rem) {
-  .home-row {
+  .future-row.home-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
@@ -11910,21 +11954,7 @@ li[data-dnd-dragging] > .drag-handle {
   max-width: 40rem;
 }
 
-.page .future > h1 {
-  margin-bottom: var(--space-2);
-}
-
-.future-intro {
-  margin: 0 0 var(--space-1);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* One line per sentence; "1~3주 어긋날" stays together (user decision 2026-12-15). */
-.future-intro-line {
-  display: block;
-}
-
+/* "1~3주 어긋날" stays together (user decision 2026-12-15). */
 .future-intro-keep {
   white-space: nowrap;
 }
@@ -13587,6 +13617,12 @@ li[data-dnd-dragging] > .drag-handle {
   padding-bottom: var(--video-dock-pad);
 }
 
+/* The preview and popup windows have no footer (user request 2026-12-15): their page keeps the
+   dock's room instead. */
+:root.has-video-dock .site:not(.site-frame) > .page {
+  padding-bottom: var(--video-dock-pad);
+}
+
 @media (width < 40rem) {
   .read-player.is-dock .video-bar {
     font-size: var(--size-2xs);
@@ -13625,8 +13661,10 @@ li[data-dnd-dragging] > .drag-handle {
   list-style: none;
 }
 
-/* Groups 12px apart, by space alone: no lines between them (31.4). */
-.frame-nav-group + .frame-nav-group {
+/* Groups 12px apart, by space alone: no lines between them (31.4). The list of the named groups
+   starts the same 12px under the tiles. */
+.frame-nav-group + .frame-nav-group,
+.frame-nav-list {
   margin-block-start: var(--space-3);
 }
 
@@ -14084,7 +14122,7 @@ li[data-dnd-dragging] > .drag-handle {
     align-self: start;
     box-sizing: border-box;
     height: 100dvh;
-    overflow-y: auto;
+    overflow: hidden;
     padding: 14px 10px 0 12px;
     background: var(--band);
   }
@@ -14101,8 +14139,37 @@ li[data-dnd-dragging] > .drag-handle {
     height: 61px;
   }
 
+  /*
+   * Only the menu list scrolls (31.1): the logo row, the tiles and the foot keep their height and
+   * stay; the named groups between them scroll in their own box, at least two rows tall. The 4px
+   * inline room keeps the rows' focus rings inside the box that clips them.
+   */
   .frame-side-nav {
     flex: 1 0 auto;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-side-nav {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-side-nav > .frame-nav-group,
+  .frame-side:not([data-collapsed]) .frame-logo-row,
+  .frame-side:not([data-collapsed]) .frame-foot {
+    flex: none;
+  }
+
+  /* 4px of room on every side, so the focus rings of the first and last rows are not clipped;
+     the 12px gap under the tiles stays (8px margin and the 4px). */
+  .frame-side:not([data-collapsed]) .frame-nav-list {
+    flex: 1 1 auto;
+    min-height: 6rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: calc(var(--space-3) - 4px) -4px 0;
+    padding: 4px;
   }
 
   .frame-side .frame-foot {
@@ -14111,6 +14178,28 @@ li[data-dnd-dragging] > .drag-handle {
     margin-inline: -12px -10px;
     padding-inline: 12px 10px;
     background: var(--band);
+  }
+
+  /* Below 29rem the head, two rows and the foot no longer fit: the whole sidebar scrolls as one,
+     the foot too, so a focused row is never under it. */
+  @media (max-height: 29rem) {
+    .frame-side:not([data-collapsed]) {
+      overflow-y: auto;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-side-nav {
+      flex: 1 0 auto;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-nav-list {
+      flex: none;
+      min-height: 0;
+      overflow: visible;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-foot {
+      position: static;
+    }
   }
 
   /*
@@ -14273,6 +14362,7 @@ li[data-dnd-dragging] > .drag-handle {
     position: relative;
   }
 
+  .frame-side[data-collapsed] .frame-nav-list,
   .frame-side[data-collapsed] .frame-nav-group + .frame-nav-group {
     margin-block-start: 6px;
   }
@@ -14444,4 +14534,81 @@ li[data-dnd-dragging] > .drag-handle {
     gap: 10px;
     justify-self: start;
   }
+}
+
+/* 미래시's title row and the intro behind its "?" (direction.md 52.8): the bubble hangs under the
+   row from the h1's start, over the content below, and stays inside the window at 320. */
+.future-title {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.page .future-title > h1 {
+  margin: 0;
+}
+
+/* A 44px target that does not grow the title row (52.8: beside the h1, the layout unmoved): the
+   negative block margins leave it 32px of the row, under the h1's 39px line. */
+.future-help-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.future-help-button:hover,
+.future-help-button[aria-expanded="true"] {
+  color: var(--ink);
+}
+
+.future-help-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.future-help-button > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.future-help {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  /* 100% is the title row, the page's text column, border and padding included: the bubble starts
+     at its start, so a width of the window (100vw - 2rem) plus its padding ran past the right edge
+     (QA of PR 255). */
+  box-sizing: border-box;
+  width: min(26rem, 100%);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  font-size: var(--size-sm);
+  line-height: 1.5;
+}
+
+.future-help p {
+  margin: 0;
+}
+
+.future-help p + p {
+  margin-top: 6px;
 }

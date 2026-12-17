@@ -3,6 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { SignupStatus } from '../api';
+import { TERMS_VERSION } from '../legal';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -208,7 +209,9 @@ describe('step 2: 가입', () => {
     // direction.md 51.4: a press with a field missing focuses the first one, its hint its
     // description, and sends nothing.
     const nameBox = within(dialog).getByRole('textbox', { name: '닉네임' });
-    const terms = within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ });
+    const terms = within(dialog).getByRole('checkbox', {
+      name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다',
+    });
     const adult = within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' });
     fireEvent.click(submit);
     await act(() => settle());
@@ -231,7 +234,11 @@ describe('step 2: 가입', () => {
     await act(() => settle());
 
     const sent = server.sent.find((request) => request.method === 'POST');
-    expect(sent?.body).toEqual({ termsVersion: 1, ageConfirmed: true, displayName: '새선생' });
+    expect(sent?.body).toEqual({
+      termsVersion: TERMS_VERSION,
+      ageConfirmed: true,
+      displayName: '새선생',
+    });
     expect(sent?.headers.get('X-XSRF-TOKEN')).toBe('popup-token');
     expect(goTo).toHaveBeenCalledWith('/terms');
   });
@@ -256,7 +263,11 @@ describe('step 2: 가입', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
       target: { value: 'admin' },
     });
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다',
+      }),
+    );
     fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '가입하기' }));
 
@@ -315,7 +326,11 @@ describe('step 2 against a stray press (2026-12-08)', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
       target: { value: '새선생' },
     });
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다',
+      }),
+    );
     fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '가입하기' }));
     await act(() => settle());
@@ -343,14 +358,107 @@ describe('step 2: 약관 동의', () => {
     const submit = within(dialog).getByRole('button', { name: '동의하고 로그인' });
     expect(submit.className).toContain('ig-ok');
 
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /바뀐 이용약관.*동의합니다/ }));
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: '바뀐 이용약관에 동의하고, 바뀐 개인정보 처리방침을 확인했습니다',
+      }),
+    );
     fireEvent.click(submit);
     await act(() => settle());
 
     expect(server.sent.find((request) => request.method === 'POST')?.body).toEqual({
-      termsVersion: 1,
+      termsVersion: TERMS_VERSION,
     });
     expect(goTo).toHaveBeenCalledWith('/terms');
+  });
+
+  it('leaves instead through the withdrawal confirm, and goes home a guest (5.10a)', async () => {
+    const { server, router } = await open('/terms?login=consent', {
+      status: pending('reconsent'),
+      answers: { 'DELETE /api/v1/signup/member': () => new Response(null, { status: 204 }) },
+    });
+    const dialog = popup('약관 동의');
+    const leave = within(dialog).getByRole('button', { name: '탈퇴' });
+    expect(leave.getAttribute('aria-haspopup')).toBe('dialog');
+
+    // 취소 goes back to the re-consent step, nothing sent.
+    fireEvent.click(leave);
+    await act(() => settle());
+    fireEvent.click(within(popup('탈퇴할까요?')).getByRole('button', { name: '취소' }));
+    await act(() => settle());
+    expect(screen.queryByRole('dialog', { name: '탈퇴할까요?' })).toBeNull();
+    expect(popup('약관 동의')).toBe(dialog);
+    expect(document.activeElement).toBe(leave);
+
+    fireEvent.click(leave);
+    await act(() => settle());
+    const confirm = popup('탈퇴할까요?');
+    fireEvent.click(
+      within(confirm).getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' }),
+    );
+    fireEvent.click(within(confirm).getByRole('button', { name: '탈퇴하기' }));
+    await act(() => settle());
+
+    expect(server.requests()).toContain('DELETE /api/v1/signup/member');
+    // The waiting login went with the member: no second request to drop it.
+    expect(server.requests()).not.toContain('DELETE /api/v1/signup');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(address(router)).toBe('/');
+    expect(screen.getByText('탈퇴했습니다.')).toBeTruthy();
+  });
+
+  it('keeps a refused leave in the confirm, with the server line', async () => {
+    await open('/terms?login=consent', {
+      status: pending('reconsent'),
+      answers: {
+        'DELETE /api/v1/signup/member': () => problem(403, 'adminCannotWithdraw'),
+      },
+    });
+    fireEvent.click(within(popup('약관 동의')).getByRole('button', { name: '탈퇴' }));
+    await act(() => settle());
+    const confirm = popup('탈퇴할까요?');
+    fireEvent.click(
+      within(confirm).getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' }),
+    );
+    fireEvent.click(within(confirm).getByRole('button', { name: '탈퇴하기' }));
+    await act(() => settle());
+
+    expect(within(confirm).getByRole('alert').textContent).not.toBe('');
+    expect(popup('약관 동의')).toBeTruthy();
+  });
+
+  // Sign-up open or closed: the expired re-consent goes to 로그인 with its line, never 가입 (QA PR 258).
+  it.each([true, false])(
+    'closes the confirm and the step when nothing waits any more, and says to log in again (sign-up open: %s)',
+    async (signupOpen) => {
+      let now = pending('reconsent');
+      await open('/terms?login=consent', {
+        answers: {
+          'GET /api/v1/signup': () => Response.json(now),
+          'DELETE /api/v1/signup/member': () => problem(404, 'noPendingReconsent'),
+        },
+      });
+      fireEvent.click(within(popup('약관 동의')).getByRole('button', { name: '탈퇴' }));
+      await act(() => settle());
+      const confirm = popup('탈퇴할까요?');
+      fireEvent.click(
+        within(confirm).getByRole('checkbox', { name: '되돌릴 수 없다는 것을 확인했습니다' }),
+      );
+      // The server has no pending login now: the state says so.
+      now = signupStatus({ signupOpen });
+      fireEvent.click(within(confirm).getByRole('button', { name: '탈퇴하기' }));
+      await act(() => settle());
+
+      expect(screen.queryByRole('dialog', { name: '탈퇴할까요?' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: '약관 동의' })).toBeNull();
+      const line = within(popup('로그인')).getByRole('alert').textContent;
+      expect(line).toBe('다시 동의하는 단계가 끝났습니다. 다시 로그인해 주세요.');
+    },
+  );
+
+  it('has no 탈퇴 on the first-time sign-up step', async () => {
+    await open('/terms?login=signup', { status: pending('signup') });
+    expect(within(popup('가입')).queryByRole('button', { name: '탈퇴' })).toBeNull();
   });
 });
 
@@ -560,7 +668,11 @@ describe("the home notice's 로그인 (spec 7)", () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: '닉네임' }), {
       target: { value: '새선생' },
     });
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /이용약관.*동의합니다/ }));
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다',
+      }),
+    );
     fireEvent.click(within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' }));
     fireEvent.click(within(dialog).getByRole('button', { name: '가입하기' }));
     await act(() => settle());

@@ -165,6 +165,15 @@ class RateLimiter(
                     listOf("/oauth2/authorization/**", "/webauthn/authenticate/options", "/login/webauthn"),
                 ),
                 RuleSpec("signup", Key.IP, 20, Duration.ofHours(1), setOf(HttpMethod.POST), listOf("/api/v1/signup")),
+                // Leaving at the re-consent step is made without a member login, so per IP too.
+                RuleSpec(
+                    "leave",
+                    Key.IP,
+                    20,
+                    Duration.ofHours(1),
+                    setOf(HttpMethod.DELETE),
+                    listOf("/api/v1/signup/member"),
+                ),
                 RuleSpec(
                     "writes",
                     Key.MEMBER,

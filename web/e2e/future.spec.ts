@@ -86,6 +86,62 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
   await page.screenshot({ path: testInfo.outputPath(`future-${name}.png`), fullPage: true });
 }
 
+// The home's raid row (50.4, QA of PR 265): the 미래시 row's own columns must not win over the
+// home's, or the "›" falls to a row of its own and the date wraps.
+for (const width of [1280, 390]) {
+  test(`at ${width} the home's 총력전 row keeps its "›" at the end and its date on one line`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        state: 'confirmed',
+        kind: 'total_assault',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-08T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: ['light'],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 40, y: 30, scale: 1 },
+        },
+      }),
+    );
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const row = page.locator('a.home-row').first();
+    await expect(row).toBeVisible();
+    const [box, go] = await Promise.all([
+      row.boundingBox(),
+      row.locator('.home-row-go').boundingBox(),
+    ]);
+    // The "›" is in the row's last column: its right edge near the row's, vertically inside it.
+    expect((box?.x ?? 0) + (box?.width ?? 0) - ((go?.x ?? 0) + (go?.width ?? 0))).toBeLessThan(24);
+    expect(go?.y ?? 0).toBeLessThan((box?.y ?? 0) + (box?.height ?? 0) / 2 + (go?.height ?? 0));
+    const columns = await row.evaluate(
+      (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+    );
+    expect(columns).toBe(width === 1280 ? 3 : 2);
+    {
+      // The date holds its time on one line (the 9.5rem column at 1280, the row's top at 390).
+      // The bold date and time ("12월 8일 11:00까지"); the days left are its own line under it.
+      const date = row.locator('.future-date b');
+      const lines = await date.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines).toBe(1);
+    }
+  });
+}
+
 test('the menu item opens the 미래시 and takes the focus to its heading', async ({ page }) => {
   await serveForecast(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -113,16 +169,25 @@ test('the menu item opens the 미래시 and takes the focus to its heading', asy
   await expect(page.getByText('종합전술시험: 일정 확인 중')).toBeVisible();
 });
 
-// The intro: one line per sentence, "1~3주 어긋날" on one line, nothing wider than the page
-// (user decision 2026-12-15).
+// The intro behind the "?" (52.8): one paragraph per sentence, "1~3주 어긋날" on one line, the
+// bubble inside the window and nothing wider than the page (user decision 2026-12-15).
 for (const width of [320, 390, 1280]) {
-  test(`at ${width} the intro puts each sentence on its own line, "1~3주 어긋날" unbroken`, async ({
+  test(`at ${width} the intro opens inside the window, each sentence on its own line, "1~3주 어긋날" unbroken`, async ({
     page,
   }) => {
     await serveForecast(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
-    const lines = page.locator('.future-intro-line');
+    await page.getByRole('button', { name: '미래시 안내' }).click();
+    const bubble = page.getByRole('note');
+    await expect(bubble).toBeVisible();
+    const box = await bubble.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left, right: rect.right };
+    });
+    expect(box.left, 'the bubble starts inside the window').toBeGreaterThanOrEqual(0);
+    expect(box.right, 'the bubble ends inside the window').toBeLessThanOrEqual(width);
+    const lines = bubble.locator('p');
     await expect(lines).toHaveCount(3);
     const tops = await lines.evaluateAll((each) =>
       each.map((line) => line.getBoundingClientRect().top),
@@ -133,7 +198,7 @@ for (const width of [320, 390, 1280]) {
     await expect(keep).toHaveText('1~3주 어긋날');
     const phrase = await keep.evaluate((element) => {
       const rects = element.getClientRects();
-      const intro = (element.closest('.future-intro') as HTMLElement).getBoundingClientRect();
+      const intro = (element.closest('.future-help') as HTMLElement).getBoundingClientRect();
       return { pieces: rects.length, right: rects[rects.length - 1].right, room: intro.right };
     });
     expect(phrase.pieces, 'the phrase on one line').toBe(1);
@@ -141,6 +206,51 @@ for (const width of [320, 390, 1280]) {
     await expectFits(page, width, `the intro at ${width}`, { axe: false });
   });
 }
+
+// 52.8: the "?" sits beside the h1 without moving the layout: the title row is the h1's height,
+// at every width (pre-release QA: at 390 the 44px button made the row 3px taller).
+for (const width of [390, 1280]) {
+  test(`at ${width} the "?" does not make the title row taller than the h1`, async ({ page }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    const help = page.getByRole('button', { name: '미래시 안내' });
+    await expect(help).toBeVisible();
+    const [row, title] = await Promise.all([
+      page.locator('.future-title').boundingBox(),
+      page.locator('main h1').boundingBox(),
+    ]);
+    expect(row?.height, 'the row is the h1').toBeCloseTo(title?.height ?? 0, 0);
+    expect(row?.y).toBeCloseTo(title?.y ?? 0, 0);
+    // The button is still a 44px target.
+    const button = await help.boundingBox();
+    expect([button?.width, button?.height]).toEqual([44, 44]);
+  });
+}
+
+// The toggletip (52.8, QA of PR 255): a click opens it and it stays; focus alone opens nothing;
+// Enter toggles it; Esc closes it and keeps the focus on the "?".
+test('the intro opens on a click and stays, and on Enter, not on focus', async ({ page }) => {
+  await serveForecast(page);
+  await page.goto('/future');
+  const help = page.getByRole('button', { name: '미래시 안내' });
+  const note = page.getByRole('note');
+  await help.click();
+  await expect(note).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(note, 'still open after the click').toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(0);
+  await expect(help).toBeFocused();
+  await page.mouse.move(0, 0);
+  await help.blur();
+  await help.focus();
+  await expect(note, 'focus alone opens nothing').toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(note).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(note).toHaveCount(0);
+});
 
 // axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
 // asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.

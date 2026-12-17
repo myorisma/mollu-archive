@@ -221,7 +221,8 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     popup.locator('.read-strip').getByRole('button', { name: '참고 영상' }),
   ).toBeVisible();
   await expect(popup.locator('.site-frame')).toHaveCount(0);
-  await expect(popup.getByRole('contentinfo').getByText(/비공식 팬 사이트입니다/)).toBeVisible();
+  // No footer in the window (user request 2026-12-15).
+  await expect(popup.getByRole('contentinfo')).toHaveCount(0);
   await expectFits(popup, 480, 'the popup window');
   await shot(popup, 'popup-480');
   await popup.close();

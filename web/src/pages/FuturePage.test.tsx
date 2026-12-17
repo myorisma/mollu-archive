@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Forecast } from '../api';
@@ -61,21 +61,12 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
 
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('미래시');
-    // One line per sentence (user decision 2026-12-15), the words unchanged, and "1~3주 어긋날"
-    // kept together.
-    const intro = main.querySelector('.future-intro') as HTMLElement;
-    expect(
-      [...intro.querySelectorAll('.future-intro-line')].map((line) => line.textContent),
-    ).toEqual([
-      '한국 서버의 예상 일정입니다.',
-      '"확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다.',
-      '이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
-    ]);
-    expect(intro.querySelector('.future-intro-keep')?.textContent).toBe('1~3주 어긋날');
-    // Read as text (a screen reader, a copy), the sentences keep a space between them.
-    expect(intro.textContent).toBe(
-      '한국 서버의 예상 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다. 이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
-    );
+    // The intro is behind a "?" beside the title (direction.md 52.8): closed at first, out of
+    // the DOM, and the button names it and points at it.
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    expect(help.getAttribute('aria-expanded')).toBe('false');
+    expect(main.querySelector('.future-help')).toBeNull();
+    expect(help.closest('.future-title')?.querySelector('h1')?.textContent).toBe('미래시');
     expect(
       await within(main).findByText(
         '마지막 갱신 12월 4일 06:10 · 일본 기록을 모으는 중(11월 30일부터)',
@@ -84,6 +75,101 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(document.title).toBe('미래시 · 몰루 아카이브');
     // The menu item is the page's own now, not the 준비 중 page.
     expect(within(main).queryByText('이 화면은 준비 중입니다.')).toBeNull();
+  });
+
+  it('opens the intro with one tap and keeps it open (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    // A touch tap: down, up, then the focus and the click.
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    fireEvent.pointerUp(help, { pointerType: 'touch' });
+    act(() => help.focus());
+    fireEvent.click(help);
+    expect(main.querySelector('.future-help')).not.toBeNull();
+  });
+
+  it('keeps the intro open when the pointer that opened it clicks the "?" (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+
+    // A mouse hovers (it opens), then clicks at a human pace: the click makes it a press, open.
+    fireEvent.pointerEnter(help, { pointerType: 'mouse' });
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    act(() => help.focus());
+    fireEvent.pointerUp(help, { pointerType: 'mouse' });
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    // A press now: leaving does not close it, a second click does.
+    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
+    expect(note()).not.toBeNull();
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    fireEvent.click(help);
+    expect(note()).toBeNull();
+  });
+
+  it('opens nothing on focus alone: Enter or Space toggles it, as a toggletip (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+    act(() => help.focus());
+    expect(note()).toBeNull();
+    // Enter and Space press a button: its click.
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(note()).toBeNull();
+    expect(document.activeElement).toBe(help);
+    fireEvent.click(help);
+    fireEvent.click(help);
+    expect(note()).toBeNull();
+  });
+
+  it('opens the intro on hover and a press, and closes it (52.8)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+
+    // The bubble: a note the button controls, one paragraph per sentence, the words unchanged and
+    // "1~3주 어긋날" kept together.
+    fireEvent.pointerEnter(help, { pointerType: 'mouse' });
+    expect(help.getAttribute('aria-expanded')).toBe('true');
+    expect(note()?.getAttribute('role')).toBe('note');
+    expect(help.getAttribute('aria-controls')).toBe(note()?.id);
+    expect([...(note()?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual([
+      '한국 서버의 예상 일정입니다.',
+      '"확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다.',
+      '이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
+    ]);
+    expect(note()?.querySelector('.future-intro-keep')?.textContent).toBe('1~3주 어긋날');
+    // Leaving with the pointer closes a hover.
+    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
+    expect(note()).toBeNull();
+
+    // A tap opens it and leaving does not close it; a second press closes it, and so does a press
+    // outside.
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    act(() => help.focus());
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'touch' });
+    expect(note()).not.toBeNull();
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    fireEvent.click(help);
+    expect(note()).toBeNull();
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+    expect(note()).toBeNull();
   });
 
   it('draws 진행 중 and the month heads, each row read as date, kind, state, name, pickups, note', async () => {
