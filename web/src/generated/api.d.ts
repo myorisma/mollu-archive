@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["home"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/icons": {
         parameters: {
             query?: never;
@@ -1109,6 +1125,27 @@ export interface components {
             app: string;
             databaseConnected: boolean;
             migrationVersion?: string | null;
+        };
+        HomeBirthday: {
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            day: number;
+            /** Format: int32 */
+            id: number;
+            imageUrl?: string | null;
+            /** Format: int32 */
+            month: number;
+            name: string;
+        };
+        HomeResponse: {
+            birthdays: components["schemas"]["HomeBirthday"][];
+            updateNotes: components["schemas"]["HomeUpdateNote"][];
+        };
+        HomeUpdateNote: {
+            entries: components["schemas"]["ScheduleEntryInput"][];
+            names: components["schemas"]["ScheduleNames"];
+            noticeDate: string;
+            sourceUrl: string;
         };
         IconsResponse: {
             block: components["schemas"]["BlockIcons"];
@@ -2776,6 +2813,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    home: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description This Korean month's birthdays and the latest three Korean schedule notices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeResponse"];
                 };
             };
         };
