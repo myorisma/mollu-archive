@@ -245,6 +245,23 @@ class BaseDataImportTest : BaseDataDbTest() {
         assertEquals(first, student(91001).officialLine)
     }
 
+    /**
+     * The birthday (spec 6.2, home plan 4): stored as month and day, none for an odd value, and the
+     * student still imports. A later run with another value replaces it.
+     */
+    @Test
+    fun `the birthday is stored as month and day, and an odd one is none`() {
+        importerWith().run(ImportTrigger.COMMAND, variant(students = "students-birthday.min.json"))
+
+        assertEquals(
+            listOf(3 to 12, null, null, null, null, 2 to 29, null, 12 to 31),
+            (91001..91008).map { id ->
+                student(id).let { s -> s.birthMonth?.let { it.toInt() to s.birthDay!!.toInt() } }
+            },
+        )
+        assertTrue("birth" !in student(91001).source!!.data().lowercase(), "the birthday is not in the source snapshot")
+    }
+
     @Test
     fun `the recruit kind is read back, so a second import of the same source leaves the students alone`() {
         val kinds = variant(students = "students-kind.min.json")

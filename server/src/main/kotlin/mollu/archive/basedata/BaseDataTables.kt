@@ -21,6 +21,7 @@ import org.jooq.JSON
 import tools.jackson.core.JacksonException
 import tools.jackson.module.kotlin.jacksonMapperBuilder
 import java.time.Instant
+import java.time.MonthDay
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
@@ -357,6 +358,28 @@ internal class BaseDataTables(
                         .update(STUDENTS)
                         .set(STUDENTS.OFFICIAL_LINE, line)
                         .where(STUDENTS.ID.eq(id), STUDENTS.OFFICIAL_LINE.isDistinctFrom(line))
+                },
+            ).execute()
+    }
+
+    /** Sets each listed student's birthday, none for null; a student not listed keeps its own. */
+    fun setBirthdays(days: Map<Int, MonthDay?>) {
+        if (days.isEmpty()) return
+        val month = days.mapValues { it.value?.monthValue?.toShort() }
+        val day = days.mapValues { it.value?.dayOfMonth?.toShort() }
+        dsl
+            .batch(
+                days.keys.map { id ->
+                    dsl
+                        .update(STUDENTS)
+                        .set(STUDENTS.BIRTH_MONTH, month[id])
+                        .set(STUDENTS.BIRTH_DAY, day[id])
+                        .where(
+                            STUDENTS.ID.eq(id),
+                            STUDENTS.BIRTH_MONTH
+                                .isDistinctFrom(month[id])
+                                .or(STUDENTS.BIRTH_DAY.isDistinctFrom(day[id])),
+                        )
                 },
             ).execute()
     }
