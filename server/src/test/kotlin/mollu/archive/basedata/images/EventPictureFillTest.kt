@@ -18,6 +18,7 @@ import mollu.archive.jooq.tables.records.EventPicturesRecord
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
 import java.awt.image.BufferedImage
@@ -26,6 +27,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.zip.CRC32
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageInputStream
 import kotlin.io.path.deleteExisting
@@ -174,6 +176,20 @@ class EventPictureFillTest : BaseDataDbTest() {
         val reader = WebPImageReaderSpi().createReaderInstance(null)
         reader.input = MemoryCacheImageInputStream(ByteArrayInputStream(stored))
         assertEquals(listOf(1600, 1124), listOf(reader.getWidth(0), reader.getHeight(0)))
+        // The scaled picture is the same gradient: red x / 8 and green y / 6 at the source position
+        // (x * 1.28, y * 1.28), blue 0x40, within what lossy WebP moves a pixel.
+        val decoded = reader.read(0)
+        for ((x, y) in listOf(100 to 100, 800 to 562, 1500 to 1000)) {
+            val rgb = decoded.getRGB(x, y)
+            val expected = listOf((x + 0.5) * 1.28 / 8, (y + 0.5) * 2048.0 / 1600 / 6, 64.0)
+            val actual = listOf(rgb shr 16 and 0xFF, rgb shr 8 and 0xFF, rgb and 0xFF)
+            for (i in 0..2) {
+                assertTrue(
+                    kotlin.math.abs(actual[i] - expected[i]) <= 6,
+                    "($x, $y): $actual, expected $expected",
+                )
+            }
+        }
 
         val result = filler.run(EventPictureKind.MAIN, store, pictures)
 
@@ -183,6 +199,71 @@ class EventPictureFillTest : BaseDataDbTest() {
         lines.clear()
         assertEquals(0, upload(EventPictureKind.MAIN, pictures))
         assertEquals(1, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `a kind without a known picture uploads nothing and fails`() {
+        assertEquals(1, upload(EventPictureKind.MAIN, emptyList()), lines.toString())
+        assertTrue(lines.single().contains("no known picture"), lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.EVENT_MAIN))
+    }
+
+    @Test
+    fun `a main picture is refused before decoding when it states too many pixels, and a thin one keeps a row`() {
+        // A PNG header that states 100000x100000 pixels, with no pixel data.
+        val huge = png(100_000, 100_000)
+        val error = assertThrows<java.io.IOException> { EventMainPicture.webp(huge) }
+        assertTrue(error.message!!.contains("pixels"), error.message)
+        // 4000x1 scales to 1600x1, not 1600x0.
+        val thin = BufferedImage(4000, 1, BufferedImage.TYPE_INT_RGB)
+        val bytes = ByteArrayOutputStream().also { ImageIO.write(thin, "png", it) }.toByteArray()
+        val reader = WebPImageReaderSpi().createReaderInstance(null)
+        reader.input = MemoryCacheImageInputStream(ByteArrayInputStream(EventMainPicture.webp(bytes)))
+        assertEquals(listOf(1600, 1), listOf(reader.getWidth(0), reader.getHeight(0)))
+    }
+
+    /** A PNG signature, an IHDR stating [width]x[height] RGB, and IEND. */
+    private fun png(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+
+        fun chunk(
+            type: String,
+            data: ByteArray,
+        ) {
+            out.write(
+                java.nio.ByteBuffer
+                    .allocate(4)
+                    .putInt(data.size)
+                    .array(),
+            )
+            val body = type.toByteArray() + data
+            out.write(body)
+            out.write(
+                java.nio.ByteBuffer
+                    .allocate(4)
+                    .putInt(CRC32().also { it.update(body) }.value.toInt())
+                    .array(),
+            )
+        }
+        chunk(
+            "IHDR",
+            java.nio.ByteBuffer
+                .allocate(13)
+                .putInt(width)
+                .putInt(height)
+                .put(8)
+                .put(2)
+                .put(0)
+                .put(0)
+                .put(0)
+                .array(),
+        )
+        chunk("IEND", ByteArray(0))
+        return out.toByteArray()
     }
 
     @Test

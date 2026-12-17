@@ -10,6 +10,7 @@ import java.io.IOException
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
+import javax.imageio.stream.MemoryCacheImageInputStream
 import javax.imageio.stream.MemoryCacheImageOutputStream
 import kotlin.math.PI
 import kotlin.math.abs
@@ -18,7 +19,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * The home's event main picture as it is stored (spec 11.1, home plan 2a): the PNG scaled to
@@ -33,16 +33,27 @@ object EventMainPicture {
     const val WIDTH = 1600
     const val QUALITY = 0.80f
 
+    /**
+     * The most pixels a source may state, read from its header before it is decoded: a main picture
+     * is about 2048x1439, so a file stating more is refused instead of filling the memory.
+     */
+    const val MAX_SOURCE_PIXELS = 16_000_000L
+
     /** Lanczos-3: three lobes on each side. */
     private const val LOBES = 3
 
     fun webp(png: ByteArray): ByteArray {
-        val source = ImageIO.read(ByteArrayInputStream(png)) ?: throw IOException("is not a picture ImageIO can read")
+        val source =
+            try {
+                decode(png)
+            } catch (e: RuntimeException) {
+                throw IOException("cannot be decoded: ${e.message}", e)
+            }
         val scaled =
             if (source.width <= WIDTH) {
                 opaque(source)
             } else {
-                scale(source, WIDTH, (source.height.toLong() * WIDTH / source.width.toDouble()).roundToInt())
+                scale(source, WIDTH, max(1, (source.height.toLong() * WIDTH / source.width.toDouble()).roundToInt()))
             }
         val writer = WebPImageWriterSpi().createWriterInstance(null)
         val param = writer.defaultWriteParam as WebPWriteParam
@@ -59,6 +70,25 @@ object EventMainPicture {
             }
         }
         return bytes.toByteArray()
+    }
+
+    /** Reads the stated size first and refuses more than [MAX_SOURCE_PIXELS] before decoding. */
+    private fun decode(png: ByteArray): BufferedImage {
+        val stream = MemoryCacheImageInputStream(ByteArrayInputStream(png))
+        val reader =
+            ImageIO.getImageReaders(stream).asSequence().firstOrNull()
+                ?: throw IOException("is not a picture ImageIO can read")
+        try {
+            reader.input = stream
+            val width = reader.getWidth(0)
+            val height = reader.getHeight(0)
+            if (width.toLong() * height > MAX_SOURCE_PIXELS) {
+                throw IOException("states ${width}x$height pixels, more than $MAX_SOURCE_PIXELS")
+            }
+            return reader.read(0)
+        } finally {
+            reader.dispose()
+        }
     }
 
     private fun opaque(image: BufferedImage): BufferedImage {
@@ -148,7 +178,10 @@ object EventMainPicture {
     private fun lanczos(x: Double): Double =
         when {
             x == 0.0 -> 1.0
+
             abs(x) >= LOBES -> 0.0
-            else -> LOBES * sin(PI * x) * sin(PI * x / LOBES) / (PI * PI * x * x)
+
+            // StrictMath: the pin is the WebP's hash, so the weights must be the same bits on every JDK and CPU.
+            else -> LOBES * StrictMath.sin(PI * x) * StrictMath.sin(PI * x / LOBES) / (PI * PI * x * x)
         }
 }

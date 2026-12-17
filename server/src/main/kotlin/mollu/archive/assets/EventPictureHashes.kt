@@ -144,9 +144,8 @@ object EventPictureHashes {
         )
 
     /**
-     * The home's event title logos (`Event_<event ID>_Kr`, 768x256, transparent), stored unchanged.
-     * The archive also holds logos for IDs from 10000 (not event IDs `event_pictures` takes); they
-     * are left out.
+     * The home's event title logos, 768x256, transparent, stored unchanged. IDs from 10000 are not
+     * event IDs (`event_pictures` takes only those), so their logos are left out.
      */
     val LOGOS: Map<Int, String> =
         mapOf(
@@ -215,9 +214,9 @@ object EventPictureHashes {
         )
 
     /**
-     * The home's event main pictures, by the SHA-256 of the WebP the upload makes from
-     * `Event_Main_Stage_Bg_<event ID>` ([EventMainPicture]). None is read yet (home plan 2a): an event
-     * without one shows its banner.
+     * The home's event main pictures (the event's main screen scenery), by the SHA-256 of the WebP the
+     * upload makes ([EventMainPicture]). None is pinned yet (home plan 2a): an event without one shows
+     * its banner, and `mollu event-pictures main` fails until pins are added.
      */
     val MAIN: Map<Int, String> = emptyMap()
 }

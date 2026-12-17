@@ -56,6 +56,12 @@ object PictureUpload {
         /** The largest stored object, after a [UploadPicture.convert]. */
         storedMaxBytes: DataSize = maxBytes,
     ): Int {
+        // A kind whose pictures are not pinned yet has nothing to upload; saying "finished" would
+        // read as done.
+        if (pictures.isEmpty()) {
+            out("$label failed: no known picture in the code yet (add the SHA-256 pins first)")
+            return EXIT_FAILED
+        }
         val checked =
             pictures.map { picture ->
                 val file = folder.resolve(picture.fileName)
@@ -88,6 +94,9 @@ object PictureUpload {
                     try {
                         picture.convert?.invoke(bytes) ?: bytes
                     } catch (e: IOException) {
+                        out("$label failed: $file cannot be converted: ${e.message}")
+                        return EXIT_FAILED
+                    } catch (e: RuntimeException) {
                         out("$label failed: $file cannot be converted: ${e.message}")
                         return EXIT_FAILED
                     }
