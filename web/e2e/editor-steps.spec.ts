@@ -194,7 +194,7 @@ test('adds at the dotted slot after the last step, and the header has its own ad
   // Lined up with the cards.
   expect((await slot.boundingBox())?.x).toBeCloseTo((await last.boundingBox())?.x ?? -1, 0);
 
-  await slot.getByRole('button', { name: '구분선 추가', exact: true }).click();
+  await slot.getByRole('button', { name: '맨 끝에 구분선 추가', exact: true }).click();
   await expect(box(page).locator('.edit-steps > li').last()).toHaveClass(/step-divider-edit/);
   await expect(head(page).getByRole('heading', { level: 3 })).toContainText('21/300');
 });
@@ -257,7 +257,7 @@ test('an empty party shows faded examples, gone with the first card (T10)', asyn
   await scroller(page).getByRole('textbox', { name: '만' }).focus();
   await page.keyboard.press('Tab');
   await expect(
-    scroller(page).getByRole('button', { name: '카드 추가', exact: true }),
+    scroller(page).getByRole('button', { name: '맨 끝에 카드 추가', exact: true }),
   ).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(example).toHaveCount(0);
