@@ -153,6 +153,8 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
     }
     case 'tactical_challenge':
       return `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
+    case 'maintenance':
+      return '점검 시간';
     case 'other':
       return entry.label;
   }

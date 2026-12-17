@@ -1063,6 +1063,26 @@ class ForecastCalculatorTest {
         )
     }
 
+    /**
+     * Home plan 3a, spec 4.1: a maintenance window is a confirmed item from before its start until
+     * its end, then gone, like an `other` entry. The 미래시 does not draw it; the home does.
+     */
+    @Test
+    fun `a maintenance window is a confirmed item until its end`() {
+        val window = entry(MaintenanceDetails, "2026-12-18T03:00", "2026-12-18T08:00")
+
+        fun at(now: String) =
+            calculate(now = kst(now), entries = listOf(window))
+                .items
+                .filter { it.kind == ScheduleKind.MAINTENANCE }
+                .map { listOf(it.state, it.span?.start, it.span?.end) }
+
+        val item = listOf(ForecastState.CONFIRMED, kst("2026-12-18T03:00"), kst("2026-12-18T08:00"))
+        assertEquals(listOf(item), at("2026-12-15T12:00"))
+        assertEquals(listOf(item), at("2026-12-18T05:00"))
+        assertEquals(emptyList(), at("2026-12-18T08:01"))
+    }
+
     @Test
     fun `main story pairs by volume and chapter, borrowing the event lag until it has its own`() {
         val japan =

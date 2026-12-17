@@ -162,6 +162,15 @@ sealed interface ScheduleEntryInput {
         val mapKey: String?,
     ) : ScheduleEntryInput
 
+    @JsonTypeName("maintenance")
+    @Schema(name = "MaintenanceEntry")
+    data class Maintenance(
+        override val startsAt: String,
+        /** Required: a window has an end. */
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+    ) : ScheduleEntryInput
+
     @JsonTypeName("other")
     @Schema(name = "OtherEntry")
     data class Other(
@@ -242,6 +251,10 @@ sealed interface ScheduleEntryInput {
                     TacticalChallenge(startsAt, endsAt, afterMaintenance, details.season, details.mapKey)
                 }
 
+                MaintenanceDetails -> {
+                    Maintenance(startsAt, endsAt, afterMaintenance)
+                }
+
                 is OtherDetails -> {
                     Other(startsAt, endsAt, afterMaintenance, details.label)
                 }
@@ -261,6 +274,7 @@ val ScheduleEntryInput.kind: ScheduleKind
             is ScheduleEntryInput.MultiFloorRaid -> ScheduleKind.MULTI_FLOOR_RAID
             is ScheduleEntryInput.Pickup -> ScheduleKind.PICKUP
             is ScheduleEntryInput.TacticalChallenge -> ScheduleKind.TACTICAL_CHALLENGE
+            is ScheduleEntryInput.Maintenance -> ScheduleKind.MAINTENANCE
             is ScheduleEntryInput.Other -> ScheduleKind.OTHER
         }
 
