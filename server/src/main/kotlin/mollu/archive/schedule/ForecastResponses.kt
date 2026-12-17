@@ -106,6 +106,10 @@ data class ForecastEventResponse(
     val bannerUrl: String?,
     /** The round event picture; null when missing or taken down (spec 11.1). */
     val enterUrl: String?,
+    /** The home's event main picture (WebP); null when missing or taken down (spec 11.1, home plan 2a). */
+    val mainUrl: String?,
+    /** The home's event title logo (transparent PNG); null when missing or taken down (spec 11.1). */
+    val logoUrl: String?,
 )
 
 data class ForecastAssaultResponse(

@@ -1,8 +1,10 @@
 package mollu.archive.basedata.images
 
+import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.EventMainPicture
 import mollu.archive.assets.EventPicture
 import mollu.archive.assets.EventPictureHashes
 import mollu.archive.assets.EventPictureKind
@@ -18,9 +20,14 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeBytes
 import kotlin.test.assertEquals
@@ -133,6 +140,52 @@ class EventPictureFillTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a title logo goes under events-logo unchanged and the fill makes its row`() {
+        val pictures = folder(EventPictureKind.LOGO, 861)
+        assertEquals(0, upload(EventPictureKind.LOGO, pictures), lines.toString())
+        val key = store.list(AssetPrefixes.EVENT_LOGO).single()
+        assertTrue(Regex("^events/logo/861-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertTrue(store.read(key)!!.contentEquals(TestPng.bytes(20)), "served unchanged")
+
+        val result = filler.run(EventPictureKind.LOGO, store, pictures)
+
+        assertEquals(listOf(0, 1), listOf(result.exitCode, result.filled), result.toString())
+        assertEquals(key, row(861, EventPictureKind.LOGO)!!.storageKey)
+        assertNull(row(861, EventPictureKind.BANNER))
+    }
+
+    @Test
+    fun `a main picture is scaled to a 1600px wide WebP under events-main and the fill records it`() {
+        // A made-up 2048x1439 picture the size of a main picture: a gradient, no game image.
+        val image = BufferedImage(2048, 1439, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 1439) for (x in 0 until 2048) image.setRGB(x, y, (x / 8 shl 16) or (y / 6 shl 8) or 0x40)
+        val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        folder.resolve("861.png").writeBytes(png)
+        val webp = EventMainPicture.webp(png)
+        val pictures = listOf(EventPicture(EventPictureKind.MAIN, 861, sha256(webp)))
+
+        assertEquals(0, upload(EventPictureKind.MAIN, pictures), lines.toString())
+
+        val key = store.list(AssetPrefixes.EVENT_MAIN).single()
+        assertTrue(Regex("^events/main/861-[0-9a-f]{12}\\.webp$").matches(key), key)
+        val stored = store.read(key)!!
+        assertTrue(stored.contentEquals(webp), "the same bytes every run")
+        assertTrue(stored.size < 1024 * 1024, "${stored.size} bytes")
+        val reader = WebPImageReaderSpi().createReaderInstance(null)
+        reader.input = MemoryCacheImageInputStream(ByteArrayInputStream(stored))
+        assertEquals(listOf(1600, 1124), listOf(reader.getWidth(0), reader.getHeight(0)))
+
+        val result = filler.run(EventPictureKind.MAIN, store, pictures)
+
+        assertEquals(listOf(0, 1), listOf(result.exitCode, result.filled), result.toString())
+        assertEquals(key, row(861, EventPictureKind.MAIN)!!.storageKey)
+        // Uploading the same file again writes nothing new.
+        lines.clear()
+        assertEquals(0, upload(EventPictureKind.MAIN, pictures))
+        assertEquals(1, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
     fun `the upload refuses a changed, too large or missing file and writes nothing`() {
         val pictures = folder(EventPictureKind.BANNER, 801, 802)
         folder.resolve("802.png").writeBytes(TestPng.bytes(3))
@@ -235,9 +288,24 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_BANNER])
         assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_ENTER])
         assertEquals(AssetPrefixes.EVENT_ENTER, AssetPrefixes.prefixOf("events/enter/861-0123456789ab.png"))
-        assertNull(AssetPrefixes.prefixOf("events/logo/861-0123456789ab.png"))
+        assertEquals(AssetPrefixes.EVENT_LOGO, AssetPrefixes.prefixOf("events/logo/861-0123456789ab.png"))
+        assertEquals(AssetPrefixes.EVENT_MAIN, AssetPrefixes.prefixOf("events/main/861-0123456789ab.webp"))
+        assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_LOGO])
+        assertEquals(setOf("image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.EVENT_MAIN])
+        assertEquals(BaseDataCommand.FILL_EVENT_MAIN, BaseDataCli.parse(arrayOf("fill-event-main")))
+        assertEquals(BaseDataCommand.FILL_EVENT_LOGO, BaseDataCli.parse(arrayOf("fill-event-logo")))
         assertEquals(EventPictureKind.BANNER, EventPictureKind.of("banner"))
-        assertNull(EventPictureKind.of("logo"))
+        assertEquals(EventPictureKind.LOGO, EventPictureKind.of("logo"))
+        assertNull(EventPictureKind.of("poster"))
+
+        val main = EventPicture(EventPictureKind.MAIN, 861, "0".repeat(64))
+        val mainKey = main.key(TestPng.bytes(1))
+        assertTrue(Regex("^events/main/861-[0-9a-f]{12}\\.webp$").matches(mainKey), mainKey)
+        assertTrue(main.isFile(mainKey))
+        assertFalse(main.isFile(mainKey.replace(".webp", ".png")))
+        assertEquals(861, EventPicture.eventIdOf(EventPictureKind.MAIN, mainKey))
+        assertNull(EventPicture.eventIdOf(EventPictureKind.MAIN, mainKey.replace(".webp", ".png")))
+        assertEquals("861.png", main.fileName)
 
         val banner = EventPicture(EventPictureKind.BANNER, 861, "0".repeat(64))
         val key = banner.key(TestPng.bytes(1))
@@ -265,5 +333,13 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertTrue(hashes.all { it.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(banners.size, EventPictureKind.BANNER.pictures.size)
         assertEquals(enter.size, EventPictureKind.ENTER.pictures.size)
+        // The title logos of the archive (event IDs 701 to 862); the main pictures are not read yet.
+        val logos = EventPictureHashes.LOGOS
+        assertEquals(62, logos.size)
+        assertTrue(logos.keys.all { it in EventPicture.EVENT_IDS }, logos.keys.toString())
+        assertEquals(logos.size, logos.values.toSet().size)
+        assertTrue(logos.values.all { it.matches(Regex("[0-9a-f]{64}")) })
+        assertEquals(emptyMap(), EventPictureHashes.MAIN)
+        assertEquals(logos.size, EventPictureKind.LOGO.pictures.size)
     }
 }
