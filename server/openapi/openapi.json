@@ -3469,6 +3469,12 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "logoUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "mainUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "name" : {
             "type" : [ "string", "null" ]
           },

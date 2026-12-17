@@ -196,7 +196,7 @@ call "%GRADLE%" -p "%ROOT%server" --console=plain fillBossArt "-PbossArtKind=%~2
 exit /b %ERRORLEVEL%
 
 :gradle_eventPictures
-rem The kind (banner or enter) and the folder (<event ID>.png each) are required. Without a store it
+rem The kind (banner, enter, main or logo) and the folder (<event ID>.png each) are required. Without a store it
 rem uploads to storage\assets and records the pictures in the dev database; with s3://<bucket>/ it only uploads.
 if "%~2"=="" goto usage
 if "%~3"=="" goto usage
@@ -287,8 +287,8 @@ echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local fol
 echo   boss-banners-fill  Record the uploaded boss banners in the dev database
 echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   boss-art-fill ^<insane^|lobby-bg^>  Record the uploaded boss pictures in the dev database
-echo   event-pictures ^<banner^|enter^> ^<folder^> [store]  Upload the future schedule's event banners or round event pictures from a local folder (^<event ID^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
-echo   event-pictures-fill ^<banner^|enter^>  Record the uploaded event pictures in the dev database
+echo   event-pictures ^<banner^|enter^|main^|logo^> ^<folder^> [store]  Upload the event banners, round pictures, home main pictures (scaled to a 1600px WebP) or title logos from a local folder (^<event ID^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   event-pictures-fill ^<banner^|enter^|main^|logo^>  Record the uploaded event pictures in the dev database
 echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map^> ^<folder^> [store]  Upload the future schedule's card pictures of one kind from a local folder (^<name^>.png each, the multi floor raid background lobby-bg.webp; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)

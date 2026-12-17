@@ -941,6 +941,8 @@ export interface components {
             enterUrl?: string | null;
             /** Format: int32 */
             eventId?: number | null;
+            logoUrl?: string | null;
+            mainUrl?: string | null;
             name?: string | null;
             /** @enum {string} */
             runType: "first" | "rerun" | "permanent";
