@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { type ForecastItem, fetchForecast, fetchHome, type HomeUpdateNote } from '../api';
+import { type ForecastItem, fetchForecast, type HomeUpdateNote } from '../api';
 import { useFace } from '../components/StudentFace';
 import {
   asOfLabel,
@@ -20,26 +20,21 @@ import {
 import { KIND_LABELS } from '../labels';
 import { PickupPortraits, RaidCardView } from './FuturePage';
 
-type Loaded = { items: ForecastItem[]; notes: HomeUpdateNote[] };
-
 /**
  * The home's 지금 진행 중 (direction.md 50.1–50.4, home plan 2): the maintenance line, the event as
  * the largest block, then the raid rows (총력전 and 대결전 each one link to their filtered tactic
  * list) and the pickups of their own. Confirmed items only; nothing open draws no block. The notes
- * of `GET /home` only give the maintenance line its notice link; a failed answer leaves it out.
+ * of `GET /home` (the home page's, [notes]; null while it loads, empty when it failed) only give the
+ * maintenance line its notice link.
  */
-export function HomeOngoing() {
-  const [loaded, setLoaded] = useState<Loaded | 'failed' | null>(null);
+export function HomeOngoing({ notes }: { notes: HomeUpdateNote[] | null }) {
+  const [loaded, setLoaded] = useState<ForecastItem[] | 'failed' | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    const notes = fetchHome(controller.signal)
-      .then((home) => home.updateNotes)
-      .catch(() => []);
     fetchForecast(controller.signal)
-      .then(async (forecast) => {
-        const found = await notes;
-        if (!controller.signal.aborted) setLoaded({ items: forecast.items, notes: found });
+      .then((forecast) => {
+        if (!controller.signal.aborted) setLoaded(forecast.items);
       })
       .catch(() => {
         if (!controller.signal.aborted) setLoaded('failed');
@@ -47,7 +42,7 @@ export function HomeOngoing() {
     return () => controller.abort();
   }, []);
 
-  if (loaded === null) return null;
+  if (loaded === null || notes === null) return null;
   if (loaded === 'failed') {
     return (
       <section className="home-block" aria-labelledby="home-ongoing">
@@ -60,17 +55,15 @@ export function HomeOngoing() {
     );
   }
   const now = new Date();
-  const { events, rows } = homeOngoing(loaded.items);
-  const maintenance = maintenanceLine(loaded.items, now);
+  const { events, rows } = homeOngoing(loaded);
+  const maintenance = maintenanceLine(loaded, now);
   if (!maintenance && events.length === 0 && rows.length === 0) return null;
   return (
     <section className="home-block" aria-labelledby="home-ongoing">
       <h2 id="home-ongoing" className="home-ongoing-head">
         지금 진행 중 <small>{asOfLabel(now)}</small>
       </h2>
-      {maintenance && (
-        <MaintenanceNote line={maintenance} source={sourceOf(loaded.notes, maintenance)} />
-      )}
+      {maintenance && <MaintenanceNote line={maintenance} source={sourceOf(notes, maintenance)} />}
       {events.map((event) => (
         <EventBlock
           key={`${event.startsAt}-${event.event?.eventId ?? ''}`}

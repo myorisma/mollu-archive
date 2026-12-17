@@ -4,10 +4,19 @@ import type {
   ForecastItem,
   ForecastPickup,
   ForecastStudent,
+  HomeBirthday,
+  HomeUpdateNote,
+  ScheduleEntry,
   Terrain,
 } from './api';
 import type { BandBoss } from './components/tactic/ArtBand';
-import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
+import {
+  DRILL_NAMES,
+  DUNGEON_LABELS,
+  KIND_LABELS,
+  RECRUIT_KIND_LABELS,
+  TERRAIN_LABELS,
+} from './labels';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
@@ -691,4 +700,91 @@ export function homeTacticQuery(item: ForecastItem): string | null {
     terrain: item.assault.terrain,
     armorTypes,
   });
+}
+
+/** A birthday of this month as the home draws it (direction.md 50.5): its line under the portrait. */
+export type HomeBirthdayView = HomeBirthday & { mark: string; past: boolean };
+
+/**
+ * 이번 달 생일 (direction.md 50.5, home plan 4): the upcoming first by day (then ID), today's as
+ * "오늘", the others as "D-3"; the past ones of the month after them, by day, with their date in
+ * place of the D-day. Today is Korea's.
+ */
+export function homeBirthdays(birthdays: readonly HomeBirthday[], now: Date): HomeBirthdayView[] {
+  const today = seoul(now);
+  const todayIndex = Date.UTC(today.year, today.month - 1, today.day) / 86_400_000;
+  const views = birthdays.map((birthday) => {
+    const left = Date.UTC(today.year, birthday.month - 1, birthday.day) / 86_400_000 - todayIndex;
+    const past = left < 0;
+    const mark = past ? `${birthday.month}월 ${birthday.day}일` : left === 0 ? '오늘' : `D-${left}`;
+    return { ...birthday, mark, past, left };
+  });
+  views.sort((a, b) => Number(a.past) - Number(b.past) || a.left - b.left || a.id - b.id);
+  return views.map(({ left: _left, ...view }) => view);
+}
+
+/** One notice of 게임 업데이트 노트 (direction.md 50.5, home plan 5.1), as its lines. */
+export type UpdateNoteView = { date: string; maintenance: string[]; lines: string[] };
+
+function noteWhat(entry: ScheduleEntry, names: HomeUpdateNote['names']): string {
+  switch (entry.kind) {
+    case 'event': {
+      const name = names.events.find((event) => event.id === entry.eventId)?.name;
+      return `${name ?? '이벤트'}${entry.runType === 'rerun' ? ' 복각' : ''}`;
+    }
+    case 'pickup':
+      return entry.studentIds
+        .map((id) => names.students.find((student) => student.id === id)?.name ?? `학생 ${id}`)
+        .join(', ');
+    case 'total_assault':
+    case 'grand_assault':
+      return `${names.bosses.find((boss) => boss.key === entry.bossKey)?.name ?? entry.bossKey} ${TERRAIN_LABELS[entry.terrain]}`;
+    case 'multi_floor_raid':
+      return (
+        names.multiFloorRaids.find((raid) => raid.id === entry.multiFloorRaidId)?.bossName ?? ''
+      );
+    case 'time_attack':
+      return `${DUNGEON_LABELS[entry.dungeonType]} ${TERRAIN_LABELS[entry.terrain]}`;
+    case 'main_story':
+      return `${entry.volume} ${entry.chapter}장`;
+    case 'tactical_challenge':
+      return `시즌 ${entry.season}`;
+    case 'other':
+      return entry.label;
+    case 'maintenance':
+      return '';
+  }
+}
+
+/**
+ * A notice's lines (home plan 5.1): its date, each maintenance window first ("점검 12월 8일 03:00 ~
+ * 08:00"), then one line per entry built from the facts entered: the kind, what it names and its
+ * period ("12월 8일 ~ 12월 22일", "12월 8일부터" without an end).
+ */
+export function updateNote(note: HomeUpdateNote, now: Date): UpdateNoteView {
+  const year = seoulYear(now);
+  const maintenance: string[] = [];
+  const lines: string[] = [];
+  for (const entry of note.entries) {
+    if (entry.kind === 'maintenance') {
+      const end = entry.endsAt
+        ? sameDay(entry.startsAt, entry.endsAt)
+          ? clock(entry.endsAt)
+          : `${dayLabel(entry.endsAt, year)} ${clock(entry.endsAt)}`
+        : '';
+      maintenance.push(
+        `점검 ${dayLabel(entry.startsAt, year)} ${clock(entry.startsAt)}${end ? ` ~ ${end}` : ''}`,
+      );
+      continue;
+    }
+    const what = noteWhat(entry, note.names);
+    const period = entry.endsAt
+      ? `${dayLabel(entry.startsAt, year)} ~ ${dayLabel(entry.endsAt, year)}`
+      : `${dayLabel(entry.startsAt, year)}부터`;
+    // 50.5: an 기타 entry is its own label ("{label} · period"); the others lead with their kind.
+    const head =
+      entry.kind === 'other' && what ? what : `${KIND_LABELS[entry.kind]}${what ? ` ${what}` : ''}`;
+    lines.push(`${head} · ${period}`);
+  }
+  return { date: dayLabel(note.noticeDate, year), maintenance, lines };
 }
