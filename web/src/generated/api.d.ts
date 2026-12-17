@@ -36,6 +36,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["adminReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{id}/card-pictures/{pictureId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removeReportedPicture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismissReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/schedule": {
         parameters: {
             query?: never;
@@ -92,8 +140,88 @@ export interface paths {
             cookie?: never;
         };
         get: operations["adminSettings"];
+        put: operations["changeAdminSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tactics/{publicId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hideTactic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tactics/{publicId}/unhide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unhideTactic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/suspended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["suspendedMembers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unsuspend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -324,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signup/member": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["withdrawAtReconsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -452,6 +596,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tactics/{publicId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportTactic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tactics/{publicId}/visibility": {
         parameters: {
             query?: never;
@@ -478,6 +638,40 @@ export interface components {
             /** Format: int32 */
             status: number;
             title: string;
+        };
+        AdminReport: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            handledAt?: string | null;
+            /** Format: int64 */
+            id: number;
+            note?: string | null;
+            /** @enum {string} */
+            reason: "content" | "picture" | "rights" | "spam" | "other";
+        };
+        AdminReportedTactic: {
+            /** Format: int64 */
+            authorId: number;
+            authorName: string;
+            bossName: string;
+            /** Format: date-time */
+            hiddenAt?: string | null;
+            hiddenReason?: string | null;
+            pictures: components["schemas"]["LivePicture"][];
+            publicId: string;
+            reports: components["schemas"]["AdminReport"][];
+            title: string;
+            /** @enum {string} */
+            visibility: "private" | "link" | "public";
+        };
+        AdminReportsResponse: {
+            /** Format: int32 */
+            pendingTactics: number;
+            tactics: components["schemas"]["AdminReportedTactic"][];
+        };
+        AdminSettingsRequest: {
+            signupOpen?: boolean | null;
         };
         AdminSettingsResponse: {
             signupOpen: boolean;
@@ -852,10 +1046,15 @@ export interface components {
             thumbUrl: string;
             url: string;
         };
+        GachaIcons: {
+            new?: string | null;
+            pickup?: string | null;
+        };
         GimmickBlock: {
             /** Format: int64 */
             gimmickId: number;
             id: string;
+            target?: components["schemas"]["Target"] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -876,6 +1075,7 @@ export interface components {
             id: number;
             name: string;
             playerAction: boolean;
+            studentTarget: boolean;
         };
         GimmickTarget: {
             /** Format: int64 */
@@ -916,6 +1116,7 @@ export interface components {
             card: components["schemas"]["CardIcons"];
             comingSoon: components["schemas"]["ComingSoonIcons"];
             common: components["schemas"]["CommonIcons"];
+            gacha: components["schemas"]["GachaIcons"];
             role: components["schemas"]["RoleIcons"];
             spec: components["schemas"]["SpecIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];
@@ -944,6 +1145,11 @@ export interface components {
         };
         LinkStartResponse: {
             location: string;
+        };
+        LivePicture: {
+            pictureId: string;
+            thumbUrl: string;
+            url: string;
         };
         MainStoryEntry: {
             afterMaintenance?: boolean | null;
@@ -984,6 +1190,7 @@ export interface components {
             officialLine?: string | null;
             /** @enum {string} */
             role: "member" | "admin";
+            writeSuspension?: components["schemas"]["WriteSuspensionResponse"] | null;
         };
         Member: {
             assist: boolean;
@@ -1050,6 +1257,7 @@ export interface components {
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             hasDraft: boolean;
             hidden: boolean;
+            hiddenReason?: string | null;
             /** Format: int32 */
             likeCount: number;
             liked: boolean;
@@ -1057,6 +1265,8 @@ export interface components {
             partyCount: number;
             preview: components["schemas"]["MyTacticPreview"];
             publicId: string;
+            /** Format: int32 */
+            removedPictures: number;
             score?: string | null;
             students: components["schemas"]["TacticStudent"][];
             /** @enum {string} */
@@ -1153,6 +1363,14 @@ export interface components {
             startsAt: string;
             studentIds: number[];
         };
+        PictureRemoval: {
+            /** Format: int32 */
+            count: number;
+            pictureIds: string[];
+            reason: string;
+            /** Format: date-time */
+            removedAt: string;
+        };
         PortraitFace: {
             /** Format: double */
             scale: number;
@@ -1184,10 +1402,15 @@ export interface components {
         };
         RemoveCardPictureRequest: {
             pictureId: string;
+            reason?: string | null;
         };
         RemoveCardPictureResponse: {
             /** Format: int32 */
             removed: number;
+        };
+        ReportRequest: {
+            note?: string | null;
+            reason?: string | null;
         };
         RoleIcons: {
             special?: string | null;
@@ -1405,6 +1628,17 @@ export interface components {
             /** Format: int32 */
             studentId: number;
         };
+        SuspendedMemberResponse: {
+            displayName: string;
+            /** Format: int64 */
+            id: number;
+            reason?: string | null;
+            /** Format: date-time */
+            suspendedAt: string;
+        };
+        SuspensionRequest: {
+            reason?: string | null;
+        };
         TacticAuthor: {
             displayName: string;
         };
@@ -1449,6 +1683,8 @@ export interface components {
             draftSavedAt?: string | null;
             exTags: components["schemas"]["StudentExTag"][];
             hidden: boolean;
+            hiddenReason?: string | null;
+            pictureRemovals?: components["schemas"]["PictureRemoval"][] | null;
             pictures: {
                 [key: string]: components["schemas"]["TacticPicture"];
             };
@@ -1464,7 +1700,7 @@ export interface components {
         TacticError: {
             path: string;
             /** @enum {string} */
-            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
+            reason: "unknownKind" | "unsupportedSchemaVersion" | "unknownStudent" | "unknownGimmick" | "gimmickOfOtherBoss" | "gimmickTargetNotAllowed" | "gimmickTargetNotMember" | "unknownExTag" | "startSkillNotMember" | "multipleAssists" | "studentTwiceInParty" | "studentInTwoParties" | "tooManyStartSkills" | "duplicateStartSkill" | "unknownBoss" | "contentNotForBoss" | "terrainNotForBoss" | "armorTypeNotBossArmor" | "difficultyTooHigh" | "bossNotReleased" | "unknownSeason" | "seasonMismatch" | "seasonNotRepresentative" | "tooLarge" | "tooLong" | "tooMany" | "invalidVideoUrl" | "invalidText" | "numberOutOfRange" | "noUniqueItem" | "startHpRequired" | "invalidId" | "duplicateId" | "unknownPicture" | "duplicatePicture" | "pictureQuota" | "unknownProperty" | "invalidValue" | "duplicateProperty" | "duplicateSlot" | "invalidTimeRemaining" | "publishConditionUnmet" | "malformedJson";
         };
         TacticForkedFrom: {
             available: boolean;
@@ -1477,6 +1713,7 @@ export interface components {
             id: number;
             name: string;
             playerAction: boolean;
+            studentTarget: boolean;
         };
         TacticListItem: {
             /** @enum {string} */
@@ -1539,11 +1776,13 @@ export interface components {
             forkedFrom?: components["schemas"]["TacticForkedFrom"] | null;
             gimmicks: components["schemas"]["TacticGimmick"][];
             hidden: boolean;
+            hiddenReason?: string | null;
             isFork: boolean;
             /** Format: int32 */
             likeCount: number;
             liked: boolean;
             mine: boolean;
+            pictureRemovals?: components["schemas"]["PictureRemoval"][] | null;
             pictures: {
                 [key: string]: components["schemas"]["TacticPicture"];
             };
@@ -1679,6 +1918,11 @@ export interface components {
             /** @enum {string} */
             visibility: "private" | "link" | "public";
         };
+        WriteSuspensionResponse: {
+            reason?: string | null;
+            /** Format: date-time */
+            since: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1777,6 +2021,120 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
+    adminReports: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per tactic, its reports of the status; `hidden` lists the tactics hidden now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportsResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    removeReportedPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                pictureId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed with its family, as `/admin/card-pictures/remove`; the reason is logged with the count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveCardPictureResponse"];
+                };
+            };
+            /** @description `code`: `invalidReason`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `reportNotFound` or `pictureNotFound` (no live picture of the reported tactic). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    dismissReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every pending report of that tactic is `rejected`; logged when any was. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `reportNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -2032,6 +2390,252 @@ export interface operations {
             };
             /** @description `code`: `forbidden`. Not the admin. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    changeAdminSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The settings as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettingsResponse"];
+                };
+            };
+            /** @description `code`: `invalidSettings`: `signupOpen` is left out or null. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    hideTactic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Hidden, its pending reports `hidden`; nothing changes when it was hidden already. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `invalidReason` (1-500 characters, shown to the author verbatim). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `tacticNotFound`: none, or a private one, which the admin does not read. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    unhideTactic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shown again and the reason cleared; nothing changes when it was not hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `tacticNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    suspendedMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suspended members, the latest suspension first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspendedMemberResponse"][];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Suspended, now or already (then the first time stays and nothing is logged). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspendedMemberResponse"];
+                };
+            };
+            /** @description `code`: `invalidReason` or `adminNotSuspendable`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `memberNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    unsuspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Writing is open again, now or already (then nothing is logged). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `invalidReason`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `memberNotFound`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2554,7 +3158,8 @@ export interface operations {
                 boss?: string;
                 content?: "total_assault" | "grand_assault";
                 terrain?: "street" | "outdoor" | "indoor";
-                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description Repeated: a tactic of any of them. A repeated value counts once. */
+                armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
                 /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];
@@ -2750,6 +3355,42 @@ export interface operations {
             };
         };
     };
+    withdrawAtReconsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member and their data are deleted; the session ends. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `adminCannotWithdraw` (the admin's account stays), or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `noPendingReconsent`. Nothing waits here to agree to new terms. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     students: {
         parameters: {
             query?: never;
@@ -2777,7 +3418,8 @@ export interface operations {
                 boss?: string;
                 content?: "total_assault" | "grand_assault";
                 terrain?: "street" | "outdoor" | "indoor";
-                armorType?: "light" | "heavy" | "special" | "elastic" | "composite";
+                /** @description Repeated: a tactic of any of them. A repeated value counts once. */
+                armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
                 /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];
@@ -3457,6 +4099,66 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["TacticProblem"];
+                };
+            };
+        };
+    };
+    reportTactic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Reported. The author is never told who reported. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), or `cannotReportOwn` (the author's own tactic). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `writeSuspended` or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `tacticNotFound`: no tactic the member may read. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `alreadyReported`: the member's report on it is still pending. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

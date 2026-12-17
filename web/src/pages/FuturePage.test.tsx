@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Forecast } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
-import { item, sampleForecast, student } from '../testing/forecastFixtures';
+import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 
 type Answer = () => Response | Promise<Response>;
 
@@ -61,21 +61,12 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
 
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('미래시');
-    // One line per sentence (user decision 2026-12-15), the words unchanged, and "1~3주 어긋날"
-    // kept together.
-    const intro = main.querySelector('.future-intro') as HTMLElement;
-    expect(
-      [...intro.querySelectorAll('.future-intro-line')].map((line) => line.textContent),
-    ).toEqual([
-      '한국 서버의 예상 일정입니다.',
-      '"확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다.',
-      '이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
-    ]);
-    expect(intro.querySelector('.future-intro-keep')?.textContent).toBe('1~3주 어긋날');
-    // Read as text (a screen reader, a copy), the sentences keep a space between them.
-    expect(intro.textContent).toBe(
-      '한국 서버의 예상 일정입니다. "확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다. 이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
-    );
+    // The intro is behind a "?" beside the title (direction.md 52.8): closed at first, out of
+    // the DOM, and the button names it and points at it.
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    expect(help.getAttribute('aria-expanded')).toBe('false');
+    expect(main.querySelector('.future-help')).toBeNull();
+    expect(help.closest('.future-title')?.querySelector('h1')?.textContent).toBe('미래시');
     expect(
       await within(main).findByText(
         '마지막 갱신 12월 4일 06:10 · 일본 기록을 모으는 중(11월 30일부터)',
@@ -84,6 +75,101 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(document.title).toBe('미래시 · 몰루 아카이브');
     // The menu item is the page's own now, not the 준비 중 page.
     expect(within(main).queryByText('이 화면은 준비 중입니다.')).toBeNull();
+  });
+
+  it('opens the intro with one tap and keeps it open (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    // A touch tap: down, up, then the focus and the click.
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    fireEvent.pointerUp(help, { pointerType: 'touch' });
+    act(() => help.focus());
+    fireEvent.click(help);
+    expect(main.querySelector('.future-help')).not.toBeNull();
+  });
+
+  it('keeps the intro open when the pointer that opened it clicks the "?" (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+
+    // A mouse hovers (it opens), then clicks at a human pace: the click makes it a press, open.
+    fireEvent.pointerEnter(help, { pointerType: 'mouse' });
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    act(() => help.focus());
+    fireEvent.pointerUp(help, { pointerType: 'mouse' });
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    // A press now: leaving does not close it, a second click does.
+    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
+    expect(note()).not.toBeNull();
+    fireEvent.pointerDown(help, { pointerType: 'mouse' });
+    fireEvent.click(help);
+    expect(note()).toBeNull();
+  });
+
+  it('opens nothing on focus alone: Enter or Space toggles it, as a toggletip (QA of PR 255)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+    act(() => help.focus());
+    expect(note()).toBeNull();
+    // Enter and Space press a button: its click.
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(note()).toBeNull();
+    expect(document.activeElement).toBe(help);
+    fireEvent.click(help);
+    fireEvent.click(help);
+    expect(note()).toBeNull();
+  });
+
+  it('opens the intro on hover and a press, and closes it (52.8)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+
+    // The bubble: a note the button controls, one paragraph per sentence, the words unchanged and
+    // "1~3주 어긋날" kept together.
+    fireEvent.pointerEnter(help, { pointerType: 'mouse' });
+    expect(help.getAttribute('aria-expanded')).toBe('true');
+    expect(note()?.getAttribute('role')).toBe('note');
+    expect(help.getAttribute('aria-controls')).toBe(note()?.id);
+    expect([...(note()?.querySelectorAll('p') ?? [])].map((p) => p.textContent)).toEqual([
+      '한국 서버의 예상 일정입니다.',
+      '"확정"은 공지나 게임에 이미 나온 일정이고, "예상"은 일본 일정으로 계산한 날짜라 1~3주 어긋날 수 있습니다.',
+      '이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
+    ]);
+    expect(note()?.querySelector('.future-intro-keep')?.textContent).toBe('1~3주 어긋날');
+    // Leaving with the pointer closes a hover.
+    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
+    expect(note()).toBeNull();
+
+    // A tap opens it and leaving does not close it; a second press closes it, and so does a press
+    // outside.
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    act(() => help.focus());
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'touch' });
+    expect(note()).not.toBeNull();
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    fireEvent.click(help);
+    expect(note()).toBeNull();
+    fireEvent.pointerDown(help, { pointerType: 'touch' });
+    fireEvent.click(help);
+    expect(note()).not.toBeNull();
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+    expect(note()).toBeNull();
   });
 
   it('draws 진행 중 and the month heads, each row read as date, kind, state, name, pickups, note', async () => {
@@ -98,21 +184,21 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '2027년 1월',
     ]);
     expect(rows('진행 중')).toEqual([
-      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각시험학생가복각시험학생나(아르바이트)복각 한정',
+      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
       '12/1 ~ 12/84일 남음제약해제결전확정시험보스가폭발 야외',
       '11/24부터메인 스토리확정Vol.5 3장',
     ]);
     expect(rows('2026년 12월')).toEqual([
       '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나신비폭발 시가지이 보스 택틱 보기',
-      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일시험학생다아카이브학생 91004신규',
-      '12/8 ~ 12/22D-4점검 후픽업확정시험학생라복각',
+      '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일Pick Up!학생 91004신규시험학생다아카이브',
+      '12/8 ~ 12/22D-4점검 후픽업확정Pick Up!시험학생라복각',
       '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다폭발관통 시가지이 보스 택틱 보기',
-      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003시험학생마신규',
+      '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003Pick Up!시험학생마신규',
     ]);
     expect(rows('2027년 1월')).toEqual([
-      '1/5 ~ 1/19D-32일본 9/30픽업예상시험학생바신규',
+      '1/5 ~ 1/19D-32일본 9/30픽업예상Pick Up!시험학생바신규',
       '2027년 1월 21일까지종합전술시험예상호위 시험 · 사격 시험일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
-      '2027년 1월 21일까지픽업예상시험학생사신규시험학생아신규일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
+      '2027년 1월 21일까지픽업예상Pick Up!시험학생사신규시험학생아신규일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.',
     ]);
     expect(screen.getByText('종합전술시험: 일정 확인 중')).toBeTruthy();
     // No 날짜 미정 group any more (plan 4.3).
@@ -152,7 +238,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       'future-kind',
       'future-banner',
       'future-name',
-      'portraits',
+      'future-pickups',
     ]);
     fireEvent.error(banners[0]);
     expect(container.querySelector('.future-banner')).toBeNull();
@@ -190,6 +276,117 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     );
   });
 
+  // Design standard 55: one zone per row, labelled "Pick Up!", 신규 first with a silent "New".
+  describe('the pickup zone', () => {
+    const icons = (gacha: { pickup?: string | null; new?: string | null }) => () =>
+      Response.json({
+        terrain: {},
+        type: {},
+        class: {},
+        role: {},
+        tacticRole: {},
+        card: {},
+        common: {},
+        block: {},
+        button: {},
+        spec: {},
+        startSkill: {},
+        comingSoon: {},
+        gacha,
+      });
+
+    function mixedRow(): Forecast {
+      const forecast = sampleForecast();
+      forecast.items.push(
+        item({
+          kind: 'event',
+          startsAt: '2027-01-20T02:00:00Z',
+          endsAt: '2027-02-03T02:00:00Z',
+          event: {
+            eventId: 9010,
+            runType: 'first',
+            name: '픽업 시험 이벤트',
+            bannerUrl: null,
+            enterUrl: null,
+          },
+          pickups: [
+            pickup({
+              startsAt: '2027-01-20T02:00:00Z',
+              endsAt: '2027-02-03T02:00:00Z',
+              students: [
+                student(81, '복각학생', { runType: 'rerun', kind: 'limited' }),
+                student(82, '신규학생', { runType: 'first', kind: 'limited' }),
+              ],
+            }),
+          ],
+        }),
+      );
+      return forecast;
+    }
+
+    function zoneOf(name: string): HTMLElement {
+      const row = screen
+        .getAllByRole('listitem')
+        .find(
+          (each) =>
+            each.parentElement?.classList.contains('future-list') &&
+            each.textContent?.includes(name),
+        );
+      const zone = row?.querySelector('.future-pickups');
+      if (!(zone instanceof HTMLElement)) throw new Error(`no pickup zone in the row of ${name}`);
+      return zone;
+    }
+
+    it('labels the zone with the Pick Up! picture and puts 신규 first with the New sticker', async () => {
+      stubFetch(json(mixedRow()), {
+        '/api/v1/icons': icons({
+          pickup: '/images/ui/gacha/pickup.png',
+          new: '/images/ui/gacha/new.png',
+        }),
+      });
+      render(<App />);
+      await screen.findByRole('region', { name: '진행 중' });
+
+      const zone = zoneOf('픽업 시험 이벤트');
+      const tab = await within(zone).findByRole('img', { name: 'Pick Up!' });
+      expect(tab.getAttribute('src')).toBe('/images/ui/gacha/pickup.png');
+      // The label comes before the list.
+      expect(zone.firstElementChild).toBe(tab);
+      const students = [...zone.querySelectorAll('.portrait')];
+      expect(students.map((each) => each.querySelector('.portrait-base')?.textContent)).toEqual([
+        '신규학생',
+        '복각학생',
+      ]);
+      const sticker = students[0].querySelector('.pickup-new');
+      expect(sticker?.getAttribute('src')).toBe('/images/ui/gacha/new.png');
+      expect(sticker?.getAttribute('alt')).toBe('');
+      expect(sticker?.getAttribute('aria-hidden')).toBe('true');
+      expect(students[1].querySelector('.pickup-new')).toBeNull();
+      // Read: the label, then each student and band; the sticker says nothing.
+      expect(readText(zone).replace(/\s+/g, ' ').trim()).toBe('신규학생신규 한정복각학생복각 한정');
+      expect(tab.getAttribute('alt')).toBe('Pick Up!');
+    });
+
+    it('draws text in their places without the pictures', async () => {
+      stubFetch(json(mixedRow()), { '/api/v1/icons': icons({ pickup: null, new: null }) });
+      render(<App />);
+      await screen.findByRole('region', { name: '진행 중' });
+
+      const zone = zoneOf('픽업 시험 이벤트');
+      const tab = zone.querySelector('.pickup-tab');
+      expect(tab?.tagName).toBe('SPAN');
+      expect(tab?.textContent).toBe('Pick Up!');
+      expect(zone.firstElementChild).toBe(tab);
+      const sticker = zone.querySelector('.portrait .pickup-new');
+      expect(sticker?.tagName).toBe('SPAN');
+      expect(sticker?.textContent).toBe('New');
+      expect(sticker?.getAttribute('aria-hidden')).toBe('true');
+      expect(readText(zone).replace(/\s+/g, ' ').trim()).toBe(
+        'Pick Up!신규학생신규 한정복각학생복각 한정',
+      );
+    });
+  });
+
   // 43.5 item 1: no tactic counts anywhere, so the page asks the tactic list nothing.
   it('links each assault row to its boss tactics with no count, and asks for no count', async () => {
     const fetchMock = stubFetch(json(sampleForecast()));
@@ -197,9 +394,10 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     await screen.findByRole('region', { name: '진행 중' });
 
     const links = screen.getAllByRole('link', { name: '이 보스 택틱 보기' });
-    // The link asks for the row's own content: a 대결전 row is not a 총력전 list.
+    // The link asks for the row's own content: a 대결전 row is not a 총력전 list. A 총력전 carries
+    // every type the forecast gives, in the toggles' order; a 대결전 none (전체; direction.md 50.4).
     expect(links.map((each) => each.getAttribute('href'))).toEqual([
-      '/tactics?boss=test&content=total_assault',
+      '/tactics?boss=test&content=total_assault&armorType=light&armorType=special',
       '/tactics?boss=test2&content=grand_assault',
     ]);
     for (const link of links) expect(link.classList.contains('text-action')).toBe(true);

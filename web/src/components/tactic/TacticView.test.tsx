@@ -474,8 +474,8 @@ describe("step 8's additions", () => {
     { id: 5, name: '시험학생오', tacticRole: 'dealer', imageUrl: null, formNo: null },
   ] as const;
   const STEP8_GIMMICKS = [
-    { id: 1, name: '퍼즈컨', playerAction: true, arrowBefore: true },
-    { id: 2, name: '오토', playerAction: true, arrowBefore: false },
+    { id: 1, name: '퍼즈컨', playerAction: true, arrowBefore: true, studentTarget: false },
+    { id: 2, name: '오토', playerAction: true, arrowBefore: false, studentTarget: false },
   ];
   const names = new TacticNames(STEP8_STUDENTS, STEP8_GIMMICKS);
   const DOCUMENT: TacticDocument = {

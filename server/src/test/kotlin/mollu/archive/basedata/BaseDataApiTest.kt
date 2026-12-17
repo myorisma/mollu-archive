@@ -7,6 +7,7 @@ import mollu.archive.account.Provider
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.report.ReportReason
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastGroup
@@ -533,7 +534,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     // The pickup band's kind (design standard 43.5 item 6).
                     RecruitKind.entries,
                 ).map { entries -> entries.map { it.code } } +
-                listOf(ScheduleReason.entries.map { it.code })
+                listOf(ScheduleReason.entries.map { it.code }) +
+                // The report reasons (spec 11.4).
+                listOf(ReportReason.entries.map { it.code })
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }

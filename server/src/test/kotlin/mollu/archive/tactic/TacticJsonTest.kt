@@ -80,7 +80,7 @@ class TacticJsonTest {
 
         val second = assertIs<Step.Card>(party.steps[1])
         assertEquals(Timing.TimeRemaining("03:30.000"), second.timing)
-        assertEquals(Block.Gimmick("b3", 31), second.blocks[0])
+        assertEquals(Block.Gimmick("b3", 31, null), second.blocks[0])
         assertEquals(Block.Ex("b4", 10001, null, Target.Gimmick(32), null), second.blocks[1])
         assertNull(second.memo)
 
@@ -113,6 +113,27 @@ class TacticJsonTest {
             )
         val card = assertIs<Step.Card>(mapper.readValue(json, TacticDocument::class.java).parties[0].steps[0])
         assertEquals(listOf(Block.Copy("b1", 10001, Target.Boss), Block.Copy("b2", 20001, null)), card.blocks)
+        val written = mapper.writeValueAsString(mapper.readValue(json, TacticDocument::class.java))
+        assertEquals(mapper.readTree(json), mapper.readTree(written))
+    }
+
+    /** Spec 6.3 "Target of a gimmick block": an optional target, as a skill block's. */
+    @Test
+    fun `a gimmick block reads and writes back the same, with a target or without`() {
+        val json =
+            doc(
+                steps =
+                    card(
+                        """{"type":"gimmick","id":"b1","gimmickId":9,""" +
+                            """"target":{"kind":"student","studentId":10001}},""" +
+                            """{"type":"gimmick","id":"b2","gimmickId":9}""",
+                    ),
+            )
+        val card = assertIs<Step.Card>(mapper.readValue(json, TacticDocument::class.java).parties[0].steps[0])
+        assertEquals(
+            listOf(Block.Gimmick("b1", 9, Target.Student(10001)), Block.Gimmick("b2", 9, null)),
+            card.blocks,
+        )
         val written = mapper.writeValueAsString(mapper.readValue(json, TacticDocument::class.java))
         assertEquals(mapper.readTree(json), mapper.readTree(written))
     }
@@ -769,7 +790,7 @@ class TacticJsonTest {
                 likeCount = 2,
                 liked = true,
                 tactic = content(),
-                gimmicks = listOf(TacticGimmick(31, "그로기", false, arrowBefore = true)),
+                gimmicks = listOf(TacticGimmick(31, "그로기", false, arrowBefore = true, studentTarget = false)),
                 exTags = emptyList(),
                 boss = TacticBoss("binah", "비나", ArmorType.HEAVY, null, null, null, PortraitFace.CENTER),
                 season = null,
@@ -811,7 +832,9 @@ class TacticJsonTest {
         assertFalse(tree["hidden"].booleanValue())
         assertEquals("2026-11-27T01:00:00Z", tree["updatedAt"].stringValue())
         assertEquals(
-            mapper.readTree("""[{"id":31,"name":"그로기","playerAction":false,"arrowBefore":true}]"""),
+            mapper.readTree(
+                """[{"id":31,"name":"그로기","playerAction":false,"arrowBefore":true,"studentTarget":false}]""",
+            ),
             tree["gimmicks"],
         )
         // Null fields stay in the body, so the screen can tell "no season" from a missing field.

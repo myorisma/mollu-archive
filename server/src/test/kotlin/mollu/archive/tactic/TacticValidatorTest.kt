@@ -25,6 +25,7 @@ import mollu.archive.tactic.TacticTestData.EX_TAG_10001_OFF
 import mollu.archive.tactic.TacticTestData.EX_TAG_20001
 import mollu.archive.tactic.TacticTestData.FORM_DEALER
 import mollu.archive.tactic.TacticTestData.FORM_TANKER
+import mollu.archive.tactic.TacticTestData.RETREAT_GIMMICK
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.SPECIAL_20002
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
@@ -227,6 +228,43 @@ class TacticValidatorTest {
                 TacticError(TacticReason.UNKNOWN_EX_TAG, "$party0/steps/0/blocks/0/exTagId"),
             ),
             errors(withBlocks(ex("b1", 99999, exTagId = EX_TAG_10001))),
+        )
+    }
+
+    @Test
+    fun `a gimmick with the student target flag may name a member of its party`() {
+        // party(): STRIKER_10001 and SPECIAL_20001; a special is a member too (spec 6.5-2).
+        assertValid(
+            withBlocks(
+                gimmick("b1", RETREAT_GIMMICK),
+                gimmick("b2", RETREAT_GIMMICK, Target.Student(STRIKER_10001)),
+                gimmick("b3", RETREAT_GIMMICK, Target.Student(SPECIAL_20001)),
+            ),
+        )
+    }
+
+    @Test
+    fun `a gimmick target is refused without the flag, of another kind, or for a non-member`() {
+        assertEquals(
+            listOf(
+                TacticError(TacticReason.GIMMICK_TARGET_NOT_ALLOWED, "$party0/steps/0/blocks/0/target"),
+                TacticError(TacticReason.GIMMICK_TARGET_NOT_ALLOWED, "$party0/steps/0/blocks/1/target"),
+                TacticError(TacticReason.GIMMICK_TARGET_NOT_MEMBER, "$party0/steps/0/blocks/2/target/studentId"),
+            ),
+            errors(
+                withBlocks(
+                    gimmick("b1", COMMON_GIMMICK, Target.Student(STRIKER_10001)),
+                    gimmick("b2", RETREAT_GIMMICK, Target.Boss),
+                    // A student that exists but is not in this party.
+                    gimmick("b3", RETREAT_GIMMICK, Target.Student(STRIKER_9001)),
+                ),
+            ),
+        )
+        // An unknown student is named once, as unknown.
+        assertOnly(
+            TacticReason.UNKNOWN_STUDENT,
+            "$party0/steps/0/blocks/0/target/studentId",
+            withBlocks(gimmick("b1", RETREAT_GIMMICK, Target.Student(99999))),
         )
     }
 
@@ -1068,9 +1106,10 @@ class TacticValidatorTest {
 
         private val gimmicks =
             listOf(
-                GimmickReference(COMMON_GIMMICK, null),
-                GimmickReference(ALPHA_GIMMICK, ALPHA),
-                GimmickReference(BRAVO_GIMMICK, BRAVO),
+                GimmickReference(COMMON_GIMMICK, null, studentTarget = false),
+                GimmickReference(ALPHA_GIMMICK, ALPHA, studentTarget = false),
+                GimmickReference(BRAVO_GIMMICK, BRAVO, studentTarget = false),
+                GimmickReference(RETREAT_GIMMICK, null, studentTarget = true),
             ).associateBy { it.id }
 
         private fun boss(

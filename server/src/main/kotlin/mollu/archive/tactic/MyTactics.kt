@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.Parameters
 import io.swagger.v3.oas.annotations.enums.ParameterIn
@@ -16,6 +17,7 @@ import mollu.archive.basedata.Terrain
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.TACTICS
+import mollu.archive.picture.CardPictures
 import mollu.archive.security.CurrentMember
 import mollu.archive.tactic.document.CodeValue
 import mollu.archive.tactic.document.codeValueOf
@@ -63,8 +65,13 @@ data class MyTacticItem(
     val terrain: Terrain,
     val armorType: ArmorType,
     val visibility: Visibility,
-    /** Hidden by an admin. The reason comes in step 14. */
+    /** Hidden by an admin. */
     val hidden: Boolean,
+    /** Why, verbatim (spec 11.4, design 59.3). Left out when not hidden. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    val hiddenReason: String? = null,
+    /** The pictures an admin removed in the last 30 days that it still points at (design standard 60 ④); 0 when none. */
+    val removedPictures: Int = 0,
     /** An autosaved draft waits (step 9). */
     val hasDraft: Boolean,
     val createdAt: Instant,
@@ -202,6 +209,7 @@ class MyTacticService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
     private val list: TacticListService,
+    private val pictures: CardPictures,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -225,6 +233,7 @@ class MyTacticService(
             dsl
                 .select(
                     listOf(
+                        TACTICS.ID,
                         TACTICS.PUBLIC_ID,
                         TACTICS.TITLE,
                         TACTICS.BOSS_KEY,
@@ -233,6 +242,7 @@ class MyTacticService(
                         TACTICS.DIFFICULTY,
                         TACTICS.VISIBILITY,
                         TACTICS.HIDDEN_AT,
+                        TACTICS.HIDDEN_REASON,
                         TACTICS.DRAFT_SAVED_AT,
                         TACTICS.CREATED_AT,
                         TACTICS.UPDATED_AT,
@@ -260,6 +270,7 @@ class MyTacticService(
                 .offset((page - 1).toLong() * PAGE_SIZE)
                 .fetch()
         val (rows, students) = TacticCardRow.of(dsl, assets, records, log, "My tactics preview")
+        val removed = pictures.removedCounts(rows.map { it.record.get(TACTICS.ID)!! })
         val items =
             rows.map { row ->
                 val r = row.record
@@ -273,6 +284,8 @@ class MyTacticService(
                     armorType = row.armorType,
                     visibility = tacticCode(r.get(TACTICS.VISIBILITY)) { Visibility.fromCode(it) },
                     hidden = r.get(TACTICS.HIDDEN_AT) != null,
+                    hiddenReason = r.get(TACTICS.HIDDEN_AT)?.let { r.get(TACTICS.HIDDEN_REASON) },
+                    removedPictures = removed[r.get(TACTICS.ID)] ?: 0,
                     // tactics_draft_pair_check: the draft and its time are set together.
                     hasDraft = r.get(TACTICS.DRAFT_SAVED_AT) != null,
                     createdAt = r.get(TACTICS.CREATED_AT)!!.toInstant(),

@@ -318,12 +318,20 @@ ALTER SYSTEM SET effective_cache_size = '512MB';
 ALTER SYSTEM SET work_mem = '4MB';
 ALTER SYSTEM SET maintenance_work_mem = '64MB';
 ALTER SYSTEM SET password_encryption = 'scram-sha-256';
+-- The server log goes to journald, which keeps it at most 7 days (journald-mollu.conf), instead of
+-- files of its own under PGDATA (spec 11.3). Takes effect at the restart below.
+ALTER SYSTEM SET logging_collector = 'off';
 SQL
 systemctl reload postgresql
 if [ "$(psql_admin -tA -c 'select count(*) from pg_settings where pending_restart')" != "0" ]; then
   log "restarting PostgreSQL for new settings"
+  # The app stops first, so no request meets the database going away; it starts again below (the
+  # release step sees it inactive). Absent on a first install.
+  systemctl stop mollu 2> /dev/null || true
   systemctl restart postgresql
 fi
+# The files the log collector wrote before it was turned off (the PGDATA default, one per weekday).
+rm -f "$PGDATA"/log/postgresql-*.log
 # The password goes in on stdin, not on the command line where ps would show it.
 {
   printf '\\set pw %s\n' "$DB_PASSWORD"
@@ -461,6 +469,16 @@ elif [ -e "$mirror_timer" ] || [ -e "$mirror_unit" ]; then
   systemctl daemon-reload
   systemctl reset-failed mollu-assets-mirror.service mollu-assets-mirror.timer 2> /dev/null || true
   rm -rf /var/lib/mollu-assets /var/cache/mollu-assets-mirror
+fi
+
+# --- Journal retention -------------------------------------------------------------------------
+# At most 7 days of journal (spec 11.3: the privacy policy states it). A restart of journald keeps
+# the entries and applies the limits at once.
+mkdir -p /etc/systemd/journald.conf.d
+journald_changed="$(write_if_changed /etc/systemd/journald.conf.d/mollu.conf 644 root:root < "$HERE/journald-mollu.conf")"
+if [ -n "$journald_changed" ]; then
+  log "applying the journal retention"
+  systemctl restart systemd-journald
 fi
 
 # --- CloudWatch agent --------------------------------------------------------------------------

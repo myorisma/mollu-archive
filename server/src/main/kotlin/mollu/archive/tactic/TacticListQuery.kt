@@ -37,7 +37,8 @@ data class TacticListQuery(
     val bossKey: String?,
     val content: Content?,
     val terrain: Terrain?,
-    val armorType: ArmorType?,
+    /** Any of them (spec 8, 2026-12-15); empty is every type. */
+    val armorTypes: Set<ArmorType>,
     val difficulty: Difficulty?,
     /** All of them are in the tactic, as the member's own (not as an assist). */
     val include: List<StudentCondition>,
@@ -143,7 +144,7 @@ data class TacticListQuery(
                 bossKey = boss,
                 content = code("content") { Content.fromCode(it) },
                 terrain = code("terrain") { Terrain.fromCode(it) },
-                armorType = code("armorType") { ArmorType.fromCode(it) },
+                armorTypes = values("armorType").map { ArmorType.fromCode(it) ?: throw invalid() }.toSet(),
                 difficulty = code("difficulty") { Difficulty.fromCode(it) },
                 include = included,
                 exclude = excluded,

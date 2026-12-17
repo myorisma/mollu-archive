@@ -197,6 +197,8 @@ tasks.withType<Test> {
     // The WebP encoder loads a native library (JDK 25 warns without this, a later JDK refuses).
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("mollu.envFile", envFile.asFile.absolutePath)
+    // The run signs up many members from 127.0.0.1: the write limits ×1000 (RateLimitTest sets 1).
+    systemProperty("mollu.rate-limit.scale", "1000")
     systemProperty("mollu.openApiFile", openApiFile.asFile.absolutePath)
     systemProperty("mollu.webLimitsFile", webLimitsFile.asFile.absolutePath)
     inputs.file(webLimitsFile)
@@ -337,6 +339,20 @@ tasks.register<JavaExec>("uploadComingSoon") {
     args("--kind=coming-soon")
     providers.gradleProperty("comingSoonFolder").orNull?.let { args("--folder=$it") }
     providers.gradleProperty("comingSoonStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu ui-gacha <folder> [store]`: uploads the 미래시 pickup zone's "Pick Up!" and "New" (pickup.png and
+// new.png at the folder's top) into ui/gacha/ of the asset store (spec 11.1, design standard 55), as
+// uploadUiSprites. -PgachaFolder=<folder> is required.
+tasks.register<JavaExec>("uploadUiGacha") {
+    description = "Uploads the 미래시 pickup zone pictures from a local folder (-PgachaFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=gacha")
+    providers.gradleProperty("gachaFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("gachaStore").orNull?.let { args("--store=$it") }
 }
 
 // `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database

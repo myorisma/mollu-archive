@@ -19,6 +19,7 @@ import mollu.archive.tactic.document.Step
 import mollu.archive.tactic.document.TacticDocument
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
+import org.jooq.impl.SQLDataType
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionSynchronization
@@ -336,6 +337,71 @@ class CardPictures(
         if (uploads >= TacticLimits.PICTURE_UPLOADS_PER_HOUR) throw TacticException(TacticProblemCode.PICTURE_HOURLY)
     }
 
+    /**
+     * One admin removal the author is told about (spec 11.4 "The author is told"; design standard 60):
+     * the pictures of one removal that the saved document still points at.
+     */
+    data class PictureRemoval(
+        val count: Int,
+        val reason: String,
+        val removedAt: java.time.Instant,
+        val pictureIds: List<String>,
+    )
+
+    /**
+     * The admin removals of the last [NOTICE_DAYS] days among the pictures tactic [tacticId]'s saved
+     * document points at, newest first. For the author and the admins only.
+     */
+    fun removalsOf(tacticId: Long): List<PictureRemoval> =
+        noticed(listOf(tacticId))
+            .groupBy { it.removedAt to it.note }
+            .map { (key, rows) -> PictureRemoval(rows.size, key.second, key.first, rows.map { it.id }) }
+            .sortedByDescending { it.removedAt }
+
+    /** For 내 택틱: how many such pictures each of [tacticIds] points at, when any. */
+    fun removedCounts(tacticIds: Collection<Long>): Map<Long, Int> =
+        noticed(tacticIds).groupingBy { it.tacticId }.eachCount()
+
+    private class Noticed(
+        val id: String,
+        val tacticId: Long,
+        val note: String,
+        val removedAt: java.time.Instant,
+    )
+
+    private fun noticed(tacticIds: Collection<Long>): List<Noticed> {
+        if (tacticIds.isEmpty()) return emptyList()
+        return dsl
+            .select(CARD_PICTURES.ID, CARD_PICTURES.TACTIC_ID, CARD_PICTURES.REMOVED_NOTE, CARD_PICTURES.REMOVED_AT)
+            .from(CARD_PICTURES)
+            .join(TACTICS)
+            .on(TACTICS.ID.eq(CARD_PICTURES.TACTIC_ID))
+            .where(
+                CARD_PICTURES.TACTIC_ID
+                    .`in`(tacticIds)
+                    .and(CARD_PICTURES.STATE.eq(REMOVED))
+                    .and(CARD_PICTURES.REMOVED_REASON.eq(ADMIN))
+                    .and(CARD_PICTURES.REMOVED_AT.gt(now().minusDays(NOTICE_DAYS)))
+                    // The saved document still points at it, as the cleanup's orphan check reads it.
+                    .and(DSL.position(TACTICS.DOCUMENT.cast(SQLDataType.VARCHAR), CARD_PICTURES.ID).gt(0)),
+            ).orderBy(CARD_PICTURES.REMOVED_AT.desc(), CARD_PICTURES.ID)
+            .fetch {
+                Noticed(
+                    it.value1()!!,
+                    it.value2()!!,
+                    it.value3() ?: DEFAULT_REMOVED_NOTE,
+                    it.value4()!!.toInstant(),
+                )
+            }
+    }
+
+    /** A live picture for the admin's report list. */
+    data class LivePicture(
+        val pictureId: String,
+        val thumbUrl: String,
+        val url: String,
+    )
+
     /** What 그림 지우기 finds by an address (spec 8 `find-by-address`, design standard 54). */
     class Found(
         val pictureId: String,
@@ -378,17 +444,47 @@ class CardPictures(
         )
     }
 
+    /** The live card pictures of each of [tacticIds], oldest first: the admin's report list (spec 11.4). */
+    fun liveOf(tacticIds: Collection<Long>): Map<Long, List<LivePicture>> =
+        if (tacticIds.isEmpty()) {
+            emptyMap()
+        } else {
+            dsl
+                .selectFrom(CARD_PICTURES)
+                .where(CARD_PICTURES.TACTIC_ID.`in`(tacticIds).and(CARD_PICTURES.STATE.ne(REMOVED)))
+                .orderBy(CARD_PICTURES.CREATED_AT, CARD_PICTURES.ID)
+                .fetch()
+                .groupBy({ it.tacticId!! }) {
+                    LivePicture(it.id!!, assets.urlOf(it.thumbKey)!!, assets.urlOf(it.storageKey)!!)
+                }
+        }
+
+    /** Whether [pictureId] is a live picture of tactic [tacticId]. */
+    fun isLiveIn(
+        pictureId: String,
+        tacticId: Long,
+    ): Boolean =
+        dsl.fetchExists(
+            CARD_PICTURES,
+            CARD_PICTURES.ID
+                .eq(pictureId)
+                .and(CARD_PICTURES.TACTIC_ID.eq(tacticId))
+                .and(CARD_PICTURES.STATE.ne(REMOVED)),
+        )
+
     /**
      * 그림 지우기's removal (spec 8 `remove`, plan 8): picture [pictureId] and every live row of its
      * family, by family root or by the same hash, become removed (`admin`); their objects are
      * deleted and their paths invalidated after the commit, by the worker. One
      * `moderation_actions` row by [adminId] names the picture's tactic (spec 6.2). Answers the rows
      * removed, or null when [pictureId] is no live picture. The family's tactics are locked first,
-     * in ID order, as a tactic delete does ([removeOfTactic]).
+     * in ID order, as a tactic delete does ([removeOfTactic]). The admin's [reason], when given, is
+     * logged with the count (legal D2).
      */
     fun removeFamily(
         pictureId: String,
         adminId: Long,
+        reason: String? = null,
     ): Int? {
         if (!CardPictureSpool.PICTURE_ID.matches(pictureId)) return null
         val live = CARD_PICTURES.ID.eq(pictureId).and(CARD_PICTURES.STATE.ne(REMOVED))
@@ -414,7 +510,7 @@ class CardPictures(
         // Bounded: copies still appearing after that many rounds fail the removal (rolled back).
         var removed = 0
         for (round in 1..FAMILY_ROUNDS + 1) {
-            val more = remove(family, now, ADMIN)
+            val more = remove(family, now, ADMIN, reason ?: DEFAULT_REMOVED_NOTE)
             if (more == 0) break
             check(round <= FAMILY_ROUNDS) { "picture $pictureId: copies still appear after $FAMILY_ROUNDS rounds" }
             removed += more
@@ -438,7 +534,7 @@ class CardPictures(
             .set(MODERATION_ACTIONS.TARGET_ID, tactic?.value1())
             .set(MODERATION_ACTIONS.TARGET_TEXT, tactic?.let { "${it.value2()} ${it.value3()}" } ?: NOT_ATTACHED_TEXT)
             .set(MODERATION_ACTIONS.ACTION, REMOVE_CARD_PICTURE)
-            .set(MODERATION_ACTIONS.REASON, "family $removed")
+            .set(MODERATION_ACTIONS.REASON, listOfNotNull(reason, "family $removed").joinToString(" · "))
             .set(MODERATION_ACTIONS.CREATED_AT, now)
             .execute()
         return removed
@@ -485,6 +581,7 @@ class CardPictures(
         condition: org.jooq.Condition,
         now: OffsetDateTime,
         reason: String = DELETED,
+        note: String? = null,
     ): Int {
         val removed =
             dsl
@@ -492,6 +589,7 @@ class CardPictures(
                 .set(CARD_PICTURES.STATE, REMOVED)
                 .set(CARD_PICTURES.REMOVED_REASON, reason)
                 .set(CARD_PICTURES.REMOVED_AT, now)
+                .set(CARD_PICTURES.REMOVED_NOTE, note)
                 .where(condition.and(CARD_PICTURES.STATE.ne(REMOVED)))
                 .returningResult(CARD_PICTURES.ID, CARD_PICTURES.STORAGE_KEY, CARD_PICTURES.THUMB_KEY)
                 .fetch()
@@ -603,6 +701,12 @@ class CardPictures(
         const val REMOVED = "removed"
         const val DELETED = "deleted"
         const val ADMIN = "admin"
+
+        /** The reason recorded when the admin gives none (spec 11.4). */
+        const val DEFAULT_REMOVED_NOTE = "운영자가 지웠습니다"
+
+        /** How long the author is told: the removed row's tactic link lasts as long (KEEP_REMOVED). */
+        const val NOTICE_DAYS = 30L
 
         /** The log's action, target kind and the target text of a picture not attached yet (spec 6.2). */
         const val REMOVE_CARD_PICTURE = "removeCardPicture"

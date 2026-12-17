@@ -44,12 +44,17 @@ export type LikeResponse = components['schemas']['LikeResponse'];
 export type CreateTacticRequest = components['schemas']['CreateTacticRequest'];
 export type CreateTacticResponse = components['schemas']['CreateTacticResponse'];
 export type TacticEditResponse = components['schemas']['TacticEditResponse'];
+/** An admin's removal of card pictures, told to the author (spec 11.4). */
+export type PictureRemoval = components['schemas']['PictureRemoval'];
 /** A card picture as the edit and read answers list it, by its ID (plan 2026-12-08-card-pictures). */
 export type TacticPicture = components['schemas']['TacticPicture'];
 /** 그림 지우기's find (spec 8 `find-by-address`): the thumbnail, the tactic's ID, the family's size. */
 export type FoundCardPicture = components['schemas']['FoundCardPictureResponse'];
 /** The upload's answer: the picture's ID with its addresses and size. */
 export type CardPicture = components['schemas']['CardPictureResponse'];
+export type AdminSettings = components['schemas']['AdminSettingsResponse'];
+/** A row of 설정's suspended members (spec 11.3). */
+export type SuspendedMember = components['schemas']['SuspendedMemberResponse'];
 export type SaveTacticRequest = components['schemas']['SaveTacticRequest'];
 export type SaveTacticResponse = components['schemas']['SaveTacticResponse'];
 export type SaveDraftRequest = components['schemas']['SaveDraftRequest'];
@@ -77,6 +82,8 @@ export type ScheduleKind = ForecastItem['kind'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 
 export type Me = components['schemas']['MeResponse'];
+/** Since when and why the admin suspended the member's writing (spec 11.3). */
+export type WriteSuspension = components['schemas']['WriteSuspensionResponse'];
 export type Provider = components['schemas']['IdentityResponse']['provider'];
 export type SignupStatus = components['schemas']['SignupStatusResponse'];
 export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
@@ -120,7 +127,10 @@ export type ErrorCode =
   | 'unauthenticated'
   | 'forbidden'
   | 'csrf'
+  // 429 from the write request limits (spec 11.4), with `Retry-After`.
+  | 'tooManyRequests'
   | 'noPendingIdentity'
+  | 'noPendingReconsent'
   | 'termsVersionChanged'
   | 'ageNotConfirmed'
   | 'invalidDisplayName'
@@ -149,7 +159,9 @@ export type ErrorCode =
   | 'adminIdentity'
   | 'scheduleRejected'
   | 'baselinesRejected'
-  | 'scheduleNoticeNotFound';
+  | 'scheduleNoticeNotFound'
+  // 403 from a write of a member whose writing is suspended (spec 11.3).
+  | 'writeSuspended';
 
 /** What a tactic write's refusal carries beside its code (TacticProblem). */
 export type TacticRefusal = {
@@ -169,14 +181,22 @@ export class ApiError extends Error {
   readonly code: string | null;
   readonly errors: readonly TacticError[];
   readonly currentRevision: number | null;
+  /** The seconds a 429 says to wait (`Retry-After`), or null. */
+  readonly retryAfter: number | null;
 
-  constructor(status: number, code: string | null, refusal: TacticRefusal = {}) {
+  constructor(
+    status: number,
+    code: string | null,
+    refusal: TacticRefusal = {},
+    retryAfter: number | null = null,
+  ) {
     super(`HTTP ${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.errors = refusal.errors ?? [];
     this.currentRevision = refusal.currentRevision ?? null;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -207,7 +227,14 @@ async function toApiError(response: Response): Promise<ApiError> {
       // Not readable: the status alone.
     }
   }
-  return new ApiError(response.status, code, refusal);
+  // The write limits send the wait in whole seconds (spec 11.4).
+  const wait = Number(response.headers.get('Retry-After') ?? Number.NaN);
+  return new ApiError(
+    response.status,
+    code,
+    refusal,
+    Number.isSafeInteger(wait) && wait > 0 ? wait : null,
+  );
 }
 
 const ACCEPT = { Accept: 'application/json, application/problem+json' };
@@ -543,6 +570,26 @@ export function forkTactic(publicId: string): Promise<CreateTacticResponse> {
   );
 }
 
+/** Why a member reports a tactic (spec 11.3), in the window's order. */
+export type ReportReason = components['schemas']['AdminReport']['reason'];
+
+/**
+ * Reports a tactic to the admin (201). [note] goes only when there is one; `other` needs it.
+ *
+ * @throws ApiError 400 `invalidReport` or `cannotReportOwn`, 401, 403 `writeSuspended`, 404
+ *   `tacticNotFound`, 409 `alreadyReported`, 429.
+ */
+export async function reportTactic(
+  publicId: string,
+  reason: ReportReason,
+  note?: string,
+): Promise<void> {
+  await send('POST', `/api/v1/tactics/${encodeURIComponent(publicId)}/reports`, {
+    reason,
+    ...(note ? { note } : {}),
+  });
+}
+
 /**
  * Likes the tactic ([liked]) or takes the like back; either holds also when it did already. The
  * answer has the count after it. A like also keeps the tactic in the member's liked list (spec 8).
@@ -641,6 +688,11 @@ export async function withdraw(): Promise<void> {
   await send('DELETE', '/api/v1/me');
 }
 
+/** 탈퇴 at the login popup's re-consent step (204; spec 8, 2026-12-15): the waiting member leaves. */
+export async function withdrawAtReconsent(): Promise<void> {
+  await send('DELETE', '/api/v1/signup/member');
+}
+
 /** The framework's logout (204). It deletes the session and the CSRF cookie. */
 export async function logout(): Promise<void> {
   await send('POST', '/logout');
@@ -718,4 +770,94 @@ export function removeCardPicture(
   pictureId: string,
 ): Promise<components['schemas']['RemoveCardPictureResponse']> {
   return sendJson('POST', `${CARD_PICTURES_ADMIN}/remove`, { pictureId });
+}
+
+// 신고 (spec 11.3; direction.md 59.2). Admins only.
+
+export type AdminReports = components['schemas']['AdminReportsResponse'];
+export type AdminReportedTactic = components['schemas']['AdminReportedTactic'];
+export type AdminReport = components['schemas']['AdminReport'];
+/** The admin's report tabs: waiting, hidden tactics, and dismissed reports. */
+export type ReportStatus = 'pending' | 'hidden' | 'rejected';
+
+/** Per tactic, its reports of [status], newest tactic first, and the count of tactics waiting. */
+export function fetchAdminReports(
+  status: ReportStatus,
+  signal?: AbortSignal,
+): Promise<AdminReports> {
+  return getJson<AdminReports>(`/api/v1/admin/reports?${new URLSearchParams({ status })}`, signal);
+}
+
+/**
+ * Hides a tactic from everyone but its author (204); its pending reports become `hidden`. The
+ * author reads [reason] verbatim.
+ *
+ * @throws ApiError 400 `invalidReason`, 404 `tacticNotFound` (none, or a private one).
+ */
+export async function hideTactic(publicId: string, reason: string): Promise<void> {
+  await send('POST', `/api/v1/admin/tactics/${encodeURIComponent(publicId)}/hide`, { reason });
+}
+
+/** Shows a hidden tactic again and clears its reason (204). @throws ApiError 404. */
+export async function unhideTactic(publicId: string): Promise<void> {
+  await send('POST', `/api/v1/admin/tactics/${encodeURIComponent(publicId)}/unhide`, {});
+}
+
+/** Dismisses every pending report of the tactic report [id] is about (204). @throws ApiError 404. */
+export async function dismissReport(id: number): Promise<void> {
+  await send('POST', `/api/v1/admin/reports/${id}/dismiss`);
+}
+
+/**
+ * Removes a card picture of the reported tactic with its family; answers how many rows went.
+ *
+ * @throws ApiError 400 `invalidReason`, 404 `reportNotFound` or `pictureNotFound`.
+ */
+export function removeReportedPicture(
+  reportId: number,
+  pictureId: string,
+  reason: string,
+): Promise<components['schemas']['RemoveCardPictureResponse']> {
+  return sendJson(
+    'POST',
+    `/api/v1/admin/reports/${reportId}/card-pictures/${encodeURIComponent(pictureId)}/remove`,
+    { reason },
+  );
+}
+
+/**
+ * Stops a member's writing (spec 11.3); the member reads [reason] verbatim.
+ *
+ * @throws ApiError 400 `invalidReason` or `adminNotSuspendable`.
+ */
+export async function suspendMember(id: number, reason: string): Promise<void> {
+  await send('POST', `/api/v1/admin/users/${id}/suspend`, { reason });
+}
+
+// 설정 (spec 11.3; design standard 59.4). Admins only.
+
+const ADMIN = '/api/v1/admin';
+
+export function fetchAdminSettings(signal?: AbortSignal): Promise<AdminSettings> {
+  return getJson<AdminSettings>(`${ADMIN}/settings`, signal);
+}
+
+/** Changes the settings; answers them as they are now. */
+export function changeAdminSettings(
+  request: components['schemas']['AdminSettingsRequest'],
+): Promise<AdminSettings> {
+  return sendJson<AdminSettings>('PUT', `${ADMIN}/settings`, request);
+}
+
+/** The members whose writing is suspended, the latest suspension first. */
+export function fetchSuspendedMembers(signal?: AbortSignal): Promise<SuspendedMember[]> {
+  return getJson<SuspendedMember[]>(`${ADMIN}/users/suspended`, signal);
+}
+
+/**
+ * Lets the member write again (204). The server logs a reason with it, 1 to 500 characters: the
+ * screen sends a fixed one, as 정지 풀기 asks for none.
+ */
+export async function unsuspendMember(id: number): Promise<void> {
+  await send('POST', `${ADMIN}/users/${id}/unsuspend`, { reason: '정지 풀기' });
 }

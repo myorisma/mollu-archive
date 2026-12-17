@@ -455,6 +455,10 @@ describe('the type', () => {
       '@media (width < 40rem) .ig-meta:where(:not(.future-card *)): 0.8125rem',
       // The 미래시 raid card's name, 20px, 18px on a phone (direction.md 52.1).
       '.future-card .ig-boss-name: 1.25rem',
+      // The 미래시 pickup zone's text stand-ins for "Pick Up!" and "New", the pictures' size
+      // (direction.md 55.2, 55.3).
+      '.pickup-tab.is-text: 28px',
+      '.pickup-new.is-text: 13px',
       '@container card-column (inline-size < 34rem) .future-card .ig-boss-name: 1.125rem',
       // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
       '.future-lane-name: 13px',
@@ -483,6 +487,8 @@ describe('the type', () => {
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
       '.copy-warning: var(--size-2xs)',
+      // The report window's note counter (direction.md 59.1).
+      '.report-counter: var(--size-2xs)',
       // The growth table's name: the variant line and the 조력자 badge's letter (direction.md 32.2).
       '.growth-name-variant: var(--size-2xs)',
       '.growth-assist: var(--size-2xs)',
@@ -495,6 +501,8 @@ describe('the type', () => {
       '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
+      // The steps header's key hint caps, so the adders and the hint keep one row at 320 (57.2).
+      '.steps-keys kbd: var(--size-2xs)',
       '.keys-menu-list kbd, .pal-key: var(--size-2xs)',
       // The card picture slot's paste hint and its line for a picture not stored yet, inside the
       // 3.75rem slot (direction.md 3.3, 32.10).
@@ -521,6 +529,8 @@ describe('the type', () => {
       '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
+      // A report's note with its time on the admin's report list (direction.md 59.2).
+      '.report-quote: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -958,6 +968,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.portrait-shape::before',
     '.portrait-shape > span',
     '.account-state.is-linked::before',
+    // The 미래시 "?" (direction.md 52.8).
+    '.future-help-button > span',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1599,7 +1611,8 @@ describe('the scrollbar keeps its room on every page (direction.md 33.2)', () =>
     );
     // The dropdown list is placed in its box, not the viewport; its 100vw only bites under 22rem,
     // narrower than any window with a classic scrollbar. The 단축키 list hangs off a button, so it
-    // has no wider box to size from; its 100vw only trims it to the window.
+    // has no wider box to size from; its 100vw only trims it to the window. The 미래시 intro
+    // (direction.md 52.8) sizes from its title row instead (QA of PR 255).
     expect(wide.map((rule) => rule.selector)).toEqual([
       '.keys-menu-list:not([hidden])',
       '.dropdown-list',

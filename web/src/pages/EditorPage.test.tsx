@@ -14,6 +14,7 @@ import {
   EMPTY_DOCUMENT,
   editResponse,
   editServer,
+  RETREAT_GIMMICK,
 } from '../testing/editorFixtures';
 import { heldAnswer, isOff, notLoggedIn, problem, type Sent, settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
@@ -703,6 +704,42 @@ describe('EditorPage', () => {
     ).toBeNull();
   });
 
+  // direction.md 56.2: only a gimmick with the student target flag has the "+", and its picker
+  // offers the party's members only.
+  it('gives 퇴각 a "+" that picks one of the party, and other gimmicks none', async () => {
+    const withRetreat = structuredClone(EXAMPLE);
+    const first = withRetreat.parties[0].steps[0];
+    if (first.kind !== 'card') throw new Error('s1 is a card');
+    first.blocks.push(
+      { type: 'gimmick', id: 'r1', gimmickId: 34 },
+      { type: 'gimmick', id: 'r2', gimmickId: 31 },
+    );
+    editServer({}, editResponse(withRetreat), [...COMMON_GIMMICKS, RETREAT_GIMMICK]);
+    await openEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: '코스트 6.5' }));
+    const card = document.getElementById('card-s1') as HTMLElement;
+    expect(within(card).queryByRole('button', { name: '시험 공용 블록 대상 고르기' })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: '시험 퇴각 대상 고르기' }));
+
+    const list = screen.getByRole('list', { name: '대상 후보' });
+    const offered = within(list)
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    // The striker, then the special (the assist too); no 보스, gimmick or written-in one.
+    expect(offered).toEqual(['시험학생일', '시험학생이(수영복)']);
+    expect(screen.queryByRole('textbox', { name: '직접 입력' })).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(list).getByRole('button', { name: /시험학생이\(수영복\)/ }));
+    });
+    const block = card.querySelector('[data-focus="block-r1"]') as HTMLElement;
+    expect(block.textContent).toContain('시험 퇴각, 대상 시험학생이(수영복)');
+    expect(document.activeElement).toBe(block);
+    expect(
+      within(card).getByRole('button', { name: '시험 퇴각 대상 시험학생이(수영복) 빼기' }),
+    ).toBeTruthy();
+  });
+
   it('saves, and says so', async () => {
     const server = serveExample({
       [PUT]: savedAnswer(4),
@@ -1013,6 +1050,25 @@ describe('EditorPage', () => {
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
   });
 
+  // The write limits (spec 11.4): a pressed save over them says how long to wait.
+  it('says how long to wait when a pressed save is over the write limits', async () => {
+    serveExample({
+      [PUT]: () =>
+        new Response(JSON.stringify({ status: 429, code: 'tooManyRequests' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '30' },
+        }),
+    });
+    await openEditor();
+
+    typeTitle('새 제목');
+    fireEvent.click(saveButton());
+    await settle();
+    expect(
+      screen.getByText('저장하지 못했습니다. 요청이 많습니다. 30초 뒤에 다시 해 주세요.'),
+    ).toBeTruthy();
+  });
+
   it('has no delete: it is at the end of the read screen (direction.md 29.7)', async () => {
     serveExample();
     await openEditor();
@@ -1157,6 +1213,7 @@ describe('EditorPage palette: the boss gimmicks', () => {
       category: null,
       displayOrder: id,
       playerAction: false,
+      studentTarget: false,
       ...changes,
     };
   }
@@ -1712,6 +1769,17 @@ describe('EditorPage with the automatic draft', () => {
     );
     expect(noticeText()).toMatch(OFFER);
     expect(titleBox().hasAttribute('inert')).toBe(true);
+    expect(store.row.draft).toEqual(DRAFTED.draft);
+  });
+
+  it('says how long to wait when "버리기" is over the write limits', async () => {
+    const store = serveStore(DRAFTED);
+    await openEditor();
+    store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 90 });
+    await confirmDiscard();
+    expect(within(notice() as HTMLElement).getByRole('alert').textContent).toBe(
+      '임시저장본을 버리지 못했습니다. 요청이 많습니다. 2분 뒤에 다시 해 주세요.',
+    );
     expect(store.row.draft).toEqual(DRAFTED.draft);
   });
 
@@ -2493,7 +2561,7 @@ describe('EditorPage: the growth table', () => {
     const body = puts(sent).at(-1)?.body as { tactic: { document: TacticDocument } };
     expect(body.tactic.document.parties[0].steps).toEqual([]);
 
-    fireEvent.click(within(steps).getByRole('button', { name: '카드 추가' }));
+    fireEvent.click(within(steps).getAllByRole('button', { name: '카드 추가' })[0]);
     expect(examples()).toBeNull();
     expect(within(steps).queryByText(/예시입니다/)).toBeNull();
   });
@@ -3268,7 +3336,7 @@ describe('EditorPage: a full list says so on a press (direction.md 51.4)', () =>
     }));
     editServer({}, editResponse({ ...EXAMPLE, parties: [party('1파티', steps)] }));
     await openEditor();
-    const add = screen.getByRole('button', { name: '카드 추가' });
+    const add = screen.getAllByRole('button', { name: '카드 추가' })[0];
     expect(isOff(add)).toBe(false);
 
     const text = '한 파티의 카드와 구분선은 최대 300개까지입니다.';

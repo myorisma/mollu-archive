@@ -76,10 +76,14 @@ export const STUDENTS: TacticStudent[] = [
   },
 ];
 
-/** Gimmick 31 is common and on; 32 the boss's, done by the player, and switched off. */
+/**
+ * Gimmick 31 is common and on; 32 the boss's, done by the player, and switched off; 34 common with
+ * the student target flag (퇴각, spec 6.2).
+ */
 export const GIMMICKS: TacticGimmick[] = [
-  { id: 31, name: '시험 공용 블록', playerAction: false, arrowBefore: false },
-  { id: 32, name: '시험 부위', playerAction: true, arrowBefore: false },
+  { id: 31, name: '시험 공용 블록', playerAction: false, arrowBefore: false, studentTarget: false },
+  { id: 32, name: '시험 부위', playerAction: true, arrowBefore: false, studentTarget: false },
+  { id: 34, name: '시험 퇴각', playerAction: false, arrowBefore: false, studentTarget: true },
 ];
 
 /**

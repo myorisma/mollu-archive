@@ -96,6 +96,18 @@ data class MeResponse(
      * own line when there is none; with `custom` the own line; with `hidden` none. Left out: no line.
      */
     val cardLine: String? = null,
+    /**
+     * 쓰기 정지 (spec 11.4): the writes others see are refused with `writeSuspended` until lifted.
+     * Left out while the member may write.
+     */
+    val writeSuspension: WriteSuspensionResponse? = null,
+)
+
+/** Since when the member's writing is suspended, and why (legal G2b), for the member's notice. */
+data class WriteSuspensionResponse(
+    val since: Instant,
+    /** The reason of the latest suspension in the moderation log; null when none is logged. */
+    val reason: String?,
 )
 
 data class IdentityResponse(

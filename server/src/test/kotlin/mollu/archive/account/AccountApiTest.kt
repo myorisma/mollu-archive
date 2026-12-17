@@ -64,7 +64,14 @@ class AccountApiTest : AccountDbTest() {
                 .response
         val me = body(response)
         assertEquals(
-            setOf("displayName", "role", "joinedAt", "identities", "namecardBackground", "namecardLineMode"),
+            setOf(
+                "displayName",
+                "role",
+                "joinedAt",
+                "identities",
+                "namecardBackground",
+                "namecardLineMode",
+            ),
             me.propertyNames().toSet(),
         )
         assertEquals("선생", me["displayName"].asString())

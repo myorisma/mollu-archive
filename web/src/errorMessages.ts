@@ -5,7 +5,11 @@ const MESSAGES: Record<ErrorCode, string> = {
   unauthenticated: '로그인이 만료되었습니다. 다시 로그인해 주세요.',
   forbidden: '권한이 없습니다.',
   csrf: '요청을 확인하지 못했습니다. 화면을 새로 고친 뒤 다시 시도해 주세요.',
+  // The write request limits (spec 11.4) without a wait; with one, [tooManyText].
+  tooManyRequests: '요청이 많습니다. 잠시 뒤에 다시 해 주세요.',
   noPendingIdentity: '로그인한 지 30분이 지났거나 로그인 정보가 없습니다. 다시 로그인해 주세요.',
+  // 탈퇴 at re-consent (spec 8): the step expired, or the member agreed in another tab.
+  noPendingReconsent: '다시 동의하는 단계가 끝났습니다. 다시 로그인해 주세요.',
   termsVersionChanged: '약관이 바뀌었습니다. 바뀐 약관을 읽고 다시 동의해 주세요.',
   ageNotConfirmed: '만 14세 이상인지 확인해 주세요.',
   invalidDisplayName:
@@ -51,10 +55,27 @@ const MESSAGES: Record<ErrorCode, string> = {
   scheduleRejected: '초안에 수정할 곳이 있습니다.',
   baselinesRejected: '일본 기준일에 수정할 곳이 있습니다.',
   scheduleNoticeNotFound: '이미 삭제한 공지입니다.',
+  // A write the admin's suspension refuses (spec 11.3); the presses of 59.5 say theirs with
+  // [suspendedText].
+  writeSuspended: '글쓰기가 정지된 계정입니다.',
 };
 
 function isErrorCode(code: string): code is ErrorCode {
   return Object.hasOwn(MESSAGES, code);
+}
+
+/** A 429's sentence with the server's wait: seconds, or from 60 the minutes rounded up (design). */
+export function tooManyText(seconds: number): string {
+  const wait = seconds < 60 ? `${seconds}초` : `${Math.ceil(seconds / 60)}분`;
+  return `요청이 많습니다. ${wait} 뒤에 다시 해 주세요.`;
+}
+
+/** What a refused press could not do (design standard 59.5). */
+export type SuspendedPress = '복제할' | '좋아요를 누를' | '이름을 바꿀';
+
+/** A press refused with 403 `writeSuspended` (design standard 59.5). */
+export function suspendedText(press: SuspendedPress): string {
+  return `글쓰기가 정지된 계정이라 ${press} 수 없습니다.`;
 }
 
 /** The sentence for one `code`, for a screen that shows it without the error at hand. */
@@ -69,6 +90,9 @@ export function codeMessage(code: ErrorCode): string {
 export function errorMessage(error: unknown, failed?: string): string {
   const lead = failed ? `${failed} ` : '';
   if (error instanceof ApiError) {
+    if (error.code === 'tooManyRequests' && error.retryAfter !== null) {
+      return lead + tooManyText(error.retryAfter);
+    }
     if (error.code !== null && isErrorCode(error.code)) return lead + MESSAGES[error.code];
     return `${failed ?? '요청을 처리하지 못했습니다.'} 잠시 뒤 다시 시도해 주세요. (HTTP ${error.status})`;
   }

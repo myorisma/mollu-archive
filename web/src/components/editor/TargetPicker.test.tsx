@@ -7,7 +7,10 @@ import { TargetPicker } from './TargetPicker';
 vi.mock('./EditorContext', () => ({
   useEditor: () => ({ content: { document: { parties: [] } }, names: {}, bossGimmicks: [] }),
 }));
-vi.mock('../../tactic/editor/targets', () => ({ targetCandidates: () => [] }));
+vi.mock('../../tactic/editor/targets', () => ({
+  targetCandidates: () => [{ kind: 'boss' }],
+  memberCandidates: () => [],
+}));
 
 afterEach(cleanup);
 
@@ -58,5 +61,32 @@ describe('TargetPicker with 직접 입력 empty', () => {
     expect(document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
       '대상을 입력해 주세요.',
     );
+  });
+});
+
+// direction.md 56.2: a 퇴각 block's picker offers the party's members only, with no 보스 and
+// nothing written in.
+describe('TargetPicker for a 퇴각 block', () => {
+  it('offers no 보스 and no 직접 입력', () => {
+    render(
+      <TargetPicker
+        party={0}
+        membersOnly
+        onPick={() => {}}
+        onClose={() => {}}
+        returnFocus={createRef()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: '보스' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '직접 입력' })).toBeNull();
+    expect(screen.getByText('이 파티의 학생 중에서 고릅니다.')).toBeTruthy();
+  });
+
+  it('offers 보스 and 직접 입력 for a skill block', () => {
+    render(
+      <TargetPicker party={0} onPick={() => {}} onClose={() => {}} returnFocus={createRef()} />,
+    );
+    expect(screen.getByRole('button', { name: '보스' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: '직접 입력' })).toBeTruthy();
   });
 });

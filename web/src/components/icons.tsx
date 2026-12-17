@@ -82,6 +82,15 @@ export function ForkIcon() {
   );
 }
 
+/** A flag on its pole before the read screen's "신고" (direction.md 59.1). */
+export function FlagIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
+      <path d="M3.5 14V2.5 M3.5 3h8.5l-2 3 2 3H3.5" {...LINE} />
+    </svg>
+  );
+}
+
 /** Two sheets before "링크 복사". */
 export function CopyIcon() {
   return (

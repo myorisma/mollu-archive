@@ -1,7 +1,8 @@
 # Managed by infra/server/install.sh. The daily card picture cleanup (Step 14b, card pictures plan
 # 3.4): unsaved and given-up uploads, delete and copy jobs written again into the spool, old removed
-# rows, and keys under user/card-pictures/ that no row names. mollu-clean-card-pictures.timer starts
-# it once a day; the jobs it writes start the worker (mollu-card-picture-worker.path).
+# rows, moderation records and handled reports past 3 years, and keys under user/card-pictures/
+# that no row names. mollu-clean-card-pictures.timer starts it once a day; the jobs it writes start
+# the worker (mollu-card-picture-worker.path).
 #
 # Installed to /usr/local/lib/systemd/system/ like the copy units, so that it can be masked.
 #

@@ -2,6 +2,7 @@ package mollu.archive.security
 
 import jakarta.servlet.DispatcherType
 import mollu.archive.account.UserAccountRepository
+import org.jooq.DSLContext
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -20,6 +21,7 @@ import org.springframework.security.web.authentication.logout.HttpStatusReturnin
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.context.SecurityContextRepository
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository
+import org.springframework.security.web.csrf.CsrfFilter
 import org.springframework.security.web.savedrequest.NullRequestCache
 import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter
@@ -71,6 +73,8 @@ class SecurityConfig {
         passkeySuccess: PasskeyLoginSuccessHandler,
         passkeyFailure: PasskeyLoginFailureHandler,
         users: UserAccountRepository,
+        dsl: DSLContext,
+        limiter: RateLimiter,
     ): SecurityFilterChain {
         val registrations = providers.registrations
         http {
@@ -86,6 +90,8 @@ class SecurityConfig {
                 authorize(HttpMethod.POST, "/api/v1/signup", permitAll)
                 // The popup's 취소 drops the waiting login (spec 14 item 70), with the CSRF token.
                 authorize(HttpMethod.DELETE, "/api/v1/signup", permitAll)
+                // Leaving at the re-consent step: the controller checks the pending login (spec 8).
+                authorize(HttpMethod.DELETE, "/api/v1/signup/member", permitAll)
                 // The palette's lists (plan step 8, section 3.3): gimmick names are public, like
                 // the base data.
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/gimmicks", permitAll)
@@ -125,6 +131,8 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/api/v1/tactics/*/like", hasRole(MEMBER))
                 // A card picture (Step 14b, card pictures plan 4): the author check is the service's.
                 authorize(HttpMethod.POST, "/api/v1/tactics/*/pictures", hasRole(MEMBER))
+                // A report (spec 11.4): members, on a tactic they may read (the service's check).
+                authorize(HttpMethod.POST, "/api/v1/tactics/*/reports", hasRole(MEMBER))
                 authorize("/api/v1/admin/**", hasRole(ADMIN))
                 authorize("/api/**", denyAll)
                 // springdoc closes the document in production (404).
@@ -189,6 +197,8 @@ class SecurityConfig {
             // Before the login is loaded: a member session past its absolute limit is deleted
             // first, and the request goes on as a visitor's.
             addFilterBefore<SecurityContextHolderFilter>(MemberSessionLimitFilter(clock, auth.memberSessionTimeout))
+            // After the CSRF check, with the login loaded: the write request limits (spec 11.4).
+            addFilterAfter<CsrfFilter>(RateLimitFilter(limiter))
         }
         // CSRF stays on, in the form Spring Security 7 has for a single-page app: the token in the
         // cookie XSRF-TOKEN, which the screen reads, and back in the header X-XSRF-TOKEN. This one
@@ -221,6 +231,10 @@ class SecurityConfig {
         // adds its registration filter after the rules as well, but while the chain is built, so
         // this one, added first, runs first: after the member check, before the registration.
         http.addFilterAfter(PasskeyLabelFilter(), AuthorizationFilter::class.java)
+        // 쓰기 정지 (spec 11.4): after the rules too, so only a member's checked writes are looked up.
+        // The request limits (after CsrfFilter) run before it: a suspended member's refused writes still
+        // count, so repeating them is limited before each one costs this filter's lookup.
+        http.addFilterAfter(WriteSuspensionFilter(dsl), AuthorizationFilter::class.java)
         return http.build()
     }
 

@@ -508,8 +508,16 @@ describe('blocks', () => {
       studentId: 10001,
       variant: '카드 변형',
     });
-    // A gimmick block has no student or target.
-    expect(setTarget(content(), 0, 's2', 'b3', { kind: 'boss' })).toEqual(content());
+    // A gimmick block takes a student (퇴각, spec 6.3); a written-in block has no target.
+    const retreat = setTarget(content(), 0, 's2', 'b3', { kind: 'student', studentId: 10001 });
+    expect(card(retreat, 's2').blocks[0]).toMatchObject({
+      type: 'gimmick',
+      target: { kind: 'student', studentId: 10001 },
+    });
+    expect(card(setTarget(retreat, 0, 's2', 'b3', null), 's2').blocks[0]).not.toHaveProperty(
+      'target',
+    );
+    expect(setTarget(content(), 0, 's4', 'b5', { kind: 'boss' })).toEqual(content());
   });
 
   // Spec 6.3 "사본 블록": a copy goes in, takes a target and goes out as a skill block does.

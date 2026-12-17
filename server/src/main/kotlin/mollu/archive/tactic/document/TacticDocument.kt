@@ -222,11 +222,16 @@ sealed interface Block {
         val target: Target?,
     ) : Block
 
+    /**
+     * [target] is allowed only of kind `student`, only when the gimmick has the student target flag,
+     * and only for a member of the party (퇴각, spec 6.3, 6.5-2); the validator checks it.
+     */
     @JsonTypeName("gimmick")
     @Schema(name = "GimmickBlock")
     data class Gimmick(
         override val id: String,
         val gimmickId: Long,
+        val target: Target?,
     ) : Block
 
     @JsonTypeName("custom")

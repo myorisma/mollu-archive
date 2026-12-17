@@ -9,10 +9,10 @@ Live site: https://mollu-archive.app
 
 ## Unofficial fan site
 
-Mollu Archive is an unofficial fan site for Blue Archive. It is not affiliated with NEXON,
-NEXON Games or Yostar, and it is run without any commercial purpose.
+Mollu Archive is an unofficial fan site for Blue Archive. It is not affiliated with NEXON or
+NEXON Games, and it is run without any commercial purpose.
 
-The rights to Blue Archive's game images and content belong to NEXON Games, NEXON and Yostar.
+The rights to Blue Archive's game images and content belong to NEXON and NEXON Games.
 Student, boss and season data, student icons and terrain and type icons come from
 [SchaleDB](https://schaledb.com/). Class labels and boss banners come from the Blue Archive game.
 Game images are kept in the service's asset store, not in this repository, and are taken down on
@@ -82,7 +82,7 @@ Gradle is not installed separately: `server\gradlew.bat` fetches it.
 | `mollu event-pictures <banner\|enter> <folder> [store]` | Uploads the 미래시 event pictures (the event banners, or the round event pictures) from a local folder (`<event ID>.png` each) into the local asset store and records them in the development database. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu event-pictures-fill <banner\|enter>` records them again |
 | `mollu raid-pictures <multi-floor-raid\|drill-enemy\|timeattack-rule\|arena-map> <folder> [store]` | Uploads the 미래시 card pictures of one kind (제약해제결전 bosses by stem and the background `lobby-bg.webp`, drill enemies by type and the drill background `ground.jpg`, drill rule icons by icon key, 전술대항전 maps by key) from a local folder (`<name>.png` each) into the local asset store and records them in the development database. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu raid-pictures-fill` records them again |
 | `mollu card-picture-worker` | Carries out the card picture jobs in the spool folder (`storage/card-picture-spool`): uploads, copies and deletes in the asset store, and the CloudFront invalidation when a distribution is set. In development the uploads are already in the local store. Production runs it as a systemd unit (private operations docs) |
-| `mollu clean-card-pictures` | Removes old unsaved card pictures and stray files, and purges old removed rows. Production runs it as a systemd unit (private operations docs) |
+| `mollu clean-card-pictures` | Removes old unsaved card pictures and stray files, purges old removed rows, and deletes moderation records and handled reports past 3 years. Production runs it as a systemd unit (private operations docs) |
 
 Web packages are installed with `npm ci`, and new ones are added with an exact version.
 
@@ -125,4 +125,4 @@ merge back with a regular merge. `main` is production.
   See `web/public/licenses/fonts.txt`.
 - JavaScript libraries bundled into the web app keep their own licenses; the build writes their
   notices to `/licenses/javascript.txt`.
-- Blue Archive and its game content are the property of NEXON Games, NEXON and Yostar.
+- Blue Archive and its game content are the property of NEXON and NEXON Games.

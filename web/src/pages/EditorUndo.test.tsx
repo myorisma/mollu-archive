@@ -46,7 +46,9 @@ const keyInBox = (key: string, init: Partial<KeyboardEventInit> = {}) => {
 };
 
 describe('the steps box', () => {
-  it('holds the title with the count, the adders and the history buttons in its header', async () => {
+  // direction.md 57.2: title, the quiet adders, then the undo icons (shown on a coarse pointer
+  // only) or the key hint (on a fine one; CSS decides, so both are here).
+  it('holds the title with the count, the adders and the undo in its header', async () => {
     editServer({}, editResponse());
     await openEditor();
 
@@ -54,24 +56,38 @@ describe('the steps box', () => {
     expect(within(head).getByRole('heading', { level: 3 }).textContent).toBe(
       '택틱 수정 , 카드와 구분선 4/300',
     );
-    expect(
-      within(head)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label') ?? button.textContent),
-    ).toEqual(['실행 취소', '다시 실행']);
-    // The adders are the dotted slot at the list's end (T1 가), after the last step.
+    const buttons = within(head).getAllByRole('button');
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      '카드 추가',
+      '구분선 추가',
+      '실행 취소',
+      '다시 실행',
+    ]);
+    expect(buttons.slice(0, 2).map((button) => button.textContent)).toEqual(['+ 카드', '+ 구분선']);
+    expect(buttons.slice(0, 2).every((button) => button.classList.contains('text-action'))).toBe(
+      true,
+    );
+    const hintId = buttons[0].getAttribute('aria-describedby') as string;
+    expect(document.getElementById(hintId)?.textContent).toBe('위 버튼은 맨 끝에 넣습니다.');
+    expect(buttons[1].getAttribute('aria-describedby')).toBe(hintId);
+    // The key hint: words for the eye, not a button.
+    const keys = head.querySelector('.steps-keys') as HTMLElement;
+    expect(keys.getAttribute('aria-hidden')).toBe('true');
+    expect(keys.textContent).toBe('Ctrl+Z 실행 취소');
+    expect(keys.querySelectorAll('kbd')).toHaveLength(2);
+
+    // The slot at the list's end: the white game plates, no longer pointing at the header hint.
     const slot = box().querySelector('.steps-add-slot') as HTMLElement;
-    expect(
-      within(slot)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['+ 카드', '+ 구분선']);
-    // Spoken as words, not "plus".
-    expect(
-      within(slot)
-        .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['카드 추가', '구분선 추가']);
+    const slotButtons = within(slot).getAllByRole('button');
+    expect(slotButtons.map((button) => button.textContent)).toEqual(['+ 카드', '+ 구분선']);
+    expect(slotButtons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      '맨 끝에 카드 추가',
+      '맨 끝에 구분선 추가',
+    ]);
+    expect(slotButtons.every((button) => button.className.includes('ig-sub is-compact'))).toBe(
+      true,
+    );
+    expect(slotButtons.some((button) => button.hasAttribute('aria-describedby'))).toBe(false);
     const list = box().querySelector('.edit-steps') as HTMLElement;
     expect(list.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Nothing to undo yet: both off, with their keys.
@@ -79,10 +95,10 @@ describe('the steps box', () => {
     expect(isOff(redoButton())).toBe(true);
     expect(undoButton().getAttribute('aria-keyshortcuts')).toBe('Control+Z');
     expect(redoButton().getAttribute('aria-keyshortcuts')).toBe('Control+Shift+Z Control+Y');
-    expect(status().textContent).toContain('맨 끝에 들어갑니다.');
-    // The list follows the header, and the adders are no longer after it.
+    expect(status().textContent).toBe('위 버튼은 맨 끝에 넣습니다.');
+    chooseFirstCard();
+    expect(status().textContent).toBe('위 버튼은 고른 카드 바로 뒤에 넣습니다.');
     expect(box().querySelector('.steps-scroll > .edit-steps')).not.toBeNull();
-    expect(document.querySelector('.step-adders')).toBeNull();
   });
 
   it('shows the slot number on the EX chips, for the eye only', async () => {
@@ -102,16 +118,40 @@ describe('the steps box', () => {
     expect(palette.querySelector('.pal-key-hint')?.textContent).toBe(' 숫자 키 1–6');
   });
 
-  it("says where the slot's adders put the new step: at the end, or right after the chosen one", async () => {
+  // direction.md 57.1: the header puts it right after the chosen card or divider, or at the end;
+  // the slot at the list's end always at the end.
+  it('puts the header adds after the chosen step, and the slot adds at the end', async () => {
     editServer({}, editResponse());
     await openEditor();
     const spoken = () =>
       (document.querySelector('p.visually-hidden[aria-live="polite"]') as HTMLElement).textContent;
-    fireEvent.click(within(box()).getByRole('button', { name: '카드 추가' }));
+    const head = () => box().querySelector('.steps-head') as HTMLElement;
+    const slot = () => box().querySelector('.steps-add-slot') as HTMLElement;
+    const order = () =>
+      [...box().querySelectorAll('.edit-steps > li')].map((item) =>
+        item.classList.contains('step-divider-edit') ? 'divider' : 'card',
+      );
+
+    fireEvent.click(within(head()).getByRole('button', { name: '카드 추가' }));
     await waitFor(() => expect(spoken()).toBe('카드를 맨 끝에 추가했습니다.'));
+    expect(order()).toEqual(['card', 'card', 'divider', 'card', 'card']);
+
     chooseFirstCard();
-    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
+    fireEvent.click(within(head()).getByRole('button', { name: '구분선 추가' }));
     await waitFor(() => expect(spoken()).toBe('구분선을 6.5 카드 바로 뒤에 추가했습니다.'));
+    expect(order()).toEqual(['card', 'divider', 'card', 'divider', 'card', 'card']);
+
+    // A divider chosen: right after it.
+    fireEvent.click(within(box()).getByRole('button', { name: '2페이즈, 구분선' }));
+    fireEvent.click(within(head()).getByRole('button', { name: '카드 추가' }));
+    await waitFor(() => expect(spoken()).toBe('카드를 2페이즈 구분선 바로 뒤에 추가했습니다.'));
+    expect(order()).toEqual(['card', 'divider', 'card', 'divider', 'card', 'card', 'card']);
+
+    // The slot: at the end, with a card chosen.
+    chooseFirstCard();
+    fireEvent.click(within(slot()).getByRole('button', { name: '맨 끝에 구분선 추가' }));
+    await waitFor(() => expect(spoken()).toBe('구분선을 맨 끝에 추가했습니다.'));
+    expect(order().at(-1)).toBe('divider');
   });
 });
 
@@ -160,7 +200,9 @@ describe('the keys 1–6', () => {
     editServer({}, editResponse());
     await openEditor();
 
-    const add = within(box()).getByRole('button', { name: '카드 추가' });
+    const add = within(box().querySelector('.steps-head') as HTMLElement).getByRole('button', {
+      name: '카드 추가',
+    });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     // Shown in the status line and said by the live region (51.4: a press says why).
@@ -270,10 +312,20 @@ describe("the open divider's 구분선 위로 and 구분선 아래로", () => {
 
     // A new divider comes right after the open one; ↑ puts it before it.
     fireEvent.click(button('2페이즈, 구분선'));
-    fireEvent.click(within(box()).getByRole('button', { name: '구분선 추가' }));
+    fireEvent.click(
+      within(box().querySelector('.steps-head') as HTMLElement).getByRole('button', {
+        name: '구분선 추가',
+      }),
+    );
     await act(() => settle());
+    // The chosen divider is its name field (direction.md 58): its name is the field's value.
     const labels = () =>
-      [...box().querySelectorAll('.step-divider-label')].map((label) => label.textContent);
+      [...box().querySelectorAll('.step-divider-edit')].map(
+        (item) =>
+          (item.querySelector('input') as HTMLInputElement | null)?.value ||
+          item.querySelector('.step-divider-label')?.textContent ||
+          '구분선',
+      );
     expect(labels()).toEqual(['2페이즈', '구분선']);
     fireEvent.click(button('구분선 위로'));
     await act(() => settle());
@@ -547,7 +599,9 @@ describe('되돌리기 after a step is deleted', () => {
     fireEvent.click(within(box()).getByRole('button', { name: '카드 삭제' }));
     expect(takeBack()).not.toBeNull();
     // Another status line: a digit with no card chosen.
-    const add = within(box()).getByRole('button', { name: '카드 추가' });
+    const add = within(box().querySelector('.steps-head') as HTMLElement).getByRole('button', {
+      name: '카드 추가',
+    });
     add.focus();
     fireEvent.keyDown(add, { key: '1' });
     expect(status().textContent).toBe('카드를 먼저 고르세요.');
@@ -580,7 +634,11 @@ describe('되돌리기 and the focus, and the same words said twice', () => {
     await act(async () => {
       fireEvent.keyDown(takeBack(), { key: '1' });
     });
-    expect(document.activeElement).toBe(within(box()).getByRole('button', { name: '카드 추가' }));
+    expect(document.activeElement).toBe(
+      within(box().querySelector('.steps-add-slot') as HTMLElement).getByRole('button', {
+        name: '맨 끝에 카드 추가',
+      }),
+    );
   });
 
   it('says the same words again when they repeat', async () => {
@@ -803,5 +861,62 @@ describe('the memo field, focused and left', () => {
     laidOut(memo());
     fireEvent.focus(memo());
     expect(memo().style.height).toBe('');
+  });
+});
+
+// direction.md 58: the divider's chip becomes its name field when the divider is chosen.
+describe('the divider name', () => {
+  const chip = () => within(box()).getByRole('button', { name: '2페이즈, 구분선' });
+  const field = () => within(box()).getByRole('textbox', { name: '구분선 이름' });
+
+  it('is edited in the chip: one press chooses it and puts the caret at the end', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    fireEvent.click(chip());
+    await act(() => settle());
+    const input = field() as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('2페이즈');
+    expect(input.selectionStart).toBe(4);
+    expect(input.placeholder).toBe('구분선 이름');
+    // The separate field under the line is gone, and the input sits where the chip was.
+    expect(box().querySelector('.divider-editor')).toBeNull();
+    expect(input.closest('.step-divider')).not.toBeNull();
+  });
+
+  it('closes on Enter or Esc, keeping the text, and gives the focus back to the chip', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    for (const key of ['Enter', 'Escape']) {
+      fireEvent.click(chip());
+      await act(() => settle());
+      fireEvent.change(field(), { target: { value: `2페이즈 ${key}` } });
+      fireEvent.keyDown(field(), { key });
+      await act(() => settle());
+      expect(within(box()).queryByRole('textbox', { name: '구분선 이름' })).toBeNull();
+      const back = within(box()).getByRole('button', { name: `2페이즈 ${key}, 구분선` });
+      expect(document.activeElement).toBe(back);
+      expect(back.getAttribute('aria-pressed')).toBe('false');
+      // Back to the old name for the next round.
+      fireEvent.click(back);
+      await act(() => settle());
+      fireEvent.change(field(), { target: { value: '2페이즈' } });
+      fireEvent.keyDown(field(), { key: 'Escape' });
+      await act(() => settle());
+    }
+  });
+
+  it('undoes one visit of typing in one step, 구분선 이름 수정', async () => {
+    editServer({}, editResponse());
+    await openEditor();
+    fireEvent.click(chip());
+    await act(() => settle());
+    fireEvent.change(field(), { target: { value: '2페이즈 직' } });
+    fireEvent.change(field(), { target: { value: '2페이즈 직전' } });
+    fireEvent.click(undoButton());
+    await act(() => settle());
+    expect(status().textContent).toContain('구분선 이름 수정');
+    const open = within(box()).queryByRole('textbox', { name: '구분선 이름' }) as HTMLInputElement;
+    expect(open ? open.value : chip().textContent).toMatch(/^2페이즈(, 구분선)?$/);
   });
 });

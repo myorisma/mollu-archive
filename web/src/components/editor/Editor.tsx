@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
-import { useAccount } from '../../account';
+import { useAccount, useWriteSuspension } from '../../account';
 import {
   ApiError,
   type Boss,
@@ -22,7 +22,7 @@ import {
   type TacticEditResponse,
   type Visibility,
 } from '../../api';
-import { errorMessage, hasCode } from '../../errorMessages';
+import { errorMessage, hasCode, tooManyText } from '../../errorMessages';
 import { Autosave, type ForeignWrite, type SavedOutcome } from '../../tactic/editor/autosave';
 import {
   type DraftNotice,
@@ -55,6 +55,7 @@ import {
   type PictureNote,
   pictureIds,
   picturesTakenOff,
+  removedCards,
 } from '../../tactic/editor/pictures';
 import {
   bossPictures,
@@ -75,7 +76,9 @@ import { useIcons } from '../GameIcons';
 import { ShareIcon } from '../icons';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
+import { SuspensionNotice } from '../SuspensionNotice';
 import { PartyTabs, partyPanelId, partyTabId } from '../tactic/PartyTabs';
+import { PictureRemovalNotice } from '../tactic/PictureRemovalNotice';
 import { blockWords } from './BlockTools';
 import { BossLine } from './BossLine';
 import { CoverPanel } from './CoverPanel';
@@ -133,7 +136,8 @@ type SaveResult =
   | { kind: 'rejected'; errors: FieldError[]; sent: TacticContent }
   /** Someone else's write met: [by] says whether they saved or only changed the draft. */
   | { kind: 'conflict'; by: ForeignWrite; reloadError?: string }
-  | { kind: 'failed' }
+  /** [retryAfter]: over the write limits (429), the seconds to wait. */
+  | { kind: 'failed'; retryAfter?: number }
   | null;
 
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
@@ -145,6 +149,7 @@ function gimmickName(gimmick: Gimmick) {
     name: gimmick.active ? gimmick.name : `${gimmick.name} (사용 안 함)`,
     playerAction: gimmick.playerAction,
     arrowBefore: gimmick.arrowBefore,
+    studentTarget: gimmick.studentTarget,
   };
 }
 
@@ -188,6 +193,7 @@ function firstShownError(selector: string): HTMLElement | undefined {
   return all.find((each) => !each.closest('.growth-table'));
 }
 
+const NO_REMOVED: ReadonlyMap<string, string> = new Map();
 const NO_NOTES: ReadonlyMap<string, PictureNote> = new Map();
 const NO_STEPS: ReadonlySet<string> = new Set();
 
@@ -258,6 +264,9 @@ export function Editor({
   onGone: (why: EditorGone) => void;
 }) {
   const { account, setSessionEnded } = useAccount();
+  /** The server refuses the member's writes (spec 11.3): nothing is sent (design standard 59.5). */
+  const suspended = useWriteSuspension() !== null;
+  const suspensionId = useId();
   const publicId = data.tactic.publicId;
   const [queue] = useState(() => new WriteQueue(data.tactic.revision));
   const subscribe = useCallback((listener: () => void) => queue.subscribe(listener), [queue]);
@@ -281,6 +290,14 @@ export function Editor({
   const [deletedBySave] = useState(() => new Set<string>());
   /** Why cards lost their pictures, until the next edit (direction.md 32.10). */
   const [notes, setNotes] = useState(opening.notes);
+  /**
+   * The admin's removals still told to the author, and the cards they took a picture from (design
+   * standard 60): it ends when a save lands, a card's own line when a new picture is set.
+   */
+  const [removals, setRemovals] = useState(() => data.tactic.pictureRemovals ?? []);
+  const [removedAt, setRemovedAt] = useState(() =>
+    removedCards(data.tactic.tactic, data.tactic.pictureRemovals),
+  );
   /** The cards whose draft picture the worker gave up on, by step ID, until the next pick (5.1). */
   const [givenUp, setGivenUp] = useState(opening.givenUp);
   const [saved, setSaved] = useState(opening.saved);
@@ -307,7 +324,8 @@ export function Editor({
   const noticeRef = useRef<HTMLElement>(null);
   /** A press on the locked editor: the notice says what to do first. */
   const [hint, setHint] = useState(false);
-  const [discardError, setDiscardError] = useState(false);
+  /** Why the last "버리기" failed, as the notice says it; null while it did not. */
+  const [discardError, setDiscardError] = useState<string | null>(null);
   /** The read after another writer's write failed: the notice offers only "다시 불러오기". */
   const [rereadError, setRereadError] = useState<string | null>(null);
   /** When the saved content was saved: the bar shows it while nothing is unsaved (5.8). */
@@ -370,9 +388,11 @@ export function Editor({
   });
   const draft = useSyncExternalStore(autosave.subscribe, autosave.getSnapshot);
   useEffect(() => {
+    // A suspended member's draft would be refused: it is never sent.
+    if (suspended) return;
     autosave.start();
     return () => autosave.stop();
-  }, [autosave]);
+  }, [autosave, suspended]);
   useEffect(() => autosave.changed(edited), [autosave, edited]);
   const saving = busy || draft.saving;
   /** The notice's buttons wait while a save or a discard is on its way. */
@@ -425,12 +445,15 @@ export function Editor({
     return {
       content: edited,
       students: data.students,
-      gimmicks: [...seen.values()].map(({ id, name, playerAction, arrowBefore }) => ({
-        id,
-        name,
-        playerAction,
-        arrowBefore,
-      })),
+      gimmicks: [...seen.values()].map(
+        ({ id, name, playerAction, arrowBefore, studentTarget }) => ({
+          id,
+          name,
+          playerAction,
+          arrowBefore,
+          studentTarget,
+        }),
+      ),
       exTags,
       boss: {
         key: edited.bossKey,
@@ -579,6 +602,8 @@ export function Editor({
       );
       setNotes(lost.size > 0 ? lost : NO_NOTES);
     }
+    setRemovals([]);
+    setRemovedAt(NO_REMOVED);
     setSavedAt(updatedAt);
     setNotice(null);
     setResult({ kind: 'saved' });
@@ -757,18 +782,26 @@ export function Editor({
       picture: (id) => known.get(id),
       note: (at, stepId) => notes.get(noteKey(at, stepId)),
       // While the saved content is shown under the offer, the draft's cards are not on screen.
+      removedReason: (stepId) => removedAt.get(stepId),
       givenUp: (stepId) => !showingOffer && givenUp.has(stepId),
       add: (id, picture) => setKnown((now) => new Map(now).set(id, picture)),
-      picked: (stepId) =>
+      picked: (stepId) => {
+        setRemovedAt((now) => {
+          if (!now.has(stepId)) return now;
+          const next = new Map(now);
+          next.delete(stepId);
+          return next;
+        });
         setGivenUp((now) => {
           if (!now.has(stepId)) return now;
           const next = new Set(now);
           next.delete(stepId);
           return next;
-        }),
+        });
+      },
       redo: () => redoPicture.current(),
     }),
-    [publicId, known, notes, givenUp, showingOffer],
+    [publicId, known, notes, givenUp, removedAt, showingOffer],
   );
 
   const parties = edited.document.parties;
@@ -942,6 +975,7 @@ export function Editor({
   }
 
   async function save() {
+    if (suspended) return;
     if (lockedRef.current) {
       pressWhileLocked();
       return;
@@ -976,7 +1010,7 @@ export function Editor({
         if (stillWaiting) focusLater(REJECTED_PANEL);
         break;
       case 'failed':
-        setResult({ kind: 'failed' });
+        setResult({ kind: 'failed', retryAfter: outcome.retryAfter });
         if (stillWaiting) focusLater(FAILED_PANEL);
         break;
       case 'ended':
@@ -1004,6 +1038,8 @@ export function Editor({
     const next = withoutGonePictures(openingState(fresh), pictures);
     setKnown(pictures);
     setNotes(next.notes);
+    setRemovals(fresh.pictureRemovals ?? []);
+    setRemovedAt(removedCards(fresh.tactic, fresh.pictureRemovals));
     setGivenUp(next.givenUp);
     autosave.reloaded(fresh, next.edited, locks(next.notice));
     if (next.notice?.kind === 'continuing') autosave.continueWith(next.edited);
@@ -1013,7 +1049,7 @@ export function Editor({
     setNotice(next.notice);
     setSavedAt(fresh.updatedAt);
     setHint(false);
-    setDiscardError(false);
+    setDiscardError(null);
     setRereadError(null);
     startOver();
     return next;
@@ -1087,7 +1123,7 @@ export function Editor({
     setNotice({ kind: 'continuing', savedAt: notice.savedAt, draft: notice.draft, direct: false });
     setGeneration((now) => now + 1);
     setHint(false);
-    setDiscardError(false);
+    setDiscardError(null);
     announce('임시저장본을 열었습니다.');
     // Never 저장: a second Enter must not publish an old draft.
     focusLater(DRAFT_NOTICE);
@@ -1100,7 +1136,7 @@ export function Editor({
     replaceEdited(saved);
     setNotice({ kind: 'offer', savedAt: notice.savedAt, draft: notice.draft });
     setGeneration((now) => now + 1);
-    setDiscardError(false);
+    setDiscardError(null);
     focusLater(DRAFT_NOTICE);
   }
 
@@ -1114,7 +1150,7 @@ export function Editor({
     discarding.current = true;
     const wasLocked = lockedRef.current;
     setHint(false);
-    setDiscardError(false);
+    setDiscardError(null);
     try {
       const outcome = await autosave.discard();
       switch (outcome.kind) {
@@ -1133,7 +1169,13 @@ export function Editor({
           if (wasLocked) await rereadAfterConflict();
           break;
         case 'failed':
-          setDiscardError(true);
+          setDiscardError(
+            `임시저장본을 버리지 못했습니다. ${
+              outcome.retryAfter === undefined
+                ? '잠시 뒤 다시 눌러 주세요.'
+                : tooManyText(outcome.retryAfter)
+            }`,
+          );
           focusLater(DRAFT_NOTICE);
           break;
         case 'ended':
@@ -1225,11 +1267,13 @@ export function Editor({
           택틱 페이지로 가기
         </Link>
         <p className="pc-notice">편집기는 PC 화면에 맞춰 만들었습니다.</p>
+        <SuspensionNotice id={suspensionId} className="editor-notice" />
         {data.tactic.hidden && (
           <p role="note" className="read-notice editor-notice">
             관리자가 숨긴 택틱입니다. 다른 사람에게는 보이지 않습니다.
           </p>
         )}
+        <PictureRemovalNotice removals={removals} className="read-notice editor-notice" />
         <div className="editor-bar">
           {/* biome-ignore lint/a11y/useKeyWithClickEvents: only a pointer reaches the inert field */}
           {/* biome-ignore lint/a11y/noStaticElementInteractions: it catches presses on the lock */}
@@ -1251,6 +1295,7 @@ export function Editor({
           </div>
           <SaveState
             locked={locked}
+            suspended={suspended}
             saving={saving}
             dirty={dirty}
             savedAt={savedAt}
@@ -1267,7 +1312,11 @@ export function Editor({
                 ref={shareButton}
                 className="popup-button"
                 aria-haspopup="dialog"
-                onClick={() => setSharing(true)}
+                aria-disabled={suspended || undefined}
+                aria-describedby={suspended ? suspensionId : undefined}
+                onClick={() => {
+                  if (!suspended) setSharing(true);
+                }}
               >
                 <ShareIcon />
                 공유 설정
@@ -1278,13 +1327,17 @@ export function Editor({
               type="button"
               {...saveLook}
               data-focus="save"
-              aria-disabled={saving || locked || draft.discarding || clean || undefined}
-              aria-describedby={clean && !locked ? saveHintId : undefined}
+              aria-disabled={
+                suspended || saving || locked || draft.discarding || clean || undefined
+              }
+              aria-describedby={
+                suspended ? suspensionId : clean && !locked ? saveHintId : undefined
+              }
               onClick={save}
             >
               저장
             </button>
-            {clean && !locked && (
+            {clean && !locked && !suspended && (
               <span id={saveHintId} className="visually-hidden">
                 {NOTHING_TO_SAVE}
               </span>
@@ -1568,7 +1621,9 @@ function SaveResultView({
     case 'failed':
       return (
         <p role="alert" className="error editor-panel" tabIndex={-1} data-focus={FAILED_PANEL}>
-          저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.
+          {result.retryAfter === undefined
+            ? '저장하지 못했습니다. 잠시 뒤 다시 저장해 주세요.'
+            : `저장하지 못했습니다. ${tooManyText(result.retryAfter)}`}
         </p>
       );
     case 'conflict':
@@ -1676,7 +1731,8 @@ function DraftNoticePanel({
   untouched: boolean;
   busy: boolean;
   hint: boolean;
-  failed: boolean;
+  /** The failed "버리기"'s sentence, or null. */
+  failed: string | null;
   rereadError: string | null;
   onContinue: () => void;
   onDiscard: (event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -1713,9 +1769,9 @@ function DraftNoticePanel({
             ? '임시저장본을 버려야 편집할 수 있습니다. 저장된 내용은 미리보기로 볼 수 있습니다.'
             : '먼저 이어서 편집 또는 버리기를 선택해 주세요. 저장된 내용은 미리보기로 볼 수 있습니다.')}
       </p>
-      {failed && (
+      {failed !== null && (
         <p role="alert" className="draft-error">
-          임시저장본을 버리지 못했습니다. 잠시 뒤 다시 눌러 주세요.
+          {failed}
         </p>
       )}
       {rereadError !== null && (

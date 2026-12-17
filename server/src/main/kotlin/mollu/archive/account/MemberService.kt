@@ -1,5 +1,6 @@
 package mollu.archive.account
 
+import mollu.archive.admin.ModerationLog
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
@@ -16,6 +17,7 @@ class MemberService(
     private val roles: MemberRoles,
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
+    private val moderation: ModerationLog,
 ) {
     /** Null when there is no such member. */
     @Transactional(readOnly = true)
@@ -101,6 +103,8 @@ class MemberService(
                     NamecardLineMode.CUSTOM -> user.namecardLine
                     NamecardLineMode.HIDDEN -> null
                 },
+            writeSuspension =
+                user.writeSuspendedAt?.let { WriteSuspensionResponse(it, moderation.suspensionReason(user.id!!)) },
         )
     }
 }

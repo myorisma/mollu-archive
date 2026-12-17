@@ -708,7 +708,7 @@ export function setBlockStudent(
   });
 }
 
-/** Whom a skill block is used on, or no one. */
+/** Whom a skill block is used on, or a 퇴각 block's student (spec 6.3), or no one. */
 export function setTarget(
   content: TacticContent,
   index: number,
@@ -717,7 +717,7 @@ export function setTarget(
   target: Target | null,
 ): TacticContent {
   return updateBlock(content, index, stepId, blockId, (block) => {
-    if (block.type !== 'ex' && block.type !== 'basic' && block.type !== 'copy') return block;
+    if (block.type === 'custom') return block;
     return target === null ? without(block, 'target') : { ...block, target };
   });
 }

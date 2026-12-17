@@ -78,6 +78,9 @@ object TacticTestData {
     /** [BRAVO]'s. */
     const val BRAVO_GIMMICK = 33L
 
+    /** Common block with the student target flag (퇴각, spec 6.2), not a player action. */
+    const val RETREAT_GIMMICK = 34L
+
     /** [STRIKER_10001]'s EX step tag "1충전" (charge 1), enabled. */
     const val EX_TAG_10001 = 41L
 
@@ -136,6 +139,15 @@ object TacticTestData {
         insertGimmick(dsl, COMMON_GIMMICK, boss = null, category = null, playerAction = false, active = true)
         insertGimmick(dsl, ALPHA_GIMMICK, boss = ALPHA, category = "groggy_gauge", playerAction = true, active = false)
         insertGimmick(dsl, BRAVO_GIMMICK, boss = BRAVO, category = "hp_phase", playerAction = false, active = true)
+        insertGimmick(
+            dsl,
+            RETREAT_GIMMICK,
+            boss = null,
+            category = null,
+            playerAction = false,
+            active = true,
+            studentTarget = true,
+        )
 
         insertExTag(dsl, EX_TAG_10001, STRIKER_10001, "1충전", "charge", number = 1, mode = null, enabled = true)
         insertExTag(dsl, EX_TAG_10001_OFF, STRIKER_10001, "꺼진 태그", "other", number = null, mode = null, enabled = false)
@@ -287,6 +299,7 @@ object TacticTestData {
         category: String?,
         playerAction: Boolean,
         active: Boolean,
+        studentTarget: Boolean = false,
     ) {
         dsl
             .insertInto(GIMMICKS)
@@ -297,6 +310,7 @@ object TacticTestData {
             .set(GIMMICKS.PLAYER_ACTION, playerAction)
             .set(GIMMICKS.DISPLAY_ORDER, id.toInt())
             .set(GIMMICKS.ACTIVE, active)
+            .set(GIMMICKS.STUDENT_TARGET, studentTarget)
             .set(GIMMICKS.CREATED_AT, at)
             .set(GIMMICKS.UPDATED_AT, at)
             .execute()

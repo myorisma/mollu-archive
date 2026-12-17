@@ -282,82 +282,88 @@ function FrameNav({
   onNavigate?: () => void;
 }) {
   const id = useId();
+  const renderGroup = (group: FrameNavGroup) => {
+    const headId = `${id}${group.id}-head`;
+    const listId = `${id}${group.id}-list`;
+    const current = group.items.some((item) => isCurrentItem(item, path));
+    const named = group.label !== undefined;
+    const folded = named && fold.isFolded(group.id);
+    const flying = named && flyout !== undefined;
+    const open = flying && flyout.isOpen(group.id);
+    const shown = flying ? open : !folded;
+    // The current page's group outside the rail: always open, its head inert. The rail's
+    // flyouts are not folds, so its heads keep working there.
+    const locked = current && !flying;
+    return (
+      <div
+        key={group.id}
+        className="frame-nav-group"
+        data-group={group.id}
+        data-current={current || undefined}
+        data-folded={(!flying && folded) || undefined}
+        data-flyout={flying ? group.id : undefined}
+        data-open={open || undefined}
+      >
+        {/* The current page's group is always open: its head stays (it names the list)
+                but is aria-disabled, with no chevron, and a press does nothing (not in the rail). */}
+        {named && (
+          <button
+            id={headId}
+            type="button"
+            className="frame-nav-head"
+            aria-expanded={shown}
+            aria-controls={listId}
+            aria-disabled={locked || undefined}
+            onClick={
+              flying
+                ? () => flyout.toggle(group.id)
+                : locked
+                  ? undefined
+                  : () => fold.toggle(group.id)
+            }
+          >
+            {group.icon && <NavIcon d={group.icon} />}
+            <span className="frame-word">{group.label}</span>
+            {!locked && <NavIcon d={CHEVRON} className="frame-nav-chevron" />}
+          </button>
+        )}
+        <ul
+          id={named ? listId : undefined}
+          aria-labelledby={named ? headId : undefined}
+          hidden={named && !shown}
+        >
+          {flying && (
+            // The flyout's title: its button already names the list, so it says nothing.
+            <li className="frame-flyout-title" aria-hidden="true">
+              {group.label}
+            </li>
+          )}
+          {group.items.map((item) => (
+            <li key={item.href}>
+              {/* The router's link: a move inside the app, so the new screen takes the focus
+                      to its h1 (a PUSH), and the editor asks before leaving its edits. */}
+              <Link
+                to={item.href}
+                aria-current={isCurrentItem(item, path) ? 'page' : undefined}
+                onClick={onNavigate}
+              >
+                {!named && item.icon && <NavIcon d={item.icon} />}
+                <span className={named ? undefined : 'frame-word'}>{item.label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+  // The four tiles, then the named groups in the list, the one part of the sidebar that scrolls
+  // (31.1 "Only the menu list scrolls").
   return (
     <nav className={`frame-nav ${className}`} aria-label="사이트">
-      {groups.map((group) => {
-        const headId = `${id}${group.id}-head`;
-        const listId = `${id}${group.id}-list`;
-        const current = group.items.some((item) => isCurrentItem(item, path));
-        const named = group.label !== undefined;
-        const folded = named && fold.isFolded(group.id);
-        const flying = named && flyout !== undefined;
-        const open = flying && flyout.isOpen(group.id);
-        const shown = flying ? open : !folded;
-        // The current page's group outside the rail: always open, its head inert. The rail's
-        // flyouts are not folds, so its heads keep working there.
-        const locked = current && !flying;
-        return (
-          <div
-            key={group.id}
-            className="frame-nav-group"
-            data-group={group.id}
-            data-current={current || undefined}
-            data-folded={(!flying && folded) || undefined}
-            data-flyout={flying ? group.id : undefined}
-            data-open={open || undefined}
-          >
-            {/* The current page's group is always open: its head stays (it names the list)
-                but is aria-disabled, with no chevron, and a press does nothing (not in the rail). */}
-            {named && (
-              <button
-                id={headId}
-                type="button"
-                className="frame-nav-head"
-                aria-expanded={shown}
-                aria-controls={listId}
-                aria-disabled={locked || undefined}
-                onClick={
-                  flying
-                    ? () => flyout.toggle(group.id)
-                    : locked
-                      ? undefined
-                      : () => fold.toggle(group.id)
-                }
-              >
-                {group.icon && <NavIcon d={group.icon} />}
-                <span className="frame-word">{group.label}</span>
-                {!locked && <NavIcon d={CHEVRON} className="frame-nav-chevron" />}
-              </button>
-            )}
-            <ul
-              id={named ? listId : undefined}
-              aria-labelledby={named ? headId : undefined}
-              hidden={named && !shown}
-            >
-              {flying && (
-                // The flyout's title: its button already names the list, so it says nothing.
-                <li className="frame-flyout-title" aria-hidden="true">
-                  {group.label}
-                </li>
-              )}
-              {group.items.map((item) => (
-                <li key={item.href}>
-                  {/* The router's link: a move inside the app, so the new screen takes the focus
-                      to its h1 (a PUSH), and the editor asks before leaving its edits. */}
-                  <Link
-                    to={item.href}
-                    aria-current={isCurrentItem(item, path) ? 'page' : undefined}
-                    onClick={onNavigate}
-                  >
-                    {!named && item.icon && <NavIcon d={item.icon} />}
-                    <span className={named ? undefined : 'frame-word'}>{item.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
+      {groups.filter((each) => each.label === undefined).map(renderGroup)}
+      <div className="frame-nav-list">
+        {groups.filter((each) => each.label !== undefined).map(renderGroup)}
+      </div>
     </nav>
   );
 }

@@ -579,7 +579,7 @@ test('the open card moves with 카드 위로 and 카드 아래로', async ({ pag
   await expect(down).toHaveCSS('opacity', '0');
   await draftKept(page);
 
-  await page.getByRole('button', { name: '실행 취소' }).click();
+  await page.keyboard.press('Control+z');
   await expectShown(page, ['s2:d', 's3:', 's1:a,b,c', 's4:']);
   await expect.poll(() => drafts.at(-1)).toEqual(['s2:d', 's3:', 's1:a,b,c', 's4:']);
 });
@@ -598,16 +598,30 @@ test('the open divider moves with 구분선 위로 and 구분선 아래로', asy
   await expectShown(page, ['s1:a,b,c', 's3:', 's2:d', 's4:']);
   await expect(announced(page, '2페이즈 구분선을 2번째에 놓았습니다.')).toHaveCount(1);
   await expect(up).toBeFocused();
-  await page.getByRole('button', { name: '실행 취소' }).click();
+  await page.keyboard.press('Control+z');
   await expectShown(page, UNCHANGED);
 
   // A new divider right after the open one, then swapped with it.
   await page.locator('.divider-toggle', { hasText: '2페이즈' }).click();
-  await page.getByRole('button', { name: '구분선 추가', exact: true }).click();
-  const labels = page.locator('.edit-steps .step-divider-label');
-  await expect(labels).toHaveText(['2페이즈', '구분선']);
+  await page
+    .locator('.steps-head')
+    .getByRole('button', { name: '구분선 추가', exact: true })
+    .click();
+  // The new divider is chosen, its name a field (direction.md 58): read the field or the chip.
+  const labels = () =>
+    page
+      .locator('.edit-steps > li.step-divider-edit')
+      .evaluateAll((items) =>
+        items.map(
+          (item) =>
+            (item.querySelector('input') as HTMLInputElement | null)?.value ||
+            item.querySelector('.step-divider-label')?.textContent ||
+            '구분선',
+        ),
+      );
+  await expect.poll(labels).toEqual(['2페이즈', '구분선']);
   await up.click();
-  await expect(labels).toHaveText(['구분선', '2페이즈']);
+  await expect.poll(labels).toEqual(['구분선', '2페이즈']);
   await expect(up).toBeFocused();
 });
 
