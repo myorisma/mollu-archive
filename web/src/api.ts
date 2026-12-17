@@ -130,6 +130,7 @@ export type ErrorCode =
   // 429 from the write request limits (spec 11.4), with `Retry-After`.
   | 'tooManyRequests'
   | 'noPendingIdentity'
+  | 'noPendingReconsent'
   | 'termsVersionChanged'
   | 'ageNotConfirmed'
   | 'invalidDisplayName'
@@ -685,6 +686,11 @@ export async function unlinkProvider(provider: Provider): Promise<void> {
  */
 export async function withdraw(): Promise<void> {
   await send('DELETE', '/api/v1/me');
+}
+
+/** 탈퇴 at the login popup's re-consent step (204; spec 8, 2026-12-15): the waiting member leaves. */
+export async function withdrawAtReconsent(): Promise<void> {
+  await send('DELETE', '/api/v1/signup/member');
 }
 
 /** The framework's logout (204). It deletes the session and the CSRF cookie. */

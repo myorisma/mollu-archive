@@ -106,6 +106,25 @@ class RateLimitTest {
     }
 
     @Test
+    fun `leaving at the re-consent step takes 20 an hour from one IP`() {
+        val csrf = mockMvc.withCsrf()
+        repeat(20) {
+            assertTrue(
+                !mockMvc
+                    .delete("/api/v1/signup/member") {
+                        with(csrf)
+                        with(from("203.0.113.8"))
+                    }.isLimited(),
+            )
+        }
+        mockMvc
+            .delete("/api/v1/signup/member") {
+                with(csrf)
+                with(from("203.0.113.8"))
+            }.expectLimited(Duration.ofHours(1))
+    }
+
+    @Test
     fun `the login start, a provider's or a passkey's, takes 60 in 10 minutes from one IP`() {
         val csrf = mockMvc.withCsrf()
         repeat(30) {
