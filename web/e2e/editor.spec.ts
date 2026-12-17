@@ -1283,7 +1283,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   const publicId = await createTactic(context, page);
   await openEditor(page, publicId);
   await expect(
-    page.locator('.steps-add-slot').getByRole('button', { name: '카드 추가', exact: true }),
+    page.locator('.steps-add-slot').getByRole('button', { name: '맨 끝에 카드 추가', exact: true }),
   ).toBeVisible();
 
   const press = async (target: Locator, key?: 'Tab' | 'Shift+Tab') => {
@@ -1303,7 +1303,7 @@ test('the keyboard alone makes a card and works on its blocks', async ({ page, c
   };
 
   await press(
-    page.locator('.steps-add-slot').getByRole('button', { name: '카드 추가', exact: true }),
+    page.locator('.steps-add-slot').getByRole('button', { name: '맨 끝에 카드 추가', exact: true }),
   );
   await expect(band).toBeFocused();
   await expect(band).toHaveAttribute('aria-pressed', 'true');

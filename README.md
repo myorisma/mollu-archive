@@ -9,10 +9,10 @@ Live site: https://mollu-archive.app
 
 ## Unofficial fan site
 
-Mollu Archive is an unofficial fan site for Blue Archive. It is not affiliated with NEXON,
-NEXON Games or Yostar, and it is run without any commercial purpose.
+Mollu Archive is an unofficial fan site for Blue Archive. It is not affiliated with NEXON or
+NEXON Games, and it is run without any commercial purpose.
 
-The rights to Blue Archive's game images and content belong to NEXON Games, NEXON and Yostar.
+The rights to Blue Archive's game images and content belong to NEXON and NEXON Games.
 Student, boss and season data, student icons and terrain and type icons come from
 [SchaleDB](https://schaledb.com/). Class labels and boss banners come from the Blue Archive game.
 Game images are kept in the service's asset store, not in this repository, and are taken down on
@@ -125,4 +125,4 @@ merge back with a regular merge. `main` is production.
   See `web/public/licenses/fonts.txt`.
 - JavaScript libraries bundled into the web app keep their own licenses; the build writes their
   notices to `/licenses/javascript.txt`.
-- Blue Archive and its game content are the property of NEXON Games, NEXON and Yostar.
+- Blue Archive and its game content are the property of NEXON and NEXON Games.
