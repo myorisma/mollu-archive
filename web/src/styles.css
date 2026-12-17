@@ -9868,8 +9868,10 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 /* A row (50.4): the 미래시 row; the date column 9.5rem for the time. 총력전 and 대결전 are links in
-   the list cards' look: no underline, the border --line-strong on hover, the focus ring 2px off. */
-.home-row {
+   the list cards' look: no underline, the border --line-strong on hover, the focus ring 2px off.
+   .future-row.home-row: the row is also a .future-row, whose columns come later in the file (QA of
+   PR 265). */
+.future-row.home-row {
   grid-template-columns: 9.5rem minmax(0, 1fr) auto;
 }
 
@@ -9899,7 +9901,7 @@ li[data-dnd-dragging] > .drag-handle {
 }
 
 @media (width < 40rem) {
-  .home-row {
+  .future-row.home-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
