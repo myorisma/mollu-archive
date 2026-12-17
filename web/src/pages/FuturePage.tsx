@@ -187,7 +187,7 @@ function rowKey(item: ForecastItem, index: number): string {
   return `${item.kind}-${item.startsAt ?? item.startsBy ?? ''}-${index}`;
 }
 
-function DateText({ part }: { part: DatePart }) {
+export function DateText({ part }: { part: DatePart }) {
   return (
     <>
       {part.before}
@@ -286,7 +286,7 @@ function TacticsLink({ query }: { query: string | null }) {
  * name and "시즌 N", line 2 the types and the terrain, and a drill's rule icons under them. The
  * pictures are decoration; the words say name, season, types and terrain in that order.
  */
-function RaidCardView({ card }: { card: RaidCard }) {
+export function RaidCardView({ card }: { card: RaidCard }) {
   // The square art's face point and scale, and a drill's shared ground (52.3).
   const square = card.squareArt;
   const style = {
@@ -339,7 +339,7 @@ function RaidCardView({ card }: { card: RaidCard }) {
  * The pickups (43.5 item 6) in their zone (design standard 55): a pink panel labelled "Pick Up!",
  * list portraits 72px wide wrapping 8px apart, each with its band, 신규 first with the "New" sticker.
  */
-function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
+export function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
   const gacha = useIcons()?.gacha;
   const tab = useFace(gacha?.pickup);
   const sticker = useFace(gacha?.new);

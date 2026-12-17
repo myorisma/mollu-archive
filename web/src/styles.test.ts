@@ -444,6 +444,9 @@ describe('the type', () => {
       // 대사 at 15px (direction.md 5.10b "Name fit").
       '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
       '.namecard-quote p: 15px',
+      // The home's event name, 22px, 18px on a phone (direction.md 50.3).
+      '.home-event-name: 1.375rem',
+      '@media (width < 40rem) .home-event-name: 1.125rem',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.

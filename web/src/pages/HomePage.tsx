@@ -11,10 +11,11 @@ import {
   withdrawnOf,
 } from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { HomeOngoing } from './HomeOngoing';
 
 /**
- * `/` (direction.md 5.7 "홈", spec 7): a short guide for now, what the site is and the unofficial
- * fan site notice in the footer's words. What the home shows later is open (spec 14 item 68).
+ * `/` (direction.md 5.7 "홈", 50, spec 7): the title, the unofficial fan site notice in the
+ * footer's words, then 지금 진행 중 (50.1–50.4). The old guide text is gone (home plan 1).
  * Writing starts from the tactic list's "작성" (direction.md 5.9), not here.
  *
  * An address the site does not serve comes here with one of two notices in its history entry
@@ -82,11 +83,8 @@ export function HomePage() {
       <h1 ref={heading} tabIndex={-1} className="home-title">
         몰루 아카이브
       </h1>
-      <p className="home-lead">
-        몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은
-        총력전·대결전 택틱을 쓰고 공유할 수 있습니다.
-      </p>
       <p className="home-notice">{UNOFFICIAL_NOTICE}</p>
+      <HomeOngoing />
     </div>
   );
 }

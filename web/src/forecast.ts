@@ -581,3 +581,114 @@ export function isNewPickup(student: ForecastStudent): boolean {
 export function pickupOrder<T extends ForecastStudent>(students: readonly T[]): T[] {
   return [...students.filter(isNewPickup), ...students.filter((each) => !isNewPickup(each))];
 }
+
+/** "12월 16일 기준": the home's 지금 진행 중 date (direction.md 50.1). */
+export function asOfLabel(now: Date): string {
+  const day = seoul(now);
+  return `${day.month}월 ${day.day}일 기준`;
+}
+
+function clock(time: string): string {
+  const at = seoul(time);
+  return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
+}
+
+/** "12월 22일 04:00까지" (a raid row, 50.4) or "12월 22일까지" (the event, 50.3). */
+export function untilLabel(time: string, now: Date, withClock: boolean): string {
+  return `${dayLabel(time, seoulYear(now))}${withClock ? ` ${clock(time)}` : ''}까지`;
+}
+
+/** The kinds the home's 진행 중 draws (home plan 2): the event, the raids and the pickups. */
+const HOME_KINDS: ReadonlySet<ForecastItem['kind']> = new Set([
+  'event',
+  'total_assault',
+  'grand_assault',
+  'multi_floor_raid',
+  'time_attack',
+  'tactical_challenge',
+  'pickup',
+]);
+
+/**
+ * The rows' order under the event, the user's list (spec 4.1, home plan 1): 총력전·대결전,
+ * 전술대항전, 종합전술시험, 제약해제결전, then the pickups of their own.
+ */
+const HOME_ORDER: ForecastItem['kind'][] = [
+  'total_assault',
+  'grand_assault',
+  'tactical_challenge',
+  'time_attack',
+  'multi_floor_raid',
+  'pickup',
+];
+
+export type HomeOngoing = { events: ForecastItem[]; rows: ForecastItem[] };
+
+/**
+ * The home's 진행 중 (home plan 2, direction.md 50): confirmed open items only (user "확정만"),
+ * the events first (the largest block), then the rows by kind, each kind in the server's order.
+ */
+export function homeOngoing(items: readonly ForecastItem[]): HomeOngoing {
+  const open = items.filter(
+    (item) => item.group === 'ongoing' && item.state === 'confirmed' && HOME_KINDS.has(item.kind),
+  );
+  return {
+    events: open.filter((item) => item.kind === 'event'),
+    rows: HOME_ORDER.flatMap((kind) => open.filter((item) => item.kind === kind)),
+  };
+}
+
+/** How many days before its start a maintenance shows on the home (50.2). */
+const MAINTENANCE_AHEAD_DAYS = 3;
+
+export type MaintenanceLine = {
+  /** "점검 D-2" before, "점검 중" during. */
+  head: string;
+  /** "12월 18일 03:00 ~ 08:00" before, "08:00까지" during. */
+  when: string;
+  during: boolean;
+  startsAt: string;
+};
+
+/**
+ * The maintenance line (direction.md 50.2): the first confirmed maintenance that has not ended and
+ * starts within 3 Korean days. The end keeps its day when it is not the start's.
+ */
+export function maintenanceLine(items: readonly ForecastItem[], now: Date): MaintenanceLine | null {
+  const year = seoulYear(now);
+  for (const item of items) {
+    if (item.kind !== 'maintenance' || item.state !== 'confirmed') continue;
+    if (!item.startsAt || !item.endsAt || new Date(item.endsAt) <= now) continue;
+    const during = new Date(item.startsAt) <= now;
+    if (!during && seoulDay(item.startsAt) - seoulDay(now) > MAINTENANCE_AHEAD_DAYS) continue;
+    const end = sameDay(item.startsAt, item.endsAt)
+      ? clock(item.endsAt)
+      : `${dayLabel(item.endsAt, year)} ${clock(item.endsAt)}`;
+    return during
+      ? { head: '점검 중', when: `${end}까지`, during, startsAt: item.startsAt }
+      : {
+          head: `점검 ${dDay(item.startsAt, now)}`,
+          when: `${dayLabel(item.startsAt, year)} ${clock(item.startsAt)} ~ ${end}`,
+          during,
+          startsAt: item.startsAt,
+        };
+  }
+  return null;
+}
+
+/**
+ * The home's 총력전·대결전 link (direction.md 50.4, user 2026-12-13): the tactic list filtered to
+ * the open season, boss, content, terrain and, for a 총력전, every type the forecast gives.
+ */
+export function homeTacticQuery(item: ForecastItem): string | null {
+  if (!item.assault || (item.kind !== 'total_assault' && item.kind !== 'grand_assault'))
+    return null;
+  const armorTypes = item.kind === 'total_assault' ? armorTypesOf(item.assault.armorTypes) : [];
+  return filterQuery({
+    ...EMPTY_FILTER,
+    boss: item.assault.bossKey,
+    content: item.kind,
+    terrain: item.assault.terrain,
+    armorTypes,
+  });
+}

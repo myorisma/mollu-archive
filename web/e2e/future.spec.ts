@@ -86,6 +86,62 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
   await page.screenshot({ path: testInfo.outputPath(`future-${name}.png`), fullPage: true });
 }
 
+// The home's raid row (50.4, QA of PR 265): the 미래시 row's own columns must not win over the
+// home's, or the "›" falls to a row of its own and the date wraps.
+for (const width of [1280, 390]) {
+  test(`at ${width} the home's 총력전 row keeps its "›" at the end and its date on one line`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        state: 'confirmed',
+        kind: 'total_assault',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-08T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: ['light'],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 40, y: 30, scale: 1 },
+        },
+      }),
+    );
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const row = page.locator('a.home-row').first();
+    await expect(row).toBeVisible();
+    const [box, go] = await Promise.all([
+      row.boundingBox(),
+      row.locator('.home-row-go').boundingBox(),
+    ]);
+    // The "›" is in the row's last column: its right edge near the row's, vertically inside it.
+    expect((box?.x ?? 0) + (box?.width ?? 0) - ((go?.x ?? 0) + (go?.width ?? 0))).toBeLessThan(24);
+    expect(go?.y ?? 0).toBeLessThan((box?.y ?? 0) + (box?.height ?? 0) / 2 + (go?.height ?? 0));
+    const columns = await row.evaluate(
+      (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
+    );
+    expect(columns).toBe(width === 1280 ? 3 : 2);
+    {
+      // The date holds its time on one line (the 9.5rem column at 1280, the row's top at 390).
+      // The bold date and time ("12월 8일 11:00까지"); the days left are its own line under it.
+      const date = row.locator('.future-date b');
+      const lines = await date.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines).toBe(1);
+    }
+  });
+}
+
 test('the menu item opens the 미래시 and takes the focus to its heading', async ({ page }) => {
   await serveForecast(page);
   await page.setViewportSize({ width: 1280, height: 800 });

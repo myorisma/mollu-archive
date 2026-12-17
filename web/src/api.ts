@@ -79,6 +79,8 @@ export type ForecastItem = components['schemas']['ForecastItemResponse'];
 export type ForecastPickup = components['schemas']['ForecastPickupResponse'];
 export type ForecastStudent = components['schemas']['ForecastStudentResponse'];
 export type ScheduleKind = ForecastItem['kind'];
+export type Home = components['schemas']['HomeResponse'];
+export type HomeUpdateNote = components['schemas']['HomeUpdateNote'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 
 export type Me = components['schemas']['MeResponse'];
@@ -263,6 +265,11 @@ export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
 /** What is open in Korea now and what comes next, in three groups (spec 8 `GET /forecast`). */
 export function fetchForecast(signal?: AbortSignal): Promise<Forecast> {
   return getJson<Forecast>('/api/v1/forecast', signal);
+}
+
+/** This Korean month's birthdays and the latest three Korean notices (spec 8 `GET /home`). */
+export function fetchHome(signal?: AbortSignal): Promise<Home> {
+  return getJson<Home>('/api/v1/home', signal);
 }
 
 /** Seasons, newest first. Filters that are left out are not sent. */

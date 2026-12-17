@@ -9753,15 +9753,170 @@ li[data-dnd-dragging] > .drag-handle {
   margin-bottom: var(--space-5);
 }
 
-/* The home (direction.md 5.7): a short guide in the text column, the notice in the footer's look. */
-.home-lead {
-  margin: 0 0 var(--space-4);
-}
-
+/* The home (direction.md 5.7, 50.1): the notice in the footer's look, then the blocks on the
+   ground, at most 48rem wide. */
 .home-notice {
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--size-xs);
+}
+
+.home-block {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 48rem;
+  margin-top: var(--space-6);
+}
+
+.home-block h2 {
+  margin: 0;
+}
+
+.home-ongoing-head small {
+  margin-left: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.home-failed {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+}
+
+/* The maintenance line (50.2): news, not an error: --paper, a 4px --ink left edge, sm text. */
+.home-maintenance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  align-items: baseline;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-left: 4px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  font-size: var(--size-sm);
+}
+
+.home-maintenance small {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.home-maintenance-link {
+  margin-left: auto;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The event (50.3), the largest block: the banner centred on --fog, then the body. */
+.home-event {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.home-event-banner {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--fog);
+}
+
+.home-event-banner img {
+  display: block;
+  max-width: min(100%, 612px);
+  height: auto;
+}
+
+.home-event-body {
+  display: grid;
+  gap: var(--space-1);
+  padding: 12px 16px 14px;
+}
+
+.home-event-body .future-kind {
+  margin: 0;
+}
+
+.home-event-name {
+  overflow: hidden;
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home-event-date,
+.home-event-pickup {
+  margin: 0;
+  font-size: var(--size-sm);
+}
+
+.home-event-date b {
+  font-weight: 700;
+}
+
+.home-event-date small,
+.home-event-pickup {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* A row (50.4): the 미래시 row; the date column 9.5rem for the time. 총력전 and 대결전 are links in
+   the list cards' look: no underline, the border --line-strong on hover, the focus ring 2px off.
+   .future-row.home-row: the row is also a .future-row, whose columns come later in the file (QA of
+   PR 265). */
+.future-row.home-row {
+  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+}
+
+.home-row.is-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-row.is-link:hover {
+  border-color: var(--line-strong);
+}
+
+.home-row.is-link:hover .ig-boss-name {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.home-row.is-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.home-row-go {
+  align-self: center;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+@media (width < 40rem) {
+  .future-row.home-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .home-row .future-main {
+    grid-column: 1;
+  }
+
+  .home-event-name {
+    font-size: 1.125rem;
+  }
+
+  .home-maintenance-link {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }
 
 /* The list's My tactics cards (5.9, 2026-12-05): the My tactics list's grid. */
