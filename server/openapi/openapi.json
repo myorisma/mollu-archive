@@ -939,7 +939,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays and the latest three Korean schedule notices."
+            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술대항전 season."
           }
         },
         "tags" : [ "home-controller" ]
@@ -3469,6 +3469,9 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "keyArtUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "logoUrl" : {
             "type" : [ "string", "null" ]
           },
@@ -4007,6 +4010,45 @@
         },
         "required" : [ "day", "id", "month", "name" ]
       },
+      "HomeMainStory" : {
+        "type" : "object",
+        "properties" : {
+          "jp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/HomeMainStoryChapter"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "kr" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/HomeMainStoryChapter"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "HomeMainStoryChapter" : {
+        "type" : "object",
+        "properties" : {
+          "chapter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "volume" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "chapter", "startsAt", "volume" ]
+      },
       "HomeResponse" : {
         "type" : "object",
         "properties" : {
@@ -4016,6 +4058,16 @@
               "$ref" : "#/components/schemas/HomeBirthday"
             }
           },
+          "mainStory" : {
+            "$ref" : "#/components/schemas/HomeMainStory"
+          },
+          "tacticalChallengeNext" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/HomeTacticalChallengeNext"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "updateNotes" : {
             "type" : "array",
             "items" : {
@@ -4023,7 +4075,25 @@
             }
           }
         },
-        "required" : [ "birthdays", "updateNotes" ]
+        "required" : [ "birthdays", "mainStory", "updateNotes" ]
+      },
+      "HomeTacticalChallengeNext" : {
+        "type" : "object",
+        "properties" : {
+          "season" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "confirmed", "forecast" ]
+          }
+        },
+        "required" : [ "season", "startsAt", "state" ]
       },
       "HomeUpdateNote" : {
         "type" : "object",

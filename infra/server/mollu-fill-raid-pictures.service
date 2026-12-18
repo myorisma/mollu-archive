@@ -1,6 +1,7 @@
 # Managed by infra/server/install.sh. Records the 미래시 card pictures (spec 6.2 raid_pictures, 11.1):
 # the 제약해제결전 bosses and background (multi-floor-raids/), the drill enemies (enemies/drill/) and
-# rule icons (ui/timeattack-rules/), and the 전술대항전 maps (ui/arena-maps/). It downloads nothing: a
+# rule icons (ui/timeattack-rules/), the 전술대항전 maps (ui/arena-maps/) and the main story volume banners
+# (stories/main-volume/). It downloads nothing: a
 # person uploads the files from a local folder first (mollu raid-pictures <kind> <folder>
 # s3://<bucket>/, the private operations guide), and this unit lists each prefix in the asset bucket,
 # checks each object and writes its row. It needs no other row, so it may run before or after

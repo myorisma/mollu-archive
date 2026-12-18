@@ -102,6 +102,21 @@ object AssetPrefixes {
     const val EVENT_LOGO = "events/logo/"
 
     /**
+     * The home's event key art (spec 11.1 v1.207), one per SchaleDB event ID: the picture of the
+     * event's official Korean notice, scaled to 1600px wide and encoded as WebP by the upload as
+     * [EVENT_MAIN]. Written only by the upload a person runs ([EventPictureUpload]); the server role
+     * may only read and list it.
+     */
+    const val EVENT_KEY_ART = "events/key-art/"
+
+    /**
+     * The home's main story volume banners (spec 11.1 v1.209), by our slug: lossless WebP at their own
+     * size, converted by the upload. Written only by the upload a person runs ([RaidPictureUpload]);
+     * the server role may only read and list it.
+     */
+    const val MAIN_VOLUME = "stories/main-volume/"
+
+    /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
      * drill enemy pictures by type, the drill rule icons by icon key, and the 전술대항전 maps. PNG
@@ -143,11 +158,13 @@ object AssetPrefixes {
             EVENT_ENTER to setOf("image/png"),
             EVENT_MAIN to setOf("image/webp"),
             EVENT_LOGO to setOf("image/png"),
+            EVENT_KEY_ART to setOf("image/webp"),
             MULTI_FLOOR_RAID to setOf("image/png", "image/webp"),
             // The drill background is a JPEG, stored as the file it is (52.3).
             DRILL_ENEMY to setOf("image/png", "image/jpeg"),
             TIMEATTACK_RULE to setOf("image/png"),
             ARENA_MAP to setOf("image/png"),
+            MAIN_VOLUME to setOf("image/webp"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
         )
 

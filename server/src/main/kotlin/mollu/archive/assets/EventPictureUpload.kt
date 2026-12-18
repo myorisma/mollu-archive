@@ -7,11 +7,11 @@ import kotlin.system.exitProcess
 
 /**
  * The kinds of event pictures (spec 6.2 `event_pictures`, 11.1): the 미래시's banner and round
- * picture, and the home's main picture and title logo (home plan 2a). [value] is the command's
- * argument (`mollu event-pictures banner|enter|main|logo`) and the `kind` column of
- * `event_pictures`, [prefix] the kind's part of the asset store, [fillCommand] the server half,
- * [stored] what the store holds: the file as it is, but for [MAIN], which the upload scales and
- * encodes as WebP ([EventMainPicture]).
+ * picture, and the home's main picture, title logo (home plan 2a) and key art (v1.207). [value] is
+ * the command's argument (`mollu event-pictures banner|enter|main|logo|key_art`) and the `kind`
+ * column of `event_pictures`, [prefix] the kind's part of the asset store, [fillCommand] the server
+ * half, [stored] what the store holds: the file as it is, but for [MAIN] and [KEY_ART], which the
+ * upload scales and encodes as WebP ([EventMainPicture]).
  */
 enum class EventPictureKind(
     val value: String,
@@ -31,23 +31,39 @@ enum class EventPictureKind(
 
     /** The home's event title logo (transparent PNG, unchanged). */
     LOGO("logo", AssetPrefixes.EVENT_LOGO, "fill-event-logo", "Event title logo"),
+
+    /**
+     * The home's event key art: the picture of the event's official Korean notice, whole, as a 1600px
+     * wide WebP like [MAIN]. Its row's source is the notice's address ([EventPicture.sourceUrl]).
+     */
+    KEY_ART("key_art", AssetPrefixes.EVENT_KEY_ART, "fill-event-key-art", "Event key art", ImageFormat.WEBP),
     ;
+
+    /** Whether the upload scales and encodes the file ([EventMainPicture]) instead of storing it as it is. */
+    val converted: Boolean get() = stored == ImageFormat.WEBP
 
     /** Every picture of this kind the code knows, by event ID. */
     val pictures: List<EventPicture>
         get() =
             when (this) {
                 BANNER -> EventPictureHashes.BANNERS
+
                 ENTER -> EventPictureHashes.ENTER
+
                 MAIN -> EventPictureHashes.MAIN
+
                 LOGO -> EventPictureHashes.LOGOS
+
+                KEY_ART -> return EventPictureHashes.KEY_ART.map { (eventId, pin) ->
+                    EventPicture(this, eventId, pin.sha256, pin.noticeUrl)
+                }
             }.map { (eventId, sha256) -> EventPicture(this, eventId, sha256) }
 
     companion object {
         /** The largest picture accepted (as the boss banners: 1 MB; the largest measured well under it). */
         val MAX_BYTES: DataSize = DataSize.ofMegabytes(1)
 
-        /** The largest main picture file before its conversion (a 2048x1439 PNG); the WebP keeps [MAX_BYTES]. */
+        /** The largest main picture or key art file before its conversion (a 2048x1439 PNG); the WebP keeps [MAX_BYTES]. */
         val MAX_SOURCE_BYTES: DataSize = DataSize.ofMegabytes(16)
 
         fun of(value: String): EventPictureKind? = entries.firstOrNull { it.value == value }
@@ -58,15 +74,24 @@ enum class EventPictureKind(
  * One event picture: the SchaleDB event ID (never a rerun's own ID, which is 10000 + the event ID),
  * the kind and the SHA-256 of what is stored (for [EventPictureKind.MAIN] the WebP the upload makes,
  * so the fill checks the stored bytes as for every kind). The file is `<event ID>.png` at the top of
- * the upload folder, the key `events/<kind>/<event ID>-<first 12 hex digits of SHA-256>.<png|webp>`.
+ * the upload folder, the key `<the kind's prefix><event ID>-<first 12 hex digits of SHA-256>.<png|webp>`.
+ * [sourceUrl] is the official notice's address, for [EventPictureKind.KEY_ART] only (spec 11.1); the
+ * other kinds record the neutral source.
  */
 data class EventPicture(
     val kind: EventPictureKind,
     val eventId: Int,
     val sha256: String,
+    val sourceUrl: String? = null,
 ) {
     init {
         require(eventId in EVENT_IDS) { "event ID $eventId is outside $EVENT_IDS" }
+        require((kind == EventPictureKind.KEY_ART) == (sourceUrl != null)) {
+            "event $eventId: only key art carries its notice address"
+        }
+        require(
+            sourceUrl == null || sourceUrl.startsWith("https://"),
+        ) { "event $eventId: the notice address is not https" }
     }
 
     /** The file at the top of the upload folder. */
@@ -105,11 +130,11 @@ data class EventPicture(
 /**
  * The upload half of the event pictures (spec 11.1): uploads every picture of one
  * [EventPictureKind] from a local folder into the asset store (`mollu event-pictures
- * banner|enter|main|logo`). The folder is outside the repository and outside the server; the server
- * half (`fill-event-banners`, `fill-event-enter`, `fill-event-main`, `fill-event-logo`) then
- * records the keys. No Spring context and no database. A main picture is checked as a PNG of at most
- * 16 MB, then scaled and encoded ([EventMainPicture]); the WebP must be at most 1 MB and have the
- * SHA-256 in the code.
+ * banner|enter|main|logo|key_art`). The folder is outside the repository and outside the server; the server
+ * half (`fill-event-banners`, `fill-event-enter`, `fill-event-main`, `fill-event-logo`,
+ * `fill-event-key-art`) then records the keys. No Spring context and no database. A main picture or
+ * key art is checked as a PNG of at most 16 MB, then scaled and encoded ([EventMainPicture]); the WebP
+ * must be at most 1 MB and have the SHA-256 in the code.
  *
  * As [BossArtUpload]: each picture is [EventPicture.fileName] at the top of the folder, must have
  * the SHA-256 in the code, be a PNG of at most 1 MB and hold no chunk but the picture and its color
@@ -132,7 +157,7 @@ object EventPictureUpload {
         PictureUpload.run(
             "${kind.label} upload",
             kind.prefix,
-            if (kind == EventPictureKind.MAIN) EventPictureKind.MAX_SOURCE_BYTES else EventPictureKind.MAX_BYTES,
+            if (kind.converted) EventPictureKind.MAX_SOURCE_BYTES else EventPictureKind.MAX_BYTES,
             pictures.map {
                 UploadPicture(
                     it.toString(),
@@ -140,7 +165,7 @@ object EventPictureUpload {
                     it.sha256,
                     it::key,
                     it::isFile,
-                    convert = if (kind == EventPictureKind.MAIN) EventMainPicture::webp else null,
+                    convert = if (kind.converted) EventMainPicture::webp else null,
                     stored = kind.stored,
                 )
             },
@@ -153,7 +178,7 @@ object EventPictureUpload {
 }
 
 /**
- * `java -cp … mollu.archive.assets.EventPictureUploadKt --kind=banner|enter|main|logo --source=<folder>
+ * `java -cp … mollu.archive.assets.EventPictureUploadKt --kind=banner|enter|main|logo|key_art --source=<folder>
  * [--store=<location>] [--region=<region>]`, through `mollu event-pictures <kind> <folder> [store]`.
  * The store is opened as for the class lettering ([PictureUpload.openStore]).
  */
@@ -164,7 +189,7 @@ fun main(args: Array<String>) {
     val source = options["source"]?.takeIf { it.isNotBlank() && it != "file:" }
     if (unknown.isNotEmpty() || kind == null || source == null) {
         System.err.println(
-            "Usage: --kind=banner|enter|main|logo --source=<local folder with <event ID>.png files> " +
+            "Usage: --kind=banner|enter|main|logo|key_art --source=<local folder with <event ID>.png files> " +
                 "[--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)

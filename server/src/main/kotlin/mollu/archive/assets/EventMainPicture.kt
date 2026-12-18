@@ -27,7 +27,10 @@ import kotlin.math.roundToInt
  * picture no wider than [WIDTH] keeps its size. The scenery is opaque, so the alpha is dropped. The
  * same file gives the same bytes on the same encoder, so the pinned SHA-256 is the WebP's.
  *
- * The JNI encoder needs `--enable-native-access=ALL-UNNAMED` on the JVM (the upload task has it).
+ * [lossless] is the main story volume banners' conversion (spec 11.1 v1.209): the same decoding,
+ * no scaling, lossless WebP with the alpha kept.
+ *
+ * The JNI encoder needs `--enable-native-access=ALL-UNNAMED` on the JVM (the upload tasks have it).
  */
 object EventMainPicture {
     const val WIDTH = 1600
@@ -43,28 +46,53 @@ object EventMainPicture {
     private const val LOBES = 3
 
     fun webp(png: ByteArray): ByteArray {
-        val source =
-            try {
-                decode(png)
-            } catch (e: RuntimeException) {
-                throw IOException("cannot be decoded: ${e.message}", e)
-            }
+        val source = decodeOrThrow(png)
         val scaled =
             if (source.width <= WIDTH) {
                 opaque(source)
             } else {
                 scale(source, WIDTH, max(1, (source.height.toLong() * WIDTH / source.width.toDouble()).roundToInt()))
             }
+        return encode(scaled, CompressionType.Lossy)
+    }
+
+    /** The picture at its own size as lossless WebP, transparency kept. */
+    fun lossless(png: ByteArray): ByteArray {
+        val source = decodeOrThrow(png)
+        val argb = BufferedImage(source.width, source.height, BufferedImage.TYPE_INT_ARGB)
+        argb.setRGB(
+            0,
+            0,
+            source.width,
+            source.height,
+            source.getRGB(0, 0, source.width, source.height, null, 0, source.width),
+            0,
+            source.width,
+        )
+        return encode(argb, CompressionType.Lossless)
+    }
+
+    private fun decodeOrThrow(png: ByteArray): BufferedImage =
+        try {
+            decode(png)
+        } catch (e: RuntimeException) {
+            throw IOException("cannot be decoded: ${e.message}", e)
+        }
+
+    private fun encode(
+        image: BufferedImage,
+        type: CompressionType,
+    ): ByteArray {
         val writer = WebPImageWriterSpi().createWriterInstance(null)
         val param = writer.defaultWriteParam as WebPWriteParam
         param.compressionMode = ImageWriteParam.MODE_EXPLICIT
-        param.compressionType = CompressionType.Lossy
-        param.compressionQuality = QUALITY
+        param.compressionType = type
+        if (type == CompressionType.Lossy) param.compressionQuality = QUALITY
         val bytes = ByteArrayOutputStream()
         MemoryCacheImageOutputStream(bytes).use { stream ->
             writer.output = stream
             try {
-                writer.write(null, IIOImage(scaled, null, null), param)
+                writer.write(null, IIOImage(image, null, null), param)
             } finally {
                 writer.dispose()
             }
