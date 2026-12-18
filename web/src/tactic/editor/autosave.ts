@@ -241,8 +241,27 @@ export class Autosave {
   /** Sends the content now, if the server does not hold it: leaving the editor. */
   flush(): void {
     this.wake?.();
+    // Over the write limits: the wait the server asked for stands.
+    if (this.retry?.limited) return;
     if (this.retry) this.clearRetry();
     this.send();
+  }
+
+  /**
+   * The page goes away (pagehide). With a write on its way, a draft queued behind it would never
+   * start: the newest draft goes at once, past it ([WriteQueue.sendAhead]).
+   */
+  leave(): void {
+    const { queue } = this.options;
+    if (!queue.sending) {
+      this.flush();
+      return;
+    }
+    this.clearTimer();
+    const draft = draftOf(this.content);
+    // Not [nothingToSend]: a draft that only waits in the line (flushed on beforeunload) counts.
+    if (this.retry?.limited || !this.maySend() || this.serverHolds(draft)) return;
+    queue.sendAhead(draftJob(this.options.publicId, draft));
   }
 
   /**

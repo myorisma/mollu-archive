@@ -260,6 +260,59 @@ describe('when a draft fails', () => {
     expect(state()).toEqual({ kind: 'kept' });
   });
 
+  it('keeps the wait a 429 set when the page goes out of sight', async () => {
+    const { store, type, autosave } = setUp();
+    store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 45 });
+    type('첫 글');
+    await wait(2_000);
+    type('바뀐 글');
+    autosave.flush();
+    await wait(0);
+    expect(store.writes()).toEqual(['draft 첫 글 @3']);
+    await wait(45_000);
+    expect(store.writes()).toEqual(['draft 첫 글 @3', 'draft 바뀐 글 @3']);
+  });
+
+  // The page goes away while a draft is on its way: the newest one cannot wait in the line, which
+  // would never send it. It goes at once with the revision the first one leaves.
+  it('sends the newest draft past the one on its way when the page goes away', async () => {
+    const { store, type, autosave } = setUp();
+    store.hold();
+    type('첫 글');
+    await wait(2_000);
+    type('마지막 글');
+    autosave.leave();
+    await wait(0);
+    expect(store.writes()).toEqual(['draft 첫 글 @3', 'draft 마지막 글 @4']);
+    store.release();
+    await wait(0);
+    expect(store.row.draft).toEqual({
+      v: 2,
+      tactic: expect.objectContaining({ title: '마지막 글' }),
+    });
+  });
+
+  // A real close: beforeunload (or going out of sight) queues the draft first, then pagehide.
+  it('sends the draft queued behind the one on its way when the page goes away', async () => {
+    const { store, type, autosave } = setUp();
+    store.hold();
+    type('첫 글');
+    await wait(2_000);
+    type('마지막 글');
+    autosave.flush();
+    autosave.leave();
+    await wait(0);
+    expect(store.writes()).toEqual(['draft 첫 글 @3', 'draft 마지막 글 @4']);
+  });
+
+  it('sends the draft in the line when the page goes away with nothing on its way', async () => {
+    const { store, type, autosave } = setUp();
+    type('글');
+    autosave.leave();
+    await wait(0);
+    expect(store.writes()).toEqual(['draft 글 @3']);
+  });
+
   it('waits at most an hour, whatever a 429 says', async () => {
     const { store, type, state } = setUp();
     store.troubles.push({ status: 429, code: 'tooManyRequests', retryAfter: 86_400 });

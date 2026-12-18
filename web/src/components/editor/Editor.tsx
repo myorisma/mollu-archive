@@ -1559,7 +1559,12 @@ export function Editor({
             returnFocus={shareButton}
           />
         )}
-        <LeaveGuard dirty={dirty} keptAt={draftAt} onAsk={() => autosave.flush()} />
+        <LeaveGuard
+          dirty={dirty}
+          keptAt={draftAt}
+          onAsk={() => autosave.flush()}
+          onLeave={() => autosave.leave()}
+        />
       </div>
     </EditorContext>
   );
