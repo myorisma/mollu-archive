@@ -1,0 +1,522 @@
+/* The chosen card: the read screen's pressed card opened for edits. Its band is pressed alone
+   (no cover over the card), so its controls take their own presses. */
+.tactic-card.is-editing .card-toggle::after {
+  content: none;
+}
+
+.card-editor {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 2px dotted var(--line);
+}
+
+.card-hint {
+  margin: 6px 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.tactic-card .field-errors {
+  position: relative;
+  margin-top: var(--space-2);
+}
+
+/* A block of the chosen card is a button: its ::after covers the block, and the chosen one has
+   a 2px --ink outline 3px off its edge, round the student's tile and the target together. It lays
+   out its content as the block does. */
+.block-press {
+  all: unset;
+  display: inline-flex;
+  flex-wrap: inherit;
+  align-items: inherit;
+  gap: inherit;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.block-press::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--block-edge, 0px));
+  border-radius: var(--radius-s);
+}
+
+.block:has(.block-press:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.block.is-chosen {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/*
+ * The block tools of the card being edited (direction.md 29.6, T1). Hover (a mouse), the focus in
+ * the block, or being chosen (a first tap on touch) lifts the block 3px, floating, a plate as a
+ * whole, and shows its red × on the top right, which deletes the whole action, and a target's "−"
+ * on the target's top left, which takes the target out (R1). The chosen block also has ‹ › at its
+ * sides to move it. The "+" of a block without a target always shows (Fd). The block list has room
+ * round it (20px above, as the × sits 16.5px over the frame and lifts 3px;
+ * 16px at the sides) so a lifted × or the ‹ of a line's first block is not cut by the steps box.
+ */
+.tactic-card.is-editing .block-list {
+  padding: 20px 16px 0;
+}
+
+.block.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
+  z-index: 3;
+  box-shadow: var(--shadow-float);
+  transform: translateY(-3px);
+}
+
+@media (hover: hover) {
+  .block.has-tools:hover:not([data-drag-source]) {
+    z-index: 3;
+    box-shadow: var(--shadow-float);
+    transform: translateY(-3px);
+  }
+}
+
+/* A lifted plate keeps its line under the float shadow. */
+.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source]) {
+  box-shadow:
+    var(--shadow-float),
+    inset 0 0 0 1.5px var(--plate-line);
+}
+
+@media (hover: hover) {
+  .block.is-framed.has-tools:hover:not([data-drag-source]) {
+    box-shadow:
+      var(--shadow-float),
+      inset 0 0 0 1.5px var(--plate-line);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block.has-tools {
+    transition:
+      transform 0.12s,
+      box-shadow 0.12s;
+  }
+}
+
+.block-tool {
+  position: absolute;
+  z-index: 4;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.block-tool > svg {
+  display: block;
+}
+
+.block-tool:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.block.has-tools:is(:focus-within, .is-chosen) :is(.block-delete, .target-remove),
+.block.has-tools > .block-move {
+  display: inline-flex;
+}
+
+@media (hover: hover) {
+  .block.has-tools:hover :is(.block-delete, .target-remove) {
+    display: inline-flex;
+  }
+}
+
+/* The red ×: 24px, 6px round, a paper halo. 16.5px above the frame, which a lifted chosen block
+   (3px) keeps inside the list's 20px top padding, and 18.5px past its right: on a 44px plate it
+   then clears the "+" (right 6px in) sideways and the › (10px below the top) upward, so axe's
+   target-size sees no overlap. */
+.block-delete {
+  top: calc(-16.5px - var(--block-edge));
+  right: calc(-18.5px - var(--block-edge));
+  width: 24px;
+  height: 24px;
+  border-color: var(--error-edge);
+  color: var(--error);
+}
+
+/* The target's "−": 18px, neutral, on the target's top left, diagonally from the ×; a 24px hit
+   area under a coarse pointer. */
+.target-remove {
+  top: -8px;
+  left: -8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--ink-muted);
+}
+
+.target-remove:hover {
+  color: var(--ink);
+}
+
+@media (pointer: coarse) {
+  .target-remove::before {
+    content: "";
+    position: absolute;
+    inset: -4.5px;
+  }
+}
+
+/*
+ * The "+" and the pale frame show only on a hovered block, one with focus inside, or the chosen one
+ * (direction.md 56.1), as the × does. At rest they keep their room, so nothing moves, and the "+"
+ * keeps its place in the Tab order: it appears when it takes the focus.
+ */
+.block.is-pale.has-tools:not(:focus-within, .is-chosen) {
+  --plate-line: transparent;
+  background: transparent;
+}
+
+.block.has-tools:not(:focus-within, .is-chosen) > .block-target.is-empty {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .block.is-pale.has-tools:hover {
+    --plate-line: var(--line);
+    background: var(--fog);
+  }
+
+  .block.has-tools:hover > .block-target.is-empty {
+    opacity: 1;
+  }
+}
+
+/* The "+" in place of a target: a 32px dashed --line-strong slot, in the flow. */
+.target-add {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-muted);
+}
+
+.target-add:hover {
+  background: var(--fog);
+  color: var(--ink);
+}
+
+/* ‹ › of the chosen block, 24px, at its middle on each side, 23px past its edge: the gap between
+   blocks is 20px, so on a line with a neighbour each arrow lies 3px over that neighbour's edge, at
+   every width, drawn above it. */
+.block-move {
+  /* Never above 8px, so the × (it ends 7.5px below the top) stays clear of it on a short block. */
+  top: max(calc(50% - 12px), 8px);
+  width: 24px;
+  height: 24px;
+}
+
+.block-move.is-earlier {
+  left: calc(-23px - var(--block-edge));
+}
+
+.block-move.is-later {
+  right: calc(-23px - var(--block-edge));
+}
+
+.block-move[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.block-custom-edit {
+  margin: 0;
+}
+
+.timing-editor {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 calc(2.5rem + var(--space-2));
+  border: 0;
+  /* The legend's top: the card-editor's side layout gives the fieldset a top padding. */
+  --legend-top: 0px;
+}
+
+/* A fixed label column: the memo row's field starts where the 시점 boxes do (32.10, Q23).
+   Placed, not floated: a fieldset's legend is a flex item in Chromium but not in WebKit. */
+.timing-editor legend {
+  position: absolute;
+  top: var(--legend-top);
+  left: 0;
+  display: flex;
+  align-items: center;
+  width: 2.5rem;
+  height: calc(2.625rem + 2px);
+  margin: 0;
+  padding: 0;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/*
+ * A row of boxes. On a narrow screen it wraps into rows instead of running past the edge: the
+ * boxes sit 1px apart on the --line-strong ground, so the dividers are the gaps, and a box grows to
+ * fill its row.
+ */
+.segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--line-strong);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 2.625rem;
+  padding: 0 0.75rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+/* Forced colors take the ground away; the dividers keep theirs as CanvasText, and so does the
+   edge, which forced-color-adjust: none would otherwise leave in --line-strong. */
+@media (forced-colors: active) {
+  .segments {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+  }
+
+  .segment {
+    forced-color-adjust: auto;
+  }
+}
+
+.segment.is-on {
+  background: var(--mist);
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+
+/* The list's "좋아요한 택틱" and the toggle groups (40.6): cells of the segmented look, buttons
+   that turn on and off. */
+.liked-toggle,
+.toggle-segments > .segment {
+  border: none;
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  letter-spacing: var(--tracking-text);
+}
+
+.liked-toggle:focus-visible,
+.toggle-segments > .segment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.segment:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* A row of words only (direction.md 51.2: 콘텐츠, 공개 범위, 좋아요, 등급 기준, 정렬) is a field: the
+   track is the field's fill with its bottom edge, the options 38px pills 3px inside it, the picked
+   one a paper pill with a small shadow. The 지형 and 타입 picture rows keep the boxes above (51.0). */
+.segments.is-words {
+  padding: 3px;
+  gap: 2px;
+  border: 0;
+  border-radius: 10px 10px 4px 4px;
+  background: var(--field);
+  box-shadow: inset 0 -1px 0 var(--line-strong);
+}
+
+.segments.is-words > .segment {
+  min-height: 38px;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* One that cannot be picked (the boss has no such content): dashed like an off choice box, and the
+   reason under the row (5.2). A border inside the 38px, not an outline, so the focus ring still shows. */
+.segments.is-words > .segment.is-off {
+  border: 1.5px dashed var(--line-off);
+}
+
+.segments.is-words > .segment.is-on {
+  background: var(--field-pick);
+  color: var(--ink);
+  box-shadow: var(--shadow-pick);
+}
+
+/* Forced colors: the track is the field's edge, not a CanvasText ground; the picked pill keeps
+   its outline (below). */
+@media (forced-colors: active) {
+  .segments.is-words {
+    forced-color-adjust: auto;
+    border: 1px solid CanvasText;
+  }
+}
+
+.timing-value-input {
+  box-sizing: border-box;
+  width: 7rem;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.timing-value-input[aria-invalid="true"] {
+  border-color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+
+/* The reading of what is typed, at the start of the hint (design standard 48.3). */
+.timing-reading {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/*
+ * A divider of the editor: the read look, its label a button that opens it (direction.md 58). At
+ * rest the name is one line with "…" (the full name in its title); a --line border and the ✎ show
+ * under the pointer and the focus, so the chip reads as editable.
+ */
+.divider-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.divider-toggle > .step-divider-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.divider-pencil {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.divider-toggle > .divider-pencil {
+  display: none;
+}
+
+.divider-toggle:is(:hover, :focus-visible) {
+  border-color: var(--line);
+}
+
+.divider-toggle:is(:hover, :focus-visible) > .divider-pencil {
+  display: block;
+}
+
+/* The chosen divider's name field, in the chip's place (58.2): the chosen chip's look on paper,
+   as wide as the name within its free room, the ✎ 8px in from its right end. */
+.divider-name-field {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.divider-name-input {
+  field-sizing: content;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: min(7rem, 100%);
+  min-height: 2.75rem;
+  padding: 0 26px 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+.divider-name-input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.divider-name-input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.divider-name-field > .divider-pencil {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+@media (width < 24rem) {
+  .divider-name-input {
+    padding-right: 22px;
+  }
+
+  .divider-name-field > .divider-pencil {
+    right: 7px;
+  }
+
+  .step-divider-edit.is-chosen > .step-divider::before {
+    display: none;
+  }
+}

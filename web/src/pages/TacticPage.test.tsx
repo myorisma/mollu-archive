@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +5,7 @@ import { App, routes } from '../App';
 import type { TacticResponse } from '../api';
 import { PHONE } from '../components/tactic/TacticHead';
 import { fakeServer, heldAnswer, notLoggedIn, problem, settle } from '../testing/fakeServer';
+import { readStyles } from '../testing/styles';
 import { readFixture, tacticResponse } from '../testing/tacticFixtures';
 
 const ID = 'e2eReadExample00000001';
@@ -473,7 +472,7 @@ describe('a long description', () => {
   });
 
   it('asks for the phone with the media query of the phone rules in styles.css', () => {
-    const css = readFileSync(join(import.meta.dirname, '..', 'styles.css'), 'utf8');
+    const css = readStyles();
     const phoneRules = [...css.matchAll(/@media ([^{]*30rem[^{]*)\{/g)].map((at) => at[1].trim());
 
     expect(phoneRules.length).toBeGreaterThan(0);

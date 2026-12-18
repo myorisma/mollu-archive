@@ -25,7 +25,7 @@ For takedown or rights requests, open an issue at
 
 | Area | Stack |
 |---|---|
-| Web | React 19, TypeScript, Vite, `@dnd-kit/react` for drag and drop, one CSS file with CSS variable tokens (`light-dark()`) |
+| Web | React 19, TypeScript, Vite, `@dnd-kit/react` for drag and drop, CSS split by area (`web/src/styles/`, imported in one fixed order by `web/src/styles.css`) with CSS variable tokens (`light-dark()`) |
 | Server | Kotlin, Spring Boot 4 (Spring MVC), Spring Security (Google sign-in), Spring Data JPA, jOOQ for statistics and list filters, Flyway |
 | Database | PostgreSQL 18; tactic documents are stored as `jsonb` and read through one strict Jackson mapper |
 | API types | springdoc-openapi generates the OpenAPI document; openapi-typescript turns it into TypeScript types, which are committed and checked for staleness |

@@ -1,0 +1,741 @@
+/* The editor, the new tactic screen and their windows (plan step 8, section 4; direction.md 5.8).
+   The values come from the design board's editor.css. ----------------------------------------- */
+
+/* The editor takes the whole frame, not the 40rem text column. */
+.page > .editor {
+  max-width: none;
+}
+
+/* From 48rem the editor's page asks its own content width (direction.md 5.8 "Narrow screens"), as
+   the read screen does. Not below: a container is the containing block of position: fixed, and the
+   phone's add panel is a fixed bottom sheet. The other fixed layers are in the top layer (dialogs,
+   the star popover, the drag copy). */
+@media (width >= 48rem) {
+  .site-frame > .page:has(> .editor) {
+    container: page / inline-size;
+  }
+}
+
+/* A tool (direction.md 5.8 "Tool buttons"): 44px, 10px at the sides, xs Bold. */
+.tool-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.tool-button:where(:not([aria-disabled="true"])):hover {
+  background: var(--fog);
+}
+
+.tool-button[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.tool-button.danger {
+  color: var(--error);
+}
+
+/*
+ * The popup button (direction.md 5.2 "Popup button", the q1 plate): opens a page in a new window.
+ * Only the plate (::before) leans 10°, 6px round; the picture and the word stay upright and the
+ * press area is the upright box, 44px high. White in light, navy in dark.
+ */
+.popup-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 0;
+  background: none;
+  color: var(--popup-ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.popup-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, var(--popup-top), var(--popup-bottom));
+  box-shadow:
+    inset 0 0 0 1px var(--popup-edge),
+    0 3px 0 var(--button-drop);
+  transform: skewX(-10deg);
+}
+
+.popup-button:hover::before {
+  background: linear-gradient(to bottom, var(--popup-top-hover), var(--popup-bottom-hover));
+}
+
+.popup-button:active {
+  transform: translateY(1px);
+}
+
+/* Off (the editor's 공유 설정 for a suspended member, direction.md 59.5): muted words, no press. */
+.popup-button[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.popup-button[aria-disabled="true"]:active {
+  transform: none;
+}
+
+/* The ring is drawn on the leaned plate, outside a --paper gap. */
+.popup-button:focus-visible {
+  outline: none;
+}
+
+.popup-button:focus-visible::before {
+  box-shadow:
+    inset 0 0 0 1px var(--popup-edge),
+    0 3px 0 var(--button-drop),
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+.popup-icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.popup-icon-front {
+  fill: var(--popup-fill);
+}
+
+/*
+ * The game's button family (direction.md 5.2): the white secondary `ig-sub` (an action that opens a
+ * tool and confirms nothing, the read screen's "편집"), the blue confirm `ig-ok` (a yes inside a
+ * dialog or a step in a flow: 로그인, 동의하고 로그인) and the yellow final `ig-final` (the last step
+ * of a flow: 가입하기, the editor's 저장). From 2026-12-06 the blue is also every primary of the site
+ * (direction.md 5.2 "In-game family as the primary"). All three plates are bright in both themes;
+ * the word follows the plate (navy on white and blue, brown on yellow), and only the white and
+ * yellow drop band follows the theme. The game's pattern lies over the plate's right part
+ * (.has-art, its address in --icon, at --ig-art); without it one deeper CSS facet does.
+ */
+.ig-sub,
+.ig-ok,
+.ig-final {
+  --ig-plate: var(--sub-plate);
+  --ig-edge: var(--sub-edge);
+  --ig-facet: rgb(185 203 224 / 0.45);
+  --ig-facet-far: rgb(185 203 224 / 0.25);
+  --ig-ink: var(--sub-ink);
+  --ig-drop: 0 3px 0 var(--sub-drop);
+  --ig-art: 0.6;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 8rem;
+  min-height: 3rem;
+  padding: 0 2rem;
+  border: none;
+  background: none;
+  color: var(--ig-ink);
+  font: inherit;
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The blue drawn like the game's blue button: lighter band across the middle, a navy rim (3.88:1 or
+   more on paper and fog) and a dark foot carry the shape on light ground; in dark the plate alone
+   does (11.21:1 on night). */
+.ig-ok {
+  --ig-plate: linear-gradient(90deg, #6fddff 0%, #98efff 42%, #98efff 58%, #6fddff 100%);
+  --ig-edge: rgb(10 43 88 / 0.55);
+  --ig-drop: 0 1.5px 0 rgb(11 38 72 / 0.72), 0 2px 3.5px rgb(12 30 47 / 0.48);
+  --ig-facet: rgb(58 169 220 / 0.45);
+  --ig-facet-far: rgb(58 169 220 / 0.25);
+}
+
+.ig-final {
+  --ig-plate: #fdea4b;
+  --ig-edge: #e6c100;
+  --ig-facet: rgb(230 193 0 / 0.5);
+  --ig-facet-far: rgb(230 193 0 / 0.28);
+  --ig-ink: var(--final-ink);
+  --ig-art: 0.75;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final).is-small {
+  min-height: 2.75rem;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final):hover {
+  color: var(--ig-ink);
+  text-decoration: none;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)::before,
+:is(.ig-sub, .ig-ok, .ig-final)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  transform: skewX(-10deg);
+}
+
+/* The faint left facet (direction.md 5.2 "Left facet") lies over the plate, the mirror of the
+   right one's far part; the plate is the last layer, as --ig-plate is a gradient on the blue. */
+:is(.ig-sub, .ig-ok, .ig-final)::before {
+  z-index: -2;
+  background: linear-gradient(298deg, transparent 74%, var(--ig-facet-far) 74%), var(--ig-plate);
+  box-shadow:
+    inset 0 0 0 1px var(--ig-edge),
+    var(--ig-drop);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)::after {
+  z-index: -1;
+  background: linear-gradient(
+    118deg,
+    transparent 58%,
+    var(--ig-facet) 58% 74%,
+    var(--ig-facet-far) 74%
+  );
+}
+
+/* The pattern picture is leaned already: it is laid upright, flush with the plate's right. */
+:is(.ig-sub, .ig-ok, .ig-final).has-art::after {
+  right: -1px;
+  border-radius: 0;
+  background: var(--icon) right center / auto 100% no-repeat;
+  opacity: var(--ig-art);
+  transform: none;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final):hover::before {
+  filter: brightness(1.04);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final):not([aria-disabled="true"]):active {
+  transform: translateY(1px);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final):focus-visible {
+  outline: none;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final):focus-visible::before {
+  box-shadow:
+    inset 0 0 0 1px var(--ig-edge),
+    var(--ig-drop),
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+/* Off (aria-disabled, direction.md 5.2): a dashed plate with no fill, the word muted. */
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
+  background: none;
+  box-shadow: none;
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+  filter: none;
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::after {
+  display: none;
+}
+
+/* Forced colors drop the plates' colors and shadows: a system edge and the outline come back. */
+@media (forced-colors: active) {
+  .popup-button::before,
+  :is(.ig-sub, .ig-ok, .ig-final)::before {
+    border: 1px solid ButtonText;
+  }
+
+  /* No facet wedge or plate gradient on the system plate (direction.md 5.2 "Left facet"). */
+  :is(.ig-sub, .ig-ok, .ig-final)::before {
+    background-image: none;
+  }
+
+  :is(.ig-sub, .ig-ok, .ig-final)::after {
+    display: none;
+  }
+
+  .popup-icon-front {
+    fill: Canvas;
+  }
+
+  .popup-button:focus-visible,
+  :is(.ig-sub, .ig-ok, .ig-final):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* Off still reads off: dashes and the word in GrayText, not a live ButtonText plate. */
+  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
+    color: GrayText;
+  }
+
+  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
+    border: 1px dashed GrayText;
+    outline: none;
+  }
+}
+
+/* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
+   for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
+:is(.ig-sub, .ig-ok, .ig-final).is-compact {
+  min-width: 6.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  font-size: var(--size-sm);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final).is-compact::before,
+:is(.ig-sub, .ig-ok, .ig-final).is-compact::after {
+  inset-block: 5px;
+}
+
+/* A white plate with a red word (the draft notice's 버리기): the plate stays bright in dark, where
+   --error is a pale pink, so the red is fixed: 6.10:1 on the plate, and over the pattern too. */
+.ig-sub.is-danger:not([aria-disabled="true"]),
+.ig-sub.is-danger:not([aria-disabled="true"]):hover {
+  color: #b42332;
+}
+
+/* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.choice-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.choice.is-on,
+.choice[aria-pressed="true"] {
+  padding: 0 calc(0.875rem - 1px);
+  border: 2px solid var(--ink);
+  background: var(--mist);
+}
+
+.choice.is-on::before,
+.choice[aria-pressed="true"]::before {
+  content: "✓";
+}
+
+.choice.is-off {
+  border: 1.5px dashed var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.choice-why {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.field textarea {
+  min-height: 5.5rem;
+  padding: 0.625rem 0.75rem;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.small-label {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* An error under its field (direction.md 5.4): rose Bold, no panel. */
+.field-errors {
+  display: grid;
+  gap: 2px;
+  margin: var(--space-1) 0 0;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* The new tactic screen. A raised surface (direction.md 51.1): its padding goes outside the form's
+   28rem, so the fields keep their widths. */
+.new-form {
+  box-sizing: content-box;
+  gap: var(--space-5);
+}
+
+.optional {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.fixed-choice-label {
+  margin: 0 0 var(--space-1);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.fixed-value {
+  margin: 0;
+  color: var(--text);
+}
+
+.error-line {
+  margin: 0;
+}
+
+/* The windows (direction.md 5.8 "창"): paper, 8px round, the floating shadow, the scrim behind. */
+.dialog {
+  box-sizing: border-box;
+  width: min(40rem, calc(100% - 2rem));
+  max-height: calc(100vh - 4rem);
+  padding: var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+
+:root[data-theme="dark"] .dialog {
+  border-color: var(--line-strong);
+  background: var(--mist);
+}
+
+.dialog::backdrop {
+  background: var(--scrim);
+}
+
+/* (0,2,0) beats .page h2, whose top margin would open a gap above the title. */
+.dialog .dialog-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--size-lg);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+}
+
+.dialog-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/*
+ * The login popup (direction.md 5.10a): narrow, about 22rem (the screen's width less the gutters on
+ * a phone), with a head band that reaches its edges: the title after a short sky bar, and a navy ×.
+ */
+.dialog.login-popup {
+  width: min(22rem, calc(100% - 2rem));
+  padding: 0;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-5);
+  border-block-end: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--login-head-top), var(--login-head-bottom));
+}
+
+.dialog .dialog-head .dialog-title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.dialog-head .dialog-title::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 1.1em;
+  border-radius: 2px;
+  background: var(--sky);
+}
+
+/* A 44px box with a smaller leaned navy plate in it (the game's close). */
+.dialog-close {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.dialog-close::before {
+  content: "";
+  position: absolute;
+  inset: 0.375rem;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--login-close);
+  transform: skewX(-10deg);
+}
+
+.dialog-close:hover::before {
+  filter: brightness(1.25);
+}
+
+.dialog-close:focus-visible {
+  outline: none;
+}
+
+.dialog-close:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+@media (forced-colors: active) {
+  .dialog-close::before {
+    border: 1px solid ButtonText;
+  }
+
+  .dialog-close:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+.login-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.login-body
+  :is(.login-lead, .login-hint, .login-failure, .login-notice, .login-note, .login-or, .hint) {
+  margin: 0;
+}
+
+.login-lead,
+.login-hint {
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.login-hint {
+  font-weight: 700;
+}
+
+/* One rose line above the buttons (direction.md 5.10a "Failure"). */
+.login-failure {
+  color: var(--error);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+/* The new terms' notice: a pale sky note with a sky bar on its left. */
+.login-notice {
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 3px solid var(--sky);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.login-methods {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The sign-in buttons: straight rectangles in each provider's colors (their guidelines), a mark
+   before the words. Google is white in both themes, Discord its blurple (white 5.0:1). */
+.login-provider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.login-provider:where(:not([aria-disabled="true"])):hover {
+  text-decoration: none;
+  filter: brightness(0.97);
+}
+
+.login-provider.is-google,
+.login-provider.is-google:where(:not([aria-disabled="true"])):hover {
+  border-color: #747775;
+  background: #ffffff;
+  color: #1f1f1f;
+}
+
+.login-provider.is-discord,
+.login-provider.is-discord:where(:not([aria-disabled="true"])):hover {
+  border-color: #5865f2;
+  background: #5865f2;
+  color: #ffffff;
+}
+
+.login-provider[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.login-provider:not([aria-disabled="true"]):active {
+  transform: translateY(1px);
+}
+
+.login-mark {
+  flex: none;
+}
+
+/* "또는" on a dotted rule, between the providers and the passkey. */
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.login-or::before,
+.login-or::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px dotted var(--line);
+}
+
+.login-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+}
+
+.login-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.login-body .dialog-actions {
+  margin: var(--space-2) 0 0;
+  gap: var(--space-3);
+}
+
+.login-body .dialog-actions :is(.ig-sub, .ig-ok, .ig-final) {
+  min-width: 6.5rem;
+  padding: 0 var(--space-5);
+  font-size: var(--size-sm);
+}
