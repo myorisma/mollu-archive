@@ -441,7 +441,10 @@
   background: var(--paper);
 }
 
+/* A whole-pixel line, so every slot is the same height in every engine (62.7; the 예상 mark is
+   20px: 12px × 1.5 and its border). */
 .home-slot .future-kind {
+  height: 20px;
   margin: 0;
 }
 
@@ -450,12 +453,13 @@
   margin: 0;
 }
 
-/* One line, kept empty when there is no date, so every slot is as tall as the others (62.7). */
+/* One line of a whole 24px, kept empty when there is no date, so every slot is as tall as the
+   others in every engine (62.7; WebKit grew the line to 24.66px with the 14px count beside it). */
 .home-slot-date {
-  min-height: 1.5rem;
+  height: 24px;
   margin: 0;
   font-size: var(--size-sm);
-  line-height: 1.5rem;
+  line-height: 24px;
   font-variant-numeric: tabular-nums;
 }
 
