@@ -138,6 +138,8 @@ class AssetKeysTest {
                 "bosses/lobby-bg/" to setOf("image/png"),
                 "events/banner/" to setOf("image/png"),
                 "events/enter/" to setOf("image/png"),
+                "events/main/" to setOf("image/webp"),
+                "events/logo/" to setOf("image/png"),
                 "multi-floor-raids/" to setOf("image/png", "image/webp"),
                 "enemies/drill/" to setOf("image/png", "image/jpeg"),
                 "ui/timeattack-rules/" to setOf("image/png"),

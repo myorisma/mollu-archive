@@ -1,0 +1,161 @@
+/* The 8 weeks (43.5 item 5): one horizontal timeline at every width, in a --paper box between the
+   intro and the list. The weeks share the box past the 4.5rem lane names, each at least 5.5rem, so
+   the box scrolls sideways only under about 48.5rem, from this week. */
+.future-timeline {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.future-tl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.page .future-tl-title {
+  margin: 0;
+  font-size: var(--size-sm);
+}
+
+.future-tl-span {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+.future-htl {
+  --week: max(5.5rem, (100cqi - 4.5rem) / 8);
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.future-weeks {
+  position: relative;
+  width: calc(4.5rem + 8 * var(--week));
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+/* Each week's Monday ("12/15"); the month name before it at a month's first week. */
+.future-week-heads {
+  display: grid;
+  grid-template-columns: repeat(8, var(--week));
+  margin-left: 4.5rem;
+  color: var(--ink-muted);
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+
+.future-week-heads > span {
+  padding-left: 4px;
+}
+
+.future-week-heads b {
+  margin-right: 4px;
+  color: var(--ink);
+}
+
+.future-lanes {
+  position: relative;
+}
+
+/* A lane is as tall as its sub-rows (--rows), each 1.75rem. */
+.future-lane {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  height: calc(var(--rows) * 1.75rem);
+}
+
+.future-lane-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.75rem;
+  white-space: nowrap;
+}
+
+.future-track {
+  position: relative;
+  border: 1px solid var(--line);
+  border-top-width: 0;
+  background: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--week) - 1px),
+    var(--line) calc(var(--week) - 1px) var(--week)
+  );
+}
+
+.future-lane:first-child .future-track {
+  border-top-width: 1px;
+}
+
+/* A bar takes the kind colour as a tint with a 3px edge; a forecast is fainter with a dashed edge.
+   overflow: clip, not hidden: hidden would make the bar a scroll container and its label would
+   stick to the bar, not to the timeline. No padding on the bar: it would floor the width of a
+   one-day bar, and a bar wider than it is drawn would cover its neighbour in the same sub-row. */
+.future-bar {
+  position: absolute;
+  top: calc(var(--row) * 1.75rem + 3px);
+  box-sizing: border-box;
+  height: calc(1.75rem - 6px);
+  overflow: clip;
+  border-left: 3px solid var(--kc);
+  border-radius: 3px;
+  /* The word sits on a tint of the kind colour, so --ink reads on it in both themes (axe). */
+  background: color-mix(in srgb, var(--kc) 22%, var(--paper));
+  color: var(--ink);
+  font-size: 13px;
+  line-height: calc(1.75rem - 6px);
+}
+
+/* The label ("‹" and the name) sticks right of the 4.5rem lane names while the timeline scrolls,
+   so a bar that began left of the view still shows its name; cut with "…" where it does not fit. */
+.future-bar-label {
+  position: sticky;
+  left: 4.5rem;
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  padding-left: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Began before the span or ends after it: a square end where it goes on. */
+.future-bar.is-before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.future-bar.is-after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.future-bar.is-forecast {
+  outline: 1px dashed var(--kc);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--kc) 8%, var(--paper));
+}
+
+.future-lanes > .future-today {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--focus);
+}

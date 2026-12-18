@@ -4,10 +4,19 @@ import type {
   ForecastItem,
   ForecastPickup,
   ForecastStudent,
+  HomeBirthday,
+  HomeUpdateNote,
+  ScheduleEntry,
   Terrain,
 } from './api';
 import type { BandBoss } from './components/tactic/ArtBand';
-import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
+import {
+  DRILL_NAMES,
+  DUNGEON_LABELS,
+  KIND_LABELS,
+  RECRUIT_KIND_LABELS,
+  TERRAIN_LABELS,
+} from './labels';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
@@ -248,6 +257,9 @@ export function kindOnly(item: ForecastItem): boolean {
       return !item.label;
     case 'tactical_challenge':
       return !item.tacticalChallenge;
+    // The period is the whole window.
+    case 'maintenance':
+      return false;
     case 'pickup':
       return item.students.length === 0;
   }
@@ -530,6 +542,8 @@ export function shortName(item: ForecastItem): string {
       return item.tacticalChallenge
         ? `${KIND_LABELS.tactical_challenge} 시즌 ${item.tacticalChallenge.season}`
         : KIND_LABELS.tactical_challenge;
+    case 'maintenance':
+      return KIND_LABELS.maintenance;
   }
 }
 
@@ -575,4 +589,202 @@ export function isNewPickup(student: ForecastStudent): boolean {
 /** The pickup zone's order (55.4): 신규 students first, the others after them, each in its order. */
 export function pickupOrder<T extends ForecastStudent>(students: readonly T[]): T[] {
   return [...students.filter(isNewPickup), ...students.filter((each) => !isNewPickup(each))];
+}
+
+/** "12월 16일 기준": the home's 지금 진행 중 date (direction.md 50.1). */
+export function asOfLabel(now: Date): string {
+  const day = seoul(now);
+  return `${day.month}월 ${day.day}일 기준`;
+}
+
+function clock(time: string): string {
+  const at = seoul(time);
+  return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
+}
+
+/** "12월 22일 04:00까지" (a raid row, 50.4) or "12월 22일까지" (the event, 50.3). */
+export function untilLabel(time: string, now: Date, withClock: boolean): string {
+  return `${dayLabel(time, seoulYear(now))}${withClock ? ` ${clock(time)}` : ''}까지`;
+}
+
+/** The kinds the home's 진행 중 draws (home plan 2): the event, the raids and the pickups. */
+const HOME_KINDS: ReadonlySet<ForecastItem['kind']> = new Set([
+  'event',
+  'total_assault',
+  'grand_assault',
+  'multi_floor_raid',
+  'time_attack',
+  'tactical_challenge',
+  'pickup',
+]);
+
+/**
+ * The rows' order under the event, the user's list (spec 4.1, home plan 1): 총력전·대결전,
+ * 전술대항전, 종합전술시험, 제약해제결전, then the pickups of their own.
+ */
+const HOME_ORDER: ForecastItem['kind'][] = [
+  'total_assault',
+  'grand_assault',
+  'tactical_challenge',
+  'time_attack',
+  'multi_floor_raid',
+  'pickup',
+];
+
+export type HomeOngoing = { events: ForecastItem[]; rows: ForecastItem[] };
+
+/**
+ * The home's 진행 중 (home plan 2, direction.md 50): confirmed open items only (user "확정만"),
+ * the events first (the largest block), then the rows by kind, each kind in the server's order.
+ */
+export function homeOngoing(items: readonly ForecastItem[]): HomeOngoing {
+  const open = items.filter(
+    (item) => item.group === 'ongoing' && item.state === 'confirmed' && HOME_KINDS.has(item.kind),
+  );
+  return {
+    events: open.filter((item) => item.kind === 'event'),
+    rows: HOME_ORDER.flatMap((kind) => open.filter((item) => item.kind === kind)),
+  };
+}
+
+/** How many days before its start a maintenance shows on the home (50.2). */
+const MAINTENANCE_AHEAD_DAYS = 3;
+
+export type MaintenanceLine = {
+  /** "점검 D-2" before, "점검 중" during. */
+  head: string;
+  /** "12월 18일 03:00 ~ 08:00" before, "08:00까지" during. */
+  when: string;
+  during: boolean;
+  startsAt: string;
+};
+
+/**
+ * The maintenance line (direction.md 50.2): the first confirmed maintenance that has not ended and
+ * starts within 3 Korean days. The end keeps its day when it is not the start's.
+ */
+export function maintenanceLine(items: readonly ForecastItem[], now: Date): MaintenanceLine | null {
+  const year = seoulYear(now);
+  for (const item of items) {
+    if (item.kind !== 'maintenance' || item.state !== 'confirmed') continue;
+    if (!item.startsAt || !item.endsAt || new Date(item.endsAt) <= now) continue;
+    const during = new Date(item.startsAt) <= now;
+    if (!during && seoulDay(item.startsAt) - seoulDay(now) > MAINTENANCE_AHEAD_DAYS) continue;
+    const end = sameDay(item.startsAt, item.endsAt)
+      ? clock(item.endsAt)
+      : `${dayLabel(item.endsAt, year)} ${clock(item.endsAt)}`;
+    return during
+      ? { head: '점검 중', when: `${end}까지`, during, startsAt: item.startsAt }
+      : {
+          head: `점검 ${dDay(item.startsAt, now)}`,
+          when: `${dayLabel(item.startsAt, year)} ${clock(item.startsAt)} ~ ${end}`,
+          during,
+          startsAt: item.startsAt,
+        };
+  }
+  return null;
+}
+
+/**
+ * The home's 총력전·대결전 link (direction.md 50.4, user 2026-12-13): the tactic list filtered to
+ * the open season, boss, content, terrain and, for a 총력전, every type the forecast gives.
+ */
+export function homeTacticQuery(item: ForecastItem): string | null {
+  if (!item.assault || (item.kind !== 'total_assault' && item.kind !== 'grand_assault'))
+    return null;
+  const armorTypes = item.kind === 'total_assault' ? armorTypesOf(item.assault.armorTypes) : [];
+  return filterQuery({
+    ...EMPTY_FILTER,
+    boss: item.assault.bossKey,
+    content: item.kind,
+    terrain: item.assault.terrain,
+    armorTypes,
+  });
+}
+
+/** A birthday of this month as the home draws it (direction.md 50.5): its line under the portrait. */
+export type HomeBirthdayView = HomeBirthday & { mark: string; past: boolean };
+
+/**
+ * 이번 달 생일 (direction.md 50.5, home plan 4): the upcoming first by day (then ID), today's as
+ * "오늘", the others as "D-3"; the past ones of the month after them, by day, with their date in
+ * place of the D-day. Today is Korea's.
+ */
+export function homeBirthdays(birthdays: readonly HomeBirthday[], now: Date): HomeBirthdayView[] {
+  const today = seoul(now);
+  const todayIndex = Date.UTC(today.year, today.month - 1, today.day) / 86_400_000;
+  const views = birthdays.map((birthday) => {
+    const left = Date.UTC(today.year, birthday.month - 1, birthday.day) / 86_400_000 - todayIndex;
+    const past = left < 0;
+    const mark = past ? `${birthday.month}월 ${birthday.day}일` : left === 0 ? '오늘' : `D-${left}`;
+    return { ...birthday, mark, past, left };
+  });
+  views.sort((a, b) => Number(a.past) - Number(b.past) || a.left - b.left || a.id - b.id);
+  return views.map(({ left: _left, ...view }) => view);
+}
+
+/** One notice of 게임 업데이트 노트 (direction.md 50.5, home plan 5.1), as its lines. */
+export type UpdateNoteView = { date: string; maintenance: string[]; lines: string[] };
+
+function noteWhat(entry: ScheduleEntry, names: HomeUpdateNote['names']): string {
+  switch (entry.kind) {
+    case 'event': {
+      const name = names.events.find((event) => event.id === entry.eventId)?.name;
+      return `${name ?? '이벤트'}${entry.runType === 'rerun' ? ' 복각' : ''}`;
+    }
+    case 'pickup':
+      return entry.studentIds
+        .map((id) => names.students.find((student) => student.id === id)?.name ?? `학생 ${id}`)
+        .join(', ');
+    case 'total_assault':
+    case 'grand_assault':
+      return `${names.bosses.find((boss) => boss.key === entry.bossKey)?.name ?? entry.bossKey} ${TERRAIN_LABELS[entry.terrain]}`;
+    case 'multi_floor_raid':
+      return (
+        names.multiFloorRaids.find((raid) => raid.id === entry.multiFloorRaidId)?.bossName ?? ''
+      );
+    case 'time_attack':
+      return `${DUNGEON_LABELS[entry.dungeonType]} ${TERRAIN_LABELS[entry.terrain]}`;
+    case 'main_story':
+      return `${entry.volume} ${entry.chapter}장`;
+    case 'tactical_challenge':
+      return `시즌 ${entry.season}`;
+    case 'other':
+      return entry.label;
+    case 'maintenance':
+      return '';
+  }
+}
+
+/**
+ * A notice's lines (home plan 5.1): its date, each maintenance window first ("점검 12월 8일 03:00 ~
+ * 08:00"), then one line per entry built from the facts entered: the kind, what it names and its
+ * period ("12월 8일 ~ 12월 22일", "12월 8일부터" without an end).
+ */
+export function updateNote(note: HomeUpdateNote, now: Date): UpdateNoteView {
+  const year = seoulYear(now);
+  const maintenance: string[] = [];
+  const lines: string[] = [];
+  for (const entry of note.entries) {
+    if (entry.kind === 'maintenance') {
+      const end = entry.endsAt
+        ? sameDay(entry.startsAt, entry.endsAt)
+          ? clock(entry.endsAt)
+          : `${dayLabel(entry.endsAt, year)} ${clock(entry.endsAt)}`
+        : '';
+      maintenance.push(
+        `점검 ${dayLabel(entry.startsAt, year)} ${clock(entry.startsAt)}${end ? ` ~ ${end}` : ''}`,
+      );
+      continue;
+    }
+    const what = noteWhat(entry, note.names);
+    const period = entry.endsAt
+      ? `${dayLabel(entry.startsAt, year)} ~ ${dayLabel(entry.endsAt, year)}`
+      : `${dayLabel(entry.startsAt, year)}부터`;
+    // 50.5: an 기타 entry is its own label ("{label} · period"); the others lead with their kind.
+    const head =
+      entry.kind === 'other' && what ? what : `${KIND_LABELS[entry.kind]}${what ? ` ${what}` : ''}`;
+    lines.push(`${head} · ${period}`);
+  }
+  return { date: dayLabel(note.noticeDate, year), maintenance, lines };
 }

@@ -1,0 +1,79 @@
+/* Base elements --------------------------------------------------------------------------------- */
+
+body {
+  margin: 0;
+  background: var(--paper);
+  /* Running text, values typed and notices take this; titles, labels and buttons set --ink. */
+  color: var(--text);
+  font-family: var(--font-text);
+  /* Medium: running text, and what does not set its own weight. strong and b take the browser's
+     bolder, which is 700 from 500. */
+  font-size: var(--size-sm);
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: var(--tracking-body);
+  /* Korean lines break between words, not inside them (direction.md 3.4). In block text, a word
+     too long for its line (a display name with no spaces, as on the sign-up screen) still breaks
+     instead of running off the screen. This does not let a grid or flex item shrink: one that shows
+     a display name needs overflow-wrap: anywhere (.account-name, .details dd). */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* direction.md 3.3. The space around them belongs to the page column. h1 and h2 can take two lines
+   at 320px, so they have their own line height; h3 is one line. */
+h1,
+h2,
+h3 {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: var(--tracking-short);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--size-2xl);
+  line-height: var(--leading-title);
+}
+
+h2 {
+  font-size: var(--size-xl);
+  line-height: var(--leading-title);
+}
+
+h3 {
+  font-size: var(--size-md);
+  line-height: 1.2;
+}
+
+/* A link in the text is always underlined: its color alone is too close to the ink (direction.md
+   2.3). */
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Controls take the text's font and its tracking, and nothing else here: their look, the off state
+   (aria-disabled) included, comes from their class. The font shorthand leaves letter-spacing out,
+   and the browser gives controls letter-spacing: normal, so a typed value would draw at 0. */
+button,
+input {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+/* The browser's own rule loses to any display an author sets (a flex panel would show though
+   hidden), so hidden always wins here. */
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: the attribute must beat any display, see above */
+  display: none !important;
+}

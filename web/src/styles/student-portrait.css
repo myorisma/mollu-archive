@@ -1,0 +1,186 @@
+/* Student portrait (direction.md 5.15) ------------------------------------------------------------ */
+
+/*
+ * The shared student portrait (5.15 with 43.5 item 6): the upper-body picture (200 by 226) at 68:92
+ * in a slanted panel (7px each side) with a 2px white-to-sky rim, and the name under it as plain
+ * text on two fixed lines. The card's width is its size; the picture's height follows its ratio and
+ * the name block is a fixed 35px, so the list card is 72 by about 132 with or without a costume. The
+ * fallbacks (the face icon at 62% in a sky wash, then a head and shoulders in CSS) keep the same
+ * panel, so a row never moves.
+ */
+.portraits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portrait {
+  --portrait-width: 6rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--portrait-width);
+}
+
+.portrait-large {
+  --portrait-width: 7rem;
+}
+
+.portrait-small {
+  --portrait-width: 5rem;
+}
+
+/* The list size: 4.5rem (72px) at every width, four to a row at 390, three at 320 (43.5 item 6). */
+.portrait-list {
+  --portrait-width: 4.5rem;
+}
+
+/* The slanted panel: the rim is the panel's own ground, the picture a frame 2px inside it with the
+   same slant. Light: white to --sky; dark: #3c6a9e to #1d3452. */
+.portrait-pic {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 100%;
+  /* 68:92, rounded down to a whole pixel (72 to 97px), so the band and the name under it sit on
+     whole pixels and the band's word on its middle. */
+  height: round(down, calc(var(--portrait-width) * 92 / 68), 1px);
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  background: linear-gradient(to bottom, var(--portrait-rim-top), var(--portrait-rim-foot));
+}
+
+.portrait-frame {
+  position: absolute;
+  inset: 2px;
+  overflow: hidden;
+  clip-path: polygon(6.5px 0, 100% 0, calc(100% - 6.5px) 100%, 0 100%);
+  background: var(--face-ground);
+}
+
+/* The upper body fills the box itself: the whole height of the art shows, the sides cut evenly. */
+.portrait-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+/* No upper-body picture: the face icon, centered on the face ground with a faint sky wash. */
+.portrait-pic.is-face .portrait-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--sky) 22%, var(--face-ground)),
+    var(--face-ground)
+  );
+}
+
+.portrait-face {
+  width: 62%;
+  border-radius: 6px;
+}
+
+/* No picture at all: a head and shoulders drawn in --line-strong on the face ground. */
+.portrait-shape {
+  position: absolute;
+  inset: 0;
+}
+
+.portrait-shape::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  width: 34%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.portrait-shape > span {
+  position: absolute;
+  left: 50%;
+  bottom: -12%;
+  width: 78%;
+  height: 42%;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 0 0;
+  background: var(--line-strong);
+}
+
+/* The name under the picture (43.5 item 6): plain text, centered, 5px below the panel; the name
+   12px Bold --ink on one line, a costume on a second line 12px Medium --ink-muted. The block keeps
+   two lines either way, so the names of a row line up. Neither line wraps; the longest real names
+   fit the 72px cell, and a wider one ends in "…" with the full name in the block's title (53).
+   The whole name stays in the DOM. */
+.portrait-name {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  height: calc(5px + 2 * 1.25 * var(--size-2xs));
+  padding: 5px 0 0;
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.portrait-base,
+.portrait-costume {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.portrait-base {
+  font-weight: 700;
+}
+
+.portrait-costume {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+/* The pickup band (43.5 item 6): the run and the kind ("신규 한정"), or "아카이브" alone, on a
+   translucent black band across the panel's foot, edge to edge, its ends cut by the slant. It comes
+   after the name in the DOM, so it is placed from the card's bottom past the name block. White on
+   it is at least 4.7:1 even over a white picture. */
+.portrait-badge {
+  position: absolute;
+  right: 0;
+  bottom: calc(5px + 2 * 1.25 * var(--size-2xs));
+  left: 0;
+  padding: 1px 0 2px;
+  clip-path: polygon(1.4px 0, calc(100% - 5.6px) 0, calc(100% - 7px) 100%, 0 100%);
+  background: rgb(0 0 0 / 0.55);
+  color: #ffffff;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The 16px line 1px from the band's top, 2px from its foot: the word's ink sits half a pixel
+   high in the line, so the line half a pixel up puts it on the band's middle. On whole pixels
+   (the panel is rounded to them) Chromium draws it there; 1.5px each side it rounded 1px low. */
+
+@media (forced-colors: active) {
+  .portrait-shape::before,
+  .portrait-shape > span {
+    background: CanvasText;
+  }
+}

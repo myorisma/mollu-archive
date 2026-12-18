@@ -1,0 +1,765 @@
+/* Page flow: the header sticks under the editor bar (73px, as the lock chip's stop). */
+@media (width < 48rem), (height < 34rem) {
+  .steps-head {
+    position: sticky;
+    top: calc(3rem + 2 * var(--space-3) + 1px);
+  }
+
+  /* A card brought into view stops under the bar and the header. */
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 11rem;
+  }
+}
+
+/* A phone: the bar does not stick, so the header sticks at the top; the title is only the group's
+   name, and 실행 취소 and 다시 실행 are 44px icons with their names, so one row holds the four. */
+@media (width < 48rem) {
+  .steps-head {
+    top: 0;
+    padding: 8px 10px;
+  }
+
+  .steps-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* 4px between the row's items, so the adders and the key hint keep one row at 320 (57.2). */
+  .steps-head-row {
+    gap: 4px;
+  }
+
+  .steps-head-add {
+    padding: 0 8px;
+  }
+
+  .steps-scroll > .edit-steps {
+    padding: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .steps-add-slot {
+    margin: var(--space-3) 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-scroll > .steps-examples {
+    margin: 12px 8px 0 calc(2.25rem + 2px);
+  }
+
+  .steps-closing {
+    margin: 0 8px 16px calc(2.25rem + 2px);
+  }
+
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 7rem;
+  }
+}
+
+/* The keys need a keyboard: touch-only screens leave their hints out. */
+@media (hover: none) and (pointer: coarse) {
+  .pal-key,
+  .pal-key-hint,
+  .keys-menu {
+    display: none;
+  }
+}
+
+/* While locked the box does not scroll (29.9): the page scrolls the saved content. The header
+   sticks --space-2 below the lock chip's resting place, so the chip, which sticks too, never lands
+   on 실행 취소, 다시 실행 or the adders; where the box's end pushes the header up past it, the
+   header is painted over the chip, not under it. */
+.editor-lock.is-locked .steps-box {
+  height: auto;
+  min-height: 0;
+}
+
+.editor-lock.is-locked .steps-scroll {
+  overflow: visible;
+}
+
+.editor-lock.is-locked .steps-head {
+  position: sticky;
+  top: calc(var(--lock-chip-stop) + var(--lock-chip-h) + var(--space-2));
+  z-index: 7;
+}
+
+/* A block put in by a digit key (29.8): the 3px focus ring and a sky wash for about 1.2s; with
+   reduced motion, the ring alone. */
+.block[data-flash] {
+  border-radius: var(--radius-s);
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block[data-flash] {
+    animation: block-flash 1.2s ease-out;
+  }
+}
+
+@keyframes block-flash {
+  from,
+  60% {
+    background-color: color-mix(in srgb, var(--sky) 22%, transparent);
+  }
+
+  to {
+    background-color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  .steps-box,
+  .steps-head {
+    border-color: CanvasText;
+  }
+
+  .block[data-flash] {
+    outline-color: Highlight;
+  }
+
+  .steps-check {
+    border-color: CanvasText;
+  }
+}
+
+/* A dropped block settles into its place (direction.md 4.7). */
+@media (prefers-reduced-motion: no-preference) {
+  .block[data-settled] {
+    animation: block-settle 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+}
+
+@keyframes block-settle {
+  from {
+    box-shadow: var(--shadow-float);
+    transform: translateY(-6px);
+  }
+}
+
+/* The locked editor's controls (direction.md 5.8 "Locked editor", variant E): after the rules
+   they override. */
+.editor-lock.is-locked :is(.tool-button, .skill-toggle) {
+  border: 1px dashed var(--line-off);
+  background: none;
+  box-shadow: none;
+  color: var(--ink-muted);
+}
+
+.editor-lock.is-locked :is(input, textarea, select) {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.editor-lock.is-locked .growth-switch {
+  border-style: dashed;
+  border-color: var(--line-off);
+  filter: grayscale(1);
+}
+
+.editor-lock.is-locked .drag-handle {
+  color: var(--line-off);
+}
+
+/* The party notice's "되돌리기" takes the same off look (29.9): the family's dashed plate, no fill. */
+.editor-lock.is-locked .party-undo {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.editor-lock.is-locked .party-undo::before {
+  background: none;
+  box-shadow: none;
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+  filter: none;
+}
+
+.editor-lock.is-locked .party-undo::after {
+  display: none;
+}
+
+/* Forced colors keep the dashed edges (border styles survive); the verbs and the chip's edge read
+   as off in GrayText. */
+@media (forced-colors: active) {
+  .editor-lock.is-locked :is(.tool-button, .skill-toggle) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .editor-lock.is-locked .party-undo {
+    color: GrayText;
+  }
+
+  .editor-lock.is-locked .party-undo::before {
+    border: 1px dashed GrayText;
+    outline: none;
+  }
+
+  .lock-chip {
+    border-color: GrayText;
+  }
+}
+
+.pc-notice {
+  display: none;
+}
+
+@media (width < 48rem) {
+  .pc-notice {
+    display: block;
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-s);
+    background: var(--mist);
+    font-size: var(--size-xs);
+    /* A whole pixel, not 1.7 (23.8px): the editor below starts on a whole pixel, where Chromium
+       draws the title input's text in its middle (0.8px high on the fraction; direction.md 3.5).
+       round() keeps it whole and still growing with a larger default font size (24px at 16px). */
+    line-height: round(1.7em, 1px);
+  }
+
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette {
+    position: static;
+    max-height: none;
+  }
+
+  .cover-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Relative, not static: the 단축키 list is placed against the bar (still not stuck here). */
+  .editor-bar {
+    position: relative;
+  }
+
+  /* The bar does not stick here, so the chip stops --space-2 below the top of the screen. */
+  .editor-lock {
+    --lock-chip-stop: var(--space-2);
+  }
+}
+
+/* From 48rem the palette stacks above the party while the page content is under 49rem (direction.md
+   5.8 "Narrow screens"), so the sidebar's state counts: beside the 18rem palette the 편성 surface
+   cannot hold the four fixed cards there. Below 48rem the window rule above already stacks it. */
+@container page (inline-size < 49rem) {
+  .editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .choice.is-on,
+  .segment.is-on,
+  .block.is-chosen {
+    outline: 2px solid CanvasText;
+  }
+
+  /* The block tools keep their edges and marks as buttons; 리오's mark keeps its edge. */
+  .block-tool {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background: ButtonFace;
+    box-shadow: none;
+    color: ButtonText;
+  }
+
+  .block-tool:hover {
+    border-color: Highlight;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .block-tool:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .block-tool[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  /* Backgrounds are taken away: the bars and the target card in Highlight, what is carried with
+     an outline. */
+  .edit-steps > li[data-dnd-placeholder]::before,
+  .block-list > li.block[data-drag-source]::after,
+  .block-list > li.block-slot::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .tactic-card.is-drop-card {
+    border-color: Highlight;
+  }
+
+  .edit-steps li[data-dnd-dragging],
+  .drag-copy > li {
+    outline: 2px solid CanvasText;
+  }
+}
+
+/* The 보스 정보 screen's head (direction.md 5.8, 27): the h1 "택틱" and, right under it, the subtitle
+   "보스 정보" as an h2 one size step down (lg 21px) in --ink-muted, so it reads as the step's name
+   and not as a second title. The pair keeps the h1's own space below. */
+.page .new-head {
+  margin-bottom: var(--space-5);
+}
+
+.page .new-head h1 {
+  margin: 0;
+}
+
+.page .new-head .new-subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-lg);
+}
+
+/* "파티 편성으로" with the note under it that the tactic is saved right away. */
+.new-submit {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+:is(.cover, .growth) > summary .summary-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+/* The field while editing takes the name's room, up to the delete (docs 32.8). */
+.party-name-row > .party-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.field .party-name-input {
+  max-width: none;
+  font-size: var(--size-lg);
+  font-weight: 700;
+}
+
+.party-remove {
+  margin-inline-start: auto;
+}
+
+.memo-edit textarea {
+  max-width: none;
+}
+
+/* On a stacked card the memo is one 36px line beside its label, in the 시점 row's label column
+   (T4, Q23 가); the side layout keeps its own label above a taller field (37.2). */
+@container steps (inline-size < 70rem) {
+  .memo-edit {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-2);
+  }
+
+  /* The first line's height, its text centred: "메모" stays level with that line as the field
+     grows (docs PR 285). */
+  .memo-edit > label {
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+  }
+
+  .memo-edit textarea {
+    height: 2.25rem;
+    min-height: 2.25rem;
+    padding-block: 6px;
+    line-height: 1.375rem;
+    overflow-y: hidden;
+    resize: none;
+  }
+
+  .picture-field {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  /* A failed replace's reason sits under the slot, like the notes, not in the label column. */
+  .picture-field > .picture-note,
+  .picture-field > .picture-reason {
+    grid-column: 2;
+  }
+
+  /* While typing it is as tall as its text, up to 4 lines, then scrolls (32.8). The script sizes it
+     where field-sizing is missing and shows the first line again on blur. */
+  .memo-edit textarea:focus {
+    height: auto;
+    min-height: 2.25rem;
+    max-height: calc(4 * 1.375rem + 12px + 2px);
+    field-sizing: content;
+    overflow-y: auto;
+  }
+}
+
+/*
+ * The card side layout (37.2, 37.4): from a 70rem list, a card with a memo or a picture is two
+ * columns: the memo and the picture (.card-side) in a 20rem column on the right from the blocks'
+ * row down, the rest on the left in order, one row each. The open card's editor part gives its pieces to the card's grid; its dotted line
+ * goes on the 시점 row. Ten rows: the open card has at most ten left pieces (the band, the blocks,
+ * the errors, 시점, the hint, two move notes, 내용 수정, the copy warning, the tools); the closing
+ * 1fr row takes the memo's extra height so the left rows do not stretch.
+ */
+@container steps (inline-size >= 70rem) {
+  .tactic-card:has(> .card-side > *, > .card-editor > .card-side) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-rows: repeat(10, auto) 1fr;
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  /* Not the handle and ↑↓: placed, they would sit in column 1's box, not the card's. */
+  .tactic-card > :not(.drag-handle, .card-move) {
+    grid-column: 1;
+  }
+
+  .tactic-card > .card-editor:has(> .card-side) {
+    display: contents;
+  }
+
+  /* One rule, not in the list above: the build would join them in :is(), whose weight is the
+     heaviest, and the memo would lose its column. */
+  .tactic-card > .card-editor:has(> .card-side) > * {
+    grid-column: 1;
+    margin-top: var(--space-3);
+  }
+
+  .tactic-card > .card-editor > .timing-editor {
+    padding-top: var(--space-3);
+    --legend-top: var(--space-3);
+    border-top: 2px dotted var(--line);
+  }
+
+  .tactic-card > .card-side:has(> *),
+  .tactic-card > .card-editor > .card-side {
+    display: grid;
+    gap: var(--space-3);
+    grid-column: 2;
+    grid-row: 2 / -1;
+    align-self: stretch;
+    align-content: start;
+    margin: 0;
+    padding-left: var(--space-4);
+    border-left: 2px dotted var(--line);
+  }
+
+  /* The column's gap spaces its pieces: the memo text, the thumbnail and the notice. */
+  .tactic-card > .card-side > * {
+    margin: 0;
+  }
+}
+
+/* Stacked, the memo and the picture are the card's own pieces, as before the side column. */
+.card-side {
+  display: contents;
+}
+
+/*
+ * The card picture (direction.md 32.10; plan 2026-12-08-card-pictures, 5.1): on the chosen card a
+ * 7 × 3.75rem slot of one size in its four states, so the card never jumps. This rule alone sizes
+ * it (EditorPictures.test.tsx): a state changes the border's colour or style, never its width.
+ */
+.picture-slot {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 7rem;
+  height: 3.75rem;
+  overflow: hidden;
+  border: 2px dotted var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+
+/* Registered: a thin solid line on the fog; dotted is only for empty and uploading (32.10). */
+.picture-slot.is-registered {
+  border: 1px solid var(--line);
+  background: var(--fog);
+}
+
+.picture-slot.is-failed {
+  border-color: var(--error);
+}
+
+.picture-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* "그림 등록", "다시 고르기" and the thumbnail fill the slot; the focus ring is drawn inside, as the
+   slot clips. */
+.picture-slot > :is(.picture-add, .picture-open) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.picture-slot > .picture-add:hover {
+  background: var(--fog);
+}
+
+.picture-slot > :is(.picture-add, .picture-open):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+.picture-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.picture-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Uploading: the chosen file faded, under an indeterminate bar (the upload gives no progress). */
+.picture-slot > .picture-preview {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+}
+
+.picture-progress {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: auto;
+  height: 6px;
+  accent-color: var(--sky);
+}
+
+.picture-magnifier {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.picture-pending {
+  padding: 0 4px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+  text-align: center;
+}
+
+.picture-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 지우기 is quiet text, red under the pointer and the keyboard (32.10). */
+.picture-remove {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.picture-remove:is(:hover, :focus-visible) {
+  color: var(--error);
+}
+
+/* The failed upload's reason, beside the slot: the slot is too small to hold it. */
+.picture-reason {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--error);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Why the card lost its picture (32.10). Above the closed card's press cover, for 다시 실행. */
+.picture-note {
+  position: relative;
+  z-index: 2;
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+}
+
+.picture-field > .picture-note {
+  margin: 0;
+}
+
+.picture-note-redo {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* A closed card's thumbnail: the slot's size, not a control (its band opens the card). */
+.picture-thumb {
+  display: block;
+  box-sizing: border-box;
+  width: 7rem;
+  height: 3.75rem;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.picture-thumb > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.picture-thumb > .picture-pending {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+/* The large picture: as wide as the window allows, fitted, no zoom (plan 5.2). */
+.dialog.picture-dialog {
+  width: min(72rem, calc(100% - 2rem));
+  padding: 0;
+}
+
+.picture-dialog .picture-large {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.picture-large img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100vh - 14rem);
+  object-fit: contain;
+}
+
+.picture-dialog .dialog-actions {
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+/* The read screen's dialog has no actions: the picture keeps the bottom padding. */
+.picture-dialog .picture-large:last-child {
+  padding-bottom: var(--space-5);
+}
+
+/*
+ * A read card's picture (direction.md 32.10 "Read card"): a small 28px "그림" button at the card's
+ * top right, in the 시점 row (the 2rem band, 2px above and below), above the card's cover (z-index
+ * 2, .card-toggle). The popup and the preview add ↗ (a link). Not stored yet: the muted words alone.
+ */
+.tactic-card > .card-picture {
+  position: absolute;
+  top: 2px;
+  right: var(--space-2);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 1.75rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tactic-card > .card-picture:hover {
+  background: var(--fog);
+}
+
+.tactic-card > .card-picture.is-pending {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-muted);
+  font-weight: 500;
+  cursor: default;
+}
+
+.start-why {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.party-tabs-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}

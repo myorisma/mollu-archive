@@ -79,6 +79,9 @@ export type ForecastItem = components['schemas']['ForecastItemResponse'];
 export type ForecastPickup = components['schemas']['ForecastPickupResponse'];
 export type ForecastStudent = components['schemas']['ForecastStudentResponse'];
 export type ScheduleKind = ForecastItem['kind'];
+export type Home = components['schemas']['HomeResponse'];
+export type HomeUpdateNote = components['schemas']['HomeUpdateNote'];
+export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 
 export type Me = components['schemas']['MeResponse'];
@@ -265,6 +268,11 @@ export function fetchForecast(signal?: AbortSignal): Promise<Forecast> {
   return getJson<Forecast>('/api/v1/forecast', signal);
 }
 
+/** This Korean month's birthdays and the latest three Korean notices (spec 8 `GET /home`). */
+export function fetchHome(signal?: AbortSignal): Promise<Home> {
+  return getJson<Home>('/api/v1/home', signal);
+}
+
 /** Seasons, newest first. Filters that are left out are not sent. */
 export function fetchSeasons(filter: SeasonFilter = {}, signal?: AbortSignal): Promise<SeasonList> {
   const query = new URLSearchParams();
@@ -321,30 +329,42 @@ export class RawJson {
   }
 }
 
+/**
+ * The most a request kept alive past the page may carry: browsers allow 64 KiB for all such
+ * requests out at once. A bigger one goes as usual and may be lost with the page.
+ */
+const KEEPALIVE_BYTES = 60_000;
+
 function write(
   method: string,
   url: string,
   body: unknown,
   token: string | null,
   signal?: AbortSignal,
+  keepalive = false,
 ): Promise<Response> {
   const headers: Record<string, string> = { ...ACCEPT };
   if (token !== null) headers[CSRF_HEADER] = token;
   // A form sets its own multipart type, with the boundary.
   const form = body instanceof FormData;
   if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
+  const text =
+    body === undefined
+      ? undefined
+      : form
+        ? body
+        : body instanceof RawJson
+          ? body.text
+          : JSON.stringify(body);
   return fetch(url, {
     method,
     headers,
-    body:
-      body === undefined
-        ? undefined
-        : form
-          ? body
-          : body instanceof RawJson
-            ? body.text
-            : JSON.stringify(body),
+    body: text,
     signal,
+    keepalive:
+      keepalive &&
+      typeof text === 'string' &&
+      new TextEncoder().encode(text).length <= KEEPALIVE_BYTES,
   });
 }
 
@@ -360,14 +380,22 @@ async function send(
   url: string,
   body?: unknown,
   signal?: AbortSignal,
+  keepalive = false,
 ): Promise<Response> {
-  const first = await write(method, url, body, csrfToken() ?? (await fetchCsrfToken()), signal);
+  const first = await write(
+    method,
+    url,
+    body,
+    csrfToken() ?? (await fetchCsrfToken()),
+    signal,
+    keepalive,
+  );
   if (first.ok) return first;
   const error = await toApiError(first);
   if (error.status !== 403 || error.code !== 'csrf') throw error;
 
   dropCsrfToken();
-  const second = await write(method, url, body, await fetchCsrfToken(), signal);
+  const second = await write(method, url, body, await fetchCsrfToken(), signal, keepalive);
   if (second.ok) return second;
   throw await toApiError(second);
 }
@@ -473,15 +501,14 @@ export function saveTactic(
  * @throws ApiError 400 `draftRejected` with `errors`, 409 `revisionConflict`, 403 `notAuthor`,
  *   404 `tacticNotFound`.
  */
-export function saveTacticDraft(
+export async function saveTacticDraft(
   publicId: string,
   request: SaveDraftRequest,
 ): Promise<SaveDraftResponse> {
-  return sendJson<SaveDraftResponse>(
-    'PUT',
-    `/api/v1/tactics/${encodeURIComponent(publicId)}/draft`,
-    request,
-  );
+  // Kept alive: the draft sent as the page goes away (LeaveGuard) still lands.
+  const url = `/api/v1/tactics/${encodeURIComponent(publicId)}/draft`;
+  const response = await send('PUT', url, request, undefined, true);
+  return (await response.json()) as SaveDraftResponse;
 }
 
 /**

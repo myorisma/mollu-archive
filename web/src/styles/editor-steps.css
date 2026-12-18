@@ -1,0 +1,625 @@
+/*
+ * Dragging (direction.md 5.8 "끌기 손잡이", "끄는 중 모양과 놓일 자리"): a handle outside the left
+ * of each card and divider, what is carried floating, and the place where it would land drawn as a
+ * fog face with a 4px --ink bar. The library makes the carried card a popover over the page and
+ * leaves a copy of it in the list (data-dnd-placeholder), which is drawn as that place.
+ */
+/* The container of the card side layout (37.2): the list's width, not the screen's. */
+.edit-steps {
+  container: steps / inline-size;
+  padding-inline-start: 2.25rem;
+}
+
+/* A card brought into view stops under the sticky bar. border-box: the library takes the carried
+   card's width from it, and with the padding left out the keys would move it 17px aside. */
+.edit-steps > li {
+  position: relative;
+  box-sizing: border-box;
+  scroll-margin-top: 6rem;
+}
+
+/* z-index 2: above the cover of the card's button. */
+.drag-handle {
+  position: absolute;
+  top: 0;
+  left: -2.25rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* A finger held on a handle or a block starts a drag, not a selection or a menu. */
+.drag-handle,
+.edit-steps .block-press {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.drag-handle:hover,
+li[data-dnd-dragging] > .drag-handle {
+  background: var(--fog);
+  color: var(--ink);
+}
+
+li[data-dnd-dragging] > .drag-handle {
+  cursor: grabbing;
+}
+
+.edit-steps .block-press {
+  cursor: grab;
+}
+
+/* Carried: floating, neither tilted nor grown. overflow: the popover would cut the handle off. */
+.edit-steps li[data-dnd-dragging] {
+  overflow: visible;
+  box-shadow: var(--shadow-float);
+}
+
+.edit-steps li.step-divider-edit[data-dnd-dragging] {
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+:root[data-theme="dark"] .edit-steps li[data-dnd-dragging]:not(.is-pressed) {
+  border: 1px solid var(--line-strong);
+  background: var(--mist);
+}
+
+/* Where the carried card would land: its size, and a bar 6px above it. */
+.edit-steps > li[data-dnd-placeholder] {
+  visibility: visible;
+  border-color: transparent;
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+/* Stronger than the `all: unset` of the buttons in them, which would show them again. */
+.edit-steps > li[data-dnd-placeholder] > :not(template) {
+  visibility: hidden;
+}
+
+.edit-steps > li[data-dnd-placeholder]::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+/*
+ * Where a palette chip dropped between steps makes its new card (T13): the bar of a carried card's
+ * place, placed by the script (top, left, width) out of the grid's flow, so no step moves for it.
+ * In a party with no steps, the empty box is outlined.
+ */
+.edit-steps {
+  position: relative;
+}
+
+.edit-steps > li.step-new-slot {
+  position: absolute;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+/* A step's corner tools at its top right: the open card's ↑ ↓, collapse arrow and trash, a closed
+   step's trash (T5 가, T2, T6). z-index 2: above the card button's cover. */
+.card-move {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+/*
+ * The open card's band stops short of its four corner buttons: 4 × 2rem + 3 × 4px, 6px in from
+ * the card's edge; a closed card's short of its trash.
+ * A button shrinks to fit even as a block, so the card's button takes the card's width first.
+ */
+.edit-steps .card-toggle {
+  width: 100%;
+}
+
+.is-editing .timing-band {
+  max-width: calc(100% + 2 * var(--space-4) - 148px);
+}
+
+.edit-steps .tactic-card:not(.is-editing) .timing-band {
+  max-width: calc(100% + 2 * var(--space-4) - 40px);
+}
+
+.edit-steps .timing-value {
+  overflow: hidden;
+  min-width: 0;
+  /* Room for the slant's overhang, which the clip would cut. */
+  padding-inline-end: 0.15em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-move-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.card-move-button:hover:not([aria-disabled="true"]) {
+  background: var(--fog);
+}
+
+/* The trash is quiet until pointed at: one on every step would crowd the list. Its ground is its
+   step's, so a step carried in the dark theme (mist) shows no paper patch. */
+.step-trash {
+  border-color: transparent;
+  background: inherit;
+  color: var(--ink-muted);
+}
+
+/* Red for the keyboard too, not only the pointer. */
+.card-move-button.step-trash:is(:where(:not([aria-disabled="true"])):hover, :focus-visible) {
+  border-color: var(--error);
+  background: var(--paper);
+  color: var(--error);
+}
+
+/*
+ * A divider's label stays centred (T12): the row keeps 6px on both sides, as the corner keeps from
+ * the right edge, and its rule runs on under the corner, which a paper ground covers. The two
+ * rules share the free room equally, so a label that fits stays centred. A label that does not
+ * never shrinks to a word per line (AI, 2026-12-12): the left rule gives way to 0.75rem, and the
+ * right one only down to the corner's width, so the label ends at the corner's ground, clear of
+ * the trash and the open divider's ↑ ↓. The ground reaches 6px left of the tools, not the rules'
+ * 12px gap, so the label's focus ring (2px, 2px out) is never under it.
+ */
+.edit-steps > li:where(.step-divider-edit) {
+  /* The grid track's width, not the one-line name's (direction.md 58.2: "…" at rest). */
+  min-width: 0;
+  background: var(--surface);
+}
+
+.step-divider-edit > .step-divider {
+  padding-inline: 6px;
+}
+
+.step-divider-edit > .step-divider::before,
+.step-divider-edit > .step-divider::after {
+  flex: 1 1 0;
+  min-width: 0.75rem;
+}
+
+.step-divider-edit > .step-divider::after {
+  min-width: 2rem;
+}
+
+.step-divider-edit.is-chosen > .step-divider::after {
+  min-width: calc(6rem + 8px);
+}
+
+/* The step's own ground (paper, mist while carried in the dark theme) over the rule's end. */
+.step-divider-edit > .card-move {
+  padding-left: 6px;
+  background: inherit;
+}
+
+/* At the first or the last place the move has nowhere to go: not drawn, its place kept (51.4).
+   It stays focusable (aria-disabled), so a button that just reached the end keeps the focus and is
+   drawn while it has it; the pointer passes through it. */
+.card-move-button[aria-disabled="true"]:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Drawn only while it has the focus, it keeps the off look, so it does not read as a move. */
+.card-move-button[aria-disabled="true"]:focus {
+  border: 1px dashed var(--line-off);
+  color: var(--ink-muted);
+}
+
+.steps-examples.is-drop-target {
+  border-radius: var(--radius-m);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .edit-steps > li.step-new-slot {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .steps-examples.is-drop-target {
+    outline-color: Highlight;
+  }
+}
+
+/* The card a carried block would come to. The padding is 1px less so nothing inside moves. */
+.tactic-card.is-drop-card {
+  padding: 0 calc(var(--space-4) - 1px) calc(var(--space-3) - 1px);
+  border: 2px solid var(--ink);
+}
+
+.is-drop-card .timing-band {
+  margin-inline-start: calc(1px - var(--space-4));
+}
+
+.is-drop-card .timing-band::before {
+  border-radius: 6px 0 0 0;
+}
+
+/*
+ * A carried block's place: where it is while that is where it would land (data-drag-source), else
+ * an item of its size where it would land (.block-slot), the block itself then not drawn
+ * (data-away; out of the flow, not display: none, which the library would take as gone).
+ */
+.block-list > li.block[data-drag-source] {
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+  background: var(--fog);
+}
+
+/* Stronger than the `all: unset` of the buttons in them, which would show them again. */
+.block-list > li.block[data-drag-source] > :not(template) {
+  visibility: hidden;
+}
+
+.block-list > li.block-slot {
+  --block-edge: 0px;
+  box-sizing: border-box;
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.block-list > li.block[data-drag-source]::after,
+.block-list > li.block-slot::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.block-list > li.block[data-away] {
+  position: absolute;
+  visibility: hidden;
+}
+
+/* The block after a first one that has left has nothing before it to point from. */
+.block-list > li.block[data-away]:first-child + li::before {
+  content: none;
+}
+
+/* The copy of a carried block that follows the pointer. */
+.drag-copy {
+  flex-wrap: nowrap;
+  cursor: grabbing;
+}
+
+.drag-copy > li {
+  box-shadow: var(--shadow-float);
+}
+
+:root[data-theme="dark"] .drag-copy > li {
+  border-color: var(--line-strong);
+  background: var(--mist);
+}
+
+/*
+ * The steps box (direction.md 29.8, B): a fixed header (the title with the count, the adders,
+ * 실행 취소 and 다시 실행, one status line) over the list. At 48rem and wider, on a screen at least
+ * about 34rem tall, the list scrolls inside the box, which is as tall as the sticky palette beside
+ * it; elsewhere the page scrolls and the header sticks. No overscroll-behavior: at the list's end
+ * the wheel goes on to the page.
+ */
+/* No cap on the steps box or its cards (37.2): they take the whole party column. A raised surface
+   (.surface, direction.md 51.1) whose head band runs edge to edge: no padding. */
+.steps-box {
+  box-sizing: border-box;
+  margin-top: var(--space-5);
+  padding: 0;
+}
+
+.steps-head {
+  z-index: 4;
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px 9px;
+  border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--radius-surface) - 1px) calc(var(--radius-surface) - 1px) 0 0;
+  background: var(--fog);
+}
+
+.steps-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.steps-title {
+  margin: 0 6px 0 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.steps-count {
+  margin-left: 6px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+/* The right end: the key hint, or the first undo icon where the hint is not drawn. */
+.steps-keys,
+.steps-keys + .steps-history {
+  margin-left: auto;
+}
+
+/* The undo by keys (direction.md 57.2): on a fine pointer a quiet key hint, not a button; on a
+   coarse one (no keyboard) the 44px icon-only 실행 취소 and 다시 실행 instead. */
+.steps-keys {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  white-space: nowrap;
+}
+
+.steps-keys kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.steps-history {
+  width: 2.75rem;
+  padding: 0;
+}
+
+.steps-history-word {
+  display: none;
+}
+
+@media not (pointer: coarse) {
+  .steps-history {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .steps-keys {
+    display: none;
+  }
+}
+
+.steps-history .undo-icon {
+  width: calc(1.15em * 44 / 39);
+  height: 1.15em;
+}
+
+.undo-icon.is-redo {
+  transform: scaleX(-1);
+}
+
+/* The drawn arrow without the picture: no mask, its own stroke. */
+.undo-icon.is-drawn {
+  background: none;
+  mask-image: none;
+}
+
+.steps-status {
+  min-height: 1.3em;
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.steps-status.is-done {
+  color: var(--ink);
+}
+
+.steps-status.is-error {
+  color: var(--error);
+}
+
+/* "되돌리기" after a step's delete (Q16): as high as the line's key caps (1.25rem), so the
+   header never grows and the list does not move under the pointer. A touch screen gets a larger
+   press area out of the flow, kept inside the header gaps (5px up to the adders' row, 10px down to
+   the header's end), so it takes no tap from the buttons around it. */
+.steps-undo {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  height: 1.25rem;
+  /* Its line counts it 2px shorter at each end, so it never makes the line taller. */
+  margin: -2px 0;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: calc(1.25rem - 2px);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.steps-undo:hover {
+  background: var(--fog);
+}
+
+@media (any-pointer: coarse) {
+  .steps-undo::before {
+    content: "";
+    position: absolute;
+    inset: -5px -4px -10px;
+  }
+}
+
+.steps-check {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.95em;
+  margin: 0 0.45em 0 0.1em;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  /* Its box sits 0.1em low so it stays inside the line (a done line is as tall as the hint line);
+     the shift puts the drawn tick back where it was. */
+  vertical-align: -0.1em;
+  transform: translateY(-0.25em) rotate(45deg);
+}
+
+.keys-menu-list kbd,
+.pal-key {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pal-key-hint {
+  margin-left: 6px;
+  font-weight: 500;
+}
+
+.steps-scroll > .edit-steps {
+  margin: 0;
+  padding: 14px 16px 0 calc(2.25rem + 6px);
+}
+
+/* The examples of an empty party (T10, 32.8 Q22 가): the note, then the steps lined up with the
+   cards, faded so they do not read as content. */
+.steps-scroll > .steps-examples {
+  margin: 14px 16px 0 calc(2.25rem + 6px);
+}
+
+.steps-example {
+  margin-top: var(--space-2);
+  opacity: 0.5;
+}
+
+/* The adders at the list's end (T1 가, 32.8): a dotted empty slot, lined up with the cards. */
+.steps-add-slot {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 16px 24px calc(2.25rem + 6px);
+  padding: var(--space-3);
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.steps-add-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* The slot's adders are the white game plates, compact, as wide as their words (57.2). */
+.steps-add-buttons > .ig-sub.is-compact {
+  min-width: 0;
+  padding: 0 1rem;
+}
+
+.steps-add-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  text-align: center;
+}
+
+/* The closing line under the steps (38.5): after the slot, lined up with the cards, its lock in
+   the drag handles' column as 시작 체력's. */
+.steps-closing {
+  position: relative;
+  margin: 0 16px 24px calc(2.25rem + 6px);
+}
+
+.steps-add-slot:has(+ .steps-closing) {
+  margin-bottom: var(--space-2);
+}
+
+.steps-closing > .read-clear-time {
+  min-height: 2.75rem;
+  margin: 0;
+}
+
+/* A palette chip carried below the last step: the slot is where its card goes. */
+.steps-add-slot.is-drop-target {
+  border: 2px solid var(--ink);
+  background: var(--fog);
+}
+
+@media (forced-colors: active) {
+  .steps-add-slot.is-drop-target {
+    border-color: Highlight;
+  }
+}
+
+@media (width >= 48rem) and (height >= 34rem) {
+  .steps-box {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 6.5rem);
+    min-height: 28rem;
+    scroll-margin-top: 5.5rem;
+  }
+
+  .steps-head {
+    flex: none;
+  }
+
+  .steps-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scroll-padding-top: 12px;
+  }
+
+  .steps-scroll > .edit-steps > li {
+    scroll-margin-top: 12px;
+  }
+}

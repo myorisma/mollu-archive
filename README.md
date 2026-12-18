@@ -9,10 +9,10 @@ Live site: https://mollu-archive.app
 
 ## Unofficial fan site
 
-Mollu Archive is an unofficial fan site for Blue Archive. It is not affiliated with NEXON,
-NEXON Games or Yostar, and it is run without any commercial purpose.
+Mollu Archive is an unofficial fan site for Blue Archive. It is not affiliated with NEXON or
+NEXON Games, and it is run without any commercial purpose.
 
-The rights to Blue Archive's game images and content belong to NEXON Games, NEXON and Yostar.
+The rights to Blue Archive's game images and content belong to NEXON and NEXON Games.
 Student, boss and season data, student icons and terrain and type icons come from
 [SchaleDB](https://schaledb.com/). Class labels and boss banners come from the Blue Archive game.
 Game images are kept in the service's asset store, not in this repository, and are taken down on
@@ -25,7 +25,7 @@ For takedown or rights requests, open an issue at
 
 | Area | Stack |
 |---|---|
-| Web | React 19, TypeScript, Vite, `@dnd-kit/react` for drag and drop, one CSS file with CSS variable tokens (`light-dark()`) |
+| Web | React 19, TypeScript, Vite, `@dnd-kit/react` for drag and drop, CSS split by area (`web/src/styles/`, imported in one fixed order by `web/src/styles.css`) with CSS variable tokens (`light-dark()`) |
 | Server | Kotlin, Spring Boot 4 (Spring MVC), Spring Security (Google sign-in), Spring Data JPA, jOOQ for statistics and list filters, Flyway |
 | Database | PostgreSQL 18; tactic documents are stored as `jsonb` and read through one strict Jackson mapper |
 | API types | springdoc-openapi generates the OpenAPI document; openapi-typescript turns it into TypeScript types, which are committed and checked for staleness |
@@ -79,7 +79,7 @@ Gradle is not installed separately: `server\gradlew.bat` fetches it.
 | `mollu student-icons [all\|source]` | Copies student icons into the local asset store (`storage/assets/`, ignored by Git). Run after `mollu import` |
 | `mollu student-art <collection\|portrait> [all\|source]` | Copies student upper-body (`collection`) or full-body (`portrait`) pictures into the local asset store (`storage/assets/`) and records them in the development database, once per kind. Run after `mollu import`; `all` and `source` work as for `student-icons` |
 | `mollu boss-art <insane\|lobby-bg> <source> [store]` | Uploads the My tactics card's boss pictures (the Insane illustrations, or the lobby backgrounds by terrain) from a local folder (`file:<folder>`) into the local asset store and records them in the development database. Run after `mollu import`. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu boss-art-fill <insane\|lobby-bg>` records them again |
-| `mollu event-pictures <banner\|enter> <folder> [store]` | Uploads the 미래시 event pictures (the event banners, or the round event pictures) from a local folder (`<event ID>.png` each) into the local asset store and records them in the development database. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu event-pictures-fill <banner\|enter>` records them again |
+| `mollu event-pictures <banner\|enter\|main\|logo> <folder> [store]` | Uploads the event pictures (the 미래시 event banners or round event pictures, or the home's event main pictures or title logos) from a local folder (`<event ID>.png` each) into the local asset store and records them in the development database. A main picture is scaled to 1600px wide and stored as WebP; no main picture is pinned yet, so `main` fails until its SHA-256 pins are in the code. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu event-pictures-fill <banner\|enter\|main\|logo>` records them again |
 | `mollu raid-pictures <multi-floor-raid\|drill-enemy\|timeattack-rule\|arena-map> <folder> [store]` | Uploads the 미래시 card pictures of one kind (제약해제결전 bosses by stem and the background `lobby-bg.webp`, drill enemies by type and the drill background `ground.jpg`, drill rule icons by icon key, 전술대항전 maps by key) from a local folder (`<name>.png` each) into the local asset store and records them in the development database. With `s3://<bucket>/` as the store it only uploads, and the server records them; `mollu raid-pictures-fill` records them again |
 | `mollu card-picture-worker` | Carries out the card picture jobs in the spool folder (`storage/card-picture-spool`): uploads, copies and deletes in the asset store, and the CloudFront invalidation when a distribution is set. In development the uploads are already in the local store. Production runs it as a systemd unit (private operations docs) |
 | `mollu clean-card-pictures` | Removes old unsaved card pictures and stray files, purges old removed rows, and deletes moderation records and handled reports past 3 years. Production runs it as a systemd unit (private operations docs) |
@@ -125,4 +125,4 @@ merge back with a regular merge. `main` is production.
   See `web/public/licenses/fonts.txt`.
 - JavaScript libraries bundled into the web app keep their own licenses; the build writes their
   notices to `/licenses/javascript.txt`.
-- Blue Archive and its game content are the property of NEXON Games, NEXON and Yostar.
+- Blue Archive and its game content are the property of NEXON and NEXON Games.

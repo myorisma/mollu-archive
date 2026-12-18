@@ -25,7 +25,8 @@ import java.util.Enumeration
  * The passkey's name (spec 8), checked before the framework's `POST /webauthn/register` stores it:
  * the framework takes the `label` as it comes. The rule is the screen's (`PasskeySection`): white
  * space at both ends dropped, then 1 to [MAX_LENGTH] characters, and no control character. A name
- * that breaks it is 400 problem+json [CODE]; a good one goes on trimmed.
+ * that breaks it is 400 problem+json [CODE]; a good one goes on trimmed. A body over [MAX_BODY_BYTES]
+ * is 413 [TOO_LARGE_CODE], and no more than that is read.
  *
  * The framework must read exactly what was checked:
  *
@@ -50,7 +51,21 @@ class PasskeyLabelFilter : OncePerRequestFilter() {
         response: HttpServletResponse,
         filterChain: FilterChain,
     ) {
-        val body = request.inputStream.readAllBytes()
+        val body =
+            if (request.contentLengthLong > MAX_BODY_BYTES) {
+                null
+            } else {
+                request.inputStream.readNBytes(MAX_BODY_BYTES + 1).takeIf { it.size <= MAX_BODY_BYTES }
+            }
+        if (body == null) {
+            SecurityProblems.write(
+                response,
+                HttpStatus.CONTENT_TOO_LARGE,
+                TOO_LARGE_CODE,
+                "The registration is over 64 KiB.",
+            )
+            return
+        }
         val tree =
             try {
                 json.readTree(body)
@@ -148,6 +163,14 @@ class PasskeyLabelFilter : OncePerRequestFilter() {
     companion object {
         const val PATH = "/webauthn/register"
         const val CODE = "invalidPasskeyLabel"
+        const val TOO_LARGE_CODE = "passkeyTooLarge"
+
+        /**
+         * A real registration is a few KiB: the attestation object with at most a short certificate
+         * chain, and the client data, base64url-encoded. 64 KiB leaves ample room and keeps one
+         * request from filling the heap.
+         */
+        const val MAX_BODY_BYTES = 64 * 1024
 
         /** In code points, as PostgreSQL counts a `varchar`; the screen counts the same (`textLength`). */
         const val MAX_LENGTH = 40

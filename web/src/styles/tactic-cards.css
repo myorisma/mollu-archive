@@ -1,0 +1,529 @@
+/* The cards and dividers of a party, 8px apart, 16px under the party. */
+.step-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * A card: paper inside a 1px --line, 8px round, 0 at the top where the timing band sits, 16px at
+ * the sides (the first triangle of a line stays inside the edge) and 12px at the bottom. It is the
+ * containing box of its button's cover. No hover look: the whole card is pressed, and a hover color
+ * would read as the pressed yellow.
+ */
+.tactic-card {
+  position: relative;
+  padding: 0 var(--space-4) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+/* Pressed: a 2px --sun-edge, the padding 1px less so nothing inside moves. */
+.tactic-card.is-pressed {
+  padding: 0 calc(var(--space-4) - 1px) calc(var(--space-3) - 1px);
+  border: 2px solid var(--sun-edge);
+}
+
+/* The focus ring goes round the card, as an outline, which forced colors keep. */
+.tactic-card:has(.card-toggle:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/*
+ * The card's button (direction.md 5.5): no position of its own, so its ::after takes the card as
+ * its box and covers all of it; z-index 1 keeps the positioned blocks under the cover, so a press
+ * on a block is a press on the card. A real button inside a card (step 11) goes above with 2.
+ */
+.card-toggle {
+  all: unset;
+  display: block;
+  cursor: pointer;
+}
+
+.card-toggle:focus-visible {
+  outline: none;
+}
+
+.card-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--radius-m);
+}
+
+/*
+ * The timing band (direction.md 4.4, 5.5): a 32px sky start band at the card's top left, cut 8px at
+ * the right, with the slanted number in md Bold. The face is its own ::before, cut with clip-path,
+ * as the button's ::after is the cover. A card with no timing gets an empty mist band of 44px.
+ */
+.timing-band {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: fit-content;
+  height: 2rem;
+  margin: 0 0 10px calc(-1 * var(--space-4));
+  padding: 0 1.375rem 0 var(--space-3);
+  color: var(--on-sky);
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--tracking-text);
+}
+
+.timing-band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* The card's 8px corner inside its 1px edge. */
+  border-radius: 7px 0 0 0;
+  background: var(--sky);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+}
+
+.timing-band.is-empty {
+  width: 2.75rem;
+  padding: 0;
+}
+
+.timing-band.is-empty::before {
+  background: var(--mist);
+}
+
+.is-pressed .timing-band {
+  margin-inline-start: calc(1px - var(--space-4));
+  color: var(--on-sun);
+}
+
+.is-pressed .timing-band::before {
+  border-radius: 6px 0 0 0;
+  background: var(--sun);
+}
+
+/* The blocks in their order: 10px between lines, 20px between blocks with a triangle in the gap.
+   A row's blocks are centred on one line, so a 60px framed plate and a bare 44px face share it
+   (direction.md 4.2 "Frame spacing", 29.5). */
+.block-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block-list > li {
+  position: relative;
+}
+
+/* The triangle, a mask in --line-strong, 6px from the block before it (the gap's middle), at the
+   block's middle. A block starting a line gets one too, in the card's padding: it goes on from the
+   line above. */
+.block-list > li + li::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 5px);
+  left: calc(-14px - var(--block-edge));
+  width: 8px;
+  height: 10px;
+  background-color: var(--line-strong);
+  mask-image: url("../assets/next-triangle.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/*
+ * A block (direction.md 4.2, 29.5): its shape says its kind, 14px Bold. A skill block is the
+ * student's 44px face tile with no name under it; one with a target is one framed plate [face ›
+ * target] (.is-framed), one without is the bare face. A gimmick and a written-in one are boxes of
+ * letters, 44px high. A block wider than the card wraps inside: the target goes to the next line.
+ * --block-edge is the width of a box's edge, for the triangle before it.
+ */
+.block {
+  --block-edge: 0px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) 4px;
+  box-sizing: border-box;
+  max-width: 100%;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+/* A bare face's block is the tile's 8px round, so the editor's outline 3px off it is 11px. */
+.block-ex,
+.block-basic,
+.block-copy {
+  border-radius: var(--radius-m);
+}
+
+/*
+ * A skill block with a target is one plate (direction.md 29.5; 4.2 "Frame spacing"): 44px high,
+ * the face's height, on fog, 8px round, its line a 1.5px inset --line-strong shadow, 6px of
+ * padding at the right only. The face sits flush left and its own 2px edge is the plate's left end;
+ * its label tab sits inside the face (4.2 "Label tabs"). Every plate has it, so plates in a row are
+ * one height. The editor's outline round a chosen plate is 3px off, so 11px round.
+ *
+ * In the card being edited a skill block without a target keeps the same plate in --line, round
+ * its face and the "+" (.is-pale, direction.md 29.6 "Fd"): only the colour differs, so removing a
+ * target moves nothing.
+ */
+.block.is-framed {
+  --block-edge: 0px;
+  --plate-line: var(--line-strong);
+  align-items: center;
+  gap: 0 var(--space-1);
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  box-shadow: inset 0 0 0 1.5px var(--plate-line);
+}
+
+.block.is-framed.is-pale {
+  --plate-line: var(--line);
+}
+
+.block.is-framed > .block-press {
+  align-items: center;
+}
+
+/* Forced colors drop the shadow: a real 1px border instead (a border of 1.5px is drawn 1px by
+   Chromium), and the face's edge lies over its left end so the plate stays 44px. (An outline would
+   collide with the chosen and focus rings.) */
+@media (forced-colors: active) {
+  .block.is-framed {
+    --block-edge: 1px;
+    border: 1px solid CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .block.is-framed > .block-press > :first-child {
+    margin: -1px 0 -1px -1px;
+  }
+}
+
+/* A box on paper, its name in the middle of its 44px. */
+.block-gimmick,
+.block-custom {
+  align-items: center;
+  gap: 0;
+  min-height: 2.75rem;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+
+.block-gimmick {
+  --block-edge: 2px;
+  padding: 4px 10px;
+  border: 2px dotted var(--line-strong);
+}
+
+/* 퇴각's student (direction.md 56.2): the chevron 4px after the name, then the 32px face, inside
+   the box, as a skill block's target. */
+.block-gimmick > .block-target {
+  margin-left: var(--space-1);
+}
+
+.block-custom {
+  --block-edge: 1.5px;
+  padding: 4.5px 10.5px;
+  border: 1.5px dashed var(--line-strong);
+}
+
+/* What the writer typed breaks anywhere, so a long word stays inside a 320px screen. A student's
+   or a gimmick's name is base data and never breaks in the middle of a word. */
+.is-written {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A student face first (direction.md 4.2 "한 겹 블록", "이름 줄"): the face tile, 44px and 8px round
+ * as a block, 32px as its target, and the full name under it, 3px off, in 12px Bold, centered, as
+ * wide as the face or up to 6.5em, breaking only at a space or before the bracket. Without a face
+ * the name stands in its place.
+ */
+.student-figure {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: 6.5em;
+  font-size: var(--size-2xs);
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.student-figure-44 .student-face {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-m);
+}
+
+.student-figure-32 .student-face {
+  width: 2rem;
+  height: 2rem;
+}
+
+/*
+ * Over a card the face tile lies above the cover of the card's button (z-index 1, .card-toggle), so
+ * a mouse on it shows its name bubble; NameBubble.tsx hands a plain click on to the card's button.
+ * In the editor's chosen card the tile is inside the block's own button and keeps its cursor.
+ */
+.tactic-card .face-tile {
+  z-index: 2;
+}
+
+.tactic-card .face-tile[data-bubble],
+.tactic-card .block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
+  z-index: 3;
+}
+
+.tactic-card:has(> .card-toggle) .face-tile {
+  cursor: pointer;
+}
+
+.tactic-card .block-press .face-tile {
+  cursor: inherit;
+}
+
+/*
+ * The target (direction.md 4.2 "대상"): 4px after the student's tile, the chevron in --tag at the
+ * tile's middle, 4px, then whom: a student's 32px tile with its middle on the same line, the boss
+ * in a 32px word chip, a gimmick and a written-in one in their small boxes. No divider.
+ */
+.block-target {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Whom, with the editor's "−" on its top left (direction.md 29.6). */
+.target-who {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.target-drawn {
+  display: inline-flex;
+  min-width: 0;
+}
+
+/* A chevron drawn as a mask in --tag, not a letter: no font has to have it (direction.md 4.2). */
+.target-chevron {
+  flex: none;
+  width: 7px;
+  height: 10px;
+  background-color: var(--tag);
+  mask-image: url("../assets/target-chevron.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/* Whom in words: 32px high, its middle on the tile's. Never underlined, which would read as a
+   link. The boss is a word chip: 1px --line-strong, 4px round, 8px at the sides, on paper. */
+.target-name {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2rem;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  line-height: 1.3;
+}
+
+.target-name.is-boss {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+}
+
+/* A gimmick target in a small dotted box, a written-in one in a dashed box: the blocks' own line
+   words. */
+.target-name.is-gimmick {
+  padding: 0 5px;
+  border: 2px dotted var(--line-strong);
+}
+
+.target-name.is-custom {
+  padding: 0 5.5px;
+  border: 1.5px dashed var(--line-strong);
+}
+
+.step-memo {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The editor's copy warning under a card's memo (direction.md 5.8 "리오를 편성에서 빼면"): 12px
+ * --ink-muted, not --error, since the save goes on; a "!" in a 1.5px --ink-muted circle before it.
+ */
+.copy-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  line-height: 1.5;
+  letter-spacing: var(--tracking-body);
+}
+
+.copy-warning-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* A divider: its label in the middle, a 2px dotted --line on each side (T12). */
+.step-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+.step-divider-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.step-divider::before,
+.step-divider::after {
+  content: "";
+  flex: 1 0 var(--space-6);
+  border-top: 2px dotted var(--line);
+}
+
+/* No label: one rule alone, so no seam shows where two would meet. */
+.step-divider:has(> .step-divider-label:empty) {
+  gap: 0;
+}
+
+.step-divider:has(> .step-divider-label:empty)::after {
+  display: none;
+}
+
+/*
+ * No names by the faces (direction.md 29.7: "이름 보기" was removed, names never show): the chips'
+ * faces are left, each with its name bubble. A name standing for a missing face (.is-fallback)
+ * stays. In a chip the name is the chip's text, so it leaves the eye but not the screen reader, and
+ * the chip closes round its 32px face into a 40px one. Step blocks never draw names (29.5).
+ */
+.tactic-view .student-chip .student-name:not(.is-fallback) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tactic-view .student-chip:has(.face-tile) {
+  padding-inline: 3px;
+}
+
+.tactic-view .student-chip:has(.face-tile) > .face-tile {
+  margin-inline-start: 0;
+}
+
+.tactic-view .student-chip:has(.face-tile) .student-chip-badge {
+  margin-inline-end: 9px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .timing-band::before {
+    transition: background-color 120ms;
+  }
+}
+
+/* Forced colors drop the drawn faces of the bands and tabs; the numbers, the tab's line and the
+   card's ring stay. The pressed card keeps its width of edge in Highlight, and the masks are
+   painted in the text color, which the system's might not be. */
+@media (forced-colors: active) {
+  .tactic-card.is-pressed {
+    border-color: Highlight;
+  }
+
+  .target-chevron,
+  .block-list > li + li::before,
+  .player-hand {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  /* A label tab keeps its edge on the system's canvas, over the face; its number cell and a
+     filled ON stay turned over; a basic skill's and a copy's lose their fill too. A palette row's
+     kind tag keeps an edge round its word. */
+  .label-tab,
+  .label-tab.is-basic,
+  .label-tab.is-copy {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .label-tab.is-filled,
+  .label-tab-number {
+    background: CanvasText;
+    color: Canvas;
+  }
+
+  .kind-tag {
+    border: 1px solid CanvasText;
+  }
+
+  /* The bubble's tail is a clipped face, which forced colors drop: the bubble's edge stays. */
+  .face-tile::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  /* The form badge keeps its turned-over look in the system's two colors. */
+  .form-badge {
+    forced-color-adjust: none;
+    border-color: Canvas;
+    background: CanvasText;
+    color: Canvas;
+  }
+}

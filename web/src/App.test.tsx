@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from './App';
@@ -88,14 +88,21 @@ describe('App', () => {
     ).toBeNull();
   });
 
-  it('opens the home with a short guide alone: no write button, no tactics, no bosses (5.7)', async () => {
-    const fetchMock = stubFetch({ '/api/v1/me': () => Response.json(member()) });
+  it('opens the home with the notice alone when nothing is open: no guide, no write button, no tactics (5.7, 50.1)', async () => {
+    const fetchMock = stubFetch({
+      '/api/v1/me': () => Response.json(member()),
+      '/api/v1/forecast': () =>
+        Response.json({ items: [], hiddenKinds: [], lastImportAt: null, collectingSince: null }),
+      '/api/v1/home': () => Response.json({ birthdays: [], updateNotes: [] }),
+    });
     render(<App />);
     await within(sidebar()).findByRole('button', { name: '로그아웃' });
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.map(([input]) => String(input))).toContain('/api/v1/forecast'),
+    );
 
     const main = screen.getByRole('main');
     expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-      '몰루 아카이브는 블루 아카이브 게임 정보를 모아 두는 비공식 팬 아카이브입니다. 지금은 총력전·대결전 택틱을 쓰고 공유할 수 있습니다.',
       '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
     ]);
     expect(within(main).queryAllByRole('link')).toHaveLength(0);
@@ -531,9 +538,9 @@ describe('App by address', () => {
   });
 
   it('shows the final terms and privacy policy of edition 2, with no draft line', () => {
-    for (const [path, h2, blank] of [
-      ['/terms', '권리 침해 신고', '시행일: 〔시행일: 사용자 결정〕'],
-      ['/privacy', '국외 이전', '시행일: 〔시행일: 사용자 결정〕'],
+    for (const [path, h2, start] of [
+      ['/terms', '권리 침해 신고', '시행일: 2026년 12월 18일'],
+      ['/privacy', '국외 이전', '시행일: 2026년 12월 18일'],
     ]) {
       openAt(path);
       stubFetch({});
@@ -543,8 +550,8 @@ describe('App by address', () => {
       expect(page.querySelector('.draft')).toBeNull();
       expect(within(page).getByRole('heading', { level: 2, name: h2 })).toBeTruthy();
       expect(within(page).getByText('판: 2')).toBeTruthy();
-      // An open blank stays visible as written, so nobody can miss it before release.
-      expect(within(page).getByText(blank)).toBeTruthy();
+      // The 시행일 line has the filled date (released 2026-12-18).
+      expect(within(page).getByText(start)).toBeTruthy();
       // The contact is a mail link.
       const mail = within(page).getAllByRole('link', { name: 'molluarchive.app@gmail.com' })[0];
       expect(mail.getAttribute('href')).toBe('mailto:molluarchive.app@gmail.com');
@@ -583,7 +590,7 @@ describe('App by address', () => {
     const list = headings.at(-1)?.nextElementSibling as HTMLElement;
     expect(list.tagName).toBe('UL');
     const item = list.querySelector(':scope > li') as HTMLElement;
-    expect(item.firstChild?.textContent).toBe('판 1 (2026년 12월 1일~〔시행일: 사용자 결정〕)');
+    expect(item.firstChild?.textContent).toBe('판 1 (2026년 12월 1일~2026년 12월 17일)');
     expect(item.textContent).toContain(
       '가입을 열기 전의 임시본이었습니다. 판 2에서 전체를 새로 썼습니다.',
     );

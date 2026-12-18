@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStyles } from './testing/styles';
 
 // The color and type tokens of styles.css (docs/design/direction.md 2.6, 3.3, 3.4), and the type
 // rules built on them, read as text: jsdom draws no CSS, and the browser tests (e2e/theme.spec.ts)
 // see only the browser's own branch of each value. When a value changes here, change
 // direction.md 2.1-2.3 or 3.3-3.4 with it.
 
-// A path, not a URL: under jsdom, URL is jsdom's, which node:fs does not take.
-const SOURCE = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+const SOURCE = readStyles();
 
 type Rule = { selector: string; declarations: Map<string, string> };
 type Theme = 'light' | 'dark';
@@ -444,6 +444,9 @@ describe('the type', () => {
       // 대사 at 15px (direction.md 5.10b "Name fit").
       '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
       '.namecard-quote p: 15px',
+      // The home's event name, 22px, 18px on a phone (direction.md 50.3).
+      '.home-event-name: 1.375rem',
+      '@media (width < 40rem) .home-event-name: 1.125rem',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.
@@ -568,7 +571,7 @@ describe('the text font', () => {
     expect(FONT_FACES.map((face) => Object.fromEntries(face.declarations))).toEqual([
       {
         'font-family': '"gyeonggititle"',
-        src: 'url("./fonts/gyeonggi-title/gyeonggititle-medium.woff") format("woff")',
+        src: 'url("../fonts/gyeonggi-title/gyeonggititle-medium.woff") format("woff")',
         'ascent-override': '83%',
         'descent-override': '17%',
         'line-gap-override': '0%',
@@ -578,7 +581,7 @@ describe('the text font', () => {
       },
       {
         'font-family': '"gyeonggititle"',
-        src: 'url("./fonts/gyeonggi-title/gyeonggititle-bold.woff") format("woff")',
+        src: 'url("../fonts/gyeonggi-title/gyeonggititle-bold.woff") format("woff")',
         'ascent-override': '83%',
         'descent-override': '17%',
         'line-gap-override': '0%',
@@ -1250,7 +1253,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
       '0 -50%',
     ]);
     expect(mark.get('background-color')).toBe('var(--ink)');
-    expect(mark.get('mask-image')).toBe('url("./assets/fold-chevron.svg")');
+    expect(mark.get('mask-image')).toBe('url("../assets/fold-chevron.svg")');
     expect(onlyRule('details[open] > .fold-summary::after').get('rotate')).toBe('180deg');
     // The turn moves only for those who allow motion; the hover only where there is one.
     expect(
@@ -1267,7 +1270,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     ).toBe('canvastext');
     // 상세 조건 keeps the same drawing at its start, turned over when open.
     expect(onlyRule('.filter-detail-chevron').get('mask-image')).toBe(
-      'url("./assets/fold-chevron.svg")',
+      'url("../assets/fold-chevron.svg")',
     );
     expect(
       onlyRule('.filter-detail-toggle[aria-expanded="true"] .filter-detail-chevron').get('rotate'),

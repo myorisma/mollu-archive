@@ -26,6 +26,16 @@ resource "aws_route53_record" "caa" {
   records = ["0 issue \"letsencrypt.org\""]
 }
 
+# Search Console domain ownership, which the Google OAuth brand verification asks for (public by design).
+resource "aws_route53_record" "google_verification" {
+  count   = var.domain_name != "" ? 1 : 0
+  zone_id = aws_route53_zone.main[0].zone_id
+  name    = var.domain_name
+  type    = "TXT"
+  ttl     = 3600
+  records = ["google-site-verification=XLfHqthe-v8msTBiSlkjFWKUekMx8NQY1hXBZqEZoyE"]
+}
+
 # --- Asset CDN (assets.tf) -----------------------------------------------------------------------
 
 # A CA follows the parent name's CAA when a name has none, so without this record ACM could not

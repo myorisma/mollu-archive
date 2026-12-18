@@ -99,6 +99,16 @@
             "log_stream_name": "{instance_id}/event-enter"
           },
           {
+            "file_path": "/var/log/mollu-copy/event-main.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/event-main"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/event-logo.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/event-logo"
+          },
+          {
             "file_path": "/var/log/mollu-copy/card-picture-worker.log",
             "log_group_name": "/mollu/prod/app",
             "log_stream_name": "{instance_id}/card-picture-worker"

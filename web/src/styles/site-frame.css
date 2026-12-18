@@ -1,0 +1,453 @@
+/*
+ * ===== The site frame, 3안 (direction.md 31; spec 7 "Site layout (3안)") =====
+ * Drawn under the root class .site-frame (SiteFrame.tsx).
+ *
+ * The navigation roots (the sidebar, which is also the rail, and the drawer) carry the class `panel`, the look A:
+ * the panel ground, rows with the party tab's cut plate, the foot strip. `data-nav="tiles"` on a
+ * root adds the look C: the four top items as leaned tiles (31.4). Below 64rem a 56px top bar
+ * holds the logo and the menu button, which opens the drawer, the third root (31.3).
+ */
+.frame-side {
+  display: none;
+}
+
+.frame-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Groups 12px apart, by space alone: no lines between them (31.4). The list of the named groups
+   starts the same 12px under the tiles. */
+.frame-nav-group + .frame-nav-group,
+.frame-nav-list {
+  margin-block-start: var(--space-3);
+}
+
+/*
+ * A row: an item, or a group's head (a button that folds the group). 44px, the 20px drawing 10px
+ * before the word; a group's items stand under its word, 30px in. The plate under a row is its
+ * ::before, cut at the right like the party tab (31.4 "Rows"): none at rest, white on hover, sky
+ * for the current page. The focus ring is on the row's box, which the cut does not clip.
+ */
+.frame-nav a,
+.frame-nav-head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: none;
+  border-radius: var(--radius-s) 0 0 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.frame-nav a::before,
+.frame-nav-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-s) 0 0 0;
+  background: transparent;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
+}
+
+/* Only a named group's items stand under its word; the top items (look A) have no head. */
+.frame-nav-head + ul a {
+  padding-inline-start: calc(0.625rem + 30px);
+}
+
+.frame-nav a:hover::before,
+.frame-nav-head:hover::before {
+  background: var(--panel-plate);
+}
+
+.frame-nav a[aria-current="page"] {
+  color: var(--on-sky);
+}
+
+.frame-nav a[aria-current="page"]::before {
+  background: var(--sky);
+}
+
+.frame-nav-icon {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.frame-nav a[aria-current="page"] .frame-nav-icon {
+  color: var(--on-sky);
+}
+
+/* The head word of the group holding the current page: deep sky (31.4). */
+.frame-nav-group[data-current] > .frame-nav-head {
+  color: var(--panel-head-current);
+}
+
+/* That group is always open (31.1): its head folds nothing there, so it takes no hover plate. */
+.frame-nav-head[aria-disabled="true"] {
+  cursor: default;
+}
+
+.frame-nav-head[aria-disabled="true"]:hover::before {
+  background: transparent;
+}
+
+/* The chevron at the head's end: down while open, turned right while folded. */
+.frame-nav-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline-start: auto;
+  color: var(--ink-muted);
+}
+
+.frame-nav-group[data-folded] .frame-nav-chevron {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame-nav a::before,
+  .frame-nav-head::before {
+    transition: background-color 120ms;
+  }
+
+  .frame-nav-chevron {
+    transition: transform 120ms;
+  }
+}
+
+/*
+ * Look C (data-nav="tiles", 31.4 "Tiles"): the four top items as tiles leaned -10° like the
+ * lobby's buttons, two columns in the sidebar: a 22px drawing over the 14px word, a white plate
+ * with a 1px edge and the game's 2px drop; sky for the current page. The plate is the ::before,
+ * leaned and not cut; the focus ring follows the lean on it.
+ */
+[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  padding: 2px 10px 6px 6px;
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  height: 4.25rem;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a::before {
+  border: 1px solid var(--tile-edge);
+  border-radius: var(--radius-s);
+  background: var(--panel-plate);
+  box-shadow: 0 2px 0 var(--tile-drop);
+  clip-path: none;
+  transform: skewX(-10deg);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] .frame-nav-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--tile-icon);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:hover::before {
+  background: var(--tile-hover);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a[aria-current="page"]::before {
+  border-color: var(--tile-current-edge);
+  background: var(--sky);
+  box-shadow: 0 2px 0 var(--tile-current-drop);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a[aria-current="page"] .frame-nav-icon {
+  color: var(--on-sky);
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:focus-visible {
+  outline: none;
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] a:focus-visible::before {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The foot (31.1): the account place, the logout failure band, the mode button. */
+.frame-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-2) var(--space-3);
+}
+
+/* One line, never wrapped: an ellipsis cuts it, and from 14 letters it takes the 12px step (31.4). */
+.frame-account .account-name {
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-account .account-name.is-long {
+  font-size: var(--size-2xs);
+}
+
+/* The member's name and 로그아웃 on a white plate with a 1px drop (31.4 "Foot"). */
+.frame-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  /* 1.5px, not 2px: on the 47px plate the 14px name sits on its middle in every engine (3.5). */
+  padding: 1.5px 4px 1.5px 12px;
+  border-radius: var(--radius-s);
+  background: var(--panel-plate);
+  box-shadow: 0 1px 0 var(--panel-plate-drop);
+}
+
+.frame-foot .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-s);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+.frame-foot .link-button:where(:not([aria-disabled="true"])):hover {
+  background: var(--band-hover);
+}
+
+/* Sending the logout: the color stays, a dashed underline says "not yet" (direction.md 2.1, 5.1). */
+.frame-foot .link-button[aria-disabled="true"] {
+  text-decoration: underline 1.5px dashed var(--ink);
+  text-underline-offset: 6px;
+}
+
+/* The rose band of a failed logout, under the account row (31.1; its text and colors of 5.1). */
+.frame-alert {
+  margin: 0;
+  padding: var(--space-2) 0.625rem;
+  border: 1px solid var(--error-edge);
+  border-radius: var(--radius-s);
+  background: var(--error-panel);
+  color: var(--text);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.frame-login {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+}
+
+/* The mode button as a row of the foot. */
+.frame-foot .theme-toggle {
+  justify-content: flex-start;
+  color: var(--ink);
+}
+
+/* The open sidebar's foot (31.1): every item a full row, but the mode button and the collapse
+   button share the last one, the mode button taking the rest. */
+@media (width >= 64rem) {
+  .frame-side:not([data-collapsed]) .frame-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-foot > * {
+    grid-column: 1 / -1;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-foot > .theme-toggle {
+    grid-column: 1;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-foot > .frame-collapse {
+    grid-column: 2;
+  }
+}
+
+/*
+ * The top bar below 64rem (31.3): 56px, then the 4px sky line under it (60px in all, which puts the
+ * h1 at 92px), on the band's paper (so theme-color stays), the logo at 105×40 and the menu button
+ * at its end, nothing else.
+ */
+.frame-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: content-box;
+  height: 3.5rem;
+  padding-inline: max(var(--gutter), (100% - var(--frame)) / 2);
+  border-block-end: 4px solid var(--band-edge);
+  background: var(--band);
+  color: var(--on-band);
+}
+
+.frame-bar :focus-visible,
+.frame-drawer-head :focus-visible {
+  outline-color: var(--focus-on-band);
+}
+
+.frame-bar .menu-toggle {
+  display: inline-flex;
+  margin-inline-end: -0.625rem;
+}
+
+.frame-bar-logo {
+  margin-inline-start: -2.5px;
+}
+
+.frame-bar-logo .site-logo {
+  width: 105px;
+  height: 40px;
+}
+
+/*
+ * The drawer (31.3): from the left edge, the screen's height, at most 22.5rem so the scrim shows
+ * beside it, on the band's paper; its head repeats the bar (the logo, and × where the menu button
+ * was), then the menu and the foot, stuck to its bottom. While it is open the page does not scroll.
+ */
+.frame-drawer-dialog {
+  position: fixed;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: min(100%, 22.5rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.frame-drawer-dialog::backdrop {
+  background: var(--scrim);
+}
+
+:root:has(.frame-drawer-dialog[open]) {
+  overflow: hidden;
+}
+
+.frame-drawer {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  padding-inline: var(--gutter);
+  background: var(--band);
+  box-shadow: var(--panel-shadow);
+}
+
+.frame-drawer-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 3.5rem;
+  margin-block-end: var(--space-2);
+}
+
+/* The logo centred in the room left of × (31.3). */
+.frame-drawer-head .frame-bar-logo {
+  margin-inline: auto;
+}
+
+.frame-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-end: -0.625rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--on-band);
+  cursor: pointer;
+}
+
+.frame-drawer-close:hover {
+  background: var(--band-hover);
+}
+
+.frame-drawer-nav {
+  flex: 1 0 auto;
+}
+
+.frame-drawer .frame-foot {
+  position: sticky;
+  bottom: 0;
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  background: var(--panel-foot);
+  box-shadow: 0 -1px 0 var(--panel-foot-line);
+}
+
+/* Each item, group head and the mode button fill their row: the drawer's width and 10px into its gutter on both
+   sides, the hover plate too, so a right thumb can press the row's far end; the words stay on the
+   line of the logo. (The tiles keep to the frame: their own rule.) */
+.frame-drawer .frame-nav a,
+.frame-drawer .frame-nav-head,
+.frame-drawer .theme-toggle {
+  width: calc(100% + 1.25rem);
+  margin-inline: -0.625rem;
+}
+
+/*
+ * In the drawer, on the band's paper, a row's hover plate is --fog (31.4 "Rows") and the tiles
+ * stand in one row of four (31.4 "Drawer"), inside the frame (no reach into the gutter).
+ */
+@media (width < 64rem) {
+  .frame-drawer .frame-nav a:not([aria-current="page"]):hover::before,
+  .frame-drawer .frame-nav-head:not([aria-disabled="true"]):hover::before {
+    background: var(--fog);
+  }
+
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] ul {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px 10px;
+    padding: 8px 4px 4px;
+  }
+
+  .frame-drawer[data-nav="tiles"] .frame-nav-group[data-group="top"] a {
+    width: auto;
+    margin-inline: 0;
+  }
+}

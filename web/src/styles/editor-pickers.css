@@ -1,0 +1,528 @@
+/* The pickers: the search on top, the chips wrapping under it. */
+.picker-search-input {
+  max-width: none;
+}
+
+.picker-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 14rem;
+}
+
+.pick-why {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.3;
+}
+
+/* The searching picker (direction.md 5.8 "학생 고르기 창(검색)"): 32rem wide, its top fixed at
+   10vh so it grows only downward as the results come and go. */
+.dialog.picker.is-search {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(90vh - 1rem);
+  margin-block: 10vh auto;
+}
+
+/* The lead sentence stands apart from the label under it, as the picked row does. */
+.picker-lead {
+  margin-block-end: var(--space-3);
+}
+
+.picker.is-search .picker-search-input {
+  width: 100%;
+  max-width: none;
+}
+
+.picker-status {
+  margin: var(--space-2) 0 0;
+}
+
+/* The picked students above the box: 44px round rects, 2px --ink, --mist, a press takes one out. */
+.picker-picked {
+  margin: 0 0 var(--space-3);
+}
+
+.picker-picked-label {
+  margin: 0 0 var(--space-1);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.picker-picked-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picker-picked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3) 0 6px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-m);
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The found students: 44px rows between 1px --line, in a 1px --line box, 7 and a half rows high. */
+.picker-rows {
+  max-height: calc(7.5 * 2.75rem + 7px);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  list-style: none;
+}
+
+.picker-rows[hidden] {
+  display: none;
+}
+
+.picker-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.picker-row + .picker-row {
+  border-top: 1px solid var(--line);
+}
+
+/* The active row: --mist and a 3px --ink bar at its start (--paper on the dark --mist window). */
+.picker-row.is-active {
+  background: var(--mist);
+}
+
+:root[data-theme="dark"] .picker-row.is-active {
+  background: var(--paper);
+}
+
+.picker-row.is-active::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--ink);
+  content: "";
+}
+
+/* The place of a face the student has none of, so the names of the rows line up. */
+.picker-row-face.is-empty {
+  border: 1px dashed var(--line);
+  background: none;
+}
+
+/* The row's state: a 28px round rect (4px) to see, not a button of its own; the whole row is the press. */
+.picker-row-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 1.75rem;
+  margin-inline-start: auto;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.picker-row.is-picked .picker-row-state {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.picker-row-why {
+  flex: none;
+  max-width: 50%;
+  margin-inline-start: auto;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  text-align: end;
+}
+
+.picker-row.is-off {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.picker-row.is-off .picker-row-face {
+  opacity: 0.55;
+}
+
+/* In a very narrow window the reason goes under the name, lined up with it, so the name keeps the
+   row's width: beside the reason even a short name broke in its middle ("학생10 / 001").
+   390px still has room for both on one line. */
+@media (width < 24rem) {
+  .picker-row.is-off {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block-end: var(--space-2);
+  }
+
+  .picker-row.is-off .picker-row-why {
+    flex-basis: calc(100% - 2rem - var(--space-3));
+    max-width: none;
+    margin-inline-start: calc(2rem + var(--space-3));
+    text-align: start;
+  }
+}
+
+@media (forced-colors: active) {
+  .picker-row.is-active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .picker-row.is-picked .picker-row-state {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: CanvasText;
+    color: Canvas;
+  }
+}
+
+/* The student add panel (plan 3.2c, direction.md 5.8 "학생 편성"): not a window, a region under
+   the party row, nothing darkened behind it; a bottom sheet on a phone. Inside, the search of the
+   student picker. */
+.add-panel {
+  --sheet-h: min(26rem, 62dvh);
+  box-sizing: border-box;
+  width: 34rem;
+  max-width: 100%;
+  margin-block: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+.add-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-end: var(--space-2);
+}
+
+.add-title {
+  margin: 0 auto 0 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.add-where {
+  font-size: var(--size-xs);
+}
+
+.add-count {
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "스페셜 2번" (direction.md 5.8 "판 머리 '지금 자리' 글꼴"): the class lettering 12.5px high at
+   -2px, the number in the class's colors, "번" 14px Bold; 3px between the parts, 1px before "번".
+   The number stands in for the number picture (14px at -3.4px) as text on the baseline: cream
+   fill and an orange edge for a striker, sky fill and a blue edge for a special, picture colors
+   the same in both themes. */
+.add-slot-look {
+  white-space: nowrap;
+}
+
+.add-slot-role.role-letters {
+  width: 3.125rem;
+  height: 12.5px;
+  margin-inline-end: 3px;
+  vertical-align: -2px;
+}
+
+.add-slot-word {
+  margin-inline-end: 3px;
+}
+
+.add-slot-look.is-striker .add-slot-word {
+  color: var(--class-striker);
+}
+
+.add-slot-look.is-special .add-slot-word {
+  color: var(--class-special);
+}
+
+.add-slot-no {
+  display: inline-block;
+  margin-inline-end: 1px;
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1;
+  -webkit-text-stroke: 3px #e07b1a;
+  paint-order: stroke fill;
+  color: #fff4c9;
+  forced-color-adjust: none;
+}
+
+.add-slot-look.is-special .add-slot-no {
+  -webkit-text-stroke-color: #1f6fc8;
+  color: #d4f0ff;
+}
+
+.add-slot-bun {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.add-assist-why {
+  margin: 0 0 var(--space-2);
+}
+
+.add-panel .picker-search .picker-search-input {
+  width: 100%;
+  max-width: none;
+}
+
+/* A narrow row puts its buttons on a line of their own, at its end. */
+.add-panel .picker-row {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  padding-block: 6px;
+}
+
+/* The light active row on the paper panel, in both themes. */
+:root .add-panel .picker-row.is-active {
+  background: var(--mist);
+}
+
+/* A row's two look-only buttons: 28px round rects (--radius-s), words only; the active row's
+   "편성" filled. An action that is off is dashed and muted. */
+.add-acts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.picker-row-why + .add-acts {
+  margin-inline-start: 0;
+}
+
+.add-act {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 1.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.add-act.is-assist {
+  border-style: dashed;
+}
+
+.picker-row.is-active .add-act {
+  border-style: solid;
+  border-color: var(--ink);
+}
+
+.picker-row.is-active .add-act.is-own {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.add-act[data-off],
+.picker-row.is-active .add-act[data-off] {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+/* With a reason and a button, the reason gives way first. */
+.add-panel .picker-row-why {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.add-status {
+  margin: var(--space-2) 0 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.add-status:empty {
+  margin: 0;
+}
+
+/* The keys under the panel (direction.md 5.8 "판 아래 키 안내 줄"): 4px between the keys of one
+   action, 8px to its words, 24px between actions, 12px between lines and above them. */
+.add-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.add-keys > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.add-key-set {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.add-key-plus {
+  color: var(--ink-muted);
+}
+
+.add-keys kbd {
+  display: inline-block;
+  min-width: 1.125rem;
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* A phone: a bottom sheet over the lower part, its height kept under the party so the party row
+   can stand above it; no key line. */
+@media (width < 48rem) {
+  .add-panel {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 20;
+    width: auto;
+    height: var(--sheet-h);
+    margin: 0;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    overflow-y: auto;
+    border-bottom: 0;
+    border-radius: var(--radius-m) var(--radius-m) 0 0;
+  }
+
+  .party-setup.is-adding {
+    padding-block-end: var(--sheet-h);
+  }
+
+  .party-setup.is-adding .fboard {
+    scroll-margin-top: var(--space-4);
+  }
+
+  .add-keys {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .add-panel {
+    border-color: CanvasText;
+  }
+
+  .add-act[data-off] {
+    color: GrayText;
+  }
+}
+
+/* A chip to press (direction.md 5.5): 44px, a 1px --line-strong edge. */
+.student-chip.is-control {
+  min-height: 2.75rem;
+  border-color: var(--line-strong);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Its 32px face 6px from its edge (direction.md 5.5). */
+.student-chip.is-control > :is(.face-frame, .student-chip-image) {
+  margin-inline-start: calc(6px - var(--space-3));
+}
+
+.student-chip.is-control:where(:not([aria-disabled="true"])):hover {
+  background: var(--fog);
+}
+
+.student-chip.is-control[aria-pressed="true"] {
+  border: 2px solid var(--ink);
+  background: var(--mist);
+}
+
+.student-chip.is-control[aria-pressed="true"]::after {
+  content: "✓";
+  margin-inline-start: 4px;
+}
+
+.student-chip.is-control[aria-disabled="true"] {
+  border: 1.5px dashed var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.target-custom {
+  margin-top: var(--space-4);
+}
+
+.inline-field {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.inline-field-input {
+  flex: 1;
+  min-width: 0;
+}

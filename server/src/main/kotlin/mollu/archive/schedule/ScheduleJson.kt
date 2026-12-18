@@ -72,6 +72,7 @@ object ScheduleJson {
             ScheduleKind.MULTI_FLOOR_RAID -> MultiFloorRaidDetails::class.java
             ScheduleKind.PICKUP -> PickupDetails::class.java
             ScheduleKind.TACTICAL_CHALLENGE -> TacticalChallengeDetails::class.java
+            ScheduleKind.MAINTENANCE -> MaintenanceDetails::class.java
             ScheduleKind.OTHER -> OtherDetails::class.java
         }
 
@@ -86,6 +87,7 @@ object ScheduleJson {
             is MultiFloorRaidDetails -> ScheduleKind.MULTI_FLOOR_RAID
             is PickupDetails -> ScheduleKind.PICKUP
             is TacticalChallengeDetails -> ScheduleKind.TACTICAL_CHALLENGE
+            MaintenanceDetails -> ScheduleKind.MAINTENANCE
             is OtherDetails -> ScheduleKind.OTHER
         }
 
