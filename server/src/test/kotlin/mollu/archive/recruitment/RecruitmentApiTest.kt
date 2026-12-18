@@ -367,7 +367,7 @@ class RecruitmentApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a replace keeps the creation time, and a suspended member still writes their own record`() {
+    fun `a replace keeps the creation time, and a suspended member still writes their own record and setting`() {
         save(november, """{"gemPulls": 10, "endStack": 10}""")
         val created = dsl.fetchValue(RECRUITMENT_RECORDS.CREATED_AT)
         dsl
@@ -378,6 +378,8 @@ class RecruitmentApiTest : TacticDbTest() {
         save(november, """{"gemPulls": 20, "endStack": 20}""").andExpect { status { isOk() } }
         assertEquals(created, dsl.fetchValue(RECRUITMENT_RECORDS.CREATED_AT))
         record(november).andExpect { jsonPath("$.record.gemPulls") { value(20) } }
+        setting(false).andExpect { status { isOk() } }
+        assertEquals(false, dsl.fetchValue(USERS.RECRUITMENT_PITY_AUTO, USERS.ID.eq(memberId)))
     }
 
     private fun setting(auto: Boolean) =
