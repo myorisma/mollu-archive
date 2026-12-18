@@ -331,6 +331,7 @@ class ForecastService(
                 enterUrl = id?.let { picture(it, EventPictureKind.ENTER) },
                 mainUrl = id?.let { picture(it, EventPictureKind.MAIN) },
                 logoUrl = id?.let { picture(it, EventPictureKind.LOGO) },
+                keyArtUrl = id?.let { picture(it, EventPictureKind.KEY_ART) },
             )
         }
 

@@ -206,6 +206,44 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertEquals(1, upload(EventPictureKind.MAIN, emptyList()), lines.toString())
         assertTrue(lines.single().contains("no known picture"), lines.toString())
         assertEquals(emptyList(), store.list(AssetPrefixes.EVENT_MAIN))
+        // No key art is pinned yet: each file comes only after the user's OK (spec 11.1).
+        lines.clear()
+        assertEquals(1, upload(EventPictureKind.KEY_ART, EventPictureKind.KEY_ART.pictures), lines.toString())
+    }
+
+    @Test
+    fun `key art is scaled to a 1600px wide WebP under events-key-art, with the notice as its source`() {
+        // A made-up 1920x1080 picture, no notice image.
+        val image = BufferedImage(1920, 1080, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 1080) for (x in 0 until 1920) image.setRGB(x, y, (x / 8 shl 16) or (y / 5 shl 8) or 0x40)
+        val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        folder.resolve("861.png").writeBytes(png)
+        val webp = EventMainPicture.webp(png)
+        val notice = "https://forum.nexon.com/bluearchive/board_view?thread=1"
+        val pictures = listOf(EventPicture(EventPictureKind.KEY_ART, 861, sha256(webp), notice))
+
+        assertEquals(0, upload(EventPictureKind.KEY_ART, pictures), lines.toString())
+
+        val key = store.list(AssetPrefixes.EVENT_KEY_ART).single()
+        assertTrue(Regex("^events/key-art/861-[0-9a-f]{12}\\.webp$").matches(key), key)
+        assertTrue(store.read(key)!!.contentEquals(webp))
+        val reader = WebPImageReaderSpi().createReaderInstance(null)
+        reader.input = MemoryCacheImageInputStream(ByteArrayInputStream(webp))
+        assertEquals(listOf(1600, 900), listOf(reader.getWidth(0), reader.getHeight(0)))
+
+        val result = filler.run(EventPictureKind.KEY_ART, store, pictures)
+
+        assertEquals(listOf(0, 1), listOf(result.exitCode, result.filled), result.toString())
+        val row = row(861, EventPictureKind.KEY_ART)!!
+        assertEquals(key, row.storageKey)
+        assertEquals(notice, row.sourceUrl)
+        assertEquals(ClassImageUpload.RECORDED_SOURCE, row.copiedFrom)
+        assertEquals(1, filler.run(EventPictureKind.KEY_ART, store, pictures).unchanged)
+        assertEquals(BaseDataCommand.FILL_EVENT_KEY_ART, BaseDataCli.parse(arrayOf("fill-event-key-art")))
+        assertEquals(EventPictureKind.KEY_ART, EventPictureKind.of("key_art"))
+        // Only key art carries a notice address, and it must have one.
+        assertThrows<IllegalArgumentException> { EventPicture(EventPictureKind.KEY_ART, 861, sha256(webp)) }
+        assertThrows<IllegalArgumentException> { EventPicture(EventPictureKind.MAIN, 861, sha256(webp), notice) }
     }
 
     @Test

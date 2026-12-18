@@ -3,7 +3,7 @@ package mollu.archive.assets
 import org.springframework.util.unit.DataSize
 
 /**
- * The kinds of `raid_pictures` (V37) and the prefix each is stored under (spec 11.1 v1.185). [value]
+ * The kinds of `raid_pictures` (V37, V46) and the prefix each is stored under (spec 11.1 v1.185, v1.209). [value]
  * is the `kind` column and the upload command's argument (`mollu raid-pictures <kind>`).
  */
 enum class RaidPictureKind(
@@ -22,6 +22,12 @@ enum class RaidPictureKind(
 
     /** A 전술대항전 map by its key in lower case, and [ARENA_OBSCURED] and [ARENA_TILE]. */
     ARENA_MAP("arena-map", AssetPrefixes.ARENA_MAP, "전술대항전 map"),
+
+    /**
+     * A main story volume banner of the home by our slug (spec 11.1 v1.209): uploaded as `<slug>.png`
+     * and stored as lossless WebP at its own size.
+     */
+    MAIN_VOLUME("main-volume", AssetPrefixes.MAIN_VOLUME, "Main story volume picture"),
     ;
 
     /** Every picture of this kind the code knows ([RaidPictureHashes]). */
@@ -32,6 +38,7 @@ enum class RaidPictureKind(
                 DRILL_ENEMY -> RaidPictureHashes.DRILL_ENEMY
                 TIMEATTACK_RULE -> RaidPictureHashes.TIMEATTACK_RULE
                 ARENA_MAP -> RaidPictureHashes.ARENA_MAP
+                MAIN_VOLUME -> RaidPictureHashes.MAIN_VOLUME
             }.map { (name, sha256) -> RaidPicture(this, name, sha256) }
 
     companion object {
