@@ -118,6 +118,26 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     ]);
   });
 
+  it('tells a slot with no card from 일정 없음: what is known, what is missing', async () => {
+    stubFetch([
+      item({ group: 'upcoming', kind: 'total_assault', startsAt: '2026-12-28T15:00:00Z' }),
+      item({
+        group: 'upcoming',
+        kind: 'grand_assault',
+        state: 'forecast',
+        assault: undefined,
+      }),
+    ]);
+    render(<App />);
+
+    const battle = await panel('전투 콘텐츠');
+    const slots = within(battle).getAllByRole('listitem');
+    expect(said(slots[0])).toBe('12월 29일부터 D-13 총력전 보스 미정');
+    expect(said(slots[1])).toBe('대결전 예상 보스 미정 한국 날짜 계산 전');
+    expect(within(slots[0]).queryByRole('link')).toBeNull();
+    expect(said(slots[3])).toBe('제약해제결전 일정 없음');
+  });
+
   it('writes no date for a late forecast, only 예상', async () => {
     stubFetch([
       item({

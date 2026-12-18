@@ -18,6 +18,7 @@ import {
   pickupRunLine,
   raidCard,
   seoulYear,
+  slotTbd,
   type TacticalNext,
   timeLeft,
   untilLabel,
@@ -318,7 +319,7 @@ function Slot({
         <span className="future-k">{KIND_LABELS[kind]}</span>
         {item.state === 'forecast' && <Guess />}
       </p>
-      {!card && <p className="home-slot-none" aria-hidden="true" />}
+      {!card && <SlotTbdBox item={item} />}
       {card &&
         (query ? (
           <Link className="home-slot-link" to={`/tactics?${query}`}>
@@ -329,6 +330,27 @@ function Slot({
           <RaidCardView card={card} />
         ))}
     </li>
+  );
+}
+
+/**
+ * A slot with an item but no card (design 62.7 "An item with no card"): the same dashed box as
+ * "일정 없음", left-aligned, with the item's name or the missing part, and "한국 날짜 계산 전" with no
+ * Korean date. Not a link.
+ */
+function SlotTbdBox({ item }: { item: ForecastItem }) {
+  const { name, missing, noDate } = slotTbd(item);
+  return (
+    <div className="home-slot-none is-tbd">
+      {name ? (
+        <b className="home-slot-tbd-name" title={name}>
+          {name}
+        </b>
+      ) : (
+        <b className="home-slot-tbd-missing">{missing}</b>
+      )}
+      {noDate && <small>한국 날짜 계산 전</small>}
+    </div>
   );
 }
 

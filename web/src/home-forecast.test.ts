@@ -9,6 +9,7 @@ import {
   mainStoryLines,
   maintenanceLine,
   pickupRunLine,
+  slotTbd,
   timeLeft,
   untilLabel,
 } from './forecast';
@@ -124,6 +125,65 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
       students: [student(5, '자차')],
     });
     expect(homePickups([late, dated], now).next.map((group) => group.students[0].id)).toEqual([5]);
+  });
+
+  it('says what a slot with no card knows and what it misses (62.7 "An item with no card")', () => {
+    const drill = (dungeonType: 'shooting' | 'defense') => ({
+      dungeonType,
+      terrain: 'indoor' as const,
+      armorTypes: [],
+      rules: [],
+      timeAttackId: null,
+    });
+    // The 종합전술시험 fallback with no Korean date: its drills, joined as on the 미래시.
+    expect(
+      slotTbd(
+        item({
+          kind: 'time_attack',
+          state: 'forecast',
+          startsBy: '2026-12-30T02:00:00Z',
+          timeAttacks: [drill('shooting'), drill('defense')],
+        }),
+      ),
+    ).toEqual({ name: '사격 시험 · 방어 시험', missing: '종목 미정', noDate: true });
+    // A confirmed 제약해제결전 with its boss name but no ID, dated: the name alone.
+    expect(
+      slotTbd(
+        item({
+          kind: 'multi_floor_raid',
+          startsAt: '2026-12-22T02:00:00Z',
+          multiFloorRaid: {
+            multiFloorRaidId: null,
+            bossName: '시험보스',
+            terrain: 'indoor',
+            armorTypes: [],
+            portraitFace: { x: 50, y: 50, scale: 1 },
+          },
+        }),
+      ),
+    ).toMatchObject({ name: '시험보스', noDate: false });
+    // A confirmed 종합전술시험 with its drill but no ID.
+    expect(
+      slotTbd(
+        item({
+          kind: 'time_attack',
+          startsAt: '2026-12-22T02:00:00Z',
+          timeAttack: drill('defense'),
+        }),
+      ).name,
+    ).toBe('방어 시험');
+    // No name: the missing part by kind, and the date note only with no Korean date.
+    expect(slotTbd(item({ kind: 'total_assault', startsAt: '2026-12-22T02:00:00Z' }))).toEqual({
+      name: null,
+      missing: '보스 미정',
+      noDate: false,
+    });
+    expect(slotTbd(item({ kind: 'grand_assault' }))).toEqual({
+      name: null,
+      missing: '보스 미정',
+      noDate: true,
+    });
+    expect(slotTbd(item({ kind: 'tactical_challenge' })).missing).toBe('시즌 정보 미정');
   });
 
   it('counts the time left in hours on the last day, and writes a start with its day', () => {
