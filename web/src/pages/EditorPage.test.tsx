@@ -1494,6 +1494,33 @@ describe('EditorPage with the automatic draft', () => {
     expect(lines()).toEqual(['저장하지 않은 편집 내용이 있습니다', '임시저장 전']);
   });
 
+  // A reload or a closed tab (audit 2026-12-18): the draft goes at once, in a request that
+  // outlives the page, not after the 2 s pause.
+  it.each([
+    ['beforeunload', window],
+    ['pagehide', window],
+    ['visibilitychange', document],
+  ] as const)('sends the draft at once, kept alive, on %s', async (type, target) => {
+    const store = serveStore();
+    const served = globalThis.fetch;
+    const drafts: (RequestInit | undefined)[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/v1/tactics/T1/draft') drafts.push(init);
+      return served(input, init);
+    });
+    await openEditor();
+    holdClock();
+    typeTitle('새 제목');
+
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    target.dispatchEvent(new Event(type, { cancelable: true }));
+    hidden.mockRestore();
+    await wait(0);
+
+    expect(store.writes()).toEqual(['draft 새 제목 @3']);
+    expect(drafts.map((init) => init?.keepalive)).toEqual([true]);
+  });
+
   it('tells a failed draft in a live region of its own', async () => {
     const store = serveStore();
     await openEditor();
