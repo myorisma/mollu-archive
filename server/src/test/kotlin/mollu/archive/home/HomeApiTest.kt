@@ -13,11 +13,13 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * `GET /api/v1/home` against the test database (spec 8, home plan 4, 5.1, 7): the birthdays of the
- * current Korean month (base forms only), and the latest three Korean notices with their entries
- * and names. Made-up students and notices only.
+ * current Korean month (base forms only), the latest three Korean notices with their entries and
+ * names, the latest main story chapter per region and the predicted next 전술대항전 season. Made-up
+ * students and notices only.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,7 +35,9 @@ class HomeApiTest {
 
     @BeforeEach
     fun data() {
-        dsl.execute("truncate table schedule_entries, operation_flags, students restart identity cascade")
+        dsl.execute(
+            "truncate table schedule_entries, operation_flags, raid_pictures, students restart identity cascade",
+        )
     }
 
     @Test
@@ -92,14 +96,103 @@ class HomeApiTest {
     }
 
     @Test
+    fun `the main story is each region's latest started chapter, with its volume picture`() {
+        val now = Instant.parse("2026-12-15T03:00:00Z")
+        assertEquals(listOf(null, null), home.home(now).mainStory.let { listOf(it.kr, it.jp) })
+
+        // Korea: chapter 2 and 3 start together (the tie goes to 3); chapter 4 has not started.
+        mainStory("thread=1", "Vol.4 카르바노그의 토끼 편", 1, "2026-12-01T11:00")
+        mainStory("thread=2", "Vol.4 카르바노그의 토끼 편", 3, "2026-12-10T11:00")
+        mainStory("thread=2", "Vol.4 카르바노그의 토끼 편", 2, "2026-12-10T11:00")
+        mainStory("thread=3", "Vol.4 카르바노그의 토끼 편", 4, "2026-12-20T11:00")
+        // Japan: a volume without an entry in main-story-art.json.
+        mainStory("thread=4", "Vol.9 시험 편", 1, "2026-11-01T11:00", region = "jp")
+        dsl.execute(
+            "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, created_at, updated_at) " +
+                "values ('main-volume', 'vol-4', 'stories/main-volume/vol-4-0123456789ab.webp', 'upload', 'upload', now(), now())",
+        )
+
+        val story = home.home(now).mainStory
+        val kr = story.kr!!
+        assertEquals(listOf<Any>("Vol.4 카르바노그의 토끼 편", 3), listOf(kr.volume, kr.chapter))
+        assertEquals(Instant.parse("2026-12-10T02:00:00Z"), kr.startsAt)
+        assertEquals("/images/stories/main-volume/vol-4-0123456789ab.webp", kr.pictureUrl)
+        assertEquals(
+            listOf<Any?>("Vol.9 시험 편", 1, null),
+            listOf(story.jp!!.volume, story.jp.chapter, story.jp.pictureUrl),
+        )
+
+        // Taken down: the lines stay, the picture goes.
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'stories/main-volume/', 'test', now())",
+        )
+        val down = home.home(now).mainStory.kr!!
+        assertEquals(3, down.chapter)
+        assertNull(down.pictureUrl)
+    }
+
+    @Test
+    fun `the next 전술대항전 season is predicted from the last two, never in the past`() {
+        val now = Instant.parse("2026-12-15T03:00:00Z")
+        // Fewer than two confirmed seasons: none.
+        tactical("thread=1", 10, "2026-11-11T11:00")
+        assertNull(home.home(now).tacticalChallengeNext)
+
+        // 10 on 11-11 and 11 on 11-25: 12 on 12-09 has passed, so 13 on 12-23.
+        tactical("thread=2", 11, "2026-11-25T11:00")
+        val next = home.home(now).tacticalChallengeNext!!
+        assertEquals(13, next.season)
+        assertEquals(Instant.parse("2026-12-23T02:00:00Z"), next.startsAt)
+        assertEquals("forecast", next.state.code)
+        // Exactly at a predicted start it rolls on to the next one.
+        assertEquals(14, home.home(Instant.parse("2026-12-23T02:00:00Z")).tacticalChallengeNext!!.season)
+        // Before 12 starts, 12 is the prediction.
+        assertEquals(12, home.home(Instant.parse("2026-12-01T00:00:00Z")).tacticalChallengeNext!!.season)
+
+        // A confirmed season that has not started: no prediction.
+        tactical("thread=3", 12, "2026-12-16T11:00")
+        assertNull(home.home(now).tacticalChallengeNext)
+    }
+
+    @Test
+    fun `two seasons starting together give no prediction`() {
+        tactical("thread=1", 10, "2026-11-11T11:00")
+        tactical("thread=2", 11, "2026-11-11T11:00")
+        assertNull(home.home(Instant.parse("2026-12-15T03:00:00Z")).tacticalChallengeNext)
+    }
+
+    @Test
     fun `anyone may read the home, signed in or not`() {
         mockMvc.get("/api/v1/home").andExpect {
             status { isOk() }
             jsonPath("$.birthdays") { isArray() }
             jsonPath("$.updateNotes") { isArray() }
             jsonPath("$.tacticalChallenge") { doesNotExist() }
+            jsonPath("$.mainStory") { exists() }
         }
     }
+
+    private fun mainStory(
+        thread: String,
+        volume: String,
+        chapter: Int,
+        start: String,
+        region: String = "kr",
+    ) = notice(
+        thread,
+        "2026-12-01",
+        "main_story",
+        """{"volume": "$volume", "chapter": $chapter}""",
+        start = start,
+        region = region,
+    )
+
+    private fun tactical(
+        thread: String,
+        season: Int,
+        start: String,
+    ) = notice(thread, "2026-11-01", "tactical_challenge", """{"season": $season, "mapKey": null}""", start = start)
 
     private fun student(
         id: Int,

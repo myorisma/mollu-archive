@@ -5,7 +5,8 @@ import type { Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { sampleForecast } from '../testing/forecastFixtures';
 
-function stubFetch(home: Home) {
+function stubFetch(notes: Omit<Home, 'mainStory'>) {
+  const home: Home = { mainStory: { kr: null, jp: null }, ...notes };
   const answers: Record<string, () => Response> = {
     '/api/v1/me': notLoggedIn,
     '/api/v1/forecast': () => Response.json(sampleForecast({ items: [] })),

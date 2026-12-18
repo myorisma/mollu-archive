@@ -13,6 +13,8 @@ package mollu.archive.assets
  *   data, without the terrain and armor rules, by SchaleDB's icon key.
  * - [ARENA_MAP]: the twelve 전술대항전 maps by their key in lower case, the hidden map and the lobby
  *   tile.
+ * - [MAIN_VOLUME]: the home's main story volume banners by our slug (spec 11.1 v1.209), by the SHA-256
+ *   of the lossless WebP the upload makes; `main-story-art.json` maps the volume labels to these slugs.
  */
 object RaidPictureHashes {
     val MULTI_FLOOR_RAID: Map<String, String> =
@@ -169,5 +171,16 @@ object RaidPictureHashes {
             "street_04" to "d27c31a9555e9507e14d5fb911b851ce07705164050c39325536b5e37d9accb8",
             "obscured" to "78027aedb03c5718bccdbb60d88caf07f015345520f932c1a13dfd0e3a86de92",
             "contents_image_arena" to "2102b101e70005229878ae7b8f92656734ff6d5dcacc35f6bf722f71e51227a7",
+        )
+
+    val MAIN_VOLUME: Map<String, String> =
+        mapOf(
+            "part2-prologue" to "6b2264a86f205913299b28a7475206da65c2574fe8ae8580403ecd7fec1a864f",
+            "part2-vol-1" to "5a06ad4f806836bf29f895d7767c896c38e8884ef64f1c4b4e1b40c56087dc04",
+            "part2-vol-2" to "581b2776f3035c88282b374570b912a5c5c0d133258ce4f4e69b7552b86c3e1d",
+            "part2-vol-3" to "ea58bf173d94719ae7d9e7ca0f96501f26ec34556a15a92b64fa3ce82e96d9ee",
+            "vol-4" to "e0b20cc06232d7d5945b7f0ecebff4d56a6928db9f8aaa522df96f3963cc28f1",
+            "vol-5" to "2119bc11ba0661ac5339e1fd0456ab73142901d11143cf444287721a7a4f9baa",
+            "vol-6" to "33de566d51f12af7adf3509d80b7b4fee7d10b9fa532d345920cb6128055b45d",
         )
 }
