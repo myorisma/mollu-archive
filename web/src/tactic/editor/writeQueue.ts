@@ -86,6 +86,8 @@ export class WriteQueue {
   /** The draft waiting for its turn, at most one. */
   private waitingDraft: { dropped: boolean } | null = null;
   private sent: SentWrite[] = [];
+  /** Whether a write is on its way, without its answer yet. */
+  private onItsWay = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(revision: number) {
@@ -108,6 +110,23 @@ export class WriteQueue {
    */
   get unacknowledged(): readonly SentWrite[] {
     return this.sent;
+  }
+
+  /** Whether a write is on its way: one queued now waits for its answer. */
+  get sending(): boolean {
+    return this.onItsWay;
+  }
+
+  /**
+   * Sends [job] at once, past the write on its way, with the revision that write leaves when it
+   * lands (each write raises it by one): the page is going away and the line would never send it.
+   * When that write has not landed first, the server answers 409 and writes nothing. The answer
+   * is not waited for.
+   */
+  sendAhead(job: WriteJob<unknown>): void {
+    if (this.known === null) return;
+    if (job.write) this.sent = [...this.sent, job.write];
+    job(this.known + 1).catch(() => undefined);
   }
 
   /** Forgets them, once the check after a 409 has its verdict. */
@@ -155,6 +174,7 @@ export class WriteQueue {
       if (revision === null || generation !== this.generation) throw new StaleRevisionError();
       const write = job.write;
       if (write) this.sent = [...this.sent, write];
+      this.onItsWay = true;
       try {
         const answer = await job(revision);
         this.known = answer.revision;
@@ -168,6 +188,8 @@ export class WriteQueue {
           this.generation += 1;
         }
         throw error;
+      } finally {
+        this.onItsWay = false;
       }
     };
     const run = async (): Promise<T> => {

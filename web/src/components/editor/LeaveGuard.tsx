@@ -21,11 +21,14 @@ export function LeaveGuard({
   dirty,
   keptAt,
   onAsk,
+  onLeave,
 }: {
   dirty: boolean;
   /** When the draft that holds the content as it is now was written, or null when none does. */
   keptAt: string | null;
   onAsk: () => void;
+  /** The page goes away: sends the draft even past a write on its way. */
+  onLeave: () => void;
 }) {
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -43,13 +46,17 @@ export function LeaveGuard({
 
   const ask = useRef(onAsk);
   ask.current = onAsk;
+  const leaving = useRef(onLeave);
+  leaving.current = onLeave;
   useEffect(() => {
     if (!dirty) return;
     const hold = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       ask.current();
     };
-    const gone = () => ask.current();
+    // Not on beforeunload: the visitor may stay, and the draft sent past the line would meet the
+    // write after it with a 409.
+    const gone = () => leaving.current();
     const hidden = () => {
       if (document.visibilityState === 'hidden') ask.current();
     };
