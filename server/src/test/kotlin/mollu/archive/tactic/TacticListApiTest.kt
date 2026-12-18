@@ -356,7 +356,7 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals(
             json.readTree(
                 """{"key":"alpha","name":"보스 alpha","portraitUrl":null,"lobbyBgUrl":null,
-                   "portraitFace":{"x":50,"y":50,"scale":1.0}}""",
+                   "portraitFace":{"x":50,"y":50,"scale":1.0},"attackType":null}""",
             ),
             item["boss"],
         )
@@ -453,7 +453,7 @@ class TacticListApiTest : TacticDbTest() {
                 """{"key":"alpha","name":"보스 alpha",
                    "portraitUrl":"/images/bosses/banner-insane/alpha-0123456789ab.png",
                    "lobbyBgUrl":"/images/bosses/lobby-bg/alpha/outdoor-0123456789ab.png",
-                   "portraitFace":{"x":27,"y":55,"scale":0.75}}""",
+                   "portraitFace":{"x":27,"y":55,"scale":0.75},"attackType":null}""",
             ),
             item["boss"],
         )
