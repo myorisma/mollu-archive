@@ -86,10 +86,10 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
   await page.screenshot({ path: testInfo.outputPath(`future-${name}.png`), fullPage: true });
 }
 
-// The home's raid row (50.4, QA of PR 265): the 미래시 row's own columns must not win over the
-// home's, or the "›" falls to a row of its own and the date wraps.
-for (const width of [1280, 390]) {
-  test(`at ${width} the home's 총력전 row keeps its "›" at the end and its date on one line`, async ({
+// The home's 총력전 slot (62.5, 62.7): the date on one line, the card one link, and the boss face
+// at 68% of the strip unless the clamp bites, with no empty edge on either side of the picture.
+for (const width of [1920, 1280, 390]) {
+  test(`at ${width} the home's 총력전 slot keeps its date on one line and the boss face right of centre`, async ({
     page,
   }) => {
     await serveForecast(page);
@@ -115,23 +115,28 @@ for (const width of [1280, 390]) {
     await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const row = page.locator('a.home-row').first();
-    await expect(row).toBeVisible();
-    const [box, go] = await Promise.all([
-      row.boundingBox(),
-      row.locator('.home-row-go').boundingBox(),
-    ]);
-    // The "›" is in the row's last column: its right edge near the row's, vertically inside it.
-    expect((box?.x ?? 0) + (box?.width ?? 0) - ((go?.x ?? 0) + (go?.width ?? 0))).toBeLessThan(24);
-    expect(go?.y ?? 0).toBeLessThan((box?.y ?? 0) + (box?.height ?? 0) / 2 + (go?.height ?? 0));
-    const columns = await row.evaluate(
-      (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
-    );
-    expect(columns).toBe(width === 1280 ? 3 : 2);
+    const slot = page.locator('.home-slot', { has: page.locator('a.home-slot-link') }).first();
+    await expect(slot).toBeVisible();
+    const boss = slot.locator('.ig-boss');
+    await expect(boss).toBeVisible();
+    await expect.poll(() => boss.evaluate((image: HTMLImageElement) => image.complete)).toBe(true);
+    const face = await boss.evaluate((image) => {
+      const strip = (image.closest('.future-card') as HTMLElement).getBoundingClientRect();
+      const box = image.getBoundingClientRect();
+      const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--fx'));
+      return {
+        at: (box.left + (fx / 100) * box.width - strip.left) / strip.width,
+        left: box.left - strip.left,
+        right: strip.right - box.right,
+      };
+    });
+    // No empty edge (1px is the card's border); the face at 68% unless the picture's edge stops it.
+    expect(face.left).toBeLessThanOrEqual(1.5);
+    expect(face.right).toBeLessThanOrEqual(1.5);
+    if (face.left < 0.5 && face.right < 0.5) expect(Math.abs(face.at - 0.68)).toBeLessThan(0.05);
     {
-      // The date holds its time on one line (the 9.5rem column at 1280, the row's top at 390).
-      // The bold date and time ("12월 8일 11:00까지"); the days left are its own line under it.
-      const date = row.locator('.future-date b');
+      // The bold date and time ("12월 8일 11:00까지") on one line; the time left beside it.
+      const date = slot.locator('.home-slot-date b');
       const lines = await date.evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
@@ -1449,8 +1454,8 @@ for (const theme of THEMES) {
         expect(m.stickers.map((each) => each.tag)).toEqual(Array(news).fill('IMG'));
         expect(m.tab.tag).toBe('IMG');
         expect(Math.round(m.tab.height)).toBe(40);
-        // Half over the panel's top edge, 4px in; clear of the line above and of the stickers.
-        expect(Math.abs(m.tab.top - (m.zone.top - 20))).toBeLessThan(1);
+        // Above the zone's line (55.1 A), 4px in; clear of the line above and of the stickers.
+        expect(Math.abs(m.tab.top - (m.zone.top - 44))).toBeLessThan(1);
         expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
         expect(m.tab.top, 'tab clear of the line above').toBeGreaterThanOrEqual(
           m.above.bottom - 0.5,
@@ -1461,10 +1466,10 @@ for (const theme of THEMES) {
         expect(m.zone.right, 'zone inside the row').toBeLessThanOrEqual(m.main.right + 0.5);
         expect(m.oneLine, 'names and bands on one line').toBe(true);
         expect(m.cursor).toBe('auto');
-        // 55.1: as many 72px tiles, 8px apart, as the room inside the 10px padding holds; 3 at 390.
+        // 55.1: as many 72px tiles, 8px apart, as the room inside the 4px padding holds; 3 at 390.
         const perRow = Math.min(
           m.tileTops.length,
-          Math.floor((m.main.right - m.main.left - 20 + 8) / 80),
+          Math.floor((m.main.right - m.main.left - 8 + 8) / 80),
         );
         if (width === 390 && m.tileTops.length >= 3) expect(perRow).toBe(3);
         expect(
@@ -1485,7 +1490,7 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
 
   const m = await measureZone(page, '여섯 학생 이벤트');
   expect({ tag: m.tab.tag, text: m.tab.text }).toEqual({ tag: 'SPAN', text: 'Pick Up!' });
-  expect(Math.abs(m.tab.top - (m.zone.top - 20))).toBeLessThan(1);
+  expect(Math.abs(m.tab.top - (m.zone.top - 44))).toBeLessThan(1);
   expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
   expect(Math.round(m.tab.height)).toBe(40);
   expect(m.stickers.map((each) => [each.tag, each.text])).toEqual(Array(3).fill(['SPAN', 'New']));

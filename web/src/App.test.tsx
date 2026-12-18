@@ -88,12 +88,18 @@ describe('App', () => {
     ).toBeNull();
   });
 
-  it('opens the home with the notice alone when nothing is open: no guide, no write button, no tactics (5.7, 50.1)', async () => {
+  it('opens the home with the notice and the fixed panels when nothing is open: no guide, no write button, no tactics (5.7, 62.7)', async () => {
     const fetchMock = stubFetch({
       '/api/v1/me': () => Response.json(member()),
       '/api/v1/forecast': () =>
         Response.json({ items: [], hiddenKinds: [], lastImportAt: null, collectingSince: null }),
-      '/api/v1/home': () => Response.json({ birthdays: [], updateNotes: [] }),
+      '/api/v1/home': () =>
+        Response.json({
+          birthdays: [],
+          updateNotes: [],
+          mainStory: { kr: null, jp: null },
+          tacticalChallengeNext: null,
+        }),
     });
     render(<App />);
     await within(sidebar()).findByRole('button', { name: '로그아웃' });
@@ -102,11 +108,18 @@ describe('App', () => {
     );
 
     const main = screen.getByRole('main');
-    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+    await within(main).findByRole('region', { name: '전투 콘텐츠' });
+    expect(main.querySelector('p')?.textContent).toBe(
       '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
-    ]);
-    expect(within(main).queryAllByRole('link')).toHaveLength(0);
-    expect(within(main).queryAllByRole('heading', { level: 2 })).toHaveLength(0);
+    );
+    // The slots keep their place as "일정 없음"; the only links are the official ones (new tabs).
+    expect(within(main).getAllByText('일정 없음')).toHaveLength(6);
+    expect(
+      within(main)
+        .getAllByRole('link')
+        .every((link) => link.getAttribute('target') === '_blank'),
+    ).toBe(true);
+    expect(within(main).queryByRole('link', { name: '작성' })).toBeNull();
     // No tactics and no bosses asked for: only the frame's own requests (the account, the icons).
     const asked = fetchMock.mock.calls.map(([input]) => String(input));
     expect(asked.filter((address) => /tactics|bosses/.test(address))).toEqual([]);

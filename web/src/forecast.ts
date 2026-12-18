@@ -607,44 +607,158 @@ export function untilLabel(time: string, now: Date, withClock: boolean): string 
   return `${dayLabel(time, seoulYear(now))}${withClock ? ` ${clock(time)}` : ''}까지`;
 }
 
-/** The kinds the home's 진행 중 draws (home plan 2): the event, the raids and the pickups. */
-const HOME_KINDS: ReadonlySet<ForecastItem['kind']> = new Set([
-  'event',
+/** The kinds of the home's 전투 콘텐츠 slots, in the user's order (spec 4.1, design 62.7). */
+export const HOME_SLOT_KINDS = [
   'total_assault',
   'grand_assault',
-  'multi_floor_raid',
-  'time_attack',
-  'tactical_challenge',
-  'pickup',
-]);
-
-/**
- * The rows' order under the event, the user's list (spec 4.1, home plan 1): 총력전·대결전,
- * 전술대항전, 종합전술시험, 제약해제결전, then the pickups of their own.
- */
-const HOME_ORDER: ForecastItem['kind'][] = [
-  'total_assault',
-  'grand_assault',
-  'tactical_challenge',
   'time_attack',
   'multi_floor_raid',
-  'pickup',
-];
+] as const satisfies readonly ForecastItem['kind'][];
 
-export type HomeOngoing = { events: ForecastItem[]; rows: ForecastItem[] };
+export type HomeSlotKind = (typeof HOME_SLOT_KINDS)[number];
 
-/**
- * The home's 진행 중 (home plan 2, direction.md 50): confirmed open items only (user "확정만"),
- * the events first (the largest block), then the rows by kind, each kind in the server's order.
- */
-export function homeOngoing(items: readonly ForecastItem[]): HomeOngoing {
-  const open = items.filter(
-    (item) => item.group === 'ongoing' && item.state === 'confirmed' && HOME_KINDS.has(item.kind),
+/** One fixed slot (design 62.7): the kind's running item, else its next one, else none. */
+export type HomeSlot = { kind: ForecastItem['kind']; item: ForecastItem | null };
+
+/** The kind's running item, else its first upcoming one (the server's order is by start). */
+function runningOrNext(items: readonly ForecastItem[], kind: ForecastItem['kind']) {
+  return (
+    items.find((item) => item.kind === kind && item.group === 'ongoing') ??
+    items.find((item) => item.kind === kind && item.group === 'upcoming') ??
+    null
   );
+}
+
+/**
+ * The home's 전투 콘텐츠 (design 62.5, 62.7): four slots in `HOME_ORDER` without 전술대항전, each
+ * the kind's running item or else its next one (user "예정도 표시"), null for a dashed "일정 없음".
+ */
+export function homeSlots(items: readonly ForecastItem[]): HomeSlot[] {
+  return HOME_SLOT_KINDS.map((kind) => ({ kind, item: runningOrNext(items, kind) }));
+}
+
+/** `GET /home` `tacticalChallengeNext`: the predicted next season (spec 4.1). */
+export type TacticalNext = { season: number; startsAt: string };
+
+/**
+ * The 전술대항전 panel's two slots (design 62.7): the running season, and the next one: the
+ * confirmed upcoming season, else the server's prediction (예상). Null for "일정 없음".
+ */
+export function homeTactical(
+  items: readonly ForecastItem[],
+  predicted: TacticalNext | null | undefined,
+): [ForecastItem | null, ForecastItem | null] {
+  const seasons = items.filter((item) => item.kind === 'tactical_challenge');
+  const running = seasons.find((item) => item.group === 'ongoing') ?? null;
+  const next =
+    seasons.find((item) => item.group === 'upcoming') ??
+    (predicted ? predictedSeason(predicted) : null);
+  return [running, next];
+}
+
+/** The predicted season as a forecast item, so the slot draws it as any other. */
+function predictedSeason(next: TacticalNext): ForecastItem {
   return {
-    events: open.filter((item) => item.kind === 'event'),
-    rows: HOME_ORDER.flatMap((kind) => open.filter((item) => item.kind === kind)),
+    kind: 'tactical_challenge',
+    group: 'upcoming',
+    state: 'forecast',
+    startsAt: next.startsAt,
+    endsAt: null,
+    afterMaintenance: false,
+    late: false,
+    pickups: [],
+    students: [],
+    timeAttacks: [],
+    welfareStudents: [],
+    tacticalChallenge: { season: next.season, terrain: null, mapKey: null, mapUrl: null },
+  } as ForecastItem;
+}
+
+/** The running events: the hero (design 62.2), one per event. */
+export function homeEvents(items: readonly ForecastItem[]): ForecastItem[] {
+  return items.filter((item) => item.kind === 'event' && item.group === 'ongoing');
+}
+
+/** One pickup group on the home (design 62.7 "Which event"): its event's name, or none. */
+export type PickupGroup = {
+  /** The event's name (`eventName`), null for a standalone pickup. */
+  eventName: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  state: ForecastItem['state'];
+  students: ForecastItem['students'];
+};
+
+function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
+  return items.flatMap((item): PickupGroup[] => {
+    if (item.kind === 'pickup')
+      return [
+        {
+          eventName: null,
+          startsAt: item.startsAt ?? null,
+          endsAt: item.endsAt ?? null,
+          state: item.state,
+          students: item.students,
+        },
+      ];
+    if (item.kind !== 'event') return [];
+    const name = item.event ? eventName(item.event) : null;
+    return item.pickups.map((pickup) => ({
+      eventName: name,
+      startsAt: pickup.startsAt,
+      endsAt: pickup.endsAt ?? null,
+      state: pickup.state,
+      students: pickup.students,
+    }));
+  });
+}
+
+/**
+ * 픽업 학생 (design 62.7): the groups running now, and the next group (the earliest start after
+ * now; those sharing it), a group with no Korean date only when no other is dated.
+ */
+export function homePickups(
+  items: readonly ForecastItem[],
+  now: Date,
+): { current: PickupGroup[]; next: PickupGroup[] } {
+  const groups = pickupGroups(items).filter((group) => group.students.length > 0);
+  const started = (group: PickupGroup) =>
+    group.startsAt !== null && new Date(group.startsAt) <= now;
+  const current = groups.filter(
+    (group) => started(group) && (group.endsAt === null || new Date(group.endsAt) > now),
+  );
+  const ahead = groups.filter((group) => !started(group));
+  const dated = ahead.filter((group) => group.startsAt !== null);
+  if (dated.length === 0) return { current, next: ahead.slice(0, 1) };
+  const first = Math.min(...dated.map((group) => new Date(group.startsAt as string).getTime()));
+  return {
+    current,
+    next: dated.filter((group) => new Date(group.startsAt as string).getTime() === first),
   };
+}
+
+/** "4일 남음" to an end; on its last Korean day "5시간 남음" (design 62.5). */
+export function timeLeft(end: string, now: Date): string {
+  const days = seoulDay(end) - seoulDay(now);
+  if (days > 0) return `${days}일 남음`;
+  return `${Math.max(1, Math.ceil((new Date(end).getTime() - now.getTime()) / 3_600_000))}시간 남음`;
+}
+
+/** "12월 29일부터", with the time when it is not midnight ("12월 24일 11:00부터"). */
+export function fromLabel(time: string, now: Date): string {
+  const at = seoul(time);
+  const withClock = at.hour !== 0 || at.minute !== 0;
+  return `${dayLabel(time, seoulYear(now))}${withClock ? ` ${clock(time)}` : ''}부터`;
+}
+
+/** A pickup group's run once (design 62.7): "12월 8일 ~ 12월 22일 · 4일 남음", or "…부터 · D-4". */
+export function pickupRunLine(group: PickupGroup, now: Date): string {
+  const year = seoulYear(now);
+  if (!group.startsAt) return '';
+  if (new Date(group.startsAt) > now)
+    return `${dayLabel(group.startsAt, year)}부터 · ${dDay(group.startsAt, now)}`;
+  if (!group.endsAt) return `${dayLabel(group.startsAt, year)}부터`;
+  return `${dayLabel(group.startsAt, year)} ~ ${dayLabel(group.endsAt, year)} · ${timeLeft(group.endsAt, now)}`;
 }
 
 /** How many days before its start a maintenance shows on the home (50.2). */
@@ -787,4 +901,34 @@ export function updateNote(note: HomeUpdateNote, now: Date): UpdateNoteView {
     lines.push(`${head} · ${period}`);
   }
   return { date: dayLabel(note.noticeDate, year), maintenance, lines };
+}
+
+/** A region's latest main story chapter as `GET /home` sends it (spec 8 `mainStory`). */
+type LatestChapter = { volume: string; chapter: number; startsAt: string } | null | undefined;
+
+/** One line of the home's 메인 스토리 (design 62.8). */
+export type MainStoryLine = { region: string; name: string; date: string; ago: string };
+
+/**
+ * The home's 메인 스토리 lines (design 62.8): 한국 then 일본, each the name as the 미래시 writes it,
+ * "12월 11일 업데이트" and "7일 전" ("오늘" on the day); one "한국 · 일본" line with the Korean date
+ * when both are the same chapter; a region with none has no line.
+ */
+export function mainStoryLines(
+  story: { kr?: LatestChapter; jp?: LatestChapter },
+  now: Date,
+): MainStoryLine[] {
+  const line = (region: string, chapter: NonNullable<LatestChapter>): MainStoryLine => {
+    const days = seoulDay(now) - seoulDay(chapter.startsAt);
+    return {
+      region,
+      name: mainStoryLabel(chapter),
+      date: `${dayLabel(chapter.startsAt, seoulYear(now))} 업데이트`,
+      ago: days > 0 ? `${days}일 전` : '오늘',
+    };
+  };
+  const { kr, jp } = story;
+  if (kr && jp && kr.volume === jp.volume && kr.chapter === jp.chapter)
+    return [line('한국 · 일본', kr)];
+  return [...(kr ? [line('한국', kr)] : []), ...(jp ? [line('일본', jp)] : [])];
 }

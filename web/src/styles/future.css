@@ -426,28 +426,26 @@
   height: 26px;
 }
 
-/* The pickup zone (55.1): a soft pink panel hugging the row's students, no border, shadow or hover,
-   so it never reads as a button. Its 30px top margin and padding keep the tab clear of the line
-   above and of the first tile's sticker. */
+/* The pickup zone (55.1 A, 2026-12-18): no fill; a 2px line over the row's students marks it,
+   as wide as the zone. Its 46px top margin keeps the tab above the line clear of the line above. */
 .future-pickups {
   position: relative;
   box-sizing: border-box;
   width: fit-content;
   max-width: 100%;
-  margin-top: 30px;
-  padding: 30px 10px 8px;
-  border-radius: 10px;
-  background: var(--pickup-zone);
+  margin-top: 46px;
+  padding: 10px 4px 6px;
+  border-top: 2px solid var(--link);
 }
 
 .future-pickups .portraits {
   margin: 0;
 }
 
-/* "Pick Up!" (55.2), 40px high, half over the panel's top-left edge like a tab. */
+/* "Pick Up!" (55.2, 55.1 A), 40px high, above the line, not across it. */
 .pickup-tab {
   position: absolute;
-  top: -20px;
+  top: -44px;
   left: 4px;
   height: 40px;
 }

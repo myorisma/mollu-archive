@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { asOfLabel, homeOngoing, homeTacticQuery, maintenanceLine, untilLabel } from './forecast';
-import { item } from './testing/forecastFixtures';
+import {
+  asOfLabel,
+  fromLabel,
+  homePickups,
+  homeSlots,
+  homeTactical,
+  homeTacticQuery,
+  mainStoryLines,
+  maintenanceLine,
+  pickupRunLine,
+  timeLeft,
+  untilLabel,
+} from './forecast';
+import { item, student } from './testing/forecastFixtures';
 
 const assault = {
   bossKey: 'test',
@@ -12,39 +24,108 @@ const assault = {
   portraitFace: { x: 50, y: 50, scale: 1 },
 };
 
-describe('the home 진행 중 (direction.md 50, home plan 2)', () => {
-  it('keeps confirmed open items of the home kinds: the events, then the raids, then the pickups', () => {
-    const event = item({ group: 'ongoing', kind: 'event' });
-    const pickup = item({ group: 'ongoing', kind: 'pickup' });
-    const grand = item({ group: 'ongoing', kind: 'grand_assault' });
+describe('the home panels (direction.md 62, home plan 2)', () => {
+  const now = new Date('2026-12-16T03:00:00Z');
+
+  it('fills the four battle slots with the running item, else the next one, else none', () => {
     const total = item({ group: 'ongoing', kind: 'total_assault' });
-    const story = item({ group: 'ongoing', kind: 'main_story' });
-    const guessed = item({ group: 'ongoing', kind: 'total_assault', state: 'forecast' });
-    const later = item({ group: 'upcoming', kind: 'time_attack' });
-    expect(homeOngoing([pickup, grand, event, story, guessed, total, later])).toEqual({
-      events: [event],
-      rows: [total, grand, pickup],
-    });
+    const grandNext = item({ group: 'upcoming', kind: 'grand_assault', state: 'forecast' });
+    const grandLater = item({ group: 'upcoming', kind: 'grand_assault' });
+    const drill = item({ group: 'ongoing', kind: 'time_attack' });
+    const tactical = item({ group: 'ongoing', kind: 'tactical_challenge' });
+    expect(homeSlots([tactical, drill, grandNext, grandLater, total])).toEqual([
+      { kind: 'total_assault', item: total },
+      { kind: 'grand_assault', item: grandNext },
+      { kind: 'time_attack', item: drill },
+      { kind: 'multi_floor_raid', item: null },
+    ]);
   });
 
-  it('orders the rows as the user listed them: 총력전·대결전, 전술대항전, 종합전술시험, 제약해제결전, 픽업', () => {
-    const kinds = [
-      'pickup',
-      'multi_floor_raid',
-      'time_attack',
-      'tactical_challenge',
-      'grand_assault',
-      'total_assault',
-    ] as const;
-    const rows = homeOngoing(kinds.map((kind) => item({ group: 'ongoing', kind }))).rows;
-    expect(rows.map((row) => row.kind)).toEqual([
-      'total_assault',
-      'grand_assault',
-      'tactical_challenge',
-      'time_attack',
-      'multi_floor_raid',
-      'pickup',
+  it('takes the confirmed next 전술대항전 season over the prediction, and the prediction otherwise', () => {
+    const running = item({ group: 'ongoing', kind: 'tactical_challenge' });
+    const next = item({ group: 'upcoming', kind: 'tactical_challenge' });
+    const predicted = { season: 13, startsAt: '2026-12-24T02:00:00Z' };
+    expect(homeTactical([running, next], predicted)).toEqual([running, next]);
+    const [, guessed] = homeTactical([running], predicted);
+    expect(guessed).toMatchObject({
+      kind: 'tactical_challenge',
+      group: 'upcoming',
+      state: 'forecast',
+      startsAt: '2026-12-24T02:00:00Z',
+      tacticalChallenge: { season: 13 },
+    });
+    expect(homeTactical([], null)).toEqual([null, null]);
+  });
+
+  it('splits the pickups into the running groups and the next one, each with its event', () => {
+    const event = item({
+      group: 'ongoing',
+      kind: 'event',
+      event: { eventId: 900, name: '시험이벤트', runType: 'first' },
+      pickups: [
+        {
+          startsAt: '2026-12-08T02:00:00Z',
+          endsAt: '2026-12-21T19:00:00Z',
+          state: 'confirmed',
+          afterMaintenance: false,
+          late: false,
+          students: [student(1, '가나')],
+        },
+        {
+          startsAt: '2026-12-22T02:00:00Z',
+          endsAt: '2026-12-28T19:00:00Z',
+          state: 'forecast',
+          afterMaintenance: false,
+          late: false,
+          students: [student(2, '다라')],
+        },
+      ],
+    });
+    const alone = item({
+      group: 'ongoing',
+      kind: 'pickup',
+      startsAt: '2026-12-15T02:00:00Z',
+      endsAt: '2026-12-17T02:00:00Z',
+      students: [student(3, '마바')],
+    });
+    const { current, next } = homePickups([event, alone], now);
+    expect(current.map((group) => [group.eventName, group.students[0].id])).toEqual([
+      ['시험이벤트', 1],
+      [null, 3],
     ]);
+    expect(next.map((group) => [group.eventName, group.state])).toEqual([
+      ['시험이벤트', 'forecast'],
+    ]);
+    expect(pickupRunLine(current[0], now)).toBe('12월 8일 ~ 12월 22일 · 6일 남음');
+    expect(pickupRunLine(current[1], now)).toBe('12월 15일 ~ 12월 17일 · 1일 남음');
+    expect(pickupRunLine(next[0], now)).toBe('12월 22일부터 · D-6');
+  });
+
+  it('counts the time left in hours on the last day, and writes a start with its time', () => {
+    expect(timeLeft('2026-12-21T19:00:00Z', now)).toBe('6일 남음');
+    // 12월 16일 17:00 in Korea, five hours after 12:00.
+    expect(timeLeft('2026-12-16T08:00:00Z', now)).toBe('5시간 남음');
+    expect(fromLabel('2026-12-28T15:00:00Z', now)).toBe('12월 29일부터');
+    expect(fromLabel('2026-12-24T02:00:00Z', now)).toBe('12월 24일 11:00부터');
+  });
+
+  it('writes the latest main story per region, one line when both are the same chapter', () => {
+    const kr = { volume: 'Vol.4 시험 편', chapter: 3, startsAt: '2026-12-09T02:00:00Z' };
+    const jp = { volume: 'Vol.4 시험 편', chapter: 4, startsAt: '2026-11-25T02:00:00Z' };
+    expect(mainStoryLines({ kr, jp }, now)).toEqual([
+      { region: '한국', name: 'Vol.4 시험 편 3장', date: '12월 9일 업데이트', ago: '7일 전' },
+      { region: '일본', name: 'Vol.4 시험 편 4장', date: '11월 25일 업데이트', ago: '21일 전' },
+    ]);
+    expect(mainStoryLines({ kr, jp: { ...jp, chapter: 3 } }, now)).toEqual([
+      {
+        region: '한국 · 일본',
+        name: 'Vol.4 시험 편 3장',
+        date: '12월 9일 업데이트',
+        ago: '7일 전',
+      },
+    ]);
+    expect(mainStoryLines({ kr: null, jp }, now).map((line) => line.region)).toEqual(['일본']);
+    expect(mainStoryLines({ kr: null, jp: null }, now)).toEqual([]);
   });
 
   it('writes the date and the ends in Korean time', () => {

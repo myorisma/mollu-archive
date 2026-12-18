@@ -1,90 +1,33 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
-import { type ForecastItem, fetchForecast, type HomeUpdateNote } from '../api';
+import type { ForecastItem, HomeUpdateNote } from '../api';
 import { useFace } from '../components/StudentFace';
 import {
-  asOfLabel,
-  daysLeft,
+  dayLabel,
+  dDay,
   eventName,
-  homeOngoing,
+  fromLabel,
+  homeEvents,
+  homePickups,
+  homeSlots,
+  homeTactical,
   homeTacticQuery,
   kindTone,
   type MaintenanceLine,
-  maintenanceLine,
-  pickupHeadLine,
+  type PickupGroup,
+  pickupRunLine,
   raidCard,
   seoulYear,
+  type TacticalNext,
+  timeLeft,
   untilLabel,
-  WITH_EVENT,
 } from '../forecast';
 import { KIND_LABELS } from '../labels';
+import { splitStudentName } from '../tactic/studentName';
 import { PickupPortraits, RaidCardView } from './FuturePage';
 
-/**
- * The home's 지금 진행 중 (direction.md 50.1–50.4, home plan 2): the maintenance line, the event as
- * the largest block, then the raid rows (총력전 and 대결전 each one link to their filtered tactic
- * list) and the pickups of their own. Confirmed items only; nothing open draws no block. The notes
- * of `GET /home` (the home page's, [notes]; null while it loads, empty when it failed) only give the
- * maintenance line its notice link.
- */
-export function HomeOngoing({ notes }: { notes: HomeUpdateNote[] | null }) {
-  const [loaded, setLoaded] = useState<ForecastItem[] | 'failed' | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchForecast(controller.signal)
-      .then((forecast) => {
-        if (!controller.signal.aborted) setLoaded(forecast.items);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setLoaded('failed');
-      });
-    return () => controller.abort();
-  }, []);
-
-  if (loaded === null || notes === null) return null;
-  if (loaded === 'failed') {
-    return (
-      <section className="home-block" aria-labelledby="home-ongoing">
-        <h2 id="home-ongoing">지금 진행 중</h2>
-        {/* A quiet line, no alert: the visitor came for the home, not this block (AI pick). */}
-        <p className="home-failed">
-          진행 중인 일정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
-        </p>
-      </section>
-    );
-  }
-  const now = new Date();
-  const { events, rows } = homeOngoing(loaded);
-  const maintenance = maintenanceLine(loaded, now);
-  if (!maintenance && events.length === 0 && rows.length === 0) return null;
-  return (
-    <section className="home-block" aria-labelledby="home-ongoing">
-      <h2 id="home-ongoing" className="home-ongoing-head">
-        지금 진행 중 <small>{asOfLabel(now)}</small>
-      </h2>
-      {maintenance && <MaintenanceNote line={maintenance} source={sourceOf(notes, maintenance)} />}
-      {events.map((event) => (
-        <EventBlock
-          key={`${event.startsAt}-${event.event?.eventId ?? ''}`}
-          item={event}
-          now={now}
-        />
-      ))}
-      {rows.length > 0 && (
-        <ul className="future-list home-rows">
-          {rows.map((item, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the rows have no id; the order never changes while shown.
-            <HomeRow key={`${item.kind}-${item.startsAt}-${index}`} item={item} now={now} />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 /** The notice that announced the maintenance: the note with a maintenance entry at its start. */
-function sourceOf(notes: HomeUpdateNote[], line: MaintenanceLine): string | null {
+export function maintenanceSource(notes: HomeUpdateNote[], line: MaintenanceLine): string | null {
   const start = new Date(line.startsAt).getTime();
   const note = notes.find((each) =>
     each.entries.some(
@@ -95,7 +38,13 @@ function sourceOf(notes: HomeUpdateNote[], line: MaintenanceLine): string | null
 }
 
 /** The maintenance line (50.2): news, not an error, so a plain note and no alert role. */
-function MaintenanceNote({ line, source }: { line: MaintenanceLine; source: string | null }) {
+export function MaintenanceNote({
+  line,
+  source,
+}: {
+  line: MaintenanceLine;
+  source: string | null;
+}) {
   return (
     <p className="home-maintenance">
       <b>{line.head}</b>
@@ -110,101 +59,304 @@ function MaintenanceNote({ line, source }: { line: MaintenanceLine; source: stri
   );
 }
 
-/**
- * The event (50.3), the largest block: its main picture with the logo, else the banner on --fog,
- * else no picture (the text card); then the tag, the name, the date line and the pickup zone. The
- * pictures are decoration; the name is the text. The main picture and logo come with the event
- * picture kinds of home plan 2a; until the forecast carries them the banner stands in.
- */
-function EventBlock({ item, now }: { item: ForecastItem; now: Date }) {
-  const event = item.event;
-  const students = [...item.welfareStudents, ...item.pickups.flatMap((pickup) => pickup.students)];
+/** A panel of the home (design 62.7): the heading, a short note at the right, then the body. */
+export function HomePanel({
+  id,
+  title,
+  note,
+  className = '',
+  children,
+}: {
+  id: string;
+  title: ReactNode;
+  note?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <article className="home-event">
-      {event?.bannerUrl && <EventBanner src={event.bannerUrl} />}
-      <div className="home-event-body">
-        <p className="future-kind">
-          <span className="future-k">{KIND_LABELS.event}</span>
-        </p>
-        <h3 className="home-event-name">{event ? eventName(event) : KIND_LABELS.event}</h3>
-        {item.endsAt && (
-          <p className="home-event-date">
-            <b>{untilLabel(item.endsAt, now, false)}</b> <small>{daysLeft(item.endsAt, now)}</small>
+    <section className={`home-panel ${className}`} aria-labelledby={id}>
+      <div className="home-panel-head">
+        <h3 id={id}>{title}</h3>
+        {note && <span className="home-panel-note">{note}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** The dashed "예상" mark after a kind tag or a title (design 62.5). */
+function Guess() {
+  return <span className="home-guess">예상</span>;
+}
+
+/**
+ * The running events (design 62.2), each its own hero: the key art whole with our text beside or
+ * under it; else the main picture with the title logo and the text on it; else the banner; else the
+ * text alone (spec 11.1 order). A picture that fails to load gives way to the next one. Not a link.
+ */
+export function HomeHeroes({ items, now }: { items: ForecastItem[]; now: Date }) {
+  return (
+    <>
+      {homeEvents(items).map((item) => (
+        <Hero key={`${item.startsAt}-${item.event?.eventId ?? ''}`} item={item} now={now} />
+      ))}
+    </>
+  );
+}
+
+type HeroPicture = 'keyArt' | 'main' | 'banner';
+
+function Hero({ item, now }: { item: ForecastItem; now: Date }) {
+  const event = item.event;
+  const [failed, setFailed] = useState<HeroPicture[]>([]);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const urls: Record<HeroPicture, string | null | undefined> = {
+    keyArt: event?.keyArtUrl,
+    main: event?.mainUrl,
+    banner: event?.bannerUrl,
+  };
+  const picture = (['keyArt', 'main', 'banner'] as const).find(
+    (each) => urls[each] && !failed.includes(each),
+  );
+  const fail = (each: HeroPicture) => () => setFailed((list) => [...list, each]);
+  const name = event ? eventName(event) : KIND_LABELS.event;
+  const year = seoulYear(now);
+
+  if (picture === 'main') {
+    return (
+      <article className="home-hero is-scene">
+        <img
+          className="home-hero-scene"
+          src={urls.main ?? undefined}
+          alt=""
+          onError={fail('main')}
+        />
+        {event?.logoUrl && !logoFailed && (
+          <img
+            className="home-hero-logo"
+            src={event.logoUrl}
+            alt=""
+            onError={() => setLogoFailed(true)}
+          />
+        )}
+        <div className="home-hero-text">
+          <p className="home-hero-tag">{KIND_LABELS.event}</p>
+          <h3 className="home-hero-name" title={name}>
+            {name}
+          </h3>
+          {item.endsAt && (
+            <p className="home-hero-run">
+              <b>{untilLabel(item.endsAt, now, false)}</b> <span>{timeLeft(item.endsAt, now)}</span>
+            </p>
+          )}
+        </div>
+      </article>
+    );
+  }
+  return (
+    <article className={`home-hero is-${picture ?? 'text'}`}>
+      {picture && (
+        <div className="home-hero-art">
+          <img src={urls[picture] ?? undefined} alt="" onError={fail(picture)} />
+        </div>
+      )}
+      <div className="home-hero-panel">
+        <p className="home-hero-tag">{KIND_LABELS.event}</p>
+        <h3 className="home-hero-name" title={name}>
+          {name}
+        </h3>
+        {item.startsAt && (
+          <p className="home-hero-run">
+            {item.endsAt
+              ? `${dayLabel(item.startsAt, year)} ~ ${dayLabel(item.endsAt, year)}`
+              : `${dayLabel(item.startsAt, year)}부터`}
           </p>
         )}
-        {item.pickups.map((pickup) => (
-          <p
-            className="home-event-pickup"
-            key={`${pickup.startsAt}-${pickup.students[0]?.id ?? ''}`}
-          >
-            <span className="future-k">{KIND_LABELS.pickup}</span>{' '}
-            {pickupHeadLine(item, pickup, seoulYear(now)) === WITH_EVENT
-              ? '이벤트와 같이'
-              : pickupHeadLine(item, pickup, seoulYear(now))}
-            {pickup.endsAt && ` · ${untilLabel(pickup.endsAt, now, false)}`}
-          </p>
-        ))}
-        {students.length > 0 && <PickupPortraits students={students} />}
+        {item.endsAt && <p className="home-hero-left">{timeLeft(item.endsAt, now)}</p>}
       </div>
     </article>
   );
 }
 
-/** The banner on --fog, whole at its own height; gone when it fails (the text card stays). */
-function EventBanner({ src }: { src: string }) {
-  const banner = useFace(src);
-  if (banner.src === null) return null;
+/** A pickup group's line (design 62.7 "Which event"): the event's name + " 픽업", then its run. */
+function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
+  const run = pickupRunLine(group, now);
+  const title = group.eventName && `${group.eventName} 픽업`;
   return (
-    <div className="home-event-banner">
-      <img src={banner.src} alt="" onError={banner.fail} />
-    </div>
+    <span className="home-pickup-line">
+      {title && <b title={title}>{title}</b>}
+      {run && <small>{run}</small>}
+    </span>
+  );
+}
+
+/** One student of a closed 다음 모집 예정 (design 62.3): the face and the name on one line; spans, as a summary holds phrasing only. */
+function Chip({ student }: { student: ForecastItem['students'][number] }) {
+  const face = useFace(student.collectionUrl ?? student.imageUrl);
+  const name = student.name ?? `학생 ${student.id}`;
+  const [base, costume] = splitStudentName(name);
+  return (
+    <span className="home-chip">
+      {face.src ? (
+        <img src={face.src} alt="" onError={face.fail} />
+      ) : (
+        <span className="home-chip-none" aria-hidden="true" />
+      )}
+      <b>{base}</b>
+      {costume && <small>{costume}</small>}
+    </span>
+  );
+}
+
+const groupKey = (group: PickupGroup) => `${group.startsAt}-${group.students[0]?.id ?? ''}`;
+
+/**
+ * 픽업 학생 (design 62.7): 현재 픽업 always open in the 미래시 zone, one zone per group side by side;
+ * 다음 모집 예정 folded (closed on load), its summary the group line and the face chips. Nothing
+ * running or next draws no panel.
+ */
+export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }) {
+  const { current, next } = homePickups(items, now);
+  if (current.length === 0 && next.length === 0) return null;
+  return (
+    <HomePanel id="home-pickups" title="픽업 학생" className="home-pickups">
+      <div className="home-pickups-cols">
+        {current.length > 0 && (
+          <div className="home-pickups-now">
+            <p className="home-pickups-title">현재 픽업</p>
+            <div className="home-pickups-scroll">
+              {current.map((group) => (
+                <div className="home-pickup-group" key={groupKey(group)}>
+                  <GroupLine group={group} now={now} />
+                  <PickupPortraits students={group.students} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {next.length > 0 && (
+          <details className="home-pickups-next">
+            <summary>
+              <span className="home-pickups-title">
+                다음 모집 예정{next.some((group) => group.state === 'forecast') && <Guess />}
+              </span>
+              {next.map((group) => (
+                <span className="home-pickup-sum" key={groupKey(group)}>
+                  <GroupLine group={group} now={now} />
+                  <span className="home-chips">
+                    {group.students.map((student) => (
+                      <Chip key={student.id} student={student} />
+                    ))}
+                  </span>
+                </span>
+              ))}
+            </summary>
+            {next.map((group) => (
+              <PickupPortraits key={groupKey(group)} students={group.students} />
+            ))}
+          </details>
+        )}
+      </div>
+    </HomePanel>
   );
 }
 
 /**
- * A row (50.4): the date cell, the kind tag and the 미래시 card. 총력전 and 대결전 are one link to
- * their filtered tactic list, named by the row's own text and a hidden " 택틱 보기".
+ * A slot's date line (design 62.5): a running item's end and the time left; a next one's start and
+ * "D-11"; nothing for a next one with no Korean date yet.
  */
-function HomeRow({ item, now }: { item: ForecastItem; now: Date }) {
+function SlotDate({ item, now }: { item: ForecastItem; now: Date }) {
+  if (item.group === 'ongoing')
+    return item.endsAt ? (
+      <p className="home-slot-date">
+        <b>{untilLabel(item.endsAt, now, true)}</b>{' '}
+        <small className="is-now">{timeLeft(item.endsAt, now)}</small>
+      </p>
+    ) : null;
+  return item.startsAt ? (
+    <p className="home-slot-date">
+      <b>{fromLabel(item.startsAt, now)}</b>{' '}
+      <small className="is-now">{dDay(item.startsAt, now)}</small>
+    </p>
+  ) : null;
+}
+
+/**
+ * One fixed slot (design 62.7): the date line, the kind tag ("예상" when not confirmed) and the
+ * 미래시 card; 총력전 and 대결전 link to their filtered tactic list. With nothing running or next, a
+ * dashed "일정 없음" card keeps the slot.
+ */
+function Slot({
+  kind,
+  item,
+  now,
+}: {
+  kind: ForecastItem['kind'];
+  item: ForecastItem | null;
+  now: Date;
+}) {
+  const tone = `home-slot k-${kindTone(kind)}`;
+  if (!item)
+    return (
+      <li className={`${tone} is-empty`}>
+        <p className="future-kind">
+          <span className="future-k">{KIND_LABELS[kind]}</span>
+        </p>
+        <p className="home-slot-none">일정 없음</p>
+      </li>
+    );
   const card = raidCard(item);
   const query = homeTacticQuery(item);
-  const body = (
-    <>
-      <div className="future-date">
-        {item.endsAt && (
-          <>
-            <b>{untilLabel(item.endsAt, now, true)}</b>{' '}
-            <small className="is-now">{daysLeft(item.endsAt, now)}</small>
-          </>
-        )}
-      </div>{' '}
-      <div className="future-main">
-        <p className="future-kind">
-          <span className="future-k">{KIND_LABELS[item.kind]}</span>
-        </p>{' '}
-        {card && <RaidCardView card={card} />}
-        {item.kind === 'pickup' && <PickupPortraits students={item.students} />}
-      </div>
-      {query && (
-        <>
-          <span className="visually-hidden"> 택틱 보기</span>
-          <span className="home-row-go" aria-hidden="true">
-            ›
-          </span>
-        </>
-      )}
-    </>
-  );
-  const tone = `future-row home-row k-${kindTone(item.kind)}`;
   return (
-    <li className="home-row-item">
-      {query ? (
-        <Link className={`${tone} is-link`} to={`/tactics?${query}`}>
-          {body}
-        </Link>
-      ) : (
-        <div className={tone}>{body}</div>
-      )}
+    <li className={tone}>
+      <SlotDate item={item} now={now} />
+      <p className="future-kind">
+        <span className="future-k">{KIND_LABELS[kind]}</span>
+        {item.state === 'forecast' && <Guess />}
+      </p>
+      {card &&
+        (query ? (
+          <Link className="home-slot-link" to={`/tactics?${query}`}>
+            <RaidCardView card={card} />
+            <span className="visually-hidden"> 택틱 보기</span>
+          </Link>
+        ) : (
+          <RaidCardView card={card} />
+        ))}
     </li>
+  );
+}
+
+/** 전투 콘텐츠 (design 62.7): four fixed slots, 2 × 2 from 60rem. */
+export function HomeBattle({ items, now }: { items: ForecastItem[]; now: Date }) {
+  return (
+    <HomePanel id="home-battle" title="전투 콘텐츠" note="진행 중이거나 다음 일정">
+      <ul className="home-slots">
+        {homeSlots(items).map((slot) => (
+          <Slot key={slot.kind} kind={slot.kind} item={slot.item} now={now} />
+        ))}
+      </ul>
+    </HomePanel>
+  );
+}
+
+/** 전술대항전 (design 62.7): two fixed slots, the running season and the next one. */
+export function HomeTactical({
+  items,
+  predicted,
+  now,
+}: {
+  items: ForecastItem[];
+  predicted: TacticalNext | null | undefined;
+  now: Date;
+}) {
+  const [running, next] = homeTactical(items, predicted);
+  return (
+    <HomePanel id="home-tactical" title="전술대항전" note="진행 중과 다음 시즌">
+      <ul className="home-slots">
+        <Slot kind="tactical_challenge" item={running} now={now} />
+        <Slot kind="tactical_challenge" item={next} now={now} />
+      </ul>
+    </HomePanel>
   );
 }

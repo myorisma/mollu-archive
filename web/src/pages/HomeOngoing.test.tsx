@@ -1,15 +1,25 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { ForecastItem, HomeUpdateNote } from '../api';
+import type { ForecastItem, Home, HomeUpdateNote } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
-import { item, sampleForecast, student } from '../testing/forecastFixtures';
+import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 
-function stubFetch(items: ForecastItem[], notes: HomeUpdateNote[] = []) {
+function stubFetch(
+  items: ForecastItem[],
+  notes: HomeUpdateNote[] = [],
+  tacticalChallengeNext: Home['tacticalChallengeNext'] = null,
+) {
+  const home: Home = {
+    birthdays: [],
+    updateNotes: notes,
+    mainStory: { kr: null, jp: null },
+    tacticalChallengeNext,
+  };
   const answers: Record<string, () => Response> = {
     '/api/v1/me': notLoggedIn,
     '/api/v1/forecast': () => Response.json(sampleForecast({ items })),
-    '/api/v1/home': () => Response.json({ birthdays: [], updateNotes: notes }),
+    '/api/v1/home': () => Response.json(home),
   };
   vi.stubGlobal(
     'fetch',
@@ -21,12 +31,16 @@ function stubFetch(items: ForecastItem[], notes: HomeUpdateNote[] = []) {
   );
 }
 
-/** The text a screen reader reads: without what is aria-hidden. */
+/** The text a screen reader reads: without what is aria-hidden, its elements apart. */
 function readText(node: Node): string {
   if (node instanceof Element && node.getAttribute('aria-hidden') === 'true') return '';
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
-  return [...node.childNodes].map(readText).join('');
+  return [...node.childNodes]
+    .map((child) => (child instanceof Element ? ` ${readText(child)} ` : readText(child)))
+    .join('');
 }
+
+const said = (node: Node) => readText(node).replace(/\s+/g, ' ').trim();
 
 const assault = {
   bossKey: 'test',
@@ -43,6 +57,7 @@ const END = '2026-12-21T19:00:00Z';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
+  // 12월 16일 12:00 in Korea.
   vi.setSystemTime(new Date('2026-12-16T03:00:00Z'));
   openAt('/');
 });
@@ -53,86 +68,132 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the home 지금 진행 중 (direction.md 50)', () => {
-  it('links the 총력전 and 대결전 rows to their filtered tactic list, named by the row', async () => {
+const panel = (name: string) => screen.findByRole('region', { name });
+
+describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7)', () => {
+  it('links the running 총력전 and 대결전 slots to their filtered tactic list, named by the slot', async () => {
     stubFetch([
-      item({
-        group: 'ongoing',
-        kind: 'total_assault',
-        startsAt: '2026-12-15T02:00:00Z',
-        endsAt: END,
-        assault,
-      }),
-      item({
-        group: 'ongoing',
-        kind: 'grand_assault',
-        startsAt: '2026-12-15T02:00:00Z',
-        endsAt: END,
-        assault,
-      }),
+      item({ group: 'ongoing', kind: 'total_assault', endsAt: END, assault }),
+      item({ group: 'ongoing', kind: 'grand_assault', endsAt: END, assault }),
     ]);
     render(<App />);
 
-    const block = await screen.findByRole('region', { name: /지금 진행 중/ });
-    expect(within(block).getByRole('heading', { level: 2 }).textContent).toBe(
-      '지금 진행 중 12월 16일 기준',
-    );
-    const [total, grand] = within(block).getAllByRole('link');
+    const battle = await panel('전투 콘텐츠');
+    const [total, grand] = within(battle).getAllByRole('link');
     expect(total.getAttribute('href')).toBe(
       '/tactics?boss=test&content=total_assault&terrain=indoor&armorType=light&armorType=heavy',
     );
     expect(grand.getAttribute('href')).toBe(
       '/tactics?boss=test&content=grand_assault&terrain=indoor',
     );
-    const name = readText(total).replace(/\s+/g, ' ').trim();
-    expect(name).toMatch(/^12월 22일 04:00까지 6일 남음 총력전 시험보스/);
-    expect(name).toMatch(/택틱 보기$/);
+    expect(said(total.closest('li') as HTMLElement)).toMatch(
+      /^12월 22일 04:00까지 6일 남음 총력전 시험보스.* 택틱 보기$/,
+    );
   });
 
-  it('leaves out forecasts and kinds the home does not draw, and draws nothing when nothing is open', async () => {
+  it('keeps every slot: a next item with its start, D-n and 예상, an empty one as 일정 없음', async () => {
     stubFetch([
-      item({ group: 'ongoing', kind: 'total_assault', state: 'forecast', endsAt: END, assault }),
-      item({ group: 'ongoing', kind: 'main_story', endsAt: END }),
-      item({ group: 'upcoming', kind: 'grand_assault', startsAt: END, assault }),
+      item({
+        group: 'upcoming',
+        kind: 'grand_assault',
+        state: 'forecast',
+        startsAt: '2026-12-28T15:00:00Z',
+        assault,
+      }),
     ]);
     render(<App />);
 
-    await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' });
-    // Let the answers arrive.
-    await vi.waitFor(() =>
-      expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/forecast', expect.anything()),
-    );
-    await Promise.resolve();
-    expect(screen.queryByRole('region', { name: /지금 진행 중/ })).toBeNull();
+    const battle = await panel('전투 콘텐츠');
+    const slots = within(battle).getAllByRole('listitem');
+    expect(slots.map((slot) => said(slot).replace(/ 시험보스.*$/, ''))).toEqual([
+      '총력전 일정 없음',
+      '12월 29일부터 D-13 대결전 예상',
+      '종합전술시험 일정 없음',
+      '제약해제결전 일정 없음',
+    ]);
+    const tactical = await panel('전술대항전');
+    expect(within(tactical).getAllByRole('listitem').map(said)).toEqual([
+      '전술대항전 일정 없음',
+      '전술대항전 일정 없음',
+    ]);
   });
 
-  it('draws the event with its banner, or as the text card without one, and its pickups', async () => {
-    const event = (bannerUrl: string | null, name: string) =>
-      item({
-        group: 'ongoing',
-        kind: 'event',
-        startsAt: '2026-12-08T02:00:00Z',
-        endsAt: END,
-        event: { eventId: 900, name, runType: 'first', bannerUrl, enterUrl: null },
-        welfareStudents: [student(1, '시험학생')],
-      });
-    stubFetch([
-      event('/images/events/banner/900.png', '시험이벤트가'),
-      event(null, '시험이벤트나'),
-    ]);
-    const { container } = render(<App />);
-
-    const block = await screen.findByRole('region', { name: /지금 진행 중/ });
-    const [first, second] = within(block).getAllByRole('article');
-    expect(within(first).getByRole('heading', { level: 3 }).textContent).toBe('시험이벤트가');
-    expect(first.querySelector('.home-event-banner img')?.getAttribute('src')).toBe(
-      '/images/events/banner/900.png',
+  it('draws the running 전술대항전 season and the predicted next one', async () => {
+    stubFetch(
+      [
+        item({
+          group: 'ongoing',
+          kind: 'tactical_challenge',
+          endsAt: '2026-12-23T19:00:00Z',
+          tacticalChallenge: { season: 12, terrain: 'street', mapKey: null, mapUrl: null },
+        }),
+      ],
+      [],
+      { season: 13, startsAt: '2026-12-24T02:00:00Z', state: 'forecast' },
     );
-    expect(within(first).getByText('12월 22일까지')).toBeTruthy();
-    expect(within(first).getByText('6일 남음')).toBeTruthy();
-    expect(first.textContent).toContain('시험학생');
-    expect(second.querySelector('.home-event-banner')).toBeNull();
-    expect(container.querySelectorAll('.home-event').length).toBe(2);
+    render(<App />);
+
+    const tactical = await panel('전술대항전');
+    const [running, next] = within(tactical).getAllByRole('listitem').map(said);
+    expect(running).toMatch(/^12월 24일 04:00까지 8일 남음 전술대항전 /);
+    expect(running).toContain('시즌 12');
+    expect(next).toMatch(/^12월 24일 11:00부터 D-8 전술대항전 예상 /);
+    expect(next).toContain('시즌 13');
+  });
+});
+
+describe('the home event hero (direction.md 62.2)', () => {
+  const event = (pictures: Record<string, string | null>, name = '시험이벤트') =>
+    item({
+      group: 'ongoing',
+      kind: 'event',
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: END,
+      event: { eventId: 900, name, runType: 'first', ...pictures },
+    });
+
+  it('shows the key art whole with the text beside it', async () => {
+    stubFetch([
+      event({
+        keyArtUrl: '/images/events/key-art/900.webp',
+        mainUrl: '/images/events/main/900.webp',
+      }),
+    ]);
+    render(<App />);
+
+    const hero = await screen.findByRole('article');
+    expect(hero.className).toBe('home-hero is-keyArt');
+    expect(hero.querySelector('.home-hero-art img')?.getAttribute('src')).toBe(
+      '/images/events/key-art/900.webp',
+    );
+    expect(said(hero)).toBe('이벤트 시험이벤트 12월 8일 ~ 12월 22일 6일 남음');
+  });
+
+  it('falls back to the main picture with its logo, then the banner, then the text', async () => {
+    stubFetch([
+      event(
+        { mainUrl: '/images/events/main/900.webp', logoUrl: '/images/events/logo/900.png' },
+        '가',
+      ),
+      event({ bannerUrl: '/images/events/banner/900.png' }, '나'),
+      event({}, '다'),
+    ]);
+    render(<App />);
+
+    await screen.findAllByRole('article');
+    const [scene, banner, text] = screen.getAllByRole('article');
+    expect(scene.className).toBe('home-hero is-scene');
+    expect(scene.querySelector('.home-hero-logo')?.getAttribute('src')).toBe(
+      '/images/events/logo/900.png',
+    );
+    expect(said(scene)).toBe('이벤트 가 12월 22일까지 6일 남음');
+    expect(banner.className).toBe('home-hero is-banner');
+    expect(text.className).toBe('home-hero is-text');
+    expect(text.querySelector('img')).toBeNull();
+
+    // A picture that fails gives way to the next one (here none: the text card).
+    fireEvent.error(scene.querySelector('.home-hero-scene') as HTMLImageElement);
+    expect(screen.getAllByRole('article')[0].className).toBe('home-hero is-text');
   });
 
   it('puts the maintenance line first, with its notice link', async () => {
@@ -163,8 +224,11 @@ describe('the home 지금 진행 중 (direction.md 50)', () => {
     render(<App />);
 
     const block = await screen.findByRole('region', { name: /지금 진행 중/ });
-    const line = block.querySelector('.home-maintenance');
-    expect(line && readText(line).replace(/\s+/g, ' ').trim()).toBe(
+    expect(within(block).getByRole('heading', { level: 2 }).textContent).toBe(
+      '지금 진행 중 12월 16일 기준',
+    );
+    const line = block.querySelector('.home-maintenance') as HTMLElement;
+    expect(said(line)).toBe(
       '점검 D-2 12월 18일 03:00 ~ 08:00 게임에 접속할 수 없습니다 공식 공지 ↗ (새 탭)',
     );
     expect(
@@ -172,5 +236,55 @@ describe('the home 지금 진행 중 (direction.md 50)', () => {
         .getByRole('link', { name: /공식 공지/ })
         .getAttribute('href'),
     ).toBe('https://forum.nexon.com/bluearchive/board_view?thread=9');
+  });
+});
+
+describe('the home 픽업 학생 (direction.md 62.7)', () => {
+  it('shows the running groups open with their event, and the next one folded', async () => {
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'event',
+        startsAt: '2026-12-08T02:00:00Z',
+        endsAt: END,
+        event: { eventId: 900, name: '시험이벤트', runType: 'first' },
+        pickups: [
+          pickup({ endsAt: END, students: [student(1, '가나')] }),
+          pickup({
+            startsAt: '2026-12-22T02:00:00Z',
+            endsAt: '2026-12-28T19:00:00Z',
+            state: 'forecast',
+            students: [student(2, '다라(수영복)')],
+          }),
+        ],
+      }),
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-17T02:00:00Z',
+        students: [student(3, '마바')],
+      }),
+    ]);
+    render(<App />);
+
+    const pickups = await panel('픽업 학생');
+    const groups = [...pickups.querySelectorAll('.home-pickups-now .home-pickup-line')].map(said);
+    expect(groups).toEqual([
+      '시험이벤트 픽업 12월 8일 ~ 12월 22일 · 6일 남음',
+      '12월 15일 ~ 12월 17일 · 1일 남음',
+    ]);
+    const next = pickups.querySelector('details') as HTMLDetailsElement;
+    expect(next.open).toBe(false);
+    expect(said(next.querySelector('summary') as HTMLElement)).toBe(
+      '다음 모집 예정 예상 시험이벤트 픽업 12월 22일부터 · D-6 다라 (수영복)',
+    );
+  });
+
+  it('draws no panel with no pickup running or next', async () => {
+    stubFetch([]);
+    render(<App />);
+    await panel('전투 콘텐츠');
+    expect(screen.queryByRole('region', { name: '픽업 학생' })).toBeNull();
   });
 });

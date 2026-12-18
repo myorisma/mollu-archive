@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router';
 import { useAccount } from '../account';
-import { fetchHome, type Home } from '../api';
+import { type ForecastItem, fetchForecast, fetchHome, type Home } from '../api';
 import { LoginButton } from '../components/Guards';
 import { UNOFFICIAL_NOTICE } from '../components/SiteNotices';
+import { asOfLabel, maintenanceLine } from '../forecast';
 import {
   HOME_NOTICES,
   homeNoticeBackOf,
@@ -12,14 +13,23 @@ import {
   withdrawnOf,
 } from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
-import { HomeBirthdays, HomeNotes } from './HomeMonth';
-import { HomeOngoing } from './HomeOngoing';
+import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNotes } from './HomeMonth';
+import {
+  HomeBattle,
+  HomeHeroes,
+  HomePickups,
+  HomeTactical,
+  MaintenanceNote,
+  maintenanceSource,
+} from './HomeOngoing';
 
 /**
- * `/` (direction.md 5.7 "홈", 50, spec 7): the title, the unofficial fan site notice in the
- * footer's words, then 지금 진행 중 (50.1–50.4), 이번 달 생일 and 게임 업데이트 노트 (50.5), the last
- * two and the maintenance line's notice link from one `GET /home`. The old guide text is gone (home
- * plan 1).
+ * `/` (direction.md 5.7 "홈", 50, 62, spec 7): the title, the unofficial fan site notice in the
+ * footer's words, then 지금 진행 중: the maintenance line and the event hero (62.2), then the panels in
+ * the order of 62.7: 픽업 학생; the battle row (전투 콘텐츠 and 전술대항전 left, 메인 스토리 and 게임
+ * 업데이트 노트 right, the right stack as tall as the left); the bottom row (이번 달 생일, 공식 링크).
+ * The open items come from `GET /forecast`, the rest from `GET /home`. 캠페인 waits for its
+ * schedule kind and 몰루 아카이브 소식 for the news page; neither is drawn yet.
  * Writing starts from the tactic list's "작성" (direction.md 5.9), not here.
  *
  * An address the site does not serve comes here with one of two notices in its history entry
@@ -48,6 +58,19 @@ export function HomePage() {
       })
       .catch(() => {
         if (!controller.signal.aborted) setHome('failed');
+      });
+    return () => controller.abort();
+  }, []);
+  // `GET /forecast`, once: the hero, the pickups and the battle panels (null while it loads).
+  const [forecast, setForecast] = useState<ForecastItem[] | 'failed' | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchForecast(controller.signal)
+      .then((answer) => {
+        if (!controller.signal.aborted) setForecast(answer.items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setForecast('failed');
       });
     return () => controller.abort();
   }, []);
@@ -101,13 +124,72 @@ export function HomePage() {
         몰루 아카이브
       </h1>
       <p className="home-notice">{UNOFFICIAL_NOTICE}</p>
-      <HomeOngoing notes={home === null ? null : home === 'failed' ? [] : home.updateNotes} />
-      {home !== null && home !== 'failed' && (
-        <>
-          <HomeBirthdays birthdays={home.birthdays} now={new Date()} />
-          <HomeNotes notes={home.updateNotes} now={new Date()} />
-        </>
+      {home !== null && forecast !== null && (
+        <HomeBody
+          home={home === 'failed' ? null : home}
+          items={forecast === 'failed' ? null : forecast}
+          now={new Date()}
+        />
       )}
     </div>
+  );
+}
+
+/**
+ * Everything under the notice (62.1, 62.7), once both answers are in. A failed forecast leaves a
+ * quiet line where the open items go; a failed `GET /home` leaves its panels out (AI pick).
+ */
+function HomeBody({
+  home,
+  items,
+  now,
+}: {
+  home: Home | null;
+  items: ForecastItem[] | null;
+  now: Date;
+}) {
+  const maintenance = items && maintenanceLine(items, now);
+  return (
+    <>
+      <section className="home-now" aria-labelledby="home-ongoing">
+        <h2 id="home-ongoing" className="home-ongoing-head">
+          지금 진행 중 <small>{asOfLabel(now)}</small>
+        </h2>
+        {items === null && (
+          // A quiet line, no alert: the visitor came for the home, not this block (AI pick).
+          <p className="home-failed">
+            진행 중인 일정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
+          </p>
+        )}
+        {maintenance && (
+          <MaintenanceNote
+            line={maintenance}
+            source={maintenanceSource(home?.updateNotes ?? [], maintenance)}
+          />
+        )}
+        {items && <HomeHeroes items={items} now={now} />}
+      </section>
+      <div className="home-grid">
+        {items && <HomePickups items={items} now={now} />}
+        <div className="home-battle-row">
+          {items && (
+            <div className="home-left">
+              <HomeBattle items={items} now={now} />
+              <HomeTactical items={items} predicted={home?.tacticalChallengeNext} now={now} />
+            </div>
+          )}
+          {home && (
+            <div className="home-stack">
+              <HomeMainStory story={home.mainStory} now={now} />
+              <HomeNotes notes={home.updateNotes} now={now} />
+            </div>
+          )}
+        </div>
+        <div className="home-bottom-row">
+          {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
+          <HomeLinks />
+        </div>
+      </div>
+    </>
   );
 }
