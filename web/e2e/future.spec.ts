@@ -121,19 +121,25 @@ for (const width of [1920, 1280, 390]) {
     await expect(boss).toBeVisible();
     await expect.poll(() => boss.evaluate((image: HTMLImageElement) => image.complete)).toBe(true);
     const face = await boss.evaluate((image) => {
-      const strip = (image.closest('.future-card') as HTMLElement).getBoundingClientRect();
+      const art = (image.parentElement as HTMLElement).getBoundingClientRect();
       const box = image.getBoundingClientRect();
       const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--fx'));
+      // 62.5: left = clamp(stripW − W, 0.68 × stripW − fx% × W, 0) in the art box (the strip).
+      const free = 0.68 * art.width - (fx / 100) * box.width;
+      const want = Math.min(0, Math.max(art.width - box.width, free));
       return {
-        at: (box.left + (fx / 100) * box.width - strip.left) / strip.width,
-        left: box.left - strip.left,
-        right: strip.right - box.right,
+        at: (box.left + (fx / 100) * box.width - art.left) / art.width,
+        left: box.left - art.left,
+        right: art.right - box.right,
+        want,
+        clamped: Math.abs(want - free) > 0.5,
       };
     });
-    // No empty edge (1px is the card's border); the face at 68% unless the picture's edge stops it.
-    expect(face.left).toBeLessThanOrEqual(1.5);
-    expect(face.right).toBeLessThanOrEqual(1.5);
-    if (face.left < 0.5 && face.right < 0.5) expect(Math.abs(face.at - 0.68)).toBeLessThan(0.05);
+    // No empty edge; placed by the 62.5 rule; the face at 68% where the clamp does not bite.
+    expect(face.left).toBeLessThanOrEqual(0.5);
+    expect(face.right).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(face.left - face.want)).toBeLessThan(1);
+    if (!face.clamped) expect(Math.abs(face.at - 0.68)).toBeLessThan(0.01);
     {
       // The bold date and time ("12월 8일 11:00까지") on one line; the time left beside it.
       const date = slot.locator('.home-slot-date b');
@@ -143,6 +149,48 @@ for (const width of [1920, 1280, 390]) {
         return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
       });
       expect(lines).toBe(1);
+    }
+  });
+}
+
+// The home's layout checks (62.10): no horizontal scroll; from 60rem the pickups 300px, the right
+// stack level with the left column, and 전투 콘텐츠 as tall with every kind empty as with data.
+for (const width of [1920, 1280, 390]) {
+  test(`at ${width} the home keeps its fixed heights and no horizontal scroll`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 900 });
+    const measure = async () => {
+      await page.goto('/');
+      const battle = page.locator('.home-panel', {
+        has: page.getByRole('heading', { name: '전투 콘텐츠' }),
+      });
+      await expect(battle).toBeVisible();
+      return page.evaluate(() => {
+        const rect = (selector: string) =>
+          document.querySelector(selector)?.getBoundingClientRect();
+        const battle = document.querySelector('.home-left > .home-panel')?.getBoundingClientRect();
+        return {
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          pickups: rect('.home-pickups')?.height ?? null,
+          left: rect('.home-left')?.bottom ?? null,
+          stack: rect('.home-stack')?.bottom ?? null,
+          stackShown: (rect('.home-stack')?.height ?? 0) > 0,
+          battle: battle?.height ?? 0,
+        };
+      });
+    };
+    const full = await measure();
+    expect(full.scroll).toBeLessThanOrEqual(0);
+    if (width >= 1280) {
+      expect(full.pickups).toBe(300);
+      if (full.stackShown) expect(Math.abs((full.stack ?? 0) - (full.left ?? 0))).toBeLessThan(1);
+      await page.route('**/api/v1/forecast', (route) =>
+        route.fulfill({ json: sampleForecast({ items: [] }) }),
+      );
+      const empty = await measure();
+      expect(Math.abs(empty.battle - full.battle)).toBeLessThan(1);
     }
   });
 }

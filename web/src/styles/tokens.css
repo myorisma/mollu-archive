@@ -166,7 +166,6 @@
      gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
      its words and the empty box's dashes. */
   --mine-ground: light-dark(#3f5675, #1c2a40);
-  /* The 미래시 pickup zone's soft pink panel (55.1). */
   /* The pickup panel's shadow (52.4). */
   --cast-far: light-dark(rgb(16 40 72 / 0.28), rgb(0 0 0 / 0.55));
   --cast-near: light-dark(rgb(16 40 72 / 0.14), rgb(0 0 0 / 0.35));

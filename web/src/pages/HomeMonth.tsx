@@ -54,9 +54,9 @@ export function HomeNotes({ notes, now }: { notes: HomeUpdateNote[]; now: Date }
   if (notes.length === 0) return null;
   return (
     <HomePanel id="home-notes" title="게임 업데이트 노트" className="home-notes-panel">
-      {/* A region the keyboard can reach, so it scrolls by keys too (62.10). */}
+      {/* A named region the keyboard can reach, so it scrolls by keys too (62.10). */}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes focus to scroll by keys */}
-      <div className="home-notes-scroll" tabIndex={0}>
+      <section className="home-notes-scroll" tabIndex={0} aria-label="게임 업데이트 노트 목록">
         <ul className="home-notes">
           {notes.map((note) => {
             const view = updateNote(note, now);
@@ -89,7 +89,7 @@ export function HomeNotes({ notes, now }: { notes: HomeUpdateNote[]; now: Date }
             );
           })}
         </ul>
-      </div>
+      </section>
     </HomePanel>
   );
 }

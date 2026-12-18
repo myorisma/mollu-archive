@@ -101,12 +101,37 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(pickupRunLine(next[0], now)).toBe('12월 22일부터 · D-6');
   });
 
-  it('counts the time left in hours on the last day, and writes a start with its time', () => {
+  it('keeps a late forecast pickup out of 현재 픽업: next, with no date or count', () => {
+    // The server keeps a forecast whose predicted start has passed as upcoming and late.
+    const late = item({
+      group: 'upcoming',
+      kind: 'pickup',
+      state: 'forecast',
+      late: true,
+      startsAt: '2026-12-10T02:00:00Z',
+      endsAt: '2026-12-24T02:00:00Z',
+      students: [student(4, '사아')],
+    });
+    const { current, next } = homePickups([late], now);
+    expect(current).toEqual([]);
+    expect(next.map((group) => group.students[0].id)).toEqual([4]);
+    expect(pickupRunLine(next[0], now)).toBe('');
+    // A dated next group comes before it.
+    const dated = item({
+      group: 'upcoming',
+      kind: 'pickup',
+      startsAt: '2026-12-22T02:00:00Z',
+      students: [student(5, '자차')],
+    });
+    expect(homePickups([late, dated], now).next.map((group) => group.students[0].id)).toEqual([5]);
+  });
+
+  it('counts the time left in hours on the last day, and writes a start with its day', () => {
     expect(timeLeft('2026-12-21T19:00:00Z', now)).toBe('6일 남음');
     // 12월 16일 17:00 in Korea, five hours after 12:00.
     expect(timeLeft('2026-12-16T08:00:00Z', now)).toBe('5시간 남음');
     expect(fromLabel('2026-12-28T15:00:00Z', now)).toBe('12월 29일부터');
-    expect(fromLabel('2026-12-24T02:00:00Z', now)).toBe('12월 24일 11:00부터');
+    expect(fromLabel('2026-12-24T02:00:00Z', now)).toBe('12월 24일부터');
   });
 
   it('writes the latest main story per region, one line when both are the same chapter', () => {

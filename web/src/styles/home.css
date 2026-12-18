@@ -226,6 +226,11 @@
   min-width: 0;
 }
 
+/* No main story and no notes: no empty grid cell. */
+.home-stack:empty {
+  display: none;
+}
+
 .home-grid {
   margin-top: 24px;
 }
@@ -323,10 +328,12 @@
   white-space: nowrap;
 }
 
+/* The left padding keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
 .home-pickups-scroll {
   display: flex;
   gap: var(--space-6);
   min-width: 0;
+  padding-left: var(--space-2);
   overflow-x: auto;
 }
 
@@ -334,11 +341,15 @@
   display: grid;
   flex: none;
   align-content: start;
-  max-width: 100%;
 }
 
 .home-pickups-scroll .portraits {
   flex-wrap: nowrap;
+}
+
+/* The zone's line spans every student of the group, past the scroller's visible edge. */
+.home-pickups-scroll .future-pickups {
+  max-width: none;
 }
 
 .home-pickups-next {
@@ -439,9 +450,12 @@
   margin: 0;
 }
 
+/* One line, kept empty when there is no date, so every slot is as tall as the others (62.7). */
 .home-slot-date {
+  min-height: 1.5rem;
   margin: 0;
   font-size: var(--size-sm);
+  line-height: 1.5rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -458,10 +472,12 @@
   color: var(--link);
 }
 
+/* As tall as the 미래시 card (--card-h, side by side on the home). */
 .home-slot-none {
   display: grid;
   place-items: center;
   height: 8rem;
+  box-sizing: border-box;
   margin: 0;
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius-m);
@@ -720,12 +736,18 @@
 
   .home-pickups-cols {
     flex: 1;
+  }
+
+  .home-pickups-cols:has(> .home-pickups-now):has(> .home-pickups-next) {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
 
   .home-pickups-next {
-    padding-left: var(--space-4);
     overflow-y: auto;
+  }
+
+  .home-pickups-now + .home-pickups-next {
+    padding-left: var(--space-4);
     border-left: 1px solid var(--line);
   }
 
@@ -733,7 +755,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .home-battle-row:has(> .home-left) {
+  .home-battle-row:has(> .home-left):has(> .home-stack:not(:empty)) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: stretch;
   }
@@ -757,8 +779,13 @@
     mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
   }
 
-  .home-bottom-row:has(> .home-birthdays) {
+  .home-bottom-row {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  /* 공식 링크 keeps the 1fr column with no birthdays this month (62.7). */
+  .home-bottom-row > .home-links {
+    grid-column: 2;
   }
 }
 

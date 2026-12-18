@@ -118,6 +118,23 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     ]);
   });
 
+  it('writes no date for a late forecast, only 예상', async () => {
+    stubFetch([
+      item({
+        group: 'upcoming',
+        kind: 'grand_assault',
+        state: 'forecast',
+        late: true,
+        startsAt: '2026-12-10T02:00:00Z',
+        assault,
+      }),
+    ]);
+    render(<App />);
+
+    const battle = await panel('전투 콘텐츠');
+    expect(said(within(battle).getAllByRole('listitem')[1])).toMatch(/^대결전 예상 /);
+  });
+
   it('draws the running 전술대항전 season and the predicted next one', async () => {
     stubFetch(
       [
@@ -137,7 +154,7 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     const [running, next] = within(tactical).getAllByRole('listitem').map(said);
     expect(running).toMatch(/^12월 24일 04:00까지 8일 남음 전술대항전 /);
     expect(running).toContain('시즌 12');
-    expect(next).toMatch(/^12월 24일 11:00부터 D-8 전술대항전 예상 /);
+    expect(next).toMatch(/^12월 24일부터 D-8 전술대항전 예상 /);
     expect(next).toContain('시즌 13');
   });
 });

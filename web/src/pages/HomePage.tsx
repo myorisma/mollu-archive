@@ -124,10 +124,11 @@ export function HomePage() {
         몰루 아카이브
       </h1>
       <p className="home-notice">{UNOFFICIAL_NOTICE}</p>
-      {home !== null && forecast !== null && (
+      {(home !== null || forecast !== null) && (
         <HomeBody
           home={home === 'failed' ? null : home}
           items={forecast === 'failed' ? null : forecast}
+          failed={forecast === 'failed'}
           now={new Date()}
         />
       )}
@@ -136,16 +137,19 @@ export function HomePage() {
 }
 
 /**
- * Everything under the notice (62.1, 62.7), once both answers are in. A failed forecast leaves a
- * quiet line where the open items go; a failed `GET /home` leaves its panels out (AI pick).
+ * Everything under the notice (62.1, 62.7), from the first answer in: each panel draws once its own
+ * answer is (null while it loads). A failed forecast leaves a quiet line where the open items go; a
+ * failed `GET /home` leaves its panels out (AI pick).
  */
 function HomeBody({
   home,
   items,
+  failed,
   now,
 }: {
   home: Home | null;
   items: ForecastItem[] | null;
+  failed: boolean;
   now: Date;
 }) {
   const maintenance = items && maintenanceLine(items, now);
@@ -155,7 +159,7 @@ function HomeBody({
         <h2 id="home-ongoing" className="home-ongoing-head">
           지금 진행 중 <small>{asOfLabel(now)}</small>
         </h2>
-        {items === null && (
+        {failed && (
           // A quiet line, no alert: the visitor came for the home, not this block (AI pick).
           <p className="home-failed">
             진행 중인 일정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.

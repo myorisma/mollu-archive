@@ -263,22 +263,25 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
 
 /**
  * A slot's date line (design 62.5): a running item's end and the time left; a next one's start and
- * "D-11"; nothing for a next one with no Korean date yet.
+ * "D-11"; nothing for a next one with no Korean date yet or a late forecast.
  */
-function SlotDate({ item, now }: { item: ForecastItem; now: Date }) {
-  if (item.group === 'ongoing')
-    return item.endsAt ? (
+function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
+  if (item?.group === 'ongoing' && item.endsAt)
+    return (
       <p className="home-slot-date">
         <b>{untilLabel(item.endsAt, now, true)}</b>{' '}
         <small className="is-now">{timeLeft(item.endsAt, now)}</small>
       </p>
-    ) : null;
-  return item.startsAt ? (
-    <p className="home-slot-date">
-      <b>{fromLabel(item.startsAt, now)}</b>{' '}
-      <small className="is-now">{dDay(item.startsAt, now)}</small>
-    </p>
-  ) : null;
+    );
+  if (item?.group === 'upcoming' && item.startsAt && !item.late)
+    return (
+      <p className="home-slot-date">
+        <b>{fromLabel(item.startsAt, now)}</b>{' '}
+        <small className="is-now">{dDay(item.startsAt, now)}</small>
+      </p>
+    );
+  // The empty line keeps the slot as tall as the dated ones (62.7).
+  return <p className="home-slot-date" aria-hidden="true" />;
 }
 
 /**
@@ -299,6 +302,7 @@ function Slot({
   if (!item)
     return (
       <li className={`${tone} is-empty`}>
+        <SlotDate item={null} now={now} />
         <p className="future-kind">
           <span className="future-k">{KIND_LABELS[kind]}</span>
         </p>
@@ -314,6 +318,7 @@ function Slot({
         <span className="future-k">{KIND_LABELS[kind]}</span>
         {item.state === 'forecast' && <Guess />}
       </p>
+      {!card && <p className="home-slot-none" aria-hidden="true" />}
       {card &&
         (query ? (
           <Link className="home-slot-link" to={`/tactics?${query}`}>

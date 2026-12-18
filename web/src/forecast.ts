@@ -686,6 +686,8 @@ export type PickupGroup = {
   startsAt: string | null;
   endsAt: string | null;
   state: ForecastItem['state'];
+  /** A forecast whose predicted start has passed: no Korean date to show (spec 4.1). */
+  late: boolean;
   students: ForecastItem['students'];
 };
 
@@ -698,6 +700,7 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
           startsAt: item.startsAt ?? null,
           endsAt: item.endsAt ?? null,
           state: item.state,
+          late: item.late,
           students: item.students,
         },
       ];
@@ -708,14 +711,16 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
       startsAt: pickup.startsAt,
       endsAt: pickup.endsAt ?? null,
       state: pickup.state,
+      late: pickup.late,
       students: pickup.students,
     }));
   });
 }
 
 /**
- * 픽업 학생 (design 62.7): the groups running now, and the next group (the earliest start after
- * now; those sharing it), a group with no Korean date only when no other is dated.
+ * 픽업 학생 (design 62.7): the confirmed groups running now, and the next group (the earliest start
+ * after now; those sharing it), a group with no Korean date, or a late forecast, only when no other
+ * is dated.
  */
 export function homePickups(
   items: readonly ForecastItem[],
@@ -723,12 +728,12 @@ export function homePickups(
 ): { current: PickupGroup[]; next: PickupGroup[] } {
   const groups = pickupGroups(items).filter((group) => group.students.length > 0);
   const started = (group: PickupGroup) =>
-    group.startsAt !== null && new Date(group.startsAt) <= now;
+    group.state === 'confirmed' && group.startsAt !== null && new Date(group.startsAt) <= now;
   const current = groups.filter(
     (group) => started(group) && (group.endsAt === null || new Date(group.endsAt) > now),
   );
   const ahead = groups.filter((group) => !started(group));
-  const dated = ahead.filter((group) => group.startsAt !== null);
+  const dated = ahead.filter((group) => group.startsAt !== null && !group.late);
   if (dated.length === 0) return { current, next: ahead.slice(0, 1) };
   const first = Math.min(...dated.map((group) => new Date(group.startsAt as string).getTime()));
   return {
@@ -744,17 +749,15 @@ export function timeLeft(end: string, now: Date): string {
   return `${Math.max(1, Math.ceil((new Date(end).getTime() - now.getTime()) / 3_600_000))}시간 남음`;
 }
 
-/** "12월 29일부터", with the time when it is not midnight ("12월 24일 11:00부터"). */
+/** "12월 29일부터" (design 62.5). */
 export function fromLabel(time: string, now: Date): string {
-  const at = seoul(time);
-  const withClock = at.hour !== 0 || at.minute !== 0;
-  return `${dayLabel(time, seoulYear(now))}${withClock ? ` ${clock(time)}` : ''}부터`;
+  return `${dayLabel(time, seoulYear(now))}부터`;
 }
 
 /** A pickup group's run once (design 62.7): "12월 8일 ~ 12월 22일 · 4일 남음", or "…부터 · D-4". */
 export function pickupRunLine(group: PickupGroup, now: Date): string {
   const year = seoulYear(now);
-  if (!group.startsAt) return '';
+  if (!group.startsAt || group.late) return '';
   if (new Date(group.startsAt) > now)
     return `${dayLabel(group.startsAt, year)}부터 · ${dDay(group.startsAt, now)}`;
   if (!group.endsAt) return `${dayLabel(group.startsAt, year)}부터`;
