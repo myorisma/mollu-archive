@@ -1,19 +1,29 @@
-/* The home (direction.md 5.7, 50.1): the notice in the footer's look, then the blocks on the
-   ground, at most 48rem wide. */
+/* The home (direction.md 5.7, 50, 62): the title and the notice at 40rem, then the hero and the
+   panels across the whole content box. Columns follow the content width, not the window
+   (62.1): one column under 60rem, the battle row and the bottom row 2fr 1fr from 60rem. */
+.home {
+  max-width: none;
+  container: home / inline-size;
+}
+
+.home-title,
+.home-notice {
+  max-width: 40rem;
+}
+
 .home-notice {
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--size-xs);
 }
 
-.home-block {
+.home-now {
   display: grid;
   gap: var(--space-3);
-  max-width: 48rem;
   margin-top: var(--space-6);
 }
 
-.home-block h2 {
+.home-now h2 {
   margin: 0;
 }
 
@@ -56,132 +66,540 @@
   font-weight: 700;
 }
 
-/* The event (50.3), the largest block: the banner centred on --fog, then the body. */
-.home-event {
+/* The event hero (62.2): one card; the key art whole at 16:9 (or the banner on --fog) with our
+   text beside it from 60rem, under it below. Nothing is laid over the key art. */
+.home-hero {
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-m);
+  border-radius: 14px;
   background: var(--paper);
+  box-shadow: 0 6px 24px rgb(20 60 120 / 0.14);
 }
 
-.home-event-banner {
+.home-hero-art img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+
+.home-hero.is-banner .home-hero-art {
   display: flex;
+  align-items: center;
   justify-content: center;
   padding: var(--space-4);
   background: var(--fog);
 }
 
-.home-event-banner img {
-  display: block;
+.home-hero.is-banner .home-hero-art img {
+  width: auto;
   max-width: min(100%, 612px);
   height: auto;
+  aspect-ratio: auto;
 }
 
-.home-event-body {
+.home-hero-panel {
   display: grid;
-  gap: var(--space-1);
-  padding: 12px 16px 14px;
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 16px 20px;
 }
 
-.home-event-body .future-kind {
+.home-hero-panel > * {
+  max-width: 100%;
+}
+
+.home-hero-tag {
   margin: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--mist);
+  font-size: var(--size-2xs);
+  font-weight: 700;
 }
 
-.home-event-name {
+.home-hero-name {
+  margin: 0;
   overflow: hidden;
-  margin: 0;
-  font-size: 1.375rem;
+  font-size: clamp(1.25rem, 2.2cqi, 2rem);
   font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.home-event-date,
-.home-event-pickup {
+.home-hero-run {
   margin: 0;
-  font-size: var(--size-sm);
-}
-
-.home-event-date b {
+  font-size: 15px;
   font-weight: 700;
 }
 
-.home-event-date small,
-.home-event-pickup {
+.home-hero-left {
+  margin: 0;
+  color: var(--link);
+  font-size: clamp(1.25rem, 2cqi, 1.75rem);
+  font-weight: 700;
+}
+
+/* Without key art: the event's main picture as a scene, its title logo at the bottom right and our
+   text on a scrim at the bottom left (62.2 "Scenery hero"). */
+.home-hero.is-scene {
+  position: relative;
+  height: clamp(220px, 36cqi, 440px);
+  isolation: isolate;
+}
+
+.home-hero.is-scene::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    to top,
+    rgb(8 24 48 / 0.78),
+    rgb(8 24 48 / 0.6) 30%,
+    rgb(8 24 48 / 0.15) 60%,
+    transparent 75%
+  );
+  content: "";
+}
+
+.home-hero-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 60%;
+}
+
+.home-hero-logo {
+  position: absolute;
+  right: 24px;
+  bottom: 18px;
+  z-index: 2;
+  width: min(40%, 400px);
+  height: auto;
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.35));
+}
+
+.home-hero-text {
+  position: absolute;
+  bottom: 22px;
+  left: 28px;
+  z-index: 2;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  max-width: 55%;
+  color: #fff;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.home-hero-text > * {
+  max-width: 100%;
+}
+
+.home-hero.is-scene .home-hero-tag {
+  background: #fff;
+  color: #1c3d6b;
+  text-shadow: none;
+}
+
+.home-hero.is-scene .home-hero-name {
+  font-size: clamp(1.25rem, 2.4cqi, 2.25rem);
+}
+
+.home-hero.is-scene .home-hero-run span {
+  font-weight: 500;
+}
+
+/* The panels (62.7): as the 미래시 8주 일정 box, 24px apart. */
+.home-grid,
+.home-battle-row,
+.home-bottom-row,
+.home-left,
+.home-stack {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* No main story and no notes: no empty grid cell. */
+.home-stack:empty {
+  display: none;
+}
+
+.home-grid {
+  margin-top: 24px;
+}
+
+.home-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.home-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.home-panel-head h3 {
+  margin: 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.home-panel-note {
   color: var(--ink-muted);
   font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-/* A row (50.4): the 미래시 row; the date column 9.5rem for the time. 총력전 and 대결전 are links in
-   the list cards' look: no underline, the border --line-strong on hover, the focus ring 2px off.
-   .future-row.home-row: the row is also a .future-row, whose columns come later in the file (QA of
-   PR 265). */
-.future-row.home-row {
-  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+/* The dashed "예상" mark after a kind tag or a title (62.5). */
+.home-guess {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 4px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.5;
 }
 
-.home-row.is-link {
+/* 픽업 학생 (62.7): 현재 픽업 always open, its groups side by side and scrolling sideways; 다음 모집
+   예정 folded. */
+.home-pickups {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-pickups-cols {
+  display: grid;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.home-pickups-now {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.home-pickups-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.home-pickup-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.home-pickup-line b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home-pickup-line small {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The left padding keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
+.home-pickups-scroll {
+  display: flex;
+  gap: var(--space-6);
+  min-width: 0;
+  padding-left: var(--space-2);
+  overflow-x: auto;
+}
+
+.home-pickup-group {
+  display: grid;
+  flex: none;
+  align-content: start;
+}
+
+.home-pickups-scroll .portraits {
+  flex-wrap: nowrap;
+}
+
+/* The zone's line spans every student of the group, past the scroller's visible edge. */
+.home-pickups-scroll .future-pickups {
+  max-width: none;
+}
+
+.home-pickups-next {
+  min-width: 0;
+}
+
+.home-pickups-next > summary {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.home-pickups-next > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron: right when closed, down when open. */
+.home-pickups-next > summary > .home-pickups-title::before {
+  display: inline-block;
+  width: 8px;
+  margin-right: 6px;
+  color: var(--ink-muted);
+  content: "▸";
+  transition: transform 0.15s;
+}
+
+.home-pickups-next[open] > summary > .home-pickups-title::before {
+  transform: rotate(90deg);
+}
+
+.home-pickup-sum {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 14px;
+}
+
+.home-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.home-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.home-chip img,
+.home-chip-none {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--fog);
+  object-fit: cover;
+  object-position: top;
+}
+
+.home-chip small {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+/* 전투 콘텐츠 and 전술대항전 (62.7): fixed slots, each the date line, the kind tag and the 미래시
+   card, or a dashed "일정 없음" card of the same height. */
+.home-slots {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-slot {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--kc, var(--ink-muted));
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+
+/* A whole-pixel line, so every slot is the same height in every engine (62.7; the 예상 mark is
+   20px: 12px × 1.5 and its border). */
+.home-slot .future-kind {
+  height: 20px;
+  margin: 0;
+}
+
+.home-slot .future-card {
+  max-width: none;
+  margin: 0;
+}
+
+/* One line of a whole 24px, kept empty when there is no date, so every slot is as tall as the
+   others in every engine (62.7; WebKit grew the line to 24.66px with the 14px count beside it). */
+.home-slot-date {
+  height: 24px;
+  margin: 0;
+  font-size: var(--size-sm);
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-slot-date b {
+  font-weight: 700;
+}
+
+.home-slot-date small {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.home-slot-date small.is-now {
+  color: var(--link);
+}
+
+/* As tall as the 미래시 card (--card-h, side by side on the home). */
+.home-slot-none {
+  display: grid;
+  place-items: center;
+  height: 8rem;
+  box-sizing: border-box;
+  margin: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.home-slot-link {
+  display: block;
+  border-radius: var(--radius-m);
   color: inherit;
   text-decoration: none;
 }
 
-.home-row.is-link:hover {
+.home-slot-link:hover .future-card {
   border-color: var(--line-strong);
 }
 
-.home-row.is-link:hover .ig-boss-name {
+.home-slot-link:hover .ig-boss-name {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
 
-.home-row.is-link:focus-visible {
+.home-slot-link:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.home-row-go {
-  align-self: center;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
+/* The boss face on the home cards (62.5): the art box is the whole strip, no fade, and the face
+   point sits at 68% of the strip's width, clamped so the picture always covers the strip. Where the
+   strip is wider than the picture at the strip's height (wide slots at 1920), the picture grows to
+   the strip's width so neither edge is left empty (the card is the container for that width). */
+.home-slot .future-card.is-boss:not(.is-square-art) {
+  container-type: inline-size;
 }
 
-/* 이번 달 생일 (50.5): the line under each portrait, "D-3" Bold, "오늘" on a --mist strip; a past
-   birthday fades only its picture, its name and date turn muted at full opacity (contrast kept). */
-.birthday-dday,
-.birthday-today,
-.birthday-past {
+.home-slot .future-card.is-boss:not(.is-square-art) .ig-art {
+  left: 0;
+  mask-image: none;
+}
+
+.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss {
+  --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25));
+  --w: calc(var(--r, 3.25) * var(--h));
+  left: min(0px, max(100% - var(--w), 68% - var(--fx) * var(--w) / 100));
+}
+
+/* 메인 스토리 (62.8): one volume banner, then a line per region. */
+.home-story-art {
   display: block;
-  width: fit-content;
-  margin: 2px auto 0;
-  font-size: var(--size-xs);
-  line-height: 1.4;
+  max-width: 100%;
+  height: clamp(72px, 7cqi, 96px);
+  object-fit: contain;
+  object-position: left;
 }
 
-.birthday-dday,
-.birthday-today {
-  font-weight: 700;
+.home-story-lines {
+  display: grid;
+  gap: 10px;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.birthday-today {
-  padding: 0 6px;
+.home-story-lines li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.home-story-region {
+  flex: none;
+  padding: 1px 6px;
   border-radius: 4px;
   background: var(--mist);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.birthday-past {
+.home-story-text {
+  display: grid;
+  min-width: 0;
+}
+
+.home-story-text b {
+  overflow: hidden;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home-story-text small {
   color: var(--ink-muted);
+  font-size: var(--size-2xs);
   font-weight: 500;
 }
 
-.portrait.is-past .portrait-frame {
-  opacity: 0.55;
+.home-story-text small span {
+  white-space: nowrap;
 }
 
-.portrait.is-past .portrait-name {
-  color: var(--ink-muted);
+.home-story-link {
+  display: inline-block;
+  margin-top: var(--space-3);
+  font-size: var(--size-2xs);
+  font-weight: 700;
 }
 
 /* 게임 업데이트 노트 (50.5): one notice per entry on a 3px rule, names kept whole. */
+.home-notes-panel {
+  display: flex;
+  flex-direction: column;
+}
+
 .home-notes {
   display: flex;
   flex-direction: column;
@@ -220,21 +638,180 @@
   font-weight: 700;
 }
 
-@media (width < 40rem) {
-  .future-row.home-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+.home-notes-scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 이번 달 생일 (62.4): base forms only, so the name keeps one line (no costume line under it). */
+.home-birthdays .portrait-name {
+  height: auto;
+  font-size: var(--size-2xs);
+}
+
+/* 이번 달 생일 (62.4): three lines under each portrait, each one line, nothing faded; a past
+   birthday keeps its third line empty so the rows line up. */
+.birthday-date,
+.birthday-dday,
+.birthday-today {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+.birthday-date {
+  color: var(--ink-muted);
+  font-weight: 500;
+  line-height: 15px;
+}
+
+.birthday-dday,
+.birthday-today {
+  min-height: 17px;
+  font-weight: 700;
+  line-height: 17px;
+}
+
+.birthday-today {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--mist);
+}
+
+/* 공식 링크 (62.9): the country, then its links, one line each, wrapping between links only. */
+.home-links dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.home-links dl > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.home-links dt {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.home-links dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+}
+
+.home-links a {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.home-link-mark {
+  margin-left: 2px;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+/* From 60rem of content (62.7): the hero side by side, two-column panels and fixed heights. The
+   right stack is exactly as tall as the left column: it adds nothing to the row's height (contain:
+   size) and the notes take the rest, scrolling inside and fading out at the foot. */
+@container home (inline-size >= 60rem) {
+  .home-hero.is-keyArt,
+  .home-hero.is-banner {
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
   }
 
-  .home-row .future-main {
-    grid-column: 1;
+  .home-hero-panel {
+    padding: 28px 32px;
   }
 
-  .home-event-name {
-    font-size: 1.125rem;
+  .home-pickups {
+    height: 300px;
   }
 
-  .home-maintenance-link {
-    flex-basis: 100%;
-    margin-left: 0;
+  .home-pickups-cols {
+    flex: 1;
+  }
+
+  .home-pickups-cols:has(> .home-pickups-now):has(> .home-pickups-next) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+
+  .home-pickups-next {
+    overflow-y: auto;
+  }
+
+  .home-pickups-now + .home-pickups-next {
+    padding-left: var(--space-4);
+    border-left: 1px solid var(--line);
+  }
+
+  .home-slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-battle-row:has(> .home-left):has(> .home-stack:not(:empty)) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .home-battle-row:has(> .home-left) > .home-stack {
+    display: flex;
+    flex-direction: column;
+    contain: size;
+  }
+
+  .home-stack > .home-notes-panel {
+    flex: 1 1 0;
+    min-height: 230px;
+  }
+
+  .home-stack .home-notes-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    padding-bottom: 28px;
+    overflow: auto;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  }
+
+  .home-bottom-row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  /* 공식 링크 keeps the 1fr column with no birthdays this month (62.7). */
+  .home-bottom-row > .home-links {
+    grid-column: 2;
+  }
+}
+
+@container home (inline-size < 60rem) {
+  .home-hero.is-scene {
+    border-radius: 10px;
+  }
+
+  .home-hero-logo {
+    top: 12px;
+    right: 12px;
+    bottom: auto;
+    width: 46%;
+  }
+
+  .home-hero-text {
+    bottom: 14px;
+    left: 16px;
+    max-width: 90%;
+  }
+
+  .home-hero.is-scene .home-hero-run {
+    font-size: 13px;
   }
 }
