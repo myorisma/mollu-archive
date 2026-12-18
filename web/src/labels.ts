@@ -1,5 +1,6 @@
 import type {
   ArmorType,
+  BossAttackType,
   DungeonType,
   ScheduleKind,
   Season,
@@ -104,17 +105,25 @@ export const ARMOR_TYPE_LABELS: Record<ArmorType, string> = {
   composite: '복합장갑',
 };
 
-/**
- * The boss condition "타입" (spec 5 "타입", direction.md 2.5): the attack type that works on the
- * boss's armor, by the armor code that the database and the API keep. Bosses have no composite
- * armor; should one come, its armor name stands in.
- */
-export const BOSS_TYPE_LABELS: Record<ArmorType, string> = {
-  light: '폭발',
-  heavy: '관통',
-  special: '신비',
-  elastic: '진동',
-  composite: '복합장갑',
+/** A boss's 공격 타입 (spec 5 "공격 타입 (boss)", direction.md 64.2); SchaleDB `Normal` is 일반. */
+export const BOSS_ATTACK_LABELS: Record<BossAttackType, string> = {
+  normal: '일반',
+  explosion: '폭발',
+  pierce: '관통',
+  mystic: '신비',
+  sonic: '진동',
+};
+
+/** The type color of a boss's attack type (direction.md 64.2): 일반 is gray. */
+export const BOSS_ATTACK_COLORS: Record<
+  BossAttackType,
+  'red' | 'amber' | 'blue' | 'purple' | 'gray'
+> = {
+  normal: 'gray',
+  explosion: 'red',
+  pierce: 'amber',
+  mystic: 'blue',
+  sonic: 'purple',
 };
 
 /** The type color of an armor type and the attack type that matches it (direction.md 2.5). */

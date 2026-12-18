@@ -1,5 +1,6 @@
 import type {
   ArmorType,
+  BossAttackType,
   Forecast,
   ForecastItem,
   ForecastPickup,
@@ -295,6 +296,11 @@ export type RaidCard = {
   name: string;
   season: number | null;
   armorTypes: ArmorType[];
+  /** A total assault's second armor is the boss's sub armor (direction.md 64.1). */
+  subArmor?: boolean;
+  /** The representative high-difficulty 공격 타입 and what it is heard with (64.2); null for none. */
+  attackType?: BossAttackType | null;
+  attackHint?: string | null;
   terrain: Terrain | null;
   ground: Terrain;
   boss: BandBoss | null;
@@ -341,6 +347,9 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         name,
         season: season(raid.season),
         armorTypes: raid.armorTypes,
+        subArmor: item.kind === 'total_assault',
+        attackType: raid.attackType ?? null,
+        attackHint: item.kind === 'multi_floor_raid' ? '최고 난이도' : '인세인 이상',
         terrain: raid.terrain,
         ground: raid.terrain,
         boss: {
@@ -370,6 +379,7 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         name,
         season: season(drill.season),
         armorTypes: drill.armorTypes,
+        attackType: drill.attackType ?? null,
         terrain: drill.terrain,
         ground: drill.terrain,
         boss: { name, portraitUrl: drill.artUrl, lobbyBgUrl: null, portraitFace: CENTER_FACE },

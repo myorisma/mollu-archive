@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
 import type { ArmorType, Boss, Student } from '../../api';
-import { BOSS_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
+import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
 import {
   type ConditionNames,
   clearConditions,
@@ -28,7 +28,7 @@ import { BossPicker } from '../BossPicker';
 import { Dropdown } from '../Dropdown';
 import { StarGroup } from '../editor/StarPicker';
 import { StudentPicker } from '../editor/StudentPicker';
-import { BossTypeIcon, TerrainIcon } from '../GameIcons';
+import { BossArmorIcon, TerrainIcon } from '../GameIcons';
 import { HeartIcon } from '../icons';
 import { StudentChip } from '../StudentChip';
 
@@ -416,12 +416,12 @@ function BossConditions({
         onChange={(terrain) => set({ terrain })}
       />
       <SeveralToggles
-        label="타입"
+        label="방어 타입"
         values={filter.armorTypes}
         options={BOSS_ARMOR_TYPES.map((value) => ({
           value,
-          label: BOSS_TYPE_LABELS[value],
-          icon: <BossTypeIcon armorType={value} size={20} />,
+          label: ARMOR_TYPE_LABELS[value],
+          icon: <BossArmorIcon armorType={value} size={20} />,
         }))}
         onChange={(armorTypes) => set({ armorTypes })}
       />

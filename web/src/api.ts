@@ -34,6 +34,8 @@ export type ArmorType = TacticContent['armorType'];
 export type Content = TacticContent['content'];
 export type Terrain = TacticContent['terrain'];
 export type Difficulty = TacticContent['difficulty'];
+/** A boss's attack type (spec 5 "공격 타입 (boss)"); `normal` is 일반. */
+export type BossAttackType = NonNullable<Boss['attackType']>;
 export type Slot = Member['slot'];
 export type Visibility = TacticResponse['visibility'];
 export type TacticForkedFrom = components['schemas']['TacticForkedFrom'];

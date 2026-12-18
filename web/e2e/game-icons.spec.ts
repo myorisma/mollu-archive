@@ -50,7 +50,7 @@ test('the read screen draws the terrain, type and class pictures as masks', asyn
   // Line 3 of the head band (direction.md 5.10c).
   const meta = page.locator('.read-band .ig-meta');
   await expect(meta).toContainText('시가지');
-  await expect(meta).toContainText('신비');
+  await expect(meta).toContainText('특수장갑');
 
   const terrain = meta.locator('.terrain-icon');
   await expect(terrain).toHaveCount(1);
@@ -60,8 +60,18 @@ test('the read screen draws the terrain, type and class pictures as masks', asyn
     return style.maskImage || style.getPropertyValue('-webkit-mask-image');
   });
   expect(mask).toContain(uiIconKey('terrain', 'street'));
-  // The type in its type color, as on the board card.
-  await expect(meta.locator('.type-icon.type-blue')).toHaveCount(1);
+  // The boss's 방어 타입, the shield, then its 공격 타입 at Insane, the sword, each in its type
+  // color, as on the board card (direction.md 64.1, 64.2): 특수장갑 and 신비 are both blue.
+  const types = meta.locator('.ig-type .type-icon.type-blue');
+  await expect(types).toHaveCount(2);
+  const masks = await types.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const style = getComputedStyle(node);
+      return style.maskImage || style.getPropertyValue('-webkit-mask-image');
+    }),
+  );
+  expect(masks[0]).toContain(uiIconKey('type', 'defense'));
+  expect(masks[1]).toContain(uiIconKey('type', 'attack'));
 
   // The class lettering takes the place of the striker and special words, read by its name.
   const panel = page.getByRole('tabpanel');

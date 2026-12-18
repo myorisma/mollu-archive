@@ -161,14 +161,17 @@ async function seedReadData(client: pg.Client): Promise<void> {
   await client.query(
     `insert into ${table('bosses')}
        (key, origin, name, supports_total_assault, supports_grand_assault, armor_type,
-        sub_armor_type, max_difficulty_jp, max_difficulty_global, created_at, updated_at)
-     values ($1, 'manual', $2, true, false, $3, $4, $5, $5, now(), now())`,
+        sub_armor_type, max_difficulty_jp, max_difficulty_global, attack_type, attack_type_insane,
+        created_at, updated_at)
+     values ($1, 'manual', $2, true, false, $3, $4, $5, $5, $6, $7, now(), now())`,
     [
       READ_BOSS.key,
       READ_BOSS.name,
       READ_BOSS.armorType,
       READ_BOSS.subArmorType,
       READ_BOSS.maxDifficulty,
+      READ_BOSS.attackType,
+      READ_BOSS.attackTypeInsane,
     ],
   );
   // The boss banner as the upload and fill commands would leave it (step 11e).

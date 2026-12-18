@@ -92,11 +92,32 @@ describe('NewTacticPage', () => {
     pick('콘텐츠', '총력전');
     expect(screen.getByText(/콘텐츠, 보스, 지형, 난이도를 고르면 파티/)).toBeTruthy();
     pick('콘텐츠', '대결전');
-    expect(screen.getByText(/콘텐츠, 보스, 지형, 난이도, 타입을 고르면 파티/)).toBeTruthy();
+    expect(screen.getByText(/콘텐츠, 보스, 지형, 난이도, 방어 타입을 고르면 파티/)).toBeTruthy();
   });
 
   // direction.md 51.4: the button stays on; a press focuses the first missing condition, its error
   // its description, and sends nothing.
+  it("shows the boss's 공격 타입 for the chosen difficulty, read only (direction.md 64.3)", async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/bosses': () =>
+        Response.json({
+          bosses: [{ ...ALPHA, attackType: 'normal', attackTypeInsane: 'explosion' }],
+        }),
+    });
+    openNew();
+
+    await screen.findByRole('group', { name: '콘텐츠' });
+    pick('콘텐츠', '총력전');
+    pickBoss(document.body, '알파');
+    expect(screen.queryByText('공격 타입')).toBeNull();
+    pick('난이도', '익스트림');
+    expect(screen.getByTitle('공격 타입 일반')).toBeTruthy();
+    pick('난이도', '인세인');
+    expect(screen.getByTitle('공격 타입 폭발')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: '폭발' })).toBeNull();
+  });
+
   it('keeps 파티 편성으로 on; a press focuses the first missing condition and says why', async () => {
     const server = fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
@@ -141,8 +162,8 @@ describe('NewTacticPage', () => {
     expect(radio('난이도', '루나틱')).toHaveProperty('checked', false);
 
     pick('난이도', '인세인');
-    // A total assault takes the boss's own type, written out with its armor.
-    expect(screen.getByTitle('관통(중장갑 보스)')).toBeTruthy();
+    // A total assault takes the boss's own 방어 타입, its armor's name (direction.md 64.1).
+    expect(screen.getByTitle('방어 타입 중장갑')).toBeTruthy();
 
     // A wrong video: the press focuses the video field, its error its description.
     const video = screen.getByLabelText(/참고 영상/);
@@ -192,10 +213,10 @@ describe('NewTacticPage', () => {
 
     await screen.findByRole('group', { name: '콘텐츠' });
     pick('콘텐츠', '대결전');
-    const types = within(screen.getByRole('group', { name: '타입' }))
+    const types = within(screen.getByRole('group', { name: '방어 타입' }))
       .getAllByRole('radio')
       .map((each) => (each.closest('label') as HTMLElement).textContent);
-    expect(types).toEqual(['폭발', '관통', '신비', '진동']);
+    expect(types).toEqual(['경장갑', '중장갑', '특수장갑', '탄력장갑']);
     expect(screen.queryByText('복합장갑')).toBeNull();
   });
 
@@ -277,10 +298,12 @@ describe('NewTacticPage', () => {
     pick('난이도', '익스트림');
     fireEvent.click(create());
     await act(() => settle());
-    expect(document.activeElement).toBe(radio('타입', '폭발'));
-    expect(described(screen.getByRole('group', { name: '타입' }))).toContain('타입을 골라 주세요.');
-    pick('타입', '진동');
-    expect(screen.queryByText('타입을 골라 주세요.')).toBeNull();
+    expect(document.activeElement).toBe(radio('방어 타입', '경장갑'));
+    expect(described(screen.getByRole('group', { name: '방어 타입' }))).toContain(
+      '방어 타입을 골라 주세요.',
+    );
+    pick('방어 타입', '탄력장갑');
+    expect(screen.queryByText('방어 타입을 골라 주세요.')).toBeNull();
   });
 
   it('makes the tactic without the video and hands the video to the editor', async () => {

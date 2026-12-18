@@ -52,7 +52,8 @@ describe('MyTacticCard', () => {
     ]);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('내 시험 택틱 1');
     const meta = document.querySelector('.ig-meta') as HTMLElement;
-    expect(meta.querySelector('.ig-type')?.textContent).toBe('신비');
+    // The boss view (direction.md 64.1): the armor's name, heard with "방어 타입".
+    expect(meta.querySelector('.ig-type')?.textContent).toBe('방어 타입 특수장갑');
     expect(meta.querySelector('.ig-type')?.className).toContain('is-blue');
     expect(meta.querySelector('.ig-terrain')?.textContent).toBe('시가지');
     expect(meta.querySelector('.ig-score')?.textContent).toBe('점수 47,316,210');

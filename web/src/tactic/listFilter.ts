@@ -1,11 +1,5 @@
 import type { ArmorType, Content, Difficulty, Terrain, Visibility } from '../api';
-import {
-  ARMOR_TYPE_LABELS,
-  BOSS_TYPE_LABELS,
-  CONTENT_LABELS,
-  DIFFICULTY_LABELS,
-  TERRAIN_LABELS,
-} from '../labels';
+import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../labels';
 import { VISIBILITIES, visibilityName } from './visibility';
 
 // The public list's conditions (plan step 11, sections 4 and 5; direction.md 5.9) and the address
@@ -408,9 +402,9 @@ export function conditionChips(filter: ListFilter, names: ConditionNames): Condi
     add('difficulty', DIFFICULTY_LABELS[filter.difficulty], { difficulty: null });
   }
   if (filter.terrain !== null) add('terrain', TERRAIN_LABELS[filter.terrain], { terrain: null });
-  // Several types are one condition, one chip: "폭발·관통" (40.6).
+  // Several armors are one condition, one chip: "경장갑·중장갑" (40.6, 64.3).
   if (filter.armorTypes.length > 0) {
-    add('armorType', filter.armorTypes.map((type) => BOSS_TYPE_LABELS[type]).join('·'), {
+    add('armorType', filter.armorTypes.map((type) => ARMOR_TYPE_LABELS[type]).join('·'), {
       armorTypes: [],
     });
   }

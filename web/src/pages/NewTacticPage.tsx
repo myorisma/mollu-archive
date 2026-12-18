@@ -189,7 +189,9 @@ function NewTacticForm() {
         </p>
       </div>
       <p id={hintId} className="hint">
-        {objectOf(`콘텐츠, 보스, 지형, 난이도${draft.content === 'grand_assault' ? ', 타입' : ''}`)}{' '}
+        {objectOf(
+          `콘텐츠, 보스, 지형, 난이도${draft.content === 'grand_assault' ? ', 방어 타입' : ''}`,
+        )}{' '}
         고르면 파티 편성으로 넘어갈 수 있습니다.
       </p>
       <div className="new-submit">
