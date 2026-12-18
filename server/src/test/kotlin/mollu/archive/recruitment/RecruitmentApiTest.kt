@@ -413,4 +413,34 @@ class RecruitmentApiTest : TacticDbTest() {
         }
         assertEquals("auto", dsl.fetchValue(RECRUITMENT_RECORDS.PITY_MODE, RECRUITMENT_RECORDS.BANNER_ID.eq(november)))
     }
+
+    @Test
+    fun `a 직접 고르기 pin keeps its tags when an earlier record changes, until the setting is turned back on`() {
+        val october = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_10001)
+        save(october, """{"gemPulls": 10, "endStack": 0}""")
+        // c = 100 from the prefill 0: the rule says half. The member pins it and sets their own count.
+        save(
+            november,
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "manualHalfFailures": 2, "ownChoice": true,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""",
+        ).andExpect { jsonPath("$.record.students[0].pityTag") { value("half") } }
+        // The earlier record now ends at 30, so the rule would say natural (c = 130).
+        save(october, """{"gemPulls": 10, "endStack": 30}""")
+        record(november).andExpect {
+            jsonPath("$.record.startStack") { value(30) }
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.record.students[0].tagSource") { value("auto") }
+            jsonPath("$.record.halfFailures") { value(2) }
+        }
+        setting(false)
+        setting(true)
+        // The tag the member left is recomputed; the count they changed stays theirs.
+        record(november).andExpect {
+            jsonPath("$.record.ownChoice") { value(false) }
+            jsonPath("$.record.students[0].pityTag") { value("natural") }
+            jsonPath("$.record.halfFailures") { value(2) }
+            jsonPath("$.record.derivedHalfFailures") { value(1) }
+            jsonPath("$.record.manualReason") { value("ownChoice") }
+        }
+    }
 }

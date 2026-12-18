@@ -334,6 +334,7 @@ class RecruitmentService(
                 RECRUITMENT_RECORDS.END_STACK to facts.endStack?.toShort(),
                 RECRUITMENT_RECORDS.MANUAL_HALF_FAILURES to facts.ownHalfFailures?.toShort(),
                 RECRUITMENT_RECORDS.OWN_CHOICE to facts.ownChoice,
+                RECRUITMENT_RECORDS.DERIVED_HALF_FAILURES to facts.frozenHalfFailures?.toShort(),
                 RECRUITMENT_RECORDS.MEMO to memo,
                 RECRUITMENT_RECORDS.UPDATED_AT to at,
             )
@@ -354,7 +355,9 @@ class RecruitmentService(
                 .value1()!!
         writeStudents(
             recordId,
-            facts.entries.map { EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag, sourceOf(it.ownTag)) },
+            facts.entries.map {
+                EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag ?: it.frozenTag, sourceOf(it.ownTag))
+            },
             banner.facts.pickupIds,
         )
         recalculate(memberId, banners, pityAuto)
@@ -571,10 +574,15 @@ class RecruitmentService(
                         endStack = r.endStack?.toInt(),
                         entries =
                             rows.zip(tags) { row, (tag, source) ->
-                                EntryFacts(row.studentId!!, tag.takeIf { source == PitySource.MANUAL })
+                                EntryFacts(
+                                    row.studentId!!,
+                                    tag.takeIf { source == PitySource.MANUAL },
+                                    tag.takeIf { source == PitySource.AUTO },
+                                )
                             },
                         ownHalfFailures = r.manualHalfFailures?.toInt(),
                         ownChoice = r.ownChoice!!,
+                        frozenHalfFailures = r.derivedHalfFailures?.toInt(),
                     ),
                 updatedAt = r.updatedAt!!.toInstant(),
                 memo = r.memo,

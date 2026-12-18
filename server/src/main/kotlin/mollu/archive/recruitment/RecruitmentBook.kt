@@ -124,10 +124,11 @@ data class BannerFacts(
     val pickupIds: List<Int>,
 )
 
-/** One ★3 entry as stored: the member's own tag, if any. */
+/** One ★3 entry as stored: the member's own tag, if any, and on a pinned record the rule's tag at pin time. */
 data class EntryFacts(
     val studentId: Int,
     val ownTag: PityTag? = null,
+    val frozenTag: PityTag? = null,
 )
 
 /** One record as the member gave it. [startStack] is the typed one when [startTyped]. */
@@ -146,6 +147,8 @@ data class RecordFacts(
     val ownHalfFailures: Int?,
     /** Saved after 직접 고르기 (plan 4.2): manual even with every value equal to the rule's. */
     val ownChoice: Boolean = false,
+    /** With [ownChoice]: the rule's 반천장 실패 count at pin time. */
+    val frozenHalfFailures: Int? = null,
 ) {
     val pulls: Int get() = gemPulls + ticketPulls + freePulls
 }
@@ -264,23 +267,30 @@ class RecruitmentBook(
     /**
      * [record] with the own values that only repeat the rule's dropped (plan 4.2): a form that sends
      * back what `GET` gave does not make the record manual. A 반천장 실패 count of 0 where the rule
-     * cannot tell is the default, so it goes too.
+     * cannot tell is the default, so it goes too. A pinned record ([RecordFacts.ownChoice]) keeps the
+     * rule's values of this moment as frozen ones, so a later recompute does not move them.
      */
     fun withoutEchoes(record: RecordFacts): RecordFacts {
         val computed =
-            evaluate(record.copy(entries = record.entries.map { it.copy(ownTag = null) }, ownHalfFailures = null))
+            evaluate(
+                record.copy(
+                    entries = record.entries.map { EntryFacts(it.studentId) },
+                    ownHalfFailures = null,
+                    ownChoice = false,
+                    frozenHalfFailures = null,
+                ),
+            )
         return record.copy(
             entries =
                 record.entries.zip(computed.entries) { own, rule ->
-                    if (own.ownTag ==
-                        rule.tag
-                    ) {
-                        own.copy(ownTag = null)
-                    } else {
-                        own
-                    }
+                    EntryFacts(
+                        own.studentId,
+                        own.ownTag.takeUnless { it == rule.tag },
+                        rule.tag.takeIf { record.ownChoice },
+                    )
                 },
             ownHalfFailures = record.ownHalfFailures.takeUnless { it == (computed.derivedHalfFailures ?: 0) },
+            frozenHalfFailures = computed.derivedHalfFailures.takeIf { record.ownChoice },
         )
     }
 
@@ -328,6 +338,8 @@ class RecruitmentBook(
                 else -> null
             }
         val derived = if (baseReason == null) RecruitmentPity.derive(start!!, n, end!!, k) else null
+        // A pin keeps the rule's values from the time it was saved (plan 4.2).
+        val derivedHalfFailures = if (record.ownChoice) record.frozenHalfFailures else derived?.halfFailures
         val ownValues = record.ownChoice || record.entries.any { it.ownTag != null } || record.ownHalfFailures != null
         val reason =
             baseReason
@@ -339,7 +351,7 @@ class RecruitmentBook(
         val entries =
             record.entries.zip(kinds) { entry, kind ->
                 if (kind != StudentKind.PICKUP) return@zip EvaluatedEntry(entry.studentId, kind, null, PitySource.AUTO)
-                val computed = derived?.tags?.getOrNull(pickupIndex++)
+                val computed = if (record.ownChoice) entry.frozenTag else derived?.tags?.getOrNull(pickupIndex++)
                 val own = entry.ownTag.takeIf { mode == PitySource.MANUAL }
                 EvaluatedEntry(
                     entry.studentId,
@@ -360,7 +372,7 @@ class RecruitmentBook(
             ) {
                 derived!!.halfFailures
             } else {
-                record.ownHalfFailures ?: derived?.halfFailures ?: 0
+                record.ownHalfFailures ?: derivedHalfFailures ?: 0
             }
 
         val warnings = mutableListOf<RecruitmentWarning>()
@@ -381,7 +393,7 @@ class RecruitmentBook(
             mode = mode,
             manualReason = reason,
             entries = entries,
-            derivedHalfFailures = derived?.halfFailures,
+            derivedHalfFailures = derivedHalfFailures,
             halfFailures = halfFailures,
             warnings = warnings,
         )
