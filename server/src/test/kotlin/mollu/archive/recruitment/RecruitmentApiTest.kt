@@ -7,6 +7,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
+import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.security.SecurityProblems
 import mollu.archive.security.problem
 import mollu.archive.security.withCsrf
@@ -312,5 +313,102 @@ class RecruitmentApiTest : TacticDbTest() {
         mockMvc.get("/api/v1/me/recruitment/banners?type=gacha") { cookie(member) }.andExpect {
             problem(400, "invalidFilter")
         }
+    }
+
+    private fun record(bannerId: Long) = mockMvc.get("/api/v1/me/recruitment/records/$bannerId") { cookie(member) }
+
+    @Test
+    fun `sending back the computed tag and count keeps the record auto`() {
+        // c = 100: the rule's tag is half and its count 0. The form sends them back unchanged.
+        save(
+            november,
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "manualHalfFailures": 0,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.pityMode") { value("auto") }
+            jsonPath("$.record.manualReason") { value(null) }
+            jsonPath("$.record.students[0].tagSource") { value("auto") }
+        }
+        assertEquals(null, dsl.fetchValue(RECRUITMENT_RECORDS.MANUAL_HALF_FAILURES))
+    }
+
+    @Test
+    fun `a 반천장 실패 count of the member's own alone makes the record manual`() {
+        save(
+            november,
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "manualHalfFailures": 1,
+               "students": [{"studentId": $STRIKER_9001}]}""",
+        ).andExpect {
+            jsonPath("$.record.manualReason") { value("ownChoice") }
+            jsonPath("$.record.halfFailures") { value(1) }
+            jsonPath("$.record.derivedHalfFailures") { value(0) }
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.record.students[0].tagSource") { value("auto") }
+        }
+    }
+
+    @Test
+    fun `a record holds at most 100 students, a memo no NUL, and a far page is empty`() {
+        val many = (1..101).joinToString(",") { """{"studentId": $STRIKER_9001}""" }
+        save(november, """{"gemPulls": 9999, "star3Count": 101, "students": [$many]}""").andExpect {
+            problem(400, "invalidStudents")
+        }
+        save(november, """{"gemPulls": 1, "memo": "a\u0000b"}""").andExpect { problem(400, "invalidMemo") }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_RECORDS))
+        mockMvc
+            .get("/api/v1/me/recruitment/banners") {
+                cookie(member)
+                param("page", Int.MAX_VALUE.toString())
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.periods.length()") { value(0) }
+            }
+    }
+
+    @Test
+    fun `a replace keeps the creation time, and a suspended member still writes their own record`() {
+        save(november, """{"gemPulls": 10, "endStack": 10}""")
+        val created = dsl.fetchValue(RECRUITMENT_RECORDS.CREATED_AT)
+        dsl
+            .update(USERS)
+            .set(USERS.WRITE_SUSPENDED_AT, OffsetDateTime.now())
+            .where(USERS.ID.eq(memberId))
+            .execute()
+        save(november, """{"gemPulls": 20, "endStack": 20}""").andExpect { status { isOk() } }
+        assertEquals(created, dsl.fetchValue(RECRUITMENT_RECORDS.CREATED_AT))
+        record(november).andExpect { jsonPath("$.record.gemPulls") { value(20) } }
+    }
+
+    private fun setting(auto: Boolean) =
+        mockMvc.put("/api/v1/me/recruitment/settings") {
+            cookie(member)
+            with(mockMvc.withCsrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"pityAuto": $auto}"""
+        }
+
+    @Test
+    fun `직접 고르기 keeps the record manual with the rule's values until the setting is turned back on`() {
+        val pinned = """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]"""
+        save(november, "$pinned, \"ownChoice\": true}").andExpect {
+            jsonPath("$.record.ownChoice") { value(true) }
+            jsonPath("$.record.manualReason") { value("ownChoice") }
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+        }
+        // A save of another record recalculates this one; a re-save without the flag keeps it.
+        save(december, """{"gemPulls": 10, "endStack": 10}""")
+        save(november, "$pinned}")
+        record(november).andExpect { jsonPath("$.record.manualReason") { value("ownChoice") } }
+        // Turning the setting on again (only a change from off) clears it.
+        setting(true)
+        record(november).andExpect { jsonPath("$.record.ownChoice") { value(true) } }
+        setting(false)
+        setting(true)
+        record(november).andExpect {
+            jsonPath("$.record.ownChoice") { value(false) }
+            jsonPath("$.record.pityMode") { value("auto") }
+        }
+        assertEquals("auto", dsl.fetchValue(RECRUITMENT_RECORDS.PITY_MODE, RECRUITMENT_RECORDS.BANNER_ID.eq(november)))
     }
 }

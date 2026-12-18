@@ -5339,6 +5339,9 @@
           "memo" : {
             "type" : [ "string", "null" ]
           },
+          "ownChoice" : {
+            "type" : "boolean"
+          },
           "pityMode" : {
             "type" : "string",
             "enum" : [ "auto", "manual" ]
@@ -5378,7 +5381,7 @@
             }
           }
         },
-        "required" : [ "banner", "createdAt", "freePulls", "gemPulls", "halfFailures", "pityMode", "star3Count", "startStackTyped", "students", "studentsUnnamed", "ticketPulls", "updatedAt", "warnings" ]
+        "required" : [ "banner", "createdAt", "freePulls", "gemPulls", "halfFailures", "ownChoice", "pityMode", "star3Count", "startStackTyped", "students", "studentsUnnamed", "ticketPulls", "updatedAt", "warnings" ]
       },
       "RecruitmentRecordPage" : {
         "type" : "object",
@@ -5421,6 +5424,9 @@
           "memo" : {
             "type" : [ "string", "null" ]
           },
+          "ownChoice" : {
+            "type" : "boolean"
+          },
           "star3Count" : {
             "type" : "integer",
             "format" : "int32"
@@ -5443,7 +5449,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "freePulls", "gemPulls", "star3Count", "students", "studentsUnnamed", "ticketPulls" ]
+        "required" : [ "freePulls", "gemPulls", "ownChoice", "star3Count", "students", "studentsUnnamed", "ticketPulls" ]
       },
       "RecruitmentRecordStudent" : {
         "type" : "object",

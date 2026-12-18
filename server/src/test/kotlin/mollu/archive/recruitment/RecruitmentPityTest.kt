@@ -322,4 +322,19 @@ class RecruitmentPityTest {
             evaluation.evaluate()[0].warnings,
         )
     }
+
+    @Test
+    fun `records made at the same time follow each other in pull order`() {
+        val sameScope = banner(8, "2026-12-02T02:00:00Z", "2026-12-16T02:00:00Z", period = 4)
+        val at = "2026-12-05T00:00:00Z"
+        val book =
+            RecruitmentBook(
+                all + sameScope,
+                listOf(record(4, 10, 10, start = 0, typed = true, at = at), record(8, 10, 20, at = at)),
+                true,
+            )
+        // Same start and same creation time: the banner ID orders them, and the later starts from the earlier.
+        assertEquals(listOf(0, 10), book.evaluate().map { it.startStack })
+        assertEquals(StackPrefill(10, 4), book.prefill(8, Instant.parse(at)))
+    }
 }

@@ -1614,6 +1614,7 @@ export interface components {
             /** @enum {string|null} */
             manualReason?: "beforeRule" | "straddlesRule" | "noScope" | "twoPickups" | "studentsUnnamed" | "noStartStack" | "noEndStack" | "pickupsBeyondBound" | "settingOff" | "ownChoice" | null;
             memo?: string | null;
+            ownChoice: boolean;
             /** @enum {string} */
             pityMode: "auto" | "manual";
             /** Format: int32 */
@@ -1644,6 +1645,7 @@ export interface components {
             /** Format: int32 */
             manualHalfFailures?: number | null;
             memo?: string | null;
+            ownChoice: boolean;
             /** Format: int32 */
             star3Count: number;
             /** Format: int32 */

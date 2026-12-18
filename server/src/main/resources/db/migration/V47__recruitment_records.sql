@@ -43,6 +43,8 @@ create index recruitment_banners_period_idx on recruitment_banners (period_id);
 --   that differs from the prefill, so a recompute of the prefills leaves it.
 -- - pity_mode: the mode of the last calculation; manual_half_failures: the member's own 반천장 실패
 --   count (empty: none of their own); derived_half_failures: the rule's (empty: not computable).
+-- - own_choice: saved after 직접 고르기, manual even with the rule's values; turning the setting back
+--   on clears it. Own values equal to the rule's are not stored (plan 4.2).
 create table recruitment_records (
   id                    bigint       generated always as identity primary key,
   user_id               bigint       not null references users (id) on delete cascade,
@@ -58,6 +60,7 @@ create table recruitment_records (
   pity_mode             varchar(8)   not null,
   manual_half_failures  smallint,
   derived_half_failures smallint,
+  own_choice            boolean      not null,
   memo                  varchar(500),
   rule_version          smallint     not null,
   created_at            timestamptz  not null,
@@ -75,6 +78,9 @@ create table recruitment_records (
     (derived_half_failures is null or derived_half_failures >= 0))
 );
 
+-- Deleting a banner or a student checks these.
+create index recruitment_records_banner_idx on recruitment_records (banner_id);
+
 -- One row per ★3 obtained (a duplicate is two rows). pickup: a copy of this banner's own pickup
 -- student. pity_tag only on pickup rows; tag_source 'manual' when the member chose it.
 create table recruitment_record_students (
@@ -89,6 +95,8 @@ create table recruitment_record_students (
     pity_tag in ('natural', 'half', 'ceiling') and pickup or pity_tag is null),
   constraint recruitment_record_students_source_check check (tag_source in ('auto', 'manual'))
 );
+
+create index recruitment_record_students_student_idx on recruitment_record_students (student_id);
 
 -- The member's 천장 calculation setting (plan 5).
 alter table users add column recruitment_pity_auto boolean not null default true;

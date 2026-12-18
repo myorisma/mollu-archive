@@ -144,6 +144,8 @@ data class RecordFacts(
     val endStack: Int?,
     val entries: List<EntryFacts>,
     val ownHalfFailures: Int?,
+    /** Saved after 직접 고르기 (plan 4.2): manual even with every value equal to the rule's. */
+    val ownChoice: Boolean = false,
 ) {
     val pulls: Int get() = gemPulls + ticketPulls + freePulls
 }
@@ -184,10 +186,18 @@ class RecruitmentBook(
     private val pityAuto: Boolean,
 ) {
     private val banners = banners.associateBy { it.id }
-    private val ordered = records.sortedWith(compareBy({ banner(it).startsAt }, { it.createdAt }, { it.bannerId }))
+
+    /** Pull order (plan 4.1): banner start, then creation time; the banner ID settles a tie. */
+    private val pullOrder = compareBy<Triple<Instant, Instant, Long>>({ it.first }, { it.second }, { it.third })
+    private val ordered = records.sortedWith(compareBy(pullOrder) { key(it.bannerId, it.createdAt) })
     private val recordedIds = records.map { it.bannerId }.toSet()
 
     private fun banner(record: RecordFacts): BannerFacts = banners.getValue(record.bannerId)
+
+    private fun key(
+        bannerId: Long,
+        createdAt: Instant,
+    ) = Triple(banners.getValue(bannerId).startsAt, createdAt, bannerId)
 
     /** Whether the banner ran under the stack rule: before it, straddling its start, or after. */
     private enum class Era { BEFORE, STRADDLING, STACKED }
@@ -207,13 +217,10 @@ class RecruitmentBook(
         bannerId: Long,
         createdAt: Instant,
     ): RecordFacts? {
-        val at = banners.getValue(bannerId)
+        val at = key(bannerId, createdAt)
         return ordered.lastOrNull {
             val b = banner(it)
-            it.bannerId != bannerId &&
-                b.scope == scope &&
-                hasStack(b) &&
-                (b.startsAt.isBefore(at.startsAt) || (b.startsAt == at.startsAt && it.createdAt.isBefore(createdAt)))
+            b.scope == scope && hasStack(b) && pullOrder.compare(key(it.bannerId, it.createdAt), at) < 0
         }
     }
 
@@ -253,6 +260,29 @@ class RecruitmentBook(
         bannerId: Long,
         endStack: Int?,
     ): Int? = endStack.takeIf { hasStack(banners.getValue(bannerId)) }
+
+    /**
+     * [record] with the own values that only repeat the rule's dropped (plan 4.2): a form that sends
+     * back what `GET` gave does not make the record manual. A 반천장 실패 count of 0 where the rule
+     * cannot tell is the default, so it goes too.
+     */
+    fun withoutEchoes(record: RecordFacts): RecordFacts {
+        val computed =
+            evaluate(record.copy(entries = record.entries.map { it.copy(ownTag = null) }, ownHalfFailures = null))
+        return record.copy(
+            entries =
+                record.entries.zip(computed.entries) { own, rule ->
+                    if (own.ownTag ==
+                        rule.tag
+                    ) {
+                        own.copy(ownTag = null)
+                    } else {
+                        own
+                    }
+                },
+            ownHalfFailures = record.ownHalfFailures.takeUnless { it == (computed.derivedHalfFailures ?: 0) },
+        )
+    }
 
     /** Every record, in pull order. */
     fun evaluate(): List<Evaluation> = ordered.map(::evaluate)
@@ -298,7 +328,7 @@ class RecruitmentBook(
                 else -> null
             }
         val derived = if (baseReason == null) RecruitmentPity.derive(start!!, n, end!!, k) else null
-        val ownValues = record.entries.any { it.ownTag != null } || record.ownHalfFailures != null
+        val ownValues = record.ownChoice || record.entries.any { it.ownTag != null } || record.ownHalfFailures != null
         val reason =
             baseReason
                 ?: ManualReason.PICKUPS_BEYOND_BOUND.takeIf { derived == null }

@@ -112,6 +112,7 @@ class RecruitmentService(
                 startStackTyped = facts.startTyped,
                 endStack = evaluation.endStack,
                 pityMode = evaluation.mode,
+                ownChoice = facts.ownChoice,
                 manualReason = evaluation.manualReason,
                 halfFailures = evaluation.halfFailures,
                 derivedHalfFailures = evaluation.derivedHalfFailures,
@@ -161,7 +162,8 @@ class RecruitmentService(
                     val first = list.first()
                     RecruitmentBannerPeriod(first.periodId, first.startsAt, first.endsAt, list.sortedBy { it.id })
                 }.sortedWith(compareByDescending<RecruitmentBannerPeriod> { it.startsAt }.thenByDescending { it.id })
-        val from = page.coerceAtLeast(0) * PERIODS_PER_PAGE
+        // A far page is past the end, not an overflow.
+        val from = page.coerceIn(0, PAGE_MAX) * PERIODS_PER_PAGE
         return RecruitmentBannersResponse(
             periods.drop(from).take(PERIODS_PER_PAGE),
             hasMore = periods.size > from + PERIODS_PER_PAGE,
@@ -272,7 +274,8 @@ class RecruitmentService(
         check(body.star3Count in 0..pulls, RecruitmentError.INVALID_STAR3_COUNT)
         check(listOfNotNull(body.startStack, body.endStack).all { it in 0..STACK_MAX }, RecruitmentError.INVALID_STACK)
         check(
-            students.size <= pulls && students.all { it.pityTag == null || it.studentId in banner.facts.pickupIds },
+            students.size <= minOf(pulls, STUDENTS_MAX) &&
+                students.all { it.pityTag == null || it.studentId in banner.facts.pickupIds },
             RecruitmentError.INVALID_STUDENTS,
         )
         val ids = students.map { it.studentId }.toSet()
@@ -282,57 +285,76 @@ class RecruitmentService(
             RecruitmentError.INVALID_HALF_FAILURES,
         )
         val memo = body.memo?.takeIf { it.isNotBlank() }
-        check(memo == null || memo.codePointCount(0, memo.length) <= MEMO_MAX, RecruitmentError.INVALID_MEMO)
+        // PostgreSQL text takes no NUL.
+        check(
+            memo == null || ('\u0000' !in memo && memo.codePointCount(0, memo.length) <= MEMO_MAX),
+            RecruitmentError.INVALID_MEMO,
+        )
 
         val others = loadRecords(memberId).filter { it.facts.bannerId != bannerId }
-        val now = clock.now()
-        val createdAt =
+        val existing =
             dsl
-                .fetchValue(
-                    RECRUITMENT_RECORDS.CREATED_AT,
-                    RECRUITMENT_RECORDS.USER_ID.eq(memberId).and(RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId)),
-                )?.toInstant() ?: now
+                .select(RECRUITMENT_RECORDS.CREATED_AT, RECRUITMENT_RECORDS.OWN_CHOICE)
+                .from(RECRUITMENT_RECORDS)
+                .where(RECRUITMENT_RECORDS.USER_ID.eq(memberId), RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId))
+                .fetchOne()
+        val now = clock.now()
+        val createdAt = existing?.value1()?.toInstant() ?: now
         val book = RecruitmentBook(banners.values.map { it.facts }, others.map { it.facts }, pityAuto)
         val (startStack, typed) = book.startStackOf(bannerId, createdAt, body.startStack)
+        val facts =
+            book.withoutEchoes(
+                RecordFacts(
+                    bannerId = bannerId,
+                    createdAt = createdAt,
+                    gemPulls = body.gemPulls,
+                    ticketPulls = body.ticketPulls,
+                    freePulls = body.freePulls,
+                    star3Count = body.star3Count,
+                    unnamed = body.studentsUnnamed,
+                    startStack = startStack,
+                    startTyped = typed,
+                    endStack = book.endStackOf(bannerId, body.endStack),
+                    entries = students.map { EntryFacts(it.studentId, it.pityTag) },
+                    ownHalfFailures = body.manualHalfFailures,
+                    // Only turning the setting back on clears it (plan 4.2); a save never does.
+                    ownChoice = body.ownChoice || existing?.value2() == true,
+                ),
+            )
         val at = now.atOffset(ZoneOffset.UTC)
+        val values =
+            mapOf(
+                RECRUITMENT_RECORDS.GEM_PULLS to facts.gemPulls,
+                RECRUITMENT_RECORDS.TICKET_PULLS to facts.ticketPulls,
+                RECRUITMENT_RECORDS.FREE_PULLS to facts.freePulls,
+                RECRUITMENT_RECORDS.STAR3_COUNT to facts.star3Count,
+                RECRUITMENT_RECORDS.STUDENTS_UNNAMED to facts.unnamed,
+                RECRUITMENT_RECORDS.START_STACK to facts.startStack?.toShort(),
+                RECRUITMENT_RECORDS.START_STACK_TYPED to facts.startTyped,
+                RECRUITMENT_RECORDS.END_STACK to facts.endStack?.toShort(),
+                RECRUITMENT_RECORDS.MANUAL_HALF_FAILURES to facts.ownHalfFailures?.toShort(),
+                RECRUITMENT_RECORDS.OWN_CHOICE to facts.ownChoice,
+                RECRUITMENT_RECORDS.MEMO to memo,
+                RECRUITMENT_RECORDS.UPDATED_AT to at,
+            )
         val recordId =
             dsl
                 .insertInto(RECRUITMENT_RECORDS)
+                .set(values)
                 .set(RECRUITMENT_RECORDS.USER_ID, memberId)
                 .set(RECRUITMENT_RECORDS.BANNER_ID, bannerId)
                 .set(RECRUITMENT_RECORDS.CREATED_AT, at)
                 .set(RECRUITMENT_RECORDS.PITY_MODE, PitySource.AUTO.code)
                 .set(RECRUITMENT_RECORDS.RULE_VERSION, RecruitmentPity.VERSION.toShort())
-                .set(RECRUITMENT_RECORDS.STUDENTS_UNNAMED, body.studentsUnnamed)
-                .set(RECRUITMENT_RECORDS.START_STACK_TYPED, typed)
-                .set(RECRUITMENT_RECORDS.GEM_PULLS, body.gemPulls)
-                .set(RECRUITMENT_RECORDS.TICKET_PULLS, body.ticketPulls)
-                .set(RECRUITMENT_RECORDS.FREE_PULLS, body.freePulls)
-                .set(RECRUITMENT_RECORDS.STAR3_COUNT, body.star3Count)
-                .set(RECRUITMENT_RECORDS.UPDATED_AT, at)
                 .onConflict(RECRUITMENT_RECORDS.USER_ID, RECRUITMENT_RECORDS.BANNER_ID)
                 .doUpdate()
-                .set(RECRUITMENT_RECORDS.STUDENTS_UNNAMED, body.studentsUnnamed)
-                .set(RECRUITMENT_RECORDS.START_STACK_TYPED, typed)
-                .set(RECRUITMENT_RECORDS.GEM_PULLS, body.gemPulls)
-                .set(RECRUITMENT_RECORDS.TICKET_PULLS, body.ticketPulls)
-                .set(RECRUITMENT_RECORDS.FREE_PULLS, body.freePulls)
-                .set(RECRUITMENT_RECORDS.STAR3_COUNT, body.star3Count)
-                .set(RECRUITMENT_RECORDS.UPDATED_AT, at)
+                .set(values)
                 .returningResult(RECRUITMENT_RECORDS.ID)
                 .fetchSingle()
                 .value1()!!
-        dsl
-            .update(RECRUITMENT_RECORDS)
-            .set(RECRUITMENT_RECORDS.START_STACK, startStack?.toShort())
-            .set(RECRUITMENT_RECORDS.END_STACK, book.endStackOf(bannerId, body.endStack)?.toShort())
-            .set(RECRUITMENT_RECORDS.MANUAL_HALF_FAILURES, body.manualHalfFailures?.toShort())
-            .set(RECRUITMENT_RECORDS.MEMO, memo)
-            .where(RECRUITMENT_RECORDS.ID.eq(recordId))
-            .execute()
         writeStudents(
             recordId,
-            students.map { EvaluatedEntry(it.studentId, StudentKind.OTHER, it.pityTag, sourceOf(it.pityTag)) },
+            facts.entries.map { EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag, sourceOf(it.ownTag)) },
             banner.facts.pickupIds,
         )
         recalculate(memberId, banners, pityAuto)
@@ -361,7 +383,15 @@ class RecruitmentService(
         memberId: Long,
         body: RecruitmentSettings,
     ): RecruitmentSettings {
-        lockMember(memberId)
+        val before = lockMember(memberId)
+        if (body.pityAuto && !before) {
+            // Back on: the 직접 고르기 pins go; tags the member changed stay theirs (plan 4.2).
+            dsl
+                .update(RECRUITMENT_RECORDS)
+                .set(RECRUITMENT_RECORDS.OWN_CHOICE, false)
+                .where(RECRUITMENT_RECORDS.USER_ID.eq(memberId))
+                .execute()
+        }
         dsl
             .update(USERS)
             .set(USERS.RECRUITMENT_PITY_AUTO, body.pityAuto)
@@ -425,17 +455,21 @@ class RecruitmentService(
         pickupIds: List<Int>,
     ) {
         dsl.deleteFrom(RECRUITMENT_RECORD_STUDENTS).where(RECRUITMENT_RECORD_STUDENTS.RECORD_ID.eq(recordId)).execute()
-        entries.forEachIndexed { position, entry ->
-            dsl
-                .insertInto(RECRUITMENT_RECORD_STUDENTS)
-                .set(RECRUITMENT_RECORD_STUDENTS.RECORD_ID, recordId)
-                .set(RECRUITMENT_RECORD_STUDENTS.POSITION, position.toShort())
-                .set(RECRUITMENT_RECORD_STUDENTS.STUDENT_ID, entry.studentId)
-                .set(RECRUITMENT_RECORD_STUDENTS.PICKUP, entry.studentId in pickupIds)
-                .set(RECRUITMENT_RECORD_STUDENTS.PITY_TAG, entry.tag?.code)
-                .set(RECRUITMENT_RECORD_STUDENTS.TAG_SOURCE, entry.source.code)
-                .execute()
-        }
+        if (entries.isEmpty()) return
+        val t = RECRUITMENT_RECORD_STUDENTS
+        entries
+            .foldIndexed(
+                dsl.insertInto(t, t.RECORD_ID, t.POSITION, t.STUDENT_ID, t.PICKUP, t.PITY_TAG, t.TAG_SOURCE),
+            ) { position, insert, entry ->
+                insert.values(
+                    recordId,
+                    position.toShort(),
+                    entry.studentId,
+                    entry.studentId in pickupIds,
+                    entry.tag?.code,
+                    entry.source.code,
+                )
+            }.execute()
     }
 
     private fun sourceOf(tag: PityTag?): PitySource = if (tag == null) PitySource.AUTO else PitySource.MANUAL
@@ -540,6 +574,7 @@ class RecruitmentService(
                                 EntryFacts(row.studentId!!, tag.takeIf { source == PitySource.MANUAL })
                             },
                         ownHalfFailures = r.manualHalfFailures?.toInt(),
+                        ownChoice = r.ownChoice!!,
                     ),
                 updatedAt = r.updatedAt!!.toInstant(),
                 memo = r.memo,
@@ -600,6 +635,10 @@ class RecruitmentService(
 
     companion object {
         const val PERIODS_PER_PAGE = 10
+        const val PAGE_MAX = 100_000
+
+        /** ★3 entries per record: far above any real banner, and it bounds one save. */
+        const val STUDENTS_MAX = 100
         const val PULLS_MAX = 9999
         const val STACK_MAX = 199
         const val HALF_FAILURES_MAX = 99

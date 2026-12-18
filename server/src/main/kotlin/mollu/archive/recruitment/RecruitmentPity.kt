@@ -11,7 +11,13 @@ object RecruitmentPity {
     /** Stored with each record's derived values (plan 4.2). Raise it when a rule below changes. */
     const val VERSION = 1
 
-    /** The stack rule starts on 2026-11-10, Korean time (plan 2). */
+    /**
+     * The stack rule starts on 2026-11-10, Korean time (plan 2).
+     *
+     * TODO(recruitment part 2): use the end of that day's maintenance from the notice. A period ending
+     * at that maintenance now counts as straddling, which takes the 0 prefill from the scope's first
+     * banner. The time lands with the backfilled banner data.
+     */
     val STACK_START: Instant = Instant.parse("2026-11-09T15:00:00Z")
 
     const val HALF = 100

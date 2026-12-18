@@ -75,6 +75,8 @@ data class RecruitmentRecord(
     val startStackTyped: Boolean,
     val endStack: Int?,
     val pityMode: PitySource,
+    /** Saved after 직접 고르기: manual even where the rule could decide, until the setting is turned back on. */
+    val ownChoice: Boolean,
     /** Why the mode is `manual`; null when `auto`. */
     val manualReason: ManualReason?,
     /** The 반천장 실패 count in effect: the rule's when `auto`, else the member's or the rule's. */
@@ -156,7 +158,7 @@ data class RecruitmentResponse(
 
 data class RecruitmentStudentRequest(
     val studentId: Int,
-    /** The member's own tag, only on this banner's pickup student; null takes the rule's. */
+    /** The member's own tag, only on this banner's pickup student; null, or the rule's tag, takes the rule's. */
     val pityTag: PityTag? = null,
 )
 
@@ -173,8 +175,10 @@ data class RecruitmentRecordRequest(
     val startStack: Int? = null,
     /** Ignored where the banner has no stack. */
     val endStack: Int? = null,
-    /** The member's own 반천장 실패 count; null takes the rule's. */
+    /** The member's own 반천장 실패 count; null, or the rule's count, takes the rule's. */
     val manualHalfFailures: Int? = null,
+    /** 직접 고르기 (plan 4.2): keeps the record manual. False leaves a set flag as it is; turning the setting back on clears it. */
+    val ownChoice: Boolean = false,
     /** At most 500 characters; blank is none. */
     val memo: String? = null,
 )
@@ -198,7 +202,7 @@ enum class RecruitmentError(
     INVALID_STUDENTS(
         HttpStatus.BAD_REQUEST,
         "invalidStudents",
-        "At most one student per pull, and a tag only on this banner's pickup student.",
+        "At most one student per pull and 100 a record, and a tag only on this banner's pickup student.",
     ),
     STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student."),
     INVALID_HALF_FAILURES(HttpStatus.BAD_REQUEST, "invalidHalfFailures", "The 반천장 실패 count is 0 to 99."),
