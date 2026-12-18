@@ -258,8 +258,10 @@ export class Autosave {
       return;
     }
     this.clearTimer();
-    if (this.retry?.limited || !this.maySend() || this.nothingToSend()) return;
-    queue.sendAhead(draftJob(this.options.publicId, draftOf(this.content)));
+    const draft = draftOf(this.content);
+    // Not [nothingToSend]: a draft that only waits in the line (flushed on beforeunload) counts.
+    if (this.retry?.limited || !this.maySend() || this.serverHolds(draft)) return;
+    queue.sendAhead(draftJob(this.options.publicId, draft));
   }
 
   /**

@@ -292,6 +292,19 @@ describe('when a draft fails', () => {
     });
   });
 
+  // A real close: beforeunload (or going out of sight) queues the draft first, then pagehide.
+  it('sends the draft queued behind the one on its way when the page goes away', async () => {
+    const { store, type, autosave } = setUp();
+    store.hold();
+    type('첫 글');
+    await wait(2_000);
+    type('마지막 글');
+    autosave.flush();
+    autosave.leave();
+    await wait(0);
+    expect(store.writes()).toEqual(['draft 첫 글 @3', 'draft 마지막 글 @4']);
+  });
+
   it('sends the draft in the line when the page goes away with nothing on its way', async () => {
     const { store, type, autosave } = setUp();
     type('글');
