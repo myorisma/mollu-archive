@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Icons } from '../api';
+import { readStyles } from '../testing/styles';
 import { IconsGiven } from './GameIcons';
 import { PlayerHand } from './PlayerHand';
 
@@ -93,7 +92,7 @@ describe('PlayerHand (direction.md 32.9, spec 11.1)', () => {
   it('takes the same room with the picture and with the drawn hand, so names do not shift', () => {
     // jsdom has no layout, so compare the boxes the stylesheet gives each state.
     const style = document.createElement('style');
-    style.textContent = readFileSync(join(import.meta.dirname, '..', 'styles.css'), 'utf8');
+    style.textContent = readStyles();
     document.head.append(style);
     const box = (node: Element | null) => {
       const css = getComputedStyle(node as Element);

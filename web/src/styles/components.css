@@ -1,0 +1,466 @@
+/* Components ------------------------------------------------------------------------------------ */
+
+/* direction.md 3.4: slanted only here, for short tags and the small numbers of step 7; nothing on
+   the screens of now uses it. The browser slants the upright letters, as the game does: the font
+   has no italic. */
+.slant {
+  font-style: italic;
+  font-synthesis-style: auto;
+}
+
+/*
+ * Digits and Latin capitals set on their own (direction.md 3.4 "Vertical place of digits and Latin
+ * capitals"): the score, the read screen's like count, EMPTY, the page numbers, the table numbers.
+ * Not the board card's like mark: in its heart-tall line the digits meet the heart without it.
+ * With the font override (3.5) Hangul is centred and digits still sit a little high, measured
+ * (2026-12-08) at about 0.5px at 14px, 1px at 18px and 2px at the 30px score. A relative top
+ * moves only the ink: nothing around it moves. round() keeps the move on a half pixel (0.5px at
+ * 12-16px, 1px at 18-21px, 1.5px at 24px, 2px at 30px); a browser without stepped round()
+ * (Chromium before 125) drops the line, and the text stays where it was. No plain em fallback: it
+ * would be a duplicate declaration for that short gap.
+ * Not on a digit or Latin word that shares a baseline with Hangul (a count with "개", the
+ * card's party count and difficulty), text mixed with Hangul, inputs or the label tabs.
+ */
+.num {
+  position: relative;
+  top: round(0.075em - 0.5px, 0.5px);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Definition lists as notebook rows (direction.md 5.5, 4.8): the home screen's two lists, my info
+ * and the privacy page's cookies. Two columns written straight on the paper, no card: the name
+ * (dt) in small muted bold, the value (dd) in the running text's color, a 2px dotted line between
+ * the rows, 10px above and below each row. The name column is 9rem, 10rem from a 40rem screen,
+ * and the value starts 16px after it.
+ */
+.health,
+.details {
+  display: grid;
+  /* minmax(0, ...): a long word (a display name of 30 Latin letters) wraps instead of widening. */
+  grid-template-columns: 9rem minmax(0, 1fr);
+  margin: 0;
+}
+
+@media (min-width: 40rem) {
+  .health,
+  .details {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+}
+
+.health > :is(dt, dd),
+.details > :is(dt, dd) {
+  padding-block: 0.625rem;
+}
+
+/* Each row after the first starts with a dotted line over its name and its value. */
+.health > :is(dt, dd):not(:first-of-type),
+.details > :is(dt, dd):not(:first-of-type) {
+  border-top: 2px dotted var(--line);
+}
+
+/* A line as high as the value's (16px at 1.7), so the first lines of name and value sit on one
+   line. */
+.health dt,
+.details dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.7rem;
+  letter-spacing: var(--tracking-text);
+}
+
+/* The 16px between name and value is the value's padding, not a column gap, so the dotted line
+   runs unbroken from one edge of the list to the other. The numbers in the values (counts, the
+   migration version, the join date) use tabular figures (direction.md 3.4). */
+.health dd,
+.details dd {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A display name has no spaces to break at when it is one long Latin word. */
+.account-name,
+.details dd {
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A 40px round rect (8px) on paper inside a 1px --line edge (decoration, so no 3:1 is needed). The same height
+ * with a face or with the name alone: a chip whose image is missing or failed looks like any other,
+ * and the list does not move when an image comes or fails. 12px at both ends; a face takes the left
+ * end to 4px (direction.md 5.5).
+ */
+.student-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+/*
+ * A student's face (direction.md 4.2 "얼굴 둘레와 바탕", 5.5): a round square with a 2px
+ * --line-strong edge on the face ground, which keeps a white-haired icon's outline. The image is
+ * the student icon at the asset address the API gives; the site draws no game art of its own. 6px
+ * round; a block's 44px tile is 8px (.student-figure-44). Its width and height attributes are its
+ * size too (StudentFace), so its box keeps the same place before and after the image loads.
+ */
+.student-face,
+.student-chip-image,
+.pal-face,
+.spec-face,
+.picker-row-face,
+.picker-picked-face {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--face-ground);
+  object-fit: cover;
+}
+
+/* 32px in a chip, a slot, the palette and the picker; 28px for a spec title. */
+.student-chip-image,
+.pal-face,
+.picker-row-face,
+.picker-picked-face {
+  width: 2rem;
+  height: 2rem;
+}
+
+.spec-face {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* The face takes the chip's left end to 4px from its edge, 8px from the name. */
+.student-chip > :is(.face-tile, .face-frame, .student-chip-image) {
+  margin-inline-start: calc(var(--space-1) - var(--space-3));
+}
+
+/*
+ * A name on one line (direction.md 4.2 "이름 줄", 5.5): a variant in brackets follows 0.15em off,
+ * in Medium and the muted ink, and the line breaks before the bracket only when it does not fit.
+ * The place it may break is a zero-width space drawn by the style, with an empty alternative text
+ * so that it is not in the name: a <wbr> there was read as a space by Chromium ("호시노 (수영복)").
+ */
+.student-name-variant {
+  margin-inline-start: 0.15em;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.student-name-variant::before {
+  content: "\200B" / "";
+}
+
+/* In a chip the bracket is 12px after the 14px name. */
+.student-chip .student-name-variant {
+  font-size: var(--size-2xs);
+}
+
+/* The form number after the name of a student with two forms (direction.md 5.8 "폼 번호"): the
+   name's font, Bold, in --tag, 0.2em from the name. */
+.student-name-form {
+  margin-inline-start: 0.2em;
+  color: var(--tag);
+  font-weight: 700;
+}
+
+/*
+ * The face of a student with two forms sits in a frame that takes the image's place, with the form
+ * badge over its top left (direction.md 5.8): a 4px round square in --ink with --paper letters, a
+ * 1px --paper edge to part it from the face, 12px Bold, upright. 16px at −2px on a 44px face, 14px
+ * at −3px on a 32px or 28px one. The tokens turn over in dark: light ground, night letters.
+ */
+.face-frame {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.form-badge {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 2px;
+  border: 1px solid var(--paper);
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.face-frame-32 .form-badge,
+.face-frame-28 .form-badge {
+  top: -3px;
+  left: -3px;
+  min-width: 14px;
+  height: 14px;
+}
+
+/* Inside a framed plate (4.2 "Frame spacing") the badge sits 2px in, on the 44px face and the 32px
+   target alike, so the plate's edge does not cut it. */
+.block.is-framed .form-badge {
+  top: 2px;
+  left: 2px;
+}
+
+/*
+ * A face tile with its name bubble (NameBubble.tsx; direction.md 4.2 "이름을 끈 채 누군지 알기"):
+ * the name over the tile in 12px Bold --paper on --ink, 4px round, its tail below, floating
+ * (--shadow-float). Drawn from data-name, so it adds no text to the page; the tile is aria-hidden.
+ * It shows while a mouse is on the tile, after a finger held it (data-bubble), and while the block
+ * the tile is the main face of has the keyboard focus. The transparent edge is the one forced
+ * colors draw.
+ */
+.face-tile {
+  position: relative;
+  display: block;
+  flex: none;
+  -webkit-touch-callout: none;
+}
+
+.face-tile::before,
+.face-tile::after {
+  position: absolute;
+  left: 50%;
+  display: none;
+  pointer-events: none;
+}
+
+.face-tile::after {
+  content: attr(data-name);
+  bottom: calc(100% + 7px);
+  box-sizing: border-box;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--ink);
+  box-shadow: var(--shadow-float);
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: var(--tracking-text);
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.face-tile::before {
+  content: "";
+  bottom: calc(100% + 2px);
+  width: 10px;
+  height: 6px;
+  margin-inline-start: -5px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.face-tile[data-bubble],
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed]) {
+  z-index: 3;
+}
+
+.face-tile[data-bubble]::before,
+.face-tile[data-bubble]::after,
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::before,
+.block-press:focus-visible .face-tile.is-main:not([data-dismissed])::after {
+  display: block;
+}
+
+/* The hover and hold bubble takes the mouse (WCAG 1.4.13): a mouse moved from the tile onto it is
+   still on the tile, so the bubble stays. The focus bubble does not, so it never covers the row
+   above it from the mouse. */
+.face-tile[data-bubble]::before,
+.face-tile[data-bubble]::after {
+  pointer-events: auto;
+}
+
+/*
+ * A skill piece's label tab (direction.md 4.2 "Label tabs"): 18px high, 12px Bold, in a 2px
+ * --line-strong edge. In a face's bottom right corner its right and bottom edges are the face's
+ * own frame, with the face's radius, so nothing hangs out of the face; without a face it follows
+ * the name. A basic skill's and a copy's are filled in the kind's colour; an EX step tag's is
+ * paper with --ink letters, its number in an --ink cell inset 1.5px from the frame, and a mode's
+ * ON filled with --ink. The words are centred by padding only: a Hangul word sits 1px up and a
+ * digit 1px down, Latin words (ON, OFF) not at all.
+ */
+.label-tab {
+  --tab-r: var(--radius-s);
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 18px;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--tab-r);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* On a face (direction.md 38.3): 16px with 11px words, so more of the face shows (11px is this
+   tab's exception to 3.3), its inner corners round, and never wider than the face. A layer of the
+   face's shape cuts a tab as wide as the face at the face's corner; the tile does not clip, or the
+   name bubble would be cut. */
+.face-tab-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+}
+
+.face-tab-layer > .label-tab {
+  --tab-r: var(--radius-m);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  max-width: 100%;
+  border-radius: 5px 0 var(--tab-r) 5px;
+  font-size: 11px;
+}
+
+/* The 11px line is taller than this 10px cell: Chromium let the digit's edge bleed one row below
+   the cell, onto the tab's paper, and the digit read 1px low (font-metrics.spec). The cell keeps
+   its ink to itself. Centred, the line would start half a pixel above the cell, which Firefox
+   rounds up and the others down; the 1px top padding starts it on the cell's top, a whole pixel. */
+.face-tab-layer > .label-tab .label-tab-number {
+  overflow: hidden;
+  margin: 1px 1px 1px 0;
+  padding: 1px 1.5px 0;
+}
+
+.label-tab-text,
+.label-tab-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.label-tab-text {
+  padding: 0 4px 1px;
+}
+
+.label-tab.is-latin .label-tab-text {
+  padding-bottom: 0;
+}
+
+.label-tab.has-number .label-tab-text {
+  padding-inline: 2.5px;
+}
+
+.label-tab-number {
+  margin: 1.5px 1.5px 1.5px 0;
+  padding: 1px 1.5px 0;
+  border-radius: 2px 1px calc(var(--tab-r) - 3.5px) 2px;
+  background: var(--ink);
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.label-tab.is-basic {
+  background: var(--kind-basic);
+  color: var(--on-kind-basic);
+}
+
+.label-tab.is-copy {
+  background: var(--kind-copy);
+  color: var(--on-kind-copy);
+}
+
+.label-tab.is-filled {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/*
+ * The hand before the name of a gimmick the player does by hand (direction.md 4.2, 5.8): a
+ * 12×14px pointing hand, a mask in --tag centered in a 14px square (the game hand's box), 0.25em
+ * before the name. It took the place of "조작".
+ */
+.player-hand {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 0.25em;
+  background-color: var(--tag);
+  mask-image: url("../assets/player-hand.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: 12px;
+  vertical-align: -2px;
+}
+
+/* The game's hand in the drawn hand's place (32.9): its own colors, so a background, not a mask;
+   a 14px square, the drawn hand's height. */
+.hand-cursor {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 0.25em;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  vertical-align: -2px;
+}
+
+/* "조력" at the chip's end (direction.md 5.5). */
+.student-chip-badge {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* Read by screen readers, not drawn: the hidden texts of the read screen (direction.md 3.4, 4.2). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+/* A short tag (direction.md 3.4): xs Bold in --tag, slanted with .slant. */
+.tag {
+  color: var(--tag);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}

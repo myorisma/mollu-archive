@@ -1,0 +1,489 @@
+/* Game icons (step 11d, direction.md 2.5) ------------------------------------------------------- */
+
+/*
+ * The terrain and type icons and the class lettering are one-color pictures. They are masks,
+ * painted with a token: the address comes from GET /icons into --icon (GameIcons.tsx). Hidden from
+ * screen readers next to their names; the lettering is an image named by the Korean class name.
+ */
+.game-icon {
+  display: inline-block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.25rem;
+  vertical-align: -0.1875rem;
+  background-color: currentColor;
+  mask-image: var(--icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/* In a choice button (20px); the button's gap spaces it. */
+.game-icon.is-large {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 0;
+}
+
+.terrain-icon {
+  background-color: var(--ink);
+}
+
+/* The terrain pictures draw a wide shape in the middle, about 54% of the picture high and up to 78%
+   wide, while the type picture is drawn top to bottom. Next to each other in text (16px) and in the
+   list filter (20px) the terrain's drawing is as high as the type's: the picture is drawn at 1.8
+   times the box height. The box is as wide as the widest drawing plus the empty space the smaller
+   drawing had on each side (2px, 2.5px), and keeps its height and margins, so the line and the
+   space to the words stay as they were. */
+.game-icon.terrain-icon {
+  width: 1.65rem;
+  mask-size: 1.8rem;
+}
+
+.game-icon.terrain-icon.is-large {
+  width: 2.1rem;
+  mask-size: 2.25rem;
+}
+
+/* The terrain icons of the 보스 정보 pick buttons are 32px (direction.md 27), the picture as a whole.
+   The pictures have empty space on both sides of the drawing, so a negative inline margin evens out
+   the button's sides (about 15px each) and leaves about 8px to the word. The button keeps its 44px
+   height. */
+.choice .game-icon.terrain-icon.is-xl {
+  width: 2rem;
+  height: 2rem;
+  margin-inline: -0.3rem -0.15rem;
+  mask-size: contain;
+}
+
+.type-icon.type-red {
+  background-color: var(--type-red);
+}
+
+.type-icon.type-amber {
+  background-color: var(--type-amber);
+}
+
+.type-icon.type-blue {
+  background-color: var(--type-blue);
+}
+
+.type-icon.type-purple {
+  background-color: var(--type-purple);
+}
+
+.type-icon.type-gray {
+  background-color: var(--type-gray);
+}
+
+/* A name with its icon stays on one line. */
+.icon-name {
+  white-space: nowrap;
+}
+
+/* The striker and special lettering: 16px high, 64px wide (the picture is 128 by 32). */
+.role-letters {
+  display: inline-block;
+  width: 4rem;
+  height: 1rem;
+  vertical-align: -0.1875rem;
+  mask-image: var(--icon);
+  mask-position: left center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.role-letters.role-striker {
+  background-color: var(--class-striker);
+}
+
+.role-letters.role-special {
+  background-color: var(--class-special);
+}
+
+@media (forced-colors: active) {
+  .game-icon,
+  .game-icon.terrain-icon,
+  .type-icon.type-red,
+  .type-icon.type-amber,
+  .type-icon.type-blue,
+  .type-icon.type-purple,
+  .type-icon.type-gray,
+  .role-letters.role-striker,
+  .role-letters.role-special {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+/* The undo icon before the words of the two undo buttons (direction.md 27 "Undo icon"): a mask in
+   the text color, as tall as the text, the picture's 44:39. A 0.3em gap before the words; in a tool
+   button its 6px gap does that. */
+.undo-icon {
+  display: inline-block;
+  flex: none;
+  width: calc(1em * 44 / 39);
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  mask-image: var(--icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.tool-button .undo-icon {
+  margin-right: 0;
+}
+
+/* The button's forced text color (ButtonText, or GrayText when disabled) paints the icon. */
+@media (forced-colors: active) {
+  .undo-icon {
+    forced-color-adjust: none;
+  }
+}
+
+/* The boss picker (step 11e, direction.md 20): a box and a list whose rows are boss banners. A row
+   is the name (16px Bold --ink) with the contents under it (14px --ink-muted), on a paper-to-mist
+   gradient (paper to 30%), and the banner at the right end, as tall as the row and cut at the row's
+   edge. The band is --mist, the same blue as the picked chip: --ink is 8.16:1 on it and 10.92:1 in
+   dark, --ink-muted 5.12:1 and 6.96:1. The picked row has a 2px --focus edge (4.93:1 on paper and
+   4.16:1 on the band, 10.49:1 and 8.01:1 in dark); the row the keys are on adds a dotted ring outside it. Rows 72px, the box 64px; phones
+   56px and 52px, where the banner takes at most half the row. The box and list are 24rem wide (at most
+   the space there is); the name takes the left 40% and the banner the right 60%. */
+.boss-picker {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.boss-picker-label {
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+}
+
+/* The box and its list are 24rem wide wherever they sit, so the name and a 72px banner (about
+   234px) both fit: a filter column shaped by its content would make them as narrow as "전체". On a
+   phone they take the row they are on. */
+.boss-picker-anchor {
+  position: relative;
+  width: 24rem;
+  max-width: 100%;
+}
+
+.boss-picker-box,
+.boss-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: linear-gradient(to right, var(--paper) 30%, var(--mist));
+  cursor: pointer;
+}
+
+/* A long name takes two lines and the box grows with it (direction.md 20 "이름 줄"). */
+.boss-picker-box {
+  min-height: 4rem;
+  padding: var(--space-1) 2rem var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+}
+
+/* No pick: paper, the words in --ink-muted (direction.md 20). */
+.boss-picker-box:not(.is-set) {
+  background: var(--paper);
+}
+
+.boss-picker-empty {
+  color: var(--ink-muted);
+}
+
+/* Off while the list filter's bosses load (5.9 "While waiting"): the tool button's off edge. */
+.boss-picker-box[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  cursor: default;
+}
+
+/* A filter with a boss: the picked chip's 2px --ink edge (5.9). */
+.filter-boss .boss-picker-box.is-set {
+  border: 2px solid var(--ink);
+}
+
+/* In a filter the box is 56px like the other condition boxes (40.1a): the develop look, the name on
+   one line, the contents line only in the open list, the label on the other labels' line. */
+.filter-boss .boss-picker-box {
+  height: 3.5rem;
+  min-height: 3.5rem;
+  padding-block: 0;
+}
+
+.filter-boss .boss-picker-box .boss-row-name {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-boss .boss-picker-box .boss-row-tags {
+  display: none;
+}
+
+.filter-boss .boss-picker-label {
+  line-height: 1.7;
+}
+
+.boss-picker-box:focus-visible {
+  outline-offset: 1px;
+}
+
+/* The caret sits on the banner's faded end with no box of its own (direction.md 20, 27 option B):
+   the banner shows to the box's edge and the ▾ stays --ink in both themes. The box's right padding
+   keeps the name and "보스 선택" out from under it. */
+.boss-picker-caret {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  background: none;
+  color: var(--ink);
+}
+
+.boss-picker-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 25rem;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+}
+
+.boss-picker-list[hidden] {
+  display: none;
+}
+
+.boss-option {
+  min-height: 4.5rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 6px;
+}
+
+.boss-option[aria-selected="true"] {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.boss-option.is-active {
+  box-shadow: inset 0 0 0 2px var(--focus);
+  outline: 2px dotted var(--focus);
+  outline-offset: -5px;
+}
+
+.boss-option.is-off {
+  cursor: default;
+}
+
+/* The name keeps to the paper side: the text takes at most 40% (phones 50%) and the banner the
+   rest, so they never overlap. The text gives up the row's left padding of that, so a gap of over
+   10px stays between the name and the banner (the "…" once touched it). */
+.boss-row-text {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+  max-width: calc(40% - var(--space-3));
+}
+
+/* Not cut to one line: two lines, and a "…" only past those. The
+   lines break by the long text rule (direction.md 3.4): at a space, two lines of even length, and
+   inside a word only when that word alone is wider than the line. */
+.boss-row-name {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  text-wrap: balance;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.boss-option.is-off .boss-row-name {
+  color: var(--ink-muted);
+}
+
+.boss-row-tags {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.3;
+}
+
+.boss-row-tags:empty {
+  display: none;
+}
+
+/* The picture as it is (spec 11.1): only CSS fits it to the row. */
+.boss-row-banner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: auto;
+  max-width: 60%;
+  object-fit: cover;
+  object-position: left center;
+  pointer-events: none;
+}
+
+/* In the box the banner runs to the right edge and fades out under the caret (direction.md 27). */
+.boss-picker-box .boss-row-banner {
+  right: 0;
+  max-width: 60%;
+  mask-image: linear-gradient(to left, transparent 1.25rem, #000 3.5rem);
+}
+
+/* The season picker (direction.md 27): the boss picker's box and list, each row the season number
+   large in --link italic, then the boss name and the small line (Japanese number, days). No banner,
+   so the rows are lower: 56px. The number takes .slant for its italic. */
+.season-picker {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.season-picker .boss-option {
+  gap: var(--space-3);
+  min-height: 3.5rem;
+}
+
+.season-number {
+  flex: 0 0 3.75rem;
+  color: var(--link);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.season-text {
+  display: grid;
+  min-width: 0;
+}
+
+.season-picker .boss-row-tags {
+  font-variant-numeric: tabular-nums;
+}
+
+.season-unfit {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.season-picker .boss-picker-empty,
+.season-none {
+  color: var(--ink-muted);
+}
+
+.season-chevron {
+  display: block;
+}
+
+/* The closed box is a field like the others in its grid (direction.md 29.2, box C): the full cell
+   wide, 44px high, on --paper, the two lines kept but smaller (the number 18px, the name 14px Bold,
+   the line 12px), and a 2.5rem caret column. The open list keeps its 56px rows. */
+.season-picker .boss-picker-anchor {
+  width: 100%;
+}
+
+.season-picker .boss-picker-box {
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0 2.5rem 0 0.75rem;
+  background: var(--paper);
+}
+
+.season-picker .boss-picker-caret {
+  width: 2.5rem;
+}
+
+.season-picker .boss-picker-box .season-number {
+  flex: 0 0 3rem;
+  font-size: var(--size-md);
+}
+
+.season-picker .boss-picker-box .boss-row-name {
+  font-size: var(--size-xs);
+  line-height: 1.2;
+}
+
+.season-picker .boss-picker-box .boss-row-tags {
+  font-size: var(--size-2xs);
+  line-height: 1.25;
+}
+
+/* "선택 안 함" in the closed box reads like an input's words. */
+.season-picker .boss-picker-box .boss-picker-empty {
+  font-size: var(--size-sm);
+  font-weight: 500;
+}
+
+/* A phone's filter puts the box over the whole row. */
+.filter-fold .filter-boss {
+  grid-column: 1 / -1;
+}
+
+@media (width < 48rem) {
+  /* A phone puts the box on a row of its own: it takes that row, never more. */
+  .boss-picker-anchor {
+    width: 100%;
+  }
+
+  .boss-picker-box {
+    min-height: 3.25rem;
+  }
+
+  .boss-option {
+    min-height: 3.5rem;
+  }
+
+  .boss-row-text {
+    max-width: calc(50% - var(--space-3));
+  }
+
+  .boss-row-banner {
+    max-width: 50%;
+  }
+
+  .boss-picker-box .boss-row-banner {
+    max-width: 50%;
+  }
+}
+
+@media (forced-colors: active) {
+  .boss-option[aria-selected="true"],
+  .boss-option.is-active {
+    outline: 2px solid Highlight;
+  }
+
+  .boss-option.is-active {
+    outline-style: dotted;
+  }
+}

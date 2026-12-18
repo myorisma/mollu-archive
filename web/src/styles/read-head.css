@@ -1,0 +1,576 @@
+/* The read screen head (direction.md 5.10c) ------------------------------------------------ */
+
+/*
+ * The read screen head (direction.md 5.10c, user decision "a2l1", 2026-12-06): the board card's
+ * art band (the .ig-* rules below, shared with the card) as a header, a flex column that grows with
+ * its title. Its text block has the card's three lines; a dark strip at its foot holds the score,
+ * the like and "▶ 참고 영상". The pictures follow the band's measured height (--band-h).
+ */
+.read-band {
+  --card-h: 11.25rem;
+  --info: 23rem;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: var(--card-h);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+}
+
+/* In the flow, not over the card's fixed box. */
+.read-band .ig-text {
+  position: relative;
+  inset: auto;
+  padding: var(--space-3) 0 var(--space-2) var(--space-5);
+}
+
+/* Layout O4b (user decision 2026-12-07): the whole boss in a box of the card's proportion, only
+   above the score strip (--strip-h), so the strip never covers it. Wide only: the phone keeps the
+   card's picture band on top. */
+@media (width >= 40rem) {
+  .read-band .ig-art {
+    left: calc(var(--info) - 10rem);
+    bottom: var(--strip-h, 0px);
+    mask-image: linear-gradient(to right, transparent, #000 4rem);
+  }
+
+  .read-band .ig-boss {
+    --art-h: calc(var(--band-h) - var(--strip-h, 0px));
+  }
+
+  /* The card's scrim, ending earlier as the box starts earlier. */
+  .read-band .ig-scrim {
+    background:
+      radial-gradient(
+        ellipse calc(var(--info) + 9rem) 4.5rem at 0 0,
+        var(--mine-scrim-mid) 55%,
+        transparent
+      ),
+      linear-gradient(
+        to right,
+        var(--mine-scrim-start) 0,
+        var(--mine-scrim-mid) calc(var(--info) - 7rem),
+        transparent calc(var(--info) + 1rem)
+      );
+  }
+
+  /* Room for a 144px boss above the strip. */
+  .read-band .ig-text {
+    box-sizing: border-box;
+    min-height: 9rem;
+  }
+}
+
+/* The content word in the party count's slot: the leaned sky tick, then "대결전". The tick is
+   .pc::before on the baseline, at the 16px word's height (measured 2026-12-08, as there). */
+.read-content::before {
+  top: 1.5px;
+  height: 14.5px;
+}
+
+.read-content small {
+  font-size: var(--size-sm);
+}
+
+/* Line 2, the h1: never clipped (the band grows with it), stopping a little into the art, under the
+   scrim. (0,3,0) beats .page h1. */
+.page .read-band .read-title {
+  max-width: calc(var(--info) + 3rem);
+  margin: 2px 0 var(--space-1);
+  color: #fff;
+  font-size: var(--size-xl);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.read-band .read-title:focus-visible {
+  outline: 2px solid #8dd0ff;
+  outline-offset: 2px;
+}
+
+/* The like at the end of line 3 when there is no strip, after the card's rule. */
+.read-like-end {
+  position: relative;
+  display: inline-flex;
+}
+
+.read-like-end::before {
+  content: "";
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  left: calc(-1 * var(--meta-gap) - 1px);
+  width: 1px;
+  background: rgb(255 255 255 / 0.35);
+}
+
+/* The popup's mark draws its own rule. */
+.read-like-end:has(.mine-likes)::before {
+  content: none;
+}
+
+/* The strip along the band's foot, so the controls sit on UI and not on the boss's face. */
+.read-strip {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: auto;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  background: linear-gradient(
+    90deg,
+    rgb(8 22 42 / 0.85),
+    rgb(8 22 42 / 0.7) 55%,
+    rgb(8 22 42 / 0.85)
+  );
+}
+
+.read-strip-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 2.75rem;
+}
+
+.read-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.read-score .ig-score-label {
+  color: rgb(255 255 255 / 0.82);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.read-score-value {
+  color: #ffe57a;
+  font-size: var(--size-2xl);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.read-rule {
+  width: 1px;
+  height: 1.5rem;
+  background: rgb(255 255 255 / 0.35);
+}
+
+/* The like on the band (strip "s1", 2026-12-07): the heart and the count, no plate; a faint rim on
+   hover and focus; liked, the game's heart and a rose count. The 44px press box stays. The line is
+   as tall as the heart, so the count and the heart share one centre (3.4). */
+.read-band .read-like,
+.read-band .read-like[aria-pressed="true"] {
+  gap: 0.375rem;
+  min-width: 2.75rem;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  background: none;
+  color: rgb(255 255 255 / 0.92);
+  font-size: var(--size-sm);
+  line-height: 1.125rem;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.read-band .read-like:is(:hover, :focus-visible) {
+  border-color: rgb(255 255 255 / 0.4);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.read-band .read-like[aria-pressed="true"] {
+  color: #ffc2da;
+}
+
+.read-band .read-like:focus-visible {
+  outline: 2px solid #8dd0ff;
+  outline-offset: 2px;
+}
+
+.read-band .read-like :is(.like-heart, .react-icon) {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* "▶ 참고 영상": a light plate like the card's party plate, at the strip's right end. It is a toggle
+   for the player, or a link for an address that is not YouTube's. */
+.read-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  margin-inline-start: auto;
+  padding: 0 0.875rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: rgb(255 255 255 / 0.9);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.7),
+    0 2px 0 rgb(0 0 0 / 0.25);
+  color: #153757;
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* With the play triangle, 2px from the start to the end: the triangle and the words drew 1.8 to
+   2px right of the middle (measured 2026-12-14). */
+.read-play:has(> svg) {
+  padding-inline: calc(0.875rem - 2px) calc(0.875rem + 2px);
+}
+
+.read-play:hover {
+  background: #fff;
+  color: #153757;
+  text-decoration: none;
+}
+
+.read-play[aria-expanded="true"] {
+  background: var(--sky);
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.read-play:focus-visible {
+  outline: 2px solid #8dd0ff;
+  outline-offset: 2px;
+}
+
+/* Under the band: the byline with 수정일, the fork line and the description. Each byline item
+   keeps to one line, so a narrow screen wraps between them; the dot stays with 수정일, so a wrap
+   never leaves it at a line's end. */
+.read-byline {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.read-by,
+.read-when {
+  white-space: nowrap;
+}
+
+/* The byline unit on one line (53): from 14 letters 12px, and as a last guard only {이름} is cut
+   with "…" so "작성자" and "선생님" stay. A flex item's edge spaces are not drawn, so the gaps are
+   a space's width laid out by gap; the text keeps its spaces for copying and screen readers. */
+.read-by {
+  display: inline-flex;
+  gap: 0.25em;
+  max-width: 100%;
+}
+
+.read-by.is-long {
+  font-size: var(--size-2xs);
+}
+
+.read-changed {
+  font-size: var(--size-2xs);
+}
+
+.read-person {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The clear time (5.10c "Clear time"): the closing line under the party panels, in the step
+   divider's grammar. */
+.read-clear-time {
+  margin: var(--space-5) 0 0;
+}
+
+/* The score and the clear time, 1em apart, each whole; stacked and centred when they do not fit
+   beside the rules (38.5). A flex line breaks at a piece's whole width first, so a piece breaks
+   inside only when it alone is wider than the line (a 30-letter score at 390). */
+.read-clear-time > .step-divider-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1em;
+}
+
+.closing-piece {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The read screen in the 100rem frame (33.2): the notices, the head, the party tabs, 편성 and the
+   delete keep the text column; the cards and the clear time take the frame, so long rows wrap
+   less. The popup keeps the whole screen in the text column. */
+.site-frame .page > .read {
+  max-width: none;
+}
+
+.read > * {
+  box-sizing: border-box;
+  max-width: 40rem;
+}
+
+.read > .tactic-view {
+  max-width: none;
+}
+
+.read .party-bar,
+.read .party-lineup {
+  max-width: 40rem;
+}
+
+/* Once the page's content is the full frame, two panes: the left column as above, the cards with
+   the clear time right under them (user decision 2026-12-11, 37.1) on the right from the top. A
+   container query, so it follows the sidebar's state. The section and the shown panel give their children to the grid (display: contents);
+   a panel that takes the focus itself (no card) stays a box in the left column. */
+.site-frame > .page:has(> .read) {
+  container: page / inline-size;
+}
+
+/* 99.9rem, not 100rem: the content box can come out a hair under the frame (fractional widths). */
+@container page (inline-size >= 99.9rem) {
+  .read {
+    display: grid;
+    grid-template-columns: 40rem minmax(0, 1fr);
+    /* At most six pieces on the left (two notices, the head, the tabs, 편성, the delete). The
+       cards span them and a closing 1fr row, which takes their extra height, so the left rows
+       do not stretch. */
+    grid-template-rows: repeat(6, auto) 1fr;
+    column-gap: var(--space-6);
+    align-items: start;
+  }
+
+  .read > .tactic-view,
+  .read .party-panel:not([hidden], [tabindex]) {
+    display: contents;
+  }
+
+  .read > *,
+  .read .tactic-view > *,
+  .read .party-panel > * {
+    grid-column: 1;
+  }
+
+  .read .party-bar {
+    margin-top: var(--space-6);
+  }
+
+  /* Grid items keep their margins: the notice's paragraph margin would start it below the cards. */
+  .read > :first-child {
+    margin-top: 0;
+  }
+
+  .read .party-panel > .party-cards {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .read .party-cards > .step-list {
+    margin-top: 0;
+  }
+}
+
+/* 390: the band takes the card's phone layout (the pictures as a band in the flow above the words);
+   the strip runs full bleed, the score on its own line, then the like and the video side by side. */
+@media (width < 40rem) {
+  .read-band {
+    --card-h: auto;
+    padding: 0 var(--space-3) var(--space-3) var(--space-4);
+  }
+
+  .read-band .ig-text {
+    padding: 0;
+  }
+
+  .page .read-band .read-title {
+    max-width: none;
+    font-size: var(--size-lg);
+  }
+
+  .read-score-value {
+    font-size: var(--size-xl);
+  }
+
+  .read-strip {
+    justify-content: flex-start;
+    margin: var(--space-2) calc(-1 * var(--space-3)) calc(-1 * var(--space-3))
+      calc(-1 * var(--space-4));
+    padding: var(--space-2) var(--space-3) var(--space-3) var(--space-4);
+  }
+
+  .read-strip-start {
+    display: contents;
+  }
+
+  .read-score {
+    flex: 1 0 100%;
+  }
+
+  .read-rule {
+    display: none;
+  }
+
+  .read-play {
+    margin-inline-start: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .read-band {
+    border-color: CanvasText;
+  }
+
+  .read-strip {
+    border-top-color: CanvasText;
+  }
+}
+
+/* "편집", "공유 설정", "복제해서 쓰기" and "팝업 창으로 보기": quiet utilities from the left, no plate until
+   hovered. */
+.read-utilities {
+  gap: var(--space-1);
+}
+
+.read-utilities :is(.tool-button, .popup-button) {
+  min-height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  text-decoration: none;
+}
+
+.read-utilities :is(.tool-button, .popup-button):hover {
+  border-color: var(--line);
+  background: var(--fog);
+}
+
+/* A hidden tactic's 복제해서 쓰기 keeps the off look of a tool button (dashed --line-off). */
+.read-utilities .tool-button[aria-disabled="true"],
+.read-utilities .tool-button[aria-disabled="true"]:hover {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+}
+
+.read-utilities .popup-button::before {
+  content: none;
+}
+
+.read-utilities .popup-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.read-utilities .popup-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* Below 30rem the popup goes (a phone only opens a new tab), so no button falls alone onto a second
+   line. */
+@media (width < 30rem) {
+  .read-utilities .popup-button {
+    display: none;
+  }
+}
+
+/* The mini player: the same box, fixed, when its place scrolls out of view above. Above the page's
+   own layers (up to 20), under the open narrow menu (40) and the dialogs (the top layer) (5.10c
+   "Stacking"). Beside the column from 1160px (its width set by the code), else docked at the
+   bottom right. */
+.read-player.is-mini {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+}
+
+.read-player.is-mini .video-bar {
+  flex-wrap: nowrap;
+  margin-top: 0.25rem;
+}
+
+.read-player.is-mini .video-bar > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  white-space: nowrap;
+}
+
+.read-player.is-mini .tool-button {
+  padding: 0 0.75rem;
+}
+
+.read-player.is-side {
+  right: 1rem;
+  bottom: 1rem;
+}
+
+.read-player.is-dock {
+  right: 0.75rem;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  width: min(60vw, 240px);
+}
+
+/* While docked, the footer's own bottom padding (the dock's height and its gap) leaves room for the
+   dock, so the footer stays in the sidebar column's row and the page ends at it (direction.md 5.10c);
+   the scroll padding keeps a focused element clear of the dock (WCAG 2.4.11). */
+:root.has-video-dock {
+  scroll-padding-bottom: var(--video-dock-pad);
+}
+
+:root.has-video-dock .site-footer {
+  padding-bottom: var(--video-dock-pad);
+}
+
+/* The preview and popup windows have no footer (user request 2026-12-15): their page keeps the
+   dock's room instead. */
+:root.has-video-dock .site:not(.site-frame) > .page {
+  padding-bottom: var(--video-dock-pad);
+}
+
+@media (width < 40rem) {
+  .read-player.is-dock .video-bar {
+    font-size: var(--size-2xs);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .read-player.is-mini {
+    animation: mini-player-in 160ms ease-out;
+  }
+}
+
+@keyframes mini-player-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
