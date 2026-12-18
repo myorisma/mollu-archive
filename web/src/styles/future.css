@@ -461,6 +461,11 @@
   paint-order: stroke fill;
 }
 
+/* In dark the navy stroke would vanish into the row: the white words alone (55.1 A). */
+:root[data-theme="dark"] .pickup-tab.is-text {
+  -webkit-text-stroke: 0;
+}
+
 /* "New" (55.3) over a 신규 student's top-left corner, tilted, clear of the face and the band. */
 .pickup-new {
   position: absolute;

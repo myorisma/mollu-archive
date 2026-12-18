@@ -563,7 +563,7 @@ for (const width of [1280, 390, 320]) {
     // Wrapping rows, 8px apart; the cards of a row line up.
     const room = await row
       .locator('.future-main')
-      .evaluate((element) => element.getBoundingClientRect().width - 20);
+      .evaluate((element) => element.getBoundingClientRect().width - 8);
     const perRow = Math.min(5, Math.floor((room + 8) / 80));
     if (width === 390) expect(perRow).toBe(3);
     const firstRow = boxes.filter((box) => Math.abs(box.y - boxes[0].y) < 1);
@@ -1454,8 +1454,9 @@ for (const theme of THEMES) {
         expect(m.stickers.map((each) => each.tag)).toEqual(Array(news).fill('IMG'));
         expect(m.tab.tag).toBe('IMG');
         expect(Math.round(m.tab.height)).toBe(40);
-        // Above the zone's line (55.1 A), 4px in; clear of the line above and of the stickers.
-        expect(Math.abs(m.tab.top - (m.zone.top - 44))).toBeLessThan(1);
+        // Above the zone's 2px line (55.1 A: 44px up from under it), 4px in; clear of the line above
+        // and of the stickers.
+        expect(Math.abs(m.tab.top - (m.zone.top + 2 - 44))).toBeLessThan(1);
         expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
         expect(m.tab.top, 'tab clear of the line above').toBeGreaterThanOrEqual(
           m.above.bottom - 0.5,
@@ -1490,7 +1491,7 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
 
   const m = await measureZone(page, '여섯 학생 이벤트');
   expect({ tag: m.tab.tag, text: m.tab.text }).toEqual({ tag: 'SPAN', text: 'Pick Up!' });
-  expect(Math.abs(m.tab.top - (m.zone.top - 44))).toBeLessThan(1);
+  expect(Math.abs(m.tab.top - (m.zone.top + 2 - 44))).toBeLessThan(1);
   expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
   expect(Math.round(m.tab.height)).toBe(40);
   expect(m.stickers.map((each) => [each.tag, each.text])).toEqual(Array(3).fill(['SPAN', 'New']));
