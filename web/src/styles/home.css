@@ -206,7 +206,9 @@
   text-shadow: none;
 }
 
+/* The white of .home-hero-text: base.css makes every h3 --ink, unreadable on the scrim. */
 .home-hero.is-scene .home-hero-name {
+  color: inherit;
   font-size: clamp(1.25rem, 2.4cqi, 2.25rem);
 }
 
