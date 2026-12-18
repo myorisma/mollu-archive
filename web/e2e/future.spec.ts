@@ -205,8 +205,11 @@ for (const width of [1920, 390]) {
             whole: chip.scrollWidth <= chip.clientWidth + 0.5,
           };
         });
-        return { right: outer.right, bottom: outer.bottom, height: outer.height, chips };
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return { right: outer.right, bottom: outer.bottom, height: outer.height, rem, chips };
       });
+      // The 8rem card of 62.7: the wrapped chips do not make it taller.
+      expect(Math.abs(box.height - 8 * box.rem)).toBeLessThan(0.5);
       // Two or three armors, the attack chip and the terrain.
       expect(box.chips.length).toBeGreaterThanOrEqual(4);
       for (const chip of box.chips) {
