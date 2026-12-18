@@ -158,6 +158,21 @@ function ForecastGroupsView({ forecast: all, now }: { forecast: Forecast; now: D
 }
 
 /**
+ * 진행 중's own height as `--ongoing-h` (52.5 "A column taller than the window"): one observer on the
+ * column's border box, one style write per size change, gone with the column.
+ */
+function measureColumn(column: HTMLElement | null) {
+  // No observer, no measure: --ongoing-h falls back to 0, the top to --space-6 (52.5).
+  if (!column || typeof ResizeObserver !== 'function') return;
+  const observer = new ResizeObserver(([entry]) => {
+    const height = entry.borderBoxSize?.[0]?.blockSize ?? column.offsetHeight;
+    column.style.setProperty('--ongoing-h', `${height}px`);
+  });
+  observer.observe(column);
+  return () => observer.disconnect();
+}
+
+/**
  * A month head (43.1): an sm Bold h2 with a rule to the right end, and its rows. 진행 중 is marked
  * for the wide page's right column (52.5).
  */
@@ -173,7 +188,11 @@ function MonthSection({
   children: ReactNode;
 }) {
   return (
-    <section className={ongoing ? 'future-group is-ongoing' : 'future-group'} aria-labelledby={id}>
+    <section
+      ref={ongoing ? measureColumn : undefined}
+      className={ongoing ? 'future-group is-ongoing' : 'future-group'}
+      aria-labelledby={id}
+    >
       <h2 id={id} className="future-month">
         {head}
       </h2>
