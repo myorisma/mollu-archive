@@ -636,9 +636,11 @@
     grid-column: 1;
   }
 
+  /* 52.5: by the top when the column fits the window, by the bottom when it is taller (its own
+     height, --ongoing-h, set by the page; 0 before it is measured). */
   .future-rows > .is-ongoing {
     position: sticky;
-    top: var(--space-6);
+    top: min(var(--space-6), calc(100dvh - var(--ongoing-h, 0px) - var(--space-6)));
     grid-column: 2;
     grid-row: 1 / span 99;
   }
