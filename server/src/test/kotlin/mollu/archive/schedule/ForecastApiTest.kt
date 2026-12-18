@@ -7,6 +7,7 @@ import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -98,6 +99,7 @@ class ForecastApiTest {
                 "/images/events/enter/844-0123456789ab.png",
                 null,
                 null,
+                null,
             ),
             rerun.event,
         )
@@ -117,7 +119,7 @@ class ForecastApiTest {
             rerun.pickups.single().students,
         )
         val other = response.items[2]
-        assertEquals(ForecastEventResponse(845, EventRunType.FIRST, null, null, null, null, null), other.event)
+        assertEquals(ForecastEventResponse(845, EventRunType.FIRST, null, null, null, null, null, null), other.event)
         assertEquals(kst("2027-01-29T11:00"), other.startsAt)
         assertEquals(3, response.items.size)
     }
@@ -135,6 +137,7 @@ class ForecastApiTest {
                 "테스트 이벤트",
                 "/images/events/banner/844-0123456789ab.png",
                 "/images/events/enter/844-0123456789ab.png",
+                null,
                 null,
                 null,
             ),
@@ -475,6 +478,46 @@ class ForecastApiTest {
         assertNull(down.event!!.mainUrl)
         assertNull(down.event.logoUrl)
         assertEquals("/images/events/banner/844-0123456789ab.png", down.event.bannerUrl)
+    }
+
+    @Test
+    fun `the event carries its key art from the notice, null when missing or taken down`() {
+        // The kind is key_art, the prefix events/key-art/; the source is the notice's address.
+        dsl.execute(
+            "insert into event_pictures (event_id, kind, storage_key, source_url, copied_from, created_at, " +
+                "updated_at) values (844, 'key_art', 'events/key-art/844-0123456789ab.webp', ?, 'upload', now(), now())",
+            "https://forum.nexon.com/bluearchive/board_view?thread=9",
+        )
+        assertThrows<RuntimeException> {
+            dsl.execute(
+                "insert into event_pictures (event_id, kind, storage_key, created_at, updated_at) " +
+                    "values (845, 'key_art', 'events/key_art/845-0123456789ab.webp', now(), now())",
+            )
+        }
+
+        val rerun = forecasts.forecast(now).items.first { it.event?.eventId == 844 }
+        assertEquals("/images/events/key-art/844-0123456789ab.webp", rerun.event!!.keyArtUrl)
+        assertNull(
+            forecasts
+                .forecast(now)
+                .items
+                .first { it.event?.eventId == 845 }
+                .event!!
+                .keyArtUrl,
+        )
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'events/key-art/', 'test', now())",
+        )
+        assertNull(
+            forecasts
+                .forecast(now)
+                .items
+                .first { it.event?.eventId == 844 }
+                .event!!
+                .keyArtUrl,
+        )
     }
 
     @Test

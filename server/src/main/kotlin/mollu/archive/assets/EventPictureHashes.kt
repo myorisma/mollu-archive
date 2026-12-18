@@ -219,4 +219,18 @@ object EventPictureHashes {
      * its banner, and `mollu event-pictures main` fails until pins are added.
      */
     val MAIN: Map<Int, String> = emptyMap()
+
+    /**
+     * The home's event key art (spec 11.1 v1.207), by the SHA-256 of the WebP the upload makes
+     * ([EventMainPicture]), each with the address of the official Korean notice it was taken from (the
+     * row's source). Each file is fetched only after the user's OK, so none is pinned yet: an event
+     * without one shows its main picture, and `mollu event-pictures key_art` fails until pins are added.
+     */
+    val KEY_ART: Map<Int, KeyArtPin> = emptyMap()
 }
+
+/** One key art pin: the stored WebP's SHA-256 and the notice address it came from. */
+data class KeyArtPin(
+    val sha256: String,
+    val noticeUrl: String,
+)

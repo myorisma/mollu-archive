@@ -92,6 +92,12 @@ enum class BaseDataCommand(
     FILL_EVENT_LOGO("fill-event-logo"),
 
     /**
+     * Records the home's event key art that a person uploaded from a local folder into
+     * event_pictures (spec 6.2, 11.1 v1.207). Sends no request.
+     */
+    FILL_EVENT_KEY_ART("fill-event-key-art"),
+
+    /**
      * Records the 미래시 card pictures (제약해제결전 bosses and background, drill enemies and rule
      * icons, 전술대항전 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
      * 11.1). Sends no request.
@@ -191,6 +197,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_EVENT_LOGO -> {
                     it.getBean(EventPictureFiller::class.java).run(EventPictureKind.LOGO).exitCode
+                }
+
+                BaseDataCommand.FILL_EVENT_KEY_ART -> {
+                    it.getBean(EventPictureFiller::class.java).run(EventPictureKind.KEY_ART).exitCode
                 }
 
                 BaseDataCommand.FILL_RAID_PICTURES -> {

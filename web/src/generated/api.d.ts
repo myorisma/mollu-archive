@@ -941,6 +941,7 @@ export interface components {
             enterUrl?: string | null;
             /** Format: int32 */
             eventId?: number | null;
+            keyArtUrl?: string | null;
             logoUrl?: string | null;
             mainUrl?: string | null;
             name?: string | null;
@@ -1139,9 +1140,31 @@ export interface components {
             month: number;
             name: string;
         };
+        HomeMainStory: {
+            jp?: components["schemas"]["HomeMainStoryChapter"] | null;
+            kr?: components["schemas"]["HomeMainStoryChapter"] | null;
+        };
+        HomeMainStoryChapter: {
+            /** Format: int32 */
+            chapter: number;
+            pictureUrl?: string | null;
+            /** Format: date-time */
+            startsAt: string;
+            volume: string;
+        };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
+            mainStory: components["schemas"]["HomeMainStory"];
+            tacticalChallengeNext?: components["schemas"]["HomeTacticalChallengeNext"] | null;
             updateNotes: components["schemas"]["HomeUpdateNote"][];
+        };
+        HomeTacticalChallengeNext: {
+            /** Format: int32 */
+            season: number;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
         };
         HomeUpdateNote: {
             entries: components["schemas"]["ScheduleEntryInput"][];
@@ -2828,7 +2851,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays and the latest three Korean schedule notices. */
+            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술대항전 season. */
             200: {
                 headers: {
                     [name: string]: unknown;

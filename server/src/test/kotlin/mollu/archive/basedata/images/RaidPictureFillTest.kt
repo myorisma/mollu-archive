@@ -1,8 +1,10 @@
 package mollu.archive.basedata.images
 
+import com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.EventMainPicture
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.RaidPicture
 import mollu.archive.assets.RaidPictureHashes
@@ -19,9 +21,14 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 import kotlin.io.path.writeBytes
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -139,6 +146,62 @@ class RaidPictureFillTest : BaseDataDbTest() {
         lines.clear()
         assertEquals(0, upload(RaidPictureKind.MULTI_FLOOR_RAID, raid))
         assertEquals(2, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `a main story volume banner goes up as lossless WebP at its own size, and the fill records it`() {
+        // A made-up 98x34 picture with a transparent corner, no game image.
+        val image = BufferedImage(98, 34, BufferedImage.TYPE_INT_ARGB)
+        for (y in 0 until 34) {
+            for (x in 0 until 98) {
+                image.setRGB(
+                    x,
+                    y,
+                    if (x <
+                        20
+                    ) {
+                        0
+                    } else {
+                        (0xFF shl 24) or (x shl 16) or (y shl 8) or 0x40
+                    },
+                )
+            }
+        }
+        val png = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        folder.resolve("vol-9.png").writeBytes(png)
+        val webp = EventMainPicture.lossless(png)
+        val pictures = listOf(RaidPicture(RaidPictureKind.MAIN_VOLUME, "vol-9", sha256(webp)))
+        assertEquals("vol-9.png", pictures.single().fileName)
+
+        assertEquals(0, upload(RaidPictureKind.MAIN_VOLUME, pictures), lines.toString())
+
+        val key = store.list(AssetPrefixes.MAIN_VOLUME).single()
+        assertTrue(Regex("^stories/main-volume/vol-9-[0-9a-f]{12}\\.webp$").matches(key), key)
+        assertTrue(store.read(key)!!.contentEquals(webp), "the same bytes every run")
+        val reader = WebPImageReaderSpi().createReaderInstance(null)
+        reader.input = MemoryCacheImageInputStream(ByteArrayInputStream(webp))
+        val decoded = reader.read(0)
+        assertEquals(listOf(98, 34), listOf(decoded.width, decoded.height))
+        for ((x, y) in listOf(0 to 0, 19 to 33, 20 to 0, 97 to 33, 50 to 17)) {
+            val expected = image.getRGB(x, y)
+            val actual = decoded.getRGB(x, y)
+            // Lossless: every colour the same, and the corner still transparent.
+            if (expected ushr 24 ==
+                0
+            ) {
+                assertEquals(0, actual ushr 24, "($x, $y)")
+            } else {
+                assertEquals(expected, actual, "($x, $y)")
+            }
+        }
+
+        val result = filler.run(store) { if (it == RaidPictureKind.MAIN_VOLUME) pictures else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(1, result.filled(RaidPictureKind.MAIN_VOLUME))
+        assertEquals(key, row(RaidPictureKind.MAIN_VOLUME, "vol-9")!!.storageKey)
+        assertEquals(RaidPictureKind.MAIN_VOLUME, RaidPictureKind.of("main-volume"))
+        assertEquals(setOf("image/webp"), AssetPrefixes.contentTypes[AssetPrefixes.MAIN_VOLUME])
     }
 
     @Test
@@ -280,7 +343,7 @@ class RaidPictureFillTest : BaseDataDbTest() {
     @Test
     fun `every pinned picture is a distinct file, and the rule icons and maps are the ones the cards use`() {
         val all = RaidPictureKind.entries.flatMap { it.pictures }
-        assertEquals(listOf(4, 5, 57, 14), RaidPictureKind.entries.map { it.pictures.size })
+        assertEquals(listOf(4, 5, 57, 14, 7), RaidPictureKind.entries.map { it.pictures.size })
         assertEquals(all.size, all.map { it.sha256 }.toSet().size)
         assertTrue(all.all { it.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(
@@ -297,5 +360,9 @@ class RaidPictureFillTest : BaseDataDbTest() {
             listOf("indoor", "outdoor", "street").flatMap { p -> (1..4).map { "${p}_0$it" } } +
                 RaidPictureKind.ARENA_OBSCURED + RaidPictureKind.ARENA_TILE
         assertEquals(mapKeys.toSet(), RaidPictureHashes.ARENA_MAP.keys)
+        assertEquals(
+            setOf("vol-4", "vol-5", "vol-6", "part2-prologue", "part2-vol-1", "part2-vol-2", "part2-vol-3"),
+            RaidPictureHashes.MAIN_VOLUME.keys,
+        )
     }
 }
