@@ -1,6 +1,7 @@
 package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
 import mollu.archive.schedule.DungeonType
@@ -553,6 +554,10 @@ internal object SchaleDbScheduleParser {
                 dungeonType = node.code("DungeonType", "TimeAttack", id, DungeonType::fromSchaleDb),
                 terrain = node.code("Terrain", "TimeAttack", id, Terrain::fromSchaleDb),
                 armorTypes = listOf(node.code("ArmorType", "TimeAttack", id, ArmorType::fromSchaleDb)),
+                attackType =
+                    node.get("BulletType")?.takeUnless { it.isNull }?.let {
+                        node.code("BulletType", "TimeAttack", id, BossAttackType::fromSchaleDb)
+                    },
             )
         }
 
@@ -578,7 +583,28 @@ internal object SchaleDbScheduleParser {
                 armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
                 bossName = boss.bossName,
                 bossKey = boss.bossKey,
+                attackType = highestAttackType(node, id),
             )
+        }
+
+        /**
+         * The last value of the per-difficulty `BulletType` list, the highest difficulty (spec 6.2
+         * v1.214); null when the list is missing. An empty list or an unknown last value fails the entry.
+         */
+        private fun highestAttackType(
+            node: JsonNode,
+            id: Int,
+        ): BossAttackType? {
+            val list = node.get("BulletType")?.takeUnless { it.isNull } ?: return null
+            val last =
+                list
+                    .takeIf { it.isArray }
+                    ?.lastOrNull()
+                    ?.takeIf { it.isString }
+                    ?.stringValue()
+                    ?: throw EntryException("MultiFloorRaid $id: BulletType is not a list of text values")
+            return BossAttackType.fromSchaleDb(last)
+                ?: throw EntryException("MultiFloorRaid $id: unknown BulletType ${quote(last)}")
         }
 
         /** Every listed multi floor raid's boss name and key, by ID; empty when the list is missing. */

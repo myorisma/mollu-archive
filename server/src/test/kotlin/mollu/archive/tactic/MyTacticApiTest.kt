@@ -152,7 +152,7 @@ class MyTacticApiTest : TacticDbTest() {
         assertEquals(
             json.readTree(
                 """{"key":"alpha","name":"보스 alpha","portraitUrl":null,"lobbyBgUrl":null,""" +
-                    """"portraitFace":{"x":50,"y":50,"scale":1.0}}""",
+                    """"portraitFace":{"x":50,"y":50,"scale":1.0},"attackType":null}""",
             ),
             item["boss"],
         )

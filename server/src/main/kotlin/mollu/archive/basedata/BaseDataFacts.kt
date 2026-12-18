@@ -64,6 +64,10 @@ data class BossFacts(
     val terrains: List<Terrain>,
     val maxDifficultyJp: Difficulty?,
     val maxDifficultyGlobal: Difficulty?,
+    /** Below Insane (spec 5 "공격 타입 (boss)"); null when unknown. */
+    val attackType: BossAttackType? = null,
+    /** From Insane up; null when unknown. */
+    val attackTypeInsane: BossAttackType? = null,
 ) : BaseDataFacts {
     override fun entity(): BaseDataEntity = BaseDataEntity.BOSS
 
@@ -114,6 +118,8 @@ fun SchaleDbBoss.toFacts(key: String = pathName): BossFacts =
         terrains = terrains,
         maxDifficultyJp = maxDifficultyJp,
         maxDifficultyGlobal = maxDifficultyGlobal,
+        attackType = attackType,
+        attackTypeInsane = attackTypeInsane,
     )
 
 /** [bossKey] is the `bosses.key` of the boss whose `external_id` is [SchaleDbSeason.raidId]. */

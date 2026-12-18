@@ -2,6 +2,7 @@ package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.RecruitKind
@@ -238,9 +239,24 @@ class SchaleDbParserTest {
                 terrains = listOf(Terrain.STREET, Terrain.OUTDOOR),
                 maxDifficultyJp = Difficulty.LUNATIC,
                 maxDifficultyGlobal = Difficulty.LUNATIC,
+                attackType = BossAttackType.EXPLOSION,
+                attackTypeInsane = BossAttackType.PIERCE,
             ),
             bosses.getValue("alpha"),
         )
+    }
+
+    @Test
+    fun `a boss's attack types are read, and an unknown one fails that boss only`() {
+        assertEquals(BossAttackType.SONIC, bosses.getValue("charlie").attackTypeInsane)
+
+        val raids = String(SchaleDbFixtures.read("raids.min.json"))
+        val bad = raids.replace(""""BulletTypeInsane": "Pierce"""", """"BulletTypeInsane": "Laser"""")
+        check(bad != raids)
+        val result = parser.parse(SchaleDbFixtures.files().copy(raids = bad.toByteArray())).bosses
+
+        assertEquals(mapOf(801 to "unknown BulletTypeInsane \"Laser\""), result.failedKeys)
+        assertEquals(listOf("bravo", "charlie"), result.items.map { it.pathName })
     }
 
     @Test

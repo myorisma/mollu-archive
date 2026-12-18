@@ -51,6 +51,28 @@ enum class AttackType(
 }
 
 /**
+ * Attack type of a boss (`BulletType`, `BulletTypeInsane`; spec 5 "공격 타입 (boss)"). Apart from
+ * [AttackType] because only a boss has `normal` (일반).
+ */
+enum class BossAttackType(
+    override val code: String,
+    val schaleDb: String,
+) : BaseDataCode {
+    NORMAL("normal", "Normal"),
+    EXPLOSION("explosion", "Explosion"),
+    PIERCE("pierce", "Pierce"),
+    MYSTIC("mystic", "Mystic"),
+    SONIC("sonic", "Sonic"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): BossAttackType? = codeOf<BossAttackType>(code)
+
+        fun fromSchaleDb(value: String): BossAttackType? = entries.firstOrNull { it.schaleDb == value }
+    }
+}
+
+/**
  * Armor type: the defense type of a student and the armor type of a boss (`ArmorType`,
  * `SubArmorType`, the keys of `OpenDifficulty`).
  */

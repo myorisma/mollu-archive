@@ -11,6 +11,7 @@ import mollu.archive.account.AccountError
 import mollu.archive.account.AccountException
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
@@ -108,6 +109,11 @@ data class MyTacticBoss(
      * no picture.
      */
     val portraitFace: PortraitFace,
+    /**
+     * The boss's attack type for the tactic's difficulty (spec 5 "공격 타입 (boss)"): the Insane value
+     * for INSANE, TORMENT and LUNATIC, else the one below; null when unknown.
+     */
+    val attackType: BossAttackType?,
 )
 
 /**

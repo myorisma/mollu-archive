@@ -810,6 +810,10 @@ export interface components {
         BossResponse: {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            /** @enum {string|null} */
+            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
             bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
             insaneFace: components["schemas"]["PortraitFace"];
@@ -986,6 +990,8 @@ export interface components {
         };
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
             bossKey: string;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1048,6 +1054,8 @@ export interface components {
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
             bossKey?: string | null;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1103,6 +1111,8 @@ export interface components {
         ForecastTimeAttackResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             artUrl?: string | null;
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
             groundUrl?: string | null;
@@ -1380,6 +1390,8 @@ export interface components {
             terrain: "street" | "outdoor" | "indoor";
         };
         MyTacticBoss: {
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -1981,6 +1993,8 @@ export interface components {
         TacticBoss: {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;

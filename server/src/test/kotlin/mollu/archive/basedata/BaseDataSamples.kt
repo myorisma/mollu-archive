@@ -33,6 +33,8 @@ object BaseDataSamples {
             terrains = listOf(Terrain.STREET, Terrain.OUTDOOR),
             maxDifficultyJp = Difficulty.LUNATIC,
             maxDifficultyGlobal = Difficulty.LUNATIC,
+            attackType = BossAttackType.EXPLOSION,
+            attackTypeInsane = BossAttackType.PIERCE,
         )
 
     val season =

@@ -528,6 +528,24 @@ class TacticListApiTest : TacticDbTest() {
         assertSameAsCard(insane)
     }
 
+    @Test
+    fun `the boss's attack type is the one for the tactic's difficulty, on the card and the read response`() {
+        dsl.execute("update bosses set attack_type = 'normal', attack_type_insane = 'pierce' where key = 'alpha'")
+        val cases =
+            mapOf(
+                tactic { it.difficulty = Difficulty.EXTREME } to "normal",
+                tactic() to "pierce",
+                tactic { it.difficulty = Difficulty.TORMENT } to "pierce",
+                tactic { it.bossKey = TacticTestData.BRAVO } to null,
+            )
+        val cards = byId(list())
+        for ((publicId, expected) in cases) {
+            for (boss in listOf(cards.getValue(publicId)["boss"], read(publicId)["boss"])) {
+                assertEquals(expected, boss["attackType"].takeUnless { it.isNull }?.stringValue(), publicId)
+            }
+        }
+    }
+
     // ---- refusals ----
 
     @Test

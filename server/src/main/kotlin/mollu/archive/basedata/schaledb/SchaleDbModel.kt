@@ -2,6 +2,7 @@ package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.RecruitKind
@@ -136,6 +137,10 @@ data class SchaleDbBoss(
     val maxDifficultyJp: Difficulty?,
     /** Null when the boss is not released in the global service. */
     val maxDifficultyGlobal: Difficulty?,
+    /** `BulletType`, below Insane; null when the source has none. */
+    val attackType: BossAttackType? = null,
+    /** `BulletTypeInsane`, from Insane up; null when the source has none. */
+    val attackTypeInsane: BossAttackType? = null,
 )
 
 /** `region/content/external_id`, which is also the season key of a correction. */

@@ -495,7 +495,9 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(ScheduleCounts(added = 1), first.details!!.schedule.jpOnlyTimeAttacks)
         assertEquals(ScheduleCounts(unchanged = 1), second.details!!.schedule.jpOnlyTimeAttacks)
         assertEquals(
-            listOf(2 to TimeAttackDetails(2, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY))),
+            listOf(
+                2 to TimeAttackDetails(2, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY), BossAttackType.NORMAL),
+            ),
             jpOnlyRows(),
         )
 
