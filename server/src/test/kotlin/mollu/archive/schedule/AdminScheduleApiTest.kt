@@ -268,6 +268,30 @@ class AdminScheduleApiTest : TacticDbTest() {
         )
     }
 
+    /** Home plan 3a: a maintenance window needs its end and comes from Korean notices only. */
+    @Test
+    fun `a maintenance window takes a start and an end, on Korean notices only`() {
+        val window = """{"kind":"maintenance","startsAt":"$START","endsAt":"$END"}"""
+        assertEquals(
+            listOf("endRequired /entries/0/endsAt"),
+            refusals(
+                save(draft(KR_URL, entries = listOf("""{"kind":"maintenance","startsAt":"$START","endsAt":null}"""))),
+            ),
+        )
+        assertEquals(
+            listOf("kindNotForRegion /entries/0/kind"),
+            refusals(save(draft(JP_URL, region = "\"jp\"", entries = listOf(window)))),
+        )
+        save(draft(KR_URL, entries = listOf(window))).andExpect { status { isOk() } }
+        assertEquals(
+            listOf("maintenance" to "{}"),
+            dsl
+                .select(SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .fetch { it.value1()!! to it.value2()!!.data() },
+        )
+    }
+
     @Test
     fun `an event ID is SchaleDB's, or a rerun's own ID that only a rerun may carry`() {
         insertEvent(844, "테스트 이벤트")

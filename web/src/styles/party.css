@@ -1,0 +1,481 @@
+/* "시작 스킬 순서" (plan 3.4b, 3.5): the band, the toggle at its left in the editor, then the row. */
+.skill-area {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.skill-band-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* The lean (skewX about the middle) moves the top edge right of the box, and the bottom edge
+   left of it, by half the height × tan 10°. The band fills its row from edge to edge, so that much
+   is kept free at each end (--skill-band-lean): otherwise the corners poke out of the column, and
+   in the editor past the sticky bar above it. The height is the band's own: one line of text and
+   the 6px above and below it here, the toggle's in the editor. */
+.skill-band {
+  --skill-band-height: calc(1.4em + 12px);
+  --skill-band-lean: calc(var(--skill-band-height) / 2 * tan(10deg));
+  flex: 1;
+  box-sizing: border-box;
+  min-height: var(--skill-band-height);
+  margin: 0 var(--skill-band-lean);
+  padding: 6px var(--space-3);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  transform: skewX(-10deg);
+}
+
+.skill-band > span {
+  display: inline-block;
+  transform: skewX(10deg);
+}
+
+/* The editor's band takes the toggle's height, left-aligned: first the tag that points at the
+   toggle, then the label (direction.md 27 "시작 스킬 band and hint"). */
+.skill-band-row:has(> .skill-toggle) {
+  align-items: stretch;
+}
+
+/* The lean is kept free only at the end: at the start the corner falls in the gap after the
+   toggle. */
+.skill-toggle + .skill-band {
+  --skill-band-height: 3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px 10px;
+  margin-inline: 0 var(--skill-band-lean);
+  padding-block: 4px;
+  padding-inline: 8px 16px;
+  text-align: start;
+}
+
+.skill-band-tag {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* The start-skill mode's square toggle: pressed in when on, the band then reads "지정 중". */
+.skill-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.skill-toggle-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.skill-toggle-tick {
+  stroke: var(--paper);
+}
+
+.skill-toggle[aria-pressed="true"] {
+  background: var(--ink);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
+  color: var(--paper);
+}
+
+.skill-toggle[aria-pressed="true"] .skill-toggle-tick {
+  stroke: var(--ink);
+}
+
+.skill-toggle[aria-disabled="true"] {
+  border-style: dashed;
+  border-color: var(--line-off);
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.skill-toggle:focus-visible {
+  outline-offset: 3px;
+}
+
+.skill-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.5;
+}
+
+.skill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+}
+
+/* A small card: ground, face, band and glow only, 72 by 62. */
+.fcard-mini {
+  --fc-w: 4.5rem;
+  --fc-h: 3.875rem;
+
+  display: block;
+  width: var(--fc-w);
+}
+
+.fcard-mini .fcard-win {
+  inset: 1.5px 1.5px calc(10% - 0.4px);
+  border-radius: 6px 5px 1px 8px;
+}
+
+/* A name in place of a face, smaller, to stay inside the small card. */
+.fcard-mini .fcard-noface {
+  padding: 0 2px;
+  font-size: var(--size-2xs);
+}
+
+.skill-empty-box {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: var(--fc-h);
+  border: 2px solid var(--skill-empty-edge);
+  border-radius: var(--radius-m);
+  color: var(--skill-empty-ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  transform: skewX(-10deg);
+}
+
+/* The editor's small cards are buttons (a press takes one out); a dragged one leaves a faint place. */
+.skill-card {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.skill-item.is-dragging {
+  opacity: 0.4;
+}
+
+/* The cards' focus ring stands off the leaning card, never along its
+   edge. */
+.fcard-hit:focus-visible,
+.skill-card:focus-visible {
+  outline: none;
+}
+
+.fcard-hit:focus-visible + .fcard-card,
+.skill-card:focus-visible .fcard-card {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* The party notice (direction.md 29.4): what a card press did, and "되돌리기" after a removal, in
+   a --mist box with a 4px --sky-press bar on the left. It stays until the next action in the
+   party. The sentence wraps at the left and "되돌리기" stays pinned at the box's right end, so a
+   repeated undo is one aim. */
+.party-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border-left: 4px solid var(--sky-press);
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 500;
+}
+
+.party-status-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+
+/* Kept in the page while empty, so that the first notice is heard: no box until then. */
+.party-status.is-empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* "되돌리기": the white ig-sub, compact (a 34px plate in a 44px press box). Inside the notice its
+   edge is --line-strong, 3.20:1 on --mist; the family's own edge would be 1.40:1. */
+.party-status .party-undo {
+  flex: none;
+  gap: 0.3em;
+  margin-left: auto;
+  --ig-edge: var(--line-strong);
+}
+
+.party-status .party-undo .undo-icon {
+  margin-right: 0;
+}
+
+/* Forced colors drop the --mist ground: a 1px CanvasText border keeps the box (the bar stays 4px). */
+@media (forced-colors: active) {
+  .party-status:not(.is-empty) {
+    border: 1px solid CanvasText;
+    border-left-width: 4px;
+  }
+}
+
+@media (width < 48rem) {
+  .fboard {
+    gap: var(--space-4) 0.875rem;
+  }
+
+  .fgroup,
+  .fcard,
+  .fcard-empty {
+    --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem);
+    --fc-h: calc(var(--fc-w) * 0.93);
+  }
+
+  .fcard-mini {
+    --fc-w: 3.5rem;
+    --fc-h: 3rem;
+  }
+
+  .fcards {
+    gap: 6px;
+  }
+
+  .fcard-assist,
+  .fcard-base,
+  .fcard-empty-box {
+    font-size: var(--size-xs);
+  }
+
+  .fcard-base.is-long {
+    font-size: var(--size-2xs);
+  }
+
+  .fcard-role {
+    font-size: var(--size-2xs);
+  }
+
+  /* A phone's card is narrow: the form plate goes over the name, not beside it. */
+  .fcard.has-form .fcard-label {
+    grid-template-areas: "form" "base" "variant";
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .skill-toggle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  /* The tag and the label take two lines on a phone: tighter lines keep both inside the toggle's
+     height (direction.md 27 "시작 스킬 band and hint"). */
+  .skill-toggle + .skill-band {
+    --skill-band-height: 2.75rem;
+    padding-block: 2px;
+    row-gap: 0;
+    line-height: 1.2;
+  }
+
+  .skill-toggle + .skill-band .skill-band-tag {
+    padding-block: 0;
+    line-height: 1.2;
+  }
+}
+
+.start-hp,
+.party-empty {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+}
+
+.start-skill-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* In the sentence the name runs on in one line, variant and all. */
+.start-skill-name .student-name {
+  display: inline;
+}
+
+/* A found row of the student picker (direction.md 5.8 "찾은 학생 줄"): the name on one line, the
+   variant in brackets after it (.student-name-variant). A name too long for a narrow window runs on to the next line, not
+   cut, so its end can be seen, by the long text rule (direction.md 3.4): at a
+   space or before the bracket, not inside a word. Here, before the names-hidden rules. */
+.picker-row .student-name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--space-1);
+  text-wrap: balance;
+}
+
+/* A row found by an alias only (direction.md 22절): the name keeps its width, the alias after it
+   on the same line gives way first (its basis is 0). When even the name does not fit, the name
+   wraps too and the state pill keeps its place in the row (320px). */
+.picker-row.has-alias .student-name {
+  flex: 0 1 auto;
+}
+
+/* In the student add panel (plan 3.2c) the name keeps 6rem at least on its line: the buttons go
+   under it on a narrow screen rather than squeeze it. */
+.add-panel .picker-row .student-name {
+  flex: 1 1 6rem;
+}
+
+.picker-row-alias {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start-skill-name .student-name-variant {
+  margin-inline-start: 0;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* "구성원 스펙 자세히": the summary's mark is the order triangle between blocks, turned when open. */
+/* A grid item of the lineup: without this the table widens the page, not its own box. */
+.spec-details {
+  min-width: 0;
+}
+
+.spec-details summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  list-style: none;
+  cursor: pointer;
+}
+
+.spec-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.spec-details summary::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 10px;
+  background-color: currentColor;
+  mask-image: url("../assets/next-triangle.svg");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.spec-details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+@media (forced-colors: active) {
+  .spec-details summary::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+/* Only the table scrolls sideways where the column is too narrow for it. */
+/* Positioned, so that the hidden "없음" of a cell far to the right scrolls with the table and does
+   not widen the page. */
+.spec-table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+.spec-table {
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.spec-table th,
+.spec-table td {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+/* Every value column and its head centred, the student column at the start (direction.md 38.1). */
+.spec-table td,
+.spec-table thead th:not(:first-child) {
+  text-align: center;
+}
+
+.spec-table thead th {
+  color: var(--ink-muted);
+  vertical-align: bottom;
+}
+
+.spec-order {
+  display: block;
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.spec-none {
+  color: var(--ink-muted);
+}
+
+/* The 성급 cell's one star (direction.md 34.1, 38.1): the 편성 card's star, upright and 27 by 26px,
+   alone in a 32px cell, with no box behind it in either theme. --fc-ch is the card's hundredth for
+   a CSS star (28 of them) 26px tall, so the fallback's text digit keeps the card's 60% of the star;
+   the sprite's digit is half the box and its white edge stays at its 0.6px floor either way. */
+.spec-star {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  vertical-align: middle;
+  forced-color-adjust: none;
+}
+
+.spec-star .fcard-stars {
+  --fc-ch: calc(26px / 28);
+
+  position: relative;
+  inset: auto;
+  width: 27px;
+  height: 26px;
+  transform: none;
+}

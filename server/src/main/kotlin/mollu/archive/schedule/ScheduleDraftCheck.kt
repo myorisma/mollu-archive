@@ -195,6 +195,9 @@ class ScheduleDraftCheck(
                 }
             }
 
+            // The period is the whole window; its end is required by [mayHaveNoEnd].
+            is ScheduleEntryInput.Maintenance -> {}
+
             is ScheduleEntryInput.Other -> {
                 val label = entry.label
                 val ok =
@@ -290,6 +293,10 @@ class ScheduleDraftCheck(
 
             is ScheduleEntryInput.TacticalChallenge -> {
                 TacticalChallengeDetails(entry.season, entry.mapKey)
+            }
+
+            is ScheduleEntryInput.Maintenance -> {
+                MaintenanceDetails
             }
 
             is ScheduleEntryInput.Other -> {

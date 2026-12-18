@@ -15,18 +15,18 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 
 /**
- * The server half of the 미래시 event pictures (spec 6.2 `event_pictures`, 11.1): the
- * `fill-event-banners` and `fill-event-enter` commands. The pictures are uploaded from a local
+ * The server half of the event pictures (spec 6.2 `event_pictures`, 11.1): the
+ * `fill-event-banners`, `fill-event-enter`, `fill-event-main`, `fill-event-logo` and `fill-event-key-art` commands. The pictures are uploaded from a local
  * folder first (`event-pictures`, [mollu.archive.assets.EventPictureUpload]); this command then
  * looks in the store and records each key in the kind's row of `event_pictures`, with
- * [ClassImageUpload.RECORDED_SOURCE] as its source. It sends no request to any site and never
+ * [ClassImageUpload.RECORDED_SOURCE] as its source (key art: its notice address in the code). It sends no request to any site and never
  * writes to the store. The same rules as [BossArtFiller], per event:
  *
  * - the events looked at are those the code knows, those that already have a row of the kind, and
  *   those an object under the kind's prefix names (`<event ID>-<hash>.png`); other keys are ignored;
  * - no object is `noSource` (the row stays as it is, or is not made); more than one is
  *   `ambiguousFile`; one for an event the code does not know is `sourceNotAllowed`; one is read
- *   back, and only a PNG of at most 1 MB whose bytes match the hash in its key and the full SHA-256
+ *   back, and only a PNG (the main picture and key art: a WebP) of at most 1 MB whose bytes match the hash in its key and the full SHA-256
  *   in the code is recorded, with one statement that applies only when the row is not taken down
  *   and no takedown flag covers the kind's prefix.
  *
@@ -80,8 +80,10 @@ class EventPictureFiller(
                             row?.sourceUrl,
                             row?.copiedFrom,
                             row?.takenDown == true,
-                            { key -> record(kind, eventId, key) },
+                            { key -> record(kind, eventId, key, known[eventId]?.sourceUrl ?: SOURCE) },
                             { reason, message -> EventPictureFailure(eventId, reason, message) },
+                            kind.stored,
+                            known[eventId]?.sourceUrl ?: SOURCE,
                         )
                     }
                 },
@@ -104,6 +106,7 @@ class EventPictureFiller(
         kind: EventPictureKind,
         eventId: Int,
         key: String,
+        source: String,
     ): Boolean {
         val t = EVENT_PICTURES
         val now = DSL.currentOffsetDateTime()
@@ -115,7 +118,7 @@ class EventPictureFiller(
                         DSL.value(eventId),
                         DSL.value(kind.value),
                         DSL.value(key),
-                        DSL.value(SOURCE),
+                        DSL.value(source),
                         DSL.value(SOURCE),
                         now,
                         now,
@@ -123,7 +126,7 @@ class EventPictureFiller(
             ).onConflict(t.EVENT_ID, t.KIND)
             .doUpdate()
             .set(t.STORAGE_KEY, key)
-            .set(t.SOURCE_URL, SOURCE)
+            .set(t.SOURCE_URL, source)
             .set(t.COPIED_FROM, SOURCE)
             .set(t.UPDATED_AT, now)
             .where(t.TAKEN_DOWN.isFalse)

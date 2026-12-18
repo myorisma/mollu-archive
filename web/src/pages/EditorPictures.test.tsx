@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +5,7 @@ import { App, routes } from '../App';
 import type { TacticDocument, TacticEditResponse } from '../api';
 import { editResponse, editServer } from '../testing/editorFixtures';
 import { heldAnswer, problem, settle } from '../testing/fakeServer';
+import { readStyles } from '../testing/styles';
 import { EXAMPLE } from '../testing/tacticFixtures';
 
 // The card pictures in the editor (plan 2026-12-08-card-pictures, sections 3.1, 4, 5.1, 5.2 and
@@ -142,10 +141,7 @@ describe('the picture slot', () => {
   });
 
   it('is sized by one rule only, so no state changes its box (direction.md 32.10)', () => {
-    const css = readFileSync(join(import.meta.dirname, '..', 'styles.css'), 'utf8').replace(
-      /\/\*[\s\S]*?\*\//g,
-      '',
-    );
+    const css = readStyles().replace(/\/\*[\s\S]*?\*\//g, '');
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
       selector: selector.trim(),
       body,
@@ -226,10 +222,7 @@ describe('the picture slot', () => {
 });
 
 describe('the slot borders (direction.md 32.10)', () => {
-  const css = readFileSync(join(import.meta.dirname, '..', 'styles.css'), 'utf8').replace(
-    /\/\*[\s\S]*?\*\//g,
-    '',
-  );
+  const css = readStyles().replace(/\/\*[\s\S]*?\*\//g, '');
   const bodyOf = (selector: string) =>
     [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .filter(([, each]) => each.trim() === selector)

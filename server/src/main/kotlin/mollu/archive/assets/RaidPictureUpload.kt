@@ -20,19 +20,27 @@ data class RaidPicture(
     }
 
     /**
-     * PNG, but WebP for the pre-cropped 제약해제결전 background and JPEG for the drill background,
-     * stored as the file it is (design standard 52.3).
+     * What is stored: PNG, but WebP for the pre-cropped 제약해제결전 background and JPEG for the drill
+     * background, stored as the file it is (design standard 52.3), and lossless WebP for a main story
+     * volume banner, converted from its PNG by the upload ([converted]).
      */
     val format: ImageFormat
         get() =
             when {
                 kind == RaidPictureKind.MULTI_FLOOR_RAID && name == RaidPictureKind.LOBBY_BG -> ImageFormat.WEBP
                 kind == RaidPictureKind.DRILL_ENEMY && name == RaidPictureKind.DRILL_GROUND -> ImageFormat.JPEG
+                converted -> ImageFormat.WEBP
                 else -> ImageFormat.PNG
             }
 
+    /** Whether the upload converts the PNG file to lossless WebP ([EventMainPicture.lossless]). */
+    val converted: Boolean get() = kind == RaidPictureKind.MAIN_VOLUME
+
+    /** The format of the file at the top of the upload folder. */
+    val sourceFormat: ImageFormat get() = if (converted) ImageFormat.PNG else format
+
     /** The file at the top of the upload folder. */
-    val fileName: String get() = "$name.${format.extension}"
+    val fileName: String get() = "$name.${sourceFormat.extension}"
 
     fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, name, bytes, format.extension)
 
@@ -65,8 +73,10 @@ data class RaidPicture(
  *
  * As [EventPictureUpload]: each picture is [RaidPicture.fileName] at the top of the folder, must have
  * the SHA-256 in the code and be at most 1 MB; a PNG holds no chunk but the picture and its colour
- * information, the WebP background starts with `RIFF…WEBP`. A bad or missing file stops before
- * anything is written. Nothing is ever removed here.
+ * information, the WebP background starts with `RIFF…WEBP`. A main story volume banner is checked as
+ * such a PNG, then stored as lossless WebP ([EventMainPicture.lossless]); the SHA-256 in the code is
+ * the WebP's, which must be at most 1 MB too. A bad or missing file stops before anything is written.
+ * Nothing is ever removed here.
  */
 object RaidPictureUpload {
     fun run(
@@ -80,7 +90,18 @@ object RaidPictureUpload {
             "${kind.label} upload",
             kind.prefix,
             RaidPictureKind.MAX_BYTES,
-            pictures.map { UploadPicture(it.toString(), it.fileName, it.sha256, it::key, it::isFile, it.format) },
+            pictures.map {
+                UploadPicture(
+                    it.toString(),
+                    it.fileName,
+                    it.sha256,
+                    it::key,
+                    it::isFile,
+                    it.sourceFormat,
+                    convert = if (it.converted) EventMainPicture::lossless else null,
+                    stored = it.format,
+                )
+            },
             folder,
             store,
             out,

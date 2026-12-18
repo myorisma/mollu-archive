@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readStyles } from './testing/styles';
 
 // The color and type tokens of styles.css (docs/design/direction.md 2.6, 3.3, 3.4), and the type
 // rules built on them, read as text: jsdom draws no CSS, and the browser tests (e2e/theme.spec.ts)
 // see only the browser's own branch of each value. When a value changes here, change
 // direction.md 2.1-2.3 or 3.3-3.4 with it.
 
-// A path, not a URL: under jsdom, URL is jsdom's, which node:fs does not take.
-const SOURCE = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+const SOURCE = readStyles();
 
 type Rule = { selector: string; declarations: Map<string, string> };
 type Theme = 'light' | 'dark';
@@ -444,6 +444,20 @@ describe('the type', () => {
       // 대사 at 15px (direction.md 5.10b "Name fit").
       '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
       '.namecard-quote p: 15px',
+      // The home's event hero: the name and the time left as a share of the content width, the
+      // run 15px (13px on the scene at a phone) (direction.md 62.2).
+      '.home-hero-name: clamp(1.25rem, 2.2cqi, 2rem)',
+      '.home-hero-run: 15px',
+      '.home-hero-left: clamp(1.25rem, 2cqi, 1.75rem)',
+      '.home-hero.is-scene .home-hero-name: clamp(1.25rem, 2.4cqi, 2.25rem)',
+      // The home's 13px titles, chips and links, and its 11px region tags and link marks
+      // (direction.md 62.7, 62.8, 62.9).
+      '.home-pickups-title: 13px',
+      '.home-chip: 13px',
+      '.home-story-region: 11px',
+      '.home-links a: 13px',
+      '.home-link-mark: 11px',
+      '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
       // and on a phone both words and line 3.
@@ -508,6 +522,18 @@ describe('the type', () => {
       // 3.75rem slot (direction.md 3.3, 32.10).
       '.picture-hint: var(--size-2xs)',
       '.picture-pending: var(--size-2xs)',
+      // The home's small lines: the hero's tag, the 예상 mark, the pickup run and costume, the main
+      // story's date and link, the birthday tiles' three lines and the link countries (direction.md
+      // 62.2–62.9).
+      '.home-hero-tag: var(--size-2xs)',
+      '.home-guess: var(--size-2xs)',
+      '.home-pickup-line small: var(--size-2xs)',
+      '.home-chip small: var(--size-2xs)',
+      '.home-story-text small: var(--size-2xs)',
+      '.home-story-link: var(--size-2xs)',
+      '.home-birthdays .portrait-name: var(--size-2xs)',
+      '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
+      '.home-links dt: var(--size-2xs)',
       // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
       '.cond: var(--size-2xs)',
@@ -568,7 +594,7 @@ describe('the text font', () => {
     expect(FONT_FACES.map((face) => Object.fromEntries(face.declarations))).toEqual([
       {
         'font-family': '"gyeonggititle"',
-        src: 'url("./fonts/gyeonggi-title/gyeonggititle-medium.woff") format("woff")',
+        src: 'url("../fonts/gyeonggi-title/gyeonggititle-medium.woff") format("woff")',
         'ascent-override': '83%',
         'descent-override': '17%',
         'line-gap-override': '0%',
@@ -578,7 +604,7 @@ describe('the text font', () => {
       },
       {
         'font-family': '"gyeonggititle"',
-        src: 'url("./fonts/gyeonggi-title/gyeonggititle-bold.woff") format("woff")',
+        src: 'url("../fonts/gyeonggi-title/gyeonggititle-bold.woff") format("woff")',
         'ascent-override': '83%',
         'descent-override': '17%',
         'line-gap-override': '0%',
@@ -753,6 +779,14 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.fcard-card, .fcard-over --fc-ch: 1cqh',
       // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
       '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
+      // The home's hero and volume banner, shares of the home's content width (direction.md 62.2,
+      // 62.8), and the home card's boss picture, at least as wide as its strip (62.5).
+      '.home-hero-name font-size: clamp(1.25rem, 2.2cqi, 2rem)',
+      '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
+      '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
+      '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
+      '.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25))',
+      '.home-story-art height: clamp(72px, 7cqi, 96px)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
@@ -970,6 +1004,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.account-state.is-linked::before',
     // The 미래시 "?" (direction.md 52.8).
     '.future-help-button > span',
+    // The home's face chips, 28px round (direction.md 62.3).
+    '.home-chip img, .home-chip-none',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1250,7 +1286,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
       '0 -50%',
     ]);
     expect(mark.get('background-color')).toBe('var(--ink)');
-    expect(mark.get('mask-image')).toBe('url("./assets/fold-chevron.svg")');
+    expect(mark.get('mask-image')).toBe('url("../assets/fold-chevron.svg")');
     expect(onlyRule('details[open] > .fold-summary::after').get('rotate')).toBe('180deg');
     // The turn moves only for those who allow motion; the hover only where there is one.
     expect(
@@ -1267,7 +1303,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     ).toBe('canvastext');
     // 상세 조건 keeps the same drawing at its start, turned over when open.
     expect(onlyRule('.filter-detail-chevron').get('mask-image')).toBe(
-      'url("./assets/fold-chevron.svg")',
+      'url("../assets/fold-chevron.svg")',
     );
     expect(
       onlyRule('.filter-detail-toggle[aria-expanded="true"] .filter-detail-chevron').get('rotate'),

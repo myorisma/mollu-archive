@@ -1,0 +1,658 @@
+/* 미래시 (direction.md 5.14 and 43) ----------------------------------------------------------------- */
+
+/* The kind colours of the strip (43.1): event sky, Total Assault rose, Grand Assault violet,
+   pickup amber, the rest --ink-muted. */
+/* The timeline and the list take the whole column (43.5 item 5: no 48rem cap, no panel); the
+   intro lines keep the 40rem text column. */
+.future {
+  max-width: none;
+}
+
+.future > p {
+  max-width: 40rem;
+}
+
+/* "1~3주 어긋날" stays together (user decision 2026-12-15). */
+.future-intro-keep {
+  white-space: nowrap;
+}
+
+.future-status {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A group is the cards' column: a raid card stacks when the column is too narrow for it side by
+   side (52.1), so it always does in the 22rem 진행 중 column (52.5) and on a phone, whatever the
+   window; the left column beside it keeps the side-by-side card. */
+.future-group {
+  container: card-column / inline-size;
+  margin-top: var(--space-4);
+}
+
+/* A month head (43.1): sm Bold with a 1px rule to the right end. */
+.page .future-month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 6px;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.future-month::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* The rows, 6px apart. The list is the container the pickups and the phone row ask (43.1). */
+.future-list {
+  container-type: inline-size;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.future-pendings {
+  margin-top: var(--space-4);
+}
+
+.future-pending {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* A row: a --paper card with the 4px kind strip on its left edge; the date cell (7.5rem), then the
+   content, stacked (43.5 item 3). A forecast: dashed, on --fog, the strip at 55%. */
+.future-row {
+  --kc: var(--ink-muted);
+  position: relative;
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: 10px var(--space-3) 10px var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.future-row::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: -1px;
+  width: 4px;
+  border-radius: 6px 0 0 6px;
+  background: var(--kc);
+}
+
+.future-row.is-forecast {
+  border-style: dashed;
+  background: var(--fog);
+}
+
+.future-row.is-forecast::before {
+  opacity: 0.55;
+}
+
+/* The default colour of the panel cards and the bars, with no weight: a .k-* class has to win
+   over them wherever they sit in the file. */
+:where(.future-bar) {
+  --kc: var(--ink-muted);
+}
+
+.k-event {
+  --kc: var(--sky);
+}
+
+.k-total {
+  --kc: var(--kind-total);
+}
+
+.k-grand {
+  --kc: var(--kind-grand);
+}
+
+.k-pickup {
+  --kc: var(--kind-pickup);
+}
+
+.future-date {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.future-date b {
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.future-date small {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.future-date small.is-now {
+  color: var(--link);
+}
+
+/* An event's banner inside the content, under the kind line (43.5 item 3): the content's width,
+   at most 22rem, at its own 612:288, never cropped, 8px round. */
+.future-banner {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 22rem;
+  aspect-ratio: 612 / 288;
+  margin: 4px 0;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.future-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.future-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+/* The kind word is the kind colour pulled toward --ink, so it reads on paper and fog in both themes
+   (axe: sky and pink alone are under 4.5:1). */
+.future-k {
+  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.future-row.k-other .future-k {
+  color: var(--ink-muted);
+}
+
+/* "확정" for confirmed rows only: 2xs Bold on --focus. */
+.future-confirmed {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--focus);
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* The next Total or Grand Assault (43.5 item 1): 2xs Bold, the page's ground on the kind word's
+   colour, like 확정. */
+.future-next-badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.future-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px var(--space-2);
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* A name that keeps to one line (direction.md 5.14): 18px, 16px once (.is-step, set when it does
+   not fit), then "…". */
+.future-name.future-fit {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.future-name.future-fit.is-step {
+  font-size: var(--size-sm);
+}
+
+/* An event's name is the row's title (43.5 item 3). */
+.future-row.k-event .future-name {
+  font-size: var(--size-md);
+}
+
+/* "이 보스 택틱 보기 ›" (43.5 item 1): the shared 51.3 text action (.text-action). The negative
+   margins keep its words in line with the name and the row no taller than the words. */
+.future-tactics {
+  justify-self: start;
+  margin: -0.625rem 0 -0.625rem -12px;
+}
+
+.future-tactics::after {
+  content: " ›";
+  white-space: pre;
+}
+
+.future-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+/* Under a 40rem window the date cell is one line above the content (43.5 item 3). */
+@media (width < 40rem) {
+  .future-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .future-date {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+}
+
+/* A raid row's card (direction.md 52.1): the My tactics card's band (.ig-*) at 8rem, the info
+   column min(15rem, 58%), the content's width up to 40rem, on the card ground in both themes. */
+.future-card {
+  --card-h: 8rem;
+  --info: min(15rem, 58%);
+  position: relative;
+  box-sizing: border-box;
+  max-width: 40rem;
+  height: var(--card-h);
+  margin: 4px 0;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+}
+
+/* A picture of another shape than the boss lobby picture's 923:284 (52.3): its own width:height
+   (--r, set when it loads) places its face point; 3.25 until then, as the board card. */
+.future-card .ig-boss {
+  left: max(
+    100% -
+    var(--r, 3.25) *
+    var(--h),
+    50% +
+    1.25rem -
+    var(--fx) *
+    var(--r, 3.25) *
+    var(--h) /
+    100
+  );
+}
+
+/* Line 1 on one line: the name at 20px, then the season chip (52.1, 52.2). */
+.future-card .ig-top {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+/* Design 53 on line 1: a name too long for the line is cut with "…" (the whole name in title);
+   the season chip never shrinks, so it stays whole inside the card. */
+.future-card .ig-boss-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  text-overflow: ellipsis;
+}
+
+.future-card .future-season {
+  flex-shrink: 0;
+}
+
+.future-season {
+  align-self: center;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.2);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 20px;
+  text-shadow: none;
+}
+
+/* Line 2 at 12px Bold: 대결전's three types and the terrain fit 15rem (52.1). */
+.future-card .ig-meta {
+  flex-wrap: nowrap;
+  font-size: var(--size-2xs);
+}
+
+/* 종합전술시험 (52.3): the shared drill background (--drill-ground, from groundUrl), cover and
+   centred, over the drill gradient, which shows without it or when it fails to load. */
+.future-card.is-drill .ig-bg {
+  background:
+    var(--drill-ground, none) center / cover no-repeat,
+    linear-gradient(120deg, #1f5fa8, #3f8fe0 55%, #8cc8ff);
+}
+
+/* The square art (52.3, 2026-12-15): the drill enemies and 세트의 분노, a square 1.6 × the card's
+   height × its scale (--sq-k), its face point (--sq-fx, --sq-fy) at --sq-tx across and 42% down,
+   running off the card's right edge. */
+.future-card.is-square-art .ig-art {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  mask-image: none;
+}
+
+.future-card.is-square-art .ig-boss {
+  --sq-s: calc(1.6 * var(--sq-k, 1) * var(--sq-h));
+  position: absolute;
+  top: calc(0.42 * var(--sq-h) - var(--sq-fy) * var(--sq-s) / 100);
+  right: auto;
+  left: calc(var(--sq-tx) - var(--sq-fx) * var(--sq-s) / 100);
+  width: var(--sq-s);
+  max-width: none;
+  height: var(--sq-s);
+}
+
+@container card-column (inline-size >= 34rem) {
+  .future-card.is-square-art {
+    --sq-h: var(--card-h);
+    --sq-tx: 90%;
+  }
+
+  .future-card.is-drill .ig-scrim {
+    background: linear-gradient(
+      to right,
+      rgb(13 35 66 / 0.86) 0,
+      rgb(13 35 66 / 0.78) 14rem,
+      rgb(13 35 66 / 0.1) 21rem
+    );
+  }
+}
+
+/* 전술대항전 (52.6): the season's map, centred, fading out at its left under the ground and the
+   scrim; no boss picture. */
+.future-card.is-arena .ig-art {
+  display: none;
+}
+
+.future-card.is-arena .ig-bg:not(.is-fallback) {
+  background-position: center;
+  mask-image: linear-gradient(to right, transparent, #000 45%);
+}
+
+/* The drill's rule icons (52.3): 30px white tiles, 26px icons, 5px apart, 12px under line 2. */
+.future-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.future-rule {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.future-rule img {
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+/* The pickup zone (55.1 A, 2026-12-18): no fill; a 2px line over the row's students marks it,
+   as wide as the zone. Its 46px top margin keeps the tab above the line clear of the line above. */
+.future-pickups {
+  position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 46px;
+  padding: 10px 4px 6px;
+  border-top: 2px solid var(--link);
+}
+
+.future-pickups .portraits {
+  margin: 0;
+}
+
+/* "Pick Up!" (55.2, 55.1 A), 40px high, above the line, not across it. */
+.pickup-tab {
+  position: absolute;
+  top: -44px;
+  left: 4px;
+  height: 40px;
+}
+
+/* Without the picture: the words in the site font, slanted (.slant), white on a 4px navy stroke. */
+.pickup-tab.is-text {
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 40px;
+  white-space: nowrap;
+  -webkit-text-stroke: 4px #1c3d6b;
+  paint-order: stroke fill;
+}
+
+/* In dark the navy stroke would vanish into the row: the white words alone (55.1 A). */
+:root[data-theme="dark"] .pickup-tab.is-text {
+  -webkit-text-stroke: 0;
+}
+
+/* "New" (55.3) over a 신규 student's top-left corner, tilted, clear of the face and the band. */
+.pickup-new {
+  position: absolute;
+  top: -7px;
+  left: -6px;
+  z-index: 1;
+  width: 44px;
+  transform: rotate(-10deg);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+  pointer-events: none;
+}
+
+.pickup-new.is-text {
+  width: auto;
+  color: #ffe23a;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  -webkit-text-stroke: 3px #1c3d6b;
+  paint-order: stroke fill;
+}
+
+/* In a column under 34rem, the side-by-side card's need (52.1), the card stacks as the My tactics card
+   does (5.8 phone): the art strip on top across the full width, placed by the face point for the
+   picture's own shape, the words under it. */
+@container card-column (inline-size < 34rem) {
+  .future-card {
+    --card-h: auto;
+    padding: 0 var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  /* The band's phone rules (5.8), keyed here on the column and not the window: the strip in the
+     flow at the picture's 923:220, the words under it. */
+  .future-card .ig-art {
+    position: relative;
+    inset: auto;
+    display: block;
+    height: auto;
+    aspect-ratio: 923 / 220;
+    margin: 0 calc(-1 * var(--space-3)) var(--space-2) calc(-1 * var(--space-4));
+    mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  }
+
+  .future-card .ig-none {
+    top: 1.25rem;
+    right: var(--space-4);
+    bottom: auto;
+    font-size: var(--size-xl);
+  }
+
+  .future-card .ig-scrim {
+    background: linear-gradient(
+      to right,
+      var(--mine-scrim-start),
+      var(--mine-scrim-phone-mid) 75%,
+      var(--mine-scrim-phone-end)
+    );
+    mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
+  }
+
+  .future-card .ig-text {
+    position: relative;
+    inset: auto;
+  }
+
+  .future-card .ig-top {
+    gap: 0 var(--space-2);
+  }
+
+  .future-card .ig-meta {
+    --meta-gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  /* Line 2 wraps only between its chips, each whole: 2px between lines, 14px between chips. */
+  .future-card .ig-where {
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+
+  .future-card .ig-where .icon-name {
+    white-space: nowrap;
+  }
+
+  .future-card .ig-meta::after {
+    content: none;
+  }
+
+  .future-card .ig-boss {
+    --k: calc(923 / 220 / var(--r, 3.25));
+    top: clamp((1 - var(--k)) * 100%, 50% - var(--fy) * var(--k) * 1%, 0%);
+    left: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .future-card .ig-boss-name {
+    font-size: 1.125rem;
+  }
+
+  /* 전술대항전 stacked (52.1, 52.6): the strip comes back, empty, at the stacked 923:220, with the
+     season's map behind it as side by side, here whole and not faded at its left. */
+  .future-card.is-arena .ig-art {
+    display: block;
+  }
+
+  .future-card.is-arena .ig-none {
+    display: none;
+  }
+
+  .future-card.is-arena .ig-bg:not(.is-fallback) {
+    mask-image: none;
+  }
+}
+
+/* The square-art cards on a phone (52.3, 2026-12-15): no strip, one block 8.5rem tall with the
+   art and the ground filling it and the words over them from the top; the scrim's fixed lengths
+   keep it dark under the words at any width. */
+@container card-column (inline-size < 34rem) {
+  .future-card.is-square-art {
+    --sq-h: 8.5rem;
+    --sq-tx: 84%;
+    height: var(--sq-h);
+    padding-top: var(--space-3);
+  }
+
+  .future-card.is-square-art .ig-scrim {
+    background: linear-gradient(
+      to right,
+      rgb(13 35 66 / 0.86) 0,
+      rgb(13 35 66 / 0.78) 11rem,
+      rgb(13 35 66 / 0.1) 16rem
+    );
+    mask-image: none;
+  }
+
+  .future-card.is-square-art .ig-text {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* The pickup panel's soft shadow (52.4), on its casting box: a filter on the slanted panel itself
+   would be cut by its clip-path. */
+.portrait-cast {
+  display: block;
+}
+
+.future .portrait-cast {
+  filter: drop-shadow(0 2px 4px var(--cast-far)) drop-shadow(0 1px 1px var(--cast-near));
+}
+
+/* 52.5: on a page at least 60rem wide, 진행 중 is a sticky 22rem column at the right; the other
+   groups stay left and the timeline above both. The DOM keeps 진행 중 first. */
+.site-frame > .page:has(> .future) {
+  container: page / inline-size;
+}
+
+@container page (inline-size >= 60rem) {
+  .future-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+
+  .future-rows > * {
+    grid-column: 1;
+  }
+
+  .future-rows > .is-ongoing {
+    position: sticky;
+    top: var(--space-6);
+    grid-column: 2;
+    grid-row: 1 / span 99;
+  }
+
+  /* In the 22rem column a row stacks as on a phone: the date on one line above the content. */
+  .is-ongoing .future-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .is-ongoing .future-date {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+}

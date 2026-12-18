@@ -142,4 +142,95 @@ object EventPictureHashes {
             864 to "c572e0b248d474d26d14f923e5d2d294c872da837cf807afed3634fb7ccab7b0",
             865 to "a08922a6814e5e40fbbc86e0371fc1c2776f04fc033827312dcfae565de578cf",
         )
+
+    /**
+     * The home's event title logos, 768x256, transparent, stored unchanged. IDs from 10000 are not
+     * event IDs (`event_pictures` takes only those), so their logos are left out.
+     */
+    val LOGOS: Map<Int, String> =
+        mapOf(
+            701 to "a33a5a0fb1d8a38765cb795c73b4020b4c85e5c5222a9668ef19ebc0562b3060",
+            801 to "8ba52cb322fc705ac8f16e40263b5f45bbd474d15315ac5f3613eb8c309553ad",
+            802 to "4fb4eb51b1e8146255d9e889f2709d9465415808758c6862ef719096d8f35692",
+            803 to "600ca84665ac49b3968b9e3d0b61c6e0ff5ecf862c6e882b27976aba4cccdc5f",
+            804 to "fb7def445bd4df57da63664c9ab5d69a5c2a11de5f82548c27ebcb4e844d524e",
+            805 to "e6b299b987b002b7d60e19ab2916621303d8e39abb93e30521e0cef310536c5a",
+            806 to "dd29f8557fa8e753cdb2eea690d1267768a0db9ae532643125d1f237a837651d",
+            807 to "6f469b67bd70e7fe4cf2f79c642896747fc39892868bf89e3e1ccc1f858e8798",
+            808 to "23ceff66bc1c2da0941007bba049eb0ad6a5b0a27b39984e0a019bddb9a3cafc",
+            809 to "6a2249e93e2722a0f5638686230a9abedd2ad30ea51ca98bc542f481d89339f8",
+            810 to "ce1e596c55d24e9bd354a9ead3da4e5ff2ebe12c1a08027ea772d53a726e0b68",
+            811 to "1b1312af86fbf549f935089b54cf192342a146e9f5473fa9ef113603121addd2",
+            812 to "885ca0fd855975ca46cf60a39b89aa525e504e632df47774d4253caf5d0c9192",
+            813 to "31a75ab5ef5b1f29779b10c4646b12d27024bbfbedee18824e36613072b4225a",
+            814 to "8da30efdc4bb414c54aa3ddfde6ebf9060ce99f4a6cb5119c72096f4b935e4e6",
+            815 to "7d031ebc187d46c85ac2d8514ca4dcc01bffc99e109332cb1baf75e408566733",
+            816 to "4c8d347f00417fef0664edafa434e7fbd7981ab6cf97b410c60e1bc36e74d69b",
+            817 to "871d7ad3343721f728fda5406bc244dc9611f7563446953bc5e98491d9e565f3",
+            818 to "2944ef07326e9bfa2f49a668a0ee494bffa2226b0e0edddcdb016da85edab18c",
+            819 to "12a4dcd3340399dc24e231d2a1539dc69ce5acadf3bd6b9c1c4a20328931dcb0",
+            820 to "fc18ea1e62222491bb472e8c6ebabfd0620d96727519058d73814810aed1b0a9",
+            821 to "be94e40cbf3e06b1290040973a6d5866c517d6e0ccacc9d7c5912831751a8034",
+            822 to "7c0c053782e26f5fadd9da80d66f8a1efb3302dafb53986f1346dcee4d7b1509",
+            823 to "eb76da80bd3a24820a97fcc25d3c6174f25ca045a61ab215252ce96fe4176266",
+            824 to "a9bd70c342bae18a44b43b704c15a1c45d304f593524f9a172269337ef3a2c43",
+            825 to "17b786e94d309765094a2f7589455231cc67a2e6422adbb2229cab987e8019f7",
+            826 to "6e58c8b87bddeb5e781f633f3db5ef80069ae9876978a1326de162bee15770ec",
+            827 to "5f4617dd87a511ec61504ebfd3902026ba76cac9d27965b7a49746852acd0d71",
+            828 to "bd237f9de587ad9b750d2d9f15b86a2f8575eebcd828b407d629febcd4bb79f6",
+            829 to "4b737fd905f084edec81128bf67830ac424f98cc94cd7bbbb8e46892e9afa988",
+            830 to "6ebd30984fd6ca8a4eb6b6c307438aff3e65e451803282c15366bf45cc8ee340",
+            831 to "a3e5e21ca806f25f17d1fdbcc3765d39649017cf26df5af8dc63ee5cd0199464",
+            832 to "01ecefcb791e54394a3fe274c0822714a95760c42f0628bc2632c92c3c7f030e",
+            833 to "0de6c5eb05f506d7c83c2b62962e794b7e02d9be41b11dbed6eb786fba59de01",
+            834 to "256bbe958a39a33dc86d2adf5e13626b1d1bc23409d224608da0e90c6d8a0b9d",
+            835 to "8456601b243f60ac59ab2883adae644c8ba051353fc5fc83b93f9f5ab667c347",
+            836 to "ae07d56218b4ad197e6d9f0272c7b56a058254c0320b25f3769c710e9b3a5d82",
+            837 to "ea05b83963e16115c79d956238d6046be31b054a15ecc8c1788a7ff88dba3596",
+            838 to "58d7789b6a41a7161b8f771e1827f0abc29caad26bb2f767c53cf7fa4c21191d",
+            839 to "99ceae2dffb9724df885bcbc1f3af76cf0fe69b1c9155e5bc4753a298cd02d8b",
+            840 to "993b6a75c27fe2a7546c15696af248d1611357bc3665e7d912c3306cf152882f",
+            841 to "c5bf43fa7fc0380c531da23f9d538060ee6ea6db040e237df9896ce700611c4a",
+            842 to "6321fe165a029731458c85fa61f8b9c792903ffb51d2defbf91de8fabb892388",
+            843 to "58c4ae81fd9e27bb86681c6b7bd4e57f73a0b5e0217163a1d240b49e05050771",
+            844 to "eb857335886301a727d93a524b943dd7fb45fcf2a9f883e915451df7711e766a",
+            845 to "514aa827f2934b1815eef82d816566cb32f63b4f6ae796a26ca01b59a4a0b54b",
+            846 to "5bfd09611883af85b0ef584fbb052dfec07211ed5378b4c81873d4bf863a951b",
+            847 to "3a8a5c6a6bcbac7552ea72974b4ef85bf7b5e361795350f487650d3b7832e249",
+            848 to "971167f35cddb488b2d26bc87a7df0fe0385689d3198bbb5f2cde90e735053fd",
+            849 to "613f4534db6f7c0369abccf529f7d78897a31ad2d41be1d73ae42b745ce2378e",
+            850 to "ea41438c685cac567066d815f2902dfd63b8ef6492aab0734f1ff7752172eb6c",
+            851 to "5c70c9c7c886aa8e8ba09d2ccfa67efc96f35832ce8258620036b5fd9111b115",
+            852 to "0fc04adda75984a70e2ae7c86b296fed0ebabef722803104f7b2f6ed20e801ba",
+            853 to "fc1eab3cb64186dae63d7cb07b49477246814e08fccd699aee476c009dc44363",
+            854 to "27bcb7dcd8c84c8e1a1c89d9e282d8ba328cfc7feb455232b26714eb798ba0c9",
+            855 to "9903776ce954fdf52484b38be4d58685845c484b99c60a3db61d860f6ceb9a02",
+            856 to "fe53632a7269a0b0fce156fc5dc4fe9b00a0e5a04f47548de5b4db8b8f95d50b",
+            857 to "d09947f7f876b317e6a505841819e2419160eec3055b5ac08835df6ec11b5046",
+            859 to "850a17ad5d87e4d04b75c143928c0fd1cb97cf7f143b42a7e663bb4a4a86b20b",
+            860 to "d9e3ddc9297ad4a32c9fbf587f1dabfee3b6fd108d6866e6f497ad6cedbef14e",
+            861 to "d9715381bbc44049200abcdb2ea3469c1090733754824aee3c153966baccba48",
+            862 to "75433b49f5369c2a9c6ce1252d3c070eaaff3d5e9e976b59d36dba3ff1fc0bcd",
+        )
+
+    /**
+     * The home's event main pictures (the event's main screen scenery), by the SHA-256 of the WebP the
+     * upload makes ([EventMainPicture]). None is pinned yet (home plan 2a): an event without one shows
+     * its banner, and `mollu event-pictures main` fails until pins are added.
+     */
+    val MAIN: Map<Int, String> = emptyMap()
+
+    /**
+     * The home's event key art (spec 11.1 v1.207), by the SHA-256 of the WebP the upload makes
+     * ([EventMainPicture]), each with the address of the official Korean notice it was taken from (the
+     * row's source). Each file is fetched only after the user's OK, so none is pinned yet: an event
+     * without one shows its main picture, and `mollu event-pictures key_art` fails until pins are added.
+     */
+    val KEY_ART: Map<Int, KeyArtPin> = emptyMap()
 }
+
+/** One key art pin: the stored WebP's SHA-256 and the notice address it came from. */
+data class KeyArtPin(
+    val sha256: String,
+    val noticeUrl: String,
+)

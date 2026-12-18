@@ -1,0 +1,408 @@
+/* Tokens ---------------------------------------------------------------------------------------- */
+
+/*
+ * direction.md 3.1: GyeonggiTitle, Gyeonggi Province's official files as they are (NOTICE.txt
+ * beside them, the license text at /licenses/fonts.txt). The family name is ours. No
+ * unicode-range: the file's own cmap decides, and a glyph it lacks falls to Pretendard. Vite gives
+ * the files a hashed name under /assets/, which the server keeps for a year. swap: until the file
+ * arrives the text shows in a fallback the browser picks (plan 14.2). In Chromium on Windows that
+ * was measured to be the system font (Malgun Gothic), not Pretendard, which was not fetched
+ * meanwhile; other browsers and systems are not checked yet.
+ */
+@font-face {
+  font-family: "GyeonggiTitle";
+  src: url("../fonts/gyeonggi-title/GyeonggiTitle-Medium.woff") format("woff");
+  /* Both weights: centres Hangul in its line box in every engine; the file is untouched (3.5). */
+  ascent-override: 83%;
+  descent-override: 17%;
+  line-gap-override: 0%;
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "GyeonggiTitle";
+  src: url("../fonts/gyeonggi-title/GyeonggiTitle-Bold.woff") format("woff");
+  ascent-override: 83%;
+  descent-override: 17%;
+  line-gap-override: 0%;
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/*
+ * Colors: docs/design/direction.md 2.1 (light), 2.2 (dark), 2.6 (these rules).
+ *
+ * There is one text color for each role (direction.md 2.1): --ink for titles, names,
+ * labels and button text, --text for running text, values typed and notices, --ink-muted for
+ * hints and the names of a definition list, --ink-deep for values and numbers, --tag for short
+ * tags. Where a color falls short of 4.5:1, another color of the palette takes its place: on
+ * sky and yellow the text is the deep navy. Style A's navy (#13294b) is left only under the
+ * shadow and the scrim. --ink-deep and --tag have no use yet: values and tags come with the read
+ * screen (step 7).
+ *
+ * Light is the default for everyone. `only` keeps the browser from choosing for the page: neither
+ * the OS setting nor a browser's forced dark mode turns the site dark. Dark is for the person who
+ * picks it, with data-theme="dark" on <html> (below). A light-dark() token takes its value where it
+ * is used, from that element's color-scheme.
+ */
+:root {
+  color-scheme: only light;
+  /* The scrollbar's room is kept on every page, so the content width does not change as a page
+     starts or stops scrolling (direction.md 33.2). Boxes size from 100%, not 100vw. */
+  scrollbar-gutter: stable;
+  /* Slants only where .slant asks for one, and never a faked bold (direction.md 3.3, 3.4). */
+  font-synthesis-style: none;
+  font-synthesis-weight: none;
+
+  --paper: light-dark(#ffffff, #0b1a2e);
+  /* The content area's ground and the large units raised on it (direction.md 51.1): --ink-muted
+     5.27:1 on the ground, 9.81:1 in dark; on the dark surface --ink 12.95:1, --ink-muted 8.25:1,
+     --link 9.51:1. A dark shadow does not read on a dark ground, so in dark the surface is one step
+     lighter with a 1px edge instead; in light the edge is clear (forced colors still paint it).
+     The light shadow is a 1px ring with no blur (A3, docs PR 330): a blur under the sticky layers
+     slowed WebKit's scrolling. */
+  --ground: light-dark(#e8f0f8, #07121f);
+  --surface: light-dark(#ffffff, #11233a);
+  --surface-edge: light-dark(transparent, #1d3452);
+  --shadow-surface: 0 0 0 1px light-dark(rgb(16 40 72 / 0.08), transparent);
+  /* The input family (direction.md 51.2): a field's fill, and a word toggle's picked pill on it.
+     On the fill --ink 8.67:1, --ink-muted 5.44:1 and the --line-strong bottom edge 3.40:1; in dark
+     14.60:1, 9.30:1 and 4.71:1. --ink on the dark pill 9.47:1. */
+  --field: light-dark(#eef3f9, #0a1829);
+  --field-pick: light-dark(#ffffff, #1d3a5c);
+  --shadow-pick: 0 1px 2px rgb(16 40 72 / 0.16);
+  --fog: light-dark(#f3f8fd, #10243d);
+  --mist: light-dark(#ddeefd, #17304f);
+  /* The header is paper with a sky line under it, in both themes (direction.md 2.1, 2.2, 5.1): on
+     sky the logo was lost (its blue 1.60:1, white 2.10:1). The line is decoration, not an edge
+     (2.10:1 on paper, 8.32:1 on night). The band ink is --ink: 9.67:1 on paper and 9.05:1 on the
+     hover fog, 14.29:1 and 12.80:1 in dark. */
+  --band: light-dark(#ffffff, #0b1a2e);
+  --band-edge: #5bbbff;
+  --on-band: light-dark(#2d4664, #e5e8f3);
+  --band-hover: light-dark(#f3f8fd, #10243d);
+
+  --ink: light-dark(#2d4664, #e5e8f3);
+  --text: light-dark(#3e444a, #d3dbe4);
+  --ink-deep: light-dark(#153757, #f3f8fd);
+  --ink-muted: light-dark(#5e6368, #a9bdd6);
+  --tag: light-dark(#405978, #8da1e0);
+  --link: light-dark(#0a5bb5, #8dd0ff);
+
+  --line: light-dark(#a9c8e6, #2b4a70);
+  --line-strong: #5e86b3;
+  --line-off: light-dark(#8492a5, #6b7a90);
+  /* The ground under a student's face, inside its 2px --line-strong edge (direction.md 2.1, 2.2,
+     4.2 "얼굴 둘레와 바탕"): it keeps the outline of a white-haired icon off the paper. 1.45:1 on
+     paper and 2.62:1 to the edge, 1.72:1 and 2.68:1 in dark. */
+  --face-ground: light-dark(#c9d8ea, #24426a);
+  /* The student portrait's slanted rim, top to foot (43.5 item 6). */
+  --portrait-rim-top: light-dark(#ffffff, #3c6a9e);
+  /* The faint ring of the 미래시 boss box without its picture. */
+  --boss-fallback-ring: light-dark(rgb(16 40 72 / 0.08), rgb(255 255 255 / 0.08));
+  --portrait-rim-foot: light-dark(#5bbbff, #1d3452);
+
+  --sky: #5bbbff;
+  --sky-press: #3da9f5;
+  --on-sky: light-dark(#153757, #0b1a2e);
+
+  --sun: #ffd83d;
+  --on-sun: light-dark(#153757, #0b1a2e);
+  --sun-edge: light-dark(#2d4664, #ffd83d);
+
+  --focus: light-dark(#0b6fd6, #8dd0ff);
+  /* The same as --focus now that the band is paper: 4.93:1 on paper and 4.62:1 on the hover fog,
+     10.49:1 and 9.39:1 in dark. Kept as a token of its own so the band can change alone. */
+  --focus-on-band: light-dark(#0b6fd6, #8dd0ff);
+  --error: light-dark(#c0283f, #ff9aa6);
+  --error-panel: light-dark(#fdecef, #3a1a2b);
+  --error-edge: light-dark(#e0475b, #ff9aa6);
+
+  --shadow-float:
+    0 1px 0 light-dark(rgb(19 41 75 / 0.08), transparent),
+    0 8px 20px -8px light-dark(rgb(19 41 75 / 0.32), rgb(2 8 18 / 0.7));
+  --scrim: light-dark(rgb(19 41 75 / 0.5), rgb(2 8 18 / 0.7));
+
+  /* Data colors (direction.md 2.5): the types, and the class lettering (step 11d). The class colors
+     are a red and a blue, made dark enough for paper: 5.20:1 and 5.04:1 on paper, 4.87:1 and
+     4.72:1 on fog; in dark 6.82:1 and 7.83:1 on night, 6.10:1 and 7.01:1 on its fog. */
+  --type-red: light-dark(#b3261e, #ff8a70);
+  --type-amber: light-dark(#a35f00, #f2b14a);
+  --type-blue: light-dark(#3a4bc0, #7c86f5);
+  --type-purple: light-dark(#8e3aae, #d394ee);
+  --type-gray: light-dark(#66707e, #aab5c4);
+  --class-striker: light-dark(#c8381e, #ff7a5c);
+  --class-special: light-dark(#1f6fc8, #6fb1ff);
+  /* The 미래시 kind strip (direction.md 43.1): Total Assault rose, Grand Assault violet, pickup amber. */
+  --kind-total: light-dark(#d9486f, #ff8fae);
+  --kind-grand: light-dark(#6a4fe0, #b6a4ff);
+  --kind-pickup: light-dark(#e0952b, #f2b14a);
+
+  /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
+     tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,
+     7.6:1 and 5.8:1. EX is only the palette's: an EX piece has no tab. */
+  --kind-basic: #f0901e;
+  --on-kind-basic: #2b1400;
+  --kind-copy: #4b5563;
+  --on-kind-copy: #ffffff;
+  --kind-ex: #1d5fd0;
+  --on-kind-ex: #ffffff;
+
+  /* The formation cards' empty places (direction.md 5.8 "빈 자리"). A party slot is a solid navy
+     plate (#153757) with "EMPTY" in white at 0.70 (6.84:1) in both themes; on night paper the plate
+     is 1.43:1, so in dark a 1px line marks its edge (4.18:1). The selected skill row's box keeps its
+     outline, with #5a6e82 letters on paper (5.27:1). */
+  --slot-empty-ground: #153757;
+  --slot-empty-ground-hover: #1c4670;
+  --slot-empty-edge: light-dark(transparent, #5b7fa6);
+  --skill-empty-edge: light-dark(#b6bbc2, #4b5567);
+  --skill-empty-ink: light-dark(#5a6e82, #a0a9ba);
+  --slot-empty-ink: rgb(255 255 255 / 0.7);
+
+  /* The My tactics card (direction.md 5.8 "내 택틱" v7): its ground behind the pictures, the
+     gradient under the words (1280 stops; the 390 middle and end), and the party plate, its edge,
+     its words and the empty box's dashes. */
+  --mine-ground: light-dark(#3f5675, #1c2a40);
+  /* The pickup panel's shadow (52.4). */
+  --cast-far: light-dark(rgb(16 40 72 / 0.28), rgb(0 0 0 / 0.55));
+  --cast-near: light-dark(rgb(16 40 72 / 0.14), rgb(0 0 0 / 0.35));
+  --mine-scrim-start: light-dark(rgb(16 34 62 / 0.8), rgb(5 11 24 / 0.86));
+  --mine-scrim-mid: light-dark(rgb(16 34 62 / 0.62), rgb(5 11 24 / 0.7));
+  --mine-scrim-phone-mid: light-dark(rgb(16 34 62 / 0.45), rgb(5 11 24 / 0.55));
+  --mine-scrim-phone-end: light-dark(rgb(16 34 62 / 0.3), rgb(5 11 24 / 0.4));
+  --mine-plate: light-dark(rgb(255 255 255 / 0.62), rgb(18 30 50 / 0.62));
+  --mine-plate-edge: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.14));
+  --mine-plate-ink: light-dark(#2d4664, #eef6ff);
+  --mine-plate-dash: light-dark(#2d4664, rgb(255 255 255 / 0.6));
+  /* The like mark's drawn heart (when the game heart is missing): the game heart's pink when the
+     viewer liked the tactic, gray when not (direction.md 5.9 "Liked and not liked"). */
+  --like-heart-drawn: light-dark(#e2457a, #ff8db0);
+  --like-heart-off: light-dark(#7a8594, #9aa6b6);
+
+  /* The popup button's q1 plate (direction.md 5.2 "Popup button"): white in light, navy in dark,
+     the word and picture at least 7.9:1 in light and 5.6:1 in dark on every stop of the plate,
+     hover too; then the drop band under it. The white secondary button (ig-sub) is bright in
+     both themes: #2d4664 on #f4f8fc is 9.1:1; only its drop follows the theme. */
+  --popup-top: light-dark(#ffffff, #2a5088);
+  --popup-bottom: light-dark(#eaf1f8, #1a3558);
+  --popup-top-hover: light-dark(#f7fbff, #3360a0);
+  --popup-bottom-hover: light-dark(#dfeaf6, #20406c);
+  --popup-edge: light-dark(#5e86b3, #4c78ab);
+  --popup-ink: light-dark(#2d4664, #e8f4ff);
+  --popup-fill: light-dark(#ffffff, #1d3b61);
+  --button-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.6));
+  --sub-plate: #f4f8fc;
+  --sub-edge: light-dark(#5e86b3, #b9cbe0);
+  --sub-ink: #2d4664;
+  --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
+  /* The yellow final button's word (direction.md 5.2 "Word colour"): the brown of the game's yellow
+     button, the same in both themes as the plate is; 8.22:1 or more over the plate and pattern. */
+  --final-ink: #662d16;
+  /* The edit bar (direction.md 5.8 "Edit bar buttons"): the line between 공유 설정 and 미리보기 on
+     their joined plate (3.33:1 or more on the light plate, 3.71:1 on the dark one), a half's hover
+     fill and pressed shade, and 저장's yellow edge, 3.15:1 on light paper. */
+  --pair-divider: light-dark(#5e86b3, #8fb3dc);
+  --pair-hover: light-dark(#dce9f7, #3360a0);
+  --pair-press-shade: light-dark(rgb(30 60 100 / 0.28), rgb(0 0 0 / 0.45));
+  --final-edge: light-dark(#b38c00, #e6c100);
+
+  /* The login popup's head (direction.md 5.10a): a pale sky band in light, a navy one in dark, and
+     the navy × plate (its white mark 9.7:1 in light, 14:1 on the darker navy in dark). */
+  --login-head-top: light-dark(#cdeeff, #24497a);
+  --login-head-bottom: light-dark(#eef9ff, #1a3558);
+  --login-close: light-dark(#2d4664, #0b1a2e);
+  /* The 3안 sidebar panel (direction.md 31.4): its ground, a gradient over a base, with a soft
+     shadow on its right edge in place of a line; the white plate of a hovered row, the account and
+     a tile; the head word of the group holding the current page; the foot strip with its hairline;
+     the tiles' edge, drop, picture and hover. --ink is 7.35:1 or more on every panel color in
+     light and 8.55:1 in dark; the current group's head word 5.74:1 and 8.55:1 at their lowest
+     (measured over the triangles). */
+  --panel-ground: light-dark(#eef6ff, #10243d);
+  --panel-top: light-dark(#f6fbff, #12284a);
+  --panel-bottom: light-dark(#e4f1fd, #0e2038);
+  --panel-shadow:
+    4px 0 14px -6px light-dark(rgb(19 41 75 / 0.28), transparent),
+    4px 0 16px -4px light-dark(transparent, rgb(0 0 0 / 0.6));
+  --panel-plate: light-dark(#ffffff, #17304f);
+  --panel-plate-drop: light-dark(#cfe3f6, #0a1626);
+  --panel-head-current: light-dark(#1561a8, #8fd0ff);
+  --panel-foot: light-dark(#e6f2fd, #0f2139);
+  --panel-foot-line: light-dark(#cfe3f6, #1d3a5e);
+  --tile-edge: light-dark(#cfe0f1, #2b4a70);
+  --tile-drop: light-dark(#c4d8ee, #0a1626);
+  --tile-icon: light-dark(#2a72b8, #8fd0ff);
+  --tile-hover: light-dark(#eef6ff, #1c3a5e);
+  --tile-current-edge: #3aa9dc;
+  --tile-current-drop: #2f8fc4;
+  /* The panel's triangle fields (direction.md 31.4): sky triangles drawn by us as SVG, made by
+     scripts/triangle-field.mjs. A field per theme, as an image has no light-dark(). */
+  --tri-light-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%23ffffff' fill-opacity='0.201'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.189'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.208'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%23ffffff' fill-opacity='0.223'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.128'/%3E%3Cpolygon points='224.0,0.0 288.0,0.0 256.0,55.4' fill='%23ffffff' fill-opacity='0.185'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%23ffffff' fill-opacity='0.293'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%23ffffff' fill-opacity='0.236'/%3E%3Cpolygon points='16.0,55.4 80.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.162'/%3E%3Cpolygon points='112.0,110.8 144.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.143'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.122'/%3E%3Cpolygon points='176.0,110.8 208.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.126'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.105'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.104'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.200'/%3E%3Cpolygon points='32.0,110.8 96.0,110.8 64.0,166.3' fill='%23ffffff' fill-opacity='0.060'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.144'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.093'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.110'/%3E%3Cpolygon points='160.0,110.8 224.0,110.8 192.0,166.3' fill='%23ffffff' fill-opacity='0.110'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%23ffffff' fill-opacity='0.066'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.169'/%3E%3Cpolygon points='288.0,110.8 352.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.169'/%3E%3Cpolygon points='-16.0,221.7 16.0,166.3 48.0,221.7' fill='%23ffffff' fill-opacity='0.089'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.055'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%23ffffff' fill-opacity='0.107'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='144.0,166.3 208.0,166.3 176.0,221.7' fill='%23ffffff' fill-opacity='0.078'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.079'/%3E%3Cpolygon points='208.0,166.3 272.0,166.3 240.0,221.7' fill='%23ffffff' fill-opacity='0.080'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%23ffffff' fill-opacity='0.123'/%3E%3Cpolygon points='-32.0,221.7 32.0,221.7 0.0,277.1' fill='%235bbbff' fill-opacity='0.061'/%3E%3Cpolygon points='0.0,277.1 32.0,221.7 64.0,277.1' fill='%235bbbff' fill-opacity='0.033'/%3E%3Cpolygon points='160.0,221.7 224.0,221.7 192.0,277.1' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='224.0,221.7 288.0,221.7 256.0,277.1' fill='%23ffffff' fill-opacity='0.023'/%3E%3Cpolygon points='256.0,277.1 288.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='16.0,277.1 80.0,277.1 48.0,332.5' fill='%23ffffff' fill-opacity='0.008'/%3E%3Cpolygon points='80.0,277.1 144.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3Cpolygon points='144.0,277.1 208.0,277.1 176.0,332.5' fill='%23ffffff' fill-opacity='0.013'/%3E%3Cpolygon points='176.0,332.5 208.0,277.1 240.0,332.5' fill='%235bbbff' fill-opacity='0.013'/%3E%3Cpolygon points='240.0,332.5 272.0,277.1 304.0,332.5' fill='%235bbbff' fill-opacity='0.018'/%3E%3Cpolygon points='304.0,332.5 336.0,277.1 368.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3C/svg%3E");
+  --tri-light-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='220' viewBox='0 0 240 220'%3E%3Cg transform='translate(0 220) scale(1 -1)'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.125'/%3E%3Cpolygon points='0.0,55.4 32.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.153'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%23ffffff' fill-opacity='0.075'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.118'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.165'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.133'/%3E%3Cpolygon points='48.0,110.8 80.0,55.4 112.0,110.8' fill='%235bbbff' fill-opacity='0.122'/%3E%3Cpolygon points='80.0,55.4 144.0,55.4 112.0,110.8' fill='%23ffffff' fill-opacity='0.035'/%3E%3Cpolygon points='112.0,110.8 144.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.119'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%23ffffff' fill-opacity='0.113'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.094'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.050'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.070'/%3E%3Cpolygon points='-32.0,110.8 32.0,110.8 0.0,166.3' fill='%235bbbff' fill-opacity='0.064'/%3E%3Cpolygon points='0.0,166.3 32.0,110.8 64.0,166.3' fill='%23ffffff' fill-opacity='0.045'/%3E%3Cpolygon points='32.0,110.8 96.0,110.8 64.0,166.3' fill='%235bbbff' fill-opacity='0.086'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%23ffffff' fill-opacity='0.081'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%23ffffff' fill-opacity='0.083'/%3E%3Cpolygon points='192.0,166.3 224.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.071'/%3E%3Cpolygon points='-16.0,221.7 16.0,166.3 48.0,221.7' fill='%235bbbff' fill-opacity='0.028'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.029'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.029'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='272.0,166.3 336.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.015'/%3E%3C/g%3E%3C/svg%3E");
+  --tri-dark-top: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='300' viewBox='0 0 240 300'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.107'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.101'/%3E%3Cpolygon points='128.0,55.4 160.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.111'/%3E%3Cpolygon points='160.0,0.0 224.0,0.0 192.0,55.4' fill='%235bbbff' fill-opacity='0.074'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.119'/%3E%3Cpolygon points='256.0,55.4 288.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.059'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.080'/%3E%3Cpolygon points='80.0,55.4 144.0,55.4 112.0,110.8' fill='%235bbbff' fill-opacity='0.127'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%235bbbff' fill-opacity='0.126'/%3E%3Cpolygon points='208.0,55.4 272.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.086'/%3E%3Cpolygon points='240.0,110.8 272.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.060'/%3E%3Cpolygon points='304.0,110.8 336.0,55.4 368.0,110.8' fill='%235bbbff' fill-opacity='0.076'/%3E%3Cpolygon points='0.0,166.3 32.0,110.8 64.0,166.3' fill='%235bbbff' fill-opacity='0.050'/%3E%3Cpolygon points='64.0,166.3 96.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.052'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.031'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.043'/%3E%3Cpolygon points='160.0,110.8 224.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.061'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.056'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.075'/%3E%3Cpolygon points='16.0,166.3 80.0,166.3 48.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.054'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.069'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.044'/%3E%3Cpolygon points='208.0,166.3 272.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.063'/%3E%3Cpolygon points='240.0,221.7 272.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.041'/%3E%3Cpolygon points='-32.0,221.7 32.0,221.7 0.0,277.1' fill='%235bbbff' fill-opacity='0.015'/%3E%3Cpolygon points='32.0,221.7 96.0,221.7 64.0,277.1' fill='%235bbbff' fill-opacity='0.037'/%3E%3Cpolygon points='64.0,277.1 96.0,221.7 128.0,277.1' fill='%235bbbff' fill-opacity='0.039'/%3E%3Cpolygon points='96.0,221.7 160.0,221.7 128.0,277.1' fill='%235bbbff' fill-opacity='0.034'/%3E%3Cpolygon points='128.0,277.1 160.0,221.7 192.0,277.1' fill='%235bbbff' fill-opacity='0.028'/%3E%3Cpolygon points='224.0,221.7 288.0,221.7 256.0,277.1' fill='%235bbbff' fill-opacity='0.017'/%3E%3Cpolygon points='256.0,277.1 288.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.032'/%3E%3Cpolygon points='288.0,221.7 352.0,221.7 320.0,277.1' fill='%235bbbff' fill-opacity='0.019'/%3E%3Cpolygon points='-16.0,332.5 16.0,277.1 48.0,332.5' fill='%235bbbff' fill-opacity='0.003'/%3E%3Cpolygon points='16.0,277.1 80.0,277.1 48.0,332.5' fill='%235bbbff' fill-opacity='0.008'/%3E%3Cpolygon points='48.0,332.5 80.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.004'/%3E%3Cpolygon points='80.0,277.1 144.0,277.1 112.0,332.5' fill='%235bbbff' fill-opacity='0.007'/%3E%3Cpolygon points='112.0,332.5 144.0,277.1 176.0,332.5' fill='%235bbbff' fill-opacity='0.008'/%3E%3Cpolygon points='144.0,277.1 208.0,277.1 176.0,332.5' fill='%235bbbff' fill-opacity='0.004'/%3E%3Cpolygon points='176.0,332.5 208.0,277.1 240.0,332.5' fill='%235bbbff' fill-opacity='0.011'/%3E%3Cpolygon points='304.0,332.5 336.0,277.1 368.0,332.5' fill='%235bbbff' fill-opacity='0.009'/%3E%3C/svg%3E");
+  --tri-dark-foot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='220' viewBox='0 0 240 220'%3E%3Cg transform='translate(0 220) scale(1 -1)'%3E%3Cpolygon points='-32.0,0.0 32.0,0.0 0.0,55.4' fill='%235bbbff' fill-opacity='0.069'/%3E%3Cpolygon points='0.0,55.4 32.0,0.0 64.0,55.4' fill='%235bbbff' fill-opacity='0.087'/%3E%3Cpolygon points='32.0,0.0 96.0,0.0 64.0,55.4' fill='%235bbbff' fill-opacity='0.045'/%3E%3Cpolygon points='64.0,55.4 96.0,0.0 128.0,55.4' fill='%235bbbff' fill-opacity='0.042'/%3E%3Cpolygon points='192.0,55.4 224.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.066'/%3E%3Cpolygon points='224.0,0.0 288.0,0.0 256.0,55.4' fill='%235bbbff' fill-opacity='0.092'/%3E%3Cpolygon points='256.0,55.4 288.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.099'/%3E%3Cpolygon points='288.0,0.0 352.0,0.0 320.0,55.4' fill='%235bbbff' fill-opacity='0.074'/%3E%3Cpolygon points='-16.0,110.8 16.0,55.4 48.0,110.8' fill='%235bbbff' fill-opacity='0.019'/%3E%3Cpolygon points='144.0,55.4 208.0,55.4 176.0,110.8' fill='%235bbbff' fill-opacity='0.068'/%3E%3Cpolygon points='176.0,110.8 208.0,55.4 240.0,110.8' fill='%235bbbff' fill-opacity='0.039'/%3E%3Cpolygon points='272.0,55.4 336.0,55.4 304.0,110.8' fill='%235bbbff' fill-opacity='0.066'/%3E%3Cpolygon points='-32.0,110.8 32.0,110.8 0.0,166.3' fill='%235bbbff' fill-opacity='0.042'/%3E%3Cpolygon points='96.0,110.8 160.0,110.8 128.0,166.3' fill='%235bbbff' fill-opacity='0.035'/%3E%3Cpolygon points='128.0,166.3 160.0,110.8 192.0,166.3' fill='%235bbbff' fill-opacity='0.037'/%3E%3Cpolygon points='192.0,166.3 224.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.046'/%3E%3Cpolygon points='224.0,110.8 288.0,110.8 256.0,166.3' fill='%235bbbff' fill-opacity='0.049'/%3E%3Cpolygon points='256.0,166.3 288.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.035'/%3E%3Cpolygon points='288.0,110.8 352.0,110.8 320.0,166.3' fill='%235bbbff' fill-opacity='0.032'/%3E%3Cpolygon points='48.0,221.7 80.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.024'/%3E%3Cpolygon points='80.0,166.3 144.0,166.3 112.0,221.7' fill='%235bbbff' fill-opacity='0.021'/%3E%3Cpolygon points='112.0,221.7 144.0,166.3 176.0,221.7' fill='%235bbbff' fill-opacity='0.010'/%3E%3Cpolygon points='176.0,221.7 208.0,166.3 240.0,221.7' fill='%235bbbff' fill-opacity='0.023'/%3E%3Cpolygon points='272.0,166.3 336.0,166.3 304.0,221.7' fill='%235bbbff' fill-opacity='0.009'/%3E%3Cpolygon points='304.0,221.7 336.0,166.3 368.0,221.7' fill='%235bbbff' fill-opacity='0.015'/%3E%3C/g%3E%3C/svg%3E");
+
+  /*
+   * direction.md 3.1: GyeonggiTitle for every letter (the @font-face rules above), Pretendard for
+   * a glyph it lacks (self-hosted, main.tsx), and the device's fonts last.
+   */
+  --font-text:
+    "GyeonggiTitle", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+
+  /*
+   * direction.md 3.3: six steps of type, the body step at 16px, and two
+   * weights only, 500 for running text and 700 for everything else. Not --text-*, which would read
+   * as the text color.
+   */
+  --size-2xs: 0.75rem; /* 12px: only the names under faces and their name bubble, a chip name's variant in brackets, the form badge, the editor's small notes, the title of a rail flyout, and the video player's note (direction.md 3.3, 5.8, 5.10, 31.2) */
+  --size-xs: 0.875rem; /* 14px */
+  --size-sm: 1rem; /* 16px */
+  --size-md: 1.125rem; /* 18px */
+  --size-lg: 1.3125rem; /* 21px */
+  --size-xl: 1.5rem; /* 24px */
+  --size-2xl: 1.875rem; /* 30px */
+  --tracking-short: -0.04em; /* md and up, one line, Bold */
+  --tracking-text: -0.02em; /* sm and xs labels, numbers and tags */
+  --tracking-body: -0.02em; /* running text; kept over 0 by the eye check (plan 14.13) */
+  --tracking-figure: -0.03em; /* big upright numbers (step 7) */
+  /* h1 and h2 can wrap. GyeonggiTitle's own line is 1.0 (ascent 800, descent 200, no line gap, of
+     1000 units), so 1.2 would not squeeze it either; the eye check decides (plan 14.4). */
+  --leading-title: 1.3;
+
+  /* direction.md 4.6: a 4px unit. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* direction.md 4.1. Buttons and chips are round rects, not pills: --radius-s up to 32px high, --radius-m above. */
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-pill: 999px;
+  /* A raised surface (direction.md 51.1). */
+  --radius-surface: 14px;
+
+  /* The space at the screen's left and right edges (direction.md 4.6). */
+  --gutter: 1rem;
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --gutter: 1.5rem;
+  }
+}
+
+/* The whole site in dark, for the person who picked it. No light rule: no attribute is light. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/*
+ * Browsers without light-dark() draw light. A custom property whose value they do not understand is
+ * not dropped for an earlier one, it only fails where it is used, so every token above that uses
+ * light-dark() is written again here with its light value (styles.test.ts checks this). The
+ * attribute cannot make these browsers dark: their tokens could not follow.
+ */
+@supports not (color: light-dark(#fff, #000)) {
+  :root,
+  :root[data-theme] {
+    color-scheme: only light;
+    --paper: #ffffff;
+    --ground: #e8f0f8;
+    --surface: #ffffff;
+    --surface-edge: transparent;
+    --shadow-surface: 0 0 0 1px rgb(16 40 72 / 0.08);
+    --field: #eef3f9;
+    --field-pick: #ffffff;
+    --fog: #f3f8fd;
+    --mist: #ddeefd;
+    --band: #ffffff;
+    --on-band: #2d4664;
+    --band-hover: #f3f8fd;
+    --ink: #2d4664;
+    --text: #3e444a;
+    --ink-deep: #153757;
+    --ink-muted: #5e6368;
+    --tag: #405978;
+    --link: #0a5bb5;
+    --line: #a9c8e6;
+    --line-off: #8492a5;
+    --face-ground: #c9d8ea;
+    --portrait-rim-top: #ffffff;
+    --boss-fallback-ring: rgb(16 40 72 / 0.08);
+    --portrait-rim-foot: #5bbbff;
+    --on-sky: #153757;
+    --on-sun: #153757;
+    --sun-edge: #2d4664;
+    --focus: #0b6fd6;
+    --focus-on-band: #0b6fd6;
+    --error: #c0283f;
+    --error-panel: #fdecef;
+    --error-edge: #e0475b;
+    --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);
+    --scrim: rgb(19 41 75 / 0.5);
+    --type-red: #b3261e;
+    --type-amber: #a35f00;
+    --type-blue: #3a4bc0;
+    --type-purple: #8e3aae;
+    --type-gray: #66707e;
+    --class-striker: #c8381e;
+    --class-special: #1f6fc8;
+    --kind-total: #d9486f;
+    --kind-grand: #6a4fe0;
+    --kind-pickup: #e0952b;
+    --slot-empty-edge: transparent;
+    --skill-empty-edge: #b6bbc2;
+    --skill-empty-ink: #5a6e82;
+    --mine-ground: #3f5675;
+    --cast-far: rgb(16 40 72 / 0.28);
+    --cast-near: rgb(16 40 72 / 0.14);
+    --mine-scrim-start: rgb(16 34 62 / 0.8);
+    --mine-scrim-mid: rgb(16 34 62 / 0.62);
+    --mine-scrim-phone-mid: rgb(16 34 62 / 0.45);
+    --mine-scrim-phone-end: rgb(16 34 62 / 0.3);
+    --mine-plate: rgb(255 255 255 / 0.62);
+    --mine-plate-edge: rgb(255 255 255 / 0.7);
+    --mine-plate-ink: #2d4664;
+    --mine-plate-dash: #2d4664;
+    --like-heart-drawn: #e2457a;
+    --like-heart-off: #7a8594;
+    --popup-top: #ffffff;
+    --popup-bottom: #eaf1f8;
+    --popup-top-hover: #f7fbff;
+    --popup-bottom-hover: #dfeaf6;
+    --popup-edge: #5e86b3;
+    --popup-ink: #2d4664;
+    --popup-fill: #ffffff;
+    --button-drop: rgb(45 70 100 / 0.25);
+    --sub-drop: rgb(45 70 100 / 0.25);
+    --sub-edge: #5e86b3;
+    --pair-divider: #5e86b3;
+    --pair-hover: #dce9f7;
+    --pair-press-shade: rgb(30 60 100 / 0.28);
+    --final-edge: #b38c00;
+    --login-head-top: #cdeeff;
+    --login-head-bottom: #eef9ff;
+    --login-close: #2d4664;
+    --panel-ground: #eef6ff;
+    --panel-top: #f6fbff;
+    --panel-bottom: #e4f1fd;
+    --panel-shadow: 4px 0 14px -6px rgb(19 41 75 / 0.28), 4px 0 16px -4px transparent;
+    --panel-plate: #ffffff;
+    --panel-plate-drop: #cfe3f6;
+    --panel-head-current: #1561a8;
+    --panel-foot: #e6f2fd;
+    --panel-foot-line: #cfe3f6;
+    --tile-edge: #cfe0f1;
+    --tile-drop: #c4d8ee;
+    --tile-icon: #2a72b8;
+    --tile-hover: #eef6ff;
+  }
+}

@@ -20,6 +20,7 @@ enum class ScheduleKind(
     MULTI_FLOOR_RAID("multi_floor_raid"),
     PICKUP("pickup"),
     TACTICAL_CHALLENGE("tactical_challenge"),
+    MAINTENANCE("maintenance"),
     OTHER("other"),
     ;
 

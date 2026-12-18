@@ -1,0 +1,560 @@
+/* The read screen's "택틱 삭제" (direction.md 29.7): the very end, author only, the shape of 탈퇴. */
+.read-delete {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.read-delete h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-md);
+}
+
+.read-delete :where(p) {
+  margin: 0 0 var(--space-3);
+}
+
+.read-delete .read-delete-failure {
+  color: var(--error);
+  font-weight: 700;
+}
+
+/* The tactic's title in the delete confirm: which one, since the read screen is reached from lists. */
+.delete-dialog-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.dialog-error {
+  margin: var(--space-3) 0 0;
+}
+
+/* Home's "탈퇴했습니다." above the title, where the address notices go (direction.md 5.10b). */
+.home-done {
+  margin-block-end: var(--space-5);
+}
+
+/*
+ * The terms, the privacy and the references page: the page column's 40rem of text with 48px above
+ * each h2 (32px below 40rem), both from the frame, the draft line as a mist panel, the list markers
+ * in --line-strong. No yellow: nothing on these pages is the one thing being looked at now
+ * (direction.md 1.2, principle 3).
+ * The panel's transparent border is the edge forced colors draw: there the mist turns into the
+ * page's Canvas and the panel would be text alone (direction.md 7.3). The padding gives back its
+ * 1px, so the panel keeps its size.
+ */
+.legal .draft {
+  padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.legal li::marker {
+  color: var(--line-strong);
+}
+
+/* The final texts (terms.md, privacy.md): a sub-heading under an h2, the nested lists of the
+   moderation log, and the one table (처리 위탁), ruled between rows like the cookie list. Long
+   cells (the blanks left for release) wrap anywhere so 320 does not scroll sideways. */
+.legal h3 {
+  margin: var(--space-5) 0 var(--space-3);
+}
+
+.legal li > ul {
+  margin-block: var(--space-1) 0;
+}
+
+.legal table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-xs);
+}
+
+.legal th,
+.legal td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+/* The references page's links end their item, none inside running text, so each gets a 44px box
+   and 8px between two boxes (direction.md 4.6, 5.12). */
+.legal .references a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.legal .references li + li {
+  margin-top: var(--space-2);
+}
+
+/* The cookies' values are whole paragraphs: below 30rem a value column beside the names would be
+   too narrow, so each name stands above its value and only the line between the rows is left
+   (direction.md 5.5). The range form ends exactly at 30rem, with no 29.99rem max-width edge. */
+@media (width < 30rem) {
+  .legal .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .legal .details dt {
+    padding-block-end: 0;
+  }
+
+  .legal .details dd {
+    padding-inline-start: 0;
+    border-top: none;
+  }
+}
+
+/*
+ * The tactic read screen (direction.md 5.7, 5.10c; plan step 7, sections 4.1 and 4.3): the notice,
+ * the head and the parties.
+ */
+
+/* Private or hidden, for its writer: a mist panel like the terms' draft line, no check mark and no
+   pop. The transparent edge is the one forced colors draw. */
+.read-notice {
+  padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* A suspended member's notice (direction.md 59.5): the paragraph, then the reason on its own line.
+   The dot-joined phrases keep together, so no line starts with "·". */
+.suspension-notice {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.suspension-notice p {
+  margin: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* What the writer typed, with its own line breaks. */
+.read-description {
+  margin: var(--space-3) 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.read-description summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-text);
+  cursor: pointer;
+  /* The hover fill reaches --space-2 left of the words, which stay where they were. */
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-left: var(--space-2);
+  border-radius: var(--radius-s);
+}
+
+.read-description-text {
+  margin: var(--space-2) 0 0;
+}
+
+/* The parties come after the facts as a section of their own (its h2 is hidden). */
+.tactic-view {
+  margin-top: var(--space-6);
+}
+
+/* "다시 불러오기" and its status beside it. */
+.read-retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Step 11 on the read screen (direction.md 5.10; values from the board's step11.css): the original
+   of a fork, the button row, the reference video's player, the share window and the popup. ----- */
+
+/* "복제한 택틱입니다. 원본: …" under the byline. */
+.read-fork {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  line-height: 1.6;
+  letter-spacing: var(--tracking-body);
+  overflow-wrap: anywhere;
+}
+
+.read-fork-link {
+  color: var(--link);
+  font-weight: 700;
+}
+
+/* The button row under the description, before the party tabs; it wraps (5.10c "Button row").
+   Quiet utilities only, from the left: the author's 편집 is on the head's strip (29.7, head C). */
+.read-actions {
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+.read-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A failure right under the row: the inline error's rose Bold, no panel (direction.md 5.4). */
+.read-actions-failure {
+  margin: var(--space-2) 0 0;
+  color: var(--error);
+  font-weight: 700;
+}
+
+.read-actions-note {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* The popup window was blocked: the way to open it in a tab instead. */
+.read-popup-blocked {
+  margin: var(--space-2) 0 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The like: the secondary button's size with a 16px picture, pressed as a picked
+   chip (2px --ink, --mist), the picture then filled. The line is as tall as the heart (16px), so
+   the words and the heart are centred on the same box and the count's ink meets the heart's
+   middle wherever the button lands on the pixel grid (direction.md 3.4); the button keeps its
+   2.75rem height. */
+.react-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.react-button:hover {
+  background: var(--fog);
+}
+
+.react-button[aria-pressed="true"] {
+  padding: 0 calc(0.75rem - 1px);
+  border: 2px solid var(--ink);
+  background: var(--mist);
+}
+
+.react-icon {
+  flex: none;
+}
+
+/* The game's like heart (5.9 "Like heart"), 16px in its own colors; the drawn heart is its fallback. */
+.like-heart {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+.react-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The player under the band (5.10c "Reference video"): 16:9, the band's full width. The box is
+   border-box, so with its border it is exactly as wide as its column. */
+.read-player {
+  margin-top: var(--space-3);
+}
+
+.video-box {
+  box-sizing: border-box;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.video-player {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--size-xs);
+}
+
+/* The share window (direction.md 5.10 "공유 창"): 32rem, the three ranges as rows of the choice
+   grammar with a round radio mark. */
+.share-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.visibility-list {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.visibility-list legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.visibility {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 2px var(--space-3);
+  align-items: start;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.visibility.is-on {
+  padding: calc(var(--space-3) - 1px);
+  border: 2px solid var(--ink);
+  background: var(--mist);
+}
+
+.visibility.is-off {
+  padding: calc(var(--space-3) - 0.5px);
+  border: 1.5px dashed var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+/* The radio itself is out of sight; the mark is drawn, and its focus round the row. */
+.visibility-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.visibility:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visibility-dot {
+  grid-row: span 2;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 1px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.visibility.is-on .visibility-dot {
+  border: 6px solid var(--ink);
+}
+
+.visibility.is-off .visibility-dot {
+  border-style: dashed;
+  border-color: var(--line-off);
+}
+
+.visibility-name {
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.visibility.is-off .visibility-name {
+  color: var(--ink-muted);
+}
+
+.visibility-now {
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.visibility-text {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.visibility-why {
+  grid-column: 2;
+  margin-top: 4px;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The report window (direction.md 59.1): the share window's width and radio rows, names only, one
+   44px row each; the note about 4.5rem tall with its counter at its end. */
+.report-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.report-dialog .visibility-dot {
+  grid-row: auto;
+}
+
+.report-dialog > .done,
+.report-dialog > .read-notice,
+.report-dialog > .hint,
+.report-note {
+  margin-top: var(--space-3);
+}
+
+.field textarea.report-note-box {
+  min-height: 4.5rem;
+  height: 4.5rem;
+}
+
+.report-counter {
+  justify-self: end;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.report-error {
+  display: block;
+  margin: var(--space-3) 0 0;
+}
+
+.share-unsaved {
+  margin: var(--space-4) 0 0;
+  font-size: var(--size-xs);
+}
+
+.share-link-label {
+  display: block;
+  margin-top: var(--space-4);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.share-link-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.share-link-input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--size-xs);
+}
+
+.share-copied {
+  margin: var(--space-2) 0 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.share-copied:empty {
+  margin: 0;
+}
+
+.share-done,
+.share-error {
+  margin: var(--space-4) 0 0;
+}
+
+/* Empty until the range changed: no room for it. */
+.share-done:empty {
+  margin: 0;
+}
+
+.share-same {
+  margin: var(--space-4) 0 0;
+  text-align: end;
+}
+
+/* The popup window (direction.md 5.10 "팝업 창"): a line on top with the small logo and the way to
+   the read screen, no header and no sidebar. */
+.popup-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  font-size: var(--size-xs);
+}
+
+.popup-logo {
+  display: block;
+  width: auto;
+  height: 28px;
+}
+
+.popup-logo-night,
+:root[data-theme="dark"] .popup-logo-paper {
+  display: none;
+}
+
+:root[data-theme="dark"] .popup-logo-night {
+  display: block;
+}

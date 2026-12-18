@@ -7,6 +7,7 @@ import mollu.archive.tactic.PortraitFace
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
@@ -96,6 +97,9 @@ class ForecastApiTest {
                 "테스트 이벤트",
                 "/images/events/banner/844-0123456789ab.png",
                 "/images/events/enter/844-0123456789ab.png",
+                null,
+                null,
+                null,
             ),
             rerun.event,
         )
@@ -115,7 +119,7 @@ class ForecastApiTest {
             rerun.pickups.single().students,
         )
         val other = response.items[2]
-        assertEquals(ForecastEventResponse(845, EventRunType.FIRST, null, null, null), other.event)
+        assertEquals(ForecastEventResponse(845, EventRunType.FIRST, null, null, null, null, null, null), other.event)
         assertEquals(kst("2027-01-29T11:00"), other.startsAt)
         assertEquals(3, response.items.size)
     }
@@ -133,6 +137,9 @@ class ForecastApiTest {
                 "테스트 이벤트",
                 "/images/events/banner/844-0123456789ab.png",
                 "/images/events/enter/844-0123456789ab.png",
+                null,
+                null,
+                null,
             ),
             confirmed.event,
         )
@@ -451,6 +458,69 @@ class ForecastApiTest {
     }
 
     @Test
+    fun `the event carries its main picture and title logo, null when missing or taken down`() {
+        picture(844, "main", "webp")
+        picture(844, "logo")
+
+        val rerun = forecasts.forecast(now).items.first { it.event?.eventId == 844 }
+        assertEquals("/images/events/main/844-0123456789ab.webp", rerun.event!!.mainUrl)
+        assertEquals("/images/events/logo/844-0123456789ab.png", rerun.event.logoUrl)
+        val other = forecasts.forecast(now).items.first { it.event?.eventId == 845 }
+        assertNull(other.event!!.mainUrl)
+        assertNull(other.event.logoUrl)
+
+        dsl.execute("update event_pictures set taken_down = true where kind = 'main'")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'events/logo/', 'test', now())",
+        )
+        val down = forecasts.forecast(now).items.first { it.event?.eventId == 844 }
+        assertNull(down.event!!.mainUrl)
+        assertNull(down.event.logoUrl)
+        assertEquals("/images/events/banner/844-0123456789ab.png", down.event.bannerUrl)
+    }
+
+    @Test
+    fun `the event carries its key art from the notice, null when missing or taken down`() {
+        // The kind is key_art, the prefix events/key-art/; the source is the notice's address.
+        dsl.execute(
+            "insert into event_pictures (event_id, kind, storage_key, source_url, copied_from, created_at, " +
+                "updated_at) values (844, 'key_art', 'events/key-art/844-0123456789ab.webp', ?, 'upload', now(), now())",
+            "https://forum.nexon.com/bluearchive/board_view?thread=9",
+        )
+        assertThrows<RuntimeException> {
+            dsl.execute(
+                "insert into event_pictures (event_id, kind, storage_key, created_at, updated_at) " +
+                    "values (845, 'key_art', 'events/key_art/845-0123456789ab.webp', now(), now())",
+            )
+        }
+
+        val rerun = forecasts.forecast(now).items.first { it.event?.eventId == 844 }
+        assertEquals("/images/events/key-art/844-0123456789ab.webp", rerun.event!!.keyArtUrl)
+        assertNull(
+            forecasts
+                .forecast(now)
+                .items
+                .first { it.event?.eventId == 845 }
+                .event!!
+                .keyArtUrl,
+        )
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'events/key-art/', 'test', now())",
+        )
+        assertNull(
+            forecasts
+                .forecast(now)
+                .items
+                .first { it.event?.eventId == 844 }
+                .event!!
+                .keyArtUrl,
+        )
+    }
+
+    @Test
     fun `entries of an unknown kind or unreadable details are skipped, and readable ones show`() {
         entry("future_kind", """{}""")
         entry("other", """{"label": 1}""")
@@ -496,13 +566,14 @@ class ForecastApiTest {
     private fun picture(
         id: Int,
         kind: String,
+        extension: String = "png",
     ) {
         dsl.execute(
             "insert into event_pictures (event_id, kind, storage_key, source_url, copied_from, " +
                 "created_at, updated_at) values (?, ?, ?, 'upload', 'upload', now(), now())",
             id,
             kind,
-            "events/$kind/$id-0123456789ab.png",
+            "events/$kind/$id-0123456789ab.$extension",
         )
     }
 

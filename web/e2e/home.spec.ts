@@ -14,11 +14,14 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   ).toHaveAttribute('href', '/references');
   await expect(page.getByRole('contentinfo').getByText('SchaleDB')).toHaveCount(0);
 
-  // The home is a short guide for now (direction.md 5.7, spec 14 item 68): no server status, no
-  // write button, no recent tactics and no bosses (e2e/list.spec.ts).
+  // The home of design 62: 지금 진행 중 and its panels; no server status and no write button
+  // (direction.md 5.9). With no schedule on the test server, its only links are the 공식 링크.
   await expect(page.getByTestId('health')).toHaveCount(0);
-  await expect(page.getByRole('main').getByRole('link')).toHaveCount(0);
-  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
+    /^지금 진행 중/,
+  );
+  await expect(page.locator('.home-links a')).toHaveCount(8);
+  await expect(page.getByRole('main').locator('a:not(.home-links a)')).toHaveCount(0);
 
   // The real 401 of GET /api/v1/me makes the account place offer the login popup (5.1a).
   const login = page.locator('.frame-side').getByRole('button', { name: '로그인' });

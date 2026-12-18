@@ -84,6 +84,14 @@ class ScheduleJsonTest {
         }
     }
 
+    /** Home plan 3a: a maintenance window is its period only, so its details are empty. */
+    @Test
+    fun `a maintenance window has no details`() {
+        assertEquals("{}", ScheduleJson.write(MaintenanceDetails))
+        assertEquals(MaintenanceDetails, ScheduleJson.read(ScheduleKind.MAINTENANCE, "{}"))
+        assertThrows<UnreadableDetailsException> { ScheduleJson.read(ScheduleKind.MAINTENANCE, """{"label": "점검"}""") }
+    }
+
     @Test
     fun `the rules of the raid kinds are checked on reading`() {
         val timeAttack =
@@ -195,6 +203,10 @@ class ScheduleJsonTest {
 
             ScheduleKind.TACTICAL_CHALLENGE -> {
                 """{"season": 3, "mapKey": "Outdoor_01"}"""
+            }
+
+            ScheduleKind.MAINTENANCE -> {
+                "{}"
             }
 
             ScheduleKind.OTHER -> {

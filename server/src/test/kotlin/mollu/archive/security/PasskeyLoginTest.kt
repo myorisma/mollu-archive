@@ -324,7 +324,7 @@ class PasskeyLoginTest : GoogleLoginTest() {
                 "",
                 "   ",
                 "가".repeat(41),
-                "a".repeat(100_000),
+                "a".repeat(10_000),
                 "줄\n바꿈",
                 "탭\t이름",
                 "널\u0000",
@@ -354,6 +354,37 @@ class PasskeyLoginTest : GoogleLoginTest() {
         val list = owner.get("/api/v1/me/passkeys").json
         val labels = (0 until list.size()).map { list.get(it).get("label").asString() }
         assertEquals(listOf("가".repeat(40), "내 노트북"), labels)
+    }
+
+    @Test
+    fun `a registration body over 64 KiB is 413 passkeyTooLarge`() {
+        val (owner, _) = member("too-large")
+        val shell = """{"publicKey":{"label":""}}"""
+        // Exactly 64 KiB still reaches the name check.
+        val fits =
+            owner.send(
+                "POST",
+                "/webauthn/register",
+                shell.replace(
+                    "\"\"",
+                    "\"" + "a".repeat(65_536 - shell.length) + "\"",
+                ),
+            )
+        assertEquals(400, fits.status, fits.toString())
+        assertEquals(PasskeyLabelFilter.CODE, fits.json.get("code").asString())
+        val over =
+            owner.send(
+                "POST",
+                "/webauthn/register",
+                shell.replace(
+                    "\"\"",
+                    "\"" + "a".repeat(65_537 - shell.length) + "\"",
+                ),
+            )
+        assertEquals(413, over.status, over.toString())
+        assertEquals("application/problem+json", over.headers.firstValue("Content-Type").orElse(null))
+        assertEquals("passkeyTooLarge", over.json.get("code").asString())
+        assertEquals(0, credentialCount())
     }
 
     @Test

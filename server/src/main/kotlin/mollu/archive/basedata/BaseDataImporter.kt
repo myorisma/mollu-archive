@@ -8,6 +8,8 @@ import mollu.archive.basedata.schaledb.SchaleDbSourceException
 import mollu.archive.basedata.schaledb.SchaleDbSources
 import mollu.archive.basedata.schaledb.ScheduleProblem
 import mollu.archive.jooq.tables.references.IMPORT_RUNS
+import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
+import mollu.archive.schedule.ScheduleKind
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 import org.slf4j.LoggerFactory
@@ -88,6 +90,7 @@ class BaseDataImporter(
                     StudentAliasFile.read(properties.studentAliases),
                     ExTagFile.read(properties.exTags),
                     BossArtFile.read(properties.bossArt),
+                    MainStoryArtFile.read(properties.mainStoryArt),
                 )
             } catch (e: RuntimeException) {
                 return fail(runId, null, e)
@@ -138,7 +141,30 @@ class BaseDataImporter(
                 errorMessage = null,
             )
         log(result, report)
+        warnUnmappedMainStories(fetched.mainStoryArt)
         return result
+    }
+
+    /**
+     * Spec 11.1: a main story volume label of the confirmed schedule without an entry in the main
+     * story art file shows no picture; each such label gets a WARN line per run.
+     */
+    private fun warnUnmappedMainStories(art: Map<String, String>) {
+        try {
+            val volumes =
+                dsl
+                    .selectDistinct(DSL.field("details->>'volume'", String::class.java))
+                    .from(SCHEDULE_ENTRIES)
+                    .where(SCHEDULE_ENTRIES.KIND.eq(ScheduleKind.MAIN_STORY.code))
+                    .fetch()
+                    .mapNotNull { it.value1() }
+                    .sorted()
+            MainStoryArtFile.unmapped(volumes, art).forEach {
+                log.warn("Main story volume \"{}\" has no entry in the main story art file: no picture", it)
+            }
+        } catch (e: RuntimeException) {
+            log.error("Main story volume labels could not be checked: {}", describe(e))
+        }
     }
 
     /**
@@ -402,6 +428,7 @@ class BaseDataImporter(
             this is StudentAliasFileException ||
             this is ExTagFileException ||
             this is BossArtFileException ||
+            this is MainStoryArtFileException ||
             this is SeasonPairingException ||
             this is ImportAbortedException
 
@@ -422,6 +449,7 @@ class BaseDataImporter(
         val aliases: StudentAliasFileContent,
         val exTags: List<FileExTag>,
         val bossArt: List<FileBossFacePoint>,
+        val mainStoryArt: Map<String, String>,
     )
 
     companion object {

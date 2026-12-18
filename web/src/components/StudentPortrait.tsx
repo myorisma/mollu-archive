@@ -38,6 +38,7 @@ export function StudentPortrait({
   band = null,
   size = 'normal',
   sticker = null,
+  caption = null,
 }: {
   name: string;
   collectionUrl?: string | null;
@@ -46,6 +47,8 @@ export function StudentPortrait({
   size?: PortraitSize;
   /** A mark over the card's top-left corner, silent (the 미래시 "New" sticker, design standard 55.3). */
   sticker?: ReactNode;
+  /** Lines under the name (the home's birthday date and D-day, direction.md 62.4). */
+  caption?: ReactNode;
 }) {
   const collection = useFace(collectionUrl);
   const face = useFace(imageUrl);
@@ -83,6 +86,7 @@ export function StudentPortrait({
         </span>
       </span>
       <PortraitName name={name} />
+      {caption}
       {band && (
         <span className="portrait-badge">
           <span>{band}</span>

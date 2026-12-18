@@ -10,6 +10,7 @@ import mollu.archive.basedata.Role
 import mollu.archive.basedata.TacticRole
 import mollu.archive.basedata.Terrain
 import java.time.Instant
+import java.time.MonthDay
 
 /**
  * The SchaleDB files of one run, as they were received. The first three are needed: without one
@@ -108,6 +109,11 @@ data class SchaleDbStudent(
      * Null when absent, blank, too long or not text.
      */
     val officialLine: String? = null,
+    /**
+     * `BirthDay` "M/D", for the home's 이번 달 생일 only (spec 6.2, home plan 4). Never in the facts.
+     * Null when absent, not text or not a real month and day.
+     */
+    val birthday: MonthDay? = null,
 )
 
 /**

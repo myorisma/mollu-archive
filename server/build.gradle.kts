@@ -424,42 +424,52 @@ tasks.register<BootRun>("fillBossArt") {
     args("fill-boss-$kind")
 }
 
-// `mollu event-pictures <banner|enter> <folder> [store]`: uploads the 미래시 event pictures of one kind
-// from a local folder (spec 11.1) into the asset store, storage/assets/ by default or s3://<bucket>/.
-// No Spring context and no database. -PeventPictureKind and -PeventPictureSource are required.
+// `mollu event-pictures <banner|enter|main|logo|key_art> <folder> [store]`: uploads the event pictures of one
+// kind from a local folder (spec 11.1) into the asset store, storage/assets/ by default or
+// s3://<bucket>/. No Spring context and no database. -PeventPictureKind and -PeventPictureSource are
+// required. A main picture or key art is encoded as WebP through JNI libwebp, which needs native access.
 tasks.register<JavaExec>("uploadEventPictures") {
     description =
-        "Uploads the event banners or round event pictures from a local folder (-PeventPictureKind, -PeventPictureSource)."
+        "Uploads the event banners, round pictures, main pictures, title logos or key art from a local folder " +
+        "(-PeventPictureKind, -PeventPictureSource)."
     group = "application"
     mainClass = "mollu.archive.assets.EventPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("eventPictureKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("eventPictureSource").orNull?.let { args("--source=$it") }
     providers.gradleProperty("eventPictureStore").orNull?.let { args("--store=$it") }
 }
 
-// `mollu event-pictures-fill <banner|enter>` (and `mollu event-pictures` without a store, after the
-// upload): records the uploaded event pictures in the development database (fill-event-banners or
-// fill-event-enter; production runs the units mollu-fill-event-banners and mollu-fill-event-enter).
+// `mollu event-pictures-fill <banner|enter|main|logo|key_art>` (and `mollu event-pictures` without a store,
+// after the upload): records the uploaded event pictures in the development database
+// (fill-event-<kind>; production runs the units mollu-fill-event-banners, -enter, -main, -logo and -key-art).
 tasks.register<BootRun>("fillEventPictures") {
-    description = "Records the uploaded event banners or round event pictures (-PeventPictureKind)."
+    description = "Records the uploaded event pictures of one kind (-PeventPictureKind)."
     group = "application"
     mainClass = "mollu.archive.MolluArchiveApplicationKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
     mustRunAfter("uploadEventPictures")
     val kind = providers.gradleProperty("eventPictureKind").orNull
-    val command = mapOf("banner" to "fill-event-banners", "enter" to "fill-event-enter")[kind]
+    val command =
+        mapOf(
+            "banner" to "fill-event-banners",
+            "enter" to "fill-event-enter",
+            "main" to "fill-event-main",
+            "logo" to "fill-event-logo",
+            "key_art" to "fill-event-key-art",
+        )[kind]
     // Without a known kind there is no command, and the app would start as the web server.
     doFirst {
-        require(command != null) { "-PeventPictureKind must be banner or enter: $kind" }
+        require(command != null) { "-PeventPictureKind must be banner, enter, main, logo or key_art: $kind" }
     }
     command?.let { args(it) }
 }
 
 // `mollu raid-pictures <kind> <folder> [store]`: uploads the 미래시 card pictures of one kind
-// (multi-floor-raid, drill-enemy, timeattack-rule, arena-map) from a local folder (spec 11.1) into the
+// (multi-floor-raid, drill-enemy, timeattack-rule, arena-map, main-volume) from a local folder (spec 11.1) into the
 // asset store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
 tasks.register<JavaExec>("uploadRaidPictures") {
     description =
@@ -468,6 +478,8 @@ tasks.register<JavaExec>("uploadRaidPictures") {
     mainClass = "mollu.archive.assets.RaidPictureUploadKt"
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
+    // The main story volume banners are encoded as lossless WebP through JNI libwebp.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     providers.gradleProperty("raidPictureKind").orNull?.let { args("--kind=$it") }
     providers.gradleProperty("raidPictureSource").orNull?.let { args("--source=$it") }
     providers.gradleProperty("raidPictureStore").orNull?.let { args("--store=$it") }

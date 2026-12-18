@@ -1,0 +1,663 @@
+/*
+ * A My tactics item is the game's difficulty card (direction.md 5.8 "내 택틱" v7, size 작게 2 and
+ * placement 가): one link to the read page, 10.5rem high, and the popup button over its top right
+ * corner beside it. Under the words, the terrain's lobby background, the boss's picture in its own
+ * box right of the info column (--info: the full party plate and its inset) with the face in the
+ * middle of the box, and a gradient that ends just inside the box. The pictures, the gradient and
+ * the words are the same in both themes; the card ground and the party plate follow the theme.
+ */
+.mine-item {
+  --card-h: 10.5rem;
+  --info: 17.5rem;
+  position: relative;
+}
+
+/* The admin's reason under a hidden tactic's card, outside its link (59.3); it may wrap. */
+.mine-hidden-reason {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  overflow-wrap: anywhere;
+}
+
+.mine-link {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: var(--card-h);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+  text-decoration: none;
+}
+
+.mine-link:hover {
+  border-color: var(--line-strong);
+  color: #fff;
+  text-decoration: none;
+}
+
+.mine-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The lobby background of the tactic's terrain; it fades out to the right, where the ground shows.
+   Cover, so on a card wider than the picture its fade still lands under the boss (35.2). */
+.ig-bg {
+  position: absolute;
+  inset: 0;
+  background-position: left center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+/* Without the picture: a gradient per terrain and one faint facet (design session note v6). */
+.ig-bg.is-outdoor {
+  background-image: linear-gradient(
+    to right,
+    #8a4a26,
+    #c98a4a 35%,
+    rgb(230 200 160 / 0.5) 62%,
+    transparent 85%
+  );
+}
+
+.ig-bg.is-street {
+  background-image: linear-gradient(
+    to right,
+    #3f5675,
+    #6f87a6 35%,
+    rgb(170 190 215 / 0.5) 62%,
+    transparent 85%
+  );
+}
+
+.ig-bg.is-indoor {
+  background-image: linear-gradient(
+    to right,
+    #2d2f6e,
+    #4b4fa0 35%,
+    rgb(150 155 220 / 0.5) 62%,
+    transparent 85%
+  );
+}
+
+.ig-bg.is-fallback::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 0 30%,
+    rgb(255 255 255 / 0.06) 30% 48%,
+    transparent 48%
+  );
+}
+
+/* The art box: from 2.5rem before the end of the info column to the card's right edge, faded in
+   over those 2.5rem, so nothing of the boss goes under the words or the party plate. */
+.ig-art {
+  position: absolute;
+  inset: 0;
+  left: calc(var(--info) - 2.5rem);
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+}
+
+/* The boss: --s (the picture's scale, 1 = as high as the card) times the card high (the read screen
+   head's measured height, --band-h, as it grows with its title; 5.10c), 3.25 times as
+   wide, its face point (--fx, --fy in % of the picture) in the middle of the box; the right edge is
+   never left empty. A smaller picture sits on the bottom edge (the pictures are cut there), a
+   larger one keeps the face's height in the card. */
+.ig-boss {
+  --art-h: var(--band-h, var(--card-h));
+  --h: calc(var(--art-h) * var(--s, 1));
+  position: absolute;
+  top: max(var(--art-h) - var(--h), min(0rem, var(--art-h) / 2 - var(--fy) * var(--h) / 100));
+  left: max(100% - 3.25 * var(--h), 50% + 1.25rem - var(--fx) * 3.25 * var(--h) / 100);
+  width: auto;
+  max-width: none;
+  height: var(--h);
+}
+
+/* Without the picture: the boss name, large, faint and leaned (the font has no italic). */
+.ig-none {
+  position: absolute;
+  right: 5.5rem;
+  bottom: 0.5rem;
+  color: rgb(255 255 255 / 0.22);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+}
+
+/* On a card a long name wraps, right-aligned, clear of the art box's fade and the party plate
+   (35.2). The read head's and the preview's band keep one line. */
+@media (width >= 40rem) {
+  .mine-link .ig-none {
+    left: 3.5rem;
+    line-height: 1.05;
+    text-align: right;
+    white-space: normal;
+  }
+}
+
+/* The gradient ends 1rem into the art box; a soft top-left band keeps line 1 readable where a long
+   boss name reaches over the art. */
+.ig-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse calc(var(--info) + 9rem) 4.5rem at 0 0,
+      var(--mine-scrim-mid) 55%,
+      transparent
+    ),
+    linear-gradient(
+      to right,
+      var(--mine-scrim-start) 0,
+      var(--mine-scrim-mid) calc(var(--info) - 6rem),
+      transparent calc(var(--info) + 1rem)
+    );
+}
+
+/* The three lines. The title stops before the art (below). */
+.ig-text {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-4);
+  left: var(--space-4);
+  z-index: 1;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+/* Line 1: the boss, the difficulty and the party count on one baseline. The small top offsets are
+   optical: each part's drawn bottom meets the boss name's (measured on 경기천년제목, design session
+   note v7 batch 13; measure again if the font or the sizes change). */
+.ig-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  margin: 0;
+}
+
+/* A name longer than the line breaks between its words. */
+.ig-boss-name {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+/* A whole pixel, not 1.15 (25.3px), on the read head only: Chromium drew the 22px name 0.65px high
+   in that line and 0.15px in this one; WebKit and Firefox are within 0.5px too, with the font's
+   overrides or without (measured 2026-12-08, direction.md 3.5). The line's other parts keep its
+   baseline. On the card the taller line moved line 3 0.5px higher without the overrides.
+   round() keeps it whole and still growing with a larger default font size (26px at 16px). */
+.read-band .ig-boss-name {
+  line-height: round(up, 1.15em, 1px);
+}
+
+/* The difficulty and the party count: one unit that wraps whole, with line 1's gap between. */
+.ig-rank {
+  display: inline-flex;
+  align-items: baseline;
+  gap: inherit;
+  white-space: nowrap;
+}
+
+.ig-diff {
+  position: relative;
+  top: 0.07em;
+  display: inline-block;
+  color: #c4ecff;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+}
+
+/* The party count: a leaned sky tick, the number, "파티". It wraps as one. */
+.pc {
+  position: relative;
+  top: 0.125rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-inline-start: var(--space-1);
+  padding-inline-start: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* The tick is a flex item on the number's baseline, not a box set from the line's edges: the
+   glyphs keep their place on the baseline with the font's metric overrides or without them
+   (released Safari ignores them; direction.md 3.5), so the tick stays as tall as the text in
+   both. The margins put it at the padding's start, where it was. 0.5px, not 0.75px: Chromium and
+   Firefox round a relative top to whole pixels, and with 0.75px the tick fell 1px low at two of
+   eight sub-pixel places of the card. Measured 2026-12-08 at eight places: its ends within 0.5px
+   of the text's in Chromium at DPR 1 and 2, Firefox at DPR 1, and WebKit with and without the
+   overrides; Firefox at DPR 2 has the top 1px high at two places (direction.md 3.5 exception 4). */
+.pc::before {
+  content: "";
+  position: relative;
+  top: 0.5px;
+  width: 2px;
+  height: 15.5px;
+  margin-inline: -0.75rem calc(0.75rem - 4px);
+  background: #7fdcff;
+  transform: skewX(-12deg);
+}
+
+.pc b {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pc small {
+  position: relative;
+  top: -0.0625rem;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* A hidden tactic keeps its mark (spec 14): rose, light enough for the dark gradient. */
+.ig-hidden {
+  align-self: center;
+  padding: 0 var(--space-2);
+  border: 1px solid #ff9db0;
+  border-radius: var(--radius-s);
+  color: #ffc2cd;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* Line 2: the title, one line, stopping before the art. (0,2,0) beats .page h2. */
+.mine-link .ig-title {
+  max-width: calc(var(--info) - 1.25rem);
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: var(--size-md);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mine-link:hover .ig-title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* Line 3: the type in its color on art, the terrain, then the score and the like mark, each after a
+   thin rule (direction.md 5.8 "Line 3", 5.9 "Like mark place"). Each ruled part draws its rule in
+   the middle of the gap before it, and the row clips its own left edge: a part that wraps to the
+   start of a line shows no rule. The row is as wide as its parts, for its band (below). */
+.ig-meta {
+  --meta-gap: 0.875rem;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px calc(2 * var(--meta-gap) + 1px);
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px 0 0;
+  clip-path: inset(-1rem -4rem -1rem -2px);
+  color: rgb(255 255 255 / 0.94);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* The row's own band of the card gradient: a long row (a long score, the like mark) reaches past
+   the gradient's end over the boss picture, which may be bright. The band runs from the row's start
+   to 3rem past its end, soft at the top, the bottom and the right, behind the words. */
+.ig-meta::after {
+  content: "";
+  position: absolute;
+  inset: -0.375rem -3rem -0.375rem 0;
+  z-index: -1;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--mine-scrim-mid) 30%,
+    var(--mine-scrim-mid) calc(100% - 3rem),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 0.375rem calc(100% - 0.375rem),
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* The type and the terrain: one unit that does not break inside. */
+.ig-where {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--meta-gap);
+  white-space: nowrap;
+}
+
+.ig-meta .icon-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  white-space: nowrap;
+}
+
+.ig-meta .game-icon.is-large {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.ig-meta .game-icon.terrain-icon.is-large {
+  width: 1.9rem;
+  margin-inline: -0.35rem -0.25rem;
+  background-color: #fff;
+  mask-size: 2rem;
+}
+
+/* The terrain pictures are bottom-heavy (their ink weighs about 0.55 of the height down), so next
+   to the words they read low: the picture is lifted 1px inside its box (direction.md 3.4). The box,
+   the line and the words do not move. Only on the board card's line 3 and in the list filter's
+   terrain segments: the 보스 정보 pick buttons, TerrainName (the read screen head, the editor's boss
+   line) and 미래시 stay as they are until they are measured. Measure again if the pictures change. */
+.ig-meta .ig-terrain .game-icon.terrain-icon,
+.filter .segments .game-icon.terrain-icon {
+  mask-position: center calc(50% - 1px);
+}
+
+.ig-type.is-red {
+  color: #ffa08a;
+}
+
+.ig-type.is-amber {
+  color: #ffc766;
+}
+
+.ig-type.is-blue {
+  color: #a9b2ff;
+}
+
+.ig-type.is-purple {
+  color: #e5b3f7;
+}
+
+.ig-type.is-gray {
+  color: #d3dbe6;
+}
+
+.ig-type .game-icon.type-icon {
+  background-color: currentColor;
+}
+
+.ig-score {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  line-height: 1.25;
+}
+
+.ig-score::before,
+.mine-likes::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--meta-gap) - 1px);
+  width: 1px;
+  background: rgb(255 255 255 / 0.35);
+}
+
+.ig-score-label {
+  color: rgb(255 255 255 / 0.85);
+}
+
+.ig-score-value {
+  color: #ffe57a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Party 1 at the bottom left: the read screen's board at 45%, on a pale plate. */
+.ig-party {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-3);
+  z-index: 1;
+}
+
+.mine-party {
+  display: flex;
+  padding: 0.25rem 0.5rem 0.375rem;
+  border-radius: var(--radius-s);
+  background: var(--mine-plate);
+  box-shadow: inset 0 0 0 1px var(--mine-plate-edge);
+  color: var(--mine-plate-ink);
+  text-shadow: none;
+  backdrop-filter: blur(6px);
+}
+
+.mine-party .fboard {
+  margin: 0;
+  zoom: 0.45;
+}
+
+/* The card's own size, as on a wide screen: the zoom makes it small. */
+.mine-party .fgroup,
+.mine-party .fcard {
+  --fc-w: 5.9rem;
+  --fc-h: 5.5rem;
+}
+
+/* Under the zoom WebKit scales container query units twice, which shrank every part of the card,
+   the face to a small square at the top. So here the card's hundredths are written out from its
+   own size and rim, which the zoom scales once. */
+.mine-party .fcard-card,
+.mine-party .fcard-over {
+  --fc-cw: calc((var(--fc-w) - 2 * var(--fc-rim)) / 100);
+  --fc-ch: calc((var(--fc-h) - 2 * var(--fc-rim)) / 100);
+}
+
+/* The plate's uneven block padding is set for the board; the empty box sits in the middle of the
+   same height. */
+.mine-party:has(> .party-none) {
+  padding-block: 0.3125rem;
+}
+
+.party-none {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px dashed var(--mine-plate-dash);
+  border-radius: var(--radius-s);
+  color: var(--mine-plate-ink);
+  font-size: var(--size-xs);
+}
+
+/*
+ * The like mark of the board card, the tactic list's and My tactics' (direction.md 5.8, 5.9 "Like
+ * mark place", option A, 2026-12-05): the last part of line 3, after its own rule, at every width.
+ * No plate: the row's words on the row's gradient, the heart 16px and the count; text, not a
+ * button.
+ */
+.mine-likes {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  /* The line as tall as the heart, as on the read screen's like button: the count and the heart
+     share one box, so their middles meet at every sub-pixel place (direction.md 3.4). The padding
+     gives back the row's 1.25 line, so the mark and its rule keep their height. */
+  padding-block: calc((1.25em - 16px) / 2);
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The count a little lower than its box: without the font's metric overrides (released Safari,
+   direction.md 3.5) it sat 1px above the heart, with them 0 to 0.5px. A transform, not a top:
+   Chromium rounds a relative top to a whole pixel (1px below the heart at half the places) and
+   0.4px of transform to none at DPR 1 and to one device pixel at DPR 2. Measured 2026-12-08: the
+   count against the heart at four sub-pixel places, Chromium 0 (DPR 1) and +0.5 (DPR 2), WebKit
+   0, WebKit without the overrides -0.5. */
+.mine-likes .react-count {
+  transform: translateY(0.4px);
+}
+
+/* The heart is in color only on a tactic the viewer liked (5.9 "Liked and not liked"): otherwise
+   the same game heart in gray. The drawn heart, when the picture is missing, is filled in the game
+   heart's pink or in a gray. The count keeps the row's white either way. */
+.mine-likes .react-icon {
+  flex: none;
+  color: var(--like-heart-drawn);
+}
+
+.mine-likes:not(.is-liked) .like-heart {
+  filter: grayscale(1) brightness(0.8);
+}
+
+.mine-likes:not(.is-liked) .react-icon {
+  color: var(--like-heart-off);
+}
+
+/* 390: the boss gets a band of its own on top, in the flow (a full party leaves no room beside the
+   words): the whole picture across the card, a little shorter than the picture and cropped around
+   the face's height. The words and the party follow. The scale is not used here. A 미래시 card
+   goes by its column instead (52.1), so these window rules leave it alone (:where keeps the
+   selectors' weight). */
+@media (width < 40rem) {
+  .mine-item {
+    --card-h: auto;
+  }
+
+  .mine-link {
+    padding: 0 var(--space-3) var(--space-2) var(--space-4);
+  }
+
+  .ig-art:where(:not(.future-card *)) {
+    position: relative;
+    inset: auto;
+    display: block;
+    height: auto;
+    aspect-ratio: 923 / 220;
+    margin: 0 calc(-1 * var(--space-3)) var(--space-2) calc(-1 * var(--space-4));
+    mask-image: linear-gradient(to bottom, #000 80%, transparent);
+  }
+
+  .ig-boss:where(:not(.future-card *)) {
+    top: clamp(-29%, 50% - var(--fy) * 1.29%, 0%);
+    left: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .ig-none:where(:not(.future-card *)) {
+    /* At the top of the band, above the strip's fade, so the longest name fits (direction.md 5.8). */
+    top: 1.25rem;
+    right: var(--space-4);
+    bottom: auto;
+    font-size: var(--size-xl);
+  }
+
+  .ig-scrim:where(:not(.future-card *)) {
+    background: linear-gradient(
+      to right,
+      var(--mine-scrim-start),
+      var(--mine-scrim-phone-mid) 75%,
+      var(--mine-scrim-phone-end)
+    );
+    mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
+  }
+
+  .ig-text:where(:not(.future-card *)) {
+    position: relative;
+    inset: auto;
+  }
+
+  .ig-top:where(:not(.future-card *)) {
+    gap: 0 var(--space-2);
+  }
+
+  .ig-boss-name:where(:not(.future-card *)),
+  .ig-diff {
+    font-size: 1.125rem;
+  }
+
+  .read-band .ig-boss-name {
+    line-height: 1.15;
+  }
+
+  .ig-diff {
+    top: 0.1em;
+  }
+
+  .pc b {
+    font-size: var(--size-md);
+  }
+
+  .pc::before {
+    top: 1px;
+    height: 14px;
+  }
+
+  .mine-link .ig-title {
+    display: -webkit-box;
+    max-width: none;
+    font-size: var(--size-xs);
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .ig-meta:where(:not(.future-card *)) {
+    --meta-gap: 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  /* A whole pixel, not 1.5 (19.5px): on the card the words, icons and the like mark sit within
+     0.5px of the line's middle in more of the engines, with the font's overrides or without
+     (measured 2026-12-08, direction.md 3.5). The read band keeps 1.5: there it put the score
+     0.5px higher in Chromium. round() keeps it whole and still growing with a larger default
+     font size (19px at 16px). */
+  .mine-link .ig-meta {
+    line-height: round(down, 1.5em, 1px);
+  }
+
+  /* Below the band the whole card has the gradient: the row needs no band of its own. */
+  .ig-meta:where(:not(.future-card *))::after {
+    content: none;
+  }
+
+  .ig-party {
+    position: relative;
+    inset: auto;
+    display: flex;
+    margin-top: var(--space-2);
+  }
+
+  .mine-party .fboard {
+    zoom: 0.4;
+  }
+}
+
+@media (forced-colors: active) {
+  .mine-link {
+    border-color: CanvasText;
+  }
+}

@@ -29,6 +29,8 @@ internal class FillPlace<F>(
     val failure: (reason: StudentIconFailureReason, message: String) -> F,
     /** PNG but for the 준비 중 clip, an MP4 (spec 11.1). */
     val format: ImageFormat = ImageFormat.PNG,
+    /** The row's source address: the neutral value, but the notice address of an event's key art. */
+    val source: String = SOURCE,
 )
 
 /** What one fill did; each kind turns it into its own result. */
@@ -131,7 +133,7 @@ internal fun <F> fillPictures(
                                 else -> ImageCheck.check(bytes, maxBytes, place.format)
                             }
                         val current =
-                            place.currentKey == key && place.currentSource == SOURCE &&
+                            place.currentKey == key && place.currentSource == place.source &&
                                 place.currentCopiedFrom == SOURCE
                         when {
                             problem != null -> {

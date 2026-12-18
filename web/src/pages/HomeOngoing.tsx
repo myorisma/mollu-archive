@@ -1,0 +1,367 @@
+import { type ReactNode, useState } from 'react';
+import { Link } from 'react-router';
+import type { ForecastItem, HomeUpdateNote } from '../api';
+import { useFace } from '../components/StudentFace';
+import {
+  dayLabel,
+  dDay,
+  eventName,
+  fromLabel,
+  homeEvents,
+  homePickups,
+  homeSlots,
+  homeTactical,
+  homeTacticQuery,
+  kindTone,
+  type MaintenanceLine,
+  type PickupGroup,
+  pickupRunLine,
+  raidCard,
+  seoulYear,
+  type TacticalNext,
+  timeLeft,
+  untilLabel,
+} from '../forecast';
+import { KIND_LABELS } from '../labels';
+import { splitStudentName } from '../tactic/studentName';
+import { PickupPortraits, RaidCardView } from './FuturePage';
+
+/** The notice that announced the maintenance: the note with a maintenance entry at its start. */
+export function maintenanceSource(notes: HomeUpdateNote[], line: MaintenanceLine): string | null {
+  const start = new Date(line.startsAt).getTime();
+  const note = notes.find((each) =>
+    each.entries.some(
+      (entry) => entry.kind === 'maintenance' && new Date(entry.startsAt).getTime() === start,
+    ),
+  );
+  return note?.sourceUrl ?? null;
+}
+
+/** The maintenance line (50.2): news, not an error, so a plain note and no alert role. */
+export function MaintenanceNote({
+  line,
+  source,
+}: {
+  line: MaintenanceLine;
+  source: string | null;
+}) {
+  return (
+    <p className="home-maintenance">
+      <b>{line.head}</b>
+      <span aria-hidden="true"> · </span> <b>{line.when}</b>{' '}
+      {!line.during && <small>게임에 접속할 수 없습니다</small>}{' '}
+      {source && (
+        <a className="home-maintenance-link" href={source} target="_blank" rel="noreferrer">
+          공식 공지 ↗<span className="visually-hidden"> (새 탭)</span>
+        </a>
+      )}
+    </p>
+  );
+}
+
+/** A panel of the home (design 62.7): the heading, a short note at the right, then the body. */
+export function HomePanel({
+  id,
+  title,
+  note,
+  className = '',
+  children,
+}: {
+  id: string;
+  title: ReactNode;
+  note?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`home-panel ${className}`} aria-labelledby={id}>
+      <div className="home-panel-head">
+        <h3 id={id}>{title}</h3>
+        {note && <span className="home-panel-note">{note}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** The dashed "예상" mark after a kind tag or a title (design 62.5). */
+function Guess() {
+  return <span className="home-guess">예상</span>;
+}
+
+/**
+ * The running events (design 62.2), each its own hero: the key art whole with our text beside or
+ * under it; else the main picture with the title logo and the text on it; else the banner; else the
+ * text alone (spec 11.1 order). A picture that fails to load gives way to the next one. Not a link.
+ */
+export function HomeHeroes({ items, now }: { items: ForecastItem[]; now: Date }) {
+  return (
+    <>
+      {homeEvents(items).map((item) => (
+        <Hero key={`${item.startsAt}-${item.event?.eventId ?? ''}`} item={item} now={now} />
+      ))}
+    </>
+  );
+}
+
+type HeroPicture = 'keyArt' | 'main' | 'banner';
+
+function Hero({ item, now }: { item: ForecastItem; now: Date }) {
+  const event = item.event;
+  const [failed, setFailed] = useState<HeroPicture[]>([]);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const urls: Record<HeroPicture, string | null | undefined> = {
+    keyArt: event?.keyArtUrl,
+    main: event?.mainUrl,
+    banner: event?.bannerUrl,
+  };
+  const picture = (['keyArt', 'main', 'banner'] as const).find(
+    (each) => urls[each] && !failed.includes(each),
+  );
+  const fail = (each: HeroPicture) => () => setFailed((list) => [...list, each]);
+  const name = event ? eventName(event) : KIND_LABELS.event;
+  const year = seoulYear(now);
+
+  if (picture === 'main') {
+    return (
+      <article className="home-hero is-scene">
+        <img
+          className="home-hero-scene"
+          src={urls.main ?? undefined}
+          alt=""
+          onError={fail('main')}
+        />
+        {event?.logoUrl && !logoFailed && (
+          <img
+            className="home-hero-logo"
+            src={event.logoUrl}
+            alt=""
+            onError={() => setLogoFailed(true)}
+          />
+        )}
+        <div className="home-hero-text">
+          <p className="home-hero-tag">{KIND_LABELS.event}</p>
+          <h3 className="home-hero-name" title={name}>
+            {name}
+          </h3>
+          {item.endsAt && (
+            <p className="home-hero-run">
+              <b>{untilLabel(item.endsAt, now, false)}</b> <span>{timeLeft(item.endsAt, now)}</span>
+            </p>
+          )}
+        </div>
+      </article>
+    );
+  }
+  return (
+    <article className={`home-hero is-${picture ?? 'text'}`}>
+      {picture && (
+        <div className="home-hero-art">
+          <img src={urls[picture] ?? undefined} alt="" onError={fail(picture)} />
+        </div>
+      )}
+      <div className="home-hero-panel">
+        <p className="home-hero-tag">{KIND_LABELS.event}</p>
+        <h3 className="home-hero-name" title={name}>
+          {name}
+        </h3>
+        {item.startsAt && (
+          <p className="home-hero-run">
+            {item.endsAt
+              ? `${dayLabel(item.startsAt, year)} ~ ${dayLabel(item.endsAt, year)}`
+              : `${dayLabel(item.startsAt, year)}부터`}
+          </p>
+        )}
+        {item.endsAt && <p className="home-hero-left">{timeLeft(item.endsAt, now)}</p>}
+      </div>
+    </article>
+  );
+}
+
+/** A pickup group's line (design 62.7 "Which event"): the event's name + " 픽업", then its run. */
+function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
+  const run = pickupRunLine(group, now);
+  const title = group.eventName && `${group.eventName} 픽업`;
+  return (
+    <span className="home-pickup-line">
+      {title && <b title={title}>{title}</b>}
+      {run && <small>{run}</small>}
+    </span>
+  );
+}
+
+/** One student of a closed 다음 모집 예정 (design 62.3): the face and the name on one line; spans, as a summary holds phrasing only. */
+function Chip({ student }: { student: ForecastItem['students'][number] }) {
+  const face = useFace(student.collectionUrl ?? student.imageUrl);
+  const name = student.name ?? `학생 ${student.id}`;
+  const [base, costume] = splitStudentName(name);
+  return (
+    <span className="home-chip">
+      {face.src ? (
+        <img src={face.src} alt="" onError={face.fail} />
+      ) : (
+        <span className="home-chip-none" aria-hidden="true" />
+      )}
+      <b>{base}</b>
+      {costume && <small>{costume}</small>}
+    </span>
+  );
+}
+
+const groupKey = (group: PickupGroup) => `${group.startsAt}-${group.students[0]?.id ?? ''}`;
+
+/**
+ * 픽업 학생 (design 62.7): 현재 픽업 always open in the 미래시 zone, one zone per group side by side;
+ * 다음 모집 예정 folded (closed on load), its summary the group line and the face chips. Nothing
+ * running or next draws no panel.
+ */
+export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }) {
+  const { current, next } = homePickups(items, now);
+  if (current.length === 0 && next.length === 0) return null;
+  return (
+    <HomePanel id="home-pickups" title="픽업 학생" className="home-pickups">
+      <div className="home-pickups-cols">
+        {current.length > 0 && (
+          <div className="home-pickups-now">
+            <p className="home-pickups-title">현재 픽업</p>
+            <div className="home-pickups-scroll">
+              {current.map((group) => (
+                <div className="home-pickup-group" key={groupKey(group)}>
+                  <GroupLine group={group} now={now} />
+                  <PickupPortraits students={group.students} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {next.length > 0 && (
+          <details className="home-pickups-next">
+            <summary>
+              <span className="home-pickups-title">
+                다음 모집 예정{next.some((group) => group.state === 'forecast') && <Guess />}
+              </span>
+              {next.map((group) => (
+                <span className="home-pickup-sum" key={groupKey(group)}>
+                  <GroupLine group={group} now={now} />
+                  <span className="home-chips">
+                    {group.students.map((student) => (
+                      <Chip key={student.id} student={student} />
+                    ))}
+                  </span>
+                </span>
+              ))}
+            </summary>
+            {next.map((group) => (
+              <PickupPortraits key={groupKey(group)} students={group.students} />
+            ))}
+          </details>
+        )}
+      </div>
+    </HomePanel>
+  );
+}
+
+/**
+ * A slot's date line (design 62.5): a running item's end and the time left; a next one's start and
+ * "D-11"; nothing for a next one with no Korean date yet or a late forecast.
+ */
+function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
+  if (item?.group === 'ongoing' && item.endsAt)
+    return (
+      <p className="home-slot-date">
+        <b>{untilLabel(item.endsAt, now, true)}</b>{' '}
+        <small className="is-now">{timeLeft(item.endsAt, now)}</small>
+      </p>
+    );
+  if (item?.group === 'upcoming' && item.startsAt && !item.late)
+    return (
+      <p className="home-slot-date">
+        <b>{fromLabel(item.startsAt, now)}</b>{' '}
+        <small className="is-now">{dDay(item.startsAt, now)}</small>
+      </p>
+    );
+  // The empty line keeps the slot as tall as the dated ones (62.7).
+  return <p className="home-slot-date" aria-hidden="true" />;
+}
+
+/**
+ * One fixed slot (design 62.7): the date line, the kind tag ("예상" when not confirmed) and the
+ * 미래시 card; 총력전 and 대결전 link to their filtered tactic list. With nothing running or next, a
+ * dashed "일정 없음" card keeps the slot.
+ */
+function Slot({
+  kind,
+  item,
+  now,
+}: {
+  kind: ForecastItem['kind'];
+  item: ForecastItem | null;
+  now: Date;
+}) {
+  const tone = `home-slot k-${kindTone(kind)}`;
+  if (!item)
+    return (
+      <li className={`${tone} is-empty`}>
+        <SlotDate item={null} now={now} />
+        <p className="future-kind">
+          <span className="future-k">{KIND_LABELS[kind]}</span>
+        </p>
+        <p className="home-slot-none">일정 없음</p>
+      </li>
+    );
+  const card = raidCard(item);
+  const query = homeTacticQuery(item);
+  return (
+    <li className={tone}>
+      <SlotDate item={item} now={now} />
+      <p className="future-kind">
+        <span className="future-k">{KIND_LABELS[kind]}</span>
+        {item.state === 'forecast' && <Guess />}
+      </p>
+      {!card && <p className="home-slot-none" aria-hidden="true" />}
+      {card &&
+        (query ? (
+          <Link className="home-slot-link" to={`/tactics?${query}`}>
+            <RaidCardView card={card} />
+            <span className="visually-hidden"> 택틱 보기</span>
+          </Link>
+        ) : (
+          <RaidCardView card={card} />
+        ))}
+    </li>
+  );
+}
+
+/** 전투 콘텐츠 (design 62.7): four fixed slots, 2 × 2 from 60rem. */
+export function HomeBattle({ items, now }: { items: ForecastItem[]; now: Date }) {
+  return (
+    <HomePanel id="home-battle" title="전투 콘텐츠" note="진행 중이거나 다음 일정">
+      <ul className="home-slots">
+        {homeSlots(items).map((slot) => (
+          <Slot key={slot.kind} kind={slot.kind} item={slot.item} now={now} />
+        ))}
+      </ul>
+    </HomePanel>
+  );
+}
+
+/** 전술대항전 (design 62.7): two fixed slots, the running season and the next one. */
+export function HomeTactical({
+  items,
+  predicted,
+  now,
+}: {
+  items: ForecastItem[];
+  predicted: TacticalNext | null | undefined;
+  now: Date;
+}) {
+  const [running, next] = homeTactical(items, predicted);
+  return (
+    <HomePanel id="home-tactical" title="전술대항전" note="진행 중과 다음 시즌">
+      <ul className="home-slots">
+        <Slot kind="tactical_challenge" item={running} now={now} />
+        <Slot kind="tactical_challenge" item={next} now={now} />
+      </ul>
+    </HomePanel>
+  );
+}

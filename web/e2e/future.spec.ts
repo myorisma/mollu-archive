@@ -86,6 +86,152 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
   await page.screenshot({ path: testInfo.outputPath(`future-${name}.png`), fullPage: true });
 }
 
+// The home's 총력전 slot (62.5, 62.7): the date on one line, the card one link, and the boss face
+// at 68% of the strip unless the clamp bites, with no empty edge on either side of the picture.
+for (const width of [1920, 1280, 390]) {
+  test(`at ${width} the home's 총력전 slot keeps its date on one line and the boss face right of centre`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        state: 'confirmed',
+        kind: 'total_assault',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-08T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: ['light'],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 40, y: 30, scale: 1 },
+        },
+      }),
+    );
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const slot = page.locator('.home-slot', { has: page.locator('a.home-slot-link') }).first();
+    await expect(slot).toBeVisible();
+    const boss = slot.locator('.ig-boss');
+    await expect(boss).toBeVisible();
+    await expect.poll(() => boss.evaluate((image: HTMLImageElement) => image.complete)).toBe(true);
+    const face = await boss.evaluate((image) => {
+      const art = (image.parentElement as HTMLElement).getBoundingClientRect();
+      const box = image.getBoundingClientRect();
+      const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--fx'));
+      // 62.5: left = clamp(stripW − W, 0.68 × stripW − fx% × W, 0) in the art box (the strip).
+      const free = 0.68 * art.width - (fx / 100) * box.width;
+      const want = Math.min(0, Math.max(art.width - box.width, free));
+      return {
+        at: (box.left + (fx / 100) * box.width - art.left) / art.width,
+        left: box.left - art.left,
+        right: art.right - box.right,
+        want,
+        clamped: Math.abs(want - free) > 0.5,
+      };
+    });
+    // No empty edge; placed by the 62.5 rule; the face at 68% where the clamp does not bite.
+    expect(face.left).toBeLessThanOrEqual(0.5);
+    expect(face.right).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(face.left - face.want)).toBeLessThan(1);
+    if (!face.clamped) expect(Math.abs(face.at - 0.68)).toBeLessThan(0.01);
+    {
+      // The bold date and time ("12월 8일 11:00까지") on one line; the time left beside it.
+      const date = slot.locator('.home-slot-date b');
+      const lines = await date.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      });
+      expect(lines).toBe(1);
+    }
+  });
+}
+
+// The home's layout checks (62.10): no horizontal scroll; from 60rem the pickups 300px, the right
+// stack level with the left column, and 전투 콘텐츠 as tall with every kind empty as with data.
+for (const width of [1920, 1280, 390]) {
+  test(`at ${width} the home keeps its fixed heights and no horizontal scroll`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 900 });
+    const measure = async () => {
+      await page.goto('/');
+      const battle = page.locator('.home-panel', {
+        has: page.getByRole('heading', { name: '전투 콘텐츠' }),
+      });
+      await expect(battle).toBeVisible();
+      return page.evaluate(() => {
+        const rect = (selector: string) =>
+          document.querySelector(selector)?.getBoundingClientRect();
+        const battle = document.querySelector('.home-left > .home-panel')?.getBoundingClientRect();
+        return {
+          scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          pickups: rect('.home-pickups')?.height ?? null,
+          left: rect('.home-left')?.bottom ?? null,
+          stack: rect('.home-stack')?.bottom ?? null,
+          stackShown: (rect('.home-stack')?.height ?? 0) > 0,
+          battle: battle?.height ?? 0,
+        };
+      });
+    };
+    const full = await measure();
+    expect(full.scroll).toBeLessThanOrEqual(0);
+    if (width >= 1280) {
+      expect(full.pickups).toBe(300);
+      if (full.stackShown) expect(Math.abs((full.stack ?? 0) - (full.left ?? 0))).toBeLessThan(1);
+      await page.route('**/api/v1/forecast', (route) =>
+        route.fulfill({ json: sampleForecast({ items: [] }) }),
+      );
+      const empty = await measure();
+      expect(Math.abs(empty.battle - full.battle)).toBeLessThan(1);
+    }
+  });
+}
+
+// 62.2: the event name reads in every hero form and theme: white on the scene's dark scrim (base.css
+// makes every h3 --ink, so the scene must override it), --ink as every panel heading on the paper panel.
+for (const theme of ['light', 'dark'] as const) {
+  for (const form of ['main', 'keyArt', 'text'] as const) {
+    test(`the home's ${form} hero writes the event name readably in ${theme}`, async ({ page }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      const forecast = sampleForecast();
+      const event = forecast.items.find(
+        (each) => each.kind === 'event' && each.group === 'ongoing',
+      );
+      if (!event?.event) throw new Error('no running event');
+      event.event.bannerUrl = null;
+      if (form === 'main') {
+        event.event.mainUrl = '/images/events/main/9001.webp';
+        event.event.logoUrl = '/images/events/logo/9001.webp';
+      }
+      if (form === 'keyArt') event.event.keyArtUrl = '/images/events/key-art/9001.webp';
+      await page.route('**/images/events/{main,logo,key-art}/**', (route) =>
+        route.fulfill({ contentType: 'image/svg+xml', body: PICTURES.banner }),
+      );
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/');
+      const name = page
+        .locator(`.home-hero.is-${form === 'main' ? 'scene' : form} .home-hero-name`)
+        .first();
+      await expect(name).toBeVisible();
+      const [color, heading] = await name.evaluate((element) => [
+        getComputedStyle(element).color,
+        getComputedStyle(document.querySelector('.home-panel h3') as Element).color,
+      ]);
+      expect(color).toBe(form === 'main' ? 'rgb(255, 255, 255)' : heading);
+    });
+  }
+}
+
 test('the menu item opens the 미래시 and takes the focus to its heading', async ({ page }) => {
   await serveForecast(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -502,9 +648,8 @@ for (const width of [1280, 390, 320]) {
     // Wrapping rows, 8px apart; the cards of a row line up.
     const room = await row
       .locator('.future-main')
-      .evaluate((element) => element.getBoundingClientRect().width - 20);
+      .evaluate((element) => element.getBoundingClientRect().width - 8);
     const perRow = Math.min(5, Math.floor((room + 8) / 80));
-    if (width === 390) expect(perRow).toBe(3);
     const firstRow = boxes.filter((box) => Math.abs(box.y - boxes[0].y) < 1);
     expect(firstRow).toHaveLength(perRow);
     expect(Math.round(boxes[1].x - boxes[0].x)).toBe(80);
@@ -1393,8 +1538,9 @@ for (const theme of THEMES) {
         expect(m.stickers.map((each) => each.tag)).toEqual(Array(news).fill('IMG'));
         expect(m.tab.tag).toBe('IMG');
         expect(Math.round(m.tab.height)).toBe(40);
-        // Half over the panel's top edge, 4px in; clear of the line above and of the stickers.
-        expect(Math.abs(m.tab.top - (m.zone.top - 20))).toBeLessThan(1);
+        // Above the zone's 2px line (55.1 A: 44px up from under it), 4px in; clear of the line above
+        // and of the stickers.
+        expect(Math.abs(m.tab.top - (m.zone.top + 2 - 44))).toBeLessThan(1);
         expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
         expect(m.tab.top, 'tab clear of the line above').toBeGreaterThanOrEqual(
           m.above.bottom - 0.5,
@@ -1405,12 +1551,12 @@ for (const theme of THEMES) {
         expect(m.zone.right, 'zone inside the row').toBeLessThanOrEqual(m.main.right + 0.5);
         expect(m.oneLine, 'names and bands on one line').toBe(true);
         expect(m.cursor).toBe('auto');
-        // 55.1: as many 72px tiles, 8px apart, as the room inside the 10px padding holds; 3 at 390.
+        // 55.1: as many 72px tiles, 8px apart, as the room inside the 4px padding holds (3 or 4 at
+        // 390, as the engine leaves room for a scrollbar or not).
         const perRow = Math.min(
           m.tileTops.length,
-          Math.floor((m.main.right - m.main.left - 20 + 8) / 80),
+          Math.floor((m.main.right - m.main.left - 8 + 8) / 80),
         );
-        if (width === 390 && m.tileTops.length >= 3) expect(perRow).toBe(3);
         expect(
           m.tileTops.filter((top) => top === m.tileTops[0]),
           `room ${m.main.right - m.main.left}`,
@@ -1429,7 +1575,7 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
 
   const m = await measureZone(page, '여섯 학생 이벤트');
   expect({ tag: m.tab.tag, text: m.tab.text }).toEqual({ tag: 'SPAN', text: 'Pick Up!' });
-  expect(Math.abs(m.tab.top - (m.zone.top - 20))).toBeLessThan(1);
+  expect(Math.abs(m.tab.top - (m.zone.top + 2 - 44))).toBeLessThan(1);
   expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
   expect(Math.round(m.tab.height)).toBe(40);
   expect(m.stickers.map((each) => [each.tag, each.text])).toEqual(Array(3).fill(['SPAN', 'New']));

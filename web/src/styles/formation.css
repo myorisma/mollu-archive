@@ -1,0 +1,770 @@
+/*
+ * Tactics (direction.md 4.2, 4.4, 5.5, 5.7; plan step 7, section 4.3): the party tabs, the party's
+ * chips, the cards with their timing bands and blocks, the dividers.
+ */
+
+/* The tabs on one row over a 1px --line; they wrap on a narrow screen. */
+.party-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.party-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/*
+ * A 44px tab of lg Bold, one line: at most 14rem, a longer name cut with "…" (direction.md 4.4; a
+ * plain length, as a percentage kept a capped tab from wrapping to the next row at 390). The chosen
+ * one is a sky start band (direction.md 4.4, 5.7) that fills the tab's whole height. It has no line under it: the band shows
+ * the choice. Forced colors drop the band, so there the chosen tab has a 2px line instead, a
+ * border the system paints, in place of the 2px padding every tab has there, so the names stay on
+ * one line.
+ */
+.party-tab {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  max-width: 14rem;
+  /* 8px more at the right, where the face is cut (direction.md 4.4). */
+  padding: 0 1.375rem 0 0.875rem;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-short);
+  text-align: start;
+  cursor: pointer;
+}
+
+.party-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.party-tab[aria-selected="true"] {
+  color: var(--on-sky);
+}
+
+@media (forced-colors: active) {
+  .party-tab {
+    padding-bottom: 2px;
+  }
+
+  .party-tab[aria-selected="true"] {
+    padding-bottom: 0;
+    border-bottom: 2px solid CanvasText;
+  }
+}
+
+.party-tab[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-s) 0 0 0;
+  background: var(--sky);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6875rem) 100%, 0 100%);
+}
+
+/* A party: its formation cards, the selected skill row and start health, 16px under the tabs. */
+.party-lineup {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/*
+ * The formation cards (plan 3.2b, 3.4b; direction.md 5.8 "편성 카드"), the editor's and the read
+ * screen's: the in-game card, leaning 10° (skewX), with what is drawn on it skewed back upright.
+ * Ground, frame and band are the attack type's color (explosion red, piercing gold, mystic blue,
+ * sonic purple); the face icon is as tall as the card, top-aligned and centered, so the face
+ * (forehead to chin) is never cut. These are picture colors: the same in both themes.
+ */
+.fboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) 1.625rem;
+}
+
+.fgroup {
+  display: grid;
+  min-width: 0;
+}
+
+/* The class lettering over a red (striker) or blue (special) bar. The bar is the card row's (below),
+   so the lettering never makes it longer than the cards. */
+.fgroup {
+  --fg-rule: 6px;
+}
+
+.fgroup-head {
+  display: grid;
+  margin: 0 0 calc(var(--space-1) + var(--fg-rule) + var(--space-3));
+  padding-inline-start: 6px;
+  color: var(--class-striker);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* As wide as its slots, never stretched to the lettering: the bar is drawn on it. */
+.fcards {
+  position: relative;
+  display: flex;
+  justify-self: start;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The bar (direction.md 5.8 "Group head rule length"): it spans the slots, leaning 10° like the
+   cards, and is moved right by the height from the cards' lean center (their middle) up to its own,
+   times tan 10°. So its ends lie on the lines of the first card's left edge and the last card's
+   right edge, for any slot count and card size; an empty slot is a card's size, so it does not
+   move them. */
+.fcards::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + var(--space-3));
+  height: var(--fg-rule);
+  border-radius: calc(var(--fg-rule) / 2);
+  color: var(--class-striker);
+  background: currentColor;
+  transform: translateX(calc((var(--fg-rule) / 2 + var(--space-3) + var(--fc-h) / 2) * tan(10deg)))
+    skewX(-10deg);
+  pointer-events: none;
+}
+
+.fgroup.is-special .fgroup-head,
+.fgroup.is-special .fcards::before {
+  color: var(--class-special);
+}
+
+/* A card's size: 94 by 88, 80% of the first card (direction.md 5.8, 27 "편성 card at 80%"). On a
+   phone four fit in a line. */
+.fgroup,
+.fcard,
+.fcard-empty {
+  --fc-w: 5.9rem;
+  --fc-h: 5.5rem;
+  --fc-band: #8a97a8;
+}
+
+.fcard[data-type="explosion"] {
+  --fc-band: #a3302a;
+}
+
+.fcard[data-type="pierce"] {
+  --fc-band: #c49a2a;
+}
+
+.fcard[data-type="mystic"] {
+  --fc-band: #3b78b0;
+}
+
+.fcard[data-type="sonic"] {
+  --fc-band: #7b45a8;
+}
+
+.fcard {
+  display: grid;
+  justify-items: center;
+  width: var(--fc-w);
+}
+
+/* The picture; in the editor an empty button lies over it, leaning with the card (its focus ring
+   is with the small cards' below). */
+.fcard-press {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.fcard-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-m);
+  background: none;
+  cursor: pointer;
+  transform: skewX(-10deg);
+}
+
+/* One frame of the attack type's color inside a white rim, with a light shadow (no double line). */
+.fcard-card {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: var(--fc-h);
+  overflow: hidden;
+  border: var(--fc-rim) solid #ffffff;
+  border-radius: var(--radius-m);
+  background: var(--fc-band);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.22),
+    0 0 0 0.5px rgb(0 0 0 / 0.08);
+  transform: skewX(-10deg);
+  container-type: size;
+  forced-color-adjust: none;
+}
+
+/* The card's parts are shares of the box inside its rim (the card is --fc-w by --fc-h, and so is
+   the layer over it): --fc-cw is a hundredth of that box's width, --fc-ch of its height. A part
+   writes calc(n * var(--fc-cw)), which is n cqw here: the box as drawn, whatever the screen does
+   to the rim's width. The board cards' party 1 preview (.mine-party) writes them out from the
+   card's size instead (below). */
+.fcard-card,
+.fcard-over {
+  --fc-rim: 1.5px;
+  --fc-cw: 1cqw;
+  --fc-ch: 1cqh;
+}
+
+/* The portrait window: round at the bottom left, square at the bottom right where the role box
+   sits; the frame's color shows under it as the band, about 10% of the card. Its ground is the
+   game's one pale sky plate with sky triangles, the same for every attack type and in both themes
+   (the type shows only in the frame and the band). This is the CSS stand-in; the
+   ground picture replaces it below. */
+.fcard-win {
+  position: absolute;
+  inset: calc(1.7 * var(--fc-cw)) calc(1.7 * var(--fc-cw)) calc(10% - 0.6px);
+  overflow: hidden;
+  border-radius: calc(7.6 * var(--fc-cw)) calc(6.8 * var(--fc-cw)) calc(0.85 * var(--fc-cw))
+    calc(10.2 * var(--fc-cw));
+  background:
+    linear-gradient(to bottom, transparent 45%, #f7fcfe 88%),
+    conic-gradient(from 150deg at 26% -2%, rgb(140 220 250 / 0.75) 0 60deg, transparent 0),
+    conic-gradient(from 150deg at 66% -2%, rgb(150 222 248 / 0.45) 0 60deg, transparent 0),
+    conic-gradient(from 150deg at 46% 40%, rgb(190 232 248 / 0.35) 0 60deg, transparent 0),
+    linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
+}
+
+/* The ground picture (card.ground, from GET /icons into --card-ground, not the page's --ground),
+   while its address is there and loads. The picture already leans like the card, so its layer is
+   turned back by the card's lean, and drawn a little larger so that its own rounded rim stays
+   outside the window. The plain plate stays under it for the window's corners. */
+.fcard-win.has-ground {
+  background: linear-gradient(#cdeefa, #e4f5fb 55%, #fbfeff);
+}
+
+.fcard-win.has-ground::before {
+  content: "";
+  position: absolute;
+  inset: -9% -16%;
+  background: var(--card-ground) center / 100% 100% no-repeat;
+  transform: skewX(10deg);
+}
+
+.fcard-face {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: calc(100 * var(--fc-ch));
+  transform: translateX(-50%) skewX(10deg);
+}
+
+.fcard-noface {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-1);
+  color: #13294b;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transform: skewX(10deg);
+}
+
+/* One line, ending in "…" when it does not fit (direction.md 44.2). The inner span is the grid item
+   that can carry the ellipsis. */
+.fcard-noface > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width >= 48rem) {
+  .fcard-noface {
+    font-size: var(--size-xs);
+  }
+}
+
+/* Bottom left: one star, the unique weapon's (sky) when there is one, else the student's (gold). */
+.fcard-stars {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  width: calc(27 * var(--fc-cw));
+  height: calc(28 * var(--fc-ch));
+  transform: skewX(10deg);
+}
+
+.fcard-star {
+  --star: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.fcard-star::before,
+.fcard-star::after {
+  content: "";
+  position: absolute;
+  clip-path: var(--star);
+}
+
+.fcard-star::before {
+  inset: 0;
+  background: #ffffff;
+}
+
+.fcard-star::after {
+  inset: 2px;
+  background: linear-gradient(#ffe887, #f5b400);
+}
+
+.fcard-star.is-weapon::after {
+  background: linear-gradient(#bdeeff, #39aef0);
+}
+
+/* The digits: the in-game number colors, darker by 0.7 at the bottom, with a thin white edge. The
+   text stand-in takes the picture digit's place and edge (.fcard-digit-img below): centred 54% from
+   the star's top and 49% from its left, at the picture's ratio (direction.md 29.3 "Bigger digit"). */
+.fcard-digit {
+  --digit: #6a3315;
+
+  position: absolute;
+  top: 54%;
+  left: 49%;
+  z-index: 1;
+  background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
+  background-clip: text;
+  color: transparent;
+  font-size: calc(20.8 * var(--fc-ch));
+  font-weight: 700;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff);
+}
+
+.fcard-star.is-weapon .fcard-digit {
+  --digit: #284169;
+}
+
+/* Bottom right: the white role box, 26.6% by 25.2% of the card, the game's share (direction.md
+   38.4), its letters in #2d4664. */
+.fcard-role {
+  position: absolute;
+  right: -1px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: calc(26.6 * var(--fc-cw));
+  height: calc(25.2 * var(--fc-ch));
+  border-top-left-radius: 32%;
+  background: #ffffff;
+  color: #2d4664;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  transform: skewX(10deg);
+}
+
+/* A layer over the card, leaning and sized like it but not clipped, for what hangs over its edge. */
+.fcard-over {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: var(--fc-rim) solid transparent;
+  pointer-events: none;
+  transform: skewX(-10deg);
+  container-type: size;
+  forced-color-adjust: none;
+}
+
+/* Top right: the assist's "A", a blue box with a white letter, hung from the card: it pokes a
+   little above the card top (direction.md 27 "Hanging 조력자 badge"). */
+.fcard-assist {
+  position: absolute;
+  top: calc(-1.9 * var(--fc-ch));
+  right: calc(11 * var(--fc-cw));
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(20.4 * var(--fc-cw));
+  height: calc(27.9 * var(--fc-ch));
+  border: 1.5px solid #e6f4ff;
+  border-radius: var(--radius-s);
+  background: linear-gradient(#5db4f6, #2a7ad6);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+  color: #ffffff;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1;
+  transform: skewX(10deg);
+}
+
+/* The game UI pictures of the card (direction.md 27, from GET /icons into --icon). Each replaces the
+   CSS stand-in above only while its address is there and loads (FormationCard.tsx). The card keeps
+   its own colors in forced colors (forced-color-adjust: none on .fcard-card and .fcard-over), so the
+   pictures do too. */
+
+/* The star: the gold or sky sprite, upright, 25.9% by 26.7% of the card at the bottom left, the
+   game's share at every width, with no phone floor (direction.md 38.4). The read table's star keeps
+   its own size (.spec-star). The CSS star's two layers step aside. */
+.fcard-card .fcard-stars.has-sprite {
+  width: calc(25.9 * var(--fc-cw));
+  height: calc(26.7 * var(--fc-ch));
+}
+
+.fcard-star.is-sprite {
+  place-items: start;
+  background: var(--icon) center / 100% 100% no-repeat;
+}
+
+.fcard-star.is-sprite::before,
+.fcard-star.is-sprite::after {
+  content: none;
+}
+
+/* The digit, cut from the digit sheet: the box is one cell (the sheet's cells are 4:5), and the
+   sheet is a mask 500% by 200% of it, so a percentage position (--digit-x, --digit-y from digitCell)
+   moves it by whole cells. Filled with the in-game number color, darker by 0.7 at the bottom.
+   Placed and sized to the game's look (direction.md 29.3 "Bigger digit"): the cell is 62% of the
+   star's height, its centre 54% from the star's top and 49% from its left. Its size comes from the star alone, so it
+   cannot drift from it. The white edge is about 1.06% of the star, as in the game, but never under
+   0.6px so it still shows on a small star; it is drop shadows on this wrapper, as on the masked box
+   itself the mask would cut it off. Four shadows (+x, -x, +y, -y) dilate by a square, so the edge
+   goes round the corners too. */
+.fcard-digit-img {
+  --digit: #6a3315;
+
+  position: absolute;
+  top: 54%;
+  left: 49%;
+  display: block;
+  height: 62%;
+  aspect-ratio: 4 / 5;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff);
+}
+
+.fcard-star.is-weapon .fcard-digit-img {
+  --digit: #284169;
+}
+
+.fcard-digit-glyph {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
+  mask-image: var(--icon);
+  mask-position: var(--digit-x) var(--digit-y);
+  mask-repeat: no-repeat;
+  mask-size: 500% 200%;
+}
+
+/* The role tab: the game's tab shape as a white mask in the role box's place (stretched to the
+   box's 26.6% by 25.2%), with the role icon in #2d4664 at 84% of the tab. */
+.fcard-role.has-tab {
+  border-top-left-radius: 0;
+  background: none;
+}
+
+.fcard-role.has-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  mask: var(--icon) center / 100% 100% no-repeat;
+}
+
+.fcard-role-icon {
+  position: relative;
+  width: 84%;
+  height: 84%;
+  background-color: #2d4664;
+  mask-image: var(--icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+/* The assist badge: the game's badge in the same place and size, not tinted. */
+.fcard-assist.is-sprite {
+  border: none;
+  border-radius: 0;
+  background: var(--icon) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+
+/* A small card of the selected skill row has a thinner rim. Its width is given: a size container
+   has none of its own. */
+.fcard-mini .fcard-card {
+  --fc-rim: 1px;
+
+  width: var(--fc-w);
+}
+
+/* Picked for the start skills: the glow outside the same card, yellow for 1 to 3, sky for 4, 5,
+   on a wider rim. */
+.fcard.is-hand .fcard-card {
+  --fc-rim: 3px;
+
+  border-color: #ffd83d;
+  box-shadow: 0 0 9px rgb(255 170 60 / 0.8);
+}
+
+.fcard.is-next .fcard-card {
+  --fc-rim: 3px;
+
+  border-color: #4fd0ff;
+  box-shadow: 0 0 9px rgb(40 170 255 / 0.8);
+}
+
+/* The name lines under the card: the name, then the variant smaller on its own line without the
+   brackets; a form button or mark sits left of the name. */
+.fcard-label {
+  display: grid;
+  grid-template-areas: "base" "variant";
+  justify-items: center;
+  max-width: 100%;
+  margin: 6px 0 0;
+  color: var(--ink);
+  line-height: 1.25;
+  text-align: center;
+}
+
+.fcard.has-form .fcard-label {
+  grid-template-areas: "form base" "variant variant";
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 4px;
+}
+
+.fcard-base {
+  grid-area: base;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A name of seven characters or more is one size smaller, and four beside a form plate (from 48rem;
+   direction.md 44.2). */
+.fcard-base.is-long {
+  font-size: var(--size-xs);
+}
+
+@media (width >= 48rem) {
+  .fcard.has-form .fcard-base.is-long-form {
+    font-size: var(--size-xs);
+  }
+}
+
+.fcard-variant {
+  grid-area: variant;
+  white-space: nowrap;
+  margin-top: 1px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.fcard-form {
+  display: inline-flex;
+  grid-area: form;
+}
+
+/* The form plate (plan 3.2b "폼 변환 학생"): a white plate leaning like the card, the yellow icon
+   ground with a person and a turning arrow, and "n번". The same in both themes; "n번" is 7.8:1 on
+   the plate. */
+.form-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 5px 0 4px;
+  border-radius: var(--radius-s);
+  background: #ffffff;
+  box-shadow:
+    0 1.5px 0 rgb(0 0 0 / 0.1),
+    0 1px 3px rgb(0 0 0 / 0.22);
+  color: #645003;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transform: skewX(-10deg);
+  forced-color-adjust: none;
+}
+
+.form-plate.is-icon {
+  padding: 0 4px;
+}
+
+.form-plate > * {
+  transform: skewX(10deg);
+}
+
+/* The 1px ring keeps the icon ground at 3:1 on the white plate (WCAG 1.4.11, direction.md 47). */
+.form-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: #dba000;
+  box-shadow: inset 0 0 0 1px #645003;
+}
+
+.form-icon::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: #fffcca;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='5' cy='4' r='1.7'/%3E%3Cpath d='M1.8 10.2c0-1.9 1.4-3.2 3.2-3.2s3.2 1.3 3.2 3.2z'/%3E%3Cpath d='M8.6 2.2a3.6 3.6 0 0 1 1.6 3.3' fill='none' stroke='black' stroke-width='1.1'/%3E%3Cpath d='M9 5.2l1.2 1.4 1.1-1.5z'/%3E%3C/svg%3E");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: 14px 14px;
+}
+
+/* The editor's form button: the plate, pressed in a 44px place that reaches over the name line,
+   at least 44px wide even with the icon alone (direction.md 47). */
+.form-switch {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.form-switch::after {
+  content: "";
+  position: absolute;
+  inset: -10px min(-6px, calc((100% - 44px) / 2));
+}
+
+.form-switch[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.form-switch:focus-visible {
+  outline: none;
+}
+
+.form-switch:focus-visible .form-plate {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* An empty slot (direction.md 5.8 "빈 자리"): a navy plate a little smaller than a card, leaning
+   like it, with "EMPTY" in --slot-empty-ink, leaning with it. */
+.fcard-empty {
+  position: relative;
+  display: block;
+  width: var(--fc-w);
+  height: var(--fc-h);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.fcard-empty-box {
+  position: absolute;
+  inset: 1.4% 6.7%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-m);
+  background: var(--slot-empty-ground);
+  box-shadow: inset 0 0 0 1px var(--slot-empty-edge);
+  color: var(--slot-empty-ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transform: skewX(-10deg);
+  forced-color-adjust: none;
+}
+
+.fcard-empty:hover .fcard-empty-box {
+  background: var(--slot-empty-ground-hover);
+}
+
+.fcard-empty:focus-visible {
+  outline: none;
+}
+
+.fcard-empty:focus-visible .fcard-empty-box {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* The add panel's target (plan 3.2c, direction.md 5.8 "넣을 자리 표시"): a 1px paper gap, a 4px
+   --sky-press border and a 1px --link line outside it (the line keeps 3:1 against the paper),
+   with a sky glow. No marker above. */
+.fcard-empty.is-target .fcard-empty-box {
+  box-shadow:
+    inset 0 0 0 1px var(--slot-empty-edge),
+    0 0 0 1px var(--paper),
+    0 0 0 5px var(--sky-press),
+    0 0 0 6px var(--link),
+    0 0 14px 5px rgb(61 169 245 / 0.55);
+}
+
+.fcard.is-target .fcard-card {
+  box-shadow:
+    0 0 0 1px var(--paper),
+    0 0 0 5px var(--sky-press),
+    0 0 0 6px var(--link),
+    0 0 14px 5px rgb(61 169 245 / 0.55);
+}

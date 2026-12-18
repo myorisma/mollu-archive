@@ -184,6 +184,12 @@ data class TacticalChallengeDetails(
     }
 }
 
+/**
+ * `maintenance` (점검, home plan 3a): the window is the entry's period, so there is nothing else.
+ * Confirmed only, from Korean notices; the home shows it, the 미래시 does not (spec 4.1).
+ */
+data object MaintenanceDetails : ScheduleDetails
+
 /** `other` (기타): confirmed only, never forecast. */
 data class OtherDetails(
     /** A short name the service makes up, not the notice's wording (plan 3.1). */

@@ -1,0 +1,97 @@
+/* A chip with stars that does not fit its row puts the stars on a second line inside it, the nine
+   in one line (5 gold, 10px, 4 blue), "×" staying at the first line's end (direction.md 40.7). */
+.filter-picks {
+  container-type: inline-size;
+}
+
+@container (width < 22rem) {
+  .picked:has(.star-pick) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .picked .star-pick {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: 10px;
+    justify-self: start;
+  }
+}
+
+/* 미래시's title row and the intro behind its "?" (direction.md 52.8): the bubble hangs under the
+   row from the h1's start, over the content below, and stays inside the window at 320. */
+.future-title {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.page .future-title > h1 {
+  margin: 0;
+}
+
+/* A 44px target that does not grow the title row (52.8: beside the h1, the layout unmoved): the
+   negative block margins leave it 32px of the row, under the h1's 39px line. */
+.future-help-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.future-help-button:hover,
+.future-help-button[aria-expanded="true"] {
+  color: var(--ink);
+}
+
+.future-help-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.future-help-button > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.future-help {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  /* 100% is the title row, the page's text column, border and padding included: the bubble starts
+     at its start, so a width of the window (100vw - 2rem) plus its padding ran past the right edge
+     (QA of PR 255). */
+  box-sizing: border-box;
+  width: min(26rem, 100%);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  font-size: var(--size-sm);
+  line-height: 1.5;
+}
+
+.future-help p {
+  margin: 0;
+}
+
+.future-help p + p {
+  margin-top: 6px;
+}

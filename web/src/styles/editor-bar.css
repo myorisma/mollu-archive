@@ -1,0 +1,544 @@
+/* The bar: the title and the save, stuck to the top while the page scrolls. */
+.editor-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--ground);
+}
+
+/* "‹ 택틱 페이지로 가기" on a top line of its own above the bar (direction.md 5.8), at the bar's left
+   edge: its 12px padding puts the "‹" where the title's text starts (the field's 1px border and
+   0.75rem padding), so no pull-back; the chevron 4px before the words. */
+.editor-back {
+  gap: 4px;
+}
+
+/* A small basis: the title grows into the room, but the edited bar (the state lines and 단축키) must
+   not wrap to a second row at 1280, which would hide a refused save's panel under the bar. */
+.editor-title {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.editor-title-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  /* 2px at the bottom: 24px text sits about 1px low with the font override (direction.md 3.5). */
+  padding: 0 0.75rem 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font-size: var(--size-xl);
+  font-weight: 700;
+}
+
+.editor-title-input:hover,
+.editor-title-input:focus-visible {
+  border-color: var(--line-strong);
+}
+
+.editor-title-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.editor-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: var(--size-xs);
+  line-height: 1.3;
+}
+
+.editor-state .dirty,
+.editor-state .saving {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The draft's line and "저장함" are quieter than the save's own (direction.md 5.8). */
+.editor-state .saved,
+.editor-state .draft-note {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.editor-state .draft-failed {
+  color: var(--error);
+  font-weight: 700;
+}
+
+/* A live region stays in the page while it is empty, out of the column so it adds no gap. */
+.editor-state > :empty {
+  position: absolute;
+}
+
+/* At 390 the bar wraps: the state lines start at the left edge together (direction.md 5.8). They
+   take a row of their own there, so the row keeps the height of its two usual lines (unsaved and
+   the draft's) while empty: an edit or a return to the saved content does not move the page. */
+@media (width < 40rem) {
+  .editor-state {
+    flex-basis: 100%;
+    align-items: flex-start;
+    min-height: calc(2 * 1.3em + 2px);
+  }
+}
+
+/* The draft notice (direction.md 5.8 "Draft notice"): small Bold words, then its buttons on a row
+   of their own that wraps at 390. The focus comes to it: the scroll stops under the sticky bar. */
+.draft-notice {
+  font-size: var(--size-xs);
+  line-height: 1.7;
+  scroll-margin-top: 5.5rem;
+}
+
+.draft-text {
+  margin: 0;
+}
+
+.draft-hint {
+  margin: 0;
+  color: var(--ink);
+}
+
+.draft-hint:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.draft-error {
+  margin: var(--space-2) 0 0;
+  color: var(--error);
+  font-weight: 700;
+}
+
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
+}
+
+.notice-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.notice-link[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.draft-actions .notice-link {
+  min-height: 2.75rem;
+}
+
+/* Parts that only carry `inert` while the editor is locked: no box of their own. */
+.lock-part,
+.palette-content {
+  display: contents;
+}
+
+/* The locked editor (direction.md 5.8 "Locked editor", variant E): the content keeps its colors;
+   a dashed frame, the standard's "아직 누를 수 없음", runs round it, and nothing inside shows a
+   hover (the content is inert). The frame is an outline; forced colors keep it. Every control
+   inside that cannot be pressed takes the "아직 누를 수 없음" look of .tool-button[aria-disabled],
+   while cards, faces, steps, names and values keep full ink. The
+   택틱 정보 summary and the chip's button stay live, with their own cursor and hover. */
+.editor-lock {
+  /* Where the chip stops while the page scrolls: under the sticky bar (the title box, its padding
+     and its rule: 73px), and the chip's height. */
+  --lock-chip-stop: calc(3rem + 2 * var(--space-3) + 1px);
+  --lock-chip-h: 2rem;
+  /* The chip sits centred on the frame's top edge, --space-2 above the box: what of it hangs
+     below the box's top is kept free above the first line, so the chip covers nothing. */
+  --lock-chip-overhang: calc(var(--lock-chip-h) / 2 - var(--space-2));
+}
+
+/* Room above the box: the frame (--space-2 out), the chip's upper half, the draft notice's focus
+   ring (2px out, 2px wide) and --space-2 clear between them, 36px. It collapses with the notice's
+   own --space-4 below, so it is the whole gap, not added to it. */
+.editor-lock.is-locked {
+  margin-block-start: calc(
+    var(--space-2) +
+    var(--lock-chip-h) /
+    2 +
+    var(--space-1) +
+    var(--space-2)
+  );
+  padding-block-start: var(--lock-chip-overhang);
+  border-radius: var(--radius-m);
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: var(--space-2);
+  cursor: default;
+}
+
+/* The chip on the frame's top edge: a zero-height holder that sticks, so the chip stays under the
+   bar (or the top of the screen where the bar does not stick) while the page scrolls. */
+.lock-tag {
+  position: sticky;
+  top: calc(
+    var(--lock-chip-stop) +
+    var(--lock-chip-overhang) +
+    var(--space-2) +
+    var(--lock-chip-h) /
+    2
+  );
+  z-index: 6;
+  height: 0;
+}
+
+.lock-chip {
+  position: absolute;
+  /* Up from the holder, which starts below the room, to the frame's top edge. */
+  top: calc(-1 * (var(--lock-chip-overhang) + var(--space-2) + var(--lock-chip-h) / 2));
+  right: var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: var(--lock-chip-h);
+  margin: 0;
+  padding: 0 0.1875rem 0 0.625rem;
+  border: 1.5px dashed var(--line-off);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.lock-chip-sub {
+  color: var(--ink-muted);
+}
+
+.lock-chip-go {
+  min-height: 1.5rem;
+  margin-inline-start: auto;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lock-chip-go:hover {
+  background: var(--fog);
+}
+
+.editor-state .problems {
+  min-height: 1.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--error);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* The edit bar's buttons (direction.md 5.8 "Edit bar buttons", variant D2): 공유 설정 and 미리보기
+   on one joined q1 plate, then 저장 apart as the yellow final; 12px between leaned plates. */
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* The joined plate is drawn once behind both halves; its edge is drawn on top, so a half's hover
+   or pressed fill never covers it. Each half stays a button of its own. */
+.edit-pair {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+}
+
+.edit-pair::before,
+.edit-pair::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  transform: skewX(-10deg);
+}
+
+.edit-pair::before {
+  z-index: -1;
+  background: linear-gradient(to bottom, var(--popup-top), var(--popup-bottom));
+  box-shadow: 0 3px 0 var(--button-drop);
+}
+
+.edit-pair::after {
+  z-index: 1;
+  box-shadow: inset 0 0 0 1px var(--popup-edge);
+  pointer-events: none;
+}
+
+.edit-pair > *::before {
+  background: none;
+  box-shadow: none;
+}
+
+.edit-pair > :first-child::before {
+  border-radius: 6px 0 0 6px;
+}
+
+.edit-pair > :last-child::before {
+  border-radius: 0 6px 6px 0;
+}
+
+.edit-pair > :hover::before {
+  background: var(--pair-hover);
+}
+
+/* Pressed does not move the half off the shared plate: its fill turns over and sinks instead. */
+.edit-pair > :active {
+  transform: none;
+}
+
+.edit-pair > :active::before {
+  background: linear-gradient(to bottom, var(--popup-bottom), var(--popup-top));
+  box-shadow: inset 0 2px 3px var(--pair-press-shade);
+}
+
+/* The ring goes round the focused half only, above its neighbour. */
+.edit-pair > :focus-visible {
+  z-index: 2;
+}
+
+.edit-pair > :focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus);
+}
+
+/* The leaned line between the halves, 9px off the plate's top and bottom. A border, so forced
+   colors keep it. */
+.edit-pair > * + *::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  z-index: 1;
+  border-inline-start: 1px solid var(--pair-divider);
+  transform: skewX(-10deg);
+  pointer-events: none;
+}
+
+/* 저장: the small yellow final, the bar's only yellow, with an edge that holds on light paper. */
+.editor-actions .editor-save {
+  --ig-edge: var(--final-edge);
+  min-width: 6.5rem;
+  padding: 0 1.5rem;
+}
+
+/* Under 375px the plate and 저장 (343px together) would push the page sideways: the halves and 저장
+   take tighter inline padding and 저장 drops its 104px floor, so the row stays one row (about 281px)
+   with its 44px heights and the 12px gap (AI pick). The wrap above is only a last resort. */
+@media (width < 23.5rem) {
+  .edit-pair > .popup-button {
+    padding-inline: 0.7rem;
+  }
+
+  .editor-actions .editor-save {
+    min-width: 0;
+    padding-inline: 1rem;
+  }
+}
+
+/* Pressed, 저장 sinks onto its drop: 2px down, the band 3px to 1px, the yellow a step deeper. */
+.editor-actions .editor-save:not([aria-disabled="true"]):active {
+  transform: translateY(2px);
+}
+
+.editor-actions .editor-save:not([aria-disabled="true"]):active::before {
+  box-shadow:
+    inset 0 0 0 1px var(--ig-edge),
+    0 1px 0 var(--sub-drop);
+  filter: brightness(0.94);
+}
+
+@media (forced-colors: active) {
+  .edit-pair::after {
+    border: 1px solid ButtonText;
+  }
+
+  .edit-pair > *::before {
+    border: 0;
+  }
+
+  .edit-pair > * + *::after {
+    border-color: ButtonText;
+  }
+
+  .edit-pair > :hover::before {
+    border: 2px solid Highlight;
+  }
+}
+
+/* 단축키 (direction.md 32.8): its own q1 plate before the pair; the list drops under it like a
+   rail flyout (31.2): paper, a 1px line, 8px round, floating. */
+.keys-menu {
+  position: relative;
+}
+
+/* A narrow window: 단축키 goes after 저장, so where the row wraps it is 단축키 that takes the next
+   row and the plate and 저장 keep theirs (AI pick). */
+@media (width < 48rem) {
+  .keys-menu {
+    order: 1;
+    position: static;
+  }
+}
+
+.keys-menu-list:not([hidden]) {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-start: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+/* A narrow window: the button may sit anywhere in the wrapped row, so the list hangs off the bar's
+   right edge (the bar is sticky, hence positioned), where it always fits the window. After the
+   rule above, whose inline start it overrides. */
+@media (width < 48rem) {
+  .keys-menu-list:not([hidden]) {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+}
+
+.keys-menu-note {
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.keys-menu-head {
+  margin: 0 0 var(--space-2);
+  color: var(--link);
+  font-weight: 700;
+}
+
+.keys-menu-list dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.keys-menu-list dl > div {
+  display: contents;
+}
+
+.keys-menu-list dt,
+.keys-menu-list dd {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+
+/* The key labels stay one line; a description wraps inside the list where the window is narrow
+   (at 320 the list is 288px). */
+.keys-menu-list dt {
+  white-space: nowrap;
+}
+
+/* The line under the bar's controls when the browser blocked the preview window. */
+.preview-blocked {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The preview window, once its editor is gone: the notice stays in sight while it scrolls. */
+.preview-closed {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 5;
+}
+
+.editor-notice,
+.editor-done,
+.editor-panel {
+  margin: 0 0 var(--space-4);
+}
+
+/* The focus goes to a rejected save's panel or, after a conflict, to its button: the scroll stops
+   under the sticky bar, not behind it. The button's margin also holds the panel's words above it. */
+.editor-panel {
+  scroll-margin-top: 5.5rem;
+}
+
+.editor-panel .button {
+  scroll-margin-top: 14rem;
+}
+
+.panel-title {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+
+.panel-list {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+.boss-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.boss-line strong {
+  color: var(--ink);
+  font-size: var(--size-sm);
+}

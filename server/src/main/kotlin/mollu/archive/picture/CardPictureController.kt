@@ -97,7 +97,7 @@ class CardPictureController(
     ): ResponseEntity<CardPictureResponse> {
         val viewer = current.viewer() ?: throw AccountException(AccountError.NOT_A_MEMBER)
         if (file.size > CardPictureCodec.MAX_BYTES) throw PictureRejectedException(PictureRejection.TOO_LARGE)
-        val picture = service.upload(publicId, viewer, file.bytes)
+        val picture = service.upload(publicId, viewer) { file.bytes }
         return ResponseEntity.status(HttpStatus.CREATED).body(picture)
     }
 

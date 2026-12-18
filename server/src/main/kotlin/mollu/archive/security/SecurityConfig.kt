@@ -278,6 +278,8 @@ class SecurityConfig {
                 "/api/v1/icons",
                 // The 미래시 (spec 8): everyone sees it, signed in or not.
                 "/api/v1/forecast",
+                // The home's birthdays and update notes (spec 8): everyone, as the 미래시.
+                "/api/v1/home",
             )
     }
 }
