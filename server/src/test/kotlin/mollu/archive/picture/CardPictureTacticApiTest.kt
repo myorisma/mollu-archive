@@ -29,6 +29,7 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import java.awt.Color
+import java.io.InputStream
 import java.nio.file.Files
 import java.time.Duration
 import java.util.concurrent.Executors
@@ -414,6 +415,22 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a refused upload never reads the file`() {
+        val file = UnreadFile()
+        upload(file, tactic = "AAAAAAAAAAAAAAAAAAAAAA").andExpect { problem(404, "tacticNotFound") }
+        repeat(TacticLimits.PENDING_PICTURES_PER_TACTIC) {
+            insertPicture(tacticId, author, createdAgo = Duration.ofHours(2))
+        }
+        upload(file).andExpect { problem(429, "pictureQuota") }
+        dsl.deleteFrom(CARD_PICTURES).execute()
+        repeat(TacticLimits.PICTURE_UPLOADS_PER_HOUR) {
+            insertPicture(null, author, state = "removed", createdAgo = Duration.ofMinutes(30))
+        }
+        upload(file).andExpect { problem(429, "pictureHourly") }
+        assertFalse(file.read)
+    }
+
+    @Test
     fun `every upload attempt counts toward the hourly limit, refused ones too`() {
         // A file the codec refuses costs a decode too; it must not be free to repeat.
         repeat(TacticLimits.PICTURE_UPLOADS_PER_HOUR) {
@@ -602,9 +619,29 @@ class CardPictureTacticApiTest : CardPictureDbTest() {
     }
 
     private fun upload(bytes: ByteArray = TestPictures.png(TestPictures.solid(20, 20, Color.GREEN))) =
-        mockMvc.multipart("/api/v1/tactics/$publicId/pictures") {
-            file(MockMultipartFile("file", "a.png", "image/png", bytes))
-            with(member(author))
-            with(mockMvc.withCsrf())
-        }
+        upload(MockMultipartFile("file", "a.png", "image/png", bytes))
+
+    private fun upload(
+        file: MockMultipartFile,
+        tactic: String = publicId,
+    ) = mockMvc.multipart("/api/v1/tactics/$tactic/pictures") {
+        file(file)
+        with(member(author))
+        with(mockMvc.withCsrf())
+    }
+}
+
+/** A picture part that notes whether anything read its bytes. */
+private class UnreadFile : MockMultipartFile("file", "a.png", "image/png", TestPictures.PNG_SIGNATURE) {
+    var read = false
+
+    override fun getBytes(): ByteArray {
+        read = true
+        return super.getBytes()
+    }
+
+    override fun getInputStream(): InputStream {
+        read = true
+        return super.getInputStream()
+    }
 }

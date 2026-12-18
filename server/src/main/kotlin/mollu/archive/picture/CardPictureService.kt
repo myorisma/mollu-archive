@@ -90,14 +90,15 @@ class CardPictureService(
     fun upload(
         publicId: String,
         viewer: Viewer,
-        bytes: ByteArray,
+        bytes: () -> ByteArray,
     ): CardPictureResponse {
         val tacticId = tactics.authorsTacticId(publicId, viewer)
         // Before the decode: a refused upload costs no permit.
         pictures.checkUpload(tacticId, viewer.memberId)
         // Counted before the decode, so a file the codec refuses or a 503 is no free try.
         attempts.count(viewer.memberId, clock.now())
-        val picture = gate.run { codec.process(bytes) }
+        // Read only now, inside the gate: a refused upload, or one waiting for a permit, holds no copy.
+        val picture = gate.run { codec.process(bytes()) }
         val id = PICTURE_ID_PREFIX + hex(PICTURE_ID_BYTES)
         val name = hex(KEY_BYTES) + "." + picture.format.extension
         val storageKey = PREFIX + name
