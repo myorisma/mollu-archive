@@ -13,7 +13,9 @@ import { useGameButton } from '../GameButton';
  * question. A move inside the same address (a hash, a search) is not held.
  *
  * The site's own window says what becomes of the edits (direction.md 5.8 "떠나기 확인"): whether
- * the server's draft holds them. [onAsk] sends the draft as the window opens.
+ * the server's draft holds them. [onAsk] sends the draft as the window opens, and as the page goes
+ * away or out of sight (the browser's question, a closed tab, a phone that switches apps), so that
+ * the last edits do not wait for the pause before a draft.
  */
 export function LeaveGuard({
   dirty,
@@ -39,13 +41,26 @@ export function LeaveGuard({
   const okLook = useGameButton('ok', { small: true });
   const subLook = useGameButton('sub', { small: true });
 
+  const ask = useRef(onAsk);
+  ask.current = onAsk;
   useEffect(() => {
     if (!dirty) return;
     const hold = (event: BeforeUnloadEvent) => {
       event.preventDefault();
+      ask.current();
+    };
+    const gone = () => ask.current();
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') ask.current();
     };
     window.addEventListener('beforeunload', hold);
-    return () => window.removeEventListener('beforeunload', hold);
+    window.addEventListener('pagehide', gone);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('beforeunload', hold);
+      window.removeEventListener('pagehide', gone);
+      document.removeEventListener('visibilitychange', hidden);
+    };
   }, [dirty]);
 
   useEffect(() => {
@@ -54,8 +69,6 @@ export function LeaveGuard({
     return () => setLogoutQuestion(null);
   }, [dirty, setLogoutQuestion]);
 
-  const ask = useRef(onAsk);
-  ask.current = onAsk;
   useEffect(() => {
     if (asking) ask.current();
   }, [asking]);

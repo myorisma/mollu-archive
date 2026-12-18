@@ -12,6 +12,7 @@ import {
   fetchTacticForEdit,
   logout,
   saveTactic,
+  saveTacticDraft,
   signUp,
   updateMe,
 } from './api';
@@ -291,6 +292,22 @@ describe('the editor API', () => {
     const [request] = server.sent;
     expect(request.headers.get('X-XSRF-TOKEN')).toBe('token-2');
     expect(request.body).toEqual({ revision: 3, tactic: content });
+  });
+
+  it('sends a draft kept alive past the page, unless it is too big for that', async () => {
+    setCsrfCookie('token-2');
+    fakeServer({
+      'PUT /api/v1/tactics/abc/draft': () =>
+        Response.json({ revision: 4, draftSavedAt: '2026-11-28T00:00:00Z' }),
+    });
+    const small = { title: '제목' };
+    // Korean text is 3 bytes a letter in UTF-8: 20 000 letters are over 60 000 bytes.
+    const big = { title: '가'.repeat(20_000) };
+
+    await saveTacticDraft('abc', { revision: 3, draft: small as never });
+    await saveTacticDraft('abc', { revision: 4, draft: big as never });
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls.map(([, init]) => init?.keepalive)).toEqual([true, false]);
   });
 
   it("gives a refused save's fields, dropping entries of another shape", async () => {
