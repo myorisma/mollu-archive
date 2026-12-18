@@ -5245,6 +5245,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "keyArtUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "name" : {
             "type" : [ "string", "null" ]
           }

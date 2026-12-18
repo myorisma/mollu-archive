@@ -7,6 +7,13 @@ import mollu.archive.account.Provider
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.recruitment.BannerType
+import mollu.archive.recruitment.ManualReason
+import mollu.archive.recruitment.PitySource
+import mollu.archive.recruitment.PityTag
+import mollu.archive.recruitment.StackScope
+import mollu.archive.recruitment.StudentKind
+import mollu.archive.recruitment.WarningCode
 import mollu.archive.report.ReportReason
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
@@ -536,7 +543,17 @@ class BaseDataApiTest : BaseDataDbTest() {
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
-                listOf(ReportReason.entries.map { it.code })
+                listOf(ReportReason.entries.map { it.code }) +
+                // 내 모집 기록 (spec 8, Step 11i).
+                listOf(
+                    BannerType.entries,
+                    StackScope.entries,
+                    PityTag.entries,
+                    PitySource.entries,
+                    StudentKind.entries,
+                    ManualReason.entries,
+                    WarningCode.entries,
+                ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }

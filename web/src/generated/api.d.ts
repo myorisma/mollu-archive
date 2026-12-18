@@ -1575,6 +1575,7 @@ export interface components {
         RecruitmentEvent: {
             /** Format: int32 */
             id: number;
+            keyArtUrl?: string | null;
             name?: string | null;
         };
         RecruitmentPeriodRecords: {

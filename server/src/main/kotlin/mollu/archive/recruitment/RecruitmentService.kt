@@ -5,6 +5,8 @@ import mollu.archive.account.AccountException
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.EventPictureKind
+import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
@@ -61,6 +63,7 @@ class RecruitmentService(
         private val names = studentNames(banners.values.flatMap { it.facts.pickupIds }.toSet())
         private val events = eventNames(banners.values.mapNotNull { it.eventId }.toSet())
         private val collectionDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION)
+        private val keyArts = keyArts(banners.values.mapNotNull { it.eventId }.toSet())
 
         fun banner(id: Long): RecruitmentBanner {
             val b = banners.getValue(id)
@@ -72,7 +75,11 @@ class RecruitmentService(
                 type = b.facts.type,
                 rerun = b.rerun,
                 stackScope = b.facts.scope,
-                event = b.eventId?.let { RecruitmentEvent(it, events[EventIds.eventIdOf(it)]) },
+                event =
+                    b.eventId?.let {
+                        val event = EventIds.eventIdOf(it)
+                        RecruitmentEvent(it, events[event], assets.urlOf(keyArts[event]))
+                    },
                 pickups =
                     b.facts.pickupIds.map {
                         val (name, key) = names.getValue(it)
@@ -278,14 +285,13 @@ class RecruitmentService(
         check(memo == null || memo.codePointCount(0, memo.length) <= MEMO_MAX, RecruitmentError.INVALID_MEMO)
 
         val others = loadRecords(memberId).filter { it.facts.bannerId != bannerId }
-        val existing =
-            dsl
-                .select(RECRUITMENT_RECORDS.ID, RECRUITMENT_RECORDS.CREATED_AT)
-                .from(RECRUITMENT_RECORDS)
-                .where(RECRUITMENT_RECORDS.USER_ID.eq(memberId), RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId))
-                .fetchOne()
         val now = clock.now()
-        val createdAt = existing?.value2()?.toInstant() ?: now
+        val createdAt =
+            dsl
+                .fetchValue(
+                    RECRUITMENT_RECORDS.CREATED_AT,
+                    RECRUITMENT_RECORDS.USER_ID.eq(memberId).and(RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId)),
+                )?.toInstant() ?: now
         val book = RecruitmentBook(banners.values.map { it.facts }, others.map { it.facts }, pityAuto)
         val (startStack, typed) = book.startStackOf(bannerId, createdAt, body.startStack)
         val at = now.atOffset(ZoneOffset.UTC)
@@ -561,6 +567,21 @@ class RecruitmentService(
             .where(GAME_EVENTS.EVENT_ID.`in`(ids.map(EventIds::eventIdOf)))
             .fetch()
             .associate { it.value1()!! to it.value2() }
+
+    /** The key art storage key per event ID (one picture serves every run, spec 11.1), none when taken down. */
+    private fun keyArts(ids: Set<Int>): Map<Int, String> {
+        if (AssetTakedown.isTakenDown(dsl, EventPictureKind.KEY_ART.prefix)) return emptyMap()
+        return dsl
+            .select(EVENT_PICTURES.EVENT_ID, EVENT_PICTURES.STORAGE_KEY)
+            .from(EVENT_PICTURES)
+            .where(
+                EVENT_PICTURES.EVENT_ID.`in`(ids.map(EventIds::eventIdOf)),
+                EVENT_PICTURES.KIND.eq(EventPictureKind.KEY_ART.value),
+                EVENT_PICTURES.TAKEN_DOWN.isFalse,
+                EVENT_PICTURES.STORAGE_KEY.isNotNull,
+            ).fetch()
+            .associate { it.value1()!! to it.value2()!! }
+    }
 
     private fun aliases(): Map<Int, List<String>> =
         dsl

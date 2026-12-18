@@ -10,6 +10,8 @@ data class RecruitmentEvent(
     val id: Int,
     /** Null when the event has no Korean name (shown by its number, design standard 5.14). */
     val name: String?,
+    /** The event band's picture (design standard 63.0); null when missing or taken down: the text line alone. */
+    val keyArtUrl: String?,
 )
 
 data class RecruitmentPickup(

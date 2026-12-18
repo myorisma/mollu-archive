@@ -37,10 +37,16 @@ class RecruitmentApiTest : TacticDbTest() {
 
     @BeforeEach
     fun banners() {
-        dsl.execute("truncate recruitment_periods, game_events restart identity cascade")
+        dsl.execute("truncate recruitment_periods, game_events, event_pictures restart identity cascade")
         dsl.execute(
             "insert into game_events (event_id, run_type, global_starts_at, global_ends_at, name, created_at, " +
                 "updated_at) values (844, 'first', now(), now() + interval '1 day', '시험 이벤트', now(), now())",
+        )
+        // One key art serves every run: the rerun run 10844 shows event 844's.
+        dsl.execute(
+            "insert into event_pictures (event_id, kind, storage_key, source_url, copied_from, created_at, " +
+                "updated_at) values (844, 'key_art', 'events/key-art/844-0123456789ab.webp', 'upload', 'upload', " +
+                "now(), now())",
         )
         val novemberPeriod = period("2026-11-18T02:00:00Z", "2026-12-02T02:00:00Z")
         val decemberPeriod = period("2026-12-02T02:00:00Z", "2026-12-16T02:00:00Z")
@@ -141,6 +147,7 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.record.startStackTyped") { value(false) }
             jsonPath("$.banner.event.id") { value(10844) }
             jsonPath("$.banner.event.name") { value("시험 이벤트") }
+            jsonPath("$.banner.event.keyArtUrl") { value("/images/events/key-art/844-0123456789ab.webp") }
         }
         // Replacing the November record moves the untyped December start along.
         save(
