@@ -268,9 +268,14 @@ class RecruitmentBook(
      * [record] with the own values that only repeat the rule's dropped (plan 4.2): a form that sends
      * back what `GET` gave does not make the record manual. A 반천장 실패 count of 0 where the rule
      * cannot tell is the default, so it goes too. A pinned record ([RecordFacts.ownChoice]) keeps the
-     * rule's values of this moment as frozen ones, so a later recompute does not move them.
+     * rule's values of this moment as frozen ones, so a later recompute does not move them. [snapshot] is
+     * the stored pinned record when this save keeps its pin and its own rule inputs: its frozen values
+     * stand for the rule's, so an echo of them stays the rule's and a value left out does not move.
      */
-    fun withoutEchoes(record: RecordFacts): RecordFacts {
+    fun withoutEchoes(
+        record: RecordFacts,
+        snapshot: RecordFacts? = null,
+    ): RecordFacts {
         val computed =
             evaluate(
                 record.copy(
@@ -280,17 +285,20 @@ class RecruitmentBook(
                     frozenHalfFailures = null,
                 ),
             )
+        // An entry the member had changed keeps no frozen tag, so it falls back to the rule's.
+        val ruleTags = computed.entries.mapIndexed { i, rule -> snapshot?.entries?.getOrNull(i)?.frozenTag ?: rule.tag }
+        val ruleHalfFailures = if (snapshot != null) snapshot.frozenHalfFailures else computed.derivedHalfFailures
         return record.copy(
             entries =
-                record.entries.zip(computed.entries) { own, rule ->
+                record.entries.zip(ruleTags) { own, rule ->
                     EntryFacts(
                         own.studentId,
-                        own.ownTag.takeUnless { it == rule.tag },
-                        rule.tag.takeIf { record.ownChoice },
+                        own.ownTag.takeUnless { it == rule },
+                        rule.takeIf { record.ownChoice },
                     )
                 },
-            ownHalfFailures = record.ownHalfFailures.takeUnless { it == (computed.derivedHalfFailures ?: 0) },
-            frozenHalfFailures = computed.derivedHalfFailures.takeIf { record.ownChoice },
+            ownHalfFailures = record.ownHalfFailures.takeUnless { it == (ruleHalfFailures ?: 0) },
+            frozenHalfFailures = ruleHalfFailures.takeIf { record.ownChoice },
         )
     }
 

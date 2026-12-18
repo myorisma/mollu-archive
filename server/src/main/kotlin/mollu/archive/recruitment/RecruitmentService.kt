@@ -291,36 +291,31 @@ class RecruitmentService(
             RecruitmentError.INVALID_MEMO,
         )
 
-        val others = loadRecords(memberId).filter { it.facts.bannerId != bannerId }
-        val existing =
-            dsl
-                .select(RECRUITMENT_RECORDS.CREATED_AT, RECRUITMENT_RECORDS.OWN_CHOICE)
-                .from(RECRUITMENT_RECORDS)
-                .where(RECRUITMENT_RECORDS.USER_ID.eq(memberId), RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId))
-                .fetchOne()
+        val (stored, others) = loadRecords(memberId).map { it.facts }.partition { it.bannerId == bannerId }
+        val existing = stored.singleOrNull()
         val now = clock.now()
-        val createdAt = existing?.value1()?.toInstant() ?: now
-        val book = RecruitmentBook(banners.values.map { it.facts }, others.map { it.facts }, pityAuto)
+        val createdAt = existing?.createdAt ?: now
+        val book = RecruitmentBook(banners.values.map { it.facts }, others, pityAuto)
         val (startStack, typed) = book.startStackOf(bannerId, createdAt, body.startStack)
-        val facts =
-            book.withoutEchoes(
-                RecordFacts(
-                    bannerId = bannerId,
-                    createdAt = createdAt,
-                    gemPulls = body.gemPulls,
-                    ticketPulls = body.ticketPulls,
-                    freePulls = body.freePulls,
-                    star3Count = body.star3Count,
-                    unnamed = body.studentsUnnamed,
-                    startStack = startStack,
-                    startTyped = typed,
-                    endStack = book.endStackOf(bannerId, body.endStack),
-                    entries = students.map { EntryFacts(it.studentId, it.pityTag) },
-                    ownHalfFailures = body.manualHalfFailures,
-                    // Only turning the setting back on clears it (plan 4.2); a save never does.
-                    ownChoice = body.ownChoice || existing?.value2() == true,
-                ),
+        val incoming =
+            RecordFacts(
+                bannerId = bannerId,
+                createdAt = createdAt,
+                gemPulls = body.gemPulls,
+                ticketPulls = body.ticketPulls,
+                freePulls = body.freePulls,
+                star3Count = body.star3Count,
+                unnamed = body.studentsUnnamed,
+                startStack = startStack,
+                startTyped = typed,
+                endStack = book.endStackOf(bannerId, body.endStack),
+                entries = students.map { EntryFacts(it.studentId, it.pityTag) },
+                ownHalfFailures = body.manualHalfFailures,
+                // Only turning the setting back on clears it (plan 4.2); a save never does.
+                ownChoice = body.ownChoice || existing?.ownChoice == true,
             )
+        // A pinned record re-saved with its own rule inputs as they were keeps its snapshot (plan 4.2).
+        val facts = book.withoutEchoes(incoming, existing?.takeIf { it.ownChoice && sameRuleInputs(it, incoming) })
         val at = now.atOffset(ZoneOffset.UTC)
         val values =
             mapOf(
@@ -541,6 +536,17 @@ class RecruitmentService(
                         eventId = r.value10(),
                     )
             }
+
+    /** Whether [next] gives the rule what [stored] gave: pulls, the ★3 list, the end and a typed start. */
+    private fun sameRuleInputs(
+        stored: RecordFacts,
+        next: RecordFacts,
+    ) = stored.pulls == next.pulls &&
+        stored.unnamed == next.unnamed &&
+        stored.entries.map { it.studentId } == next.entries.map { it.studentId } &&
+        stored.endStack == next.endStack &&
+        stored.startTyped == next.startTyped &&
+        (!next.startTyped || stored.startStack == next.startStack)
 
     private fun loadRecords(memberId: Long): List<Stored> {
         val records = dsl.selectFrom(RECRUITMENT_RECORDS).where(RECRUITMENT_RECORDS.USER_ID.eq(memberId)).fetch()

@@ -443,4 +443,41 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.record.manualReason") { value("ownChoice") }
         }
     }
+
+    @Test
+    fun `re-saving a pinned record keeps its snapshot unless its own rule inputs change`() {
+        val october = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_10001)
+        save(october, """{"gemPulls": 10, "endStack": 0}""")
+        val pinned = """"gemPulls": 100, "star3Count": 1, "endStack": 0, "ownChoice": true"""
+        // c = 100 from the prefill 0: the rule says half, and the member pins it.
+        save(november, """{$pinned, "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""")
+        // The earlier record now ends at 30: the rule would say natural, the pin keeps half.
+        save(october, """{"gemPulls": 10, "endStack": 30}""")
+        // Only the memo changes, the form echoing the pinned tag, then sending none: neither moves it.
+        for (tag in listOf(""", "pityTag": "half"""", "")) {
+            save(november, """{$pinned, "memo": "메모", "students": [{"studentId": $STRIKER_9001$tag}]}""")
+            record(november).andExpect {
+                jsonPath("$.record.students[0].pityTag") { value("half") }
+                jsonPath("$.record.students[0].tagSource") { value("auto") }
+            }
+        }
+        // The member never changed the tag, so turning the setting back on recomputes it.
+        setting(false)
+        setting(true)
+        record(november).andExpect {
+            jsonPath("$.record.pityMode") { value("auto") }
+            jsonPath("$.record.students[0].pityTag") { value("natural") }
+        }
+        // Pinned again (c = 130: natural), then its own pulls change: the snapshot is retaken (c = 100: half).
+        save(november, """{$pinned, "students": [{"studentId": $STRIKER_9001}]}""")
+            .andExpect { jsonPath("$.record.students[0].pityTag") { value("natural") } }
+        save(
+            november,
+            """{"gemPulls": 70, "star3Count": 1, "endStack": 0, "ownChoice": true,
+               "students": [{"studentId": $STRIKER_9001}]}""",
+        ).andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.record.students[0].tagSource") { value("auto") }
+        }
+    }
 }
