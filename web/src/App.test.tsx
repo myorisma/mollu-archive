@@ -467,8 +467,8 @@ describe('App by address', () => {
       '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
       '게임 <블루 아카이브>의 게임 이미지와 콘텐츠에 대한 권리는 넥슨 및 넥슨게임즈에 있습니다.',
       '© 2026 Myorisma. All rights reserved.',
-      '문의: molluarchive.app@gmail.com',
     ]);
+    expect(footer.querySelector('a[href^="mailto:"]')).toBeNull();
     // The data source and the font license are on the references page, not here.
     expect(footer.textContent).not.toContain('SchaleDB');
     expect(footer.textContent).not.toContain('분류 글자 그림');
