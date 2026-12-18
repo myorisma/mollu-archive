@@ -1,0 +1,309 @@
+package mollu.archive.recruitment
+
+import jakarta.servlet.http.Cookie
+import mollu.archive.account.Role
+import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
+import mollu.archive.security.SecurityProblems
+import mollu.archive.security.problem
+import mollu.archive.security.withCsrf
+import mollu.archive.tactic.TacticDbTest
+import mollu.archive.tactic.TacticTestData.SPECIAL_20001
+import mollu.archive.tactic.TacticTestData.STRIKER_10001
+import mollu.archive.tactic.TacticTestData.STRIKER_9001
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.put
+import java.time.OffsetDateTime
+import kotlin.test.assertEquals
+
+/**
+ * `/me/recruitment` against the test database (recruitment record plan 7; spec 8): members only,
+ * own records only, create or replace, the prefill chain, the setting, and the picker. Made-up
+ * banners and students only.
+ */
+class RecruitmentApiTest : TacticDbTest() {
+    private lateinit var member: Cookie
+    private var memberId = 0L
+    private var november = 0L
+    private var december = 0L
+    private var decemberFes = 0L
+
+    @BeforeEach
+    fun banners() {
+        dsl.execute("truncate recruitment_periods, game_events restart identity cascade")
+        dsl.execute(
+            "insert into game_events (event_id, run_type, global_starts_at, global_ends_at, name, created_at, " +
+                "updated_at) values (844, 'first', now(), now() + interval '1 day', '시험 이벤트', now(), now())",
+        )
+        val novemberPeriod = period("2026-11-18T02:00:00Z", "2026-12-02T02:00:00Z")
+        val decemberPeriod = period("2026-12-02T02:00:00Z", "2026-12-16T02:00:00Z")
+        november = banner(novemberPeriod, "pickup", "regular", STRIKER_9001)
+        december = banner(decemberPeriod, "pickup", "regular", STRIKER_10001, eventId = 10844)
+        decemberFes = banner(decemberPeriod, "fes", "special", SPECIAL_20001)
+        // Not started yet: never listed, never recorded.
+        banner(period("2099-01-01T02:00:00Z", "2099-01-15T02:00:00Z"), "pickup", "regular", STRIKER_9001)
+        memberId = insertMember("recruit-subject")
+        member = memberSessionCookie(memberId, Role.MEMBER)
+    }
+
+    private fun period(
+        start: String,
+        end: String,
+    ): Long =
+        dsl
+            .insertInto(RECRUITMENT_PERIODS)
+            .set(RECRUITMENT_PERIODS.STARTS_AT, OffsetDateTime.parse(start))
+            .set(RECRUITMENT_PERIODS.ENDS_AT, OffsetDateTime.parse(end))
+            .returningResult(RECRUITMENT_PERIODS.ID)
+            .fetchSingle()
+            .value1()!!
+
+    private fun banner(
+        period: Long,
+        type: String,
+        scope: String,
+        student: Int,
+        eventId: Int? = null,
+    ): Long {
+        val at = OffsetDateTime.parse("2026-11-01T00:00:00Z")
+        return dsl
+            .insertInto(RECRUITMENT_BANNERS)
+            .set(RECRUITMENT_BANNERS.PERIOD_ID, period)
+            .set(RECRUITMENT_BANNERS.TYPE, type)
+            .set(RECRUITMENT_BANNERS.RERUN, eventId != null)
+            .set(RECRUITMENT_BANNERS.EVENT_ID, eventId)
+            .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, student)
+            .set(RECRUITMENT_BANNERS.STACK_SCOPE, scope)
+            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice")
+            .set(RECRUITMENT_BANNERS.CREATED_AT, at)
+            .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
+            .returningResult(RECRUITMENT_BANNERS.ID)
+            .fetchSingle()
+            .value1()!!
+    }
+
+    private fun save(
+        bannerId: Long,
+        body: String,
+        session: Cookie = member,
+    ) = mockMvc.put("/api/v1/me/recruitment/records/$bannerId") {
+        cookie(session)
+        with(mockMvc.withCsrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = body
+    }
+
+    @Test
+    fun `a visitor gets 401 from every recruitment path`() {
+        for (path in listOf("", "/banners", "/records/$november")) {
+            mockMvc.get("/api/v1/me/recruitment$path").andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+        }
+    }
+
+    @Test
+    fun `a record is saved with its derived result, and the next banner prefills from its end stack`() {
+        // The scope's first banner since the rule: it starts from 0.
+        mockMvc.get("/api/v1/me/recruitment/records/$november") { cookie(member) }.andExpect {
+            status { isOk() }
+            jsonPath("$.prefill.value") { value(0) }
+            jsonPath("$.record") { value(null) }
+            jsonPath("$.banner.pickups[0].name") { value("학생$STRIKER_9001") }
+        }
+        save(
+            november,
+            """{"gemPulls": 100, "star3Count": 2, "endStack": 0,
+               "students": [{"studentId": $STRIKER_10001}, {"studentId": $STRIKER_9001}], "memo": "메모"}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.startStack") { value(0) }
+            jsonPath("$.record.startStackTyped") { value(false) }
+            // c = 0 + 100 − 0 = 100: the pickup came at 100, 반천장.
+            jsonPath("$.record.students[0].kind") { value("other") }
+            jsonPath("$.record.students[1].kind") { value("pickup") }
+            jsonPath("$.record.students[1].pityTag") { value("half") }
+            jsonPath("$.record.pityMode") { value("auto") }
+            jsonPath("$.record.halfFailures") { value(0) }
+            jsonPath("$.record.memo") { value("메모") }
+            jsonPath("$.record.warnings.length()") { value(0) }
+        }
+        // The next banner of the scope prefills from it; another value counts as typed.
+        save(december, """{"gemPulls": 10, "endStack": 10}""").andExpect {
+            jsonPath("$.prefill.value") { value(0) }
+            jsonPath("$.prefill.fromBannerId") { value(november) }
+            jsonPath("$.record.startStack") { value(0) }
+            jsonPath("$.record.startStackTyped") { value(false) }
+            jsonPath("$.banner.event.id") { value(10844) }
+            jsonPath("$.banner.event.name") { value("시험 이벤트") }
+        }
+        // Replacing the November record moves the untyped December start along.
+        save(
+            november,
+            """{"gemPulls": 105, "star3Count": 1, "endStack": 5, "students": [{"studentId": $STRIKER_9001}]}""",
+        ).andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.record.memo") { value(null) }
+        }
+        assertEquals(
+            5,
+            dsl.fetchValue(RECRUITMENT_RECORDS.START_STACK, RECRUITMENT_RECORDS.BANNER_ID.eq(december))?.toInt(),
+        )
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_RECORDS, RECRUITMENT_RECORDS.BANNER_ID.eq(november)))
+        assertEquals(
+            "half",
+            dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PITY_TAG, RECRUITMENT_RECORD_STUDENTS.PICKUP.isTrue),
+        )
+
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            status { isOk() }
+            jsonPath("$.pityAuto") { value(true) }
+            jsonPath("$.stacks.regular.bannerId") { value(december) }
+            jsonPath("$.stacks.regular.endStack") { value(10) }
+            jsonPath("$.stacks.special") { value(null) }
+            jsonPath("$.periods.length()") { value(2) }
+            jsonPath("$.periods[0].records[0].banner.id") { value(december) }
+            jsonPath("$.periods[0].records[0].warnings[0].code") { value("endStackNoPickup") }
+            jsonPath("$.periods[1].pulls") { value(105) }
+            jsonPath("$.periods[1].mileageTickets") { value(1) }
+            jsonPath("$.stats.records") { value(2) }
+            jsonPath("$.stats.general.pulls") { value(115) }
+            jsonPath("$.stats.general.pickups") { value(1) }
+            jsonPath("$.stats.gemsSpent") { value(115 * 120) }
+            jsonPath("$.stats.halfSuccesses") { value(1) }
+        }
+
+        // Deleting the November record leaves December's start unknown (an earlier banner exists).
+        mockMvc
+            .delete("/api/v1/me/recruitment/records/$november") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+            }.andExpect { status { isNoContent() } }
+        assertEquals(null, dsl.fetchValue(RECRUITMENT_RECORDS.START_STACK, RECRUITMENT_RECORDS.BANNER_ID.eq(december)))
+        mockMvc
+            .delete("/api/v1/me/recruitment/records/$november") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+            }.andExpect { problem(404, "recordNotFound") }
+    }
+
+    @Test
+    fun `the setting off makes every record manual, with the computed tags carried over`() {
+        save(
+            november,
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]}""",
+        )
+        mockMvc
+            .put("/api/v1/me/recruitment/settings") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"pityAuto": false}"""
+            }.andExpect { jsonPath("$.pityAuto") { value(false) } }
+        assertEquals("manual", dsl.fetchValue(RECRUITMENT_RECORDS.PITY_MODE))
+        mockMvc.get("/api/v1/me/recruitment/records/$november") { cookie(member) }.andExpect {
+            jsonPath("$.record.manualReason") { value("settingOff") }
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.record.students[0].tagSource") { value("auto") }
+        }
+        // A tag of the member's own stays manual even with the setting back on.
+        save(
+            november,
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "natural"}]}""",
+        )
+        mockMvc.put("/api/v1/me/recruitment/settings") {
+            cookie(member)
+            with(mockMvc.withCsrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"pityAuto": true}"""
+        }
+        mockMvc.get("/api/v1/me/recruitment/records/$november") { cookie(member) }.andExpect {
+            jsonPath("$.record.manualReason") { value("ownChoice") }
+            jsonPath("$.record.students[0].pityTag") { value("natural") }
+            jsonPath("$.record.students[0].tagSource") { value("manual") }
+        }
+    }
+
+    @Test
+    fun `values outside the limits are refused with a code, and nothing is saved`() {
+        val cases =
+            mapOf(
+                """{"gemPulls": 10000}""" to "invalidPulls",
+                """{"freePulls": -1}""" to "invalidPulls",
+                """{"gemPulls": 1, "star3Count": 2}""" to "invalidStar3Count",
+                """{"gemPulls": 1, "endStack": 200}""" to "invalidStack",
+                """{"gemPulls": 1, "students": [{"studentId": 1}]}""" to "studentNotFound",
+                """{"gemPulls": 1, "students": [{"studentId": $STRIKER_10001, "pityTag": "half"}]}""" to
+                    "invalidStudents",
+                """{"gemPulls": 1, "students": [{"studentId": $STRIKER_9001}, {"studentId": $STRIKER_9001}]}""" to
+                    "invalidStudents",
+                """{"gemPulls": 1, "manualHalfFailures": 100}""" to "invalidHalfFailures",
+                """{"gemPulls": 1, "memo": "${"가".repeat(501)}"}""" to "invalidMemo",
+            )
+        for ((body, code) in cases) save(november, body).andExpect { problem(400, code) }
+        save(november, """{"students": [{"studentId": $STRIKER_9001, "pityTag": "maybe"}]}""").andExpect {
+            status { isBadRequest() }
+        }
+        save(0, "{}").andExpect { problem(404, "bannerNotFound") }
+        val notStarted =
+            dsl.fetchValue(
+                RECRUITMENT_BANNERS.ID,
+                RECRUITMENT_BANNERS.ID.notIn(november, december, decemberFes),
+            )!!
+        save(notStarted, "{}").andExpect { problem(404, "bannerNotFound") }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_RECORDS))
+    }
+
+    @Test
+    fun `a member sees only their own records`() {
+        save(november, """{"gemPulls": 10, "endStack": 10}""")
+        val other = memberSessionCookie(insertMember("other-subject"), Role.MEMBER)
+        mockMvc.get("/api/v1/me/recruitment") { cookie(other) }.andExpect {
+            jsonPath("$.periods.length()") { value(0) }
+            jsonPath("$.stats.records") { value(0) }
+        }
+        mockMvc.get("/api/v1/me/recruitment/records/$november") { cookie(other) }.andExpect {
+            jsonPath("$.record") { value(null) }
+        }
+    }
+
+    @Test
+    fun `the picker lists started banners by period, finds by student or event, and marks recorded ones`() {
+        save(november, """{"gemPulls": 10, "endStack": 10}""")
+        mockMvc.get("/api/v1/me/recruitment/banners") { cookie(member) }.andExpect {
+            status { isOk() }
+            jsonPath("$.periods.length()") { value(2) }
+            jsonPath("$.periods[0].banners.length()") { value(2) }
+            jsonPath("$.periods[1].banners[0].id") { value(november) }
+            jsonPath("$.periods[1].banners[0].recorded") { value(true) }
+            jsonPath("$.periods[0].banners[0].recorded") { value(false) }
+            jsonPath("$.hasMore") { value(false) }
+        }
+        mockMvc
+            .get("/api/v1/me/recruitment/banners") {
+                cookie(member)
+                param("q", "시험 이벤트")
+            }.andExpect {
+                jsonPath("$.periods.length()") { value(1) }
+                jsonPath("$.periods[0].banners[0].id") { value(december) }
+            }
+        mockMvc
+            .get("/api/v1/me/recruitment/banners") {
+                cookie(member)
+                param("q", "학생$SPECIAL_20001")
+                param("type", "fes")
+            }.andExpect {
+                jsonPath("$.periods[0].banners.length()") { value(1) }
+                jsonPath("$.periods[0].banners[0].id") { value(decemberFes) }
+            }
+        mockMvc.get("/api/v1/me/recruitment/banners?type=gacha") { cookie(member) }.andExpect {
+            problem(400, "invalidFilter")
+        }
+    }
+}

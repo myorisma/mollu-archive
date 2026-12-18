@@ -1348,6 +1348,314 @@
         "tags" : [ "passkey-controller" ]
       }
     },
+    "/api/v1/me/recruitment" : {
+      "get" : {
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentResponse"
+                }
+              }
+            },
+            "description" : "The member's records by period, newest first, with the stacks and the stats."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
+    "/api/v1/me/recruitment/banners" : {
+      "get" : {
+        "operationId" : "banners",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentBannersResponse"
+                }
+              }
+            },
+            "description" : "The banner picker: started banners by period, newest first, 10 periods a page. `q` matches a pickup student's name or alias, or the event name; `type` one banner type."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`, an unknown `type`."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
+    "/api/v1/me/recruitment/records/{bannerId}" : {
+      "delete" : {
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bannerId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted; the later start stack prefills follow."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `recordNotFound`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      },
+      "get" : {
+        "operationId" : "record",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bannerId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentRecordPage"
+                }
+              }
+            },
+            "description" : "The banner, its start stack prefill, and the member's record of it (null when none)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `bannerNotFound`, no such banner or it has not started."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      },
+      "put" : {
+        "operationId" : "save",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "bannerId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentRecordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentRecordPage"
+                }
+              }
+            },
+            "description" : "Saved (created or replaced), with the derived values and warnings."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidPulls`, `invalidStar3Count`, `invalidStack`, `invalidStudents`, `studentNotFound`, `invalidHalfFailures` or `invalidMemo`; nothing is saved. Without a `code`: the body is not readable (an unknown tag included)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `bannerNotFound`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
+    "/api/v1/me/recruitment/settings" : {
+      "put" : {
+        "operationId" : "settings",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentSettings"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentSettings"
+                }
+              }
+            },
+            "description" : "The 천장 calculation setting is saved and every record recalculated."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
     "/api/v1/me/tactics" : {
       "get" : {
         "operationId" : "myTactics",
@@ -4772,6 +5080,485 @@
           }
         }
       },
+      "RecruitmentBanner" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "event" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentEvent"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "periodId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pickups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentPickup"
+            }
+          },
+          "recorded" : {
+            "type" : "boolean"
+          },
+          "rerun" : {
+            "type" : "boolean"
+          },
+          "stackScope" : {
+            "type" : "string",
+            "enum" : [ "regular", "special", "none" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "pickup", "special_pickup", "fes", "recollect", "encore" ]
+          }
+        },
+        "required" : [ "endsAt", "id", "periodId", "pickups", "recorded", "rerun", "stackScope", "startsAt", "type" ]
+      },
+      "RecruitmentBannerPeriod" : {
+        "type" : "object",
+        "properties" : {
+          "banners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentBanner"
+            }
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "banners", "endsAt", "id", "startsAt" ]
+      },
+      "RecruitmentBannersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "periods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentBannerPeriod"
+            }
+          }
+        },
+        "required" : [ "hasMore", "periods" ]
+      },
+      "RecruitmentEvent" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id" ]
+      },
+      "RecruitmentPeriodRecords" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mileageTickets" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "pulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentRecord"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "endsAt", "id", "pulls", "records", "startsAt" ]
+      },
+      "RecruitmentPickup" : {
+        "type" : "object",
+        "properties" : {
+          "collectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
+      "RecruitmentRecord" : {
+        "type" : "object",
+        "properties" : {
+          "banner" : {
+            "$ref" : "#/components/schemas/RecruitmentBanner"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "derivedHalfFailures" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "endStack" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "freePulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gemPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "halfFailures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "manualReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "beforeRule", "straddlesRule", "noScope", "twoPickups", "studentsUnnamed", "noStartStack", "noEndStack", "pickupsBeyondBound", "settingOff", "ownChoice", null ]
+          },
+          "memo" : {
+            "type" : [ "string", "null" ]
+          },
+          "pityMode" : {
+            "type" : "string",
+            "enum" : [ "auto", "manual" ]
+          },
+          "star3Count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startStack" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "startStackTyped" : {
+            "type" : "boolean"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentRecordStudent"
+            }
+          },
+          "studentsUnnamed" : {
+            "type" : "boolean"
+          },
+          "ticketPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentWarning"
+            }
+          }
+        },
+        "required" : [ "banner", "createdAt", "freePulls", "gemPulls", "halfFailures", "pityMode", "star3Count", "startStackTyped", "students", "studentsUnnamed", "ticketPulls", "updatedAt", "warnings" ]
+      },
+      "RecruitmentRecordPage" : {
+        "type" : "object",
+        "properties" : {
+          "banner" : {
+            "$ref" : "#/components/schemas/RecruitmentBanner"
+          },
+          "prefill" : {
+            "$ref" : "#/components/schemas/StackPrefill"
+          },
+          "record" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentRecord"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "banner", "prefill" ]
+      },
+      "RecruitmentRecordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "endStack" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "freePulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gemPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "manualHalfFailures" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "memo" : {
+            "type" : [ "string", "null" ]
+          },
+          "star3Count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startStack" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentStudentRequest"
+            }
+          },
+          "studentsUnnamed" : {
+            "type" : "boolean"
+          },
+          "ticketPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "freePulls", "gemPulls", "star3Count", "students", "studentsUnnamed", "ticketPulls" ]
+      },
+      "RecruitmentRecordStudent" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "pickup", "otherPickup", "other" ]
+          },
+          "pityTag" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "natural", "half", "ceiling", null ]
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tagSource" : {
+            "type" : "string",
+            "enum" : [ "auto", "manual" ]
+          }
+        },
+        "required" : [ "kind", "studentId", "tagSource" ]
+      },
+      "RecruitmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "periods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentPeriodRecords"
+            }
+          },
+          "pityAuto" : {
+            "type" : "boolean"
+          },
+          "stacks" : {
+            "$ref" : "#/components/schemas/RecruitmentStacks"
+          },
+          "stats" : {
+            "$ref" : "#/components/schemas/RecruitmentStats"
+          }
+        },
+        "required" : [ "periods", "pityAuto", "stacks", "stats" ]
+      },
+      "RecruitmentSettings" : {
+        "type" : "object",
+        "properties" : {
+          "pityAuto" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "pityAuto" ]
+      },
+      "RecruitmentStackNow" : {
+        "type" : "object",
+        "properties" : {
+          "bannerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "endStack" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bannerId" ]
+      },
+      "RecruitmentStacks" : {
+        "type" : "object",
+        "properties" : {
+          "regular" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentStackNow"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "special" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentStackNow"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "RecruitmentStats" : {
+        "type" : "object",
+        "properties" : {
+          "ceilings" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fes" : {
+            "$ref" : "#/components/schemas/RecruitmentStatsRow"
+          },
+          "freePulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gemPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gemsSpent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "general" : {
+            "$ref" : "#/components/schemas/RecruitmentStatsRow"
+          },
+          "halfFailures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "halfSuccesses" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mileageTickets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "records" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ticketPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "ceilings", "fes", "freePulls", "gemPulls", "gemsSpent", "general", "halfFailures", "halfSuccesses", "mileageTickets", "records", "ticketPulls" ]
+      },
+      "RecruitmentStatsRow" : {
+        "type" : "object",
+        "properties" : {
+          "namedPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pickups" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "star3" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "namedPulls", "pickups", "pulls", "star3" ]
+      },
+      "RecruitmentStudentRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pityTag" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "natural", "half", "ceiling", null ]
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "studentId" ]
+      },
+      "RecruitmentWarning" : {
+        "type" : "object",
+        "properties" : {
+          "bannerId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string",
+            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "star3CountMismatch", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd" ]
+          },
+          "value" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "code" ]
+      },
       "RemoveCardPictureRequest" : {
         "type" : "object",
         "properties" : {
@@ -5289,6 +6076,19 @@
           },
           "weaponStar" : {
             "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "StackPrefill" : {
+        "type" : "object",
+        "properties" : {
+          "fromBannerId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "value" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         }
       },

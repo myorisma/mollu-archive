@@ -420,6 +420,70 @@ export interface paths {
         patch: operations["renamePasskey"];
         trace?: never;
     };
+    "/api/v1/me/recruitment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recruitment/banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["banners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recruitment/records/{bannerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["record"];
+        put: operations["save"];
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recruitment/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/tactics": {
         parameters: {
             query?: never;
@@ -1454,6 +1518,192 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        RecruitmentBanner: {
+            /** Format: date-time */
+            endsAt: string;
+            event?: components["schemas"]["RecruitmentEvent"] | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            periodId: number;
+            pickups: components["schemas"]["RecruitmentPickup"][];
+            recorded: boolean;
+            rerun: boolean;
+            /** @enum {string} */
+            stackScope: "regular" | "special" | "none";
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            type: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
+        };
+        RecruitmentBannerPeriod: {
+            banners: components["schemas"]["RecruitmentBanner"][];
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        RecruitmentBannersResponse: {
+            hasMore: boolean;
+            periods: components["schemas"]["RecruitmentBannerPeriod"][];
+        };
+        RecruitmentEvent: {
+            /** Format: int32 */
+            id: number;
+            name?: string | null;
+        };
+        RecruitmentPeriodRecords: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            mileageTickets?: number | null;
+            /** Format: int32 */
+            pulls: number;
+            records: components["schemas"]["RecruitmentRecord"][];
+            /** Format: date-time */
+            startsAt: string;
+        };
+        RecruitmentPickup: {
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            name: string;
+        };
+        RecruitmentRecord: {
+            banner: components["schemas"]["RecruitmentBanner"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            derivedHalfFailures?: number | null;
+            /** Format: int32 */
+            endStack?: number | null;
+            /** Format: int32 */
+            freePulls: number;
+            /** Format: int32 */
+            gemPulls: number;
+            /** Format: int32 */
+            halfFailures: number;
+            /** @enum {string|null} */
+            manualReason?: "beforeRule" | "straddlesRule" | "noScope" | "twoPickups" | "studentsUnnamed" | "noStartStack" | "noEndStack" | "pickupsBeyondBound" | "settingOff" | "ownChoice" | null;
+            memo?: string | null;
+            /** @enum {string} */
+            pityMode: "auto" | "manual";
+            /** Format: int32 */
+            star3Count: number;
+            /** Format: int32 */
+            startStack?: number | null;
+            startStackTyped: boolean;
+            students: components["schemas"]["RecruitmentRecordStudent"][];
+            studentsUnnamed: boolean;
+            /** Format: int32 */
+            ticketPulls: number;
+            /** Format: date-time */
+            updatedAt: string;
+            warnings: components["schemas"]["RecruitmentWarning"][];
+        };
+        RecruitmentRecordPage: {
+            banner: components["schemas"]["RecruitmentBanner"];
+            prefill: components["schemas"]["StackPrefill"];
+            record?: components["schemas"]["RecruitmentRecord"] | null;
+        };
+        RecruitmentRecordRequest: {
+            /** Format: int32 */
+            endStack?: number | null;
+            /** Format: int32 */
+            freePulls: number;
+            /** Format: int32 */
+            gemPulls: number;
+            /** Format: int32 */
+            manualHalfFailures?: number | null;
+            memo?: string | null;
+            /** Format: int32 */
+            star3Count: number;
+            /** Format: int32 */
+            startStack?: number | null;
+            students: components["schemas"]["RecruitmentStudentRequest"][];
+            studentsUnnamed: boolean;
+            /** Format: int32 */
+            ticketPulls: number;
+        };
+        RecruitmentRecordStudent: {
+            /** @enum {string} */
+            kind: "pickup" | "otherPickup" | "other";
+            /** @enum {string|null} */
+            pityTag?: "natural" | "half" | "ceiling" | null;
+            /** Format: int32 */
+            studentId: number;
+            /** @enum {string} */
+            tagSource: "auto" | "manual";
+        };
+        RecruitmentResponse: {
+            periods: components["schemas"]["RecruitmentPeriodRecords"][];
+            pityAuto: boolean;
+            stacks: components["schemas"]["RecruitmentStacks"];
+            stats: components["schemas"]["RecruitmentStats"];
+        };
+        RecruitmentSettings: {
+            pityAuto: boolean;
+        };
+        RecruitmentStackNow: {
+            /** Format: int64 */
+            bannerId: number;
+            /** Format: int32 */
+            endStack?: number | null;
+        };
+        RecruitmentStacks: {
+            regular?: components["schemas"]["RecruitmentStackNow"] | null;
+            special?: components["schemas"]["RecruitmentStackNow"] | null;
+        };
+        RecruitmentStats: {
+            /** Format: int32 */
+            ceilings: number;
+            fes: components["schemas"]["RecruitmentStatsRow"];
+            /** Format: int32 */
+            freePulls: number;
+            /** Format: int32 */
+            gemPulls: number;
+            /** Format: int32 */
+            gemsSpent: number;
+            general: components["schemas"]["RecruitmentStatsRow"];
+            /** Format: int32 */
+            halfFailures: number;
+            /** Format: int32 */
+            halfSuccesses: number;
+            /** Format: int32 */
+            mileageTickets: number;
+            /** Format: int32 */
+            records: number;
+            /** Format: int32 */
+            ticketPulls: number;
+        };
+        RecruitmentStatsRow: {
+            /** Format: int32 */
+            namedPulls: number;
+            /** Format: int32 */
+            pickups: number;
+            /** Format: int32 */
+            pulls: number;
+            /** Format: int32 */
+            star3: number;
+        };
+        RecruitmentStudentRequest: {
+            /** @enum {string|null} */
+            pityTag?: "natural" | "half" | "ceiling" | null;
+            /** Format: int32 */
+            studentId: number;
+        };
+        RecruitmentWarning: {
+            /** Format: int64 */
+            bannerId?: number | null;
+            /** @enum {string} */
+            code: "endStackRange" | "pastCeiling" | "endStackNoPickup" | "ceilingMissed" | "halfFailureWithoutOther" | "star3CountMismatch" | "startStackDiffers" | "missingRecord" | "sameScopeInPeriod" | "otherScopeEnd";
+            /** Format: int32 */
+            value?: number | null;
+        };
         RemoveCardPictureRequest: {
             pictureId: string;
             reason?: string | null;
@@ -1623,6 +1873,12 @@ export interface components {
         SpecIcons: {
             star?: string | null;
             weaponStar?: string | null;
+        };
+        StackPrefill: {
+            /** Format: int64 */
+            fromBannerId?: number | null;
+            /** Format: int32 */
+            value?: number | null;
         };
         StartHp: {
             bars?: number | null;
@@ -3216,6 +3472,268 @@ export interface operations {
             };
             /** @description `code`: `passkeyNotFound`. The member has no passkey with this id (another member's included). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's records by period, newest first, with the stacks and the stats. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentResponse"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    banners: {
+        parameters: {
+            query?: {
+                q?: string;
+                type?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The banner picker: started banners by period, newest first, 10 periods a page. `q` matches a pickup student's name or alias, or the event name; `type` one banner type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentBannersResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`, an unknown `type`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bannerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The banner, its start stack prefill, and the member's record of it (null when none). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentRecordPage"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerNotFound`, no such banner or it has not started. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bannerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentRecordRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved (created or replaced), with the derived values and warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentRecordPage"];
+                };
+            };
+            /** @description `code`: `invalidPulls`, `invalidStar3Count`, `invalidStack`, `invalidStudents`, `studentNotFound`, `invalidHalfFailures` or `invalidMemo`; nothing is saved. Without a `code`: the body is not readable (an unknown tag included). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bannerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; the later start stack prefills follow. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `recordNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentSettings"];
+            };
+        };
+        responses: {
+            /** @description The 천장 calculation setting is saved and every record recalculated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentSettings"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

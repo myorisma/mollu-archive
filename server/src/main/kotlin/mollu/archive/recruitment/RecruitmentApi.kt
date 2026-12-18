@@ -1,0 +1,213 @@
+package mollu.archive.recruitment
+
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.web.ErrorResponseException
+import java.time.Instant
+
+/** The event a banner belongs to (plan 3.1): the run's own ID, and the name "<name> 픽업" shows. */
+data class RecruitmentEvent(
+    val id: Int,
+    /** Null when the event has no Korean name (shown by its number, design standard 5.14). */
+    val name: String?,
+)
+
+data class RecruitmentPickup(
+    val id: Int,
+    val name: String,
+    /** The record card portrait (design standard 63.4); null until copied or when taken down. */
+    val collectionUrl: String?,
+)
+
+data class RecruitmentBanner(
+    val id: Long,
+    val periodId: Long,
+    /** The period's Korean start and end (a banner has no times of its own, plan 3.1). */
+    val startsAt: Instant,
+    val endsAt: Instant,
+    val type: BannerType,
+    val rerun: Boolean,
+    val stackScope: StackScope,
+    /** Null for a banner with no event (단순 복각, plan 3.1). */
+    val event: RecruitmentEvent?,
+    /** One pickup student; two only for a launch-era tab. */
+    val pickups: List<RecruitmentPickup>,
+    /** The member has a record of it (the picker's "기록함"). */
+    val recorded: Boolean,
+)
+
+data class RecruitmentBannerPeriod(
+    val id: Long,
+    val startsAt: Instant,
+    val endsAt: Instant,
+    val banners: List<RecruitmentBanner>,
+)
+
+data class RecruitmentBannersResponse(
+    /** Newest period first, [RecruitmentService.PERIODS_PER_PAGE] a page; only banners that have started. */
+    val periods: List<RecruitmentBannerPeriod>,
+    val hasMore: Boolean,
+)
+
+data class RecruitmentRecordStudent(
+    val studentId: Int,
+    val kind: StudentKind,
+    /** Only on `pickup` entries; null when not known (a manual record not tagged yet). */
+    val pityTag: PityTag?,
+    /** `manual` when the member chose [pityTag]. */
+    val tagSource: PitySource,
+)
+
+data class RecruitmentRecord(
+    val banner: RecruitmentBanner,
+    val gemPulls: Int,
+    val ticketPulls: Int,
+    val freePulls: Int,
+    val star3Count: Int,
+    val studentsUnnamed: Boolean,
+    /** In the member's order; empty when [studentsUnnamed]. */
+    val students: List<RecruitmentRecordStudent>,
+    /** The start stack used, typed or prefilled; null where the banner has none or nothing is known. */
+    val startStack: Int?,
+    /** The member typed a start stack that differs from the prefill. */
+    val startStackTyped: Boolean,
+    val endStack: Int?,
+    val pityMode: PitySource,
+    /** Why the mode is `manual`; null when `auto`. */
+    val manualReason: ManualReason?,
+    /** The 반천장 실패 count in effect: the rule's when `auto`, else the member's or the rule's. */
+    val halfFailures: Int,
+    /** The rule's count; null when the rule cannot tell. */
+    val derivedHalfFailures: Int?,
+    val memo: String?,
+    val warnings: List<RecruitmentWarning>,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
+
+/** `GET` and `PUT /me/recruitment/records/{bannerId}`. */
+data class RecruitmentRecordPage(
+    val banner: RecruitmentBanner,
+    /** The record's start stack prefill (plan 4.1; a new record's when there is none). */
+    val prefill: StackPrefill,
+    /** Null when the member has no record of the banner yet. */
+    val record: RecruitmentRecord?,
+)
+
+data class RecruitmentPeriodRecords(
+    val id: Long,
+    val startsAt: Instant,
+    val endsAt: Instant,
+    /** All pulls of the member's records in the period (design standard 63.3 "기록한 모집"). */
+    val pulls: Int,
+    /** 마일리지 티켓 from [pulls] (plan 4.3); null for a period before 2026-11-10. */
+    val mileageTickets: Int?,
+    /** Newest banner first. */
+    val records: List<RecruitmentRecord>,
+)
+
+/** One row of the stats table (design standard 63.3): non-fes banners, or fes. Rates are the screen's. */
+data class RecruitmentStatsRow(
+    val pulls: Int,
+    val star3: Int,
+    /** Pulls of the records with named students, the base of the pickup figures (plan 6). */
+    val namedPulls: Int,
+    /** Copies of the banners' own pickup students (픽업 ★3). */
+    val pickups: Int,
+)
+
+data class RecruitmentStats(
+    val records: Int,
+    val general: RecruitmentStatsRow,
+    val fes: RecruitmentStatsRow,
+    /** 청휘석 pulls × 120. */
+    val gemsSpent: Int,
+    val gemPulls: Int,
+    val ticketPulls: Int,
+    val freePulls: Int,
+    val mileageTickets: Int,
+    val ceilings: Int,
+    val halfSuccesses: Int,
+    val halfFailures: Int,
+)
+
+/** The 모집 스택 panel (design standard 63.2): the latest record of the scope by pull order. */
+data class RecruitmentStackNow(
+    val bannerId: Long,
+    val endStack: Int?,
+)
+
+data class RecruitmentStacks(
+    /** Null when the member has no record of the scope since 2026-11-10. */
+    val regular: RecruitmentStackNow?,
+    val special: RecruitmentStackNow?,
+)
+
+/** `GET /me/recruitment`. */
+data class RecruitmentResponse(
+    val pityAuto: Boolean,
+    val stacks: RecruitmentStacks,
+    val stats: RecruitmentStats,
+    /** Newest first; only periods with a record. */
+    val periods: List<RecruitmentPeriodRecords>,
+)
+
+data class RecruitmentStudentRequest(
+    val studentId: Int,
+    /** The member's own tag, only on this banner's pickup student; null takes the rule's. */
+    val pityTag: PityTag? = null,
+)
+
+/** `PUT /me/recruitment/records/{bannerId}`. Limits: spec 6.5. */
+data class RecruitmentRecordRequest(
+    val gemPulls: Int = 0,
+    val ticketPulls: Int = 0,
+    val freePulls: Int = 0,
+    val star3Count: Int = 0,
+    val studentsUnnamed: Boolean = false,
+    /** Ignored when [studentsUnnamed]. */
+    val students: List<RecruitmentStudentRequest> = emptyList(),
+    /** Null or the prefill follows the prefill; another value counts as typed. Ignored where the banner has no start stack. */
+    val startStack: Int? = null,
+    /** Ignored where the banner has no stack. */
+    val endStack: Int? = null,
+    /** The member's own 반천장 실패 count; null takes the rule's. */
+    val manualHalfFailures: Int? = null,
+    /** At most 500 characters; blank is none. */
+    val memo: String? = null,
+)
+
+/** `PUT /me/recruitment/settings`. */
+data class RecruitmentSettings(
+    val pityAuto: Boolean,
+)
+
+enum class RecruitmentError(
+    val status: HttpStatus,
+    val code: String,
+    val detail: String,
+) {
+    BANNER_NOT_FOUND(HttpStatus.NOT_FOUND, "bannerNotFound", "No such banner, or it has not started."),
+    RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "recordNotFound", "The member has no record of this banner."),
+    INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "Unknown banner type."),
+    INVALID_PULLS(HttpStatus.BAD_REQUEST, "invalidPulls", "Each pull count is 0 to 9999."),
+    INVALID_STAR3_COUNT(HttpStatus.BAD_REQUEST, "invalidStar3Count", "The ★3 count is 0 to the total pulls."),
+    INVALID_STACK(HttpStatus.BAD_REQUEST, "invalidStack", "A stack is 0 to 199."),
+    INVALID_STUDENTS(
+        HttpStatus.BAD_REQUEST,
+        "invalidStudents",
+        "At most one student per pull, and a tag only on this banner's pickup student.",
+    ),
+    STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student."),
+    INVALID_HALF_FAILURES(HttpStatus.BAD_REQUEST, "invalidHalfFailures", "The 반천장 실패 count is 0 to 99."),
+    INVALID_MEMO(HttpStatus.BAD_REQUEST, "invalidMemo", "The memo is at most 500 characters."),
+}
+
+/** Written by Spring MVC's problem+json handling, as [mollu.archive.account.AccountException]. */
+class RecruitmentException(
+    val error: RecruitmentError,
+) : ErrorResponseException(
+        error.status,
+        ProblemDetail.forStatusAndDetail(error.status, error.detail).apply { setProperty("code", error.code) },
+        null,
+    )

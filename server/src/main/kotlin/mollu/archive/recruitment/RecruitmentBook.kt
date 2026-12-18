@@ -1,0 +1,406 @@
+package mollu.archive.recruitment
+
+import mollu.archive.tactic.document.CodeValue
+import java.time.Instant
+
+/** `recruitment_banners.type` (plan 3.1). */
+enum class BannerType(
+    override val code: String,
+) : CodeValue {
+    PICKUP("pickup"),
+    SPECIAL_PICKUP("special_pickup"),
+    FES("fes"),
+    RECOLLECT("recollect"),
+    ENCORE("encore"),
+}
+
+/** `recruitment_banners.stack_scope`: 통상 스택, 한정 스택 or none (glossary). */
+enum class StackScope(
+    override val code: String,
+) : CodeValue {
+    REGULAR("regular"),
+    SPECIAL("special"),
+    NONE("none"),
+}
+
+/** How a pickup copy came (plan 5): 그냥 나옴, 반천장, 천장. */
+enum class PityTag(
+    override val code: String,
+) : CodeValue {
+    NATURAL("natural"),
+    HALF("half"),
+    CEILING("ceiling"),
+}
+
+/** Whose a tag or a mode is: the rule's or the member's (plan 4.2). */
+enum class PitySource(
+    override val code: String,
+) : CodeValue {
+    AUTO("auto"),
+    MANUAL("manual"),
+}
+
+/** What a ★3 entry is to its banner (plan 4.1): its pickup (픽업), another same-period banner's pickup (픽업 외), or any other. */
+enum class StudentKind(
+    override val code: String,
+) : CodeValue {
+    PICKUP("pickup"),
+    OTHER_PICKUP("otherPickup"),
+    OTHER("other"),
+}
+
+/** Why a record's tags are manual (plan 5.4; design standard 63.6), the first that applies. */
+enum class ManualReason(
+    override val code: String,
+) : CodeValue {
+    BEFORE_RULE("beforeRule"),
+    STRADDLES_RULE("straddlesRule"),
+    NO_SCOPE("noScope"),
+    TWO_PICKUPS("twoPickups"),
+    STUDENTS_UNNAMED("studentsUnnamed"),
+    NO_START_STACK("noStartStack"),
+    NO_END_STACK("noEndStack"),
+    PICKUPS_BEYOND_BOUND("pickupsBeyondBound"),
+    SETTING_OFF("settingOff"),
+
+    /** The member gave a tag or a 반천장 실패 count of their own (for one, 직접 고르기). */
+    OWN_CHOICE("ownChoice"),
+}
+
+/** Plan 5.3 and design standard 63.6, in the design's order. None blocks saving. */
+enum class WarningCode(
+    override val code: String,
+) : CodeValue {
+    /** `value`: N − k, the largest end stack. */
+    END_STACK_RANGE("endStackRange"),
+
+    /** `value`: c, the counter at the pickup. */
+    PAST_CEILING("pastCeiling"),
+
+    /** `value`: S + N, the end stack with no pickup. */
+    END_STACK_NO_PICKUP("endStackNoPickup"),
+    CEILING_MISSED("ceilingMissed"),
+
+    /** `value`: the derived 반천장 실패 count. */
+    HALF_FAILURE_WITHOUT_OTHER("halfFailureWithoutOther"),
+
+    /** `value`: the number of students named. */
+    STAR3_COUNT_MISMATCH("star3CountMismatch"),
+
+    /** `bannerId` and `value`: the previous record's banner and end stack. */
+    START_STACK_DIFFERS("startStackDiffers"),
+
+    /** `bannerId`: a same-scope banner between two records with no record. */
+    MISSING_RECORD("missingRecord"),
+
+    /** `bannerId`: another recorded banner of the same period and scope. */
+    SAME_SCOPE_IN_PERIOD("sameScopeInPeriod"),
+
+    /** `bannerId` and `value`: the other scope's latest record and its end stack. */
+    OTHER_SCOPE_END("otherScopeEnd"),
+}
+
+data class RecruitmentWarning(
+    val code: WarningCode,
+    val bannerId: Long? = null,
+    val value: Int? = null,
+)
+
+/** A start stack prefill (plan 4.1): the previous same-scope record's end, 0 for the scope's first banner, or none. */
+data class StackPrefill(
+    val value: Int?,
+    /** The record it came from; null for 0 (the scope's first banner) and for none. */
+    val fromBannerId: Long?,
+)
+
+/** The facts of one banner the calculation needs. */
+data class BannerFacts(
+    val id: Long,
+    val periodId: Long,
+    val type: BannerType,
+    val scope: StackScope,
+    val startsAt: Instant,
+    val endsAt: Instant,
+    val pickupIds: List<Int>,
+)
+
+/** One ★3 entry as stored: the member's own tag, if any. */
+data class EntryFacts(
+    val studentId: Int,
+    val ownTag: PityTag? = null,
+)
+
+/** One record as the member gave it. [startStack] is the typed one when [startTyped]. */
+data class RecordFacts(
+    val bannerId: Long,
+    val createdAt: Instant,
+    val gemPulls: Int,
+    val ticketPulls: Int,
+    val freePulls: Int,
+    val star3Count: Int,
+    val unnamed: Boolean,
+    val startStack: Int?,
+    val startTyped: Boolean,
+    val endStack: Int?,
+    val entries: List<EntryFacts>,
+    val ownHalfFailures: Int?,
+) {
+    val pulls: Int get() = gemPulls + ticketPulls + freePulls
+}
+
+data class EvaluatedEntry(
+    val studentId: Int,
+    val kind: StudentKind,
+    val tag: PityTag?,
+    val source: PitySource,
+)
+
+/** One record after the calculation. */
+data class Evaluation(
+    val facts: RecordFacts,
+    /** The start stack used: typed, or the prefill; null where the banner has none. */
+    val startStack: Int?,
+    val endStack: Int?,
+    val prefill: StackPrefill,
+    val mode: PitySource,
+    val manualReason: ManualReason?,
+    val entries: List<EvaluatedEntry>,
+    val derivedHalfFailures: Int?,
+    val halfFailures: Int,
+    val warnings: List<RecruitmentWarning>,
+)
+
+/**
+ * A member's records over the banner list (plan 4, 5): the prefills, the derived tags and the
+ * warnings that look across records. Pure: the service loads and stores.
+ *
+ * Pull order is the banner's start time, then the record's creation time (plan 4.1). An end
+ * stack is always the member's, so a prefill depends only on the previous record's end, and a
+ * typed start stack is never overwritten.
+ */
+class RecruitmentBook(
+    banners: Collection<BannerFacts>,
+    records: Collection<RecordFacts>,
+    private val pityAuto: Boolean,
+) {
+    private val banners = banners.associateBy { it.id }
+    private val ordered = records.sortedWith(compareBy({ banner(it).startsAt }, { it.createdAt }, { it.bannerId }))
+    private val recordedIds = records.map { it.bannerId }.toSet()
+
+    private fun banner(record: RecordFacts): BannerFacts = banners.getValue(record.bannerId)
+
+    /** Whether the banner ran under the stack rule: before it, straddling its start, or after. */
+    private enum class Era { BEFORE, STRADDLING, STACKED }
+
+    private fun era(banner: BannerFacts): Era =
+        when {
+            !banner.endsAt.isAfter(RecruitmentPity.STACK_START) -> Era.BEFORE
+            banner.startsAt.isBefore(RecruitmentPity.STACK_START) -> Era.STRADDLING
+            else -> Era.STACKED
+        }
+
+    private fun hasStack(banner: BannerFacts): Boolean = era(banner) != Era.BEFORE && banner.scope != StackScope.NONE
+
+    /** The member's latest record of [scope] before [bannerId] at [createdAt], in pull order. */
+    private fun previous(
+        scope: StackScope,
+        bannerId: Long,
+        createdAt: Instant,
+    ): RecordFacts? {
+        val at = banners.getValue(bannerId)
+        return ordered.lastOrNull {
+            val b = banner(it)
+            it.bannerId != bannerId &&
+                b.scope == scope &&
+                hasStack(b) &&
+                (b.startsAt.isBefore(at.startsAt) || (b.startsAt == at.startsAt && it.createdAt.isBefore(createdAt)))
+        }
+    }
+
+    /** Plan 4.1: the start stack a record of [bannerId] made at [createdAt] starts from. */
+    fun prefill(
+        bannerId: Long,
+        createdAt: Instant,
+    ): StackPrefill {
+        val banner = banners.getValue(bannerId)
+        if (era(banner) != Era.STACKED || banner.scope == StackScope.NONE) return StackPrefill(null, null)
+        previous(banner.scope, bannerId, createdAt)?.let { return StackPrefill(it.endStack, it.bannerId) }
+        val first =
+            banners.values.none {
+                it.scope == banner.scope && hasStack(it) && it.startsAt.isBefore(banner.startsAt)
+            }
+        return if (first) StackPrefill(0, null) else StackPrefill(null, null)
+    }
+
+    /**
+     * The start stack to store for [startStack] sent by the member, and whether it counts as typed:
+     * only when it differs from the prefill. Null on a banner with no start stack (design standard
+     * 63.6: before the rule, straddling it, or no scope).
+     */
+    fun startStackOf(
+        bannerId: Long,
+        createdAt: Instant,
+        startStack: Int?,
+    ): Pair<Int?, Boolean> {
+        val banner = banners.getValue(bannerId)
+        if (era(banner) != Era.STACKED || banner.scope == StackScope.NONE) return null to false
+        val prefill = prefill(bannerId, createdAt).value
+        return if (startStack == null || startStack == prefill) prefill to false else startStack to true
+    }
+
+    /** The end stack to store: null on a banner with no stack (straddling banners keep theirs). */
+    fun endStackOf(
+        bannerId: Long,
+        endStack: Int?,
+    ): Int? = endStack.takeIf { hasStack(banners.getValue(bannerId)) }
+
+    /** Every record, in pull order. */
+    fun evaluate(): List<Evaluation> = ordered.map(::evaluate)
+
+    private fun evaluate(record: RecordFacts): Evaluation {
+        val banner = banner(record)
+        val era = era(banner)
+        val stacked = hasStack(banner)
+        val prefill = prefill(record.bannerId, record.createdAt)
+        val start =
+            if (stacked &&
+                era == Era.STACKED
+            ) {
+                (if (record.startTyped) record.startStack else prefill.value)
+            } else {
+                null
+            }
+        val end = if (stacked) record.endStack else null
+        val samePeriodPickups =
+            banners.values
+                .filter { it.periodId == banner.periodId && it.id != banner.id }
+                .flatMap { it.pickupIds }
+                .toSet()
+        val kinds =
+            record.entries.map {
+                when (it.studentId) {
+                    in banner.pickupIds -> StudentKind.PICKUP
+                    in samePeriodPickups -> StudentKind.OTHER_PICKUP
+                    else -> StudentKind.OTHER
+                }
+            }
+        val k = kinds.count { it == StudentKind.PICKUP }
+        val n = record.pulls
+        val baseReason =
+            when {
+                era == Era.BEFORE -> ManualReason.BEFORE_RULE
+                era == Era.STRADDLING -> ManualReason.STRADDLES_RULE
+                banner.scope == StackScope.NONE -> ManualReason.NO_SCOPE
+                banner.pickupIds.size > 1 -> ManualReason.TWO_PICKUPS
+                record.unnamed -> ManualReason.STUDENTS_UNNAMED
+                start == null -> ManualReason.NO_START_STACK
+                end == null -> ManualReason.NO_END_STACK
+                else -> null
+            }
+        val derived = if (baseReason == null) RecruitmentPity.derive(start!!, n, end!!, k) else null
+        val ownValues = record.entries.any { it.ownTag != null } || record.ownHalfFailures != null
+        val reason =
+            baseReason
+                ?: ManualReason.PICKUPS_BEYOND_BOUND.takeIf { derived == null }
+                ?: ManualReason.SETTING_OFF.takeIf { !pityAuto }
+                ?: ManualReason.OWN_CHOICE.takeIf { ownValues }
+        val mode = if (reason == null) PitySource.AUTO else PitySource.MANUAL
+        var pickupIndex = 0
+        val entries =
+            record.entries.zip(kinds) { entry, kind ->
+                if (kind != StudentKind.PICKUP) return@zip EvaluatedEntry(entry.studentId, kind, null, PitySource.AUTO)
+                val computed = derived?.tags?.getOrNull(pickupIndex++)
+                val own = entry.ownTag.takeIf { mode == PitySource.MANUAL }
+                EvaluatedEntry(
+                    entry.studentId,
+                    kind,
+                    own ?: computed,
+                    if (own !=
+                        null
+                    ) {
+                        PitySource.MANUAL
+                    } else {
+                        PitySource.AUTO
+                    },
+                )
+            }
+        val halfFailures =
+            if (mode ==
+                PitySource.AUTO
+            ) {
+                derived!!.halfFailures
+            } else {
+                record.ownHalfFailures ?: derived?.halfFailures ?: 0
+            }
+
+        val warnings = mutableListOf<RecruitmentWarning>()
+        if (!record.unnamed && record.star3Count != record.entries.size) {
+            warnings += RecruitmentWarning(WarningCode.STAR3_COUNT_MISMATCH, value = record.entries.size)
+        }
+        if (era == Era.STACKED && stacked && banner.pickupIds.size == 1 && !record.unnamed && start != null &&
+            end != null
+        ) {
+            warnings += RecruitmentPity.warnings(start, n, end, k, kinds.count { it != StudentKind.PICKUP })
+        }
+        if (stacked) warnings += acrossRecords(record, banner, era, start, end)
+        return Evaluation(
+            facts = record,
+            startStack = start,
+            endStack = end,
+            prefill = prefill,
+            mode = mode,
+            manualReason = reason,
+            entries = entries,
+            derivedHalfFailures = derived?.halfFailures,
+            halfFailures = halfFailures,
+            warnings = warnings,
+        )
+    }
+
+    /** Plan 5.3, the warnings that look at the member's other records. */
+    private fun acrossRecords(
+        record: RecordFacts,
+        banner: BannerFacts,
+        era: Era,
+        start: Int?,
+        end: Int?,
+    ): List<RecruitmentWarning> {
+        val warnings = mutableListOf<RecruitmentWarning>()
+        val previous = previous(banner.scope, record.bannerId, record.createdAt)
+        val previousEnd = previous?.endStack
+        if (era == Era.STACKED && record.startTyped && previousEnd != null && start != previousEnd) {
+            warnings += RecruitmentWarning(WarningCode.START_STACK_DIFFERS, previous.bannerId, previousEnd)
+        }
+        if (previous != null) {
+            val from = banner(previous).startsAt
+            banners.values
+                .filter {
+                    it.scope == banner.scope && hasStack(it) && it.id !in recordedIds &&
+                        it.startsAt.isAfter(from) && it.startsAt.isBefore(banner.startsAt)
+                }.sortedWith(compareBy({ it.startsAt }, { it.id }))
+                .forEach { warnings += RecruitmentWarning(WarningCode.MISSING_RECORD, it.id) }
+        }
+        banners.values
+            .filter {
+                it.periodId == banner.periodId && it.id != banner.id && it.scope == banner.scope && it.id in recordedIds
+            }.sortedBy { it.id }
+            .forEach { warnings += RecruitmentWarning(WarningCode.SAME_SCOPE_IN_PERIOD, it.id) }
+        val otherScope = if (banner.scope == StackScope.REGULAR) StackScope.SPECIAL else StackScope.REGULAR
+        // A 0 is left out: both counters read 0 right after a pickup, which is no sign of a misread.
+        val other = previous(otherScope, record.bannerId, record.createdAt)?.takeIf { it.endStack != null }
+        if (end != null && end != 0 && other != null && other.endStack == end) {
+            warnings += RecruitmentWarning(WarningCode.OTHER_SCOPE_END, other.bannerId, end)
+        }
+        return warnings
+    }
+
+    /** The 모집 스택 panel (design standard 63.2): the latest record of [scope] by pull order. */
+    fun latest(scope: StackScope): RecordFacts? =
+        ordered.lastOrNull { banner(it).scope == scope && hasStack(banner(it)) }
+
+    /** Plan 4.3: periods from the stack rule on give mileage tickets; earlier ones none (null). */
+    fun mileageTickets(
+        periodStartsAt: Instant,
+        pulls: Int,
+    ): Int? = if (periodStartsAt.isBefore(RecruitmentPity.STACK_START)) null else RecruitmentPity.mileageTickets(pulls)
+}
