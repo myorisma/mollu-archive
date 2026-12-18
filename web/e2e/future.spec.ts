@@ -195,6 +195,43 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
+// 62.2: the event name reads in every hero form and theme: white on the scene's dark scrim (base.css
+// makes every h3 --ink, so the scene must override it), --ink as every panel heading on the paper panel.
+for (const theme of ['light', 'dark'] as const) {
+  for (const form of ['main', 'keyArt', 'text'] as const) {
+    test(`the home's ${form} hero writes the event name readably in ${theme}`, async ({ page }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      const forecast = sampleForecast();
+      const event = forecast.items.find(
+        (each) => each.kind === 'event' && each.group === 'ongoing',
+      );
+      if (!event?.event) throw new Error('no running event');
+      event.event.bannerUrl = null;
+      if (form === 'main') {
+        event.event.mainUrl = '/images/events/main/9001.webp';
+        event.event.logoUrl = '/images/events/logo/9001.webp';
+      }
+      if (form === 'keyArt') event.event.keyArtUrl = '/images/events/key-art/9001.webp';
+      await page.route('**/images/events/{main,logo,key-art}/**', (route) =>
+        route.fulfill({ contentType: 'image/svg+xml', body: PICTURES.banner }),
+      );
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/');
+      const name = page
+        .locator(`.home-hero.is-${form === 'main' ? 'scene' : form} .home-hero-name`)
+        .first();
+      await expect(name).toBeVisible();
+      const [color, heading] = await name.evaluate((element) => [
+        getComputedStyle(element).color,
+        getComputedStyle(document.querySelector('.home-panel h3') as Element).color,
+      ]);
+      expect(color).toBe(form === 'main' ? 'rgb(255, 255, 255)' : heading);
+    });
+  }
+}
+
 test('the menu item opens the 미래시 and takes the focus to its heading', async ({ page }) => {
   await serveForecast(page);
   await page.setViewportSize({ width: 1280, height: 800 });
