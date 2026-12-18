@@ -162,7 +162,8 @@ function ForecastGroupsView({ forecast: all, now }: { forecast: Forecast; now: D
  * column's border box, one style write per size change, gone with the column.
  */
 function measureColumn(column: HTMLElement | null) {
-  if (!column) return;
+  // No observer, no measure: --ongoing-h falls back to 0, the top to --space-6 (52.5).
+  if (!column || typeof ResizeObserver !== 'function') return;
   const observer = new ResizeObserver(([entry]) => {
     const height = entry.borderBoxSize?.[0]?.blockSize ?? column.offsetHeight;
     column.style.setProperty('--ongoing-h', `${height}px`);
