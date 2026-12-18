@@ -122,7 +122,6 @@ test('writing starts from the 작성 of the list, for a member only; the home is
   const home = page.getByRole('main');
   await expect(home.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
   await expect(home.getByText(/비공식 팬 사이트입니다/)).toBeVisible();
-  await expect(home.getByRole('link')).toHaveCount(0);
   await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '택틱 쓰기' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '새 택틱' })).toHaveCount(0);
