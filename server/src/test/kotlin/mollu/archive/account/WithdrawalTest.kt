@@ -1,6 +1,10 @@
 package mollu.archive.account
 
 import jakarta.servlet.http.Cookie
+import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
 import mollu.archive.jooq.tables.references.SPRING_SESSION
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
@@ -17,8 +21,10 @@ import mollu.archive.tactic.TacticTestData
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.put
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -156,6 +162,51 @@ class WithdrawalTest : TacticDbTest() {
         assertEquals(0, dsl.fetchCount(TACTIC_LIKES, TACTIC_LIKES.TACTIC_ID.eq(theirs)))
         assertEquals(1, passkeyRows(other))
         mockMvc.get("/api/v1/me") { cookie(otherSession) }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `leaving deletes the member's recruitment records and their students, not the banner or others' records`() {
+        val leaver = insertMember("leaver-subject")
+        val other = insertMember("other-subject")
+        val at = clock.now().atOffset(ZoneOffset.UTC)
+        val period =
+            dsl
+                .insertInto(RECRUITMENT_PERIODS)
+                .set(RECRUITMENT_PERIODS.STARTS_AT, at.minusDays(14))
+                .set(RECRUITMENT_PERIODS.ENDS_AT, at)
+                .returningResult(RECRUITMENT_PERIODS.ID)
+                .fetchSingle()
+                .value1()!!
+        val banner =
+            dsl
+                .insertInto(RECRUITMENT_BANNERS)
+                .set(RECRUITMENT_BANNERS.PERIOD_ID, period)
+                .set(RECRUITMENT_BANNERS.TYPE, "pickup")
+                .set(RECRUITMENT_BANNERS.RERUN, false)
+                .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, TacticTestData.STRIKER_9001)
+                .set(RECRUITMENT_BANNERS.STACK_SCOPE, "regular")
+                .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice")
+                .set(RECRUITMENT_BANNERS.CREATED_AT, at)
+                .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
+                .returningResult(RECRUITMENT_BANNERS.ID)
+                .fetchSingle()
+                .value1()!!
+        for (member in listOf(leaver, other)) {
+            mockMvc
+                .put("/api/v1/me/recruitment/records/$banner") {
+                    cookie(memberSessionCookie(member, Role.MEMBER))
+                    with(mockMvc.withCsrf())
+                    contentType = MediaType.APPLICATION_JSON
+                    content = """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": 9001}], "memo": "비밀"}"""
+                }.andExpect { status { isOk() } }
+        }
+
+        withdraw(memberSessionCookie(leaver, Role.MEMBER)).andExpect { status { isNoContent() } }
+
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_RECORDS, RECRUITMENT_RECORDS.USER_ID.eq(leaver)))
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_RECORDS, RECRUITMENT_RECORDS.USER_ID.eq(other)))
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_RECORD_STUDENTS))
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_BANNERS))
     }
 
     @Test
