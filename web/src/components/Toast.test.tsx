@@ -27,17 +27,32 @@ describe('toasts (direction.md 65.4)', () => {
     expect(doneTime('가'.repeat(200))).toBe(6000);
   });
 
-  it('gives the focus back to where it came from when 닫기 closes an error by keyboard', () => {
-    vi.useFakeTimers();
-    render(
+  /** The page under the toasts: a heading, the copy that fails, and the frame's menu between. */
+  function Page({ copy = true }: { copy?: boolean }) {
+    return (
       <ToastProvider>
         <Probe />
-        <button type="button">복사</button>
-      </ToastProvider>,
+        <main>
+          <h1>내 정보</h1>
+          {copy && (
+            <button type="button" onClick={() => show('error', '복사하지 못했습니다.')}>
+              복사
+            </button>
+          )}
+          <button type="button">메뉴</button>
+        </main>
+      </ToastProvider>
     );
-    act(() => show('error', '복사하지 못했습니다.'));
+  }
+
+  it('gives the focus back to what raised the error when 닫기 closes it, past other stops (59.1)', () => {
+    vi.useFakeTimers();
+    render(<Page />);
     const copy = screen.getByRole('button', { name: '복사' });
     copy.focus();
+    fireEvent.click(copy);
+    // Tabbing on through the frame to 닫기: the last stop before it is not where it goes back.
+    screen.getByRole('button', { name: '메뉴' }).focus();
     const close = screen.getByRole('button', { name: '닫기' });
     close.focus();
     fireEvent.click(close);
@@ -46,51 +61,26 @@ describe('toasts (direction.md 65.4)', () => {
     expect(document.activeElement).toBe(copy);
   });
 
-  it('gives the focus to the page heading when where it came from is gone, never the body', () => {
+  it('gives the focus to the page heading when what raised it is gone, never the body', () => {
     vi.useFakeTimers();
-    const { rerender } = render(
-      <ToastProvider>
-        <Probe />
-        <main>
-          <h1>내 정보</h1>
-          <button type="button">복사</button>
-        </main>
-      </ToastProvider>,
-    );
-    act(() => show('error', '복사하지 못했습니다.'));
-    screen.getByRole('button', { name: '복사' }).focus();
+    const { rerender } = render(<Page />);
+    const copy = screen.getByRole('button', { name: '복사' });
+    copy.focus();
+    fireEvent.click(copy);
     const close = screen.getByRole('button', { name: '닫기' });
     close.focus();
-    rerender(
-      <ToastProvider>
-        <Probe />
-        <main>
-          <h1>내 정보</h1>
-        </main>
-      </ToastProvider>,
-    );
+    rerender(<Page copy={false} />);
     fireEvent.click(close);
     act(() => vi.advanceTimersByTime(160));
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '내 정보' }));
   });
 
-  it('forgets where the focus came from when it enters again from nowhere', () => {
+  it('gives the focus to the page heading when nothing had it as the error came', () => {
     vi.useFakeTimers();
-    render(
-      <ToastProvider>
-        <Probe />
-        <main>
-          <h1>내 정보</h1>
-          <button type="button">복사</button>
-        </main>
-      </ToastProvider>,
-    );
-    act(() => show('error', '복사하지 못했습니다.'));
-    screen.getByRole('button', { name: '복사' }).focus();
+    render(<Page />);
+    act(() => show('error', '불러오지 못했습니다.'));
     const close = screen.getByRole('button', { name: '닫기' });
-    close.focus();
-    close.blur();
-    // Back in from nowhere (the window, the address bar): no element to go back to.
+    screen.getByRole('button', { name: '메뉴' }).focus();
     close.focus();
     fireEvent.click(close);
     act(() => vi.advanceTimersByTime(160));

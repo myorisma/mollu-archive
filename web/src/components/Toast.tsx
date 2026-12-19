@@ -9,7 +9,8 @@ import {
 } from 'react';
 
 type Kind = 'done' | 'error';
-type Toast = { id: number; kind: Kind; text: string };
+/** [trigger]: what had the focus as it was raised (the copy that failed), for 닫기 to give it back. */
+type Toast = { id: number; kind: Kind; text: string; trigger?: HTMLElement | null };
 
 /** Shows a toast: a done one goes by itself, an error one stays until 닫기 (direction.md 65.4). */
 export type ShowToast = (kind: Kind, text: string) => void;
@@ -71,7 +72,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback<ShowToast>((kind, text) => {
     nextId.current += 1;
-    const added = { id: nextId.current, kind, text };
+    const focused = document.activeElement;
+    const trigger = focused instanceof HTMLElement && focused !== document.body ? focused : null;
+    const added = { id: nextId.current, kind, text, trigger };
     setToasts((list) => stacked(list, added));
     if (kind === 'done') setWaiting(added);
   }, []);
@@ -89,28 +92,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [waiting]);
 
-  // Where the focus came from into the stack: 닫기 gives it back there (or to the page's
-  // heading when that is gone), as the toast leaves.
   const stack = useRef<HTMLDivElement>(null);
-  const cameFrom = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    const box = stack.current;
-    if (box === null) return;
-    const entered = (event: FocusEvent) => {
-      const from = event.relatedTarget;
-      // From inside the stack it keeps the one before; from nowhere there is none to go back to.
-      if (from === null) cameFrom.current = null;
-      else if (from instanceof HTMLElement && !box.contains(from)) cameFrom.current = from;
-    };
-    box.addEventListener('focusin', entered);
-    return () => box.removeEventListener('focusin', entered);
-  }, []);
-
-  const close = useCallback((id: number) => {
+  // 닫기 with the focus in the stack gives it back to what raised the toast (59.1), or to the
+  // page's heading when that is gone or was nothing; never the body.
+  const close = useCallback((id: number, trigger?: HTMLElement | null) => {
     if (stack.current?.contains(document.activeElement)) {
-      // That element may be gone by now: then the page's heading, never the body.
-      let back = cameFrom.current?.isConnected ? cameFrom.current : null;
+      let back = trigger?.isConnected ? trigger : null;
       if (back === null) {
         back = document.querySelector<HTMLElement>('main h1');
         if (back !== null && !back.hasAttribute('tabindex')) back.tabIndex = -1;
@@ -137,7 +125,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={toast.id}
             toast={toast}
             leaving={leaving.has(toast.id)}
-            onClose={() => close(toast.id)}
+            onClose={() => close(toast.id, toast.trigger)}
           />
         ))}
       </div>
