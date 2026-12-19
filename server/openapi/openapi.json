@@ -115,6 +115,167 @@
         "tags" : [ "admin-card-picture-controller" ]
       }
     },
+    "/api/v1/admin/recruitment/banners" : {
+      "get" : {
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRecruitmentBannersResponse"
+                }
+              }
+            },
+            "description" : "Every banner, newest period first, banners not started yet included."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`, not the admin."
+          }
+        },
+        "tags" : [ "admin-recruitment-controller" ]
+      },
+      "post" : {
+        "operationId" : "add",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentBannerInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRecruitmentBanner"
+                }
+              }
+            },
+            "description" : "Added; a period with the same start and end is shared. No `stackScope`: the type's default."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `bannerExists`, the notice has a banner for this pickup student."
+          }
+        },
+        "tags" : [ "admin-recruitment-controller" ]
+      }
+    },
+    "/api/v1/admin/recruitment/banners/{id}" : {
+      "put" : {
+        "operationId" : "correct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentBannerInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRecruitmentBanner"
+                }
+              }
+            },
+            "description" : "Corrected; the records of the members who recorded it or a banner of its old or new scope are recalculated. No `stackScope`: the banner's own."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `bannerNotFound`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `bannerExists`, another banner of the notice has this pickup student."
+          }
+        },
+        "tags" : [ "admin-recruitment-controller" ]
+      }
+    },
     "/api/v1/admin/reports" : {
       "get" : {
         "operationId" : "adminReports",
@@ -436,6 +597,37 @@
               }
             },
             "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          }
+        },
+        "tags" : [ "admin-schedule-controller" ]
+      }
+    },
+    "/api/v1/admin/schedule/main-story-pictures" : {
+      "get" : {
+        "operationId" : "mainStoryPictures",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MainStoryPictureResponse"
+                  }
+                }
+              }
+            },
+            "description" : "The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`. Not the admin."
           }
         },
         "tags" : [ "admin-schedule-controller" ]
@@ -1350,7 +1542,7 @@
     },
     "/api/v1/me/recruitment" : {
       "get" : {
-        "operationId" : "list",
+        "operationId" : "list_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -3066,6 +3258,65 @@
         },
         "required" : [ "code", "detail", "status", "title" ]
       },
+      "AdminRecruitmentBanner" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "periodId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pickupStudentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "rerun" : {
+            "type" : "boolean"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "stackScope" : {
+            "type" : "string",
+            "enum" : [ "regular", "special", "none" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "pickup", "special_pickup", "fes", "recollect", "encore" ]
+          }
+        },
+        "required" : [ "endsAt", "id", "periodId", "pickupStudentIds", "rerun", "sourceUrl", "stackScope", "startsAt", "type" ]
+      },
+      "AdminRecruitmentBannersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "banners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminRecruitmentBanner"
+            }
+          }
+        },
+        "required" : [ "banners" ]
+      },
       "AdminReport" : {
         "type" : "object",
         "properties" : {
@@ -3323,11 +3574,11 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "attackTypeInsane" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "bannerFace" : {
             "$ref" : "#/components/schemas/PortraitFace"
@@ -3736,7 +3987,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "bossKey" : {
             "type" : "string"
@@ -3924,11 +4175,28 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "chapterTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapterTitleOriginal" : {
+            "type" : [ "string", "null" ]
+          },
+          "half" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "first", "second", null ]
+          },
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "volume" : {
             "type" : "string"
+          },
+          "volumeOriginal" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "chapter", "volume" ]
+        "required" : [ "chapter", "part", "volume" ]
       },
       "ForecastMultiFloorRaidResponse" : {
         "type" : "object",
@@ -3942,7 +4210,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "bossKey" : {
             "type" : [ "string", "null" ]
@@ -4097,7 +4365,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "dungeonType" : {
             "type" : "string",
@@ -4364,6 +4632,20 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "chapterTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapterTitleOriginal" : {
+            "type" : [ "string", "null" ]
+          },
+          "half" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "first", "second", null ]
+          },
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "pictureUrl" : {
             "type" : [ "string", "null" ]
           },
@@ -4373,9 +4655,12 @@
           },
           "volume" : {
             "type" : "string"
+          },
+          "volumeOriginal" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "chapter", "startsAt", "volume" ]
+        "required" : [ "chapter", "part", "startsAt", "volume" ]
       },
       "HomeResponse" : {
         "type" : "object",
@@ -4557,13 +4842,30 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "chapterTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapterTitleOriginal" : {
+            "type" : [ "string", "null" ]
+          },
           "endsAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
           },
+          "half" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "first", "second", null ]
+          },
           "kind" : {
             "type" : "string",
             "const" : "main_story"
+          },
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
           },
           "startsAt" : {
             "type" : "string",
@@ -4572,9 +4874,24 @@
           },
           "volume" : {
             "type" : "string"
+          },
+          "volumeOriginal" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "chapter", "kind", "startsAt", "volume" ]
+        "required" : [ "chapter", "kind", "part", "startsAt", "volume" ]
+      },
+      "MainStoryPictureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "url" ]
       },
       "MaintenanceEntry" : {
         "type" : "object",
@@ -4781,7 +5098,7 @@
         "properties" : {
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "key" : {
             "type" : "string"
@@ -5222,6 +5539,45 @@
           }
         },
         "required" : [ "endsAt", "id", "periodId", "pickups", "recorded", "rerun", "stackScope", "startsAt", "type" ]
+      },
+      "RecruitmentBannerInput" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "pickupStudentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "rerun" : {
+            "type" : "boolean"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "stackScope" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "regular", "special", "none", null ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "pickup", "special_pickup", "fes", "recollect", "encore" ]
+          }
+        },
+        "required" : [ "endsAt", "pickupStudentIds", "rerun", "sourceUrl", "startsAt", "type" ]
       },
       "RecruitmentBannerPeriod" : {
         "type" : "object",
@@ -6286,7 +6642,7 @@
           },
           "attackType" : {
             "type" : "string",
-            "enum" : [ "explosion", "pierce", "mystic", "sonic" ]
+            "enum" : [ "explosion", "pierce", "mystic", "sonic", "chemical" ]
           },
           "defenseType" : {
             "type" : "string",
@@ -6396,7 +6752,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "key" : {
             "type" : "string"
@@ -6867,7 +7223,7 @@
         "properties" : {
           "attackType" : {
             "type" : "string",
-            "enum" : [ "explosion", "pierce", "mystic", "sonic" ]
+            "enum" : [ "explosion", "pierce", "mystic", "sonic", "chemical" ]
           },
           "formNo" : {
             "type" : [ "integer", "null" ],

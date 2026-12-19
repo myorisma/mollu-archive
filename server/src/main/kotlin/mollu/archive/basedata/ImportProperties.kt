@@ -24,8 +24,6 @@ data class ImportProperties(
     val exTags: String = ExTagFile.DEFAULT_LOCATION,
     /** The face points of the boss pictures ([BossArtFile]), a Spring resource location. */
     val bossArt: String = BossArtFile.DEFAULT_LOCATION,
-    /** The main story volume picture file ([MainStoryArtFile]), a Spring resource location. */
-    val mainStoryArt: String = MainStoryArtFile.DEFAULT_LOCATION,
     val schaledb: SchaleDb = SchaleDb(),
     val http: Http = Http(),
 ) {

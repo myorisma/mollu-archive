@@ -14,7 +14,9 @@ import {
   type BaselinesRequest,
   deleteScheduleNotice,
   fetchBaselines,
+  fetchMainStoryPictures,
   fetchSchedule,
+  type MainStoryPicture,
   previewSchedule,
   type ScheduleError,
   type ScheduleList,
@@ -47,6 +49,70 @@ function problemOf(error: unknown, failed: string): Problem {
     message: errorMessage(error, failed),
     errors: error instanceof ApiError && error.status === 400 ? scheduleErrors(error) : [],
   };
+}
+
+/**
+ * The draft text with each main story entry's `pictureKey` set to what [pick] gives for its volume
+ * and current key (undefined: none). The text as it is when nothing changes or it is not a draft
+ * object; otherwise rewritten with two-space indents. Null when a change is needed but the rewrite
+ * would not keep the text's own values (a repeated field, "1.0", an escape), which the server's
+ * strict reading must still see.
+ */
+export function withPictureKeys(
+  text: string,
+  pick: (volume: string, key: string | undefined) => string | undefined,
+): string | null {
+  let draft: { entries?: unknown };
+  try {
+    draft = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(draft?.entries)) return text;
+  const exact = minified(text) === JSON.stringify(draft);
+  let changed = false;
+  for (const entry of draft.entries) {
+    if (entry?.kind !== 'main_story' || typeof entry.volume !== 'string') continue;
+    const key = pick(entry.volume, entry.pictureKey);
+    if (key === entry.pictureKey) continue;
+    if (key === undefined) delete entry.pictureKey;
+    else entry.pictureKey = key;
+    changed = true;
+  }
+  if (!changed) return text;
+  return exact ? JSON.stringify(draft, null, 2) : null;
+}
+
+/** [text] without the white space outside strings. */
+function minified(text: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+  for (const char of text) {
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (/\s/.test(char)) continue;
+    out += char;
+  }
+  return out;
+}
+
+/** Each volume's picture key from its last saved main story entry that has one (spec 8 v1.219). */
+export function lastPictureKeys(list: ScheduleList | null): Map<string, string> {
+  const last = new Map<string, { startsAt: number; key: string }>();
+  for (const notice of list?.notices ?? []) {
+    for (const entry of notice.entries) {
+      if (entry.kind !== 'main_story' || !entry.pictureKey) continue;
+      const startsAt = Date.parse(entry.startsAt);
+      const seen = last.get(entry.volume);
+      if (!seen || startsAt >= seen.startsAt)
+        last.set(entry.volume, { startsAt, key: entry.pictureKey });
+    }
+  }
+  return new Map([...last].map(([volume, { key }]) => [volume, key]));
 }
 
 /**
@@ -88,6 +154,7 @@ function SchedulePage() {
   const [listError, setListError] = useState<string | null>(null);
   const [baselines, setBaselines] = useState<Baselines | null>(null);
   const [baselinesError, setBaselinesError] = useState<string | null>(null);
+  const [pictures, setPictures] = useState<MainStoryPicture[]>([]);
 
   const reload = useCallback(async () => {
     try {
@@ -95,6 +162,11 @@ function SchedulePage() {
       setListError(null);
     } catch (error) {
       setListError(errorMessage(error, '저장한 일정을 불러오지 못했습니다.'));
+    }
+    try {
+      setPictures(await fetchMainStoryPictures());
+    } catch {
+      // No list: only 그림 없음 is offered, and a key in the draft is still checked by the server.
     }
     try {
       setBaselines(await fetchBaselines());
@@ -118,14 +190,22 @@ function SchedulePage() {
         공지에서 옮긴 초안(JSON)을 붙여 넣고 미리보기로 확인한 뒤 저장합니다. 같은 공지 주소로
         저장한 항목은 새 초안으로 모두 바뀝니다.
       </p>
-      <DraftSection onSaved={reload} />
+      <DraftSection onSaved={reload} saved={list} pictures={pictures} />
       <SavedSection list={list} error={listError} onChanged={reload} />
       <BaselinesSection baselines={baselines} error={baselinesError} onSaved={setBaselines} />
     </div>
   );
 }
 
-function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
+function DraftSection({
+  onSaved,
+  saved,
+  pictures,
+}: {
+  onSaved: () => Promise<void>;
+  saved: ScheduleList | null;
+  pictures: MainStoryPicture[];
+}) {
   const titleId = useId();
   const fieldId = useId();
   const saveHint = useId();
@@ -150,13 +230,27 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
     field.current?.focus();
   }
 
-  async function onPreview() {
+  // A main story entry without a picture takes its volume's last saved one (spec 8 v1.219), so
+  // only a new volume needs a pick; the filled text is what the preview shows and the save sends.
+  // A volume picked in this draft (그림 없음 too) is never filled again.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [pictureNote, setPictureNote] = useState(false);
+
+  async function onPreview(draft = text, picks = picked) {
     if (busy) return;
+    const last = lastPictureKeys(saved);
+    const filled = withPictureKeys(
+      draft,
+      (volume, key) => key ?? (picks.has(volume) ? undefined : last.get(volume)),
+    );
+    setPictureNote(filled === null);
+    const sent = filled ?? draft;
+    setText(sent);
     setBusy(true);
     setProblem(null);
     setDone(null);
     try {
-      setPreview({ text, answer: await previewSchedule(text) });
+      setPreview({ text: sent, answer: await previewSchedule(sent) });
     } catch (error) {
       setPreview(null);
       setProblem(problemOf(error, '미리보기를 불러오지 못했습니다.'));
@@ -189,6 +283,7 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
       );
       setText('');
       setPreview(null);
+      setPicked(new Set());
       await onSaved();
     } catch (error) {
       setProblem(problemOf(error, '저장하지 못했습니다.'));
@@ -262,7 +357,100 @@ function DraftSection({ onSaved }: { onSaved: () => Promise<void> }) {
           caption="미리보기"
         />
       )}
+      {preview && (
+        <VolumePictures
+          entries={preview.answer.notice.entries}
+          pictures={pictures}
+          onPick={(volume, key) => {
+            if (busy) return;
+            const next = withPictureKeys(text, (v, current) => (v === volume ? key : current));
+            if (next === null) {
+              setPictureNote(true);
+              return;
+            }
+            const picks = new Set(picked).add(volume);
+            setPicked(picks);
+            void onPreview(next, picks);
+          }}
+        />
+      )}
+      {pictureNote && (
+        <p className="hint error">
+          초안을 그대로 다시 쓸 수 없어 그림을 자동으로 넣지 못했습니다. pictureKey를 초안에 직접
+          적어 주세요.
+        </p>
+      )}
     </section>
+  );
+}
+
+/** One picture pick per main story volume of the previewed draft; a pick previews the draft again. */
+function VolumePictures({
+  entries,
+  pictures,
+  onPick,
+}: {
+  entries: ScheduleNotice['entries'];
+  pictures: MainStoryPicture[];
+  onPick: (volume: string, key: string | undefined) => void;
+}) {
+  const volumes = new Map<string, string | undefined>();
+  for (const entry of entries) {
+    if (entry.kind === 'main_story') volumes.set(entry.volume, entry.pictureKey ?? undefined);
+  }
+  if (volumes.size === 0) return null;
+  return (
+    <div className="schedule-pictures">
+      {[...volumes].map(([volume, key]) => (
+        <VolumePicture
+          key={volume}
+          volume={volume}
+          value={key}
+          pictures={pictures}
+          onPick={(next) => onPick(volume, next)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function VolumePicture({
+  volume,
+  value,
+  pictures,
+  onPick,
+}: {
+  volume: string;
+  value: string | undefined;
+  pictures: MainStoryPicture[];
+  onPick: (key: string | undefined) => void;
+}) {
+  const name = useId();
+  const options: { key: string | undefined; url: string | null; label: string }[] = [
+    { key: undefined, url: null, label: '그림 없음' },
+    ...pictures.map((picture) => ({
+      key: picture.key,
+      url: picture.url,
+      label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
+    })),
+  ];
+  // Radios, not a native select (direction.md 40.4); each picture is shown beside its slug.
+  return (
+    <fieldset className="schedule-picture-pick">
+      <legend>{volume} 그림</legend>
+      {options.map((option) => (
+        <label key={option.label}>
+          <input
+            type="radio"
+            name={name}
+            checked={option.key === value}
+            onChange={() => onPick(option.key)}
+          />
+          {option.label}
+          {option.url && <img className="schedule-picture" src={option.url} alt="" />}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

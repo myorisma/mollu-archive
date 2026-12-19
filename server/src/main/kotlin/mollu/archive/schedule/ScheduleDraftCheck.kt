@@ -115,9 +115,23 @@ class ScheduleDraftCheck(
     ) {
         when (entry) {
             is ScheduleEntryInput.MainStory -> {
+                if (entry.part !in 1..MAX_CHAPTER_NUMBER) refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/part")
                 if (!MainStoryDetails.isVolume(entry.volume)) refuse(ScheduleReason.INVALID_TEXT, "$at/volume")
                 if (entry.chapter !in 1..MAX_CHAPTER_NUMBER) {
                     refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/chapter")
+                }
+                val title = MainStoryDetails.MAX_CHAPTER_TITLE
+                if (entry.chapterTitle?.let { MainStoryDetails.isText(it, title) } == false) {
+                    refuse(ScheduleReason.INVALID_TEXT, "$at/chapterTitle")
+                }
+                if (entry.volumeOriginal?.let(MainStoryDetails::isVolume) == false) {
+                    refuse(ScheduleReason.INVALID_TEXT, "$at/volumeOriginal")
+                }
+                if (entry.chapterTitleOriginal?.let { MainStoryDetails.isText(it, title) } == false) {
+                    refuse(ScheduleReason.INVALID_TEXT, "$at/chapterTitleOriginal")
+                }
+                if (entry.pictureKey != null && entry.pictureKey !in known.volumePictures) {
+                    refuse(ScheduleReason.INVALID_VALUE, "$at/pictureKey")
                 }
             }
 
@@ -257,7 +271,16 @@ class ScheduleDraftCheck(
     ): ScheduleDetails =
         when (entry) {
             is ScheduleEntryInput.MainStory -> {
-                MainStoryDetails(entry.volume, entry.chapter)
+                MainStoryDetails(
+                    entry.part,
+                    entry.volume,
+                    entry.chapter,
+                    entry.half,
+                    entry.chapterTitle,
+                    entry.volumeOriginal,
+                    entry.chapterTitleOriginal,
+                    entry.pictureKey,
+                )
             }
 
             is ScheduleEntryInput.Event -> {
@@ -324,6 +347,8 @@ class ScheduleDraftCheck(
         val events: Set<Int>,
         val timeAttacks: Map<Int, TimeAttackDetails>,
         val multiFloorRaids: Map<Int, MultiFloorRaidDetails>,
+        /** The uploaded main story volume pictures' keys (spec 8 v1.219). */
+        val volumePictures: Set<String>,
     )
 
     private fun lookups(entries: List<ScheduleEntryInput>): Known {
@@ -385,6 +410,12 @@ class ScheduleDraftCheck(
                 },
             timeAttacks = recorded(ScheduleKind.TIME_ATTACK, timeAttackIds),
             multiFloorRaids = recorded(ScheduleKind.MULTI_FLOOR_RAID, raidIds),
+            volumePictures =
+                if (entries.none { it is ScheduleEntryInput.MainStory && it.pictureKey != null }) {
+                    emptySet()
+                } else {
+                    MainStoryPictures.uploaded(dsl).keys
+                },
         )
     }
 

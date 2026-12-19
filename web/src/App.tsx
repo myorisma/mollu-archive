@@ -14,6 +14,7 @@ import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
 import { SiteFrame } from './components/SiteFrame';
 import { tidyPath } from './navigation';
+import { NEWS_PATH } from './news';
 import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
@@ -23,6 +24,7 @@ import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { MePage } from './pages/MePage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
+import { NewsPage } from './pages/NewsPage';
 import { NewTacticPage } from './pages/NewTacticPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
@@ -108,6 +110,8 @@ export const routes: RouteObject[] = [
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
+      // Reached from the home only; no menu item (spec 7).
+      { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
       { path: 'tactics', caseSensitive: true, element: <TacticListPage /> },
       { path: 'tactics/new', caseSensitive: true, element: <NewTacticPage /> },
       { path: 'tactics/:publicId', caseSensitive: true, element: <TacticRoute /> },

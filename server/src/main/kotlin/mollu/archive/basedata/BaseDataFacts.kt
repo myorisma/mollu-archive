@@ -46,6 +46,8 @@ data class StudentFacts(
     val linkedStudentId: Int? = null,
     /** How the student is recruited (`students.recruit_kind`); null when the source does not say. */
     val recruitKind: RecruitKind? = null,
+    /** The initial ★ (`students.star_grade`, 1–3); null when the source does not say. */
+    val starGrade: Int? = null,
 ) : BaseDataFacts {
     override fun entity(): BaseDataEntity = BaseDataEntity.STUDENT
 
@@ -104,6 +106,7 @@ fun SchaleDbStudent.toFacts(): StudentFacts =
         hasUniqueItem = hasUniqueItem,
         linkedStudentId = linkedStudentId,
         recruitKind = recruitKind,
+        starGrade = starGrade,
     )
 
 /** [key] is the existing `bosses.key` of the matched row, or the `PathName` for a new boss. */
