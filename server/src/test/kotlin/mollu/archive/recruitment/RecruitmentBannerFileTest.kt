@@ -4,7 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.core.io.DefaultResourceLoader
 
-/** The shipped banner file (recruitment record plan 9 step 4): reviewed, checked row by row, loadable. */
+/** The shipped banner file (recruitment record plan 9 step 4): reviewed, no check notes left, loadable. */
 class RecruitmentBannerFileTest {
     private val file =
         RecruitmentBannerImport.parse(
@@ -12,7 +12,7 @@ class RecruitmentBannerFileTest {
         )
 
     @Test
-    fun `the shipped file is reviewed and every row is checked against its notice`() {
+    fun `the shipped file is reviewed and carries no check notes`() {
         assertThat(file.reviewed).isTrue()
         assertThat(file.banners).allSatisfy { assertThat(it.check).isNull() }
     }
