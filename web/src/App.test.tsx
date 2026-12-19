@@ -555,10 +555,10 @@ describe('App by address', () => {
     expect(window.location.pathname + window.location.search).toBe('/tactics');
   });
 
-  it('shows the terms and privacy policy of edition 3, with no draft line', () => {
+  it('shows the final terms and privacy policy of edition 2, with no draft line', () => {
     for (const [path, h2, start] of [
-      ['/terms', '권리 침해 신고', '시행일: 2026년 12월 20일'],
-      ['/privacy', '국외 이전', '시행일: 2026년 12월 20일'],
+      ['/terms', '권리 침해 신고', '시행일: 2026년 12월 18일'],
+      ['/privacy', '국외 이전', '시행일: 2026년 12월 18일'],
     ]) {
       openAt(path);
       stubFetch({});
@@ -567,8 +567,8 @@ describe('App by address', () => {
       const page = screen.getByRole('article');
       expect(page.querySelector('.draft')).toBeNull();
       expect(within(page).getByRole('heading', { level: 2, name: h2 })).toBeTruthy();
-      expect(within(page).getByText('판: 3')).toBeTruthy();
-      // The 시행일 line has the filled date (edition 3, the 제안/문의 release).
+      expect(within(page).getByText('판: 2')).toBeTruthy();
+      // The 시행일 line has the filled date (released 2026-12-18).
       expect(within(page).getByText(start)).toBeTruthy();
       // The contact is a mail link.
       const mail = within(page).getAllByRole('link', { name: 'molluarchive.app@gmail.com' })[0];
@@ -607,11 +607,7 @@ describe('App by address', () => {
     expect(headings.at(-1)?.textContent).toBe('이전 판');
     const list = headings.at(-1)?.nextElementSibling as HTMLElement;
     expect(list.tagName).toBe('UL');
-    const [second, item] = list.querySelectorAll<HTMLElement>(':scope > li');
-    expect(second.firstChild?.textContent).toBe('판 2 (2026년 12월 18일~2026년 12월 19일)');
-    expect(within(second).getByRole('link', { name: '판 2 보기' }).getAttribute('href')).toBe(
-      '/privacy/2',
-    );
+    const item = list.querySelector(':scope > li') as HTMLElement;
     expect(item.firstChild?.textContent).toBe('판 1 (2026년 12월 1일~2026년 12월 17일)');
     expect(item.textContent).toContain(
       '가입을 열기 전의 임시본이었습니다. 판 2에서 전체를 새로 썼습니다.',
@@ -635,16 +631,6 @@ describe('App by address', () => {
     expect(within(kept).getByRole('link', { name: '개인정보 처리방침' }).getAttribute('href')).toBe(
       '/privacy',
     );
-    cleanup();
-
-    // Edition 2 the same way, drawn from its kept file.
-    openAt('/privacy/2');
-    stubFetch({});
-    render(<App />);
-    expect(document.title).toBe('개인정보 처리방침(판 2) · 몰루 아카이브');
-    const kept2 = screen.getByRole('article');
-    expect(within(kept2).getByText('판: 2')).toBeTruthy();
-    expect(within(kept2).getByText('시행일: 2026년 12월 18일')).toBeTruthy();
   });
 
   it('titles the terms and the privacy policy tab after their h1', () => {
