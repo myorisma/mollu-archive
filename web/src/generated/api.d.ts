@@ -1325,7 +1325,6 @@ export interface components {
             adminProvider?: "google" | "discord" | null;
             cardLine?: string | null;
             displayName: string;
-            dutyCollectionUrl?: string | null;
             /** Format: int32 */
             dutyStudentId?: number | null;
             friendCode?: string | null;
@@ -1334,7 +1333,7 @@ export interface components {
             joinedAt: string;
             memberCode?: string | null;
             /** @enum {string} */
-            namecardBackground: "sky" | "sunset" | "night" | "triangles" | "plate" | "student";
+            namecardBackground: "sky" | "sunset" | "night" | "triangles" | "plate";
             namecardLine?: string | null;
             /** @enum {string} */
             namecardLineMode: "official" | "custom" | "hidden";
@@ -2257,7 +2256,7 @@ export interface components {
             friendCode?: string | null;
             memberCode?: string | null;
             /** @enum {string|null} */
-            namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | "student" | null;
+            namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | null;
             namecardLine?: string | null;
             /** @enum {string|null} */
             namecardLineMode?: "official" | "custom" | "hidden" | null;

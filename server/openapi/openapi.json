@@ -4611,9 +4611,6 @@
           "displayName" : {
             "type" : "string"
           },
-          "dutyCollectionUrl" : {
-            "type" : [ "string", "null" ]
-          },
           "dutyStudentId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -4636,7 +4633,7 @@
           },
           "namecardBackground" : {
             "type" : "string",
-            "enum" : [ "sky", "sunset", "night", "triangles", "plate", "student" ]
+            "enum" : [ "sky", "sunset", "night", "triangles", "plate" ]
           },
           "namecardLine" : {
             "type" : [ "string", "null" ]
@@ -7091,7 +7088,7 @@
           },
           "namecardBackground" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "sky", "sunset", "night", "triangles", "plate", "student", null ]
+            "enum" : [ "sky", "sunset", "night", "triangles", "plate", null ]
           },
           "namecardLine" : {
             "type" : [ "string", "null" ]

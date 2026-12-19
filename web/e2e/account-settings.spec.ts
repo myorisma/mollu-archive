@@ -101,7 +101,7 @@ function row(page: Page, name: string) {
 async function signUpAndOpen(page: Page): Promise<number> {
   await signUp(page, SUBJECT, NAME);
   await page.goto('/me');
-  await expect(page.getByRole('heading', { level: 2, name: '로그인 방법' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: '인증 및 보안' })).toBeVisible();
   const id = await memberIdOf(SUBJECT);
   if (id === null) throw new Error('no member after the sign-up');
   return id;
@@ -169,9 +169,7 @@ test('unlinking Google and linking it again goes through the provider and back t
   await shot(page, testInfo, 'me-unlink-dialog');
   await dialog.getByRole('button', { name: '연결 끊기' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Google 연결을 끊었습니다.' }),
-  ).toBeVisible();
+  await expect(page.locator('.toast', { hasText: 'Google 연결을 끊었습니다.' })).toBeVisible();
   await expect(row(page, 'Google')).toContainText('연결 안 됨');
   const link = row(page, 'Google').getByRole('button', { name: '연결하기' });
   await expect(link).toBeFocused();
@@ -186,9 +184,8 @@ test('unlinking Google and linking it again goes through the provider and back t
   );
   await link.click();
   await toFake;
-  const line = page.getByRole('status').filter({ hasText: 'Google 계정을 연결했습니다.' });
-  await expect(line).toBeVisible();
-  await expect(line).toBeFocused();
+  await expect(page.locator('.toast', { hasText: 'Google 계정을 연결했습니다.' })).toBeVisible();
+  await expect(row(page, 'Google').getByRole('button', { name: '연결 끊기' })).toBeFocused();
   await expect(page).toHaveURL('/me');
   await expect(row(page, 'Google')).toContainText('연결됨');
   await expect(page.locator('.frame-side').getByText(`${NAME} 선생님`)).toBeVisible();
@@ -279,9 +276,7 @@ test('decorating the 명함 saves the background and an own line, whole at 320',
   await expect(dialog).toHaveCount(0);
   await expect(band).toHaveClass(/is-sunset/);
   await expect(quote).toHaveText(`“${line}”`);
-  await expect(page.locator('.namecard-body').getByRole('status').first()).toHaveText(
-    '명함을 꾸몄습니다.',
-  );
+  await expect(page.locator('.toast', { hasText: '명함을 꾸몄습니다.' })).toBeVisible();
   await expect(page.getByRole('button', { name: '명함 꾸미기' })).toBeFocused();
 
   // A reload keeps it, and the line shows whole with no sideways scroll at 390 and 320.
@@ -303,6 +298,54 @@ test('decorating the 명함 saves the background and an own line, whole at 320',
     expect(measured.inside, `the quote is inside the card at ${width}`).toBeGreaterThanOrEqual(0);
     expect(measured.page, `no sideways scroll at ${width}`).toBeLessThanOrEqual(0);
   }
+});
+
+// An empty code is an inline field (direction.md 65.1): its 저장 stays inside it at 320, and the
+// result is a toast under the 56px top bar at 390 (65.4, 65.7), the focus on the code's ✎.
+test('an empty code saves from its own field, and the result is a toast under the top bar', async ({
+  page,
+}) => {
+  await signUpAndOpen(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  const code = page.getByRole('textbox', { name: '친구 코드' });
+  await expect(code).toHaveAttribute('placeholder', '영문 8자');
+  await code.fill('abcdefgh');
+  await expect(code).toHaveValue('ABCDEFGH');
+  const save = page.locator('.code-field').getByRole('button', { name: '저장' });
+  const field = await code.boundingBox();
+  const button = await save.boundingBox();
+  if (!field || !button) throw new Error('no field or 저장');
+  expect(button.x, '저장 inside the field').toBeGreaterThanOrEqual(field.x);
+  expect(button.x + button.width, '저장 inside the field').toBeLessThanOrEqual(
+    field.x + field.width + 1,
+  );
+  expect(
+    Math.abs(button.y + button.height / 2 - (field.y + field.height / 2)),
+    'on its line',
+  ).toBeLessThanOrEqual(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+    'no sideways scroll at 320',
+  ).toBeLessThanOrEqual(0);
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await save.click();
+  const toast = page.locator('.toast', { hasText: '친구 코드를 수정했습니다.' });
+  await expect(toast).toBeVisible();
+  await expect(page.getByRole('button', { name: '친구 코드 수정' })).toBeFocused();
+  await expect(page.locator('.namecard-code-text')).toHaveText('ABCDEFGH');
+  const top = (await toast.boundingBox())?.y ?? 0;
+  expect(top, 'the toast is under the top bar').toBeGreaterThanOrEqual(60);
+  // From 64rem the stack is centred over the content area, right of the 15rem sidebar.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const stack = await page.locator('.toasts').boundingBox();
+  const content = await page.locator('main').boundingBox();
+  expect(stack && [stack.x, stack.width], 'over the content area at 1280').toEqual([
+    content?.x,
+    content?.width,
+  ]);
 });
 
 /** A made-up student, outside the game's IDs, with a long recruit line of its own breaks. */
@@ -363,8 +406,8 @@ test('the 당번 face sits above the band and a long official line shows whole',
         `the pill is at the band's start at ${width}`,
       ).toBeLessThanOrEqual(8);
     }
-    // At 320 the dialog: the three 대표 대사 modes on one row, each on one line, and the 당번
-    // 학생 swatch (no picture for this student) with its reason (5.10b).
+    // At 320 the dialog: the three 대표 대사 modes on one row, each on one line, and no 당번 학생
+    // swatch even with a 당번 (5.10b, 65.6).
     await page.getByRole('button', { name: '명함 꾸미기' }).click();
     const dialog = page.getByRole('dialog', { name: '명함 꾸미기' });
     const modes = await dialog.locator('.namecard-line-modes .segment').evaluateAll((labels) =>
@@ -384,9 +427,7 @@ test('the 당번 face sits above the band and a long official line shows whole',
       modes.every((mode) => mode.oneLine),
       'each mode on one line at 320',
     ).toBe(true);
-    await expect(dialog.getByRole('radio', { name: '당번 학생' })).toHaveAccessibleDescription(
-      '당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.',
-    );
+    await expect(dialog.getByRole('radio', { name: '당번 학생' })).toHaveCount(0);
   } finally {
     await withDatabase(async (db) => {
       await db.query(`update ${table('users')} set duty_student_id = null where id = $1`, [id]);

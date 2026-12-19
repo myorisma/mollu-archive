@@ -1006,6 +1006,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.future-help-button > span',
     // The home's face chips, 28px round (direction.md 62.3).
     '.home-chip img, .home-chip-none',
+    // The toast's 20px round mark (direction.md 65.4).
+    '.toast-mark',
   ];
 
   it('draws no pill and no circle except the marks', () => {

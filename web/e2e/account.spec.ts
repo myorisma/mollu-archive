@@ -152,7 +152,7 @@ function cardName(page: Page) {
   return page.locator('.namecard .namecard-name');
 }
 
-/** A social row of 내 정보's "로그인 방법" (direction.md 5.10b). */
+/** A social row of 내 정보's "연결된 계정" (direction.md 5.10b, 65.2). */
 function linkedRow(page: Page, name: string) {
   return page.locator('.account-row', { has: page.locator('.account-name', { hasText: name }) });
 }
@@ -332,19 +332,23 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     await expect(page.getByText('닉네임을 수정했습니다.')).toHaveCount(0);
 
     await rename.click();
-    const done = page.getByText('닉네임을 수정했습니다.');
+    // The result is a toast at the top (direction.md 65.4); the pointer over it holds it.
+    const done = page.locator('.toast', { hasText: '닉네임을 수정했습니다.' });
     await expect(page.getByRole('button', { name: '닉네임 수정' })).toBeFocused();
     await expect(done).toBeVisible();
-    // It pops once as it comes, but not for those who asked for less motion (V15).
+    await done.hover();
+    // It slides in from the top; for those who asked for less motion it only fades (V15).
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(done).toHaveCSS('animation-name', 'none');
+    await expect(done).toHaveCSS('animation-name', 'toast-fade');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect(done).not.toHaveCSS('animation-name', 'none');
+    await expect(done).toHaveCSS('animation-name', 'toast-in');
     await page.emulateMedia({ reducedMotion: null });
-    // Its check mark keeps its own color in forced colors, or it would take the system background
-    // and vanish (V12; direction.md 5.4).
+    // Its check mark is a mask in the text's colour in forced colors, or it would take the system
+    // background and vanish (V12; direction.md 65.4).
     const doneMarkAdjust = () =>
-      done.evaluate((element) => getComputedStyle(element, '::before').forcedColorAdjust);
+      done
+        .locator('.toast-mark')
+        .evaluate((element) => getComputedStyle(element, '::before').forcedColorAdjust);
     await page.emulateMedia({ forcedColors: 'active' });
     expect(await doneMarkAdjust(), 'the check mark in forced colors').toBe('none');
     await page.emulateMedia({ forcedColors: 'none' });
