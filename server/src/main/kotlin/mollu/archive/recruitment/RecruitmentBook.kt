@@ -285,15 +285,17 @@ class RecruitmentBook(
                     frozenHalfFailures = null,
                 ),
             )
-        // An entry the member had changed keeps no frozen tag, so it falls back to the rule's.
-        val ruleTags = computed.entries.mapIndexed { i, rule -> snapshot?.entries?.getOrNull(i)?.frozenTag ?: rule.tag }
         val ruleHalfFailures = if (snapshot != null) snapshot.frozenHalfFailures else computed.derivedHalfFailures
         return record.copy(
             entries =
-                record.entries.zip(ruleTags) { own, rule ->
+                record.entries.zip(computed.entries).mapIndexed { i, (own, computedEntry) ->
+                    val stored = snapshot?.entries?.getOrNull(i)
+                    // An entry the member had changed keeps no frozen tag: an echo of their tag stays theirs.
+                    val rule = stored?.frozenTag ?: computedEntry.tag
+                    val echoOfOwn = stored?.ownTag != null && own.ownTag == stored.ownTag
                     EntryFacts(
                         own.studentId,
-                        own.ownTag.takeUnless { it == rule },
+                        own.ownTag.takeUnless { it == rule && !echoOfOwn },
                         rule.takeIf { record.ownChoice },
                     )
                 },
