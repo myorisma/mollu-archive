@@ -189,8 +189,10 @@ test('lines the one-line memo up with the 시점 row on a stacked card (T4, Q23)
     const legend = await box(page, '#card-s2 .timing-editor legend');
     const label = await box(page, '#card-s2 .memo-edit label');
     const field = await box(page, '#card-s2 .memo-edit textarea');
+    // The plate's edge lines up with the 시점 buttons; the words sit 8px in from its slant (51.2a).
+    const plate = await box(page, '#card-s2 .memo-edit .ig-field');
     expect(field.height, `${width}px`).toBeCloseTo(36, 0);
-    expect(field.x, `${width}px`).toBeCloseTo(segments.x, 0);
+    expect(plate.x, `${width}px`).toBeCloseTo(segments.x, 0);
     expect(label.x, `${width}px`).toBeCloseTo(legend.x, 0);
     // The label beside its field, on one row.
     expect(label.y, `${width}px`).toBeGreaterThanOrEqual(field.y);
