@@ -8,9 +8,6 @@ import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.picture.CardPictures
 import mollu.archive.security.AuthClock
-import mollu.archive.security.Viewer
-import mollu.archive.tactic.TacticRules
-import mollu.archive.tactic.TacticService
 import mollu.archive.tactic.Visibility
 import mollu.archive.tactic.document.CodeValue
 import org.jooq.DSLContext
@@ -53,13 +50,6 @@ enum class ReportStatus(
     }
 }
 
-data class ReportRequest(
-    /** `content`, `picture`, `rights`, `spam` or `other`. */
-    val reason: String? = null,
-    /** At most 500 characters after trimming; required for `other`. A blank note is none. */
-    val note: String? = null,
-)
-
 data class AdminReportsResponse(
     /** The tactics with a pending report, for the "대기 n" segment (design 59.2). */
     val pendingTactics: Int,
@@ -98,16 +88,7 @@ enum class ReportError(
     val code: String,
     val detail: String,
 ) {
-    INVALID_REPORT(
-        HttpStatus.BAD_REQUEST,
-        "invalidReport",
-        "A report needs a known reason and a note of at most 500 characters, required for other.",
-    ),
-    ALREADY_REPORTED(HttpStatus.CONFLICT, "alreadyReported", "Your report on this tactic is still pending."),
-    CANNOT_REPORT_OWN(HttpStatus.BAD_REQUEST, "cannotReportOwn", "An author does not report their own tactic."),
     TACTIC_NOT_FOUND(HttpStatus.NOT_FOUND, "tacticNotFound", "No such tactic."),
-    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "reportNotFound", "No such report."),
-    PICTURE_NOT_FOUND(HttpStatus.NOT_FOUND, "pictureNotFound", "The reported tactic has no such live picture."),
     INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "The status is not pending, hidden or rejected."),
 }
 
@@ -133,35 +114,6 @@ class ReportService(
     private val log: ModerationLog,
     private val pictures: CardPictures,
 ) {
-    /** `POST /tactics/{publicId}/reports`: on a tactic [viewer] may read, one pending per member. */
-    @Transactional
-    fun report(
-        publicId: String,
-        viewer: Viewer,
-        body: ReportRequest,
-    ) {
-        val reason = ReportReason.fromCode(body.reason) ?: throw ReportException(ReportError.INVALID_REPORT)
-        val note = body.note?.trim()?.takeIf { it.isNotEmpty() }
-        if ((note != null && note.codePointCount(0, note.length) > NOTE_MAX) ||
-            (reason == ReportReason.OTHER && note == null)
-        ) {
-            throw ReportException(ReportError.INVALID_REPORT)
-        }
-        val tacticId = readableId(publicId, viewer)
-        val inserted =
-            dsl
-                .insertInto(REPORTS)
-                .set(REPORTS.TACTIC_ID, tacticId)
-                .set(REPORTS.REPORTER_ID, viewer.memberId)
-                .set(REPORTS.REASON, reason.code)
-                .set(REPORTS.NOTE, note)
-                .set(REPORTS.STATUS, ReportStatus.PENDING.code)
-                .set(REPORTS.CREATED_AT, now())
-                .onConflictDoNothing()
-                .execute()
-        if (inserted == 0) throw ReportException(ReportError.ALREADY_REPORTED)
-    }
-
     /** `GET /admin/reports?status=`: per tactic, the reports of that status (design 59.2). */
     @Transactional(readOnly = true)
     fun list(statusCode: String): AdminReportsResponse {
@@ -251,18 +203,6 @@ class ReportService(
         return AdminReportsResponse(pending, tactics)
     }
 
-    /** `POST /admin/reports/{id}/dismiss`: every pending report of that report's tactic. */
-    @Transactional
-    fun dismiss(
-        reportId: Long,
-        adminId: Long,
-    ) {
-        val tacticId = tacticOfReport(reportId)
-        val tactic = lockTactic(TACTICS.ID.eq(tacticId))!!
-        val handled = handlePending(tacticId, ReportStatus.REJECTED, adminId)
-        if (handled > 0) log.tactic(adminId, tacticId, tactic.text, ModerationLog.DISMISS_REPORT, "reports $handled")
-    }
-
     /**
      * `POST /admin/tactics/{publicId}/hide`: hidden with [reason]; its pending reports handled. Only
      * a shared or public tactic: the admin does not read a private one (terms), so it is not found.
@@ -303,22 +243,6 @@ class ReportService(
         log.tactic(adminId, tactic.id, tactic.text, ModerationLog.UNHIDE_TACTIC, "")
     }
 
-    /**
-     * `POST /admin/reports/{id}/card-pictures/{pictureId}/remove`: a live picture of the reported
-     * tactic, removed with its family as 그림 지우기 does, [reason] logged with the count.
-     */
-    @Transactional
-    fun removePicture(
-        reportId: Long,
-        pictureId: String,
-        adminId: Long,
-        reason: String,
-    ): Int {
-        val tacticId = tacticOfReport(reportId)
-        if (!pictures.isLiveIn(pictureId, tacticId)) throw ReportException(ReportError.PICTURE_NOT_FOUND)
-        return pictures.removeFamily(pictureId, adminId, reason) ?: throw ReportException(ReportError.PICTURE_NOT_FOUND)
-    }
-
     private class LockedTactic(
         val id: Long,
         val text: String,
@@ -335,10 +259,6 @@ class ReportService(
             .fetchOne()
             ?.let { LockedTactic(it.value1()!!, "${it.value2()} ${it.value3()}", it.value4() != null) }
 
-    private fun tacticOfReport(reportId: Long): Long =
-        dsl.fetchValue(REPORTS.TACTIC_ID, REPORTS.ID.eq(reportId))
-            ?: throw ReportException(ReportError.REPORT_NOT_FOUND)
-
     private fun handlePending(
         tacticId: Long,
         status: ReportStatus,
@@ -352,32 +272,9 @@ class ReportService(
             .where(REPORTS.TACTIC_ID.eq(tacticId).and(REPORTS.STATUS.eq(ReportStatus.PENDING.code)))
             .execute()
 
-    /**
-     * The row id of a tactic [viewer] may read and did not write, locked `for key share` as a like
-     * does; not found, or 400 `cannotReportOwn` for the author.
-     */
-    private fun readableId(
-        publicId: String,
-        viewer: Viewer,
-    ): Long {
-        if (!TacticService.isPublicId(publicId)) throw ReportException(ReportError.TACTIC_NOT_FOUND)
-        val row =
-            dsl
-                .select(TACTICS.ID, TACTICS.AUTHOR_ID)
-                .from(TACTICS)
-                .where(TACTICS.PUBLIC_ID.eq(publicId).and(TacticRules.readableBy(viewer)))
-                .forKeyShare()
-                .fetchOne() ?: throw ReportException(ReportError.TACTIC_NOT_FOUND)
-        if (row.value2() == viewer.memberId) throw ReportException(ReportError.CANNOT_REPORT_OWN)
-        return row.value1()!!
-    }
-
     private fun now() = clock.now().atOffset(ZoneOffset.UTC)
 
     companion object {
-        /** The longest note, in code points (user 2026-12-15). */
-        const val NOTE_MAX = 500
-
         /** The most tactics one list answers; more wait until the first are handled. */
         const val LIST_MAX = 200
     }

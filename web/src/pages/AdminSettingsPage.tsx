@@ -176,7 +176,7 @@ function SuspendedSection() {
           ? `글쓰기 정지된 회원 ${members.value.length}명`
           : '글쓰기 정지된 회원'}
       </h2>
-      <p className="hint">정지는 신고 목록의 '작성자 글쓰기 정지'로 합니다.</p>
+      <p className="hint">정지는 택틱 화면의 '작성자 글쓰기 정지'로 합니다.</p>
       {done && (
         <p ref={doneLine} tabIndex={-1} className="done">
           {done}

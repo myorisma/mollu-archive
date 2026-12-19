@@ -91,15 +91,6 @@ export function FlagIcon() {
   );
 }
 
-/** Two sheets before "링크 복사". */
-export function CopyIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
-      <path d="M5.5 5.5h7v8h-7z M3.5 10.5v-8h7" {...LINE} />
-    </svg>
-  );
-}
-
 /** The heart, filled when [on]. */
 export function HeartIcon({ on }: { on: boolean }) {
   return (

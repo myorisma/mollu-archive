@@ -115,6 +115,91 @@
         "tags" : [ "admin-card-picture-controller" ]
       }
     },
+    "/api/v1/admin/inquiries" : {
+      "get" : {
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "received"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminInquiriesResponse"
+                }
+              }
+            },
+            "description" : "The inquiries of the status, newest first, with the sender and the reply email."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidFilter`."
+          }
+        },
+        "tags" : [ "admin-inquiry-controller" ]
+      }
+    },
+    "/api/v1/admin/inquiries/summary" : {
+      "get" : {
+        "operationId" : "summary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InquirySummary"
+                }
+              }
+            },
+            "description" : "The count of 접수 inquiries, for the menu badge."
+          }
+        },
+        "tags" : [ "admin-inquiry-controller" ]
+      }
+    },
+    "/api/v1/admin/inquiries/{id}/handle" : {
+      "post" : {
+        "operationId" : "handle",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "처리 완료, now or already."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `inquiryNotFound`."
+          }
+        },
+        "tags" : [ "admin-inquiry-controller" ]
+      }
+    },
     "/api/v1/admin/recruitment/banners" : {
       "get" : {
         "operationId" : "list",
@@ -318,100 +403,6 @@
               }
             },
             "description" : "`code`: `forbidden`."
-          }
-        },
-        "tags" : [ "admin-report-controller" ]
-      }
-    },
-    "/api/v1/admin/reports/{id}/card-pictures/{pictureId}/remove" : {
-      "post" : {
-        "operationId" : "removeReportedPicture",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        }, {
-          "in" : "path",
-          "name" : "pictureId",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SuspensionRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RemoveCardPictureResponse"
-                }
-              }
-            },
-            "description" : "Removed with its family, as `/admin/card-pictures/remove`; the reason is logged with the count."
-          },
-          "400" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `invalidReason`."
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `reportNotFound` or `pictureNotFound` (no live picture of the reported tactic)."
-          }
-        },
-        "tags" : [ "admin-report-controller" ]
-      }
-    },
-    "/api/v1/admin/reports/{id}/dismiss" : {
-      "post" : {
-        "operationId" : "dismissReport",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "Every pending report of that tactic is `rejected`; logged when any was."
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `reportNotFound`."
           }
         },
         "tags" : [ "admin-report-controller" ]
@@ -1155,6 +1146,64 @@
         "tags" : [ "icons-controller" ]
       }
     },
+    "/api/v1/inquiries" : {
+      "post" : {
+        "operationId" : "send",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InquiryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyInquiry"
+                }
+              }
+            },
+            "description" : "Sent; the stored item. A write-suspended member may send too."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidInquiry`, with `errors` (`{ reason, path }`: `missing`, `tooLong`, `invalid`, `notOwnSite` or `notAllowed` at `/kind`, `/body`, `/url`, `/reportReason`, `/replyEmail`, `/fromPath`)."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `alreadyReported`: the member's content report of the address is still 접수."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `tooManyRequests`: 10 a day, or the writes per minute; `Retry-After` says."
+          }
+        },
+        "tags" : [ "inquiry-controller" ]
+      }
+    },
     "/api/v1/me" : {
       "delete" : {
         "operationId" : "withdraw",
@@ -1391,6 +1440,34 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/inquiries" : {
+      "get" : {
+        "operationId" : "mine",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyInquiriesResponse"
+                }
+              }
+            },
+            "description" : "The member's inquiries, newest first, 20 a page."
+          }
+        },
+        "tags" : [ "inquiry-controller" ]
       }
     },
     "/api/v1/me/passkeys" : {
@@ -3091,75 +3168,6 @@
         "tags" : [ "card-picture-controller" ]
       }
     },
-    "/api/v1/tactics/{publicId}/reports" : {
-      "post" : {
-        "operationId" : "reportTactic",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "publicId",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ReportRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "201" : {
-            "description" : "Reported. The author is never told who reported."
-          },
-          "400" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), or `cannotReportOwn` (the author's own tactic)."
-          },
-          "403" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `writeSuspended` or `csrf`."
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `tacticNotFound`: no tactic the member may read."
-          },
-          "409" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "`code`: `alreadyReported`: the member's report on it is still pending."
-          }
-        },
-        "tags" : [ "report-controller" ]
-      }
-    },
     "/api/v1/tactics/{publicId}/visibility" : {
       "patch" : {
         "operationId" : "changeTacticVisibility",
@@ -3239,6 +3247,67 @@
   },
   "components" : {
     "schemas" : {
+      "AdminInquiriesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminInquiry"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "AdminInquiry" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "fromPath" : {
+            "type" : [ "string", "null" ]
+          },
+          "handledAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "suggestion", "bug", "data_error", "content_report", "rights", "privacy", "other" ]
+          },
+          "memberId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "replyEmail" : {
+            "type" : [ "string", "null" ]
+          },
+          "reportReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "content", "picture", "rights", "spam", "other", null ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "received", "handled" ]
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "body", "createdAt", "displayName", "id", "kind", "memberId", "status" ]
+      },
       "AdminPictureProblem" : {
         "type" : "object",
         "properties" : {
@@ -4791,6 +4860,39 @@
         },
         "required" : [ "type" ]
       },
+      "InquiryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : [ "string", "null" ]
+          },
+          "fromPath" : {
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "type" : [ "string", "null" ]
+          },
+          "replyEmail" : {
+            "type" : [ "string", "null" ]
+          },
+          "reportReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "InquirySummary" : {
+        "type" : "object",
+        "properties" : {
+          "received" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "received" ]
+      },
       "JsonNode" : {
         "type" : "object",
         "additionalProperties" : true
@@ -5092,6 +5194,57 @@
           }
         },
         "required" : [ "armorTypes", "kind", "startsAt", "terrain" ]
+      },
+      "MyInquiriesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyInquiry"
+            }
+          }
+        },
+        "required" : [ "hasMore", "items" ]
+      },
+      "MyInquiry" : {
+        "type" : "object",
+        "properties" : {
+          "body" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "handledAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "suggestion", "bug", "data_error", "content_report", "rights", "privacy", "other" ]
+          },
+          "reportReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "content", "picture", "rights", "spam", "other", null ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "received", "handled" ]
+          },
+          "url" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "body", "createdAt", "id", "kind", "status" ]
       },
       "MyTacticBoss" : {
         "type" : "object",
@@ -6040,17 +6193,6 @@
         },
         "required" : [ "removed" ]
       },
-      "ReportRequest" : {
-        "type" : "object",
-        "properties" : {
-          "note" : {
-            "type" : [ "string", "null" ]
-          },
-          "reason" : {
-            "type" : [ "string", "null" ]
-          }
-        }
-      },
       "RoleIcons" : {
         "type" : "object",
         "properties" : {
@@ -6739,6 +6881,10 @@
         "properties" : {
           "displayName" : {
             "type" : "string"
+          },
+          "id" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
           }
         },
         "required" : [ "displayName" ]

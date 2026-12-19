@@ -1,5 +1,7 @@
 package mollu.archive.admin
 
+import mollu.archive.inquiry.InquiryStatus
+import mollu.archive.jooq.tables.references.INQUIRIES
 import mollu.archive.jooq.tables.references.MODERATION_ACTIONS
 import mollu.archive.jooq.tables.references.REPORTS
 import mollu.archive.jooq.tables.references.USERS
@@ -59,7 +61,33 @@ class RecordRetention(
         return records to reports
     }
 
+    /**
+     * 제안/문의 (spec 11.3, Step 11k): inquiries handled more than a year ago are deleted, and the
+     * reply emails of those handled more than [REPLY_EMAIL_DAYS] days ago emptied; a 접수 one stays.
+     * Answers both counts.
+     */
+    fun purgeInquiries(now: Instant): Pair<Int, Int> {
+        val at = now.atOffset(ZoneOffset.UTC)
+        val handled = INQUIRIES.STATUS.eq(InquiryStatus.HANDLED.code)
+        val deleted =
+            dsl
+                .deleteFrom(INQUIRIES)
+                .where(handled.and(INQUIRIES.HANDLED_AT.lt(at.minusYears(1))))
+                .execute()
+        val emptied =
+            dsl
+                .update(INQUIRIES)
+                .setNull(INQUIRIES.REPLY_EMAIL)
+                .where(
+                    handled
+                        .and(INQUIRIES.REPLY_EMAIL.isNotNull)
+                        .and(INQUIRIES.HANDLED_AT.lt(at.minusDays(REPLY_EMAIL_DAYS))),
+                ).execute()
+        return deleted to emptied
+    }
+
     companion object {
         const val YEARS = 3L
+        const val REPLY_EMAIL_DAYS = 30L
     }
 }

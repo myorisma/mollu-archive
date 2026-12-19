@@ -480,6 +480,9 @@ describe('the type', () => {
       // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
       '.future-lane-name: 13px',
       '.future-bar: 13px',
+      // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
+      '.inquiry-kind: 11px',
+      '.nav-badge: 11px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -504,8 +507,6 @@ describe('the type', () => {
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
       '.copy-warning: var(--size-2xs)',
-      // The report window's note counter (direction.md 59.1).
-      '.report-counter: var(--size-2xs)',
       // The growth table's name: the variant line and the 조력자 badge's letter (direction.md 32.2).
       '.growth-name-variant: var(--size-2xs)',
       '.growth-assist: var(--size-2xs)',
@@ -561,6 +562,8 @@ describe('the type', () => {
       '.future-weeks: var(--size-2xs)',
       // A report's note with its time on the admin's report list (direction.md 59.2).
       '.report-quote: var(--size-2xs)',
+      // 제안/문의's body counter (direction.md 66.2).
+      '.inquiry-counter: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -1010,6 +1013,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.future-help-button > span',
     // The home's face chips, 28px round (direction.md 62.3).
     '.home-chip img, .home-chip-none',
+    // The done toast's 20px check mark (direction.md 65.4).
+    '.toast-mark',
   ];
 
   it('draws no pill and no circle except the marks', () => {

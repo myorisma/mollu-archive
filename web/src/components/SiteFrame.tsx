@@ -1,7 +1,9 @@
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useAccount, viewerOf } from '../account';
 import { teacherName } from '../displayName';
+import { INQUIRY_PATH, type InquiryArrival } from '../inquiry';
+import { useInquiryCount } from '../inquiryCount';
 import { toggleFold, useFoldedGroups } from '../navFold';
 import {
   chooseRail,
@@ -46,6 +48,9 @@ export function SiteFrame({ path, children }: Props) {
   const menuId = useId();
   const mainRef = useRef<HTMLElement>(null);
   const groups = frameNavFor(viewerOf(account));
+  // The 관리 "문의" badge: the count of 접수 inquiries, asked again on each screen (66.6).
+  const inquiries = useInquiryCount(viewerOf(account) === 'admin', path);
+  const badges = { '/admin/inquiries': inquiries };
   const alert = account.status === 'member' ? logoutError : null;
   // Look C or A on each navigation root (31.4).
   const look = navRootProps();
@@ -109,6 +114,7 @@ export function SiteFrame({ path, children }: Props) {
           groups={groups}
           path={path}
           fold={fold}
+          badges={badges}
           onNavigate={menu.closeByItem}
         />
         <FrameFoot alert={alert} onLogoutError={setLogoutError} />
@@ -150,6 +156,7 @@ export function SiteFrame({ path, children }: Props) {
           groups={groups}
           path={path}
           fold={fold}
+          badges={badges}
           flyout={rail ? flyout : undefined}
           onNavigate={flyout.close}
         />
@@ -176,6 +183,8 @@ const CHEVRON = 'M5 7.5l5 5 5-5';
 const PANEL = 'M3 4h14v12H3z M8 4v12';
 /** A head and shoulders: a member's account in the rail (31.2). */
 const PERSON = 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5';
+/** A speech bubble: 제안/문의 (66.1). */
+const SPEECH = 'M3.5 4.5h13v9h-7l-3.5 3v-3h-2.5z';
 
 /** The open flyout of the rail: a group's or the account's (31.2 "Flyout behaviour"). */
 type Flyout = {
@@ -269,6 +278,7 @@ function FrameNav({
   groups,
   path,
   fold,
+  badges,
   flyout,
   onNavigate,
 }: {
@@ -276,6 +286,8 @@ function FrameNav({
   groups: FrameNavGroup[];
   path: string;
   fold: { isFolded: (id: string) => boolean; toggle: (id: string) => void };
+  /** A count after an item's word, by address; none when 0 or not known (the 문의 badge, 66.6). */
+  badges: Record<string, number | null>;
   /** In the rail: a group's head opens its items in a flyout instead of folding them. */
   flyout?: Flyout;
   /** A press on an item: the drawer or the flyout closes, its own item included. */
@@ -349,6 +361,12 @@ function FrameNav({
               >
                 {!named && item.icon && <NavIcon d={item.icon} />}
                 <span className={named ? undefined : 'frame-word'}>{item.label}</span>
+                {(badges[item.href] ?? 0) > 0 && (
+                  <>
+                    {' '}
+                    <span className="nav-badge">{badges[item.href]}</span>
+                  </>
+                )}
               </Link>
             </li>
           ))}
@@ -357,14 +375,39 @@ function FrameNav({
     );
   };
   // The four tiles, then the named groups in the list, the one part of the sidebar that scrolls
-  // (31.1 "Only the menu list scrolls").
+  // (31.1 "Only the menu list scrolls"), then 제안/문의 under it, outside every group (66.1).
   return (
     <nav className={`frame-nav ${className}`} aria-label="사이트">
       {groups.filter((each) => each.label === undefined).map(renderGroup)}
       <div className="frame-nav-list">
         {groups.filter((each) => each.label !== undefined).map(renderGroup)}
       </div>
+      <InquiryItem path={path} onNavigate={onNavigate} />
     </nav>
+  );
+}
+
+/**
+ * 제안/문의 (66.1): a quiet 36px item under the menu list, for guests too. It takes the page it is
+ * pressed on to the form as "보낸 곳" (66.2), but not from the form itself.
+ */
+function InquiryItem({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
+  const { search } = useLocation();
+  const current = path === INQUIRY_PATH;
+  const state: InquiryArrival = current ? {} : { from: `${path}${search}` };
+  return (
+    <div className="frame-inquiry">
+      <Link
+        className="frame-inquiry-link"
+        to={INQUIRY_PATH}
+        state={state}
+        aria-current={current ? 'page' : undefined}
+        onClick={onNavigate}
+      >
+        <NavIcon d={SPEECH} className="frame-nav-icon frame-inquiry-icon" />
+        <span className="frame-word">제안/문의</span>
+      </Link>
+    </div>
   );
 }
 
