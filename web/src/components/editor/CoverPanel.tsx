@@ -3,6 +3,7 @@ import type { Boss, Season } from '../../api';
 import { freeText, readVideoUrl } from '../../tactic/editor/cover';
 import { seasonFits, setCover } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
+import { IgField, IgTextArea } from '../IgField';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { SeasonPicker } from './SeasonPicker';
 
@@ -64,7 +65,7 @@ export function CoverPanel({
         <div className="cover-grid" inert={locked || undefined}>
           <div className="field">
             <label htmlFor={ids.score}>점수</label>
-            <input
+            <IgField
               id={ids.score}
               value={content.score ?? ''}
               aria-invalid={at('score').length > 0 || undefined}
@@ -77,7 +78,7 @@ export function CoverPanel({
           </div>
           <div className="field">
             <label htmlFor={ids.clear}>클리어 타임</label>
-            <input
+            <IgField
               id={ids.clear}
               value={content.clearTime ?? ''}
               aria-invalid={at('clearTime').length > 0 || undefined}
@@ -116,7 +117,7 @@ export function CoverPanel({
           </div>
           <div className="field">
             <label htmlFor={ids.video}>참고 영상</label>
-            <input
+            <IgField
               id={ids.video}
               type="url"
               value={video}
@@ -138,7 +139,7 @@ export function CoverPanel({
           </div>
           <div className="field wide">
             <label htmlFor={ids.description}>설명</label>
-            <textarea
+            <IgTextArea
               id={ids.description}
               value={content.description}
               onChange={(event) => edit((now) => setCover(now, 'description', event.target.value))}

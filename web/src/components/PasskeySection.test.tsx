@@ -159,6 +159,9 @@ describe('PasskeySection (내 정보)', () => {
     fireEvent.change(field, { target: { value: '가'.repeat(41) } });
     const save = within(section()).getByRole('button', { name: '저장' });
     expect(save.getAttribute('aria-disabled')).toBeNull();
+    // 저장 sits inside the field's plate (direction.md 51.2a, 65.1).
+    expect(save.parentElement).toBe(field.parentElement);
+    expect(field.parentElement?.className).toBe('ig-field');
     fireEvent.click(save);
     await act(() => settle());
     const reason = within(section()).getByRole('alert');

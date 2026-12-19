@@ -1691,10 +1691,12 @@ describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.
   const stacked = ['@container steps (inline-size < 70rem)'];
 
   it("is one line, 36px, in the 시점 row's label column", () => {
-    const field = onlyRule('.memo-edit textarea', stacked);
+    const field = onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input', stacked);
     expect(field.get('height')).toBe('2.25rem');
     expect(field.get('min-height')).toBe('2.25rem');
-    expect(field.get('resize')).toBe('none');
+    expect(onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input').get('resize')).toBe(
+      'none',
+    );
     const legend = onlyRule('.timing-editor legend');
     const row = onlyRule('.memo-edit', stacked);
     expect(row.get('grid-template-columns')).toBe(`${legend.get('width')} minmax(0, 1fr)`);
@@ -1706,13 +1708,15 @@ describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.
   });
 
   it('grows to 4 lines while focused, its label kept on the first line (docs PR 285)', () => {
-    expect(onlyRule('.memo-edit textarea', stacked).get('overflow-y')).toBe('hidden');
-    const focused = onlyRule('.memo-edit textarea:focus', stacked);
+    expect(
+      onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input', stacked).get('overflow-y'),
+    ).toBe('hidden');
+    const focused = onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input:focus', stacked);
     expect(
       ['height', 'min-height', 'max-height', 'field-sizing', 'overflow-y'].map((name) =>
         focused.get(name),
       ),
-    ).toEqual(['auto', '2.25rem', 'calc(4 * 1.375rem + 12px + 2px)', 'content', 'auto']);
+    ).toEqual(['auto', '2.25rem', 'calc(4 * 24px + 12px)', 'content', 'auto']);
     expect(onlyRule('.memo-edit', stacked).get('align-items')).toBe('start');
     expect(onlyRule('.memo-edit > label', stacked).get('height')).toBe('2.25rem');
   });
@@ -2066,7 +2070,7 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
-    const field = onlyRule('.field :is(input, select, textarea)');
+    const field = onlyRule('.field :is(input:where(:not(.ig-field-input)), select)');
     expect(
       ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
         (name) => field.get(name),
@@ -2079,9 +2083,9 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--field)',
       'var(--ink)',
     ]);
-    expect(onlyRule('.field :is(input, select, textarea)::placeholder').get('color')).toBe(
-      'var(--ink-muted)',
-    );
+    expect(
+      onlyRule('.field :is(input:where(:not(.ig-field-input)), select)::placeholder').get('color'),
+    ).toBe('var(--ink-muted)');
     // The old rules that drew a paper box in a full --line-strong edge are gone.
     for (const selector of ['.field input', '.field select, .field textarea']) {
       expect(RULES.some((rule) => rule.selector === selector)).toBe(false);
@@ -2089,16 +2093,18 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('edges the whole field on hover, fills it with paper on focus', () => {
-    expect(onlyRule('.field :is(input, select, textarea):hover').get('border-color')).toBe(
-      'var(--line-strong)',
-    );
-    const focus = onlyRule('.field :is(input, select, textarea):focus');
+    expect(
+      onlyRule('.field :is(input:where(:not(.ig-field-input)), select):hover').get('border-color'),
+    ).toBe('var(--line-strong)');
+    const focus = onlyRule('.field :is(input:where(:not(.ig-field-input)), select):focus');
     expect(focus.get('background')).toBe('var(--paper)');
     expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
   });
 
   it('turns an invalid field rose all round, on a 6% rose fill', () => {
-    const invalid = onlyRule('.field :is(input, select, textarea)[aria-invalid="true"]');
+    const invalid = onlyRule(
+      '.field :is(input:where(:not(.ig-field-input)), select)[aria-invalid="true"]',
+    );
     expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
       'var(--error)',
       'color-mix(in srgb, var(--error) 6%, var(--paper))',
@@ -2143,6 +2149,164 @@ describe('the input family (direction.md 51.2)', () => {
     // In a filter row the track stays 56px high (40.1a): the pills grow to fill it.
     expect(onlyRule('.filter .filter-row .segments.is-words > .segment').get('min-height')).toBe(
       'calc(3.5rem - 6px)',
+    );
+  });
+});
+
+describe('the in-game text field ig-field (direction.md 51.2a)', () => {
+  const PLATE = '#f4f8fc';
+
+  it('leans a 44px ig-sub plate under upright text, 16px and 14px in from its ends', () => {
+    const field = onlyRule('.ig-field');
+    expect(
+      ['min-height', 'padding-inline', 'max-width', '--ig-field-plate', '--ig-field-edge'].map(
+        (name) => field.get(name),
+      ),
+    ).toEqual([
+      '2.75rem',
+      '16px 14px',
+      '24rem',
+      'var(--sub-plate)',
+      'inset 0 0 0 1px var(--sub-edge)',
+    ]);
+    const plate = onlyRule('.ig-field::before');
+    expect(
+      ['border-radius', 'background', 'box-shadow', 'transform'].map((name) => plate.get(name)),
+    ).toEqual([
+      '6px',
+      'var(--ig-field-plate)',
+      'var(--ig-field-edge), 0 3px 0 var(--sub-drop)',
+      'skewx(-10deg)',
+    ]);
+    // The plate stays light in both themes, as ig-sub does.
+    expect([tokens('light').get('--sub-plate'), tokens('dark').get('--sub-plate')]).toEqual([
+      PLATE,
+      PLATE,
+    ]);
+  });
+
+  const READ_ONLY = '#e6edf5';
+
+  it('writes sm Bold navy, the placeholder Medium, both readable on either plate', () => {
+    const input = onlyRule('.ig-field-input');
+    expect(
+      ['font-size', 'font-weight', 'color', 'border', 'outline'].map((name) => input.get(name)),
+    ).toEqual(['var(--size-sm)', '700', 'var(--sub-ink)', '0', 'none']);
+    const placeholder = onlyRule('.ig-field-input::placeholder');
+    expect(placeholder.get('font-weight')).toBe('500');
+    for (const ground of [PLATE, READ_ONLY]) {
+      expect(contrast(tokens('dark').get('--sub-ink') ?? '', ground)).toBeGreaterThanOrEqual(8);
+      expect(contrast(placeholder.get('color') ?? '', ground)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('edges the plate navy on hover, fixed blue on focus, fixed red when invalid, both when both', () => {
+    expect(
+      onlyRule('.ig-field:hover:not(:has(> .ig-field-input:read-only))').get('--ig-field-edge'),
+    ).toBe('inset 0 0 0 1px var(--sub-ink)');
+    const invalid = '.ig-field:has(> .ig-field-input[aria-invalid="true"])';
+    const focus = '.ig-field:has(> .ig-field-input:focus)';
+    const both = '.ig-field:has(> .ig-field-input[aria-invalid="true"]:focus)';
+    expect(onlyRule(invalid).get('--ig-field-edge')).toBe('inset 0 0 0 2px #b42332');
+    expect(onlyRule(focus).get('--ig-field-edge')).toBe('inset 0 0 0 2px #0b6fd6');
+    expect(onlyRule(both).get('--ig-field-edge')).toBe(
+      'inset 0 0 0 2px #b42332, inset 0 0 0 4px #0b6fd6',
+    );
+    // Fixed, not --focus and --error: those are for the theme's ground, the plate stays light.
+    for (const ground of [PLATE, READ_ONLY]) {
+      expect(contrast('#0b6fd6', ground)).toBeGreaterThanOrEqual(3);
+      expect(contrast('#b42332', ground)).toBeGreaterThanOrEqual(3);
+    }
+    expect(contrast(tokens('dark').get('--focus') ?? '', PLATE)).toBeLessThan(3);
+    const order = RULES.map((rule) => rule.selector);
+    expect(order.indexOf(both)).toBeGreaterThan(order.indexOf(focus));
+    expect(order.indexOf(focus)).toBeGreaterThan(order.indexOf(invalid));
+  });
+
+  it('lets the input draw the focus where :has() is missing (Firefox before 121)', () => {
+    const fallback = RULES.find(
+      (rule) =>
+        rule.selector === '.ig-field-input:focus-visible' &&
+        rule.within.some((at) => at.includes('@supports not selector(:has(*))')),
+    );
+    expect(fallback?.declarations.get('outline')).toBe('2px solid #0b6fd6');
+  });
+
+  it('tints a read-only or disabled field fog and keeps its edge (an error stays red)', () => {
+    const still = onlyRule('.ig-field:has(> .ig-field-input:read-only)');
+    expect(still.get('--ig-field-plate')).toBe(READ_ONLY);
+    expect(still.has('--ig-field-edge')).toBe(false);
+  });
+
+  it('writes the in-plate 저장 in a blue readable on either plate, no ground under it', () => {
+    const save = onlyRule('.ig-field > .text-action');
+    for (const ground of [PLATE, READ_ONLY]) {
+      expect(contrast(save.get('color') ?? '', ground)).toBeGreaterThanOrEqual(4.5);
+    }
+    // Under the pointer a stronger blue, no underline (51.2b): the light --link-hover, as the plate stays light.
+    const hover = onlyRule('.ig-field > .text-action:hover');
+    expect([hover.get('background'), hover.get('color'), hover.get('text-decoration')]).toEqual([
+      'none',
+      '#07407f',
+      undefined,
+    ]);
+  });
+
+  it('multi-line kind: a fixed 8px clip-path slant, three layers, 4 lines of sm Medium at rest', () => {
+    const multi = onlyRule('.ig-field.is-multi');
+    expect(['--ig-field-slant', 'max-width', 'filter'].map((name) => multi.get(name))).toEqual([
+      'polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)',
+      'none',
+      'drop-shadow(0 3px 0 var(--sub-drop))',
+    ]);
+    expect(onlyRule('.ig-field.is-multi::before').get('background')).toBe('var(--ig-field-out)');
+    expect(onlyRule('.ig-field.is-multi > .ig-field-ring').get('inset')).toBe('var(--ig-field-a)');
+    expect(onlyRule('.ig-field.is-multi::after').get('inset')).toBe(
+      'calc(var(--ig-field-a) + var(--ig-field-b))',
+    );
+    const area = onlyRule('.ig-field.is-multi > .ig-field-input');
+    expect(
+      ['min-height', 'margin', 'padding', 'font-weight', 'line-height', 'resize'].map((name) =>
+        area.get(name),
+      ),
+    ).toEqual(['calc(4 * 24px + 20px)', '0 8px', '10px 6px 10px 8px', '500', '24px', 'vertical']);
+    // The states set its layers with the single-line edge: red out and blue in when both.
+    const both = onlyRule('.ig-field:has(> .ig-field-input[aria-invalid="true"]:focus)');
+    expect([
+      both.get('--ig-field-out'),
+      both.get('--ig-field-in'),
+      both.get('--ig-field-b'),
+    ]).toEqual(['#b42332', '#0b6fd6', '2px']);
+  });
+
+  it('keeps a 44px 지우기 round a 32px face', () => {
+    const clear = onlyRule('.ig-field-clear');
+    expect([clear.get('width'), clear.get('height')]).toEqual(['2.75rem', '2.75rem']);
+    expect(onlyRule('.ig-field-clear-face').get('width')).toBe('2rem');
+  });
+
+  it('brings a system edge back in forced colors, and the 지우기 focus', () => {
+    expect(onlyRule('.ig-field::before', ['@media (forced-colors: active)']).get('border')).toBe(
+      '1px solid canvastext',
+    );
+    expect(
+      onlyRule('.ig-field-clear:focus-visible', ['@media (forced-colors: active)']).get('outline'),
+    ).toBe('2px solid highlight');
+  });
+
+  it('gives the multi-line field a real border in forced colors, a Highlight outline at the focus', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(
+      onlyRule(
+        '.ig-field.is-multi::before, .ig-field.is-multi::after, .ig-field.is-multi > .ig-field-ring',
+        forced,
+      ).get('display'),
+    ).toBe('none');
+    expect(onlyRule('.ig-field.is-multi > .ig-field-input', forced).get('border')).toBe(
+      '1px solid canvastext',
+    );
+    expect(onlyRule('.ig-field.is-multi > .ig-field-input:focus', forced).get('outline')).toBe(
+      '2px solid highlight',
     );
   });
 });

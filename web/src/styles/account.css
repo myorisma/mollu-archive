@@ -625,7 +625,7 @@ p.hint.me-leave {
   gap: var(--space-1);
 }
 
-.inline-form > input {
+.inline-form > .ig-field {
   flex: 1 1 auto;
   min-width: 0;
 }

@@ -23,6 +23,7 @@ import {
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
+import { IgTextArea } from '../components/IgField';
 import { shownTitle } from '../components/tactic/TacticHead';
 import { errorMessage } from '../errorMessages';
 import { shortClockText } from '../tactic/format';
@@ -499,10 +500,9 @@ function ReasonDialog({
         )}
         <div className="field">
           <label htmlFor={`${ids}-reason`}>{label}</label>
-          <textarea
+          <IgTextArea
             ref={field}
             id={`${ids}-reason`}
-            className="reason-box"
             value={reason}
             maxLength={REASON_MAX}
             aria-invalid={empty || undefined}

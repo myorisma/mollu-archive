@@ -18,6 +18,7 @@ import {
 } from '../../tactic/studentSearch';
 import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
+import { IgField } from '../IgField';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 
@@ -126,10 +127,11 @@ export function StudentSearch<C extends PickChoice>({
     <>
       <div className="field picker-search">
         <label htmlFor={searchId}>이름으로 찾기</label>
-        <input
+        <IgField
           className="picker-search-input"
           id={searchId}
           type="text"
+          search
           role="combobox"
           autoComplete="off"
           spellCheck={false}
@@ -141,6 +143,7 @@ export function StudentSearch<C extends PickChoice>({
           aria-describedby={statusId}
           value={query}
           onChange={(event) => onQuery(event.target.value)}
+          onClear={() => onQuery('')}
           onKeyDown={onKeyDown}
         />
       </div>
@@ -249,7 +252,7 @@ export function StudentPicker({
                     onPick(each.student);
                     event.currentTarget
                       .closest('dialog')
-                      ?.querySelector<HTMLElement>('.picker-search-input')
+                      ?.querySelector<HTMLElement>('.picker-search-input > input')
                       ?.focus();
                   }}
                 />

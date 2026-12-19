@@ -15,6 +15,7 @@ import {
 import { CopyButton } from './CopyButton';
 import { Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
+import { IgField } from './IgField';
 import { useLoginPopup } from './LoginPopup';
 
 /**
@@ -204,13 +205,7 @@ export function ShareDialog({
             링크
           </label>
           <div className="share-link-row">
-            <input
-              ref={linkBox}
-              id={`${ids}-link`}
-              className="share-link-input"
-              readOnly
-              value={link}
-            />
+            <IgField ref={linkBox} id={`${ids}-link`} readOnly value={link} />
             <CopyButton label="링크 복사" copy={copy} />
           </div>
           <p role="status" className="share-copied">

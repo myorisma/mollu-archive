@@ -156,6 +156,13 @@
   box-shadow: none;
 }
 
+/* An ig-field (51.2a) has no box of its own: its plate takes the read-only look while locked. */
+.editor-lock.is-locked .ig-field,
+.editor-lock.is-locked .ig-field:hover {
+  --ig-field-plate: #e6edf5;
+  --ig-field-edge: inset 0 0 0 1px var(--sub-edge);
+}
+
 .editor-lock.is-locked .growth-switch {
   border-style: dashed;
   border-color: var(--line-off);
@@ -358,8 +365,9 @@
   margin-inline-start: auto;
 }
 
-.memo-edit textarea {
-  max-width: none;
+/* The memo keeps its own growth on the plate (51.2a, 32.8): no grip. */
+.memo-edit > .ig-field.is-multi > .ig-field-input {
+  resize: none;
 }
 
 /* On a stacked card the memo is one 36px line beside its label, in the 시점 row's label column
@@ -379,13 +387,11 @@
     height: 2.25rem;
   }
 
-  .memo-edit textarea {
+  .memo-edit > .ig-field.is-multi > .ig-field-input {
     height: 2.25rem;
     min-height: 2.25rem;
     padding-block: 6px;
-    line-height: 1.375rem;
     overflow-y: hidden;
-    resize: none;
   }
 
   .picture-field {
@@ -402,10 +408,10 @@
 
   /* While typing it is as tall as its text, up to 4 lines, then scrolls (32.8). The script sizes it
      where field-sizing is missing and shows the first line again on blur. */
-  .memo-edit textarea:focus {
+  .memo-edit > .ig-field.is-multi > .ig-field-input:focus {
     height: auto;
     min-height: 2.25rem;
-    max-height: calc(4 * 1.375rem + 12px + 2px);
+    max-height: calc(4 * 24px + 12px);
     field-sizing: content;
     overflow-y: auto;
   }

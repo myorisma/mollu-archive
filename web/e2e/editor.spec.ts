@@ -796,11 +796,11 @@ test('the window title, the fold and the preview line up', async ({ page, contex
     expect((await boxOf(field)).height, name).toBeCloseTo(44, 1);
   }
   // The season box is a field like them: 44px high and as wide as its row neighbour, 클리어 타임
-  // (direction.md 29.2).
+  // (direction.md 29.2); the neighbour's width is its ig-field plate's (51.2a).
   const season = await boxOf(cover.getByRole('combobox', { name: '시즌' }));
   expect(season.height).toBeCloseTo(44, 0);
   expect(season.width).toBeCloseTo(
-    (await boxOf(cover.getByLabel('클리어 타임', { exact: true }))).width,
+    (await boxOf(cover.getByLabel('클리어 타임', { exact: true }).locator('..'))).width,
     0,
   );
 
