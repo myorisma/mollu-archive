@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/recruitment/banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/recruitment/banners/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["correct"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -427,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -718,6 +750,28 @@ export interface components {
             /** Format: int32 */
             status: number;
             title: string;
+        };
+        AdminRecruitmentBanner: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            eventId?: number | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            periodId: number;
+            pickupStudentIds: number[];
+            rerun: boolean;
+            sourceUrl: string;
+            /** @enum {string} */
+            stackScope: "regular" | "special" | "none";
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            type: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
+        };
+        AdminRecruitmentBannersResponse: {
+            banners: components["schemas"]["AdminRecruitmentBanner"][];
         };
         AdminReport: {
             /** Format: date-time */
@@ -1571,6 +1625,21 @@ export interface components {
             /** @enum {string} */
             type: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
         };
+        RecruitmentBannerInput: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            eventId?: number | null;
+            pickupStudentIds: number[];
+            rerun: boolean;
+            sourceUrl: string;
+            /** @enum {string|null} */
+            stackScope?: "regular" | "special" | "none" | null;
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            type: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
+        };
         RecruitmentBannerPeriod: {
             banners: components["schemas"]["RecruitmentBanner"][];
             /** Format: date-time */
@@ -2371,6 +2440,148 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every banner, newest period first, banners not started yet included. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecruitmentBannersResponse"];
+                };
+            };
+            /** @description `code`: `forbidden`, not the admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentBannerInput"];
+            };
+        };
+        responses: {
+            /** @description Added; a period with the same start and end is shared. No `stackScope`: the type's default. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecruitmentBanner"];
+                };
+            };
+            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerExists`, the notice has a banner for this pickup student. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentBannerInput"];
+            };
+        };
+        responses: {
+            /** @description Corrected; the records of the members who recorded it or a banner of its old or new scope are recalculated. No `stackScope`: the banner's own. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecruitmentBanner"];
+                };
+            };
+            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerExists`, another banner of the notice has this pickup student. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -3521,7 +3732,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;

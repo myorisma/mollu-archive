@@ -53,6 +53,7 @@ class RecruitmentService(
         val mode: PitySource,
         val derivedHalfFailures: Int?,
         val tags: List<Pair<PityTag?, PitySource>>,
+        val pickupFlags: List<Boolean>,
     )
 
     /** What the screen needs besides the facts: names, pictures, the member's records. */
@@ -280,6 +281,11 @@ class RecruitmentService(
         )
         val ids = students.map { it.studentId }.toSet()
         check(dsl.fetchCount(STUDENTS, STUDENTS.ID.`in`(ids)) == ids.size, RecruitmentError.STUDENT_NOT_FOUND)
+        // ★3 students only (plan 3.2); a grade the import has not filled yet passes.
+        check(
+            dsl.fetchCount(STUDENTS, STUDENTS.ID.`in`(ids), STUDENTS.STAR_GRADE.ne(STAR3)) == 0,
+            RecruitmentError.NOT_STAR3,
+        )
         check(
             body.manualHalfFailures == null || body.manualHalfFailures in 0..HALF_FAILURES_MAX,
             RecruitmentError.INVALID_HALF_FAILURES,
@@ -440,10 +446,36 @@ class RecruitmentService(
                     .where(RECRUITMENT_RECORDS.ID.eq(record.id))
                     .execute()
             }
-            if (record.tags != evaluation.entries.map { it.tag to it.source }) {
-                writeStudents(record.id, evaluation.entries, banners.getValue(record.facts.bannerId).facts.pickupIds)
+            val pickupIds = banners.getValue(record.facts.bannerId).facts.pickupIds
+            // A corrected banner can change the pickup student under unchanged tags.
+            if (record.tags != evaluation.entries.map { it.tag to it.source } ||
+                record.pickupFlags != evaluation.entries.map { it.studentId in pickupIds }
+            ) {
+                writeStudents(record.id, evaluation.entries, pickupIds)
             }
         }
+    }
+
+    /**
+     * After an admin banner change (plan 4.2): recalculates the members who recorded [bannerId] or a
+     * banner of [scopes], so the later records of a scope and its 0 prefill follow. Members in ID order.
+     */
+    @Transactional
+    fun recalculateMembers(
+        bannerId: Long?,
+        scopes: Collection<StackScope>,
+    ) {
+        val banners = loadBanners()
+        val stacked = scopes.filter { it != StackScope.NONE }.map { it.code }
+        dsl
+            .selectDistinct(RECRUITMENT_RECORDS.USER_ID)
+            .from(RECRUITMENT_RECORDS)
+            .join(RECRUITMENT_BANNERS)
+            .on(RECRUITMENT_BANNERS.ID.eq(RECRUITMENT_RECORDS.BANNER_ID))
+            .where(RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId).or(RECRUITMENT_BANNERS.STACK_SCOPE.`in`(stacked)))
+            .orderBy(RECRUITMENT_RECORDS.USER_ID)
+            .fetch { it.value1()!! }
+            .forEach { recalculate(it, banners, lockMember(it)) }
     }
 
     /** Replaces the record's ★3 rows. */
@@ -595,6 +627,7 @@ class RecruitmentService(
                 mode = codeValueOf<PitySource>(r.pityMode!!)!!,
                 derivedHalfFailures = r.derivedHalfFailures?.toInt(),
                 tags = tags,
+                pickupFlags = rows.map { it.pickup!! },
             )
         }
     }
@@ -658,5 +691,6 @@ class RecruitmentService(
         const val HALF_FAILURES_MAX = 99
         const val MEMO_MAX = 500
         const val GEMS_PER_PULL = 120
+        const val STAR3: Short = 3
     }
 }

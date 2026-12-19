@@ -1,0 +1,180 @@
+package mollu.archive.recruitment
+
+import jakarta.servlet.http.Cookie
+import mollu.archive.account.Role
+import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
+import mollu.archive.security.problem
+import mollu.archive.security.withCsrf
+import mollu.archive.tactic.TacticDbTest
+import mollu.archive.tactic.TacticTestData.SPECIAL_20001
+import mollu.archive.tactic.TacticTestData.STRIKER_10001
+import mollu.archive.tactic.TacticTestData.STRIKER_9001
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
+import kotlin.test.assertEquals
+
+/**
+ * `/admin/recruitment/banners` (recruitment record plan 7, 4.2): admins only; add shares a period and
+ * takes the type's scope; a correction recalculates the members' stored records. Made-up banners only.
+ */
+class AdminRecruitmentApiTest : TacticDbTest() {
+    private lateinit var admin: Cookie
+    private lateinit var member: Cookie
+
+    @BeforeEach
+    fun sessions() {
+        dsl.execute("truncate recruitment_periods restart identity cascade")
+        admin = memberSessionCookie(insertMember("recruit-admin", role = "admin"), Role.ADMIN)
+        member = memberSessionCookie(insertMember("recruit-member"), Role.MEMBER)
+    }
+
+    private fun body(
+        students: String,
+        type: String = "pickup",
+        start: String = "2026-11-18T11:00+09:00",
+        end: String = "2026-12-02T10:59+09:00",
+        source: String = "https://example.com/notice/1",
+        extra: String = "",
+    ) = """{"startsAt": "$start", "endsAt": "$end", "type": "$type", "pickupStudentIds": [$students],
+           "sourceUrl": "$source"$extra}"""
+
+    private fun add(
+        json: String,
+        session: Cookie = admin,
+    ) = mockMvc.post("/api/v1/admin/recruitment/banners") {
+        cookie(session)
+        with(mockMvc.withCsrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = json
+    }
+
+    private fun correct(
+        id: Long,
+        json: String,
+    ) = mockMvc.put("/api/v1/admin/recruitment/banners/$id") {
+        cookie(admin)
+        with(mockMvc.withCsrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = json
+    }
+
+    private fun idOf(json: String): Long =
+        Regex("\"id\":(\\d+)")
+            .find(
+                add(json)
+                    .andExpect { status { isCreated() } }
+                    .andReturn()
+                    .response.contentAsString,
+            )!!
+            .groupValues[1]
+            .toLong()
+
+    private fun saveRecord(
+        bannerId: Long,
+        json: String,
+    ) = mockMvc
+        .put("/api/v1/me/recruitment/records/$bannerId") {
+            cookie(member)
+            with(mockMvc.withCsrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = json
+        }.andExpect { status { isOk() } }
+
+    @Test
+    fun `only the admin reaches the banner API`() {
+        mockMvc.get("/api/v1/admin/recruitment/banners") { cookie(member) }.andExpect { status { isForbidden() } }
+        add(body("$STRIKER_9001"), member).andExpect { status { isForbidden() } }
+        mockMvc.get("/api/v1/admin/recruitment/banners") { cookie(admin) }.andExpect {
+            status { isOk() }
+            jsonPath("$.banners.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `an added banner shares the period of the same times and takes its type's scope`() {
+        add(body("$STRIKER_9001")).andExpect {
+            status { isCreated() }
+            jsonPath("$.stackScope") { value("regular") }
+            jsonPath("$.startsAt") { value("2026-11-18T02:00:00Z") }
+        }
+        // A launch-era tab: the ★3 first, a ★2 second.
+        dsl.execute("update students set star_grade = 2 where id = $SPECIAL_20001")
+        add(body("$STRIKER_10001, $SPECIAL_20001", type = "fes")).andExpect {
+            jsonPath("$.stackScope") { value("special") }
+            jsonPath("$.pickupStudentIds.length()") { value(2) }
+        }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_PERIODS))
+        mockMvc.get("/api/v1/admin/recruitment/banners") { cookie(admin) }.andExpect {
+            jsonPath("$.banners.length()") { value(2) }
+        }
+
+        add(body("$STRIKER_9001")).andExpect { problem(409, "bannerExists") }
+        val refused =
+            mapOf(
+                body("$STRIKER_9001", start = "2026-12-02T10:59+09:00", source = "https://example.com/2") to
+                    "invalidBanner",
+                body("", source = "https://example.com/2") to "invalidBanner",
+                body("$STRIKER_9001, $STRIKER_9001", source = "https://example.com/2") to "invalidBanner",
+                body("$STRIKER_9001", source = "http://example.com/2") to "invalidBanner",
+                body("$STRIKER_9001", source = "https://example.com/2", extra = ", \"eventId\": 0") to "invalidBanner",
+                body("1", source = "https://example.com/2") to "studentNotFound",
+                body("$SPECIAL_20001", source = "https://example.com/2") to "notStar3",
+            )
+        for ((json, code) in refused) add(json).andExpect { problem(400, code) }
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_BANNERS))
+    }
+
+    @Test
+    fun `a correction recalculates the stored records of the members it can move`() {
+        val earlier = idOf(body("$STRIKER_9001"))
+        val later =
+            idOf(
+                body(
+                    "$STRIKER_10001",
+                    start = "2026-12-02T11:00+09:00",
+                    end = "2026-12-16T10:59+09:00",
+                    source = "https://example.com/notice/2",
+                ),
+            )
+        // An earlier banner of the scope exists, so the later one has no start stack: manual.
+        saveRecord(later, """{"gemPulls": 10, "endStack": 10}""")
+        assertEquals(null, dsl.fetchValue(RECRUITMENT_RECORDS.START_STACK))
+        assertEquals("manual", dsl.fetchValue(RECRUITMENT_RECORDS.PITY_MODE))
+
+        // The earlier banner moves to the other scope and other times: the later one is now its
+        // scope's first, so it starts from 0, and the earlier period, now empty, goes.
+        correct(
+            earlier,
+            body("$STRIKER_9001", start = "2026-11-25T11:00+09:00", extra = ", \"stackScope\": \"special\""),
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.stackScope") { value("special") }
+        }
+        assertEquals(0.toShort(), dsl.fetchValue(RECRUITMENT_RECORDS.START_STACK))
+        assertEquals("auto", dsl.fetchValue(RECRUITMENT_RECORDS.PITY_MODE))
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_PERIODS))
+
+        // A correction without a scope keeps the banner's own.
+        correct(earlier, body("$STRIKER_9001")).andExpect { jsonPath("$.stackScope") { value("special") } }
+        correct(0, body("$STRIKER_9001")).andExpect { problem(404, "bannerNotFound") }
+    }
+
+    @Test
+    fun `a corrected pickup student rewrites the stored pickup flags`() {
+        // Before the stack rule: no tags, so only the flag tells the change.
+        val old = idOf(body("$STRIKER_9001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
+        saveRecord(old, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $STRIKER_10001}]}""")
+        assertEquals(false, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PICKUP))
+
+        correct(old, body("$STRIKER_10001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
+            .andExpect { status { isOk() } }
+        assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PICKUP))
+    }
+}

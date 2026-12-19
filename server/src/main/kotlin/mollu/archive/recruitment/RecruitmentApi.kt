@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.web.ErrorResponseException
 import java.time.Instant
+import java.time.OffsetDateTime
 
 /** The event a banner belongs to (plan 3.1): the run's own ID, and the name "<name> 픽업" shows. */
 data class RecruitmentEvent(
@@ -183,6 +184,41 @@ data class RecruitmentRecordRequest(
     val memo: String? = null,
 )
 
+/** `POST /admin/recruitment/banners` and `PUT /admin/recruitment/banners/{id}` (plan 3.1, 7). */
+data class RecruitmentBannerInput(
+    /** The period's Korean start and end; banners with the same two share a period (plan 3.1). */
+    val startsAt: OffsetDateTime,
+    val endsAt: OffsetDateTime,
+    val type: BannerType,
+    val rerun: Boolean = false,
+    /** The run's own `game_events` ID (a rerun run 10000 and up); null for a rerun with no event. */
+    val eventId: Int? = null,
+    /** The ★3 pickup student first; a second only for a launch-era tab. */
+    val pickupStudentIds: List<Int>,
+    /** Null: the type's default (plan 3.1), or on a correction the banner's own. */
+    val stackScope: StackScope? = null,
+    val sourceUrl: String,
+)
+
+/** One banner on the admin list. */
+data class AdminRecruitmentBanner(
+    val id: Long,
+    val periodId: Long,
+    val startsAt: Instant,
+    val endsAt: Instant,
+    val type: BannerType,
+    val rerun: Boolean,
+    val eventId: Int?,
+    val pickupStudentIds: List<Int>,
+    val stackScope: StackScope,
+    val sourceUrl: String,
+)
+
+/** `GET /admin/recruitment/banners`: every banner, newest period first, future ones included. */
+data class AdminRecruitmentBannersResponse(
+    val banners: List<AdminRecruitmentBanner>,
+)
+
 /** `PUT /me/recruitment/settings`. */
 data class RecruitmentSettings(
     val pityAuto: Boolean,
@@ -207,6 +243,22 @@ enum class RecruitmentError(
     STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student."),
     INVALID_HALF_FAILURES(HttpStatus.BAD_REQUEST, "invalidHalfFailures", "The 반천장 실패 count is 0 to 99."),
     INVALID_MEMO(HttpStatus.BAD_REQUEST, "invalidMemo", "The memo is at most 500 characters."),
+    NOT_STAR3(
+        HttpStatus.BAD_REQUEST,
+        "notStar3",
+        "A record names only ★3 students, and a banner's first pickup student is a ★3 student.",
+    ),
+    INVALID_BANNER(
+        HttpStatus.BAD_REQUEST,
+        "invalidBanner",
+        "The period ends after it starts; one or two different pickup students; an event ID above 0; " +
+            "an https source address of at most 500 characters.",
+    ),
+    BANNER_EXISTS(
+        HttpStatus.CONFLICT,
+        "bannerExists",
+        "The source notice already has a banner for this pickup student.",
+    ),
 }
 
 /** Written by Spring MVC's problem+json handling, as [mollu.archive.account.AccountException]. */

@@ -646,6 +646,7 @@ internal class BaseDataTables(
                 STUDENTS.HAS_UNIQUE_ITEM to effective.hasUniqueItem,
                 STUDENTS.LINKED_STUDENT_ID to effective.linkedStudentId,
                 STUDENTS.RECRUIT_KIND to effective.recruitKind?.code,
+                STUDENTS.STAR_GRADE to effective.starGrade?.toShort(),
                 STUDENTS.SOURCE to BaseDataJson.write(source),
                 STUDENTS.SOURCE_MISSING_SINCE to null,
                 STUDENTS.UPDATED_AT to now,
@@ -872,6 +873,7 @@ internal class BaseDataTables(
             hasUniqueItem = hasUniqueItem!!,
             linkedStudentId = linkedStudentId,
             recruitKind = recruitKind?.let { code<RecruitKind>(it) },
+            starGrade = starGrade?.toInt(),
         )
 
     private fun BossesRecord.toFacts(terrains: List<Terrain>) =

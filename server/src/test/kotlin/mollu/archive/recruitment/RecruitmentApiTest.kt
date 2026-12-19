@@ -88,7 +88,7 @@ class RecruitmentApiTest : TacticDbTest() {
             .set(RECRUITMENT_BANNERS.EVENT_ID, eventId)
             .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, student)
             .set(RECRUITMENT_BANNERS.STACK_SCOPE, scope)
-            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice")
+            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice/$period")
             .set(RECRUITMENT_BANNERS.CREATED_AT, at)
             .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
             .returningResult(RECRUITMENT_BANNERS.ID)
@@ -266,6 +266,16 @@ class RecruitmentApiTest : TacticDbTest() {
             )!!
         save(notStarted, "{}").andExpect { problem(404, "bannerNotFound") }
         assertEquals(0, dsl.fetchCount(RECRUITMENT_RECORDS))
+    }
+
+    @Test
+    fun `only ★3 students are recorded, and a grade not imported yet passes`() {
+        dsl.execute("update students set star_grade = 2 where id = $STRIKER_10001")
+        val body = { id: Int ->
+            """{"gemPulls": 10, "star3Count": 1, "endStack": 10, "students": [{"studentId": $id}]}"""
+        }
+        save(november, body(STRIKER_10001)).andExpect { problem(400, "notStar3") }
+        save(november, body(SPECIAL_20001)).andExpect { status { isOk() } }
     }
 
     @Test
