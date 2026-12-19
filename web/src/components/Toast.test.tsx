@@ -19,6 +19,24 @@ function Probe() {
   return null;
 }
 
+/** The page under the toasts: a heading, the copy that fails, and the frame's menu between. */
+function Page({ copy = true }: { copy?: boolean }) {
+  return (
+    <ToastProvider>
+      <Probe />
+      <main>
+        <h1>내 정보</h1>
+        {copy && (
+          <button type="button" onClick={() => show('error', '복사하지 못했습니다.')}>
+            복사
+          </button>
+        )}
+        <button type="button">메뉴</button>
+      </main>
+    </ToastProvider>
+  );
+}
+
 describe('toasts (direction.md 65.4)', () => {
   it('stays 4 s, a second more for every 20 characters over 20, at most 6 s', () => {
     expect(doneTime('가'.repeat(20))).toBe(4000);
@@ -26,24 +44,6 @@ describe('toasts (direction.md 65.4)', () => {
     expect(doneTime('가'.repeat(40))).toBe(5000);
     expect(doneTime('가'.repeat(200))).toBe(6000);
   });
-
-  /** The page under the toasts: a heading, the copy that fails, and the frame's menu between. */
-  function Page({ copy = true }: { copy?: boolean }) {
-    return (
-      <ToastProvider>
-        <Probe />
-        <main>
-          <h1>내 정보</h1>
-          {copy && (
-            <button type="button" onClick={() => show('error', '복사하지 못했습니다.')}>
-              복사
-            </button>
-          )}
-          <button type="button">메뉴</button>
-        </main>
-      </ToastProvider>
-    );
-  }
 
   it('gives the focus back to what raised the error when 닫기 closes it, past other stops (59.1)', () => {
     vi.useFakeTimers();
