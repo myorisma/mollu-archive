@@ -1,4 +1,10 @@
-import type { InputHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react';
+import type {
+  InputHTMLAttributes,
+  MouseEvent,
+  ReactNode,
+  Ref,
+  TextareaHTMLAttributes,
+} from 'react';
 
 /**
  * The site's single-line text field `ig-field` (direction.md 51.2a): the input on the leaned white
@@ -68,5 +74,28 @@ function MagnifierIcon() {
       <circle cx="7" cy="7" r="4.75" />
       <path d="M10.5 10.5 14 14" />
     </svg>
+  );
+}
+
+/**
+ * The multi-line kind of `ig-field` (direction.md 51.2a): the textarea on the same plate, leaned by
+ * a fixed 8px clip-path slant at any height instead of a skew. Three polygon layers draw the edge
+ * (the wrapper's `::before`), an inner ring for a marked field with the focus (`.ig-field-ring`)
+ * and the fill (`::after`); the states are the single-line field's.
+ */
+export function IgTextArea({
+  ref,
+  className,
+  ...area
+}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'className'> & {
+  ref?: Ref<HTMLTextAreaElement>;
+  /** Added to the plate (`ig-field is-multi`). */
+  className?: string;
+}) {
+  return (
+    <span className={className ? `ig-field is-multi ${className}` : 'ig-field is-multi'}>
+      <span className="ig-field-ring" aria-hidden="true" />
+      <textarea ref={ref} className="ig-field-input" {...area} />
+    </span>
   );
 }

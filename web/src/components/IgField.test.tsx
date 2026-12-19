@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IgField } from './IgField';
+import { IgField, IgTextArea } from './IgField';
 
 afterEach(cleanup);
 
@@ -105,5 +105,22 @@ describe('IgField (direction.md 51.2a)', () => {
     const save = screen.getByRole('button', { name: '저장' });
     expect(save.parentElement?.className).toBe('ig-field');
     expect(save.previousElementSibling).toBe(screen.getByRole('textbox', { name: '닉네임' }));
+  });
+
+  it('multi-line kind: the textarea on the plate with its ring layer, label and aria passed', () => {
+    const ref = createRef<HTMLTextAreaElement>();
+    render(
+      <>
+        <label htmlFor="d">설명</label>
+        <IgTextArea ref={ref} id="d" className="wide" aria-invalid value="" onChange={() => {}} />
+      </>,
+    );
+    const area = screen.getByRole('textbox', { name: '설명' });
+    expect(area).toBe(ref.current);
+    expect(area.tagName).toBe('TEXTAREA');
+    expect(area.getAttribute('aria-invalid')).toBe('true');
+    expect(area.parentElement?.className).toBe('ig-field is-multi wide');
+    const ring = area.previousElementSibling;
+    expect([ring?.className, ring?.getAttribute('aria-hidden')]).toEqual(['ig-field-ring', 'true']);
   });
 });

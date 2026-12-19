@@ -130,7 +130,6 @@ details[open] > .fold-summary::after {
   align-content: start;
 }
 
-.cover-grid .field :is(input, select, textarea),
 .cover-grid .ig-field {
   max-width: none;
 }

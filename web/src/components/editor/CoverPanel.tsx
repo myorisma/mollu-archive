@@ -3,7 +3,7 @@ import type { Boss, Season } from '../../api';
 import { freeText, readVideoUrl } from '../../tactic/editor/cover';
 import { seasonFits, setCover } from '../../tactic/editor/edit';
 import type { EditorField } from '../../tactic/editor/reasons';
-import { IgField } from '../IgField';
+import { IgField, IgTextArea } from '../IgField';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 import { SeasonPicker } from './SeasonPicker';
 
@@ -139,7 +139,7 @@ export function CoverPanel({
           </div>
           <div className="field wide">
             <label htmlFor={ids.description}>설명</label>
-            <textarea
+            <IgTextArea
               id={ids.description}
               value={content.description}
               onChange={(event) => edit((now) => setCover(now, 'description', event.target.value))}

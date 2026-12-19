@@ -455,11 +455,6 @@
   margin-top: var(--space-3);
 }
 
-.field textarea.report-note-box {
-  min-height: 4.5rem;
-  height: 4.5rem;
-}
-
 .report-counter {
   justify-self: end;
   color: var(--ink-muted);
