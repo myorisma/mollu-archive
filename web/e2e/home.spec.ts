@@ -15,19 +15,67 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await expect(page.getByRole('contentinfo').getByText('SchaleDB')).toHaveCount(0);
 
   // The home of design 62: 지금 진행 중 and its panels; no server status and no write button
-  // (direction.md 5.9). With no schedule on the test server, its only links are the 공식 링크.
+  // (direction.md 5.9). With no schedule on the test server, its only links are the 공식 링크 and
+  // the 몰루 아카이브 소식 panel's.
   await expect(page.getByTestId('health')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
     /^지금 진행 중/,
   );
   await expect(page.locator('.home-links a')).toHaveCount(8);
-  await expect(page.getByRole('main').locator('a:not(.home-links a)')).toHaveCount(0);
+  await expect(page.getByRole('main').locator('a:not(.home-links a, .home-news a)')).toHaveCount(0);
 
   // The real 401 of GET /api/v1/me makes the account place offer the login popup (5.1a).
   const login = page.locator('.frame-side').getByRole('button', { name: '로그인' });
   await expect(login).toHaveAttribute('aria-haspopup', 'dialog');
   await login.click();
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
+});
+
+test('the home 소식 panel links each entry and the whole list on /news, one line at every width', async ({
+  page,
+}) => {
+  for (const width of [375, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const panel = page.getByRole('region', { name: '몰루 아카이브 소식' });
+    const lines = panel.locator('li');
+    await expect(lines.first()).toBeVisible();
+    expect(await lines.count()).toBeLessThanOrEqual(3);
+    // One line each (direction.md 50.5): the row is the link's 44px, the link never wraps.
+    for (const box of await lines.evaluateAll((items) =>
+      items.map((item) => item.getBoundingClientRect().height),
+    )) {
+      expect(box).toBeLessThanOrEqual(45);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  }
+
+  const panel = page.getByRole('region', { name: '몰루 아카이브 소식' });
+  await panel.getByRole('link', { name: '몰루 아카이브를 열었습니다' }).click();
+  await expect(page).toHaveURL(/\/news#2026-12-19-open$/);
+  await expect(page).toHaveTitle('몰루 아카이브 소식 · 몰루 아카이브');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브 소식');
+  const entry = page.getByRole('heading', { level: 2, name: '몰루 아카이브를 열었습니다' });
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
+  // The h2 title stays on one line at the narrowest width.
+  await page.setViewportSize({ width: 375, height: 900 });
+  const rows = await entry.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  });
+  expect(rows).toBe(1);
+
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: '몰루 아카이브 소식' })
+    .getByRole('link', { name: '전체 보기 ›' })
+    .click();
+  await expect(page).toHaveURL(/\/news$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 });
 
 test('the references page names the data source and links the font license', async ({ page }) => {

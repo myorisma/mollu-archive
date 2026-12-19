@@ -455,6 +455,8 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-region: 11px',
+      // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
+      '.news-kind: 11px',
       '.home-links a: 13px',
       '.home-link-mark: 11px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
