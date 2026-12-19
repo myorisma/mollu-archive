@@ -13,7 +13,6 @@ import { IconsProvider } from './components/GameIcons';
 import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
 import { SiteFrame } from './components/SiteFrame';
-import { ToastProvider } from './components/Toast';
 import { tidyPath } from './navigation';
 import { NEWS_PATH } from './news';
 import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
@@ -52,11 +51,9 @@ function Layout() {
     <AccountProvider>
       <IconsProvider>
         <LoginPopupProvider>
-          <ToastProvider>
-            <SiteFrame path={path}>
-              <Outlet />
-            </SiteFrame>
-          </ToastProvider>
+          <SiteFrame path={path}>
+            <Outlet />
+          </SiteFrame>
         </LoginPopupProvider>
       </IconsProvider>
     </AccountProvider>
