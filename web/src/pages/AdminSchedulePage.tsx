@@ -29,6 +29,7 @@ import {
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
 import { IgField, IgTextArea } from '../components/IgField';
+import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage } from '../errorMessages';
 import { KIND_LABELS } from '../labels';
@@ -492,6 +493,7 @@ function NoticeTable({
             <span className="schedule-source">
               공지 {notice.noticeDate} ·{' '}
               <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
+                <ExternalIcon />
                 {notice.sourceUrl}
               </a>
             </span>

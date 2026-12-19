@@ -58,8 +58,15 @@
   padding: 0;
   color: var(--link);
   font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+}
+
+/* Inside the sentence it is Bold, not coloured alone (direction.md 51.2b). */
+.share-error .link-button.text-link {
+  font-weight: 700;
+}
+
+.link-button.text-link:hover:not([aria-disabled="true"]) {
+  color: var(--link-hover);
 }
 
 /*

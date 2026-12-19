@@ -46,15 +46,25 @@ h3 {
   line-height: 1.2;
 }
 
-/* A link in the text is always underlined: its color alone is too close to the ink (direction.md
-   2.3). */
+/* Links have no underline; a hover turns them stronger (direction.md 51.2b). Inside a sentence a
+   link is Bold, as its colour alone is too close to the ink. */
 a {
   color: var(--link);
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 
 a:hover {
-  color: var(--ink);
+  color: var(--link-hover);
+}
+
+/* The external-link icon before a link's words: the text's size and colour (direction.md 51.2b). */
+.external-icon {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 4px;
+  vertical-align: -0.125em;
 }
 
 :focus-visible {

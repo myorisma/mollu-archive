@@ -118,3 +118,18 @@ export function HeartIcon({ on }: { on: boolean }) {
     </svg>
   );
 }
+
+/**
+ * The external-link icon before a link's words (direction.md 51.2b): a square open at its top right
+ * with an arrow leaving it, at the text's size (1em) and in its colour.
+ */
+export function ExternalIcon() {
+  return (
+    <svg className="external-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M7 2.75H4a1.25 1.25 0 0 0-1.25 1.25v8A1.25 1.25 0 0 0 4 13.25h8A1.25 1.25 0 0 0 13.25 12V9M9.5 2.75h3.75V6.5M13.25 2.75 7.75 8.25"
+        {...LINE}
+      />
+    </svg>
+  );
+}

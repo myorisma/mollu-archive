@@ -359,10 +359,12 @@ details[open] > .fold-summary::after {
   color: var(--ink);
   font: inherit;
   font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.palette-link:hover {
+  color: var(--link-hover);
 }
 
 /* A grid, not a flex row: in the flex row the input did not shrink, and the button went past the

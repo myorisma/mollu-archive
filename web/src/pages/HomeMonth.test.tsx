@@ -128,6 +128,7 @@ describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.m
     const link = within(notices[0] as HTMLElement).getByRole('link', { name: /공식 공지/ });
     expect(link.getAttribute('href')).toBe('https://example.com/notice/1');
     expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
     expect(notices[1].querySelector('.home-note-maintenance')).toBeNull();
   });
 
@@ -209,7 +210,9 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
     const all = within(links).getAllByRole('link');
     expect(all).toHaveLength(8);
     expect(all.every((each) => each.getAttribute('target') === '_blank')).toBe(true);
-    expect(all[0].textContent).toBe('X 블루 아카이브↗ (새 탭)');
+    // direction.md 51.2b: the external-link icon before the words, no trailing ↗.
+    expect(all[0].textContent).toBe('X 블루 아카이브 (새 탭)');
+    expect(all.every((each) => each.firstElementChild?.matches('svg.external-icon'))).toBe(true);
     expect([...links.querySelectorAll('dt')].map((each) => each.textContent)).toEqual([
       '한국',
       '일본',
