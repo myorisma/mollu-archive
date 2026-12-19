@@ -338,6 +338,11 @@ test('an empty code saves from its own field, and the result is a toast under th
   await expect(page.locator('.namecard-code-text')).toHaveText('ABCDEFGH');
   const top = (await toast.boundingBox())?.y ?? 0;
   expect(top, 'the toast is under the top bar').toBeGreaterThanOrEqual(60);
+  // The copy icon (66.8): a 32px square in a 44px hit area.
+  const copy = page.getByRole('button', { name: '친구 코드 복사' });
+  const hit = await copy.boundingBox();
+  const face = await copy.locator('.copy-face').boundingBox();
+  expect([hit?.width, hit?.height, face?.width, face?.height]).toEqual([44, 44, 32, 32]);
   // From 64rem the stack is centred over the content area, right of the 15rem sidebar.
   await page.setViewportSize({ width: 1280, height: 800 });
   const stack = await page.locator('.toasts').boundingBox();

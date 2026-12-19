@@ -19,6 +19,7 @@ import {
   suspendedText,
 } from '../errorMessages';
 import { TacticNames } from '../tactic/names';
+import { COPY_FAILED, CopyButton } from './CopyButton';
 import { StudentPicker } from './editor/StudentPicker';
 import { EditButton, InlineEdit } from './InlineEdit';
 import { LogoutButton } from './LogoutButton';
@@ -439,7 +440,7 @@ function Code({
             }}
           />
         </span>
-        <CopyCode code={value} />
+        <CopyCode code={value} label={label} />
       </div>
     );
   }
@@ -499,49 +500,30 @@ function Code({
   );
 }
 
-/**
- * The code and "복사" (direction.md 5.10b "Copy"): the clipboard, and "복사했습니다" for 2 seconds;
- * when the clipboard is refused the code is selected and a line says how to copy it.
- */
-function CopyCode({ code }: { code: string }) {
+/** A set code, then its copy icon (66.8): a done toast, or the code selected and an error toast. */
+function CopyCode({ code, label }: { code: string; label: string }) {
   const text = useRef<HTMLSpanElement>(null);
-  const [state, setState] = useState<'copied' | 'failed' | null>(null);
+  const toast = useToast();
 
-  useEffect(() => {
-    if (state !== 'copied') return;
-    const timer = setTimeout(() => setState(null), 2000);
-    return () => clearTimeout(timer);
-  }, [state]);
-
-  async function copy() {
+  async function copy(): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(code);
-      setState('copied');
+      toast('done', `${label}를 복사했습니다.`);
+      return true;
     } catch {
       const selection = window.getSelection();
       if (text.current && selection) selection.selectAllChildren(text.current);
-      setState('failed');
+      toast('error', COPY_FAILED);
+      return false;
     }
   }
 
   return (
-    <>
-      <span className="namecard-code-value">
-        <span ref={text} className="namecard-code-text">
-          {code}
-        </span>
-        <button type="button" className="text-action" onClick={copy}>
-          복사
-        </button>
-        <span role="status" className="namecard-copied">
-          {state === 'copied' ? '복사했습니다' : ''}
-        </span>
+    <span className="namecard-code-value">
+      <span ref={text} className="namecard-code-text">
+        {code}
       </span>
-      {state === 'failed' && (
-        <p role="alert" className="hint error">
-          복사하지 못했습니다. 길게 눌러 복사해 주세요.
-        </p>
-      )}
-    </>
+      <CopyButton label={`${label} 복사`} copy={copy} />
+    </span>
   );
 }

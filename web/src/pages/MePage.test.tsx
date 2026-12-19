@@ -429,21 +429,26 @@ describe('the 명함 codes', () => {
     });
   });
 
-  it('copies a code, and says how when the clipboard is refused', async () => {
+  it('copies a code with its icon (66.8): a check and a toast, and says how when refused', async () => {
     serveMember(member({ memberCode: 'AB12CD34EF' }));
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     await openCard();
 
-    fireEvent.click(within(card()).getByRole('button', { name: '복사' }));
+    const icon = within(card()).getByRole('button', { name: '회원 코드 복사' });
+    expect(icon.textContent).toBe('');
+    expect(icon.title).toBe('회원 코드 복사');
+    fireEvent.click(icon);
     await act(() => settle());
     expect(writeText).toHaveBeenCalledWith('AB12CD34EF');
-    expect(card().querySelector('.namecard-copied')?.textContent).toBe('복사했습니다');
+    expect(doneToast()).toBe('회원 코드를 복사했습니다.');
+    expect(icon.querySelector('.copy-check')).not.toBeNull();
+    expect(card().querySelector('.namecard-copied')).toBeNull();
 
     writeText.mockImplementation(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
-    fireEvent.click(within(card()).getByRole('button', { name: '복사' }));
+    fireEvent.click(icon);
     await act(() => settle());
-    expect(within(card()).getByRole('alert').textContent).toBe(
+    expect(document.querySelector('.toast.is-error [role="alert"]')?.textContent).toBe(
       '복사하지 못했습니다. 길게 눌러 복사해 주세요.',
     );
     expect(window.getSelection()?.toString()).toBe('AB12CD34EF');
