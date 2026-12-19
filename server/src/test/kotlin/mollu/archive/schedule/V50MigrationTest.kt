@@ -34,7 +34,7 @@ class V50MigrationTest {
     }
 
     @Test
-    fun `V50 gives a main story without a part part 1, and leaves the rest as it is`() {
+    fun `V50 gives a main story without a part part 1 and the mapped volume its picture, and leaves the rest`() {
         migrate("48")
         dataSource.connection.use { c ->
             val insert =
@@ -46,6 +46,7 @@ class V50MigrationTest {
             for ((kind, details) in listOf(
                 "main_story" to """{"volume": "Vol.9 가짜 편", "chapter": 2}""",
                 "main_story" to """{"part": 2, "volume": "Ex. 가짜 편", "chapter": 1}""",
+                "main_story" to """{"volume": "Vol.4 카르바노그의 토끼 편", "chapter": 3}""",
                 "other" to """{"label": "가짜 일정"}""",
             )) {
                 insert.setString(1, kind)
@@ -67,6 +68,9 @@ class V50MigrationTest {
             listOf(
                 """{"part": 1, "volume": "Vol.9 가짜 편", "chapter": 2}""",
                 """{"part": 2, "volume": "Ex. 가짜 편", "chapter": 1}""",
+                // The one label the removed main-story-art.json mapped keeps its picture.
+                """{"part": 1, "volume": "Vol.4 카르바노그의 토끼 편", "chapter": 3, """ +
+                    """"pictureKey": "stories/main-volume/vol-4"}""",
                 """{"label": "가짜 일정"}""",
             ),
             rows,

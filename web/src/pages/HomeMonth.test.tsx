@@ -183,6 +183,24 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
     );
   });
 
+  it("shows no banner when Korea's latest has none, even if Japan's has one", async () => {
+    const chapter = {
+      part: 2,
+      volume: 'Vol.4 시험 편',
+      chapter: 3,
+      startsAt: '2026-12-09T02:00:00Z',
+    };
+    stubFetch({
+      mainStory: {
+        kr: { ...chapter, pictureUrl: null },
+        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/vol-4-abc.webp' },
+      },
+    });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '메인 스토리' });
+    expect(block.querySelector('.home-story-art')).toBeNull();
+  });
+
   it('draws no 메인 스토리 without a chapter, and always the eight official links in new tabs', async () => {
     stubFetch({});
     render(<App />);

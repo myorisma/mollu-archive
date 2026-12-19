@@ -110,7 +110,8 @@ function VolumeBanner({ src }: { src: string }) {
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
-  const picture = story.kr?.pictureUrl ?? story.jp?.pictureUrl;
+  // The Japanese latest's picture only when Korea has no entry (62.8).
+  const picture = story.kr ? story.kr.pictureUrl : story.jp?.pictureUrl;
   return (
     <HomePanel id="home-story" title="메인 스토리" className="home-story">
       {picture && <VolumeBanner src={picture} />}

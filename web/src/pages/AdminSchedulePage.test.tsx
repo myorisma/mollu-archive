@@ -248,7 +248,7 @@ describe('AdminSchedulePage', () => {
     fireEvent.click(button('미리보기'));
 
     // The last saved entry of the volume (chapter 2) gives its key; the text shows it.
-    const pick = await screen.findByRole('group', { name: 'Vol.2 가짜 편 권 그림' });
+    const pick = await screen.findByRole('group', { name: 'Vol.2 가짜 편 그림' });
     const chosen = () =>
       within(pick)
         .getAllByRole('radio')
@@ -265,10 +265,51 @@ describe('AdminSchedulePage', () => {
     await waitFor(() => expect(previews()).toHaveLength(2));
     await waitFor(() => expect(chosen()).toEqual(['그림 없음']));
     expect(previews()[1]).toEqual(draft);
+    // An edit and a new 미리보기 keep the pick: the volume is not filled again.
+    const edited = { ...draft, noticeDate: '2026-01-02' };
+    fireEvent.change(draftField(), { target: { value: JSON.stringify(edited) } });
+    fireEvent.click(button('미리보기'));
+    await waitFor(() => expect(previews()).toHaveLength(3));
+    expect(previews()[2]).toEqual(edited);
     await waitFor(() => expect(isOff(button('저장'))).toBe(false));
     fireEvent.click(button('저장'));
     await screen.findByText(/저장했습니다/);
-    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(draft);
+    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(edited);
+  });
+
+  it('leaves a draft it cannot rewrite exactly as it is, and says so', async () => {
+    const story =
+      '{"kind":"main_story","startsAt":"2026-01-03T11:00+09:00","part":2,"volume":"Vol.2 가짜 편","chapter":1.0}';
+    const text = `{"sourceUrl":"${URL_1}","noticeDate":"2026-01-01","noticeDate":"2026-01-01","entries":[${story}]}`;
+    const savedList: ScheduleList = {
+      ...EMPTY_LIST,
+      notices: [
+        {
+          ...NOTICE,
+          entries: [
+            {
+              kind: 'main_story',
+              startsAt: '2026-01-01T11:00+09:00',
+              part: 2,
+              volume: 'Vol.2 가짜 편',
+              chapter: 1,
+              pictureKey: 'stories/main-volume/fake-1',
+            },
+          ],
+        },
+      ],
+    };
+    const server = serve(
+      { 'POST /api/v1/admin/schedule/preview': () => Response.json(PREVIEW) },
+      () => savedList,
+    );
+    render(<App />);
+    await screen.findAllByRole('table', { name: /저장한 공지/ });
+    fireEvent.change(draftField(), { target: { value: text } });
+    fireEvent.click(button('미리보기'));
+    await waitFor(() => expect(server.requests()).toContain('POST /api/v1/admin/schedule/preview'));
+    expect(draftField().value).toBe(text);
+    expect(await screen.findByText(/그림을 자동으로 넣지 못했습니다/)).toBeTruthy();
   });
 
   it('lists every refused field of a draft', async () => {
