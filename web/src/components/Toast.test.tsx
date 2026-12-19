@@ -101,4 +101,31 @@ describe('toasts (direction.md 65.4)', () => {
     act(() => vi.advanceTimersByTime(200));
     expect(doneToast()).toBe('명함을 꾸몄습니다.');
   });
+
+  it('shows a done toast under two that stay (65.4)', () => {
+    render(
+      <ToastProvider>
+        <Probe />
+      </ToastProvider>,
+    );
+    act(() => show('error', '오류 1'));
+    act(() => show('error', '오류 2'));
+    act(() => show('done', '완료 3'));
+    const texts = () =>
+      [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+    expect(texts()).toEqual(['오류 2', '오류 1', '완료 3']);
+  });
+
+  it('puts a new done toast on top of one error (65.4 newest on top)', () => {
+    render(
+      <ToastProvider>
+        <Probe />
+      </ToastProvider>,
+    );
+    act(() => show('error', '오류 1'));
+    act(() => show('done', '완료 2'));
+    const texts = () =>
+      [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+    expect(texts()).toEqual(['완료 2', '오류 1']);
+  });
 });

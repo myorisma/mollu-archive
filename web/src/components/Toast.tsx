@@ -43,6 +43,19 @@ export function stacked(list: readonly Toast[], added: Toast): Toast[] {
 }
 
 /**
+ * The drawn order (65.4): newest on top, except that a done toast added while two toasts stay
+ * (only errors stay, so the stack is past two) shows under them.
+ */
+export function shownOrder(list: readonly Toast[]): Toast[] {
+  const newestFirst = list.toReversed();
+  if (newestFirst.length <= 2) return newestFirst;
+  return [
+    ...newestFirst.filter((toast) => toast.kind !== 'done'),
+    ...newestFirst.filter((toast) => toast.kind === 'done'),
+  ];
+}
+
+/**
  * The toasts (알림, direction.md 65.4): the result of a save or change, at the top of the content
  * area, newest on top. The stack comes first in the content's tab order. Done toasts are read
  * through one live region that is always in the page; an error toast is an alert with 닫기.
@@ -92,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       <div className="toasts">
-        {toasts.toReversed().map((toast) => (
+        {shownOrder(toasts).map((toast) => (
           <ToastPill
             key={toast.id}
             toast={toast}
