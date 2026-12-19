@@ -3,6 +3,7 @@ import type { CardStep, TacticPicture } from '../../api';
 import { pictureAlt } from '../../tactic/editor/pictures';
 import { timingLabel, timingText } from '../../tactic/format';
 import { Dialog } from '../Dialog';
+import { ExternalIcon } from '../icons';
 
 /**
  * The card pictures of a read-side screen (plan 2026-12-08-card-pictures 5.1–5.3): the answer's
@@ -26,8 +27,9 @@ const REMOVED = '관리자가 지운 그림';
 
 /**
  * A read card's picture (direction.md 32.10 "Read card"): the small "그림" button at the card's top
- * right, in the 시점 row, with ↗ where it opens a new window. Nothing for a card without a picture
- * or with one the server no longer has (plan 3.1); a muted line while it is not stored.
+ * right, in the 시점 row, with the external-link icon where it opens a new window. Nothing for a
+ * card without a picture or with one the server no longer has (plan 3.1); a muted line while it is
+ * not stored.
  */
 export function CardPicture({ step }: { step: CardStep }) {
   const read = use(ReadPicturesContext);
@@ -51,10 +53,9 @@ export function CardPicture({ step }: { step: CardStep }) {
       rel="noopener noreferrer"
       onClick={(event) => openWindow(event, picture)}
     >
+      <ExternalIcon />
       그림{which && ' '}
-      {which}
-      <span aria-hidden="true"> ↗</span>
-      <span className="visually-hidden"> (새 창에서 열림)</span>
+      {which} <span className="visually-hidden">(새 창에서 열림)</span>
     </a>
   ) : (
     <PictureDialogButton picture={picture} alt={pictureAlt(step)} which={which} />

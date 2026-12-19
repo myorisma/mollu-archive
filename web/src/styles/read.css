@@ -83,11 +83,12 @@
 }
 
 /* The references page's links end their item, none inside running text, so each gets a 44px box
-   and 8px between two boxes (direction.md 4.6, 5.12). */
+   and 8px between two boxes (direction.md 4.6, 5.12); Bold, as its items are sentences (51.2b). */
 .legal .references a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+  font-weight: 700;
 }
 
 .legal .references li + li {

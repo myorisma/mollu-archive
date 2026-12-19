@@ -1,3 +1,4 @@
+import { ExternalIcon } from '../components/icons';
 import { REFERENCES_TITLE } from '../references';
 
 /**
@@ -14,7 +15,10 @@ export function ReferencesPage() {
       <ul className="references">
         <li>
           학생·보스·시즌·일정 정보와 학생 아이콘·상반신 이미지, 지형·타입 아이콘:{' '}
-          <a href="https://schaledb.com/">SchaleDB</a>
+          <a href="https://schaledb.com/">
+            <ExternalIcon />
+            SchaleDB
+          </a>
         </li>
         <li>
           <a href="/licenses/fonts.txt">폰트 라이선스</a>

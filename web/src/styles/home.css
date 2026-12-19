@@ -526,8 +526,7 @@
 }
 
 .home-slot-link:hover .ig-boss-name {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
+  color: var(--link-hover);
 }
 
 .home-slot-link:focus-visible {
@@ -736,12 +735,6 @@
   font-weight: 700;
   line-height: 1.6;
   white-space: nowrap;
-}
-
-.home-link-mark {
-  margin-left: 2px;
-  color: var(--ink-muted);
-  font-size: 11px;
 }
 
 /* From 60rem of content (62.7): the hero side by side, two-column panels and fixed heights. The

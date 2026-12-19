@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
+import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
 import {
   dayLabel,
@@ -53,7 +54,8 @@ export function MaintenanceNote({
       {!line.during && <small>게임에 접속할 수 없습니다</small>}{' '}
       {source && (
         <a className="home-maintenance-link" href={source} target="_blank" rel="noreferrer">
-          공식 공지 ↗<span className="visually-hidden"> (새 탭)</span>
+          <ExternalIcon />
+          공식 공지 <span className="visually-hidden">(새 탭)</span>
         </a>
       )}
     </p>

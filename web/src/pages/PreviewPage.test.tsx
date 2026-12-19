@@ -490,6 +490,7 @@ describe('the editor and its preview', () => {
     editor.press();
 
     const link = screen.getByRole('link', { name: '새 탭에서 미리보기 열기' });
+    expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
     expect(link.getAttribute('href')).toBe(editor.asked().address);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(screen.getByRole('alert').textContent).toMatch(/팝업 창을 막았습니다/);
