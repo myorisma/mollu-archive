@@ -1205,6 +1205,7 @@ for (const size of ['1920', '1280', 'edge'] as const) {
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           // 52.3: a square-art card is one block, the words over its art.
           square: element.classList.contains('is-square-art'),
+          arena: element.classList.contains('is-arena'),
           covered: art.top <= box.top + 1.5 && art.bottom >= box.bottom - 1.5,
           lower: text.top >= box.top + box.height / 3,
           lines,
@@ -1212,8 +1213,9 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         };
       });
       expect(fit.stacked).toBe(fit.narrow);
-      // Stacked, the art box is the whole card and the words sit in its lower part.
-      if (fit.stacked && !fit.square)
+      // Stacked, the art box is the whole card and the words sit in its lower part (전술대항전 has
+      // no art box).
+      if (fit.stacked && !fit.square && !fit.arena)
         expect({ covered: fit.covered, lower: fit.lower }).toEqual({
           covered: true,
           lower: true,
