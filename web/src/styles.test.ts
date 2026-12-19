@@ -456,6 +456,9 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-region: 11px',
+      '.home-story-original: 11px',
+      // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
+      '.news-kind: 11px',
       '.home-links a: 13px',
       '.home-link-mark: 11px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
@@ -530,6 +533,7 @@ describe('the type', () => {
       '.home-guess: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
+      '.home-story-title: var(--size-2xs)',
       '.home-story-text small: var(--size-2xs)',
       '.home-story-link: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',

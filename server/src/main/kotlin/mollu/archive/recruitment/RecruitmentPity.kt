@@ -12,13 +12,11 @@ object RecruitmentPity {
     const val VERSION = 1
 
     /**
-     * The stack rule starts on 2026-11-10, Korean time (plan 2).
-     *
-     * TODO(recruitment part 2): use the end of that day's maintenance from the notice. A period ending
-     * at that maintenance now counts as straddling, which takes the 0 prefill from the scope's first
-     * banner. The time lands with the backfilled banner data.
+     * The stack rule starts with the maintenance of 2026-11-10 at 11:00 Korean time (plan 2;
+     * https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3566313). The periods before
+     * end at 10:59 that day, and a period that starts "after the maintenance" is stored from 11:00.
      */
-    val STACK_START: Instant = Instant.parse("2026-11-09T15:00:00Z")
+    val STACK_START: Instant = Instant.parse("2026-11-10T02:00:00Z")
 
     const val HALF = 100
     const val CEILING = 200

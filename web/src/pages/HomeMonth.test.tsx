@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.md 50.5, 62.4)', () => {
-  it('lists the birthdays upcoming first, each with its name, date and D-day, the past ones last', async () => {
+  it('lists the birthdays in calendar order, each with its name, date and D-day, past ones in place', async () => {
     stubFetch({
       birthdays: [birthday(1, 3, '가나'), birthday(2, 19, '다라'), birthday(3, 16, '마바')],
       updateNotes: [],
@@ -67,14 +67,14 @@ describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.m
     const block = await screen.findByRole('region', { name: '이번 달 생일' });
     const items = within(block).getAllByRole('listitem');
     expect(items.map((each) => each.textContent)).toEqual([
+      '가나12월 3일',
       '마바12월 16일오늘',
       '다라12월 19일D-3',
-      '가나12월 3일',
     ]);
     // Nothing fades (62.4): a past one keeps its empty third line.
     expect(block.querySelectorAll('.is-past')).toHaveLength(0);
-    expect(items[2].querySelector('.birthday-dday')?.textContent).toBe('');
-    expect(within(items[0]).getByText('오늘').className).toBe('birthday-today');
+    expect(items[0].querySelector('.birthday-dday')?.textContent).toBe('');
+    expect(within(items[1]).getByText('오늘').className).toBe('birthday-today');
   });
 
   it('shows each notice with its date, the maintenance first, the lines and its link', async () => {
@@ -146,14 +146,19 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
     stubFetch({
       mainStory: {
         kr: {
+          part: 2,
           volume: 'Vol.4 시험 편',
           chapter: 3,
+          half: 'first',
+          chapterTitle: '가짜 제목',
           startsAt: '2026-12-09T02:00:00Z',
           pictureUrl: '/images/stories/main-volume/vol-4-abc.webp',
         },
         jp: {
+          part: 2,
           volume: 'Vol.4 시험 편',
           chapter: 4,
+          volumeOriginal: '仮の編',
           startsAt: '2026-11-25T02:00:00Z',
           pictureUrl: null,
         },
@@ -169,12 +174,31 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
         .getAllByRole('listitem')
         .map((each) => each.textContent),
     ).toEqual([
-      '한국Vol.4 시험 편 3장12월 9일 업데이트 7일 전',
-      '일본Vol.4 시험 편 4장11월 25일 업데이트 21일 전',
+      '한국2부 Vol.4 시험 편 3장 전반“가짜 제목”12월 9일 업데이트 7일 전',
+      '일본2부 Vol.4 시험 편 4장仮の編 第4章11월 25일 업데이트 21일 전',
     ]);
+    expect(block.querySelector('.home-story-original')?.getAttribute('lang')).toBe('ja');
     expect(within(block).getByRole('link', { name: '메인 스토리 ›' }).getAttribute('href')).toBe(
       '/stories/main',
     );
+  });
+
+  it("shows no banner when Korea's latest has none, even if Japan's has one", async () => {
+    const chapter = {
+      part: 2,
+      volume: 'Vol.4 시험 편',
+      chapter: 3,
+      startsAt: '2026-12-09T02:00:00Z',
+    };
+    stubFetch({
+      mainStory: {
+        kr: { ...chapter, pictureUrl: null },
+        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/vol-4-abc.webp' },
+      },
+    });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '메인 스토리' });
+    expect(block.querySelector('.home-story-art')).toBeNull();
   });
 
   it('draws no 메인 스토리 without a chapter, and always the eight official links in new tabs', async () => {
