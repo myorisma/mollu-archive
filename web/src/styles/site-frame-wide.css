@@ -277,6 +277,7 @@
   }
 
   .frame-side[data-collapsed] .frame-nav-group[data-group="top"] a,
+  .frame-side[data-collapsed] .frame-inquiry-link,
   .frame-side[data-collapsed] .frame-nav-head {
     flex-direction: row;
     justify-content: center;
@@ -288,6 +289,7 @@
   }
 
   .frame-side[data-collapsed] .frame-nav-group[data-group="top"] a::before,
+  .frame-side[data-collapsed] .frame-inquiry-link::before,
   .frame-side[data-collapsed] .frame-nav-head::before {
     border-radius: var(--radius-s);
     clip-path: none;

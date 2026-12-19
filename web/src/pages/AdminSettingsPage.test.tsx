@@ -129,7 +129,7 @@ describe('AdminSettingsPage', () => {
     serve();
     await open();
     expect(screen.getByRole('heading', { level: 2, name: '글쓰기 정지된 회원 2명' })).toBeTruthy();
-    expect(screen.getByText("정지는 신고 목록의 '작성자 글쓰기 정지'로 합니다.")).toBeTruthy();
+    expect(screen.getByText("정지는 택틱 화면의 '작성자 글쓰기 정지'로 합니다.")).toBeTruthy();
     expect(rows().map((row) => row.querySelector('b')?.textContent)).toEqual([
       '도배선생 선생님',
       '그림선생 선생님',

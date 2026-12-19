@@ -67,14 +67,14 @@ class AccountSchemaTest {
     }
 
     @Test
-    fun `role and provider are lower-case codes, and the terms version starts at 1`() {
+    fun `role and provider are lower-case codes, and the terms version is not negative`() {
         insertUser(role = "member")
         insertUser(role = "admin")
         // MEMBER is what JPA's @Enumerated(STRING) would write (plan section 3).
         listOf("MEMBER", "Admin", "owner", "").forEach { role ->
             assertRejectedBy("users_role_check") { insertUser(role = role) }
         }
-        assertRejectedBy("users_terms_version_check") { insertUser(termsVersion = 0) }
+        assertRejectedBy("users_terms_version_check") { insertUser(termsVersion = -1) }
 
         val user = insertUser()
         listOf("GOOGLE", "github").forEach { provider ->

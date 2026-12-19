@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.account.AccountError
 import mollu.archive.account.AccountException
 import mollu.archive.admin.AdminMemberController
-import mollu.archive.admin.RemoveCardPictureResponse
 import mollu.archive.admin.SuspensionRequest
 import mollu.archive.security.CurrentMember
 import mollu.archive.security.SecurityConfig
@@ -26,51 +25,10 @@ import org.springframework.web.bind.annotation.RestController
 
 private const val PROBLEM = MediaType.APPLICATION_PROBLEM_JSON_VALUE
 
-/** A member's report (spec 8 `POST /tactics/{publicId}/reports`, 11.4). */
-@RestController
-@RequestMapping("/api/v1/tactics")
-@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-class ReportController(
-    private val reports: ReportService,
-    private val current: CurrentMember,
-) {
-    @PostMapping("/{publicId}/reports")
-    @ResponseStatus(HttpStatus.CREATED)
-    @ApiResponse(responseCode = "201", description = "Reported. The author is never told who reported.")
-    @ApiResponse(
-        responseCode = "400",
-        description =
-            "`code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), " +
-                "or `cannotReportOwn` (the author's own tactic).",
-        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "403",
-        description = "`code`: `writeSuspended` or `csrf`.",
-        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "404",
-        description = "`code`: `tacticNotFound`: no tactic the member may read.",
-        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "409",
-        description = "`code`: `alreadyReported`: the member's report on it is still pending.",
-        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    fun reportTactic(
-        @PathVariable publicId: String,
-        @RequestBody body: ReportRequest,
-    ) {
-        val viewer = current.viewer() ?: throw AccountException(AccountError.NOT_A_MEMBER)
-        reports.report(publicId, viewer, body)
-    }
-}
-
 /**
- * The admin's 신고 screen (spec 7, 8 `/admin/reports`, `/admin/tactics/{publicId}/hide`,
- * `/unhide`, 11.4; design 59.2). Admins only, with CSRF, as every `/api/v1/admin` path.
+ * The admin's 지난 신고 list, read-only from Step 11k, and hiding (spec 7, 8 `/admin/reports`,
+ * `/admin/tactics/{publicId}/hide`, `/unhide`, 11.4; design 59.2, 66.6): new reports are 제안/문의
+ * and the admin hides from the read screen. Admins only, with CSRF, as every `/api/v1/admin` path.
  */
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -99,21 +57,6 @@ class AdminReportController(
     fun adminReports(
         @RequestParam(defaultValue = "pending") status: String,
     ): AdminReportsResponse = reports.list(status)
-
-    @PostMapping("/reports/{id}/dismiss")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @ApiResponse(
-        responseCode = "204",
-        description = "Every pending report of that tactic is `rejected`; logged when any was.",
-    )
-    @ApiResponse(
-        responseCode = "404",
-        description = "`code`: `reportNotFound`.",
-        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    fun dismissReport(
-        @PathVariable id: Long,
-    ) = reports.dismiss(id, adminId())
 
     @PostMapping("/tactics/{publicId}/hide")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -150,29 +93,6 @@ class AdminReportController(
     fun unhideTactic(
         @PathVariable publicId: String,
     ) = reports.unhide(publicId, adminId())
-
-    @PostMapping("/reports/{id}/card-pictures/{pictureId}/remove")
-    @ApiResponse(
-        responseCode = "200",
-        description = "Removed with its family, as `/admin/card-pictures/remove`; the reason is logged with the count.",
-        content = [Content(schema = Schema(implementation = RemoveCardPictureResponse::class))],
-    )
-    @ApiResponse(
-        responseCode = "400",
-        description = "`code`: `invalidReason`.",
-        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    @ApiResponse(
-        responseCode = "404",
-        description = "`code`: `reportNotFound` or `pictureNotFound` (no live picture of the reported tactic).",
-        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
-    )
-    fun removeReportedPicture(
-        @PathVariable id: Long,
-        @PathVariable pictureId: String,
-        @RequestBody body: SuspensionRequest,
-    ): RemoveCardPictureResponse =
-        RemoveCardPictureResponse(reports.removePicture(id, pictureId, adminId(), AdminMemberController.reasonOf(body)))
 
     private fun adminId(): Long = current.id() ?: throw AccountException(AccountError.NOT_A_MEMBER)
 }

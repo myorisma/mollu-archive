@@ -234,7 +234,11 @@ class TacticService(
         val bossPictures = TacticCards.bossOf(row, content.difficulty, TacticCards.takenDown(dsl, listOf(row)), assets)
         return TacticResponse(
             publicId = publicId,
-            author = TacticAuthor(row.get(USERS.DISPLAY_NAME)!!),
+            author =
+                TacticAuthor(
+                    row.get(USERS.DISPLAY_NAME)!!,
+                    id = row.get(TACTICS.AUTHOR_ID).takeIf { viewer?.isAdmin == true },
+                ),
             mine = viewer?.memberId == row.get(TACTICS.AUTHOR_ID),
             visibility = tacticCode(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),
             hidden = row.get(TACTICS.HIDDEN_AT) != null,

@@ -25,7 +25,6 @@ import {
   isNewPickup,
   kindOnly,
   kindTone,
-  mainStoryLabel,
   nextOf,
   pickupBand,
   pickupHeadLine,
@@ -40,6 +39,7 @@ import {
   WITH_EVENT,
 } from '../forecast';
 import { DRILL_NAMES, KIND_LABELS } from '../labels';
+import { mainStoryLabel } from '../scheduleText';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { FutureTimeline } from './FutureTimeline';
 

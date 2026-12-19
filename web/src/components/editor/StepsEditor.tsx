@@ -31,6 +31,7 @@ import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
 import { UndoIcon } from '../GameIcons';
+import { IgTextArea } from '../IgField';
 import { BlockList } from '../tactic/BlockList';
 import { StepList } from '../tactic/StepList';
 import { type CardDrag, cardItem, TacticCard, TimingButton } from '../tactic/TacticCard';
@@ -966,7 +967,7 @@ function ChosenCard({
         <div className="card-side">
           <div className="field memo-edit">
             <label htmlFor={memoId}>메모</label>
-            <textarea
+            <IgTextArea
               id={memoId}
               rows={1}
               value={step.memo ?? ''}

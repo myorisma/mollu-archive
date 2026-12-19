@@ -189,8 +189,10 @@ test('lines the one-line memo up with the 시점 row on a stacked card (T4, Q23)
     const legend = await box(page, '#card-s2 .timing-editor legend');
     const label = await box(page, '#card-s2 .memo-edit label');
     const field = await box(page, '#card-s2 .memo-edit textarea');
+    // The plate's edge lines up with the 시점 buttons; the words sit 8px in from its slant (51.2a).
+    const plate = await box(page, '#card-s2 .memo-edit .ig-field');
     expect(field.height, `${width}px`).toBeCloseTo(36, 0);
-    expect(field.x, `${width}px`).toBeCloseTo(segments.x, 0);
+    expect(plate.x, `${width}px`).toBeCloseTo(segments.x, 0);
     expect(label.x, `${width}px`).toBeCloseTo(legend.x, 0);
     // The label beside its field, on one row.
     expect(label.y, `${width}px`).toBeGreaterThanOrEqual(field.y);
@@ -198,7 +200,8 @@ test('lines the one-line memo up with the 시점 row on a stacked card (T4, Q23)
   }
 });
 
-// Docs PR 285 (32.8): one line at rest, as tall as its text while focused up to 4 lines (102px),
+// Docs PR 285 (32.8), on the ig-field plate (51.2a): one line at rest, as tall as its text while
+// focused up to 4 lines (108px),
 // then a scroll; back to its first line on blur. The label keeps the first line's place.
 test('grows the stacked memo while focused, up to 4 lines, and shows its first line on blur', async ({
   page,
@@ -216,13 +219,13 @@ test('grows the stacked memo while focused, up to 4 lines, and shows its first l
 
   await field.click();
   await field.fill('하나\n둘');
-  // Two lines: 2 × 22 + 12 + 2.
-  await expect.poll(height).toBeCloseTo(58, 0);
+  // Two lines: 2 × 24 + 12.
+  await expect.poll(height).toBeCloseTo(60, 0);
   // Four more lines pasted at the end in one go: the field stops at 4 lines and shows the end,
   // where the caret is. WebKit does not scroll to a caret moved by a paste on its own (QA on 156).
   await field.press('End');
   await page.keyboard.insertText('\n셋\n넷\n다섯\n여섯');
-  await expect.poll(height).toBeCloseTo(102, 0);
+  await expect.poll(height).toBeCloseTo(108, 0);
   expect(await field.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
   await expect
     .poll(() => field.evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop))

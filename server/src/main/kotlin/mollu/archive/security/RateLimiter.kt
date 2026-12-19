@@ -200,12 +200,12 @@ class RateLimiter(
                     listOf("/api/v1/me/students", "/api/v1/me/students/add"),
                 ),
                 RuleSpec(
-                    "reports",
+                    "inquiries",
                     Key.MEMBER,
-                    20,
+                    10,
                     Duration.ofDays(1),
                     setOf(HttpMethod.POST),
-                    listOf("/api/v1/tactics/*/reports"),
+                    listOf("/api/v1/inquiries"),
                 ),
             )
     }

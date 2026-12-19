@@ -508,6 +508,26 @@ class BaseDataImportTest : BaseDataDbTest() {
         assertTrue("indoor" in warning.message && "alpha" in warning.message)
     }
 
+    @Test
+    fun `a 분해 student with 복합장갑 is imported`() {
+        val result = importerWith().run(ImportTrigger.COMMAND, variant(students = "students-chemical.min.json"))
+
+        assertEquals(0, result.counts.failed)
+        assertEquals("chemical" to "composite", student(91003).attackType to student(91003).defenseType)
+    }
+
+    @Test
+    fun `a 분해 boss with 복합장갑 is imported`() {
+        val result = importerWith().run(ImportTrigger.COMMAND, variant(raids = "raids-chemical.min.json"))
+
+        assertEquals(0, result.counts.failed)
+        val charlie = boss("charlie")
+        assertEquals(
+            listOf("chemical", "chemical", "composite", "composite"),
+            listOf(charlie.attackType, charlie.attackTypeInsane, charlie.armorType, charlie.subArmorType),
+        )
+    }
+
     // -----------------------------------------------------------------------------------------
     // Manual rows
     // -----------------------------------------------------------------------------------------

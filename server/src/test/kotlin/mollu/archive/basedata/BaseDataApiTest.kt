@@ -4,6 +4,8 @@ import mollu.archive.account.NamecardBackground
 import mollu.archive.account.NamecardLineMode
 import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
+import mollu.archive.inquiry.InquiryKind
+import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
@@ -21,6 +23,7 @@ import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastGroup
 import mollu.archive.schedule.ForecastState
+import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.PickupRunType
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleReason
@@ -611,6 +614,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     RecruitKind.entries,
                     // The boss attack type (spec 5 "공격 타입 (boss)").
                     BossAttackType.entries,
+                    // A main story chapter's half (spec 6.2 v1.219).
+                    MainStoryHalf.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
@@ -624,6 +629,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     StudentKind.entries,
                     ManualReason.entries,
                     WarningCode.entries,
+                    // 제안/문의 (spec 8, Step 11k).
+                    InquiryKind.entries,
+                    InquiryStatus.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // 내 학생's position (my students plan 3).
                 listOf(Position.entries.map { it.code })

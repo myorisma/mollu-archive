@@ -41,6 +41,7 @@ enum class AttackType(
     PIERCE("pierce", "Pierce"),
     MYSTIC("mystic", "Mystic"),
     SONIC("sonic", "Sonic"),
+    CHEMICAL("chemical", "Chemical"),
     ;
 
     companion object {
@@ -63,6 +64,7 @@ enum class BossAttackType(
     PIERCE("pierce", "Pierce"),
     MYSTIC("mystic", "Mystic"),
     SONIC("sonic", "Sonic"),
+    CHEMICAL("chemical", "Chemical"),
     ;
 
     companion object {

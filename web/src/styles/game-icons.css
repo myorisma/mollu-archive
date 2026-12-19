@@ -58,23 +58,27 @@
 }
 
 .type-icon.type-red {
-  background-color: var(--type-red);
+  background-color: var(--type-red-ink);
 }
 
 .type-icon.type-amber {
-  background-color: var(--type-amber);
+  background-color: var(--type-amber-ink);
 }
 
 .type-icon.type-blue {
-  background-color: var(--type-blue);
+  background-color: var(--type-blue-ink);
 }
 
 .type-icon.type-purple {
-  background-color: var(--type-purple);
+  background-color: var(--type-purple-ink);
+}
+
+.type-icon.type-green {
+  background-color: var(--type-green-ink);
 }
 
 .type-icon.type-gray {
-  background-color: var(--type-gray);
+  background-color: var(--type-gray-ink);
 }
 
 /* A name with its icon stays on one line. */
@@ -109,6 +113,7 @@
   .type-icon.type-amber,
   .type-icon.type-blue,
   .type-icon.type-purple,
+  .type-icon.type-green,
   .type-icon.type-gray,
   .role-letters.role-striker,
   .role-letters.role-special {

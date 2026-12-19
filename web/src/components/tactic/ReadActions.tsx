@@ -1,7 +1,8 @@
 import { type ReactNode, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useAccount } from '../../account';
+import { useLocation, useNavigate } from 'react-router';
+import { useAccount, viewerOf } from '../../account';
 import { forkTactic, setLike, type TacticResponse, type Visibility } from '../../api';
+import { INQUIRY_PATH, type InquiryArrival } from '../../inquiry';
 import {
   failureOf,
   HIDDEN_FORK,
@@ -13,11 +14,11 @@ import {
   type Reactions,
 } from '../../tactic/reactions';
 import { LikeHeart } from '../GameIcons';
-import { FlagIcon, ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
+import { ExternalIcon, FlagIcon, ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
-import { ReportDialog } from './ReportDialog';
+import { AdminTacticTools } from './AdminTacticTools';
 
 /** The popup window's address (plan step 11, section 7.1). */
 export const popupPath = (publicId: string) => `/tactics/${encodeURIComponent(publicId)}/popup`;
@@ -45,7 +46,9 @@ type Press = keyof typeof LOGIN_FOR;
  * of 5.10; head C of the editor batch, 29.7; strip "s1", 2026-12-07): [like], the like button for
  * the head's strip, and [row], the button row under the description. The row holds quiet utilities
  * only: the author's "편집" and "공유 설정", then "복제해서 쓰기" with its copy picture, then
- * "팝업 창으로 보기", and last "신고" for anyone but the author (59.1). The failure line, the popup-blocked line and the hidden note stay under the
+ * "팝업 창으로 보기", and last "신고" for anyone but the author (59.1), which opens 제안/문의 with
+ * 콘텐츠 신고 and this screen's address (66.5). An admin who did not write it gets the admin row
+ * under it (66.6). The failure line, the popup-blocked line and the hidden note stay under the
  * row.
  *
  * The like changes at the press and goes back when it fails; it also keeps the tactic in the
@@ -64,6 +67,7 @@ export function useReadActions({
 }): { like: ReactNode; row: ReactNode } {
   const { account, setSessionEnded } = useAccount();
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const ids = useId();
   const { publicId } = read;
   const [reactions, setReactions] = useState<Reactions>({
@@ -85,7 +89,7 @@ export function useReadActions({
   const shareButton = useRef<HTMLButtonElement>(null);
   const reportButton = useRef<HTMLButtonElement>(null);
   const pressButtons = { fork: forkButton, like: likeButton, report: reportButton };
-  const [reporting, setReporting] = useState(false);
+  const [adminHidden, setAdminHidden] = useState(read.hidden);
 
   // The screen knows a hidden tactic from the read (direction.md 5.10): its fork is off for its
   // author and for an admin alike.
@@ -149,6 +153,17 @@ export function useReadActions({
     }
   }
 
+  /** 신고 (66.5): the form, with this screen's address to report and this page as 보낸 곳. */
+  function report() {
+    setFailure(null);
+    if (asksLogin('report')) return;
+    const state: InquiryArrival = {
+      from: `${pathname}${search}`,
+      report: `${window.location.origin}${pathname}`,
+    };
+    navigate(INQUIRY_PATH, { state });
+  }
+
   function openPopup() {
     setFailure(null);
     openWindow(popupPath(publicId), `tactic-${publicId}`, POPUP_WINDOW);
@@ -205,21 +220,21 @@ export function useReadActions({
         </button>
         <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
         {!read.mine && (
-          <button
-            type="button"
-            ref={reportButton}
-            className="tool-button"
-            aria-haspopup="dialog"
-            onClick={() => {
-              setFailure(null);
-              if (!asksLogin('report')) setReporting(true);
-            }}
-          >
+          <button type="button" ref={reportButton} className="tool-button" onClick={report}>
             <FlagIcon />
             신고
           </button>
         )}
       </div>
+      {viewerOf(account) === 'admin' && !read.mine && (
+        <AdminTacticTools
+          publicId={publicId}
+          authorId={read.author.id ?? undefined}
+          authorName={read.author.displayName}
+          hidden={adminHidden}
+          onHiddenChanged={setAdminHidden}
+        />
+      )}
       {failure && (
         <p role="alert" id={failureId} className="read-actions-failure">
           {failure.text}
@@ -234,7 +249,7 @@ export function useReadActions({
         <p role="alert" className="read-popup-blocked">
           브라우저가 팝업 창을 막았습니다.{' '}
           <a className="standalone-link" href={popupPath(publicId)} target="_blank" rel="noopener">
-            새 탭에서 팝업 창 열기
+            <ExternalIcon />새 탭에서 팝업 창 열기
           </a>
         </p>
       )}
@@ -247,13 +262,6 @@ export function useReadActions({
           onSessionEnded={setSessionEnded}
           onClose={() => setSharing(false)}
           returnFocus={shareButton}
-        />
-      )}
-      {reporting && (
-        <ReportDialog
-          publicId={publicId}
-          onClose={() => setReporting(false)}
-          returnFocus={reportButton}
         />
       )}
     </div>
