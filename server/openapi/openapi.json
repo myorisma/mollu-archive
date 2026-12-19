@@ -117,7 +117,7 @@
     },
     "/api/v1/admin/inquiries" : {
       "get" : {
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -202,7 +202,7 @@
     },
     "/api/v1/admin/recruitment/banners" : {
       "get" : {
-        "operationId" : "list",
+        "operationId" : "list_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -228,7 +228,7 @@
         "tags" : [ "admin-recruitment-controller" ]
       },
       "post" : {
-        "operationId" : "add",
+        "operationId" : "add_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1619,7 +1619,7 @@
     },
     "/api/v1/me/recruitment" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1923,6 +1923,198 @@
           }
         },
         "tags" : [ "recruitment-controller" ]
+      }
+    },
+    "/api/v1/me/students" : {
+      "get" : {
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyStudentsResponse"
+                }
+              }
+            },
+            "description" : "The member's owned students, by student ID."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          }
+        },
+        "tags" : [ "my-students-controller" ]
+      },
+      "put" : {
+        "operationId" : "upsert",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MyStudentsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyStudentsResponse"
+                }
+              }
+            },
+            "description" : "Saved; the whole list."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidStudentSpec` (with `field`, a JSON Pointer from the body root, and `reason`, a tactic reason code), `studentNotFound` (with `field`) or `invalidStudents`; nothing is saved."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "my-students-controller" ]
+      }
+    },
+    "/api/v1/me/students/add" : {
+      "post" : {
+        "operationId" : "add",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MyStudentsAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyStudentsResponse"
+                }
+              }
+            },
+            "description" : "The students not owned yet are added; the whole list."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidStudentSpec` (`field` `/star`), `studentNotFound` (with `field`) or `invalidStudents`; nothing is saved."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "my-students-controller" ]
+      }
+    },
+    "/api/v1/me/students/{studentId}" : {
+      "delete" : {
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Removed."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `myStudentNotFound`."
+          }
+        },
+        "tags" : [ "my-students-controller" ]
       }
     },
     "/api/v1/me/tactics" : {
@@ -5243,6 +5435,89 @@
         },
         "required" : [ "body", "createdAt", "id", "kind", "status" ]
       },
+      "MyStudent" : {
+        "type" : "object",
+        "properties" : {
+          "recruitedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "spec" : {
+            "$ref" : "#/components/schemas/MemberSpec"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "spec", "studentId", "updatedAt" ]
+      },
+      "MyStudentInput" : {
+        "type" : "object",
+        "properties" : {
+          "recruitedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "spec" : {
+            "$ref" : "#/components/schemas/MemberSpec"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "spec", "studentId" ]
+      },
+      "MyStudentsAddRequest" : {
+        "type" : "object",
+        "properties" : {
+          "recruitedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "star" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "studentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "studentIds" ]
+      },
+      "MyStudentsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyStudentInput"
+            }
+          }
+        },
+        "required" : [ "students" ]
+      },
+      "MyStudentsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyStudent"
+            }
+          }
+        },
+        "required" : [ "students" ]
+      },
       "MyTacticBoss" : {
         "type" : "object",
         "properties" : {
@@ -5984,6 +6259,9 @@
       "RecruitmentRecordStudent" : {
         "type" : "object",
         "properties" : {
+          "isNew" : {
+            "type" : "boolean"
+          },
           "kind" : {
             "type" : "string",
             "enum" : [ "pickup", "otherPickup", "other" ]
@@ -6001,7 +6279,7 @@
             "enum" : [ "auto", "manual" ]
           }
         },
-        "required" : [ "kind", "studentId", "tagSource" ]
+        "required" : [ "isNew", "kind", "studentId", "tagSource" ]
       },
       "RecruitmentResponse" : {
         "type" : "object",
@@ -6761,6 +7039,9 @@
       "StudentListResponse" : {
         "type" : "object",
         "properties" : {
+          "anyReleasedOn" : {
+            "type" : "boolean"
+          },
           "students" : {
             "type" : "array",
             "items" : {
@@ -6768,7 +7049,7 @@
             }
           }
         },
-        "required" : [ "students" ]
+        "required" : [ "anyReleasedOn", "students" ]
       },
       "StudentResponse" : {
         "type" : "object",
@@ -6814,11 +7095,19 @@
           "name" : {
             "type" : "string"
           },
+          "position" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "front", "middle", "back", null ]
+          },
           "releasedGlobal" : {
             "type" : "boolean"
           },
           "releasedJp" : {
             "type" : "boolean"
+          },
+          "releasedOn" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
           },
           "role" : {
             "type" : "string",
