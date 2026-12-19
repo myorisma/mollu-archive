@@ -229,9 +229,8 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   { foreground: '--on-kind-basic', backgrounds: ['--kind-basic'], minimum: 4.5 },
   { foreground: '--on-kind-copy', backgrounds: ['--kind-copy'], minimum: 4.5 },
   { foreground: '--on-kind-ex', backgrounds: ['--kind-ex'], minimum: 4.5 },
-  // The game's type colours (direction.md 2.5): the word on the fill, and a word on the page
-  // surfaces the table checks (paper, ground, surface). Gray's ink is 4.36:1 on the light ground,
-  // and on fog and mist several inks fall under 4.5:1: as marks they keep 3:1 everywhere.
+  // The game's type colours (direction.md 2.5): the white word on the fill, and a word on the page
+  // surfaces it sits on (paper, surface, fog, ground; never mist, where marks keep 3:1).
   ...TYPES.map((type) => ({
     foreground: `--type-${type}-on`,
     backgrounds: [`--type-${type}`],
@@ -239,7 +238,7 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   })),
   ...TYPES.map((type) => ({
     foreground: `--type-${type}-ink`,
-    backgrounds: type === 'gray' ? ['--paper', '--surface'] : ['--paper', '--ground', '--surface'],
+    backgrounds: ['--paper', '--surface', '--fog', '--ground'],
     minimum: 4.5,
   })),
   ...TYPES.map((type) => ({
@@ -2145,7 +2144,7 @@ describe('the type colours (direction.md 2.5)', () => {
       TYPES.map((type) => [ROOT.get(`--type-${type}`), ROOT.get(`--type-${type}-on`)]),
     ).toEqual([
       ['#a50c18', '#ffffff'],
-      ['#b26d20', '#1a0d02'],
+      ['#a7661e', '#ffffff'],
       ['#216f9c', '#ffffff'],
       ['#9a45a7', '#ffffff'],
       ['#66707e', '#ffffff'],

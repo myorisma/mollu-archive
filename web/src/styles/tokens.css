@@ -131,23 +131,23 @@
   /* Data colors (direction.md 2.5): the types, and the class lettering (step 11d). The class colors
      are a red and a blue, made dark enough for paper: 5.20:1 and 5.04:1 on paper, 4.87:1 and
      4.72:1 on fog; in dark 6.82:1 and 7.83:1 on night, 6.10:1 and 7.01:1 on its fog. */
-  /* The type fills are the game's own colours, the same in both themes (direction.md 2.5): -on is
+  /* The type fills are the game's own colours (amber 6% darker), the same in both themes (direction.md 2.5): -on is
      the word and icon on the fill, -ink a word or mark on a page surface. */
   --type-red: #a50c18;
   --type-red-on: #ffffff;
-  --type-red-ink: light-dark(#a50c18, #ca7077);
-  --type-amber: #b26d20;
-  --type-amber-on: #1a0d02;
-  --type-amber-ink: light-dark(#9b5f1c, #ba7c36);
+  --type-red-ink: light-dark(#a50c18, #cb7279);
+  --type-amber: #a7661e;
+  --type-amber-on: #ffffff;
+  --type-amber-ink: light-dark(#975d1b, #bb7f3b);
   --type-blue: #216f9c;
   --type-blue-on: #ffffff;
-  --type-blue-ink: light-dark(#216f9c, #5490b3);
+  --type-blue-ink: light-dark(#216f9c, #5993b5);
   --type-purple: #9a45a7;
   --type-purple-on: #ffffff;
-  --type-purple-ink: light-dark(#9a45a7, #b272bc);
+  --type-purple-ink: light-dark(#9a45a7, #b475be);
   --type-gray: #66707e;
   --type-gray-on: #ffffff;
-  --type-gray-ink: light-dark(#66707e, #aab5c4);
+  --type-gray-ink: light-dark(#626c79, #aab5c4);
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
   /* The 미래시 kind strip (direction.md 43.1): Total Assault rose, Grand Assault violet, pickup amber. */
@@ -364,10 +364,10 @@
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);
     --scrim: rgb(19 41 75 / 0.5);
     --type-red-ink: #a50c18;
-    --type-amber-ink: #9b5f1c;
+    --type-amber-ink: #975d1b;
     --type-blue-ink: #216f9c;
     --type-purple-ink: #9a45a7;
-    --type-gray-ink: #66707e;
+    --type-gray-ink: #626c79;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;
     --kind-total: #d9486f;
