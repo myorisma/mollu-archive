@@ -98,14 +98,49 @@ function bossName(names: ScheduleNames, key: string): string {
   return names.bosses.find((boss) => boss.key === key)?.name ?? key;
 }
 
+/** The fields that name a main story chapter (spec 6.2). */
+export type ChapterName = {
+  part: number;
+  volume: string;
+  chapter: number;
+  half?: 'first' | 'second' | null;
+};
+
+/**
+ * A main story chapter as the screen writes it: "{part}부 {volume} {chapter}장" with " 전반" or
+ * " 후반" when the chapter is split (design standard 62.8: the home's first line and the 미래시).
+ */
+export function mainStoryLabel(story: ChapterName): string {
+  const half = story.half === 'first' ? ' 전반' : story.half === 'second' ? ' 후반' : '';
+  return `${story.part}부 ${story.volume} ${story.chapter}장${half}`;
+}
+
+/**
+ * The Japanese original of a provisional chapter name (design standard 62.8): `volumeOriginal`,
+ * " 第N章" and `chapterTitleOriginal` in 「」, a missing part left out; null with neither.
+ */
+export function mainStoryOriginal(story: {
+  chapter: number;
+  volumeOriginal?: string | null;
+  chapterTitleOriginal?: string | null;
+}): string | null {
+  const { volumeOriginal, chapterTitleOriginal } = story;
+  if (!volumeOriginal && !chapterTitleOriginal) return null;
+  const title = chapterTitleOriginal ? `「${chapterTitleOriginal}」` : '';
+  return `${volumeOriginal ? `${volumeOriginal} ` : ''}第${story.chapter}章${title}`;
+}
+
 /**
  * What an entry is, in one line with the names it points at (plan 5: "student and boss names").
  * Codes become their Korean words; an ID without a name shows its number.
  */
 export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
   switch (entry.kind) {
-    case 'main_story':
-      return `${entry.volume} ${entry.chapter}장`;
+    case 'main_story': {
+      const title = entry.chapterTitle ? ` “${entry.chapterTitle}”` : '';
+      const original = mainStoryOriginal(entry);
+      return `${mainStoryLabel(entry)}${title}${original ? ` · ${original}` : ''}`;
+    }
     case 'event': {
       const run =
         entry.runType === 'rerun' ? ' · 복각' : entry.runType === 'permanent' ? ' · 상시 개방' : '';

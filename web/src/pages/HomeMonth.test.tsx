@@ -128,6 +128,7 @@ describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.m
     const link = within(notices[0] as HTMLElement).getByRole('link', { name: /공식 공지/ });
     expect(link.getAttribute('href')).toBe('https://example.com/notice/1');
     expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
     expect(notices[1].querySelector('.home-note-maintenance')).toBeNull();
   });
 
@@ -146,14 +147,19 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
     stubFetch({
       mainStory: {
         kr: {
+          part: 2,
           volume: 'Vol.4 시험 편',
           chapter: 3,
+          half: 'first',
+          chapterTitle: '가짜 제목',
           startsAt: '2026-12-09T02:00:00Z',
           pictureUrl: '/images/stories/main-volume/vol-4-abc.webp',
         },
         jp: {
+          part: 2,
           volume: 'Vol.4 시험 편',
           chapter: 4,
+          volumeOriginal: '仮の編',
           startsAt: '2026-11-25T02:00:00Z',
           pictureUrl: null,
         },
@@ -169,12 +175,31 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
         .getAllByRole('listitem')
         .map((each) => each.textContent),
     ).toEqual([
-      '한국Vol.4 시험 편 3장12월 9일 업데이트 7일 전',
-      '일본Vol.4 시험 편 4장11월 25일 업데이트 21일 전',
+      '한국2부 Vol.4 시험 편 3장 전반“가짜 제목”12월 9일 업데이트 7일 전',
+      '일본2부 Vol.4 시험 편 4장仮の編 第4章11월 25일 업데이트 21일 전',
     ]);
+    expect(block.querySelector('.home-story-original')?.getAttribute('lang')).toBe('ja');
     expect(within(block).getByRole('link', { name: '메인 스토리 ›' }).getAttribute('href')).toBe(
       '/stories/main',
     );
+  });
+
+  it("shows no banner when Korea's latest has none, even if Japan's has one", async () => {
+    const chapter = {
+      part: 2,
+      volume: 'Vol.4 시험 편',
+      chapter: 3,
+      startsAt: '2026-12-09T02:00:00Z',
+    };
+    stubFetch({
+      mainStory: {
+        kr: { ...chapter, pictureUrl: null },
+        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/vol-4-abc.webp' },
+      },
+    });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '메인 스토리' });
+    expect(block.querySelector('.home-story-art')).toBeNull();
   });
 
   it('draws no 메인 스토리 without a chapter, and always the eight official links in new tabs', async () => {
@@ -185,7 +210,9 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
     const all = within(links).getAllByRole('link');
     expect(all).toHaveLength(8);
     expect(all.every((each) => each.getAttribute('target') === '_blank')).toBe(true);
-    expect(all[0].textContent).toBe('X 블루 아카이브↗ (새 탭)');
+    // direction.md 51.2b: the external-link icon before the words, no trailing ↗.
+    expect(all[0].textContent).toBe('X 블루 아카이브 (새 탭)');
+    expect(all.every((each) => each.firstElementChild?.matches('svg.external-icon'))).toBe(true);
     expect([...links.querySelectorAll('dt')].map((each) => each.textContent)).toEqual([
       '한국',
       '일본',

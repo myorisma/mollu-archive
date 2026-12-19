@@ -11,6 +11,7 @@ import {
   setCsrfCookie,
   settle,
 } from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
 
 // 문의 (direction.md 66.6; spec 8): the admin's list per status, 처리 완료, and the menu's badge.
 
@@ -53,7 +54,8 @@ function serve() {
 }
 
 const section = () => screen.getByRole('region', { name: /보낸이 선생님/ });
-const toastText = () => document.querySelector('.toasts [role="status"]')?.textContent;
+// The done toasts are read through one live region (65.4).
+const toastText = doneToast;
 
 async function open() {
   render(<App />);
@@ -107,7 +109,7 @@ describe('AdminInquiriesPage', () => {
       ['답장 받을 메일', 'me@example.com'],
     ]);
     expect(within(section()).getByRole('button', { name: '메일 복사' }).className).toBe(
-      'copy-icon',
+      'copy-button',
     );
   });
 

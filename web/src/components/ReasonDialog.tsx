@@ -1,6 +1,7 @@
 import { type RefObject, useId, useRef, useState } from 'react';
 import { REASON_MAX } from '../tactic/reports';
 import { Dialog } from './Dialog';
+import { IgTextArea } from './IgField';
 
 /**
  * A confirm with a reason the person concerned reads verbatim (59.2): prefilled, editable, at
@@ -71,10 +72,9 @@ export function ReasonDialog({
         {line && <p>{line}</p>}
         <div className="field">
           <label htmlFor={`${ids}-reason`}>{label}</label>
-          <textarea
+          <IgTextArea
             ref={field}
             id={`${ids}-reason`}
-            className="reason-box"
             value={reason}
             maxLength={REASON_MAX}
             aria-invalid={empty || undefined}

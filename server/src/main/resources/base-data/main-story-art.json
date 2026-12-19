@@ -1,6 +1,0 @@
-{
-  "_comment": "Main story volume pictures of the home (spec 11.1 v1.209, design standard 62.8): each volume label exactly as written in main_story details (volume) to the slug of its picture under stories/main-volume/ (a slug the code pins, RaidPictureHashes.MAIN_VOLUME). A label without an entry shows no picture, and the import logs a WARN for it.",
-  "volumes": {
-    "Vol.4 카르바노그의 토끼 편": "vol-4"
-  }
-}

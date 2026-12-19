@@ -73,7 +73,7 @@ import { objectOf } from '../../tactic/particles';
 import { ConfirmDialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { useIcons } from '../GameIcons';
-import { ShareIcon } from '../icons';
+import { ExternalIcon, ShareIcon } from '../icons';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
 import { SuspensionNotice } from '../SuspensionNotice';
@@ -1348,7 +1348,7 @@ export function Editor({
             <p role="alert" className="preview-blocked">
               브라우저가 팝업 창을 막았습니다.{' '}
               <a className="standalone-link" href={previewAddress} target="_blank" rel="noopener">
-                새 탭에서 미리보기 열기
+                <ExternalIcon />새 탭에서 미리보기 열기
               </a>
             </p>
           )}

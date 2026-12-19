@@ -91,6 +91,21 @@ export function FlagIcon() {
   );
 }
 
+/** The copy icon's picture (direction.md 66.8): two sheets, a check for a while once [done]. */
+export function CopyIcon({ done }: { done: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      className={done ? 'copy-check' : undefined}
+    >
+      <path d={done ? 'M3 8.5l3.5 3.5 6.5-7.5' : 'M5.5 5.5h7v8h-7z M3.5 10.5v-8h7'} {...LINE} />
+    </svg>
+  );
+}
+
 /** The heart, filled when [on]. */
 export function HeartIcon({ on }: { on: boolean }) {
   return (
@@ -99,6 +114,21 @@ export function HeartIcon({ on }: { on: boolean }) {
         d="M8 13.5S2 10 2 6a3 3 0 0 1 6-1 3 3 0 0 1 6 1c0 4-6 7.5-6 7.5Z"
         {...LINE}
         fill={on ? 'currentColor' : 'none'}
+      />
+    </svg>
+  );
+}
+
+/**
+ * The external-link icon before a link's words (direction.md 51.2b): a square open at its top right
+ * with an arrow leaving it, at the text's size (1em) and in its colour.
+ */
+export function ExternalIcon() {
+  return (
+    <svg className="external-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <path
+        d="M7 2.75H4a1.25 1.25 0 0 0-1.25 1.25v8A1.25 1.25 0 0 0 4 13.25h8A1.25 1.25 0 0 0 13.25 12V9M9.5 2.75h3.75V6.5M13.25 2.75 7.75 8.25"
+        {...LINE}
       />
     </svg>
   );

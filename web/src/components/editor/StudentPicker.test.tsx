@@ -308,11 +308,25 @@ describe('StudentPicker', () => {
       '시로코 빼기',
       '시로코(수영복) 빼기',
     ]);
-    fireEvent.click(picked.getByRole('button', { name: '시로코 빼기' }));
+    const out = picked.getByRole('button', { name: '시로코 빼기' });
+    out.focus();
+    fireEvent.click(out);
+    expect(document.activeElement).toBe(box());
     expect(screen.getByRole('option', { name: '시로코' }).getAttribute('aria-selected')).toBe(
       'false',
     );
     expect(screen.getByRole('button', { name: '선택 완료' }).className).toBe('ig-ok is-small');
+  });
+
+  it('is the search kind of ig-field: 지우기 empties the query and keeps the focus (51.2a)', () => {
+    single();
+    expect(box().previousElementSibling?.getAttribute('aria-hidden')).toBe('true');
+    expect(box().parentElement?.className).toBe('ig-field picker-search-input');
+    type('시로');
+    fireEvent.click(screen.getByRole('button', { name: '지우기' }));
+    expect((box() as HTMLInputElement).value).toBe('');
+    expect(document.activeElement).toBe(box());
+    expect(options()).toHaveLength(0);
   });
 
   it('turns the rest off at the limit', () => {

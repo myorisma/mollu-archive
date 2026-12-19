@@ -12,6 +12,7 @@ import {
   settle,
 } from '../testing/fakeServer';
 import { tacticResponse } from '../testing/tacticFixtures';
+import { doneToast } from '../testing/toasts';
 
 // The read screen's 신고 (direction.md 59.1, 66.5; spec 11.4): "신고" last in the utility row
 // opens 제안/문의 with 콘텐츠 신고 and this screen's address; and the admin's row (66.6).
@@ -48,7 +49,8 @@ async function openRead(
 }
 
 const reportButton = () => screen.getByRole('button', { name: '신고' });
-const toastText = () => document.querySelector('.toasts [role="status"]')?.textContent;
+// The done toasts are read through one live region (65.4).
+const toastText = doneToast;
 
 describe('the report button', () => {
   it('is a quiet tool button with a flag, last in the row, for a member', async () => {

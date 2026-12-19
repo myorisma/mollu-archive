@@ -184,7 +184,7 @@
 /* The input family (direction.md 51.2): a filled field, rounded more at the top, found by its
    --line-strong bottom edge (the fill alone is 1.12:1 on the page). Hover edges it all round; focus
    fills it with paper under the ring. Forced colors keep the transparent sides as a full edge. */
-.field :is(input, select, textarea) {
+.field :is(input:where(:not(.ig-field-input)), select) {
   box-sizing: border-box;
   width: 100%;
   max-width: 24rem;
@@ -198,15 +198,15 @@
   font: inherit;
 }
 
-.field :is(input, select, textarea)::placeholder {
+.field :is(input:where(:not(.ig-field-input)), select)::placeholder {
   color: var(--ink-muted);
 }
 
-.field :is(input, select, textarea):hover {
+.field :is(input:where(:not(.ig-field-input)), select):hover {
   border-color: var(--line-strong);
 }
 
-.field :is(input, select, textarea):focus {
+.field :is(input:where(:not(.ig-field-input)), select):focus {
   background: var(--paper);
 }
 
@@ -219,15 +219,269 @@
    turns rose too (.hint.error). Forced colors drop the shadow and keep the edge and the words. */
 /* Invalid: a rose edge all round on a faint rose fill, the message under it (.hint.error,
    .field-error) joined by aria-describedby. */
-.field :is(input, select, textarea)[aria-invalid="true"] {
+.field :is(input:where(:not(.ig-field-input)), select)[aria-invalid="true"] {
   border-color: var(--error);
   background: color-mix(in srgb, var(--error) 6%, var(--paper));
 }
 
 /* While the name is being sent: read-only, not disabled, so it keeps the focus. */
-.field input[readonly] {
+.field input:where(:not(.ig-field-input))[readonly] {
   background: var(--fog);
   color: var(--ink-muted);
+}
+
+/* The in-game text field (direction.md 51.2a): every single-line field of a form, dialog, panel or
+   picker, on the leaned white ig-sub plate (the wrapper's ::before, so the caret and the text stay
+   upright). The plate stays light in dark, so its words and its focus and error edges are fixed
+   colours: --focus and --error would be about 1.5:1 and 1.9:1 on it in dark. The input inside has no
+   box of its own; the plate's edge is its hover, focus, error and read-only look. */
+.ig-field {
+  --ig-field-plate: var(--sub-plate);
+  --ig-field-edge: inset 0 0 0 1px var(--sub-edge);
+  /* The multi-line kind's layers: the outer edge, the inner ring and their widths. */
+  --ig-field-out: var(--sub-edge);
+  --ig-field-in: var(--sub-edge);
+  --ig-field-a: 1px;
+  --ig-field-b: 0px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 24rem;
+  min-height: 2.75rem;
+  padding-inline: 16px 14px;
+  color: var(--sub-ink);
+}
+
+.ig-field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--ig-field-plate);
+  box-shadow:
+    var(--ig-field-edge),
+    0 3px 0 var(--sub-drop);
+  transform: skewX(-10deg);
+}
+
+/* Read-only while sending (a disabled input is read-only too): the fog-tinted plate, no hover edge. */
+.ig-field:hover:not(:has(> .ig-field-input:read-only)) {
+  --ig-field-edge: inset 0 0 0 1px var(--sub-ink);
+  --ig-field-out: var(--sub-ink);
+  --ig-field-in: var(--sub-ink);
+}
+
+.ig-field:has(> .ig-field-input:read-only) {
+  --ig-field-plate: #e6edf5;
+}
+
+.ig-field:has(> .ig-field-input[aria-invalid="true"]) {
+  --ig-field-edge: inset 0 0 0 2px #b42332;
+  --ig-field-out: #b42332;
+  --ig-field-in: #b42332;
+  --ig-field-a: 2px;
+}
+
+.ig-field:has(> .ig-field-input:focus) {
+  --ig-field-edge: inset 0 0 0 2px #0b6fd6;
+  --ig-field-out: #0b6fd6;
+  --ig-field-in: #0b6fd6;
+  --ig-field-a: 2px;
+}
+
+/* A marked field with the focus keeps both: the red edge outside, the blue inside it. */
+.ig-field:has(> .ig-field-input[aria-invalid="true"]:focus) {
+  --ig-field-edge: inset 0 0 0 2px #b42332, inset 0 0 0 4px #0b6fd6;
+  --ig-field-out: #b42332;
+  --ig-field-in: #0b6fd6;
+  --ig-field-b: 2px;
+}
+
+/* Without :has() (Firefox before 121) the plate cannot see the focus: the input draws it. */
+@supports not selector(:has(*)) {
+  .ig-field-input:focus-visible {
+    outline: 2px solid #0b6fd6;
+    outline-offset: 2px;
+  }
+}
+
+.ig-field-input {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--sub-ink);
+  font: inherit;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  letter-spacing: var(--tracking-text);
+  appearance: none;
+}
+
+/* #566880: 5.34:1 on the plate, 4.83:1 on the read-only one (#5f7189 was 4.23:1 there). */
+.ig-field-input::placeholder {
+  color: #566880;
+  font-weight: 500;
+  opacity: 1;
+}
+
+.ig-field-icon {
+  flex: none;
+}
+
+/* The search kind's 지우기: a 32px quiet square in a 44px hit area (the outer 6px taken back). */
+.ig-field-clear {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline: -0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sub-ink);
+  font: inherit;
+  font-size: var(--size-md);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ig-field-clear-face {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-s);
+}
+
+.ig-field-clear:hover > .ig-field-clear-face {
+  background: rgb(45 70 100 / 0.08);
+}
+
+.ig-field-clear:focus-visible {
+  outline: none;
+}
+
+.ig-field-clear:focus-visible > .ig-field-clear-face {
+  box-shadow: inset 0 0 0 2px #0b6fd6;
+}
+
+/* A text action inside the plate (the inline edit's 저장): a deeper fixed blue, 5.89:1 on the plate
+   and 5.33:1 on the read-only one; no ground under the pointer, a stronger blue instead (51.2b:
+   the light --link-hover, as the plate stays light in both themes). */
+.ig-field > .text-action {
+  flex: none;
+  margin-inline-end: -8px;
+  padding-inline: 8px;
+  color: #0a5fb8;
+}
+
+.ig-field > .text-action:hover {
+  background: none;
+  color: #07407f;
+}
+
+.ig-field > .text-action:focus-visible {
+  outline-color: #0b6fd6;
+}
+
+/* The multi-line kind (51.2a): a fixed 8px slant drawn by clip-path at any height (a skew would
+   move a tall box's top far), square corners, three polygon layers (edge, ring, fill), the drop
+   band as a filter so the slanted sides keep it. No 24rem cap. */
+.ig-field.is-multi {
+  --ig-field-slant: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  display: block;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  filter: drop-shadow(0 3px 0 var(--sub-drop));
+}
+
+.ig-field.is-multi::before,
+.ig-field.is-multi::after,
+.ig-field.is-multi > .ig-field-ring {
+  position: absolute;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+  clip-path: var(--ig-field-slant);
+}
+
+.ig-field.is-multi::before {
+  inset: 0;
+  z-index: -3;
+  background: var(--ig-field-out);
+}
+
+.ig-field.is-multi > .ig-field-ring {
+  inset: var(--ig-field-a);
+  z-index: -2;
+  background: var(--ig-field-in);
+}
+
+.ig-field.is-multi::after {
+  content: "";
+  inset: calc(var(--ig-field-a) + var(--ig-field-b));
+  z-index: -1;
+  background: var(--ig-field-plate);
+}
+
+/* 8px in from each slanted side, so the words start 16px and end 14px from the plate; 4 lines of
+   24px at rest, taller by the grip only. */
+.ig-field.is-multi > .ig-field-input {
+  display: block;
+  width: calc(100% - 16px);
+  height: auto;
+  min-height: calc(4 * 24px + 20px);
+  margin: 0 8px;
+  padding: 10px 6px 10px 8px;
+  font-weight: 500;
+  line-height: 24px;
+  resize: vertical;
+  scrollbar-width: thin;
+}
+
+/* Forced colors drop the plate's fill and shadows: a system edge comes back, thicker at the focus. */
+@media (forced-colors: active) {
+  .ig-field::before {
+    border: 1px solid CanvasText;
+  }
+
+  .ig-field:has(> .ig-field-input:focus)::before {
+    border: 2px solid Highlight;
+  }
+
+  .ig-field-clear:focus-visible {
+    outline: 2px solid Highlight;
+  }
+
+  /* The multi-line polygon layers are backgrounds, which forced colors removes (51.2a): the
+     textarea takes a real border instead, and a Highlight outline while focused. */
+  .ig-field.is-multi::before,
+  .ig-field.is-multi::after,
+  .ig-field.is-multi > .ig-field-ring {
+    display: none;
+  }
+
+  .ig-field.is-multi > .ig-field-input {
+    border: 1px solid CanvasText;
+  }
+
+  .ig-field.is-multi > .ig-field-input:focus {
+    outline: 2px solid Highlight;
+  }
 }
 
 .agreement {
@@ -242,6 +496,11 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 2.75rem;
+}
+
+/* The two links inside the agreement sentence are Bold, not coloured alone (direction.md 51.2b). */
+.agreement .check a {
+  font-weight: 700;
 }
 
 /* "두 글은 새 탭에서 열려요." starts where the agreement's text does: the box and the gap. */
@@ -346,4 +605,38 @@
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+}
+
+/* The copy icon (direction.md 66.8): a 32px quiet square right after the value, in a 44px hit
+   area (the outer 6px are transparent and taken back by the margin). */
+.copy-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.copy-face {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-s);
+}
+
+.copy-button:hover {
+  color: var(--ink);
+}
+
+.copy-button:hover > .copy-face {
+  background: var(--field);
 }

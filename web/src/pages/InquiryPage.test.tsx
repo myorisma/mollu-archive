@@ -12,6 +12,7 @@ import {
   settle,
   suspendedMember,
 } from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
 
 // 제안/문의 (direction.md 66.2 to 66.4; spec 8, Step 11k): the member's form and 보낸 문의, the
 // guest's surface.
@@ -63,7 +64,8 @@ async function open(
 const chip = (name: string) => screen.getByRole('radio', { name });
 const body = () => screen.getByRole('textbox', { name: '내용' }) as HTMLTextAreaElement;
 const sendButton = () => screen.getByRole('button', { name: '보내기' });
-const toastText = () => document.querySelector('.toasts [role="status"]')?.textContent;
+// The done toasts are read through one live region (65.4).
+const toastText = doneToast;
 const errorsOf = (field: HTMLElement) =>
   (field.getAttribute('aria-describedby') ?? '')
     .split(' ')

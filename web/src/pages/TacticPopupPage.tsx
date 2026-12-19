@@ -1,5 +1,6 @@
 import logoNight from '../assets/logo/mollu-archive-r4b-small-night.svg';
 import logoPaper from '../assets/logo/mollu-archive-r4b-small-paper.svg';
+import { ExternalIcon } from '../components/icons';
 import { TacticPage } from './TacticPage';
 
 /**
@@ -34,6 +35,7 @@ export function TacticPopupPage({ publicId }: { publicId: string }) {
           target="_blank"
           rel="noopener"
         >
+          <ExternalIcon />
           택틱 페이지에서 열기<span className="visually-hidden"> (새 탭에서 열림)</span>
         </a>
       </header>

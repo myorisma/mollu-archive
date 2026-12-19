@@ -221,7 +221,18 @@ class ForecastService(
                             attackType = it.attackType,
                         )
                     },
-                mainStory = (details as? MainStoryDetails)?.let { ForecastMainStoryResponse(it.volume, it.chapter) },
+                mainStory =
+                    (details as? MainStoryDetails)?.let {
+                        ForecastMainStoryResponse(
+                            it.part,
+                            it.volume,
+                            it.chapter,
+                            it.half,
+                            it.chapterTitle,
+                            it.volumeOriginal,
+                            it.chapterTitleOriginal,
+                        )
+                    },
                 label = (details as? OtherDetails)?.label,
                 students = item.students.map { student(it) },
                 pickups =

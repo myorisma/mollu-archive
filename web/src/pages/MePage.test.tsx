@@ -14,6 +14,7 @@ import {
   setCsrfCookie,
   settle,
 } from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
 
 beforeEach(() => {
   openAt('/me');
@@ -66,8 +67,6 @@ function card(): HTMLElement {
   return screen.getByRole('region', { name: '명함' });
 }
 
-const toastText = () => document.querySelector('.toasts [role="status"]')?.textContent;
-
 async function openCard() {
   render(<App />);
   await screen.findByRole('region', { name: '명함' });
@@ -110,8 +109,10 @@ describe('MePage', () => {
     // No 당번 yet: the empty tile and "당번 학생 선택".
     expect(card().querySelector('.namecard-face.is-empty')?.textContent).toBe('+');
     expect(pencil('당번 학생 선택')).toBeTruthy();
-    expect(within(card()).getByRole('button', { name: '+ 친구 코드 입력' })).toBeTruthy();
-    expect(within(card()).getByRole('button', { name: '+ 회원 코드 입력' })).toBeTruthy();
+    // No codes yet: each is an inline field with its format as the placeholder (65.1).
+    expect(field('친구 코드').placeholder).toBe('영문 8자');
+    expect(field('회원 코드').placeholder).toBe('영문·숫자 13자');
+    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
   });
 
   it('gives the join date as the date in Korea', async () => {
@@ -155,7 +156,7 @@ describe('MePage', () => {
     fireEvent.click(save());
     await act(() => settle());
 
-    expect(within(card()).getByRole('status').textContent).toBe('닉네임을 수정했습니다.');
+    expect(doneToast()).toBe('닉네임을 수정했습니다.');
     expect(card().querySelector('.namecard-name')?.textContent).toBe('새이름 선생님');
     expect(document.activeElement).toBe(pencil('닉네임 수정'));
     // The account place shows the new name at once.
@@ -185,7 +186,7 @@ describe('MePage', () => {
     expect(server.requests().filter((request) => request === 'PATCH /api/v1/me')).toHaveLength(1);
 
     await act(async () => held.release(Response.json(member({ displayName: '새이름' }))));
-    expect(within(card()).getByRole('status').textContent).toBe('닉네임을 수정했습니다.');
+    expect(doneToast()).toBe('닉네임을 수정했습니다.');
   });
 
   it('sends nothing for an empty name or one too long, and keeps the field with the reason', async () => {
@@ -208,7 +209,7 @@ describe('MePage', () => {
     fireEvent.change(field('닉네임'), { target: { value: ' 테스트선생 ' } });
     fireEvent.click(save());
     await act(() => settle());
-    expect(within(card()).queryByRole('textbox')).toBeNull();
+    expect(within(card()).queryByRole('textbox', { name: '닉네임' })).toBeNull();
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
     // 16 Hangul syllables as 32 jamo (NFD): the server counts them after NFC.
@@ -225,13 +226,13 @@ describe('MePage', () => {
     fireEvent.click(pencil('닉네임 수정'));
     fireEvent.click(within(card()).getByRole('button', { name: '취소' }));
     await act(() => settle());
-    expect(within(card()).queryByRole('textbox')).toBeNull();
+    expect(within(card()).queryByRole('textbox', { name: '닉네임' })).toBeNull();
     expect(document.activeElement).toBe(pencil('닉네임 수정'));
 
     fireEvent.click(pencil('닉네임 수정'));
     fireEvent.keyDown(field('닉네임'), { key: 'Escape' });
     await act(() => settle());
-    expect(within(card()).queryByRole('textbox')).toBeNull();
+    expect(within(card()).queryByRole('textbox', { name: '닉네임' })).toBeNull();
     expect(document.activeElement).toBe(pencil('닉네임 수정'));
   });
 
@@ -310,7 +311,6 @@ describe('the 명함 codes', () => {
   it('turns letters uppercase as typed, keeping the caret, and saves the code', async () => {
     const server = serveMember(member(), () => Response.json(member({ friendCode: 'ABCDEFGH' })));
     await openCard();
-    fireEvent.click(within(card()).getByRole('button', { name: '+ 친구 코드 입력' }));
     const code = field('친구 코드');
     expect(code.getAttribute('autocapitalize')).toBe('characters');
     expect(code.getAttribute('spellcheck')).toBe('false');
@@ -331,15 +331,42 @@ describe('the 명함 codes', () => {
     expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
       friendCode: 'ABXDEFGH',
     });
-    expect(card().querySelector('.done')?.textContent).toBe('친구 코드를 수정했습니다.');
+    expect(doneToast()).toBe('친구 코드를 수정했습니다.');
     expect(card().querySelector('.namecard-code-text')?.textContent).toBe('ABCDEFGH');
-    expect(pencil('친구 코드 수정')).toBeTruthy();
+    expect(document.activeElement).toBe(pencil('친구 코드 수정'));
+  });
+
+  it('shows 저장 and the keys once the value differs, and Escape puts the saved value back', async () => {
+    const server = serveMember(member({ memberCode: 'A1B2C3D4E5F6G' }));
+    await openCard();
+
+    // Empty: typing shows 저장 inside the field and the hint; Escape empties it again.
+    const friend = field('친구 코드');
+    fireEvent.change(friend, { target: { value: 'ABC' } });
+    expect(save()).toBeTruthy();
+    const hint = document.getElementById(friend.getAttribute('aria-describedby') ?? '');
+    expect(hint?.textContent).toBe('Enter로 저장 · Esc로 취소');
+    fireEvent.keyDown(friend, { key: 'Escape' });
+    expect(friend.value).toBe('');
+    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+
+    // Set: the ✎ turns it into the same field, filled and selected, with no 저장 until it changes.
+    fireEvent.click(pencil('회원 코드 수정'));
+    await act(() => settle());
+    const member13 = field('회원 코드');
+    expect(document.activeElement).toBe(member13);
+    expect([member13.selectionStart, member13.selectionEnd]).toEqual([0, 13]);
+    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+    fireEvent.keyDown(member13, { key: 'Escape' });
+    await act(() => settle());
+    expect(within(card()).queryByRole('textbox', { name: '회원 코드' })).toBeNull();
+    expect(document.activeElement).toBe(pencil('회원 코드 수정'));
+    expect(server.requests()).not.toContain('PATCH /api/v1/me');
   });
 
   it('leaves the value alone while an IME composes, and turns it at the end', async () => {
     serveMember(member());
     await openCard();
-    fireEvent.click(within(card()).getByRole('button', { name: '+ 회원 코드 입력' }));
     const code = field('회원 코드');
 
     fireEvent.compositionStart(code);
@@ -357,7 +384,7 @@ describe('the 명함 codes', () => {
     fireEvent.click(pencil('친구 코드 수정'));
 
     // A stored code of an older rule shows as it is; a new save needs exactly eight letters.
-    for (const value of ['AB1', 'ABCDEFG', 'ABCDEFGHI']) {
+    for (const value of ['AB1', 'ABCDEFGHI']) {
       fireEvent.change(field('친구 코드'), { target: { value } });
       fireEvent.click(save());
       await act(() => settle());
@@ -368,13 +395,16 @@ describe('the 명함 codes', () => {
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
     fireEvent.change(field('친구 코드'), { target: { value: '  ' } });
+    save().focus();
     fireEvent.click(save());
     await act(() => settle());
     expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
       friendCode: '',
     });
-    expect(within(card()).getByRole('status').textContent).toBe('친구 코드를 삭제했습니다.');
-    expect(within(card()).getByRole('button', { name: '+ 친구 코드 입력' })).toBeTruthy();
+    expect(doneToast()).toBe('친구 코드를 삭제했습니다.');
+    // Cleared: the code's place is the empty field again, with the focus, as 저장 has gone.
+    expect(field('친구 코드').value).toBe('');
+    expect(document.activeElement).toBe(field('친구 코드'));
   });
 
   it('takes a 회원 코드 of exactly 13 capitals and digits', async () => {
@@ -382,7 +412,6 @@ describe('the 명함 codes', () => {
       Response.json(member({ memberCode: 'A1B2C3D4E5F6G' })),
     );
     await openCard();
-    fireEvent.click(within(card()).getByRole('button', { name: '+ 회원 코드 입력' }));
 
     for (const value of ['A1B2C3D4E5F6', 'A1B2C3D4E5F6GH']) {
       fireEvent.change(field('회원 코드'), { target: { value } });
@@ -402,23 +431,28 @@ describe('the 명함 codes', () => {
     });
   });
 
-  it('copies a code with its copy icon, and says how when the clipboard is refused', async () => {
+  it('copies a code with its icon (66.8): a check and a toast, and says how when refused', async () => {
     serveMember(member({ memberCode: 'AB12CD34EF' }));
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     await openCard();
 
-    const copy = within(card()).getByRole('button', { name: '회원 코드 복사' });
-    expect(copy.className).toBe('copy-icon');
-    fireEvent.click(copy);
+    const icon = within(card()).getByRole('button', { name: '회원 코드 복사' });
+    expect(icon.textContent).toBe('');
+    expect(icon.title).toBe('회원 코드 복사');
+    fireEvent.click(icon);
     await act(() => settle());
     expect(writeText).toHaveBeenCalledWith('AB12CD34EF');
-    expect(toastText()).toBe('회원 코드를 복사했습니다.');
+    expect(doneToast()).toBe('회원 코드를 복사했습니다.');
+    expect(icon.querySelector('.copy-check')).not.toBeNull();
+    expect(card().querySelector('.namecard-copied')).toBeNull();
 
     writeText.mockImplementation(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
-    fireEvent.click(copy);
+    fireEvent.click(icon);
     await act(() => settle());
-    expect(toastText()).toBe('복사하지 못했습니다. 길게 눌러 복사해 주세요.');
+    expect(document.querySelector('.toast.is-error [role="alert"]')?.textContent).toBe(
+      '복사하지 못했습니다. 길게 눌러 복사해 주세요.',
+    );
     expect(window.getSelection()?.toString()).toBe('AB12CD34EF');
   });
 });
@@ -552,7 +586,7 @@ describe('the 명함 꾸미기 dialog', () => {
     expect(patchBody(server)).toEqual({ namecardBackground: 'sunset' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sunset');
-    expect(within(card()).getByRole('status').textContent).toBe('명함을 꾸몄습니다.');
+    expect(doneToast()).toBe('명함을 꾸몄습니다.');
     expect(document.activeElement).toBe(pencil('명함 꾸미기'));
   });
 
@@ -568,81 +602,15 @@ describe('the 명함 꾸미기 dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('offers 당번 학생 only with a 당번', async () => {
-    serveMember(member());
-    await openCard();
-    let dialog = await openDialog();
-    expect(within(dialog).queryByRole('radio', { name: '당번 학생' })).toBeNull();
-    expect(within(dialog).getAllByRole('radio', { name: /하늘|노을|삼각|명판/ })).toHaveLength(5);
-    fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
-    cleanup();
-
+  it('offers the CSS backgrounds only, also with a 당번 (65.6)', async () => {
     serveMember(member({ dutyStudentId: 9001 }));
     await openCard();
-    dialog = await openDialog();
-    expect(within(dialog).getByRole('radio', { name: '당번 학생' })).toBeTruthy();
-  });
-
-  it('draws the 당번 picture on its swatch, and says why it looks like the sky without one', async () => {
-    serveMember(member({ dutyStudentId: 9001 }));
-    await openCard();
-    let dialog = await openDialog();
-    const plain = within(dialog).getByRole('radio', { name: '당번 학생' });
-    // Still a choice, tied to the reason.
-    expect((plain as HTMLInputElement).disabled).toBe(false);
-    const reason = within(dialog).getByText('당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.');
-    expect(plain.getAttribute('aria-describedby')).toBe(reason.id);
-    expect(plain.closest('label')?.querySelector('.namecard-sample')?.className).toBe(
-      'namecard-sample is-sky',
-    );
-    cleanup();
-
-    serveMember(member({ dutyStudentId: 9001, dutyCollectionUrl: '/test/9001.png' }));
-    await openCard();
-    dialog = await openDialog();
-    const pictured = within(dialog).getByRole('radio', { name: '당번 학생' });
-    expect(pictured.getAttribute('aria-describedby')).toBeNull();
-    expect(
-      within(dialog).queryByText('당번 학생 그림이 아직 없어 맑은 하늘로 보입니다.'),
-    ).toBeNull();
-    expect(pictured.closest('label')?.querySelector('img')?.getAttribute('src')).toBe(
-      '/test/9001.png',
-    );
-  });
-
-  it('draws the 당번 student band with the picture, and the sky without one', async () => {
-    serveMember(
-      member({
-        dutyStudentId: 9001,
-        namecardBackground: 'student',
-        dutyCollectionUrl: '/test/9001.png',
-      }),
-    );
-    await openCard();
-    const band = card().querySelector('.namecard-band') as HTMLElement;
-    expect(band.className).toBe('namecard-band is-student');
-    expect(band.querySelector('img')?.getAttribute('src')).toBe('/test/9001.png');
-    cleanup();
-
-    // No upper-body picture for the student: the sky.
-    serveMember(member({ dutyStudentId: 9001, namecardBackground: 'student' }));
-    await openCard();
-    expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sky');
-    expect(card().querySelector('.namecard-band img')).toBeNull();
-  });
-
-  it('falls back to the sky when the picture fails to load', async () => {
-    serveMember(
-      member({
-        dutyStudentId: 9001,
-        namecardBackground: 'student',
-        dutyCollectionUrl: '/test/9001.png',
-      }),
-    );
-    await openCard();
-
-    fireEvent.error(card().querySelector('.namecard-band img') as HTMLElement);
-    expect(card().querySelector('.namecard-band')?.className).toBe('namecard-band is-sky');
+    const dialog = await openDialog();
+    const names = within(within(dialog).getByRole('radiogroup', { name: '배경' }))
+      .getAllByRole('radio')
+      .map((radio) => radio.closest('label')?.querySelector('.namecard-swatch-name')?.textContent);
+    expect(names).toEqual(['맑은 하늘', '노을', '밤하늘', '삼각 무늬', '작전 명판']);
+    expect(dialog.querySelector('img')).toBeNull();
   });
 
   it('follows the background of the member', async () => {
@@ -783,6 +751,6 @@ describe('MePage for a visitor', () => {
     fakeServer({ 'GET /api/v1/me': () => new Promise<Response>(() => {}) });
     render(<App />);
 
-    expect(screen.getByText('불러오는 중입니다.').getAttribute('role')).toBe('status');
+    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
   });
 });

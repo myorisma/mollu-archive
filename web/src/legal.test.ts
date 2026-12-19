@@ -19,11 +19,9 @@ describe('TERMS_VERSION', () => {
     expect(Number(lines[0][1])).toBe(TERMS_VERSION);
   });
 
-  it('is the edition both texts name', () => {
+  it('lives in code only: neither text has a version line', () => {
     for (const name of ['terms', 'privacy'] as const) {
-      expect([...text(name).matchAll(/^- 판: (\d+)$/gm)].map((line) => Number(line[1]))).toEqual([
-        TERMS_VERSION,
-      ]);
+      expect(text(name)).not.toMatch(/^- [^:\n]+: \d+$/m);
     }
   });
 });
@@ -34,8 +32,5 @@ describe('the blanks in the legal texts', () => {
   it('are all filled', () => {
     expect(text('terms').match(/〔[^〕]*〕/g)).toBeNull();
     expect(text('privacy').match(/〔[^〕]*〕/g)).toBeNull();
-    // The earlier editions' list ends edition 1 the day before edition 2 starts.
-    const page = readFileSync(join(import.meta.dirname, 'pages/PrivacyPage.tsx'), 'utf8');
-    expect(page.match(/〔[^〕]*〕/g)).toBeNull();
   });
 });

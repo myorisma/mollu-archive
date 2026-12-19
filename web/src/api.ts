@@ -105,6 +105,7 @@ export type ScheduleNames = components['schemas']['ScheduleNames'];
 export type SchedulePreview = components['schemas']['SchedulePreviewResponse'];
 export type ScheduleSaved = components['schemas']['ScheduleSaveResponse'];
 export type ScheduleList = components['schemas']['ScheduleListResponse'];
+export type MainStoryPicture = components['schemas']['MainStoryPictureResponse'];
 export type ScheduleError = components['schemas']['ScheduleError'];
 export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
@@ -790,6 +791,11 @@ export function fetchSchedule(signal?: AbortSignal): Promise<ScheduleList> {
  */
 export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
   await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
+}
+
+/** The uploaded main story volume pictures a main story entry's `pictureKey` may name (spec 8). */
+export function fetchMainStoryPictures(signal?: AbortSignal): Promise<MainStoryPicture[]> {
+  return getJson<MainStoryPicture[]>(`${SCHEDULE}/main-story-pictures`, signal);
 }
 
 export function fetchBaselines(signal?: AbortSignal): Promise<Baselines> {

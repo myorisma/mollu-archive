@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import { type AdminInquiry, fetchAdminInquiries, handleInquiry, type InquiryStatus } from '../api';
-import { CopyIconButton } from '../components/CopyIconButton';
+import { CopyButton, useCopyText } from '../components/CopyButton';
 import { useGameButton } from '../components/GameButton';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
@@ -52,7 +52,7 @@ export function AdminInquiriesPage() {
         : now,
     );
     inquiriesChanged();
-    toast('처리 완료로 옮겼습니다.');
+    toast('done', '처리 완료로 옮겼습니다.');
     heading.current?.focus();
   }
 
@@ -114,6 +114,7 @@ export function AdminInquiriesPage() {
 function InquirySection({ item, onHandled }: { item: AdminInquiry; onHandled: () => void }) {
   const headingId = useId();
   const email = useRef<HTMLSpanElement>(null);
+  const copyText = useCopyText();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const done = useGameButton('sub', { small: true });
@@ -174,11 +175,11 @@ function InquirySection({ item, onHandled }: { item: AdminInquiry; onHandled: ()
             <dt>답장 받을 메일</dt>
             <dd className="inquiry-email">
               <span ref={email}>{item.replyEmail}</span>
-              <CopyIconButton
-                value={item.replyEmail}
+              <CopyButton
                 label="메일 복사"
-                done="메일 주소를 복사했습니다."
-                target={email}
+                copy={() =>
+                  copyText(item.replyEmail ?? '', email.current, '메일 주소를 복사했습니다.')
+                }
               />
             </dd>
           </div>

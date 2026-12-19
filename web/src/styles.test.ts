@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BOSS_ATTACK_COLORS, TYPE_COLORS } from './labels';
 import { readStyles } from './testing/styles';
 
 // The color and type tokens of styles.css (docs/design/direction.md 2.6, 3.3, 3.4), and the type
@@ -153,6 +154,8 @@ function contrast(a: string, b: string): number {
 // The content area's ground and the raised surfaces on it carry the page's text too (direction.md 51.1).
 const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist', '--ground', '--surface'];
 
+const TYPES = ['red', 'amber', 'blue', 'purple', 'gray'] as const;
+
 /** direction.md 2.3: text on its backgrounds needs 4.5:1, lines and focus rings 3:1. */
 const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = [
   { foreground: '--ink', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
@@ -164,6 +167,7 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // On --mist too: the EX block of the read screen (step 7) puts its tag on it.
   { foreground: '--tag', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
   { foreground: '--link', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
+  { foreground: '--link-hover', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
   {
     foreground: '--error',
     backgrounds: ['--paper', '--fog', '--error-panel', '--ground', '--surface'],
@@ -226,6 +230,23 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   { foreground: '--on-kind-basic', backgrounds: ['--kind-basic'], minimum: 4.5 },
   { foreground: '--on-kind-copy', backgrounds: ['--kind-copy'], minimum: 4.5 },
   { foreground: '--on-kind-ex', backgrounds: ['--kind-ex'], minimum: 4.5 },
+  // The game's type colours (direction.md 2.5): the white word on the fill, and a word on the page
+  // surfaces it sits on (paper, surface, fog, ground; never mist, where marks keep 3:1).
+  ...TYPES.map((type) => ({
+    foreground: `--type-${type}-on`,
+    backgrounds: [`--type-${type}`],
+    minimum: 4.5,
+  })),
+  ...TYPES.map((type) => ({
+    foreground: `--type-${type}-ink`,
+    backgrounds: ['--paper', '--surface', '--fog', '--ground'],
+    minimum: 4.5,
+  })),
+  ...TYPES.map((type) => ({
+    foreground: `--type-${type}-ink`,
+    backgrounds: PAGE_BACKGROUNDS,
+    minimum: 3,
+  })),
 ];
 
 const CASES = (['light', 'dark'] as const).flatMap((theme) =>
@@ -455,10 +476,10 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-region: 11px',
+      '.home-story-original: 11px',
       // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
       '.news-kind: 11px',
       '.home-links a: 13px',
-      '.home-link-mark: 11px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -532,6 +553,7 @@ describe('the type', () => {
       '.home-guess: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
+      '.home-story-title: var(--size-2xs)',
       '.home-story-text small: var(--size-2xs)',
       '.home-story-link: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
@@ -703,7 +725,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     // No per-type tint and no diamond: the type colors only the frame and the band.
     expect(RULES.filter((rule) => rule.declarations.has('--fc-tint'))).toEqual([]);
     expect(RULES.filter((rule) => rule.selector === '.fcard-win::before')).toEqual([]);
-    for (const type of ['explosion', 'pierce', 'mystic', 'sonic']) {
+    for (const type of ['explosion', 'pierce', 'mystic', 'sonic', 'chemical']) {
       expect([...onlyRule(`.fcard[data-type="${type}"]`).keys()]).toEqual(['--fc-band']);
     }
     const ground = onlyRule('.fcard-win').get('background');
@@ -773,7 +795,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
   it("measures the card's parts in its hundredths, written out under the preview's zoom", () => {
     // Every share of the card goes through --fc-cw and --fc-ch: no other container query unit
-    // but the 미래시 timeline's week.
+    // but the home's and the 미래시's own (none of them zoomed).
     const units = RULES.flatMap((rule) =>
       [...rule.declarations]
         .filter(([, value]) => /\dcq(w|h|i|b|min|max)\b/.test(value))
@@ -792,6 +814,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
       '.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25))',
       '.home-story-art height: clamp(72px, 7cqi, 96px)',
+      // The narrow 미래시 raid card's banner, placed in its art box by the face point (52.1).
+      '.future-card:not(.is-square-art) .ig-boss translate: clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
@@ -808,6 +832,45 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
     expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
     expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
+  });
+});
+
+describe('the narrow 미래시 raid card (direction.md 52.1, 2026-12-19)', () => {
+  const NARROW = ['@container card-column (inline-size < 34rem)'];
+
+  it('keeps the old strip and its gap as top padding, so the card is as tall as before', () => {
+    const card = onlyRule('.future-card', NARROW);
+    expect(card.get('--card-h')).toBe('auto');
+    expect(card.get('padding')).toBe(
+      'calc((100% - 2px) * 220 / 923 + var(--space-2)) var(--space-3) var(--space-2) var(--space-4)',
+    );
+  });
+
+  it('draws the banner the full height behind the words, its face at 62% of the card, clamped', () => {
+    const art = onlyRule('.future-card .ig-art', NARROW);
+    expect(art.get('container-type')).toBe('inline-size');
+    expect(art.get('left')).toBe('0');
+    expect(art.get('mask-image')).toBe('none');
+    const boss = onlyRule('.future-card:not(.is-square-art) .ig-boss', NARROW);
+    expect(boss.get('top')).toBe('0');
+    expect(boss.get('left')).toBe('0');
+    expect(boss.get('height')).toBe('100%');
+    expect(boss.get('translate')).toBe('clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)');
+    expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 2rem)');
+  });
+
+  it('puts one .62 navy band behind the words, fading over 1.5rem above them, and shadows the words', () => {
+    expect(onlyRule('.future-card .ig-scrim', NARROW).get('background')).toBe('none');
+    const band = onlyRule('.future-card:not(.is-square-art) .ig-text::before', NARROW);
+    expect(band.get('content')).toBe('""');
+    expect(band.get('inset')).toBe('-1.5rem -2rem -2rem');
+    expect(band.get('z-index')).toBe('-1');
+    expect(band.get('background')).toBe(
+      'linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem)',
+    );
+    expect(onlyRule('.future-card:not(.is-square-art) .ig-text', NARROW).get('text-shadow')).toBe(
+      '0 1px 2px rgb(0 0 0 / 0.85), 0 0 1px rgb(0 0 0 / 0.9)',
+    );
   });
 });
 
@@ -1011,7 +1074,7 @@ describe('the rounding (direction.md 4.1)', () => {
     '.future-help-button > span',
     // The home's face chips, 28px round (direction.md 62.3).
     '.home-chip img, .home-chip-none',
-    // The done toast's 20px check mark (direction.md 65.4).
+    // The toast's 20px round mark (direction.md 65.4).
     '.toast-mark',
   ];
 
@@ -1240,6 +1303,33 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
     for (const rule of RULES.filter((each) => each.declarations.has('mask-position'))) {
       expect(rule.selector).not.toMatch(/(^|,\s*)\.(game-icon\.)?terrain-icon\b/);
     }
+  });
+});
+
+describe('the type colors (direction.md 2.5)', () => {
+  const colors = [
+    ...new Set([...Object.values(TYPE_COLORS), ...Object.values(BOSS_ATTACK_COLORS)]),
+  ];
+
+  it('give 분해 and 복합장갑 green in both themes', () => {
+    expect(ROOT.get('--type-green')).toBe('#137974');
+    expect(ROOT.get('--type-green-on')).toBe('#ffffff');
+    expect(ROOT.get('--type-green-ink')).toBe('light-dark(#137873, #499894)');
+    expect(onlyRule('.fcard[data-type="chemical"]').get('--fc-band')).toBe('#137974');
+  });
+
+  it.each(colors)('draw %s as an icon, on art and in forced colors', (color) => {
+    expect(ROOT.has(`--type-${color}`)).toBe(true);
+    // The ink where the type has one (2.5: a mark on the page), else the type color.
+    const ink = ROOT.has(`--type-${color}-ink`) ? `--type-${color}-ink` : `--type-${color}`;
+    expect(onlyRule(`.type-icon.type-${color}`).get('background-color')).toBe(`var(${ink})`);
+    expect(onlyRule(`.ig-type.is-${color}`).has('color')).toBe(true);
+    const forced = RULES.find(
+      (rule) =>
+        rule.within.includes('@media (forced-colors: active)') &&
+        rule.selector.includes('.type-icon.type-red'),
+    );
+    expect(forced?.selector.split(/,\s*/)).toContain(`.type-icon.type-${color}`);
   });
 });
 
@@ -1604,10 +1694,12 @@ describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.
   const stacked = ['@container steps (inline-size < 70rem)'];
 
   it("is one line, 36px, in the 시점 row's label column", () => {
-    const field = onlyRule('.memo-edit textarea', stacked);
+    const field = onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input', stacked);
     expect(field.get('height')).toBe('2.25rem');
     expect(field.get('min-height')).toBe('2.25rem');
-    expect(field.get('resize')).toBe('none');
+    expect(onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input').get('resize')).toBe(
+      'none',
+    );
     const legend = onlyRule('.timing-editor legend');
     const row = onlyRule('.memo-edit', stacked);
     expect(row.get('grid-template-columns')).toBe(`${legend.get('width')} minmax(0, 1fr)`);
@@ -1619,13 +1711,15 @@ describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.
   });
 
   it('grows to 4 lines while focused, its label kept on the first line (docs PR 285)', () => {
-    expect(onlyRule('.memo-edit textarea', stacked).get('overflow-y')).toBe('hidden');
-    const focused = onlyRule('.memo-edit textarea:focus', stacked);
+    expect(
+      onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input', stacked).get('overflow-y'),
+    ).toBe('hidden');
+    const focused = onlyRule('.memo-edit > .ig-field.is-multi > .ig-field-input:focus', stacked);
     expect(
       ['height', 'min-height', 'max-height', 'field-sizing', 'overflow-y'].map((name) =>
         focused.get(name),
       ),
-    ).toEqual(['auto', '2.25rem', 'calc(4 * 1.375rem + 12px + 2px)', 'content', 'auto']);
+    ).toEqual(['auto', '2.25rem', 'calc(4 * 24px + 12px)', 'content', 'auto']);
     expect(onlyRule('.memo-edit', stacked).get('align-items')).toBe('start');
     expect(onlyRule('.memo-edit > label', stacked).get('height')).toBe('2.25rem');
   });
@@ -1684,13 +1778,9 @@ describe('the footer name and links (direction.md 5.6)', () => {
     ).toBe('none');
   });
 
-  it('turns a hovered or keyboard-focused link to the link colour with a 1px underline', () => {
+  it('turns a hovered or keyboard-focused link to the hovered link colour, never underlined', () => {
     const look = onlyRule('.site-footer a:hover, .site-footer a:focus-visible');
-    expect(
-      ['color', 'text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'].map(
-        (n) => look.get(n),
-      ),
-    ).toEqual(['var(--link)', 'underline', '1px', '0.2em']);
+    expect(Object.fromEntries(look)).toEqual({ color: 'var(--link-hover)' });
   });
 
   it('gives a keyboard-focused link a 2px focus outline', () => {
@@ -1983,7 +2073,7 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
-    const field = onlyRule('.field :is(input, select, textarea)');
+    const field = onlyRule('.field :is(input:where(:not(.ig-field-input)), select)');
     expect(
       ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
         (name) => field.get(name),
@@ -1996,9 +2086,9 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--field)',
       'var(--ink)',
     ]);
-    expect(onlyRule('.field :is(input, select, textarea)::placeholder').get('color')).toBe(
-      'var(--ink-muted)',
-    );
+    expect(
+      onlyRule('.field :is(input:where(:not(.ig-field-input)), select)::placeholder').get('color'),
+    ).toBe('var(--ink-muted)');
     // The old rules that drew a paper box in a full --line-strong edge are gone.
     for (const selector of ['.field input', '.field select, .field textarea']) {
       expect(RULES.some((rule) => rule.selector === selector)).toBe(false);
@@ -2006,16 +2096,18 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('edges the whole field on hover, fills it with paper on focus', () => {
-    expect(onlyRule('.field :is(input, select, textarea):hover').get('border-color')).toBe(
-      'var(--line-strong)',
-    );
-    const focus = onlyRule('.field :is(input, select, textarea):focus');
+    expect(
+      onlyRule('.field :is(input:where(:not(.ig-field-input)), select):hover').get('border-color'),
+    ).toBe('var(--line-strong)');
+    const focus = onlyRule('.field :is(input:where(:not(.ig-field-input)), select):focus');
     expect(focus.get('background')).toBe('var(--paper)');
     expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
   });
 
   it('turns an invalid field rose all round, on a 6% rose fill', () => {
-    const invalid = onlyRule('.field :is(input, select, textarea)[aria-invalid="true"]');
+    const invalid = onlyRule(
+      '.field :is(input:where(:not(.ig-field-input)), select)[aria-invalid="true"]',
+    );
     expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
       'var(--error)',
       'color-mix(in srgb, var(--error) 6%, var(--paper))',
@@ -2064,6 +2156,164 @@ describe('the input family (direction.md 51.2)', () => {
   });
 });
 
+describe('the in-game text field ig-field (direction.md 51.2a)', () => {
+  const PLATE = '#f4f8fc';
+
+  it('leans a 44px ig-sub plate under upright text, 16px and 14px in from its ends', () => {
+    const field = onlyRule('.ig-field');
+    expect(
+      ['min-height', 'padding-inline', 'max-width', '--ig-field-plate', '--ig-field-edge'].map(
+        (name) => field.get(name),
+      ),
+    ).toEqual([
+      '2.75rem',
+      '16px 14px',
+      '24rem',
+      'var(--sub-plate)',
+      'inset 0 0 0 1px var(--sub-edge)',
+    ]);
+    const plate = onlyRule('.ig-field::before');
+    expect(
+      ['border-radius', 'background', 'box-shadow', 'transform'].map((name) => plate.get(name)),
+    ).toEqual([
+      '6px',
+      'var(--ig-field-plate)',
+      'var(--ig-field-edge), 0 3px 0 var(--sub-drop)',
+      'skewx(-10deg)',
+    ]);
+    // The plate stays light in both themes, as ig-sub does.
+    expect([tokens('light').get('--sub-plate'), tokens('dark').get('--sub-plate')]).toEqual([
+      PLATE,
+      PLATE,
+    ]);
+  });
+
+  const READ_ONLY = '#e6edf5';
+
+  it('writes sm Bold navy, the placeholder Medium, both readable on either plate', () => {
+    const input = onlyRule('.ig-field-input');
+    expect(
+      ['font-size', 'font-weight', 'color', 'border', 'outline'].map((name) => input.get(name)),
+    ).toEqual(['var(--size-sm)', '700', 'var(--sub-ink)', '0', 'none']);
+    const placeholder = onlyRule('.ig-field-input::placeholder');
+    expect(placeholder.get('font-weight')).toBe('500');
+    for (const ground of [PLATE, READ_ONLY]) {
+      expect(contrast(tokens('dark').get('--sub-ink') ?? '', ground)).toBeGreaterThanOrEqual(8);
+      expect(contrast(placeholder.get('color') ?? '', ground)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('edges the plate navy on hover, fixed blue on focus, fixed red when invalid, both when both', () => {
+    expect(
+      onlyRule('.ig-field:hover:not(:has(> .ig-field-input:read-only))').get('--ig-field-edge'),
+    ).toBe('inset 0 0 0 1px var(--sub-ink)');
+    const invalid = '.ig-field:has(> .ig-field-input[aria-invalid="true"])';
+    const focus = '.ig-field:has(> .ig-field-input:focus)';
+    const both = '.ig-field:has(> .ig-field-input[aria-invalid="true"]:focus)';
+    expect(onlyRule(invalid).get('--ig-field-edge')).toBe('inset 0 0 0 2px #b42332');
+    expect(onlyRule(focus).get('--ig-field-edge')).toBe('inset 0 0 0 2px #0b6fd6');
+    expect(onlyRule(both).get('--ig-field-edge')).toBe(
+      'inset 0 0 0 2px #b42332, inset 0 0 0 4px #0b6fd6',
+    );
+    // Fixed, not --focus and --error: those are for the theme's ground, the plate stays light.
+    for (const ground of [PLATE, READ_ONLY]) {
+      expect(contrast('#0b6fd6', ground)).toBeGreaterThanOrEqual(3);
+      expect(contrast('#b42332', ground)).toBeGreaterThanOrEqual(3);
+    }
+    expect(contrast(tokens('dark').get('--focus') ?? '', PLATE)).toBeLessThan(3);
+    const order = RULES.map((rule) => rule.selector);
+    expect(order.indexOf(both)).toBeGreaterThan(order.indexOf(focus));
+    expect(order.indexOf(focus)).toBeGreaterThan(order.indexOf(invalid));
+  });
+
+  it('lets the input draw the focus where :has() is missing (Firefox before 121)', () => {
+    const fallback = RULES.find(
+      (rule) =>
+        rule.selector === '.ig-field-input:focus-visible' &&
+        rule.within.some((at) => at.includes('@supports not selector(:has(*))')),
+    );
+    expect(fallback?.declarations.get('outline')).toBe('2px solid #0b6fd6');
+  });
+
+  it('tints a read-only or disabled field fog and keeps its edge (an error stays red)', () => {
+    const still = onlyRule('.ig-field:has(> .ig-field-input:read-only)');
+    expect(still.get('--ig-field-plate')).toBe(READ_ONLY);
+    expect(still.has('--ig-field-edge')).toBe(false);
+  });
+
+  it('writes the in-plate 저장 in a blue readable on either plate, no ground under it', () => {
+    const save = onlyRule('.ig-field > .text-action');
+    for (const ground of [PLATE, READ_ONLY]) {
+      expect(contrast(save.get('color') ?? '', ground)).toBeGreaterThanOrEqual(4.5);
+    }
+    // Under the pointer a stronger blue, no underline (51.2b): the light --link-hover, as the plate stays light.
+    const hover = onlyRule('.ig-field > .text-action:hover');
+    expect([hover.get('background'), hover.get('color'), hover.get('text-decoration')]).toEqual([
+      'none',
+      '#07407f',
+      undefined,
+    ]);
+  });
+
+  it('multi-line kind: a fixed 8px clip-path slant, three layers, 4 lines of sm Medium at rest', () => {
+    const multi = onlyRule('.ig-field.is-multi');
+    expect(['--ig-field-slant', 'max-width', 'filter'].map((name) => multi.get(name))).toEqual([
+      'polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)',
+      'none',
+      'drop-shadow(0 3px 0 var(--sub-drop))',
+    ]);
+    expect(onlyRule('.ig-field.is-multi::before').get('background')).toBe('var(--ig-field-out)');
+    expect(onlyRule('.ig-field.is-multi > .ig-field-ring').get('inset')).toBe('var(--ig-field-a)');
+    expect(onlyRule('.ig-field.is-multi::after').get('inset')).toBe(
+      'calc(var(--ig-field-a) + var(--ig-field-b))',
+    );
+    const area = onlyRule('.ig-field.is-multi > .ig-field-input');
+    expect(
+      ['min-height', 'margin', 'padding', 'font-weight', 'line-height', 'resize'].map((name) =>
+        area.get(name),
+      ),
+    ).toEqual(['calc(4 * 24px + 20px)', '0 8px', '10px 6px 10px 8px', '500', '24px', 'vertical']);
+    // The states set its layers with the single-line edge: red out and blue in when both.
+    const both = onlyRule('.ig-field:has(> .ig-field-input[aria-invalid="true"]:focus)');
+    expect([
+      both.get('--ig-field-out'),
+      both.get('--ig-field-in'),
+      both.get('--ig-field-b'),
+    ]).toEqual(['#b42332', '#0b6fd6', '2px']);
+  });
+
+  it('keeps a 44px 지우기 round a 32px face', () => {
+    const clear = onlyRule('.ig-field-clear');
+    expect([clear.get('width'), clear.get('height')]).toEqual(['2.75rem', '2.75rem']);
+    expect(onlyRule('.ig-field-clear-face').get('width')).toBe('2rem');
+  });
+
+  it('brings a system edge back in forced colors, and the 지우기 focus', () => {
+    expect(onlyRule('.ig-field::before', ['@media (forced-colors: active)']).get('border')).toBe(
+      '1px solid canvastext',
+    );
+    expect(
+      onlyRule('.ig-field-clear:focus-visible', ['@media (forced-colors: active)']).get('outline'),
+    ).toBe('2px solid highlight');
+  });
+
+  it('gives the multi-line field a real border in forced colors, a Highlight outline at the focus', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(
+      onlyRule(
+        '.ig-field.is-multi::before, .ig-field.is-multi::after, .ig-field.is-multi > .ig-field-ring',
+        forced,
+      ).get('display'),
+    ).toBe('none');
+    expect(onlyRule('.ig-field.is-multi > .ig-field-input', forced).get('border')).toBe(
+      '1px solid canvastext',
+    );
+    expect(onlyRule('.ig-field.is-multi > .ig-field-input:focus', forced).get('outline')).toBe(
+      '2px solid highlight',
+    );
+  });
+});
+
 describe('the disabled policy (direction.md 51.4)', () => {
   it('has no "not allowed" cursor anywhere', () => {
     expect(SOURCE).not.toMatch(/not-allowed/);
@@ -2083,5 +2333,98 @@ describe('the disabled policy (direction.md 51.4)', () => {
   it('hides a move button at the first or the last place, its place kept, unless it has the focus', () => {
     const rule = onlyRule('.card-move-button[aria-disabled="true"]:not(:focus)');
     expect([rule.get('opacity'), rule.get('pointer-events')]).toEqual(['0', 'none']);
+  });
+});
+
+describe('the links (direction.md 51.2b)', () => {
+  it('have no underline and turn --link-hover under the pointer', () => {
+    expect(onlyRule('a').get('text-decoration')).toBe('none');
+    expect(onlyRule('a:hover').get('color')).toBe('var(--link-hover)');
+  });
+
+  it('underline nothing but the two states: the logout being sent and the editor problems', () => {
+    const underlined = RULES.filter((rule) =>
+      [...rule.declarations].some(
+        ([name, value]) => name.startsWith('text-decoration') && value.includes('underline'),
+      ),
+    ).map((rule) => rule.selector);
+    expect(underlined).toEqual([
+      '.editor-state .problems',
+      '.frame-foot .link-button[aria-disabled="true"]',
+    ]);
+  });
+
+  it('draw the external-link icon at the text size, 4px before the words', () => {
+    const icon = onlyRule('.external-icon');
+    expect(['width', 'height', 'margin-inline-end'].map((n) => icon.get(n))).toEqual([
+      '1em',
+      '1em',
+      '4px',
+    ]);
+  });
+
+  it('are Bold inside sentences: the agreement, the references and the share window login', () => {
+    for (const selector of [
+      '.agreement .check a',
+      '.legal .references a',
+      '.share-error .link-button.text-link',
+    ]) {
+      expect(onlyRule(selector).get('font-weight'), selector).toBe('700');
+    }
+  });
+});
+
+describe('the type colours (direction.md 2.5)', () => {
+  it('fill with the game colour in both themes, and paint marks in the ink', () => {
+    for (const type of TYPES) {
+      expect(ROOT.get(`--type-${type}`), type).toMatch(/^#[0-9a-f]{6}$/);
+      expect(onlyRule(`.type-icon.type-${type}`).get('background-color')).toBe(
+        `var(--type-${type}-ink)`,
+      );
+    }
+    expect(
+      TYPES.map((type) => [ROOT.get(`--type-${type}`), ROOT.get(`--type-${type}-on`)]),
+    ).toEqual([
+      ['#a50c18', '#ffffff'],
+      ['#a7661e', '#ffffff'],
+      ['#216f9c', '#ffffff'],
+      ['#9a45a7', '#ffffff'],
+      ['#66707e', '#ffffff'],
+    ]);
+  });
+});
+
+describe('the type words on art (direction.md 5.9 line 3)', () => {
+  const ON_ART = {
+    red: '#ffb3b9',
+    amber: '#ffc766',
+    blue: '#8ccdf2',
+    purple: '#e5b3f7',
+    gray: '#d3dbe6',
+  };
+
+  /** The row's band (--mine-scrim-mid) laid over the card ground, as where no picture shows. */
+  function bandOn(theme: Theme): string {
+    const values = tokens(theme);
+    const band = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(
+      values.get('--mine-scrim-mid') ?? '',
+    );
+    const ground = values.get('--mine-ground') ?? '';
+    if (!band) throw new Error('--mine-scrim-mid is not rgb()');
+    const alpha = Number(band[4]);
+    return `#${[1, 2, 3]
+      .map((part) => {
+        const under = Number.parseInt(ground.slice(part * 2 - 1, part * 2 + 1), 16);
+        const value = Math.round(Number(band[part]) * alpha + under * (1 - alpha));
+        return value.toString(16).padStart(2, '0');
+      })
+      .join('')}`;
+  }
+
+  it.each(Object.entries(ON_ART))('%s is %s, 4.5:1 on the row band in both themes', (type, hex) => {
+    expect(onlyRule(`.ig-type.is-${type}`).get('color')).toBe(hex);
+    for (const theme of ['light', 'dark'] as const) {
+      expect(contrast(hex, bandOn(theme)), theme).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

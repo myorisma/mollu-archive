@@ -50,7 +50,7 @@ export function AdminTacticTools({
     try {
       await unhideTactic(publicId);
       onHiddenChanged(false);
-      toast('숨김을 풀었습니다.');
+      toast('done', '숨김을 풀었습니다.');
     } catch (error: unknown) {
       setFailure(errorMessage(error, '숨김을 풀지 못했습니다.'));
     } finally {
@@ -125,7 +125,7 @@ export function AdminTacticTools({
             }
             setAsking(null);
             onHiddenChanged(true);
-            toast('숨겼습니다.');
+            toast('done', '숨겼습니다.');
             return null;
           }}
         />
@@ -150,7 +150,7 @@ export function AdminTacticTools({
               return errorMessage(error, '정지하지 못했습니다.');
             }
             setAsking(null);
-            toast(`${author}의 글쓰기를 정지했습니다.`);
+            toast('done', `${author}의 글쓰기를 정지했습니다.`);
             return null;
           }}
         />

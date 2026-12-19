@@ -22,6 +22,7 @@ import { LogoutButton } from './LogoutButton';
 import { MenuToggle } from './MenuToggle';
 import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
 import { ThemeToggle } from './ThemeToggle';
+import { ToastProvider } from './Toast';
 
 /*
  * The site frame, 3안 (docs/design/direction.md 31; spec 7 "Site layout (3안)"), around every screen
@@ -170,7 +171,7 @@ export function SiteFrame({ path, children }: Props) {
         </FrameFoot>
       </aside>
       <main id="main" ref={mainRef} className="page">
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </main>
       <SiteFooter />
     </div>

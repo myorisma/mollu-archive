@@ -86,14 +86,9 @@
   margin-top: var(--space-2);
 }
 
-.inquiry-form .field :is(input, textarea) {
+/* The fields span the form, the site text field (51.2a) without its 24rem cap. */
+.inquiry-form .ig-field {
   max-width: none;
-}
-
-.inquiry-body textarea {
-  min-height: 9rem;
-  padding-block: 0.625rem;
-  resize: vertical;
 }
 
 .inquiry-counter {

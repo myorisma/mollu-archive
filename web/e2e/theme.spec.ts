@@ -1036,6 +1036,20 @@ const VISITOR_PATHS = [
 /** The read screen with the longest texts and 20 parties: for the width check only. */
 const LONG_TEXT_PATH = readPath(READ_LONG_TEXT_ID);
 
+// A link inside a sentence of the legal texts is Bold (direction.md 51.2b); the references page's
+// links end their items and keep the running weight.
+test('a link inside a legal sentence is bold', async ({ page }) => {
+  for (const [path, name, weight] of [
+    ['/privacy', '제안/문의', '700'],
+    ['/references', 'SchaleDB', '500'],
+  ]) {
+    await page.goto(path);
+    await waitForScreen(page);
+    const link = page.locator('main').getByRole('link', { name }).first();
+    expect(await link.evaluate((each) => getComputedStyle(each).fontWeight), path).toBe(weight);
+  }
+});
+
 /**
  * Waits until the screen shows what it will show: its heading, the account place's 로그인 (it is
  * not drawn until GET /api/v1/me answers) and no loading text. Home's notice of an address it was

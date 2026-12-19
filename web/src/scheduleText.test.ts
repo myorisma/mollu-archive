@@ -47,6 +47,7 @@ describe('timeText and periodText', () => {
       kind: 'main_story',
       startsAt: START,
       afterMaintenance: true,
+      part: 2,
       volume: 'Vol.9',
       chapter: 1,
     };
@@ -59,10 +60,43 @@ describe('timeText and periodText', () => {
 
 describe('entryText', () => {
   it.each<[ScheduleEntry, string]>([
-    [{ kind: 'main_story', startsAt: START, volume: 'Vol.9', chapter: 1 }, 'Vol.9 1장'],
     [
-      { kind: 'main_story', startsAt: START, volume: 'Ex. 로어추적 편', chapter: 2 },
-      'Ex. 로어추적 편 2장',
+      { kind: 'main_story', startsAt: START, part: 1, volume: 'Vol.9', chapter: 1 },
+      '1부 Vol.9 1장',
+    ],
+    [
+      {
+        kind: 'main_story',
+        startsAt: START,
+        part: 2,
+        volume: 'Ex. 가짜 편',
+        chapter: 2,
+        half: 'second',
+        chapterTitle: '가짜 제목',
+      },
+      '2부 Ex. 가짜 편 2장 후반 “가짜 제목”',
+    ],
+    [
+      {
+        kind: 'main_story',
+        startsAt: START,
+        part: 2,
+        volume: 'Ex. 가짜 편',
+        chapter: 3,
+        volumeOriginal: 'Ex.「仮」編',
+      },
+      '2부 Ex. 가짜 편 3장 · Ex.「仮」編 第3章',
+    ],
+    [
+      {
+        kind: 'main_story',
+        startsAt: START,
+        part: 2,
+        volume: 'Ex. 가짜 편',
+        chapter: 3,
+        chapterTitleOriginal: '仮の題',
+      },
+      '2부 Ex. 가짜 편 3장 · 第3章「仮の題」',
     ],
     [
       { kind: 'event', startsAt: START, endsAt: END, eventId: 844, runType: 'rerun' },

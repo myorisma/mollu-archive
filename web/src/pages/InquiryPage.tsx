@@ -9,8 +9,9 @@ import {
   type ReportReason,
   sendInquiry,
 } from '../api';
-import { CopyIconButton } from '../components/CopyIconButton';
+import { CopyButton, useCopyText } from '../components/CopyButton';
 import { useGameButton } from '../components/GameButton';
+import { IgField, IgTextArea } from '../components/IgField';
 import { useLoginPopup } from '../components/LoginPopup';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
@@ -66,6 +67,7 @@ function GuestInquiry() {
   const openLogin = useLoginPopup();
   const login = useRef<HTMLButtonElement>(null);
   const address = useRef<HTMLAnchorElement>(null);
+  const copyText = useCopyText();
   const look = useGameButton('ok', { small: true });
   return (
     <section className="surface inquiry-guest">
@@ -87,11 +89,9 @@ function GuestInquiry() {
         <a ref={address} className="standalone-link nowrap" href={`mailto:${CONTACT_EMAIL}`}>
           {CONTACT_EMAIL}
         </a>
-        <CopyIconButton
-          value={CONTACT_EMAIL}
+        <CopyButton
           label="주소 복사"
-          done="주소를 복사했습니다."
-          target={address}
+          copy={() => copyText(CONTACT_EMAIL, address.current, '주소를 복사했습니다.')}
         />
       </p>
       <p className="hint">권리 침해 신고와 개인정보 문의는 회원이 아니어도 메일로 받습니다.</p>
@@ -237,7 +237,7 @@ function MemberInquiry({
       setEmail('');
       setProblems([]);
       setSent((now) => [item, ...now]);
-      toast('문의를 보냈습니다.');
+      toast('done', '문의를 보냈습니다.');
     } catch (error: unknown) {
       const refused = error instanceof ApiError ? error.errors : [];
       const mapped = [
@@ -330,7 +330,7 @@ function MemberInquiry({
         )}
         <div className="field inquiry-body">
           <label htmlFor={`${ids}-body`}>내용</label>
-          <textarea
+          <IgTextArea
             ref={fields.body}
             id={`${ids}-body`}
             value={body}
@@ -350,7 +350,7 @@ function MemberInquiry({
         </div>
         <div className="field">
           <label htmlFor={`${ids}-url`}>{report ? '신고할 주소' : '관련 주소 (선택)'}</label>
-          <input
+          <IgField
             ref={fields.url}
             id={`${ids}-url`}
             type="url"
@@ -371,7 +371,7 @@ function MemberInquiry({
         </div>
         <div className="field">
           <label htmlFor={`${ids}-email`}>답장 받을 메일 (선택)</label>
-          <input
+          <IgField
             ref={fields.email}
             id={`${ids}-email`}
             type="email"

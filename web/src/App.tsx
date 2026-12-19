@@ -25,7 +25,6 @@ import { EditorPage } from './pages/EditorPage';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { InquiryPage } from './pages/InquiryPage';
-import { PrivacyEdition1 } from './pages/legal/PrivacyEdition1';
 import { MePage } from './pages/MePage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
 import { NewsPage } from './pages/NewsPage';
@@ -117,8 +116,6 @@ export const routes: RouteObject[] = [
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
       { path: 'inquiry', caseSensitive: true, element: <InquiryPage /> },
-      // Earlier editions, kept word for word (spec 7).
-      { path: 'privacy/1', caseSensitive: true, element: <PrivacyEdition1 /> },
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
       // Reached from the home only; no menu item (spec 7).
       { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
