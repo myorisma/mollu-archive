@@ -1,0 +1,100 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import { notLoggedIn, openAt } from '../testing/fakeServer';
+import { sampleForecast } from '../testing/forecastFixtures';
+
+// Four entries, newest first as NEWS is: the home shows three.
+vi.mock('../news', async (original) => {
+  const news = await original<typeof import('../news')>();
+  return {
+    ...news,
+    NEWS: news.sortNews({
+      './n/2026-12-20-patch.json': {
+        kind: 'patch',
+        date: '2026-12-20',
+        title: '12월 20일 업데이트',
+        added: ['새 화면'],
+        changed: ['바뀐 화면', '바뀐 목록'],
+      },
+      './n/2026-12-19-open.json': {
+        kind: 'notice',
+        date: '2026-12-19',
+        title: '열었습니다',
+        body: ['첫 줄', '둘째 줄'],
+      },
+      './n/2026-12-10-b.json': { kind: 'notice', date: '2026-12-10', title: '셋째', body: ['b'] },
+      './n/2026-12-01-a.json': { kind: 'notice', date: '2026-12-01', title: '넷째', body: ['a'] },
+    }),
+  };
+});
+
+function stubFetch() {
+  const answers: Record<string, () => Response> = {
+    '/api/v1/me': notLoggedIn,
+    '/api/v1/forecast': () => Response.json(sampleForecast({ items: [] })),
+    '/api/v1/home': () =>
+      Response.json({
+        birthdays: [],
+        updateNotes: [],
+        mainStory: { kr: null, jp: null },
+        tacticalChallengeNext: null,
+      }),
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => answers[String(input)]()),
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
+  it('shows the latest three on the home, one line each, linking to their entries', async () => {
+    stubFetch();
+    openAt('/');
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '몰루 아카이브 소식' });
+    const items = within(block).getAllByRole('listitem');
+    expect(items.map((each) => each.textContent)).toEqual([
+      '12월 20일패치 노트새로 생긴 것 1 · 바뀐 것 2',
+      '12월 19일공지열었습니다',
+      '12월 10일공지셋째',
+    ]);
+    expect(within(items[1]).getByRole('link').getAttribute('href')).toBe('/news#2026-12-19-open');
+    expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
+      '/news',
+    );
+  });
+
+  it('lists every entry in full on /news, newest first, and focuses the one in the address', async () => {
+    stubFetch();
+    openAt('/news#2026-12-19-open');
+    render(<App />);
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe(
+      '몰루 아카이브 소식',
+    );
+    expect(document.title).toBe('몰루 아카이브 소식 · 몰루 아카이브');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent)).toEqual([
+      '12월 20일 업데이트',
+      '열었습니다',
+      '셋째',
+      '넷째',
+    ]);
+    const open = screen.getByRole('region', { name: '열었습니다' });
+    expect(within(open).getByText('2026년 12월 19일').getAttribute('dateTime')).toBe('2026-12-19');
+    expect(within(open).getByText('공지')).toBeTruthy();
+    expect(within(open).getByText('둘째 줄')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '열었습니다' }));
+    const patch = screen.getByRole('region', { name: '12월 20일 업데이트' });
+    expect(
+      within(patch)
+        .getAllByRole('heading', { level: 3 })
+        .map((each) => each.textContent),
+    ).toEqual(['새로 생긴 것', '바뀐 것']);
+    expect(within(patch).getAllByRole('listitem')).toHaveLength(3);
+  });
+});

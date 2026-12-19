@@ -3,6 +3,7 @@ import type { Home, HomeBirthday, HomeUpdateNote } from '../api';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { homeBirthdays, mainStoryLines, updateNote } from '../forecast';
+import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
 import { HomePanel } from './HomeOngoing';
 
 /**
@@ -183,6 +184,38 @@ export function HomeLinks() {
           </div>
         ))}
       </dl>
+    </HomePanel>
+  );
+}
+
+/**
+ * 몰루 아카이브 소식 (design 50.5, 62.7): the latest three entries, one line each: the date, the
+ * kind tag, then a link to the entry on `/news` (a notice's title, a patch note's group counts);
+ * "전체 보기 ›" at the top right. No entry draws no panel.
+ */
+export function HomeNews() {
+  if (NEWS.length === 0) return null;
+  return (
+    <HomePanel
+      id="home-news"
+      title={NEWS_TITLE}
+      note={<Link to={NEWS_PATH}>전체 보기 ›</Link>}
+      className="home-news"
+    >
+      <ul className="home-news-lines">
+        {NEWS.slice(0, 3).map((entry) => {
+          const line = newsLine(entry);
+          return (
+            <li key={entry.id}>
+              <time dateTime={entry.date}>{newsDay(entry.date)}</time>
+              <span className="news-kind">{KIND_LABEL[entry.kind]}</span>
+              <Link to={`${NEWS_PATH}#${entry.id}`} title={line}>
+                {line}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </HomePanel>
   );
 }

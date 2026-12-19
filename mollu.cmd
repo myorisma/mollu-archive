@@ -34,6 +34,7 @@ if /i "%~1"=="raid-pictures" goto gradle_raidPictures
 if /i "%~1"=="raid-pictures-fill" goto gradle_fillRaidPictures
 if /i "%~1"=="card-picture-worker" goto gradle_cardPictureWorker
 if /i "%~1"=="clean-card-pictures" goto gradle_cleanCardPictures
+if /i "%~1"=="recruitment-banners" goto gradle_importRecruitmentBanners
 if /i "%~1"=="restore-test" goto restore_test
 goto usage
 
@@ -239,6 +240,10 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain cleanCardPictures
 exit /b %ERRORLEVEL%
 
+:gradle_importRecruitmentBanners
+call "%GRADLE%" -p "%ROOT%server" --console=plain importRecruitmentBanners
+exit /b %ERRORLEVEL%
+
 :web
 cd /d "%ROOT%web"
 if not exist node_modules call npm ci
@@ -293,5 +298,6 @@ echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)
 echo   clean-card-pictures  Remove old unsaved card pictures and stray files, and purge old removed rows
+echo   recruitment-banners  Load the reviewed recruitment banner file into the dev database after import
 echo   restore-test  Restore the newest production backup into a throwaway local database
 exit /b 1

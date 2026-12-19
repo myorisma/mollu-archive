@@ -88,7 +88,7 @@ class RecruitmentApiTest : TacticDbTest() {
             .set(RECRUITMENT_BANNERS.EVENT_ID, eventId)
             .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, student)
             .set(RECRUITMENT_BANNERS.STACK_SCOPE, scope)
-            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice")
+            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice/$period")
             .set(RECRUITMENT_BANNERS.CREATED_AT, at)
             .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
             .returningResult(RECRUITMENT_BANNERS.ID)
@@ -266,6 +266,16 @@ class RecruitmentApiTest : TacticDbTest() {
             )!!
         save(notStarted, "{}").andExpect { problem(404, "bannerNotFound") }
         assertEquals(0, dsl.fetchCount(RECRUITMENT_RECORDS))
+    }
+
+    @Test
+    fun `only ★3 students are recorded, and a grade not imported yet passes`() {
+        dsl.execute("update students set star_grade = 2 where id = $STRIKER_10001")
+        val body = { id: Int ->
+            """{"gemPulls": 10, "star3Count": 1, "endStack": 10, "students": [{"studentId": $id}]}"""
+        }
+        save(november, body(STRIKER_10001)).andExpect { problem(400, "notStar3") }
+        save(november, body(SPECIAL_20001)).andExpect { status { isOk() } }
     }
 
     @Test
@@ -478,6 +488,44 @@ class RecruitmentApiTest : TacticDbTest() {
         ).andExpect {
             jsonPath("$.record.students[0].pityTag") { value("half") }
             jsonPath("$.record.students[0].tagSource") { value("auto") }
+        }
+    }
+
+    @Test
+    fun `a pinned tag the member changed stays theirs on a re-save, even when the rule now agrees`() {
+        val october = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_10001)
+        save(october, """{"gemPulls": 10, "endStack": 0}""")
+        // c = 100: the rule says half; the member pins ceiling of their own.
+        val pinned =
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "ownChoice": true, "memo": "메모",
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}]}"""
+        save(november, pinned)
+        // The earlier record now ends at 100, so the rule says ceiling too (c = 200).
+        save(october, """{"gemPulls": 10, "endStack": 100}""")
+        // A re-save echoing the member's tag keeps it the member's.
+        save(november, pinned).andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("ceiling") }
+            jsonPath("$.record.students[0].tagSource") { value("manual") }
+        }
+    }
+
+    @Test
+    fun `an own tag the rule comes to agree with stays the member's on a re-save`() {
+        val october = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_10001)
+        save(october, """{"gemPulls": 10, "endStack": 0}""")
+        // c = 100: the rule says half; the member sets ceiling (no pin).
+        val own =
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "memo": "메모",
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}]}"""
+        save(november, own)
+        // The earlier record now ends at 100, so the rule says ceiling too (c = 200).
+        save(october, """{"gemPulls": 10, "endStack": 100}""")
+        save(november, own).andExpect { jsonPath("$.record.students[0].tagSource") { value("manual") } }
+        // The rule moves back: the member's ceiling stays.
+        save(october, """{"gemPulls": 10, "endStack": 0}""")
+        record(november).andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("ceiling") }
+            jsonPath("$.record.students[0].tagSource") { value("manual") }
         }
     }
 }
