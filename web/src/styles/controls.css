@@ -244,6 +244,11 @@
   min-height: 2.75rem;
 }
 
+/* The two links inside the agreement sentence are Bold, not coloured alone (direction.md 51.2b). */
+.agreement .check a {
+  font-weight: 700;
+}
+
 /* "두 글은 새 탭에서 열려요." starts where the agreement's text does: the box and the gap. */
 .agreement .hint {
   padding-inline-start: 2rem;

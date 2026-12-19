@@ -91,6 +91,8 @@
   --ink-muted: light-dark(#5e6368, #a9bdd6);
   --tag: light-dark(#405978, #8da1e0);
   --link: light-dark(#0a5bb5, #8dd0ff);
+  /* A hovered link: darker in light, brighter in dark (direction.md 51.2b). */
+  --link-hover: light-dark(#07407f, #c8e9ff);
 
   --line: light-dark(#a9c8e6, #2b4a70);
   --line-strong: #5e86b3;
@@ -129,16 +131,28 @@
   /* Data colors (direction.md 2.5): the types, and the class lettering (step 11d). The class colors
      are a red and a blue, made dark enough for paper: 5.20:1 and 5.04:1 on paper, 4.87:1 and
      4.72:1 on fog; in dark 6.82:1 and 7.83:1 on night, 6.10:1 and 7.01:1 on its fog. */
-  --type-red: light-dark(#b3261e, #ff8a70);
-  --type-amber: light-dark(#a35f00, #f2b14a);
-  --type-blue: light-dark(#3a4bc0, #7c86f5);
-  --type-purple: light-dark(#8e3aae, #d394ee);
+  /* The type fills are the game's own colours (amber 6% darker), the same in both themes (direction.md 2.5): -on is
+     the word and icon on the fill, -ink a word or mark on a page surface. */
+  --type-red: #a50c18;
+  --type-red-on: #ffffff;
+  --type-red-ink: light-dark(#a50c18, #cb7279);
+  --type-amber: #a7661e;
+  --type-amber-on: #ffffff;
+  --type-amber-ink: light-dark(#975d1b, #bb7f3b);
+  --type-blue: #216f9c;
+  --type-blue-on: #ffffff;
+  --type-blue-ink: light-dark(#216f9c, #5993b5);
+  --type-purple: #9a45a7;
+  --type-purple-on: #ffffff;
+  --type-purple-ink: light-dark(#9a45a7, #b475be);
   /* 분해 and 복합장갑: the game's composite armor fill, a word on it, and the ink of marks and words on
      the page (direction.md 2.5). */
   --type-green: #137974;
   --type-green-on: #ffffff;
   --type-green-ink: light-dark(#137873, #499894);
-  --type-gray: light-dark(#66707e, #aab5c4);
+  --type-gray: #66707e;
+  --type-gray-on: #ffffff;
+  --type-gray-ink: light-dark(#626c79, #aab5c4);
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
   /* The 미래시 kind strip (direction.md 43.1): Total Assault rose, Grand Assault violet, pickup amber. */
@@ -337,6 +351,7 @@
     --ink-muted: #5e6368;
     --tag: #405978;
     --link: #0a5bb5;
+    --link-hover: #07407f;
     --line: #a9c8e6;
     --line-off: #8492a5;
     --face-ground: #c9d8ea;
@@ -353,12 +368,12 @@
     --error-edge: #e0475b;
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);
     --scrim: rgb(19 41 75 / 0.5);
-    --type-red: #b3261e;
-    --type-amber: #a35f00;
-    --type-blue: #3a4bc0;
-    --type-purple: #8e3aae;
+    --type-red-ink: #a50c18;
+    --type-amber-ink: #975d1b;
+    --type-blue-ink: #216f9c;
+    --type-purple-ink: #9a45a7;
     --type-green-ink: #137873;
-    --type-gray: #66707e;
+    --type-gray-ink: #626c79;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;
     --kind-total: #d9486f;

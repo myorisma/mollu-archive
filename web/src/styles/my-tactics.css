@@ -295,11 +295,6 @@
   text-overflow: ellipsis;
 }
 
-.mine-link:hover .ig-title {
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
 /* Line 3: the type in its color on art, the terrain, then the score and the like mark, each after a
    thin rule (direction.md 5.8 "Line 3", 5.9 "Like mark place"). Each ruled part draws its rule in
    the middle of the gap before it, and the row clips its own left edge: a part that wraps to the
@@ -383,7 +378,7 @@
 }
 
 .ig-type.is-red {
-  color: #ffa08a;
+  color: #ffb3b9;
 }
 
 .ig-type.is-amber {
@@ -391,7 +386,7 @@
 }
 
 .ig-type.is-blue {
-  color: #a9b2ff;
+  color: #8ccdf2;
 }
 
 .ig-type.is-purple {

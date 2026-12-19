@@ -13,7 +13,7 @@ import {
   type Reactions,
 } from '../../tactic/reactions';
 import { LikeHeart } from '../GameIcons';
-import { FlagIcon, ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
+import { ExternalIcon, FlagIcon, ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
 import { PopupButton, usePopupWindow } from '../PopupButton';
 import { ShareDialog } from '../ShareDialog';
@@ -234,7 +234,7 @@ export function useReadActions({
         <p role="alert" className="read-popup-blocked">
           브라우저가 팝업 창을 막았습니다.{' '}
           <a className="standalone-link" href={popupPath(publicId)} target="_blank" rel="noopener">
-            새 탭에서 팝업 창 열기
+            <ExternalIcon />새 탭에서 팝업 창 열기
           </a>
         </p>
       )}

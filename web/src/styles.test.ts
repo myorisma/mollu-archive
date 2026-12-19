@@ -154,6 +154,8 @@ function contrast(a: string, b: string): number {
 // The content area's ground and the raised surfaces on it carry the page's text too (direction.md 51.1).
 const PAGE_BACKGROUNDS = ['--paper', '--fog', '--mist', '--ground', '--surface'];
 
+const TYPES = ['red', 'amber', 'blue', 'purple', 'gray'] as const;
+
 /** direction.md 2.3: text on its backgrounds needs 4.5:1, lines and focus rings 3:1. */
 const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = [
   { foreground: '--ink', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
@@ -165,6 +167,7 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // On --mist too: the EX block of the read screen (step 7) puts its tag on it.
   { foreground: '--tag', backgrounds: [...PAGE_BACKGROUNDS, '--error-panel'], minimum: 4.5 },
   { foreground: '--link', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
+  { foreground: '--link-hover', backgrounds: PAGE_BACKGROUNDS, minimum: 4.5 },
   {
     foreground: '--error',
     backgrounds: ['--paper', '--fog', '--error-panel', '--ground', '--surface'],
@@ -227,6 +230,23 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   { foreground: '--on-kind-basic', backgrounds: ['--kind-basic'], minimum: 4.5 },
   { foreground: '--on-kind-copy', backgrounds: ['--kind-copy'], minimum: 4.5 },
   { foreground: '--on-kind-ex', backgrounds: ['--kind-ex'], minimum: 4.5 },
+  // The game's type colours (direction.md 2.5): the white word on the fill, and a word on the page
+  // surfaces it sits on (paper, surface, fog, ground; never mist, where marks keep 3:1).
+  ...TYPES.map((type) => ({
+    foreground: `--type-${type}-on`,
+    backgrounds: [`--type-${type}`],
+    minimum: 4.5,
+  })),
+  ...TYPES.map((type) => ({
+    foreground: `--type-${type}-ink`,
+    backgrounds: ['--paper', '--surface', '--fog', '--ground'],
+    minimum: 4.5,
+  })),
+  ...TYPES.map((type) => ({
+    foreground: `--type-${type}-ink`,
+    backgrounds: PAGE_BACKGROUNDS,
+    minimum: 3,
+  })),
 ];
 
 const CASES = (['light', 'dark'] as const).flatMap((theme) =>
@@ -460,7 +480,6 @@ describe('the type', () => {
       // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
       '.news-kind: 11px',
       '.home-links a: 13px',
-      '.home-link-mark: 11px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -1752,13 +1771,9 @@ describe('the footer name and links (direction.md 5.6)', () => {
     ).toBe('none');
   });
 
-  it('turns a hovered or keyboard-focused link to the link colour with a 1px underline', () => {
+  it('turns a hovered or keyboard-focused link to the hovered link colour, never underlined', () => {
     const look = onlyRule('.site-footer a:hover, .site-footer a:focus-visible');
-    expect(
-      ['color', 'text-decoration-line', 'text-decoration-thickness', 'text-underline-offset'].map(
-        (n) => look.get(n),
-      ),
-    ).toEqual(['var(--link)', 'underline', '1px', '0.2em']);
+    expect(Object.fromEntries(look)).toEqual({ color: 'var(--link-hover)' });
   });
 
   it('gives a keyboard-focused link a 2px focus outline', () => {
@@ -2151,5 +2166,98 @@ describe('the disabled policy (direction.md 51.4)', () => {
   it('hides a move button at the first or the last place, its place kept, unless it has the focus', () => {
     const rule = onlyRule('.card-move-button[aria-disabled="true"]:not(:focus)');
     expect([rule.get('opacity'), rule.get('pointer-events')]).toEqual(['0', 'none']);
+  });
+});
+
+describe('the links (direction.md 51.2b)', () => {
+  it('have no underline and turn --link-hover under the pointer', () => {
+    expect(onlyRule('a').get('text-decoration')).toBe('none');
+    expect(onlyRule('a:hover').get('color')).toBe('var(--link-hover)');
+  });
+
+  it('underline nothing but the two states: the logout being sent and the editor problems', () => {
+    const underlined = RULES.filter((rule) =>
+      [...rule.declarations].some(
+        ([name, value]) => name.startsWith('text-decoration') && value.includes('underline'),
+      ),
+    ).map((rule) => rule.selector);
+    expect(underlined).toEqual([
+      '.editor-state .problems',
+      '.frame-foot .link-button[aria-disabled="true"]',
+    ]);
+  });
+
+  it('draw the external-link icon at the text size, 4px before the words', () => {
+    const icon = onlyRule('.external-icon');
+    expect(['width', 'height', 'margin-inline-end'].map((n) => icon.get(n))).toEqual([
+      '1em',
+      '1em',
+      '4px',
+    ]);
+  });
+
+  it('are Bold inside sentences: the agreement, the references and the share window login', () => {
+    for (const selector of [
+      '.agreement .check a',
+      '.legal .references a',
+      '.share-error .link-button.text-link',
+    ]) {
+      expect(onlyRule(selector).get('font-weight'), selector).toBe('700');
+    }
+  });
+});
+
+describe('the type colours (direction.md 2.5)', () => {
+  it('fill with the game colour in both themes, and paint marks in the ink', () => {
+    for (const type of TYPES) {
+      expect(ROOT.get(`--type-${type}`), type).toMatch(/^#[0-9a-f]{6}$/);
+      expect(onlyRule(`.type-icon.type-${type}`).get('background-color')).toBe(
+        `var(--type-${type}-ink)`,
+      );
+    }
+    expect(
+      TYPES.map((type) => [ROOT.get(`--type-${type}`), ROOT.get(`--type-${type}-on`)]),
+    ).toEqual([
+      ['#a50c18', '#ffffff'],
+      ['#a7661e', '#ffffff'],
+      ['#216f9c', '#ffffff'],
+      ['#9a45a7', '#ffffff'],
+      ['#66707e', '#ffffff'],
+    ]);
+  });
+});
+
+describe('the type words on art (direction.md 5.9 line 3)', () => {
+  const ON_ART = {
+    red: '#ffb3b9',
+    amber: '#ffc766',
+    blue: '#8ccdf2',
+    purple: '#e5b3f7',
+    gray: '#d3dbe6',
+  };
+
+  /** The row's band (--mine-scrim-mid) laid over the card ground, as where no picture shows. */
+  function bandOn(theme: Theme): string {
+    const values = tokens(theme);
+    const band = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(
+      values.get('--mine-scrim-mid') ?? '',
+    );
+    const ground = values.get('--mine-ground') ?? '';
+    if (!band) throw new Error('--mine-scrim-mid is not rgb()');
+    const alpha = Number(band[4]);
+    return `#${[1, 2, 3]
+      .map((part) => {
+        const under = Number.parseInt(ground.slice(part * 2 - 1, part * 2 + 1), 16);
+        const value = Math.round(Number(band[part]) * alpha + under * (1 - alpha));
+        return value.toString(16).padStart(2, '0');
+      })
+      .join('')}`;
+  }
+
+  it.each(Object.entries(ON_ART))('%s is %s, 4.5:1 on the row band in both themes', (type, hex) => {
+    expect(onlyRule(`.ig-type.is-${type}`).get('color')).toBe(hex);
+    for (const theme of ['light', 'dark'] as const) {
+      expect(contrast(hex, bandOn(theme)), theme).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
