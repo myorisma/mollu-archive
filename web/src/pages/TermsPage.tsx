@@ -2,9 +2,8 @@ import { LegalText } from './legal/LegalText';
 import terms from './legal/terms.md?raw';
 
 /**
- * `/terms`: the terms of use as reviewed (legal-draft-terms.md, edition 2), drawn from terms.md.
- * When the text changes for members, raise TERMS_VERSION (legal.ts) with the server's setting and
- * the edition line in both texts.
+ * `/terms`: the terms of use, drawn from terms.md. When the text changes for members, raise
+ * TERMS_VERSION (legal.ts) with the server's setting.
  */
 export function TermsPage() {
   return (
