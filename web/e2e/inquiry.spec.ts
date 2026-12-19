@@ -23,7 +23,10 @@ const toast = (page: Page) => page.locator('.toast');
 
 /** Presses the chip or row of the radio [name], as a person does (the radio itself is hidden). */
 const pick = (page: Page, name: string) =>
-  page.locator('label').filter({ has: page.getByRole('radio', { name, exact: true }) }).click();
+  page
+    .locator('label')
+    .filter({ has: page.getByRole('radio', { name, exact: true }) })
+    .click();
 
 /** Every chip on one line: none taller than its 40px. */
 async function expectChipsOneLine(page: Page, width: number) {
