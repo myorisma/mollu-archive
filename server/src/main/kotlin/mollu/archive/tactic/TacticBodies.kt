@@ -3,6 +3,7 @@ package mollu.archive.tactic
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.StudentExTag
@@ -279,6 +280,8 @@ data class TacticBoss(
     val lobbyBgUrl: String?,
     /** As [MyTacticBoss.portraitFace]: 50, 50 and 1 when the picture has none or there is none. */
     val portraitFace: PortraitFace,
+    /** As [MyTacticBoss.attackType]: for the tactic's difficulty; null when unknown. */
+    val attackType: BossAttackType?,
 )
 
 /** The merged season of `tactics.season_id` (spec 5 "시즌"). The screen shows "S91 (일본 S94)". */

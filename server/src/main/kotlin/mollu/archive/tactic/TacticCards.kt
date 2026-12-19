@@ -4,6 +4,7 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
@@ -34,7 +35,10 @@ object TacticCards {
     private val PICTURE_PREFIXES =
         listOf(AssetPrefixes.BOSS_BANNER, AssetPrefixes.BOSS_INSANE, AssetPrefixes.BOSS_LOBBY_BG)
 
-    /** The boss picture columns, from [BOSSES] and the left join of [BOSS_LOBBY_BACKGROUNDS]. */
+    /**
+     * The boss picture columns, from [BOSSES] and the left join of [BOSS_LOBBY_BACKGROUNDS], and the
+     * boss's two attack types for [bossOf].
+     */
     val pictureColumns: List<Field<*>> =
         listOf(
             BOSSES.BANNER_KEY,
@@ -49,6 +53,8 @@ object TacticCards {
             BOSSES.INSANE_SCALE,
             BOSS_LOBBY_BACKGROUNDS.STORAGE_KEY,
             BOSS_LOBBY_BACKGROUNDS.TAKEN_DOWN,
+            BOSSES.ATTACK_TYPE,
+            BOSSES.ATTACK_TYPE_INSANE,
         )
 
     private const val LIKE_COUNT = "like_count"
@@ -159,6 +165,16 @@ object TacticCards {
                     AssetPrefixes.BOSS_LOBBY_BG,
                 ),
             portraitFace = portraitFace,
+            attackType =
+                (
+                    if (difficulty in
+                        INSANE_ART_DIFFICULTIES
+                    ) {
+                        r.get(BOSSES.ATTACK_TYPE_INSANE)
+                    } else {
+                        r.get(BOSSES.ATTACK_TYPE)
+                    }
+                )?.let { BossAttackType.fromCode(it) },
         )
     }
 

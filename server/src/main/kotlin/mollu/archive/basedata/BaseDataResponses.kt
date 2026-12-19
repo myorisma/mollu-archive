@@ -61,6 +61,10 @@ data class BossResponse(
     /** Null when the boss is not released in that region. */
     val maxDifficultyJp: Difficulty?,
     val maxDifficultyGlobal: Difficulty?,
+    /** The attack type below Insane (spec 5 "공격 타입 (boss)"); null when unknown. */
+    val attackType: BossAttackType?,
+    /** The attack type from Insane up; null when unknown. */
+    val attackTypeInsane: BossAttackType?,
     /**
      * The address of the boss banner (step 11e, spec 7), made like a student's `imageUrl`. Null when
      * the banner is not in the store, or taken down (the boss's flag, or a takedown flag on

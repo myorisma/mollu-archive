@@ -1,6 +1,7 @@
 package mollu.archive.schedule
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.PortraitFace
@@ -404,6 +405,41 @@ class ForecastApiTest {
         } finally {
             dsl.execute("delete from seasons where boss_key in ('two', 'one')")
             dsl.execute("delete from bosses where key in ('two', 'one')")
+        }
+    }
+
+    /** Spec 8 v1.214: each battle row carries its representative high-difficulty attack type. */
+    @Test
+    fun `battle rows carry the representative high-difficulty attack type, null when unknown`() {
+        boss("hit", banner = false, insane = false)
+        boss("plain", banner = false, insane = false)
+        dsl.execute("update bosses set attack_type = 'normal', attack_type_insane = 'mystic' where key = 'hit'")
+        season("hit", "street", "2027-01-06T11:00")
+        season("plain", "indoor", "2027-01-20T11:00")
+        entry(
+            "time_attack",
+            """{"timeAttackId": 7, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"], """ +
+                """"attackType": "normal"}""",
+        )
+        entry(
+            "multi_floor_raid",
+            """{"multiFloorRaidId": 1000201, "terrain": "indoor", "armorTypes": ["heavy"], "bossName": null, """ +
+                """"attackType": "explosion"}""",
+        )
+        floorRaid(1000202, "set", "2027-01-20T11:00")
+        try {
+            val items = forecasts.forecast(now).items
+            val assaults = items.mapNotNull { it.assault }.associate { it.bossKey to it.attackType }
+            assertEquals(BossAttackType.MYSTIC, assaults["hit"], "the Insane value")
+            assertNull(assaults["plain"])
+            assertEquals(BossAttackType.NORMAL, items.firstNotNullOf { it.timeAttack }.attackType)
+            val raids = items.mapNotNull { it.multiFloorRaid }.associate { it.multiFloorRaidId to it.attackType }
+            assertEquals(BossAttackType.EXPLOSION, raids[1000201])
+            assertNull(raids[1000202], "a row written before the field has none")
+        } finally {
+            dsl.execute("delete from seasons where boss_key in ('hit', 'plain')")
+            dsl.execute("delete from bosses where key in ('hit', 'plain')")
+            dsl.execute("delete from schedule_observations where kind = 'multi_floor_raid' and source_id like '10002%'")
         }
     }
 

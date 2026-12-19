@@ -1,6 +1,7 @@
 package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
 import mollu.archive.schedule.DungeonType
@@ -98,6 +99,11 @@ data class SchaleDbSchedule(
      */
     val multiFloorRaidBosses: Map<Int, MultiFloorRaidBoss> = emptyMap(),
     /**
+     * Every listed time attack's attack type, by ID, open or not: the import fills it into stored
+     * rows written before the field existed. A drill without a readable value is left out.
+     */
+    val timeAttackAttackTypes: Map<Int, BossAttackType> = emptyMap(),
+    /**
      * Every drill's rules (spec 6.2 v1.185), by ID: its highest difficulty's, without the terrain
      * and armor rules, in SchaleDB order. Null when the rule list could not be read (a [problems]
      * entry says why); then the stored rules are kept. A drill with a rule the list lacks is left out.
@@ -135,10 +141,14 @@ object DrillRules {
         }
 }
 
-/** A multi floor raid's optional naming fields ([MultiFloorRaidDetails.bossName], [MultiFloorRaidDetails.bossKey]). */
+/**
+ * A multi floor raid's optional fields the import fills into stored rows ([MultiFloorRaidDetails.bossName],
+ * [MultiFloorRaidDetails.bossKey], [MultiFloorRaidDetails.attackType]).
+ */
 data class MultiFloorRaidBoss(
     val bossName: String?,
     val bossKey: String?,
+    val attackType: BossAttackType? = null,
 )
 
 /**
@@ -195,6 +205,7 @@ internal object SchaleDbScheduleParser {
             jpOnly,
             problems,
             lookups.multiFloorRaidBosses(),
+            lookups.timeAttackAttackTypes(),
             rules?.first,
             parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
             rules?.second.orEmpty(),
@@ -553,6 +564,10 @@ internal object SchaleDbScheduleParser {
                 dungeonType = node.code("DungeonType", "TimeAttack", id, DungeonType::fromSchaleDb),
                 terrain = node.code("Terrain", "TimeAttack", id, Terrain::fromSchaleDb),
                 armorTypes = listOf(node.code("ArmorType", "TimeAttack", id, ArmorType::fromSchaleDb)),
+                attackType =
+                    node.get("BulletType")?.takeUnless { it.isNull }?.let {
+                        node.code("BulletType", "TimeAttack", id, BossAttackType::fromSchaleDb)
+                    },
             )
         }
 
@@ -578,12 +593,53 @@ internal object SchaleDbScheduleParser {
                 armorTypes = listOf(node.code("ArmorType", "MultiFloorRaid", id, ArmorType::fromSchaleDb)),
                 bossName = boss.bossName,
                 bossKey = boss.bossKey,
+                attackType = highestAttackType(node, id),
             )
+        }
+
+        /**
+         * The last value of the per-difficulty `BulletType` list, the highest difficulty (spec 6.2
+         * v1.214); null when the list is missing. An empty list or an unknown last value fails the entry.
+         */
+        private fun highestAttackType(
+            node: JsonNode,
+            id: Int,
+        ): BossAttackType? {
+            val list = node.get("BulletType")?.takeUnless { it.isNull } ?: return null
+            val last =
+                list
+                    .takeIf { it.isArray }
+                    ?.lastOrNull()
+                    ?.takeIf { it.isString }
+                    ?.stringValue()
+                    ?: throw EntryException("MultiFloorRaid $id: BulletType is not a list of text values")
+            return BossAttackType.fromSchaleDb(last)
+                ?: throw EntryException("MultiFloorRaid $id: unknown BulletType ${quote(last)}")
         }
 
         /** Every listed multi floor raid's boss name and key, by ID; empty when the list is missing. */
         fun multiFloorRaidBosses(): Map<Int, MultiFloorRaidBoss> =
-            multiFloorRaids.orEmpty().mapValues { boss(it.value) }
+            multiFloorRaids.orEmpty().mapValues { (id, node) ->
+                val attackType =
+                    try {
+                        highestAttackType(node, id)
+                    } catch (_: EntryException) {
+                        null
+                    }
+                boss(node).copy(attackType = attackType)
+            }
+
+        /** Every listed time attack's readable `BulletType`, by ID. */
+        fun timeAttackAttackTypes(): Map<Int, BossAttackType> =
+            timeAttacks
+                .orEmpty()
+                .mapNotNull { (id, node) ->
+                    node
+                        .get("BulletType")
+                        ?.takeIf { it.isString }
+                        ?.let { BossAttackType.fromSchaleDb(it.stringValue()) }
+                        ?.let { id to it }
+                }.toMap()
 
         private fun boss(node: JsonNode): MultiFloorRaidBoss {
             val name =

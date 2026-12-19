@@ -792,7 +792,7 @@ class TacticJsonTest {
                 tactic = content(),
                 gimmicks = listOf(TacticGimmick(31, "그로기", false, arrowBefore = true, studentTarget = false)),
                 exTags = emptyList(),
-                boss = TacticBoss("binah", "비나", ArmorType.HEAVY, null, null, null, PortraitFace.CENTER),
+                boss = TacticBoss("binah", "비나", ArmorType.HEAVY, null, null, null, PortraitFace.CENTER, null),
                 season = null,
                 students =
                     listOf(
@@ -842,6 +842,7 @@ class TacticJsonTest {
         assertTrue(tree["boss"].has("subArmorType") && tree["boss"]["subArmorType"].isNull)
         assertTrue(tree["boss"].has("portraitUrl") && tree["boss"]["portraitUrl"].isNull)
         assertTrue(tree["boss"].has("lobbyBgUrl") && tree["boss"]["lobbyBgUrl"].isNull)
+        assertTrue(tree["boss"].has("attackType") && tree["boss"]["attackType"].isNull)
         assertEquals("heavy", tree["boss"]["armorType"].stringValue())
         assertTrue(tree["students"][0]["imageUrl"].isNull)
         // Null without a form number, like imageUrl (plan step 8, section 3.6).

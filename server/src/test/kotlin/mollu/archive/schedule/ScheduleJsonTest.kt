@@ -1,6 +1,7 @@
 package mollu.archive.schedule
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Terrain
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -18,6 +19,21 @@ class ScheduleJsonTest {
                 TimeAttackDetails(null, DungeonType.SHOOTING, Terrain.STREET, listOf(ArmorType.LIGHT)),
                 MultiFloorRaidDetails(1000001, Terrain.OUTDOOR, listOf(ArmorType.SPECIAL), "테스트층보스"),
                 MultiFloorRaidDetails(1000002, Terrain.INDOOR, listOf(ArmorType.HEAVY), null, "tiphareth"),
+                TimeAttackDetails(
+                    2,
+                    DungeonType.DEFENSE,
+                    Terrain.OUTDOOR,
+                    listOf(ArmorType.LIGHT),
+                    BossAttackType.NORMAL,
+                ),
+                MultiFloorRaidDetails(
+                    1000003,
+                    Terrain.STREET,
+                    listOf(ArmorType.ELASTIC),
+                    null,
+                    "set",
+                    BossAttackType.PIERCE,
+                ),
             )
         for (details in all) {
             val kind = ScheduleJson.kindOf(details)
@@ -39,6 +55,9 @@ class ScheduleJsonTest {
         assertEquals(1000002, details.multiFloorRaidId)
         assertNull(details.bossName)
         assertNull(details.bossKey)
+        assertNull(details.attackType)
+        val drill = """{"timeAttackId": 1, "dungeonType": "escort", "terrain": "indoor", "armorTypes": ["heavy"]}"""
+        assertNull((ScheduleJson.read(ScheduleKind.TIME_ATTACK, drill) as TimeAttackDetails).attackType)
     }
 
     @Test

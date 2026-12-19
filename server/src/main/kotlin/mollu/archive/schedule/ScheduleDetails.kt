@@ -3,6 +3,7 @@ package mollu.archive.schedule
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Terrain
 
 // The kind-specific fields of a schedule row, the `details` jsonb (plan 3.1, 3.2). Only
@@ -47,6 +48,12 @@ data class TimeAttackDetails(
     val terrain: Terrain,
     /** Exactly one: the armor type of the enemies. */
     val armorTypes: List<ArmorType>,
+    /**
+     * The enemies' attack type, SchaleDB `TimeAttack[].BulletType` (spec 6.2 v1.214). Optional: null
+     * when the source has none, and in rows written before it existed. Not written when null.
+     */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val attackType: BossAttackType? = null,
 ) : ScheduleDetails {
     init {
         require(armorTypes.size == 1) { "armorTypes must hold exactly one armor type" }
@@ -72,6 +79,12 @@ data class MultiFloorRaidDetails(
      * source has none, and in rows written before it existed.
      */
     val bossKey: String? = null,
+    /**
+     * The boss's attack type at the highest difficulty: the last value of SchaleDB's per-difficulty
+     * `MultiFloorRaid[].BulletType` (spec 6.2 v1.214). Optional as [bossKey]. Not written when null.
+     */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val attackType: BossAttackType? = null,
 ) : ScheduleDetails {
     init {
         require(armorTypes.size == 1) { "armorTypes must hold exactly one armor type" }

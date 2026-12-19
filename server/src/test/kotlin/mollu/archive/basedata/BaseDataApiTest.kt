@@ -236,6 +236,8 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals("lunatic", alpha.get("maxDifficultyGlobal").stringValue())
         assertEquals(true, alpha.get("supportsTotalAssault").asBoolean())
         assertEquals(true, alpha.get("supportsGrandAssault").asBoolean())
+        assertEquals("explosion", alpha.get("attackType").stringValue())
+        assertEquals("pierce", alpha.get("attackTypeInsane").stringValue())
 
         val bravo = bosses.getValue("bravo")
         assertEquals("elastic", bravo.get("armorType").stringValue())
@@ -540,6 +542,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     DungeonType.entries,
                     // The pickup band's kind (design standard 43.5 item 6).
                     RecruitKind.entries,
+                    // The boss attack type (spec 5 "공격 타입 (boss)").
+                    BossAttackType.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
@@ -565,6 +569,8 @@ class BaseDataApiTest : BaseDataDbTest() {
             "BossResponse" to "subArmorType",
             "BossResponse" to "maxDifficultyJp",
             "BossResponse" to "maxDifficultyGlobal",
+            "BossResponse" to "attackType",
+            "BossResponse" to "attackTypeInsane",
         ).forEach { (schema, property) ->
             val enum = schemas.at("/$schema/properties/$property/enum").values().toList()
             assertTrue(enum.last().isNull && enum.dropLast(1).none { it.isNull }, "$schema.$property: $enum")

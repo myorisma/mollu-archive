@@ -1,6 +1,7 @@
 package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
 import mollu.archive.schedule.DungeonType
@@ -62,13 +63,26 @@ class SchaleDbScheduleParserTest {
                     Region.GLOBAL,
                     1,
                     Period(Instant.ofEpochSecond(1799000000), Instant.ofEpochSecond(1799500000)),
-                    TimeAttackDetails(1, DungeonType.SHOOTING, Terrain.OUTDOOR, listOf(ArmorType.LIGHT)),
+                    TimeAttackDetails(
+                        1,
+                        DungeonType.SHOOTING,
+                        Terrain.OUTDOOR,
+                        listOf(ArmorType.LIGHT),
+                        BossAttackType.NORMAL,
+                    ),
                 ),
                 SchaleDbOpenRaid(
                     Region.GLOBAL,
                     1000001,
                     Period(Instant.ofEpochSecond(1798000000), Instant.ofEpochSecond(1800000000)),
-                    MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파", "fake"),
+                    MultiFloorRaidDetails(
+                        1000001,
+                        Terrain.STREET,
+                        listOf(ArmorType.LIGHT),
+                        "테스트층보스알파",
+                        "fake",
+                        BossAttackType.EXPLOSION,
+                    ),
                 ),
             ),
             schedule.openRaids,
@@ -252,7 +266,15 @@ class SchaleDbScheduleParserTest {
     fun `the time attacks made public only in Japan are listed`() {
         // Id 1 is out in all three regions; Id 2 only in Japan.
         assertEquals(
-            listOf(TimeAttackDetails(2, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY))),
+            listOf(
+                TimeAttackDetails(
+                    2,
+                    DungeonType.ESCORT,
+                    Terrain.INDOOR,
+                    listOf(ArmorType.HEAVY),
+                    BossAttackType.NORMAL,
+                ),
+            ),
             parse().jpOnlyTimeAttacks,
         )
 
@@ -365,6 +387,32 @@ class SchaleDbScheduleParserTest {
             assertNull(details.bossKey, replacement)
             assertEquals("테스트층보스알파", details.bossName, "the row is still read")
         }
+    }
+
+    @Test
+    fun `a 제약해제결전 row keeps its highest difficulty's attack type, and a bad list fails the row`() {
+        // The fixture's 1000002 has no BulletType: no attack type, the row is still read.
+        val bravo = parse().openRaids.single { it.sourceId == 1000002 }.details as MultiFloorRaidDetails
+        assertNull(bravo.attackType)
+
+        val list = """"BulletType": ["Normal", "Normal", "Explosion"], """
+        for (bad in listOf("[]", """["Normal", "Laser"]""", "\"Explosion\"", "[7]")) {
+            val parsed = parse(raids { it.replace(list, """"BulletType": $bad, """) })
+            assertTrue(parsed.openRaids.none { it.sourceId == 1000001 }, bad)
+            assertEquals(listOf("multi_floor_raid/global"), parsed.problems.map { it.source }, bad)
+            assertTrue("BulletType" in parsed.problems.single().message, bad)
+        }
+    }
+
+    @Test
+    fun `a drill with an unknown BulletType fails, and one without has no attack type`() {
+        val known = """"BulletType": "Normal", "ArmorType": "LightArmor""""
+        val unknown = parse(raids { it.replace(known, """"BulletType": "Laser", "ArmorType": "LightArmor"""") })
+        assertEquals(listOf("time_attack/global"), unknown.problems.map { it.source })
+        assertTrue("unknown BulletType" in unknown.problems.single().message)
+
+        val missing = parse(raids { it.replace(known, """"ArmorType": "LightArmor"""") })
+        assertNull((missing.openRaids.single { it.sourceId == 1 }.details as TimeAttackDetails).attackType)
     }
 
     private fun raids(change: (String) -> String): SchaleDbFiles {

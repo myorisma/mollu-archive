@@ -3321,6 +3321,14 @@
             "type" : "string",
             "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
           },
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+          },
+          "attackTypeInsane" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+          },
           "bannerFace" : {
             "$ref" : "#/components/schemas/PortraitFace"
           },
@@ -3726,6 +3734,10 @@
               "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
             }
           },
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+          },
           "bossKey" : {
             "type" : "string"
           },
@@ -3928,6 +3940,10 @@
               "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
             }
           },
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+          },
           "bossKey" : {
             "type" : [ "string", "null" ]
           },
@@ -4078,6 +4094,10 @@
           },
           "artUrl" : {
             "type" : [ "string", "null" ]
+          },
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
           },
           "dungeonType" : {
             "type" : "string",
@@ -4759,6 +4779,10 @@
       "MyTacticBoss" : {
         "type" : "object",
         "properties" : {
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+          },
           "key" : {
             "type" : "string"
           },
@@ -6369,6 +6393,10 @@
           "armorType" : {
             "type" : "string",
             "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
           },
           "key" : {
             "type" : "string"
