@@ -1150,8 +1150,8 @@ for (const [width, height, times] of [
   });
 }
 
-// 52.1 and 52.5: a card stacks (art strip on top, the words under it) when the column it sits in
-// is under 34rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
+// 52.1 and 52.5: a card stacks (the words at the bottom, the art the card's full height behind
+// them, 2026-12-19) when the column it sits in is under 34rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
 // column, never in the left column beside it (585px at 1280, the narrowest at the 60rem edge). An ongoing 대결전 with three types keeps every line on one line.
 for (const size of ['1920', '1280', 'edge'] as const) {
   test(`at ${size} a raid card stacks in a column under 34rem`, async ({ page }) => {
@@ -1205,14 +1205,19 @@ for (const size of ['1920', '1280', 'edge'] as const) {
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           // 52.3: a square-art card is one block, the words over its art.
           square: element.classList.contains('is-square-art'),
-          under: text.top >= art.bottom - 1,
+          covered: art.top <= box.top + 1.5 && art.bottom >= box.bottom - 1.5,
+          lower: text.top >= box.top + box.height / 3,
           lines,
           textInside: text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
         };
       });
       expect(fit.stacked).toBe(fit.narrow);
-      // Stacked, the words are under the art strip (전술대항전 draws no strip).
-      if (fit.stacked && !fit.square) expect(fit.under).toBe(true);
+      // Stacked, the art box is the whole card and the words sit in its lower part.
+      if (fit.stacked && !fit.square)
+        expect({ covered: fit.covered, lower: fit.lower }).toEqual({
+          covered: true,
+          lower: true,
+        });
       expect(fit.textInside).toBe(true);
       for (const line of fit.lines) expect(line).toEqual({ oneLine: true, inside: true });
     }
@@ -1230,12 +1235,11 @@ for (const size of ['1920', '1280', 'edge'] as const) {
   });
 }
 
-// QA of PR 229: a stacked 전술대항전 card has the stacked strip (52.1: 923:220 at the full width)
-// with its map behind it, as the approved sheet's ~150px card at 390, in the 22rem column too.
+// QA of PR 229: a stacked 전술대항전 card shows its map above and behind the words, as tall as the
+// approved sheet's ~150px card at 390 (the old 923:220 strip is its top padding, 52.1), in the
+// 22rem column too.
 for (const width of [1920, 1280, 390, 320]) {
-  test(`at ${width} a stacked 전술대항전 card shows its map in the 923:220 strip`, async ({
-    page,
-  }) => {
+  test(`at ${width} a stacked 전술대항전 card shows its map above the words`, async ({ page }) => {
     await serveForecast(page);
     await serveRaidPictures(page);
     const forecast = raidForecast();
@@ -1253,19 +1257,18 @@ for (const width of [1920, 1280, 390, 320]) {
     await expect(card).toHaveCSS('--card-h', 'auto');
     const fit = await card.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
       const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
       const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+      // The old strip: 923:220 of the card's inner width, then its 8px gap.
+      const strip = ((box.width - 2) * 220) / 923 + 8;
       return {
-        ratio: art.width / art.height,
-        fullWidth: art.width >= box.width - 3,
-        mapBehind: ground.top <= art.top + 0.5 && ground.bottom >= art.bottom - 0.5,
-        under: text.top >= art.bottom - 1,
+        fullWidth: ground.width >= box.width - 3,
+        mapBehind: ground.top <= box.top + 1.5 && ground.bottom >= box.bottom - 1.5,
+        under: text.top >= box.top + strip - 0.5,
         height: box.height,
         map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
       };
     });
-    expect(fit.ratio).toBeCloseTo(923 / 220, 1);
     expect(fit.fullWidth).toBe(true);
     expect(fit.mapBehind).toBe(true);
     expect(fit.under).toBe(true);
@@ -1332,7 +1335,6 @@ for (const width of [576, 600, 639]) {
         );
         return {
           wide: (element.closest('.future-group') as HTMLElement).clientWidth >= 544,
-          square: element.classList.contains('is-square-art'),
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           artInFlow: getComputedStyle(art).position !== 'absolute',
           clipped:
@@ -1342,8 +1344,8 @@ for (const width of [576, 600, 639]) {
       });
       expect({ stacked: fit.stacked, artInFlow: fit.artInFlow, clipped: fit.clipped }).toEqual({
         stacked: !fit.wide,
-        // 52.3: a square-art card has no strip; its art fills the block.
-        artInFlow: !fit.wide && !fit.square,
+        // 52.1 (2026-12-19) and 52.3: no card has a strip; the art fills the card.
+        artInFlow: false,
         clipped: false,
       });
     }

@@ -768,7 +768,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
   it("measures the card's parts in its hundredths, written out under the preview's zoom", () => {
     // Every share of the card goes through --fc-cw and --fc-ch: no other container query unit
-    // but the 미래시 timeline's week.
+    // but the home's and the 미래시's own (none of them zoomed).
     const units = RULES.flatMap((rule) =>
       [...rule.declarations]
         .filter(([, value]) => /\dcq(w|h|i|b|min|max)\b/.test(value))
@@ -787,6 +787,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
       '.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25))',
       '.home-story-art height: clamp(72px, 7cqi, 96px)',
+      // The narrow 미래시 raid card's banner, placed in its art box by the face point (52.1).
+      '.future-card:not(.is-square-art) .ig-boss translate: clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
@@ -803,6 +805,45 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
     expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
     expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
+  });
+});
+
+describe('the narrow 미래시 raid card (direction.md 52.1, 2026-12-19)', () => {
+  const NARROW = ['@container card-column (inline-size < 34rem)'];
+
+  it('keeps the old strip and its gap as top padding, so the card is as tall as before', () => {
+    const card = onlyRule('.future-card', NARROW);
+    expect(card.get('--card-h')).toBe('auto');
+    expect(card.get('padding')).toBe(
+      'calc((100% - 2px) * 220 / 923 + var(--space-2)) var(--space-3) var(--space-2) var(--space-4)',
+    );
+  });
+
+  it('draws the banner the full height behind the words, its face at 62% of the card, clamped', () => {
+    const art = onlyRule('.future-card .ig-art', NARROW);
+    expect(art.get('container-type')).toBe('inline-size');
+    expect(art.get('left')).toBe('0');
+    expect(art.get('mask-image')).toBe('none');
+    const boss = onlyRule('.future-card:not(.is-square-art) .ig-boss', NARROW);
+    expect(boss.get('top')).toBe('0');
+    expect(boss.get('left')).toBe('0');
+    expect(boss.get('height')).toBe('100%');
+    expect(boss.get('translate')).toBe('clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)');
+    expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 2rem)');
+  });
+
+  it('puts one .62 navy band behind the words, fading over 1.5rem above them, and shadows the words', () => {
+    expect(onlyRule('.future-card .ig-scrim', NARROW).get('background')).toBe('none');
+    const band = onlyRule('.future-card:not(.is-square-art) .ig-text::before', NARROW);
+    expect(band.get('content')).toBe('""');
+    expect(band.get('inset')).toBe('-1.5rem -2rem -2rem');
+    expect(band.get('z-index')).toBe('-1');
+    expect(band.get('background')).toBe(
+      'linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem)',
+    );
+    expect(onlyRule('.future-card:not(.is-square-art) .ig-text', NARROW).get('text-shadow')).toBe(
+      '0 1px 2px rgb(0 0 0 / 0.85), 0 0 1px rgb(0 0 0 / 0.9)',
+    );
   });
 });
 
