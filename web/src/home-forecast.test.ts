@@ -195,20 +195,49 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
   });
 
   it('writes the latest main story per region, one line when both are the same chapter', () => {
-    const kr = { volume: 'Vol.4 시험 편', chapter: 3, startsAt: '2026-12-09T02:00:00Z' };
-    const jp = { volume: 'Vol.4 시험 편', chapter: 4, startsAt: '2026-11-25T02:00:00Z' };
+    const kr = { part: 2, volume: 'Vol.4 시험 편', chapter: 3, startsAt: '2026-12-09T02:00:00Z' };
+    const jp = {
+      part: 2,
+      volume: 'Vol.4 시험 편',
+      chapter: 4,
+      half: 'first' as const,
+      chapterTitle: '가짜 제목',
+      volumeOriginal: '仮の編',
+      chapterTitleOriginal: '仮の題',
+      startsAt: '2026-11-25T02:00:00Z',
+    };
     expect(mainStoryLines({ kr, jp }, now)).toEqual([
-      { region: '한국', name: 'Vol.4 시험 편 3장', date: '12월 9일 업데이트', ago: '7일 전' },
-      { region: '일본', name: 'Vol.4 시험 편 4장', date: '11월 25일 업데이트', ago: '21일 전' },
+      {
+        region: '한국',
+        name: '2부 Vol.4 시험 편 3장',
+        title: null,
+        original: null,
+        date: '12월 9일 업데이트',
+        ago: '7일 전',
+      },
+      {
+        region: '일본',
+        name: '2부 Vol.4 시험 편 4장 전반',
+        title: '가짜 제목',
+        original: '仮の編 第4章「仮の題」',
+        date: '11월 25일 업데이트',
+        ago: '21일 전',
+      },
     ]);
-    expect(mainStoryLines({ kr, jp: { ...jp, chapter: 3 } }, now)).toEqual([
+    const same = { ...jp, chapter: 3, half: null };
+    expect(mainStoryLines({ kr, jp: same }, now)).toEqual([
       {
         region: '한국 · 일본',
-        name: 'Vol.4 시험 편 3장',
+        name: '2부 Vol.4 시험 편 3장',
+        title: null,
+        original: null,
         date: '12월 9일 업데이트',
         ago: '7일 전',
       },
     ]);
+    // Another part or half is another chapter (spec 6.2 v1.219).
+    expect(mainStoryLines({ kr, jp: { ...same, part: 1 } }, now)).toHaveLength(2);
+    expect(mainStoryLines({ kr, jp: { ...same, half: 'second' } }, now)).toHaveLength(2);
     expect(mainStoryLines({ kr: null, jp }, now).map((line) => line.region)).toEqual(['일본']);
     expect(mainStoryLines({ kr: null, jp: null }, now)).toEqual([]);
   });

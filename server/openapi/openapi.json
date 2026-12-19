@@ -602,6 +602,37 @@
         "tags" : [ "admin-schedule-controller" ]
       }
     },
+    "/api/v1/admin/schedule/main-story-pictures" : {
+      "get" : {
+        "operationId" : "mainStoryPictures",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MainStoryPictureResponse"
+                  }
+                }
+              }
+            },
+            "description" : "The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`. Not the admin."
+          }
+        },
+        "tags" : [ "admin-schedule-controller" ]
+      }
+    },
     "/api/v1/admin/schedule/preview" : {
       "post" : {
         "operationId" : "previewSchedule",
@@ -4144,11 +4175,28 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "chapterTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapterTitleOriginal" : {
+            "type" : [ "string", "null" ]
+          },
+          "half" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "first", "second", null ]
+          },
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "volume" : {
             "type" : "string"
+          },
+          "volumeOriginal" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "chapter", "volume" ]
+        "required" : [ "chapter", "part", "volume" ]
       },
       "ForecastMultiFloorRaidResponse" : {
         "type" : "object",
@@ -4584,6 +4632,20 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "chapterTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapterTitleOriginal" : {
+            "type" : [ "string", "null" ]
+          },
+          "half" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "first", "second", null ]
+          },
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "pictureUrl" : {
             "type" : [ "string", "null" ]
           },
@@ -4593,9 +4655,12 @@
           },
           "volume" : {
             "type" : "string"
+          },
+          "volumeOriginal" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "chapter", "startsAt", "volume" ]
+        "required" : [ "chapter", "part", "startsAt", "volume" ]
       },
       "HomeResponse" : {
         "type" : "object",
@@ -4777,13 +4842,30 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "chapterTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "chapterTitleOriginal" : {
+            "type" : [ "string", "null" ]
+          },
           "endsAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
           },
+          "half" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "first", "second", null ]
+          },
           "kind" : {
             "type" : "string",
             "const" : "main_story"
+          },
+          "part" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
           },
           "startsAt" : {
             "type" : "string",
@@ -4792,9 +4874,24 @@
           },
           "volume" : {
             "type" : "string"
+          },
+          "volumeOriginal" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "chapter", "kind", "startsAt", "volume" ]
+        "required" : [ "chapter", "kind", "part", "startsAt", "volume" ]
+      },
+      "MainStoryPictureResponse" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "url" ]
       },
       "MaintenanceEntry" : {
         "type" : "object",
