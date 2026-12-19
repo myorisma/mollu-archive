@@ -749,6 +749,38 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(BossAttackType.NORMAL, entry.attackType)
     }
 
+    @Test
+    fun `a stored attack type that differs from the source is kept`() {
+        // The source says explosion for this raid and normal for this drill; the fill writes only nulls.
+        insertObservation(
+            "multi_floor_raid",
+            """{"multiFloorRaidId":1000001,"terrain":"street","armorTypes":["light"],"attackType":"pierce"}""",
+            region = "jp",
+            sourceId = "1000001-kept",
+        )
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values ('https://example.com/n', current_date, 'kr', " +
+                "'time_attack', now(), now() + interval '7 days', false, cast(? as jsonb), now())",
+            """{"timeAttackId":2,"dungeonType":"escort","terrain":"indoor","armorTypes":["heavy"],"attackType":"pierce"}""",
+        )
+
+        importerWith().run(ImportTrigger.COMMAND)
+
+        val raid =
+            ScheduleJson.read(
+                ScheduleKind.MULTI_FLOOR_RAID,
+                observationRows().single { it["source_id"] == "1000001-kept" }["details"] as String,
+            ) as MultiFloorRaidDetails
+        assertEquals(BossAttackType.PIERCE, raid.attackType)
+        val entry =
+            ScheduleJson.read(
+                ScheduleKind.TIME_ATTACK,
+                dsl.fetchValue("select details::text from schedule_entries") as String,
+            ) as TimeAttackDetails
+        assertEquals(BossAttackType.PIERCE, entry.attackType)
+    }
+
     private fun raidsChanged(change: (String) -> String): (ByteArray) -> ByteArray =
         { raids ->
             val text = String(raids)
