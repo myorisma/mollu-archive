@@ -1,6 +1,7 @@
 package mollu.archive.basedata
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Terrain
 import mollu.archive.basedata.schaledb.OptionalFile
 import mollu.archive.basedata.schaledb.SchaleDbFixtures
@@ -665,7 +666,14 @@ class ScheduleImportTest : BaseDataDbTest() {
         val after = observationRows().associateBy { "${it["region"]} ${it["source_id"]}" }
         val filled = ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, after["jp 1000001"]!!["details"] as String)
         assertEquals(
-            MultiFloorRaidDetails(1000001, Terrain.STREET, listOf(ArmorType.LIGHT), "테스트층보스알파", "fake"),
+            MultiFloorRaidDetails(
+                1000001,
+                Terrain.STREET,
+                listOf(ArmorType.LIGHT),
+                "테스트층보스알파",
+                "fake",
+                BossAttackType.EXPLOSION,
+            ),
             filled,
         )
         val kept = ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, after["jp 1000002-old"]!!["details"] as String)
@@ -695,6 +703,50 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals("테스트층보스브라보", details.bossName)
         assertEquals("fake", details.bossKey)
         assertEquals(Terrain.OUTDOOR, details.terrain)
+    }
+
+    @Test
+    fun `stored multi floor raid and time attack rows get the attack type they lacked`() {
+        // Written before attackType existed (plan 5: the next import fills it).
+        insertObservation(
+            "multi_floor_raid",
+            """{"multiFloorRaidId":1000001,"terrain":"street","armorTypes":["light"],"bossName":"남긴이름"}""",
+            region = "jp",
+            sourceId = "1000001-old",
+        )
+        insertObservation(
+            "time_attack",
+            """{"timeAttackId":2,"dungeonType":"escort","terrain":"indoor","armorTypes":["heavy"]}""",
+            region = "jp",
+            sourceId = "2-old",
+        )
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values ('https://example.com/n', current_date, 'kr', " +
+                "'time_attack', now(), now() + interval '7 days', false, cast(? as jsonb), now())",
+            """{"timeAttackId":2,"dungeonType":"escort","terrain":"indoor","armorTypes":["heavy"]}""",
+        )
+
+        importerWith().run(ImportTrigger.COMMAND)
+
+        val after = observationRows().associateBy { "${it["region"]} ${it["source_id"]}" }
+        val raid =
+            ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, after["jp 1000001-old"]!!["details"] as String)
+                as MultiFloorRaidDetails
+        assertEquals(BossAttackType.EXPLOSION, raid.attackType, "the highest difficulty's value")
+        assertEquals("남긴이름", raid.bossName)
+        val drill =
+            ScheduleJson.read(ScheduleKind.TIME_ATTACK, after["jp 2-old"]!!["details"] as String) as TimeAttackDetails
+        assertEquals(
+            TimeAttackDetails(2, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY), BossAttackType.NORMAL),
+            drill,
+        )
+        val entry =
+            ScheduleJson.read(
+                ScheduleKind.TIME_ATTACK,
+                dsl.fetchValue("select details::text from schedule_entries") as String,
+            ) as TimeAttackDetails
+        assertEquals(BossAttackType.NORMAL, entry.attackType)
     }
 
     private fun raidsChanged(change: (String) -> String): (ByteArray) -> ByteArray =
