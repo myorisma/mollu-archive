@@ -1245,7 +1245,7 @@ describe('the type colors (direction.md 2.5)', () => {
   it('give 분해 and 복합장갑 green in both themes', () => {
     expect(ROOT.get('--type-green')).toBe('#137974');
     expect(ROOT.get('--type-green-on')).toBe('#ffffff');
-    expect(ROOT.get('--type-green-ink')).toBe('light-dark(#137974, #459591)');
+    expect(ROOT.get('--type-green-ink')).toBe('light-dark(#137873, #499894)');
     expect(onlyRule('.fcard[data-type="chemical"]').get('--fc-band')).toBe('#137974');
   });
 

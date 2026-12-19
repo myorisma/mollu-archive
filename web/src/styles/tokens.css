@@ -137,7 +137,7 @@
      the page (direction.md 2.5). */
   --type-green: #137974;
   --type-green-on: #ffffff;
-  --type-green-ink: light-dark(#137974, #459591);
+  --type-green-ink: light-dark(#137873, #499894);
   --type-gray: light-dark(#66707e, #aab5c4);
   --class-striker: light-dark(#c8381e, #ff7a5c);
   --class-special: light-dark(#1f6fc8, #6fb1ff);
@@ -357,7 +357,7 @@
     --type-amber: #a35f00;
     --type-blue: #3a4bc0;
     --type-purple: #8e3aae;
-    --type-green-ink: #137974;
+    --type-green-ink: #137873;
     --type-gray: #66707e;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;
