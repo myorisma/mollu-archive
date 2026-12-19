@@ -1,5 +1,6 @@
 import type {
   Boss,
+  BossAttackType,
   Difficulty,
   Icons,
   StudentExTag,
@@ -66,11 +67,23 @@ export function bossPictures(
   boss: Boss | undefined,
   difficulty: Difficulty,
   terrain: Terrain,
-): Pick<TacticBoss, 'portraitUrl' | 'lobbyBgUrl' | 'portraitFace'> {
+): Pick<TacticBoss, 'portraitUrl' | 'lobbyBgUrl' | 'portraitFace' | 'attackType'> {
   const insane = boss?.insaneUrl && INSANE_ART.has(difficulty) ? boss : null;
   return {
     portraitUrl: insane ? insane.insaneUrl : (boss?.bannerUrl ?? null),
     lobbyBgUrl: boss?.lobbyBackgrounds.find((each) => each.terrain === terrain)?.url ?? null,
     portraitFace: insane ? insane.insaneFace : (boss?.bannerFace ?? { x: 50, y: 50, scale: 1 }),
+    attackType: bossAttackType(boss, difficulty),
   };
+}
+
+/**
+ * The boss's 공격 타입 for [difficulty] (spec 5, direction.md 64.2), as the server's TacticCards
+ * rule: the Insane value from Insane up, the other below; null when unknown.
+ */
+export function bossAttackType(
+  boss: Pick<Boss, 'attackType' | 'attackTypeInsane'> | undefined,
+  difficulty: Difficulty,
+): BossAttackType | null {
+  return (INSANE_ART.has(difficulty) ? boss?.attackTypeInsane : boss?.attackType) ?? null;
 }

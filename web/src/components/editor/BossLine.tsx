@@ -3,15 +3,17 @@ import type { Boss, Season } from '../../api';
 import { CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labels';
 import { type ConditionsDraft, completeConditions } from '../../tactic/editor/conditions';
 import { setBossConditions } from '../../tactic/editor/edit';
+import { bossAttackType } from '../../tactic/editor/preview';
 import { Dialog } from '../Dialog';
 import { focusMissing } from '../focusMissing';
-import { BossType, TerrainName } from '../GameIcons';
+import { BossArmor, BossAttack, TerrainName } from '../GameIcons';
 import { BossConditionsFields } from './BossConditionsFields';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
 
 /**
  * The boss line under the editor's bar (direction.md 5.8 "보스 줄"): the boss's name, the content
- * and the difficulty as tags, the terrain and the armor type, and "보스 조건 바꾸기", which opens
+ * and the difficulty as tags, the terrain, the 방어 타입 and the 공격 타입 (direction.md 64.3), and
+ * "보스 조건 바꾸기", which opens
  * the new tactic screen's choices in a window.
  */
 export function BossLine({
@@ -28,6 +30,7 @@ export function BossLine({
   const opener = useRef<HTMLButtonElement>(null);
   const boss = bosses.find((each) => each.key === content.bossKey);
   const texts = errorsAt(errors, (field) => field.area === 'boss');
+  const attackType = bossAttackType(boss, content.difficulty);
 
   return (
     <>
@@ -36,7 +39,12 @@ export function BossLine({
         <span className="tag slant">{CONTENT_LABELS[content.content]}</span>{' '}
         <span className="tag slant">{DIFFICULTY_LABELS[content.difficulty]}</span>{' '}
         <TerrainName terrain={content.terrain} /> ·{' '}
-        <BossType armorType={content.armorType} boss={boss} />{' '}
+        <BossArmor armorType={content.armorType} boss={boss} />{' '}
+        {attackType && (
+          <>
+            · <BossAttack attackType={attackType} />{' '}
+          </>
+        )}
         <button ref={opener} type="button" className="tool-button" onClick={() => setOpen(true)}>
           보스 조건 바꾸기
         </button>

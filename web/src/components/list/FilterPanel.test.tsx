@@ -86,7 +86,7 @@ describe('FilterPanel', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  // direction.md 51.2: the word-only toggles take the field look; the 지형 and 타입 icon toggles keep
+  // direction.md 51.2: the word-only toggles take the field look; the 지형 and 방어 타입 icon toggles keep
   // theirs (51.0).
   it('marks the word-only toggle rows, not the icon ones', () => {
     const { container } = render(<Panel start={EMPTY_FILTER} owner />);
@@ -97,7 +97,7 @@ describe('FilterPanel', () => {
     for (const name of ['콘텐츠', '공개 범위', '좋아요']) {
       expect(row(name)?.classList.contains('is-words'), name).toBe(true);
     }
-    for (const name of ['지형', '타입']) {
+    for (const name of ['지형', '방어 타입']) {
       expect(row(name)?.classList.contains('is-words'), name).toBe(false);
     }
     // With 등급 기준 in the detail rows.

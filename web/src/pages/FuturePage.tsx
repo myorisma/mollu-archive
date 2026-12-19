@@ -330,7 +330,13 @@ export function RaidCardView({ card }: { card: RaidCard }) {
         </p>
         {(card.armorTypes.length > 0 || card.terrain) && (
           <p className="ig-meta">
-            <BandWhere armorTypes={card.armorTypes} terrain={card.terrain} />
+            <BandWhere
+              armorTypes={card.armorTypes}
+              sub={card.subArmor}
+              attackType={card.attackType}
+              attackHint={card.attackHint}
+              terrain={card.terrain}
+            />
           </p>
         )}
         {card.rules.length > 0 && (

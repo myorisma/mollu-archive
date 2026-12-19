@@ -37,7 +37,8 @@ const REASONS: Record<TacticReason, string> = {
   unknownBoss: '없는 보스입니다. 보스 조건을 다시 골라 주세요.',
   contentNotForBoss: '이 보스에는 없는 콘텐츠입니다. 보스 조건을 다시 골라 주세요.',
   terrainNotForBoss: '이 보스에는 없는 지형입니다. 보스 조건을 다시 골라 주세요.',
-  armorTypeNotBossArmor: '총력전의 타입은 보스의 타입입니다. 보스 조건을 다시 골라 주세요.',
+  armorTypeNotBossArmor:
+    '총력전의 방어 타입은 보스의 방어 타입입니다. 보스 조건을 다시 골라 주세요.',
   difficultyTooHigh: '이 보스와 콘텐츠에는 없는 난이도입니다. 더 낮은 난이도를 골라 주세요.',
   bossNotReleased: '아직 어느 서버에도 나오지 않은 보스입니다. 다른 보스를 골라 주세요.',
   // The season tag.

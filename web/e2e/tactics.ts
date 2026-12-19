@@ -78,6 +78,8 @@ export const READ_BOSS = {
   subArmorType: 'light',
   terrain: 'street',
   maxDifficulty: 'lunatic',
+  attackType: 'normal',
+  attackTypeInsane: 'mystic',
 } as const;
 
 /**

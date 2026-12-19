@@ -153,6 +153,74 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
+// Direction.md 64.3: with the 공격 타입 chip, line 2 of a home slot wraps between its chips and
+// cuts none, a long boss name included; the card keeps its height.
+for (const width of [1920, 390]) {
+  test(`at ${width} the home's battle slots wrap their type chips and cut none`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const assault = {
+      bossKey: 'shirokuro',
+      bossName: '시로&쿠로',
+      terrain: 'outdoor' as const,
+      portraitUrl: null,
+      lobbyBgUrl: null,
+      portraitFace: { x: 50, y: 50, scale: 1 },
+      attackType: 'pierce' as const,
+    };
+    const forecast = sampleForecast({
+      items: [
+        item({
+          group: 'ongoing',
+          state: 'confirmed',
+          kind: 'total_assault',
+          startsAt: '2026-12-01T02:00:00Z',
+          endsAt: '2026-12-08T02:00:00Z',
+          assault: { ...assault, armorTypes: ['special', 'light'] },
+        }),
+        item({
+          group: 'ongoing',
+          state: 'confirmed',
+          kind: 'grand_assault',
+          startsAt: '2026-12-01T02:00:00Z',
+          endsAt: '2026-12-08T02:00:00Z',
+          assault: { ...assault, armorTypes: ['light', 'heavy', 'special'] },
+        }),
+      ],
+    });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const cards = page.locator('.home-slot .future-card');
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) {
+      const box = await card.evaluate((element) => {
+        const outer = element.getBoundingClientRect();
+        const chips = [...element.querySelectorAll('.ig-where > .icon-name')].map((chip) => {
+          const rect = chip.getBoundingClientRect();
+          return {
+            right: rect.right,
+            bottom: rect.bottom,
+            whole: chip.scrollWidth <= chip.clientWidth + 0.5,
+          };
+        });
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return { right: outer.right, bottom: outer.bottom, height: outer.height, rem, chips };
+      });
+      // The 8rem card of 62.7: the wrapped chips do not make it taller.
+      expect(Math.abs(box.height - 8 * box.rem)).toBeLessThan(0.5);
+      // Two or three armors, the attack chip and the terrain.
+      expect(box.chips.length).toBeGreaterThanOrEqual(4);
+      for (const chip of box.chips) {
+        expect(chip.right).toBeLessThanOrEqual(box.right + 0.5);
+        expect(chip.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+        expect(chip.whole).toBe(true);
+      }
+    }
+  });
+}
+
 // The home's layout checks (62.10): no horizontal scroll; from 60rem the pickups 300px, the right
 // stack level with the left column, and 전투 콘텐츠 as tall with every kind empty as with data.
 for (const width of [1920, 1280, 390]) {
@@ -768,7 +836,7 @@ for (const theme of THEMES) {
         '시험보스다시즌 12',
       ]);
       await expect(page.locator('.future-card.is-boss .ig-meta').last()).toHaveText(
-        '폭발관통신비 시가지',
+        '방어 타입 경장갑방어 타입 중장갑방어 타입 특수장갑 시가지',
       );
       for (const card of await cards.all()) {
         // Every drawn word and tile ends inside the words' box (.ig-meta's band behind it reaches
@@ -969,7 +1037,9 @@ for (const width of [1920, 1280, 390, 320]) {
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
       ).toBe('auto');
     // Line 2 is one line: the types, then the terrain.
-    await expect(card.locator('.ig-meta')).toHaveText('신비폭발 시가지');
+    await expect(card.locator('.ig-meta')).toHaveText(
+      '방어 타입 특수장갑부 방어 타입 경장갑 시가지',
+    );
     await expectFits(page, width, `the boss row at ${width}`);
   });
 }

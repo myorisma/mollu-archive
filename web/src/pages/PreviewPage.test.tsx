@@ -347,6 +347,7 @@ describe('the editor and its preview', () => {
       portraitUrl: null,
       lobbyBgUrl: null,
       portraitFace: { x: 50, y: 50, scale: 1 },
+      attackType: null,
     });
     expect(preview.last()?.authorName).toBe('테스트선생');
     expect(preview.last()?.students.map((each) => each.id)).toEqual(

@@ -1,14 +1,16 @@
 import type { CSSProperties } from 'react';
-import type { ArmorType, Difficulty, Terrain } from '../../api';
+import type { ArmorType, BossAttackType, Difficulty, Terrain } from '../../api';
 import type { components } from '../../generated/api';
 import {
-  BOSS_TYPE_LABELS,
+  ARMOR_TYPE_LABELS,
+  BOSS_ATTACK_COLORS,
+  BOSS_ATTACK_LABELS,
   DIFFICULTY_GAME_WORDS,
   DIFFICULTY_LABELS,
   TERRAIN_LABELS,
   TYPE_COLORS,
 } from '../../labels';
-import { BossTypeIcon, TerrainIcon } from '../GameIcons';
+import { BossArmorIcon, BossAttackIcon, TerrainIcon } from '../GameIcons';
 import { useFace, usePicture } from '../StudentFace';
 
 /**
@@ -20,6 +22,8 @@ export type BandBoss = {
   portraitUrl?: string | null;
   lobbyBgUrl?: string | null;
   portraitFace?: components['schemas']['PortraitFace'] | null;
+  /** The boss's 공격 타입 for the band (direction.md 64.2); null or missing draws no chip. */
+  attackType?: BossAttackType | null;
 };
 
 /**
@@ -91,26 +95,45 @@ export function BandDifficulty({ difficulty }: { difficulty: Difficulty }) {
 }
 
 /**
- * The types and the terrain of line 3, one unit that does not break inside: each type's icon and
- * name in its color on art, then the terrain's. A tactic has one type; a 미래시 card has one to
- * three, or none and maybe no terrain (direction.md 52.1).
+ * The types and the terrain of line 3: each 방어 타입's shield and armor name in its color on art,
+ * then the 공격 타입's sword and name (direction.md 64), then the terrain's. A tactic has one armor; a
+ * 미래시 card has one to three ([sub]: the second is the boss's sub armor), or none and maybe no
+ * terrain (52.1). [attackHint] is heard after the attack type ("인세인 이상").
  */
 export function BandWhere({
   armorTypes,
+  sub = false,
+  attackType = null,
+  attackHint = null,
   terrain,
 }: {
   armorTypes: readonly ArmorType[];
+  sub?: boolean;
+  attackType?: BossAttackType | null;
+  attackHint?: string | null;
   terrain: Terrain | null;
 }) {
   return (
     <span className="ig-where">
-      {armorTypes.map((armorType) => (
+      {armorTypes.map((armorType, index) => (
         <span key={armorType} className={`icon-name ig-type is-${TYPE_COLORS[armorType]}`}>
-          <BossTypeIcon armorType={armorType} size={20} />
-          {BOSS_TYPE_LABELS[armorType]}
+          <BossArmorIcon armorType={armorType} size={20} />
+          <span className="visually-hidden">
+            {sub && index > 0 ? '부 방어 타입 ' : '방어 타입 '}
+          </span>
+          {ARMOR_TYPE_LABELS[armorType]}
         </span>
       ))}
-      {terrain && armorTypes.length > 0 && ' '}
+      {attackType && armorTypes.length > 0 && ' '}
+      {attackType && (
+        <span className={`icon-name ig-type is-${BOSS_ATTACK_COLORS[attackType]}`}>
+          <BossAttackIcon attackType={attackType} size={20} />
+          <span className="visually-hidden">공격 타입 </span>
+          {BOSS_ATTACK_LABELS[attackType]}
+          {attackHint && <span className="visually-hidden"> ({attackHint})</span>}
+        </span>
+      )}
+      {terrain && (armorTypes.length > 0 || attackType) && ' '}
       {terrain && (
         <span className="icon-name ig-terrain">
           <TerrainIcon terrain={terrain} size={20} />

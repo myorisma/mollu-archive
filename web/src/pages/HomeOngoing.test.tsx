@@ -91,6 +91,32 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     );
   });
 
+  it("draws a 총력전 slot with the 미래시 card's armor chips and its high-difficulty attack chip", async () => {
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'total_assault',
+        endsAt: END,
+        assault: { ...assault, armorTypes: ['special', 'light'], attackType: 'pierce' },
+      }),
+    ]);
+    render(<App />);
+
+    const slot = within(await panel('전투 콘텐츠')).getAllByRole('link')[0];
+    const chips = [...slot.querySelectorAll('.ig-where .ig-type')];
+    // Direction.md 64: the armors with the shield, the sub armor second, then the sword.
+    expect(chips.map((chip) => said(chip))).toEqual([
+      '방어 타입 특수장갑',
+      '부 방어 타입 경장갑',
+      '공격 타입 관통 (인세인 이상)',
+    ]);
+    expect(chips.map((chip) => chip.className)).toEqual([
+      'icon-name ig-type is-blue',
+      'icon-name ig-type is-red',
+      'icon-name ig-type is-amber',
+    ]);
+  });
+
   it('keeps every slot: a next item with its start, D-n and 예상, an empty one as 일정 없음', async () => {
     stubFetch([
       item({

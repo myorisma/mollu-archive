@@ -452,6 +452,7 @@ describe('raidCard (direction.md 52)', () => {
           portraitUrl: '/p.png',
           lobbyBgUrl: '/bg.png',
           portraitFace: face,
+          attackType: 'pierce',
         },
       }),
     );
@@ -460,6 +461,9 @@ describe('raidCard (direction.md 52)', () => {
       name: '가짜 게',
       season: 88,
       armorTypes: ['special', 'light'],
+      subArmor: true,
+      attackType: 'pierce',
+      attackHint: '인세인 이상',
       terrain: 'street',
       ground: 'street',
       boss: { name: '가짜 게', portraitUrl: '/p.png', lobbyBgUrl: '/bg.png', portraitFace: face },

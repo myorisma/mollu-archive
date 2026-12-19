@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { Boss } from '../../api';
-import { BOSS_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
+import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
 import {
   ARMOR_TYPES,
   bossHasContent,
@@ -13,15 +13,16 @@ import {
   highestDifficulty,
   TERRAINS,
 } from '../../tactic/editor/conditions';
+import { bossAttackType } from '../../tactic/editor/preview';
 import { BossPicker } from '../BossPicker';
-import { BossType, BossTypeIcon, TerrainIcon } from '../GameIcons';
+import { BossArmor, BossArmorIcon, BossAttack, TerrainIcon } from '../GameIcons';
 import { Choices } from './Choices';
 
 /**
  * The five boss conditions (plan step 8, section 4.2; direction.md 5.8 "보스 정보"): the content,
- * the boss, the terrain, the difficulty and, in a grand assault, the type. A total assault takes
- * the boss's type, shown in words. "타입" is the armor type, shown as the attack type that works
- * on it (spec 5 "타입", step 11d); the terrains and the types have their icons. The boss is
+ * the boss, the terrain, the difficulty and, in a grand assault, the 방어 타입. A total assault takes
+ * the boss's 방어 타입, shown in words. The boss's 공격 타입 for the chosen difficulty follows, read
+ * only (spec 5, direction.md 64.3); the terrains and the types have their icons. The boss is
  * picked from banners ([BossPicker], step 11e). What cannot be picked stays in the list, off, with
  * the reason under its row. The new tactic screen and the editor's "보스 조건 바꾸기" share it.
  */
@@ -43,6 +44,7 @@ export function BossConditionsFields({
   const bossId = useId();
   const boss = bosses.find((each) => each.key === draft.bossKey);
   const change = (part: ConditionsDraft) => onChange(fitConditions({ ...draft, ...part }, bosses));
+  const attackType = draft.difficulty ? bossAttackType(boss, draft.difficulty) : null;
 
   const terrainOff = boss !== undefined && TERRAINS.some((each) => !boss.terrains.includes(each));
   const contentOff = boss !== undefined && CONTENTS.some((each) => !bossHasContent(boss, each));
@@ -112,23 +114,32 @@ export function BossConditionsFields({
       />
       {draft.content === 'grand_assault' ? (
         <Choices
-          legend="타입"
+          legend="방어 타입"
           name={`${bossId}-armor`}
           choices={ARMOR_TYPES.map((value) => ({
             value,
-            label: BOSS_TYPE_LABELS[value],
-            icon: <BossTypeIcon armorType={value} size={20} />,
+            label: ARMOR_TYPE_LABELS[value],
+            icon: <BossArmorIcon armorType={value} size={20} />,
           }))}
           value={draft.armorType ?? null}
           onChange={(armorType) => change({ armorType })}
-          error={unset(draft.armorType, '타입을')}
+          error={unset(draft.armorType, '방어 타입을')}
         />
       ) : (
         <div className="fixed-choice">
-          <p className="fixed-choice-label">타입</p>
+          <p className="fixed-choice-label">방어 타입</p>
           <p className="fixed-value">
-            {boss ? <BossType armorType={boss.armorType} /> : '보스를 고르면 정해집니다'}{' '}
-            <span className="hint">(총력전은 보스의 타입으로 정해집니다)</span>
+            {boss ? <BossArmor armorType={boss.armorType} labelled /> : '보스를 고르면 정해집니다'}{' '}
+            <span className="hint">(총력전은 보스의 방어 타입으로 정해집니다)</span>
+          </p>
+        </div>
+      )}
+      {attackType && (
+        <div className="fixed-choice">
+          <p className="fixed-choice-label">공격 타입</p>
+          <p className="fixed-value">
+            <BossAttack attackType={attackType} labelled />{' '}
+            <span className="hint">(보스와 난이도로 정해집니다)</span>
           </p>
         </div>
       )}

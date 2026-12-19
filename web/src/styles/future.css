@@ -344,6 +344,13 @@
   font-size: var(--size-2xs);
 }
 
+/* With the 공격 타입 chip line 2 can outgrow a narrow card (the home's slots at 390): it wraps
+   between its chips, each whole, and never cuts one (direction.md 64.3). */
+.future-card .ig-where {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
 /* 종합전술시험 (52.3): the shared drill background (--drill-ground, from groundUrl), cover and
    centred, over the drill gradient, which shows without it or when it fails to load. */
 .future-card.is-drill .ig-bg {
