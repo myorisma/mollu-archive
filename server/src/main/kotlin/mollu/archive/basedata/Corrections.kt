@@ -363,6 +363,8 @@ enum class BossField(
     TERRAINS("terrains", ValueType.CodeList(Terrain.entries)),
     MAX_DIFFICULTY_JP("maxDifficultyJp", ValueType.Code(Difficulty.entries), nullable = true),
     MAX_DIFFICULTY_GLOBAL("maxDifficultyGlobal", ValueType.Code(Difficulty.entries), nullable = true),
+    ATTACK_TYPE("attackType", ValueType.Code(BossAttackType.entries), nullable = true),
+    ATTACK_TYPE_INSANE("attackTypeInsane", ValueType.Code(BossAttackType.entries), nullable = true),
     ;
 
     override fun get(facts: BossFacts): Any? =
@@ -375,6 +377,8 @@ enum class BossField(
             TERRAINS -> facts.terrains
             MAX_DIFFICULTY_JP -> facts.maxDifficultyJp
             MAX_DIFFICULTY_GLOBAL -> facts.maxDifficultyGlobal
+            ATTACK_TYPE -> facts.attackType
+            ATTACK_TYPE_INSANE -> facts.attackTypeInsane
         }
 
     @Suppress("UNCHECKED_CAST")
@@ -391,6 +395,8 @@ enum class BossField(
             TERRAINS -> facts.copy(terrains = value as List<Terrain>)
             MAX_DIFFICULTY_JP -> facts.copy(maxDifficultyJp = value as Difficulty?)
             MAX_DIFFICULTY_GLOBAL -> facts.copy(maxDifficultyGlobal = value as Difficulty?)
+            ATTACK_TYPE -> facts.copy(attackType = value as BossAttackType?)
+            ATTACK_TYPE_INSANE -> facts.copy(attackTypeInsane = value as BossAttackType?)
         }
 }
 

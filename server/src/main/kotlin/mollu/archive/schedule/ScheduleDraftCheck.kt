@@ -265,7 +265,13 @@ class ScheduleDraftCheck(
             }
 
             is ScheduleEntryInput.TimeAttack -> {
-                TimeAttackDetails(entry.timeAttackId, entry.dungeonType, entry.terrain, entry.armorTypes)
+                TimeAttackDetails(
+                    entry.timeAttackId,
+                    entry.dungeonType,
+                    entry.terrain,
+                    entry.armorTypes,
+                    entry.timeAttackId?.let { known.timeAttacks[it] }?.attackType,
+                )
             }
 
             is ScheduleEntryInput.TotalAssault -> {
@@ -284,6 +290,7 @@ class ScheduleDraftCheck(
                     entry.armorTypes,
                     recorded?.bossName,
                     recorded?.bossKey,
+                    recorded?.attackType,
                 )
             }
 

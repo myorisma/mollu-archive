@@ -91,6 +91,32 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     );
   });
 
+  it("draws a 총력전 slot with the 미래시 card's armor chips and its high-difficulty attack chip", async () => {
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'total_assault',
+        endsAt: END,
+        assault: { ...assault, armorTypes: ['special', 'light'], attackType: 'pierce' },
+      }),
+    ]);
+    render(<App />);
+
+    const slot = within(await panel('전투 콘텐츠')).getAllByRole('link')[0];
+    const chips = [...slot.querySelectorAll('.ig-where .ig-type')];
+    // Direction.md 64: the armors with the shield, the sub armor second, then the sword.
+    expect(chips.map((chip) => said(chip))).toEqual([
+      '방어 타입 특수장갑',
+      '부 방어 타입 경장갑',
+      '공격 타입 관통 (인세인 이상)',
+    ]);
+    expect(chips.map((chip) => chip.className)).toEqual([
+      'icon-name ig-type is-blue',
+      'icon-name ig-type is-red',
+      'icon-name ig-type is-amber',
+    ]);
+  });
+
   it('keeps every slot: a next item with its start, D-n and 예상, an empty one as 일정 없음', async () => {
     stubFetch([
       item({
@@ -116,6 +142,26 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
       '전술대항전 일정 없음',
       '전술대항전 일정 없음',
     ]);
+  });
+
+  it('tells a slot with no card from 일정 없음: what is known, what is missing', async () => {
+    stubFetch([
+      item({ group: 'upcoming', kind: 'total_assault', startsAt: '2026-12-28T15:00:00Z' }),
+      item({
+        group: 'upcoming',
+        kind: 'grand_assault',
+        state: 'forecast',
+        assault: undefined,
+      }),
+    ]);
+    render(<App />);
+
+    const battle = await panel('전투 콘텐츠');
+    const slots = within(battle).getAllByRole('listitem');
+    expect(said(slots[0])).toBe('12월 29일부터 D-13 총력전 보스 미정');
+    expect(said(slots[1])).toBe('대결전 예상 보스 미정 한국 날짜 계산 전');
+    expect(within(slots[0]).queryByRole('link')).toBeNull();
+    expect(said(slots[3])).toBe('제약해제결전 일정 없음');
   });
 
   it('writes no date for a late forecast, only 예상', async () => {

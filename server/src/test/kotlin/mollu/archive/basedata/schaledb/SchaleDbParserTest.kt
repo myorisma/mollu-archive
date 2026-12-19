@@ -2,6 +2,7 @@ package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.RecruitKind
@@ -106,6 +107,21 @@ class SchaleDbParserTest {
                 91008 to null,
             ),
             kinds.students.items.associate { it.id to it.recruitKind },
+        )
+    }
+
+    /** The initial ★ (spec 6.2 `star_grade`): `StarGrade` 1 to 3; another value or none is none, never a failure. */
+    @Test
+    fun `the star grade is StarGrade from 1 to 3, and an odd value is none`() {
+        val grades = parser.parse(SchaleDbFixtures.files(students = "students-kind.min.json"))
+        assertEquals(emptyMap(), grades.students.failedKeys)
+        assertEquals(
+            listOf(3, 2, null, null, null),
+            (91001..91005).map { id ->
+                grades.students.items
+                    .single { it.id == id }
+                    .starGrade
+            },
         )
     }
 
@@ -238,9 +254,24 @@ class SchaleDbParserTest {
                 terrains = listOf(Terrain.STREET, Terrain.OUTDOOR),
                 maxDifficultyJp = Difficulty.LUNATIC,
                 maxDifficultyGlobal = Difficulty.LUNATIC,
+                attackType = BossAttackType.EXPLOSION,
+                attackTypeInsane = BossAttackType.PIERCE,
             ),
             bosses.getValue("alpha"),
         )
+    }
+
+    @Test
+    fun `a boss's attack types are read, and an unknown one fails that boss only`() {
+        assertEquals(BossAttackType.SONIC, bosses.getValue("charlie").attackTypeInsane)
+
+        val raids = String(SchaleDbFixtures.read("raids.min.json"))
+        val bad = raids.replace(""""BulletTypeInsane": "Pierce"""", """"BulletTypeInsane": "Laser"""")
+        check(bad != raids)
+        val result = parser.parse(SchaleDbFixtures.files().copy(raids = bad.toByteArray())).bosses
+
+        assertEquals(mapOf(801 to "unknown BulletTypeInsane \"Laser\""), result.failedKeys)
+        assertEquals(listOf("bravo", "charlie"), result.items.map { it.pathName })
     }
 
     @Test

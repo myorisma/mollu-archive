@@ -108,6 +108,13 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/me/passkeys", hasRole(MEMBER))
                 authorize(HttpMethod.PATCH, "/api/v1/me/passkeys/*", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/passkeys/*", hasRole(MEMBER))
+                // 내 모집 기록 (spec 8, Step 11i): the member's own records.
+                authorize(HttpMethod.GET, "/api/v1/me/recruitment", hasRole(MEMBER))
+                authorize(HttpMethod.GET, "/api/v1/me/recruitment/banners", hasRole(MEMBER))
+                authorize(HttpMethod.GET, "/api/v1/me/recruitment/records/*", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/me/recruitment/records/*", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/recruitment/records/*", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/me/recruitment/settings", hasRole(MEMBER))
                 // Tactics (plan step 6, section 7). Reading one is open: the service applies the
                 // read rule. The author check of the writes is the service's too.
                 // The public list (plan step 11, section 4): public, not hidden tactics only. Its

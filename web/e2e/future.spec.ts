@@ -153,6 +153,74 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
+// Direction.md 64.3: with the 공격 타입 chip, line 2 of a home slot wraps between its chips and
+// cuts none, a long boss name included; the card keeps its height.
+for (const width of [1920, 390]) {
+  test(`at ${width} the home's battle slots wrap their type chips and cut none`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const assault = {
+      bossKey: 'shirokuro',
+      bossName: '시로&쿠로',
+      terrain: 'outdoor' as const,
+      portraitUrl: null,
+      lobbyBgUrl: null,
+      portraitFace: { x: 50, y: 50, scale: 1 },
+      attackType: 'pierce' as const,
+    };
+    const forecast = sampleForecast({
+      items: [
+        item({
+          group: 'ongoing',
+          state: 'confirmed',
+          kind: 'total_assault',
+          startsAt: '2026-12-01T02:00:00Z',
+          endsAt: '2026-12-08T02:00:00Z',
+          assault: { ...assault, armorTypes: ['special', 'light'] },
+        }),
+        item({
+          group: 'ongoing',
+          state: 'confirmed',
+          kind: 'grand_assault',
+          startsAt: '2026-12-01T02:00:00Z',
+          endsAt: '2026-12-08T02:00:00Z',
+          assault: { ...assault, armorTypes: ['light', 'heavy', 'special'] },
+        }),
+      ],
+    });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const cards = page.locator('.home-slot .future-card');
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) {
+      const box = await card.evaluate((element) => {
+        const outer = element.getBoundingClientRect();
+        const chips = [...element.querySelectorAll('.ig-where > .icon-name')].map((chip) => {
+          const rect = chip.getBoundingClientRect();
+          return {
+            right: rect.right,
+            bottom: rect.bottom,
+            whole: chip.scrollWidth <= chip.clientWidth + 0.5,
+          };
+        });
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return { right: outer.right, bottom: outer.bottom, height: outer.height, rem, chips };
+      });
+      // The 8rem card of 62.7: the wrapped chips do not make it taller.
+      expect(Math.abs(box.height - 8 * box.rem)).toBeLessThan(0.5);
+      // Two or three armors, the attack chip and the terrain.
+      expect(box.chips.length).toBeGreaterThanOrEqual(4);
+      for (const chip of box.chips) {
+        expect(chip.right).toBeLessThanOrEqual(box.right + 0.5);
+        expect(chip.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+        expect(chip.whole).toBe(true);
+      }
+    }
+  });
+}
+
 // The home's layout checks (62.10): no horizontal scroll; from 60rem the pickups 300px, the right
 // stack level with the left column, and 전투 콘텐츠 as tall with every kind empty as with data.
 for (const width of [1920, 1280, 390]) {
@@ -768,7 +836,7 @@ for (const theme of THEMES) {
         '시험보스다시즌 12',
       ]);
       await expect(page.locator('.future-card.is-boss .ig-meta').last()).toHaveText(
-        '폭발관통신비 시가지',
+        '방어 타입 경장갑방어 타입 중장갑방어 타입 특수장갑 시가지',
       );
       for (const card of await cards.all()) {
         // Every drawn word and tile ends inside the words' box (.ig-meta's band behind it reaches
@@ -969,7 +1037,9 @@ for (const width of [1920, 1280, 390, 320]) {
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
       ).toBe('auto');
     // Line 2 is one line: the types, then the terrain.
-    await expect(card.locator('.ig-meta')).toHaveText('신비폭발 시가지');
+    await expect(card.locator('.ig-meta')).toHaveText(
+      '방어 타입 특수장갑부 방어 타입 경장갑 시가지',
+    );
     await expectFits(page, width, `the boss row at ${width}`);
   });
 }
@@ -999,16 +1069,84 @@ for (const [width, column] of [
       expect(Math.round(right.width)).toBe(352);
       expect(right.x).toBeGreaterThan(left.x + left.width);
       expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
-      // Scrolled down, it stays in view and never over the timeline.
+      // Scrolled down, it stays in view: by its top when it fits the window, by its bottom 32px
+      // above the window's foot when it is taller (52.5; WebKit's column is 835px at 1920).
       await page.mouse.wheel(0, 600);
       await expect
-        .poll(async () => (await ongoing.boundingBox())?.y ?? -1)
-        .toBeGreaterThanOrEqual(0);
+        .poll(async () => {
+          const box = await ongoing.boundingBox();
+          if (!box) return false;
+          return box.height <= 800 - 64 ? box.y >= 0 : Math.abs(box.y + box.height - 768) < 1;
+        })
+        .toBe(true);
     } else {
       expect(right.y).toBeLessThan(left.y);
       expect(Math.round(right.x)).toBe(Math.round(left.x));
     }
     await expectFits(page, width, `the groups at ${width}`, { axe: false });
+  });
+}
+
+// 52.5 "A column taller than the window": the 진행 중 column sticks by its top when it fits and by
+// its bottom (32px above the window's foot) when it does not, so every card is reachable while the
+// left list still scrolls; scrolled back up, it returns to its place under the timeline.
+for (const [width, height, times] of [
+  [1440, 800, 4],
+  [1440, 600, 1],
+  [1920, 1080, 1],
+] as const) {
+  test(`at ${width}×${height} with the 진행 중 rows ×${times} every card of the column is reachable`, async ({
+    page,
+  }) => {
+    // ×4 rows and a scroll in steps: past the 30s default on WebKit.
+    test.slow();
+    await serveForecast(page);
+    const forecast = sampleForecast();
+    // Every row repeated: a long left list, and with ×4 a 진행 중 column far taller than the window.
+    forecast.items = Array.from({ length: Math.max(times, 2) }, () => forecast.items).flat();
+    if (times === 1)
+      forecast.items = forecast.items.filter(
+        (each, index) => each.group !== 'ongoing' || index < forecast.items.length / 2,
+      );
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height });
+    await page.goto('/future');
+    // Not waitForRows: WebKit never loads the lazy pictures far below the window of a page this long.
+    await expect(page.getByRole('heading', { level: 2, name: '진행 중' })).toBeVisible();
+    await expect(page.locator('.future-rows > .is-ongoing')).toHaveCSS('--ongoing-h', /px$/);
+
+    const column = page.locator('.future-rows > .is-ongoing');
+    const place = await column.evaluate(
+      (element) => element.getBoundingClientRect().top + window.scrollY,
+    );
+    const tall = await column.evaluate((element) => element.getBoundingClientRect().height);
+    const end = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    const fits = tall <= height - 64;
+    // Down the page in steps, short of its end: the column's bottom never stays below the window.
+    for (let y = 0; y < end - height; y += 200) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      const box = await column.evaluate((element) => element.getBoundingClientRect().toJSON());
+      if (y > place - 32) {
+        if (fits) expect(Math.abs(box.top - 32), `top at ${y}`).toBeLessThan(1);
+        else if (y > place + tall - height + 32)
+          expect(Math.abs(box.bottom - (height - 32)), `bottom at ${y}`).toBeLessThan(1);
+      }
+    }
+    if (!fits) {
+      // Every card came into view before the page end.
+      const last = column.locator('.future-row').last();
+      await page.evaluate((top) => window.scrollTo(0, top), Math.min(end - height, place + tall));
+      const box = await last.evaluate((element) => element.getBoundingClientRect().toJSON());
+      expect(box.bottom).toBeLessThanOrEqual(height);
+    }
+    // Back at the top, the column is at its own place under the timeline.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(
+      Math.abs((await column.evaluate((element) => element.getBoundingClientRect().top)) - place),
+    ).toBeLessThan(1);
+    await expectFits(page, width, `the tall column at ${width}`, { axe: false });
   });
 }
 

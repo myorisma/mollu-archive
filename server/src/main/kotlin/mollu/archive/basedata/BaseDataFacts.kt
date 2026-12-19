@@ -46,6 +46,8 @@ data class StudentFacts(
     val linkedStudentId: Int? = null,
     /** How the student is recruited (`students.recruit_kind`); null when the source does not say. */
     val recruitKind: RecruitKind? = null,
+    /** The initial ★ (`students.star_grade`, 1–3); null when the source does not say. */
+    val starGrade: Int? = null,
 ) : BaseDataFacts {
     override fun entity(): BaseDataEntity = BaseDataEntity.STUDENT
 
@@ -64,6 +66,10 @@ data class BossFacts(
     val terrains: List<Terrain>,
     val maxDifficultyJp: Difficulty?,
     val maxDifficultyGlobal: Difficulty?,
+    /** Below Insane (spec 5 "공격 타입 (boss)"); null when unknown. */
+    val attackType: BossAttackType? = null,
+    /** From Insane up; null when unknown. */
+    val attackTypeInsane: BossAttackType? = null,
 ) : BaseDataFacts {
     override fun entity(): BaseDataEntity = BaseDataEntity.BOSS
 
@@ -100,6 +106,7 @@ fun SchaleDbStudent.toFacts(): StudentFacts =
         hasUniqueItem = hasUniqueItem,
         linkedStudentId = linkedStudentId,
         recruitKind = recruitKind,
+        starGrade = starGrade,
     )
 
 /** [key] is the existing `bosses.key` of the matched row, or the `PathName` for a new boss. */
@@ -114,6 +121,8 @@ fun SchaleDbBoss.toFacts(key: String = pathName): BossFacts =
         terrains = terrains,
         maxDifficultyJp = maxDifficultyJp,
         maxDifficultyGlobal = maxDifficultyGlobal,
+        attackType = attackType,
+        attackTypeInsane = attackTypeInsane,
     )
 
 /** [bossKey] is the `bosses.key` of the boss whose `external_id` is [SchaleDbSeason.raidId]. */

@@ -23,6 +23,7 @@ import mollu.archive.schedule.ScheduleJson
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleObservations
 import mollu.archive.schedule.StoredObservation
+import mollu.archive.schedule.TimeAttackDetails
 import mollu.archive.schedule.UnreadableDetailsException
 import org.jooq.DSLContext
 import org.jooq.JSON
@@ -193,9 +194,10 @@ internal class ScheduleImportRun(
     }
 
     /**
-     * Fills the boss name and key a stored multi floor raid row lacks (written before the fields
-     * existed) from SchaleDB's list, by the row's raid ID. Only these two optional naming fields,
-     * only when null: a stored name is kept, and periods and everything else never change.
+     * Fills the optional fields a stored row lacks (written before the fields existed) from
+     * SchaleDB's lists, by the row's raid or drill ID: a multi floor raid's boss name, key and
+     * attack type, a time attack's attack type. Only when null: a stored value is kept, and periods
+     * and everything else never change.
      */
     private fun fillRaidBosses(
         table: Table<*>,
@@ -204,25 +206,42 @@ internal class ScheduleImportRun(
         details: TableField<*, JSON?>,
     ) {
         val bosses = data.schedule.multiFloorRaidBosses
-        if (bosses.isEmpty()) return
+        val drillAttackTypes = data.schedule.timeAttackAttackTypes
         dsl
-            .select(id, details)
+            .select(id, kind, details)
             .from(table)
-            .where(kind.eq(ScheduleKind.MULTI_FLOOR_RAID.code))
+            .where(kind.`in`(ScheduleKind.MULTI_FLOOR_RAID.code, ScheduleKind.TIME_ATTACK.code))
             .fetch()
             .forEach { row ->
+                val rowKind = ScheduleKind.fromCode(row.value2()!!) ?: return@forEach
                 val stored =
                     try {
-                        ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, row.value2()!!.data()) as MultiFloorRaidDetails
+                        ScheduleJson.read(rowKind, row.value3()!!.data())
                     } catch (_: UnreadableDetailsException) {
                         return@forEach
                     }
-                val boss = stored.multiFloorRaidId?.let { bosses[it] } ?: return@forEach
                 val filled =
-                    stored.copy(
-                        bossName = stored.bossName ?: boss.bossName,
-                        bossKey = stored.bossKey ?: boss.bossKey,
-                    )
+                    when (stored) {
+                        is MultiFloorRaidDetails -> {
+                            val boss = stored.multiFloorRaidId?.let { bosses[it] } ?: return@forEach
+                            stored.copy(
+                                bossName = stored.bossName ?: boss.bossName,
+                                bossKey = stored.bossKey ?: boss.bossKey,
+                                attackType = stored.attackType ?: boss.attackType,
+                            )
+                        }
+
+                        is TimeAttackDetails -> {
+                            stored.copy(
+                                attackType =
+                                    stored.attackType ?: stored.timeAttackId?.let { drillAttackTypes[it] },
+                            )
+                        }
+
+                        else -> {
+                            return@forEach
+                        }
+                    }
                 if (filled == stored) return@forEach
                 dsl
                     .update(table)

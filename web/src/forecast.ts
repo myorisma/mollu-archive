@@ -1,5 +1,6 @@
 import type {
   ArmorType,
+  BossAttackType,
   Forecast,
   ForecastItem,
   ForecastPickup,
@@ -295,6 +296,11 @@ export type RaidCard = {
   name: string;
   season: number | null;
   armorTypes: ArmorType[];
+  /** A total assault's second armor is the boss's sub armor (direction.md 64.1). */
+  subArmor?: boolean;
+  /** The representative high-difficulty 공격 타입 and what it is heard with (64.2); null for none. */
+  attackType?: BossAttackType | null;
+  attackHint?: string | null;
   terrain: Terrain | null;
   ground: Terrain;
   boss: BandBoss | null;
@@ -341,6 +347,9 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         name,
         season: season(raid.season),
         armorTypes: raid.armorTypes,
+        subArmor: item.kind === 'total_assault',
+        attackType: raid.attackType ?? null,
+        attackHint: item.kind === 'multi_floor_raid' ? '최고 난이도' : '인세인 이상',
         terrain: raid.terrain,
         ground: raid.terrain,
         boss: {
@@ -370,6 +379,7 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         name,
         season: season(drill.season),
         armorTypes: drill.armorTypes,
+        attackType: drill.attackType ?? null,
         terrain: drill.terrain,
         ground: drill.terrain,
         boss: { name, portraitUrl: drill.artUrl, lobbyBgUrl: null, portraitFace: CENTER_FACE },
@@ -633,6 +643,36 @@ function runningOrNext(items: readonly ForecastItem[], kind: ForecastItem['kind'
  * The home's 전투 콘텐츠 (design 62.5, 62.7): four slots in `HOME_ORDER` without 전술대항전, each
  * the kind's running item or else its next one (user "예정도 표시"), null for a dashed "일정 없음".
  */
+/** What a slot with no card says (design 62.7 "An item with no card"). */
+export type SlotTbd = {
+  /** The item's own name: the fallback's drills, or a kind-only item's boss or drill. */
+  name: string | null;
+  /** The word for the missing part, shown when there is no name. */
+  missing: string;
+  /** No Korean date yet: "한국 날짜 계산 전" goes under the name or the word. */
+  noDate: boolean;
+};
+
+const MISSING: Partial<Record<ForecastItem['kind'], string>> = {
+  total_assault: '보스 미정',
+  grand_assault: '보스 미정',
+  multi_floor_raid: '보스 미정',
+  time_attack: '종목 미정',
+  tactical_challenge: '시즌 정보 미정',
+};
+
+export function slotTbd(item: ForecastItem): SlotTbd {
+  let name: string | null = null;
+  if (item.kind === 'time_attack')
+    name = item.startsBy
+      ? item.timeAttacks.map((each) => DRILL_NAMES[each.dungeonType]).join(' · ') || null
+      : item.timeAttack
+        ? DRILL_NAMES[item.timeAttack.dungeonType]
+        : null;
+  if (item.kind === 'multi_floor_raid') name = item.multiFloorRaid?.bossName?.trim() || null;
+  return { name, missing: MISSING[item.kind] ?? '정보 미정', noDate: !item.startsAt };
+}
+
 export function homeSlots(items: readonly ForecastItem[]): HomeSlot[] {
   return HOME_SLOT_KINDS.map((kind) => ({ kind, item: runningOrNext(items, kind) }));
 }
@@ -823,9 +863,9 @@ export function homeTacticQuery(item: ForecastItem): string | null {
 export type HomeBirthdayView = HomeBirthday & { mark: string; past: boolean };
 
 /**
- * 이번 달 생일 (direction.md 50.5, home plan 4): the upcoming first by day (then ID), today's as
- * "오늘", the others as "D-3"; the past ones of the month after them, by day, with their date in
- * place of the D-day. Today is Korea's.
+ * 이번 달 생일 (direction.md 50.5, home plan 4): the whole month in calendar order, by day (then
+ * ID); today's as "오늘", upcoming ones as "D-3", past ones with their date in place of the D-day.
+ * Today is Korea's.
  */
 export function homeBirthdays(birthdays: readonly HomeBirthday[], now: Date): HomeBirthdayView[] {
   const today = seoul(now);
@@ -836,7 +876,7 @@ export function homeBirthdays(birthdays: readonly HomeBirthday[], now: Date): Ho
     const mark = past ? `${birthday.month}월 ${birthday.day}일` : left === 0 ? '오늘' : `D-${left}`;
     return { ...birthday, mark, past, left };
   });
-  views.sort((a, b) => Number(a.past) - Number(b.past) || a.left - b.left || a.id - b.id);
+  views.sort((a, b) => a.day - b.day || a.id - b.id);
   return views.map(({ left: _left, ...view }) => view);
 }
 

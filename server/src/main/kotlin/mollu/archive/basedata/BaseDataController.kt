@@ -135,6 +135,8 @@ class BaseDataController(
                         terrains = terrains[r.key].orEmpty().sorted(),
                         maxDifficultyJp = r.maxDifficultyJp?.let { code<Difficulty>(it) },
                         maxDifficultyGlobal = r.maxDifficultyGlobal?.let { code<Difficulty>(it) },
+                        attackType = r.attackType?.let { code<BossAttackType>(it) },
+                        attackTypeInsane = r.attackTypeInsane?.let { code<BossAttackType>(it) },
                         bannerUrl = shown(r.bannerKey, r.bannerTakenDown!!, AssetPrefixes.BOSS_BANNER),
                         bannerFace = PortraitFace.of(r.bannerFaceX, r.bannerFaceY, r.bannerScale),
                         insaneUrl = shown(r.insaneKey, r.insaneTakenDown!!, AssetPrefixes.BOSS_INSANE),

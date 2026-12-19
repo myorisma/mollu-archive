@@ -356,7 +356,7 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals(
             json.readTree(
                 """{"key":"alpha","name":"보스 alpha","portraitUrl":null,"lobbyBgUrl":null,
-                   "portraitFace":{"x":50,"y":50,"scale":1.0}}""",
+                   "portraitFace":{"x":50,"y":50,"scale":1.0},"attackType":null}""",
             ),
             item["boss"],
         )
@@ -453,7 +453,7 @@ class TacticListApiTest : TacticDbTest() {
                 """{"key":"alpha","name":"보스 alpha",
                    "portraitUrl":"/images/bosses/banner-insane/alpha-0123456789ab.png",
                    "lobbyBgUrl":"/images/bosses/lobby-bg/alpha/outdoor-0123456789ab.png",
-                   "portraitFace":{"x":27,"y":55,"scale":0.75}}""",
+                   "portraitFace":{"x":27,"y":55,"scale":0.75},"attackType":null}""",
             ),
             item["boss"],
         )
@@ -526,6 +526,24 @@ class TacticListApiTest : TacticDbTest() {
         assertEquals("/images/bosses/banner/alpha-0123456789ab.png", takenDown["portraitUrl"].stringValue())
         assertEquals(json.readTree("""{"x":25,"y":60,"scale":1.0}"""), takenDown["portraitFace"])
         assertSameAsCard(insane)
+    }
+
+    @Test
+    fun `the boss's attack type is the one for the tactic's difficulty, on the card and the read response`() {
+        dsl.execute("update bosses set attack_type = 'normal', attack_type_insane = 'pierce' where key = 'alpha'")
+        val cases =
+            mapOf(
+                tactic { it.difficulty = Difficulty.EXTREME } to "normal",
+                tactic() to "pierce",
+                tactic { it.difficulty = Difficulty.TORMENT } to "pierce",
+                tactic { it.bossKey = TacticTestData.BRAVO } to null,
+            )
+        val cards = byId(list())
+        for ((publicId, expected) in cases) {
+            for (boss in listOf(cards.getValue(publicId)["boss"], read(publicId)["boss"])) {
+                assertEquals(expected, boss["attackType"].takeUnless { it.isNull }?.stringValue(), publicId)
+            }
+        }
     }
 
     // ---- refusals ----

@@ -646,6 +646,7 @@ internal class BaseDataTables(
                 STUDENTS.HAS_UNIQUE_ITEM to effective.hasUniqueItem,
                 STUDENTS.LINKED_STUDENT_ID to effective.linkedStudentId,
                 STUDENTS.RECRUIT_KIND to effective.recruitKind?.code,
+                STUDENTS.STAR_GRADE to effective.starGrade?.toShort(),
                 STUDENTS.SOURCE to BaseDataJson.write(source),
                 STUDENTS.SOURCE_MISSING_SINCE to null,
                 STUDENTS.UPDATED_AT to now,
@@ -679,6 +680,8 @@ internal class BaseDataTables(
                 BOSSES.SUB_ARMOR_TYPE to effective.subArmorType?.code,
                 BOSSES.MAX_DIFFICULTY_JP to effective.maxDifficultyJp?.code,
                 BOSSES.MAX_DIFFICULTY_GLOBAL to effective.maxDifficultyGlobal?.code,
+                BOSSES.ATTACK_TYPE to effective.attackType?.code,
+                BOSSES.ATTACK_TYPE_INSANE to effective.attackTypeInsane?.code,
                 BOSSES.SOURCE to BaseDataJson.write(source),
                 BOSSES.SOURCE_MISSING_SINCE to null,
                 BOSSES.UPDATED_AT to now,
@@ -870,6 +873,7 @@ internal class BaseDataTables(
             hasUniqueItem = hasUniqueItem!!,
             linkedStudentId = linkedStudentId,
             recruitKind = recruitKind?.let { code<RecruitKind>(it) },
+            starGrade = starGrade?.toInt(),
         )
 
     private fun BossesRecord.toFacts(terrains: List<Terrain>) =
@@ -883,6 +887,8 @@ internal class BaseDataTables(
             terrains = terrains,
             maxDifficultyJp = maxDifficultyJp?.let { code<Difficulty>(it) },
             maxDifficultyGlobal = maxDifficultyGlobal?.let { code<Difficulty>(it) },
+            attackType = attackType?.let { code<BossAttackType>(it) },
+            attackTypeInsane = attackTypeInsane?.let { code<BossAttackType>(it) },
         )
 
     private fun SeasonsRecord.toFacts(armorTypes: Map<ArmorType, Difficulty>) =

@@ -1,0 +1,724 @@
+package mollu.archive.recruitment
+
+import mollu.archive.account.AccountError
+import mollu.archive.account.AccountException
+import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.AssetTakedown
+import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.EventPictureKind
+import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
+import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.jooq.tables.references.USERS
+import mollu.archive.schedule.EventIds
+import mollu.archive.security.AuthClock
+import mollu.archive.tactic.document.codeValueOf
+import org.jooq.DSLContext
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.time.ZoneOffset
+
+/**
+ * 내 모집 기록 (recruitment record plan 4–7; spec 8): a member's own records, in jOOQ. Every write
+ * locks the member row, saves, then recalculates every record of the member and stores what
+ * changed (plan 4.2: derived values with the rule version). Reads calculate afresh.
+ */
+@Service
+class RecruitmentService(
+    private val dsl: DSLContext,
+    private val clock: AuthClock,
+    private val assets: AssetsProperties,
+) {
+    /** A banner as loaded: the calculation's facts and what the screen shows. */
+    private class Banner(
+        val facts: BannerFacts,
+        val periodStartsAt: Instant,
+        val periodEndsAt: Instant,
+        val rerun: Boolean,
+        val eventId: Int?,
+    )
+
+    /** A record as stored, with its derived columns, to write only what a recalculation changes. */
+    private class Stored(
+        val id: Long,
+        val facts: RecordFacts,
+        val updatedAt: Instant,
+        val memo: String?,
+        val mode: PitySource,
+        val derivedHalfFailures: Int?,
+        val tags: List<Pair<PityTag?, PitySource>>,
+        val pickupFlags: List<Boolean>,
+    )
+
+    /** What the screen needs besides the facts: names, pictures, the member's records. */
+    private inner class View(
+        val banners: Map<Long, Banner>,
+        val records: Map<Long, Stored>,
+    ) {
+        private val names = studentNames(banners.values.flatMap { it.facts.pickupIds }.toSet())
+        private val events = eventNames(banners.values.mapNotNull { it.eventId }.toSet())
+        private val collectionDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION)
+        private val keyArts = keyArts(banners.values.mapNotNull { it.eventId }.toSet())
+
+        fun banner(id: Long): RecruitmentBanner {
+            val b = banners.getValue(id)
+            return RecruitmentBanner(
+                id = id,
+                periodId = b.facts.periodId,
+                startsAt = b.periodStartsAt,
+                endsAt = b.periodEndsAt,
+                type = b.facts.type,
+                rerun = b.rerun,
+                stackScope = b.facts.scope,
+                event =
+                    b.eventId?.let {
+                        val event = EventIds.eventIdOf(it)
+                        RecruitmentEvent(it, events[event], assets.urlOf(keyArts[event]))
+                    },
+                pickups =
+                    b.facts.pickupIds.map {
+                        val (name, key) = names.getValue(it)
+                        RecruitmentPickup(it, name, if (collectionDown) null else assets.urlOf(key))
+                    },
+                recorded = id in records,
+            )
+        }
+
+        fun record(evaluation: Evaluation): RecruitmentRecord {
+            val facts = evaluation.facts
+            val stored = records.getValue(facts.bannerId)
+            return RecruitmentRecord(
+                banner = banner(facts.bannerId),
+                gemPulls = facts.gemPulls,
+                ticketPulls = facts.ticketPulls,
+                freePulls = facts.freePulls,
+                star3Count = facts.star3Count,
+                studentsUnnamed = facts.unnamed,
+                students =
+                    evaluation.entries.map {
+                        RecruitmentRecordStudent(
+                            it.studentId,
+                            it.kind,
+                            it.tag,
+                            it.source,
+                        )
+                    },
+                startStack = evaluation.startStack,
+                startStackTyped = facts.startTyped,
+                endStack = evaluation.endStack,
+                pityMode = evaluation.mode,
+                ownChoice = facts.ownChoice,
+                manualReason = evaluation.manualReason,
+                halfFailures = evaluation.halfFailures,
+                derivedHalfFailures = evaluation.derivedHalfFailures,
+                memo = stored.memo,
+                warnings = evaluation.warnings,
+                createdAt = facts.createdAt,
+                updatedAt = stored.updatedAt,
+            )
+        }
+    }
+
+    /** `GET /me/recruitment/banners`: the picker (plan 3.3), newest period first, paged by period. */
+    @Transactional(readOnly = true)
+    fun banners(
+        memberId: Long,
+        query: String?,
+        typeCode: String?,
+        page: Int,
+    ): RecruitmentBannersResponse {
+        val type =
+            typeCode?.let { codeValueOf<BannerType>(it) ?: throw RecruitmentException(RecruitmentError.INVALID_FILTER) }
+        val now = clock.now()
+        val banners = loadBanners().filterValues { !it.periodStartsAt.isAfter(now) }
+        val view = View(banners, loadRecords(memberId).associateBy { it.facts.bannerId })
+        val needle = query?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val aliases = if (needle == null) emptyMap() else aliases()
+        val shown =
+            banners.keys
+                .map(view::banner)
+                .filter { type == null || it.type == type }
+                .filter { banner ->
+                    needle == null ||
+                        banner.event
+                            ?.name
+                            ?.lowercase()
+                            ?.contains(needle) == true ||
+                        banner.pickups.any { pickup ->
+                            pickup.name.lowercase().contains(needle) ||
+                                aliases[pickup.id].orEmpty().any { it.lowercase().contains(needle) }
+                        }
+                }
+        val periods =
+            shown
+                .groupBy { it.periodId }
+                .values
+                .map { list ->
+                    val first = list.first()
+                    RecruitmentBannerPeriod(first.periodId, first.startsAt, first.endsAt, list.sortedBy { it.id })
+                }.sortedWith(compareByDescending<RecruitmentBannerPeriod> { it.startsAt }.thenByDescending { it.id })
+        // A far page is past the end, not an overflow.
+        val from = page.coerceIn(0, PAGE_MAX) * PERIODS_PER_PAGE
+        return RecruitmentBannersResponse(
+            periods.drop(from).take(PERIODS_PER_PAGE),
+            hasMore = periods.size > from + PERIODS_PER_PAGE,
+        )
+    }
+
+    /** `GET /me/recruitment`: the records with their stats (plan 6, 7). */
+    @Transactional(readOnly = true)
+    fun list(memberId: Long): RecruitmentResponse {
+        val pityAuto = pityAuto(memberId)
+        val banners = loadBanners()
+        val stored = loadRecords(memberId)
+        val book = RecruitmentBook(banners.values.map { it.facts }, stored.map { it.facts }, pityAuto)
+        val view = View(banners, stored.associateBy { it.facts.bannerId })
+        val evaluations = book.evaluate()
+        val periods =
+            evaluations
+                .groupBy { banners.getValue(it.facts.bannerId).facts.periodId }
+                .map { (periodId, list) ->
+                    val period = banners.getValue(list.first().facts.bannerId)
+                    val pulls = list.sumOf { it.facts.pulls }
+                    RecruitmentPeriodRecords(
+                        id = periodId,
+                        startsAt = period.periodStartsAt,
+                        endsAt = period.periodEndsAt,
+                        pulls = pulls,
+                        mileageTickets = book.mileageTickets(period.periodStartsAt, pulls),
+                        records =
+                            list
+                                .sortedWith(
+                                    compareByDescending<Evaluation> {
+                                        banners
+                                            .getValue(
+                                                it.facts.bannerId,
+                                            ).facts.startsAt
+                                    }.thenByDescending { it.facts.bannerId },
+                                ).map(view::record),
+                    )
+                }.sortedWith(compareByDescending<RecruitmentPeriodRecords> { it.startsAt }.thenByDescending { it.id })
+        return RecruitmentResponse(
+            pityAuto = pityAuto,
+            stacks =
+                RecruitmentStacks(
+                    book.latest(StackScope.REGULAR)?.let { RecruitmentStackNow(it.bannerId, it.endStack) },
+                    book.latest(StackScope.SPECIAL)?.let { RecruitmentStackNow(it.bannerId, it.endStack) },
+                ),
+            stats = stats(evaluations, banners, periods),
+            periods = periods,
+        )
+    }
+
+    private fun stats(
+        evaluations: List<Evaluation>,
+        banners: Map<Long, Banner>,
+        periods: List<RecruitmentPeriodRecords>,
+    ): RecruitmentStats {
+        fun row(list: List<Evaluation>): RecruitmentStatsRow {
+            val named = list.filterNot { it.facts.unnamed }
+            return RecruitmentStatsRow(
+                pulls = list.sumOf { it.facts.pulls },
+                star3 = list.sumOf { it.facts.star3Count },
+                namedPulls = named.sumOf { it.facts.pulls },
+                pickups = named.sumOf { e -> e.entries.count { it.kind == StudentKind.PICKUP } },
+            )
+        }
+        val (fes, general) = evaluations.partition { banners.getValue(it.facts.bannerId).facts.type == BannerType.FES }
+        val tags = evaluations.flatMap { e -> e.entries.mapNotNull { it.tag } }
+        return RecruitmentStats(
+            records = evaluations.size,
+            general = row(general),
+            fes = row(fes),
+            gemsSpent = evaluations.sumOf { it.facts.gemPulls } * GEMS_PER_PULL,
+            gemPulls = evaluations.sumOf { it.facts.gemPulls },
+            ticketPulls = evaluations.sumOf { it.facts.ticketPulls },
+            freePulls = evaluations.sumOf { it.facts.freePulls },
+            mileageTickets = periods.sumOf { it.mileageTickets ?: 0 },
+            ceilings = tags.count { it == PityTag.CEILING },
+            halfSuccesses = tags.count { it == PityTag.HALF },
+            halfFailures = evaluations.sumOf { it.halfFailures },
+        )
+    }
+
+    /** `GET /me/recruitment/records/{bannerId}`. */
+    @Transactional(readOnly = true)
+    fun page(
+        memberId: Long,
+        bannerId: Long,
+    ): RecruitmentRecordPage = page(memberId, bannerId, loadBanners(), pityAuto(memberId))
+
+    /** `PUT /me/recruitment/records/{bannerId}`: creates or replaces the record (plan 7). */
+    @Transactional
+    fun save(
+        memberId: Long,
+        bannerId: Long,
+        body: RecruitmentRecordRequest,
+    ): RecruitmentRecordPage {
+        val pityAuto = lockMember(memberId)
+        val banners = loadBanners()
+        val banner = started(banners, bannerId)
+        val students = if (body.studentsUnnamed) emptyList() else body.students
+        val pulls = body.gemPulls + body.ticketPulls + body.freePulls
+        check(
+            listOf(body.gemPulls, body.ticketPulls, body.freePulls).all {
+                it in 0..PULLS_MAX
+            },
+            RecruitmentError.INVALID_PULLS,
+        )
+        check(body.star3Count in 0..pulls, RecruitmentError.INVALID_STAR3_COUNT)
+        check(listOfNotNull(body.startStack, body.endStack).all { it in 0..STACK_MAX }, RecruitmentError.INVALID_STACK)
+        check(
+            students.size <= minOf(pulls, STUDENTS_MAX) &&
+                students.all { it.pityTag == null || it.studentId in banner.facts.pickupIds },
+            RecruitmentError.INVALID_STUDENTS,
+        )
+        val ids = students.map { it.studentId }.toSet()
+        check(dsl.fetchCount(STUDENTS, STUDENTS.ID.`in`(ids)) == ids.size, RecruitmentError.STUDENT_NOT_FOUND)
+        // ★3 students only (plan 3.2); a grade the import has not filled yet passes.
+        check(
+            dsl.fetchCount(STUDENTS, STUDENTS.ID.`in`(ids), STUDENTS.STAR_GRADE.ne(STAR3)) == 0,
+            RecruitmentError.NOT_STAR3,
+        )
+        check(
+            body.manualHalfFailures == null || body.manualHalfFailures in 0..HALF_FAILURES_MAX,
+            RecruitmentError.INVALID_HALF_FAILURES,
+        )
+        val memo = body.memo?.takeIf { it.isNotBlank() }
+        // PostgreSQL text takes no NUL.
+        check(
+            memo == null || ('\u0000' !in memo && memo.codePointCount(0, memo.length) <= MEMO_MAX),
+            RecruitmentError.INVALID_MEMO,
+        )
+
+        val (stored, others) = loadRecords(memberId).map { it.facts }.partition { it.bannerId == bannerId }
+        val existing = stored.singleOrNull()
+        val now = clock.now()
+        val createdAt = existing?.createdAt ?: now
+        val book = RecruitmentBook(banners.values.map { it.facts }, others, pityAuto)
+        val (startStack, typed) = book.startStackOf(bannerId, createdAt, body.startStack)
+        val incoming =
+            RecordFacts(
+                bannerId = bannerId,
+                createdAt = createdAt,
+                gemPulls = body.gemPulls,
+                ticketPulls = body.ticketPulls,
+                freePulls = body.freePulls,
+                star3Count = body.star3Count,
+                unnamed = body.studentsUnnamed,
+                startStack = startStack,
+                startTyped = typed,
+                endStack = book.endStackOf(bannerId, body.endStack),
+                entries = students.map { EntryFacts(it.studentId, it.pityTag) },
+                ownHalfFailures = body.manualHalfFailures,
+                // Only turning the setting back on clears it (plan 4.2); a save never does.
+                ownChoice = body.ownChoice || existing?.ownChoice == true,
+            )
+        // A pinned record re-saved with its own rule inputs as they were keeps its snapshot (plan 4.2).
+        val facts =
+            book.withoutEchoes(incoming, existing, existing?.ownChoice == true && sameRuleInputs(existing, incoming))
+        val at = now.atOffset(ZoneOffset.UTC)
+        val values =
+            mapOf(
+                RECRUITMENT_RECORDS.GEM_PULLS to facts.gemPulls,
+                RECRUITMENT_RECORDS.TICKET_PULLS to facts.ticketPulls,
+                RECRUITMENT_RECORDS.FREE_PULLS to facts.freePulls,
+                RECRUITMENT_RECORDS.STAR3_COUNT to facts.star3Count,
+                RECRUITMENT_RECORDS.STUDENTS_UNNAMED to facts.unnamed,
+                RECRUITMENT_RECORDS.START_STACK to facts.startStack?.toShort(),
+                RECRUITMENT_RECORDS.START_STACK_TYPED to facts.startTyped,
+                RECRUITMENT_RECORDS.END_STACK to facts.endStack?.toShort(),
+                RECRUITMENT_RECORDS.MANUAL_HALF_FAILURES to facts.ownHalfFailures?.toShort(),
+                RECRUITMENT_RECORDS.OWN_CHOICE to facts.ownChoice,
+                RECRUITMENT_RECORDS.DERIVED_HALF_FAILURES to facts.frozenHalfFailures?.toShort(),
+                RECRUITMENT_RECORDS.MEMO to memo,
+                RECRUITMENT_RECORDS.UPDATED_AT to at,
+            )
+        val recordId =
+            dsl
+                .insertInto(RECRUITMENT_RECORDS)
+                .set(values)
+                .set(RECRUITMENT_RECORDS.USER_ID, memberId)
+                .set(RECRUITMENT_RECORDS.BANNER_ID, bannerId)
+                .set(RECRUITMENT_RECORDS.CREATED_AT, at)
+                .set(RECRUITMENT_RECORDS.PITY_MODE, PitySource.AUTO.code)
+                .set(RECRUITMENT_RECORDS.RULE_VERSION, RecruitmentPity.VERSION.toShort())
+                .onConflict(RECRUITMENT_RECORDS.USER_ID, RECRUITMENT_RECORDS.BANNER_ID)
+                .doUpdate()
+                .set(values)
+                .returningResult(RECRUITMENT_RECORDS.ID)
+                .fetchSingle()
+                .value1()!!
+        writeStudents(
+            recordId,
+            facts.entries.map {
+                EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag ?: it.frozenTag, sourceOf(it.ownTag))
+            },
+            banner.facts.pickupIds,
+        )
+        recalculate(memberId, banners, pityAuto)
+        return page(memberId, bannerId, banners, pityAuto)
+    }
+
+    /** `DELETE /me/recruitment/records/{bannerId}`; the later prefills follow (plan 7). */
+    @Transactional
+    fun delete(
+        memberId: Long,
+        bannerId: Long,
+    ) {
+        val pityAuto = lockMember(memberId)
+        val deleted =
+            dsl
+                .deleteFrom(RECRUITMENT_RECORDS)
+                .where(RECRUITMENT_RECORDS.USER_ID.eq(memberId), RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId))
+                .execute()
+        check(deleted == 1, RecruitmentError.RECORD_NOT_FOUND)
+        recalculate(memberId, loadBanners(), pityAuto)
+    }
+
+    /** `PUT /me/recruitment/settings` (plan 5; design standard 63.7). */
+    @Transactional
+    fun settings(
+        memberId: Long,
+        body: RecruitmentSettings,
+    ): RecruitmentSettings {
+        val before = lockMember(memberId)
+        if (body.pityAuto && !before) {
+            // Back on: the 직접 고르기 pins go; tags the member changed stay theirs (plan 4.2).
+            dsl
+                .update(RECRUITMENT_RECORDS)
+                .set(RECRUITMENT_RECORDS.OWN_CHOICE, false)
+                .where(RECRUITMENT_RECORDS.USER_ID.eq(memberId))
+                .execute()
+        }
+        dsl
+            .update(USERS)
+            .set(USERS.RECRUITMENT_PITY_AUTO, body.pityAuto)
+            .where(USERS.ID.eq(memberId))
+            .execute()
+        recalculate(memberId, loadBanners(), body.pityAuto)
+        return body
+    }
+
+    private fun page(
+        memberId: Long,
+        bannerId: Long,
+        banners: Map<Long, Banner>,
+        pityAuto: Boolean,
+    ): RecruitmentRecordPage {
+        started(banners, bannerId)
+        val stored = loadRecords(memberId)
+        val book = RecruitmentBook(banners.values.map { it.facts }, stored.map { it.facts }, pityAuto)
+        val view = View(banners, stored.associateBy { it.facts.bannerId })
+        val evaluation = book.evaluate().firstOrNull { it.facts.bannerId == bannerId }
+        return RecruitmentRecordPage(
+            banner = view.banner(bannerId),
+            prefill = evaluation?.prefill ?: book.prefill(bannerId, clock.now()),
+            record = evaluation?.let(view::record),
+        )
+    }
+
+    /** Stores what a calculation over every record of the member changes (plan 4.2). */
+    private fun recalculate(
+        memberId: Long,
+        banners: Map<Long, Banner>,
+        pityAuto: Boolean,
+    ) {
+        val stored = loadRecords(memberId).associateBy { it.facts.bannerId }
+        val book = RecruitmentBook(banners.values.map { it.facts }, stored.values.map { it.facts }, pityAuto)
+        for (evaluation in book.evaluate()) {
+            val record = stored.getValue(evaluation.facts.bannerId)
+            if (record.mode != evaluation.mode ||
+                record.derivedHalfFailures != evaluation.derivedHalfFailures ||
+                record.facts.startStack != evaluation.startStack
+            ) {
+                dsl
+                    .update(RECRUITMENT_RECORDS)
+                    .set(RECRUITMENT_RECORDS.PITY_MODE, evaluation.mode.code)
+                    .set(RECRUITMENT_RECORDS.DERIVED_HALF_FAILURES, evaluation.derivedHalfFailures?.toShort())
+                    .set(RECRUITMENT_RECORDS.START_STACK, evaluation.startStack?.toShort())
+                    .set(RECRUITMENT_RECORDS.RULE_VERSION, RecruitmentPity.VERSION.toShort())
+                    .where(RECRUITMENT_RECORDS.ID.eq(record.id))
+                    .execute()
+            }
+            val pickupIds = banners.getValue(record.facts.bannerId).facts.pickupIds
+            // A row a banner correction takes out of the pickup set keeps its stored own or pinned tag, so a
+            // correction back gives it again; the rule reads tags on pickup rows only.
+            val entries =
+                evaluation.entries.mapIndexed { i, entry ->
+                    val (tag, source) = record.tags[i]
+                    if (entry.kind == StudentKind.PICKUP) entry else entry.copy(tag = tag, source = source)
+                }
+            // A corrected banner can change the pickup student under unchanged tags.
+            if (record.tags != entries.map { it.tag to it.source } ||
+                record.pickupFlags != entries.map { it.studentId in pickupIds }
+            ) {
+                writeStudents(record.id, entries, pickupIds)
+            }
+        }
+    }
+
+    /**
+     * After an admin banner change (plan 4.2): recalculates the members who recorded [bannerId] or a
+     * banner of [scopes], so the later records of a scope and its 0 prefill follow. Members in ID order;
+     * the caller holds [lockBannersForChange], so no record write runs between the read and the locks.
+     */
+    @Transactional
+    fun recalculateMembers(
+        bannerId: Long?,
+        scopes: Collection<StackScope>,
+    ) {
+        val banners = loadBanners()
+        val stacked = scopes.filter { it != StackScope.NONE }.map { it.code }
+        dsl
+            .selectDistinct(RECRUITMENT_RECORDS.USER_ID)
+            .from(RECRUITMENT_RECORDS)
+            .join(RECRUITMENT_BANNERS)
+            .on(RECRUITMENT_BANNERS.ID.eq(RECRUITMENT_RECORDS.BANNER_ID))
+            .where(RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId).or(RECRUITMENT_BANNERS.STACK_SCOPE.`in`(stacked)))
+            .orderBy(RECRUITMENT_RECORDS.USER_ID)
+            .fetch { it.value1()!! }
+            .forEach { recalculate(it, banners, lockMember(it)) }
+    }
+
+    /** Replaces the record's ★3 rows. */
+    private fun writeStudents(
+        recordId: Long,
+        entries: List<EvaluatedEntry>,
+        pickupIds: List<Int>,
+    ) {
+        dsl.deleteFrom(RECRUITMENT_RECORD_STUDENTS).where(RECRUITMENT_RECORD_STUDENTS.RECORD_ID.eq(recordId)).execute()
+        if (entries.isEmpty()) return
+        val t = RECRUITMENT_RECORD_STUDENTS
+        entries
+            .foldIndexed(
+                dsl.insertInto(t, t.RECORD_ID, t.POSITION, t.STUDENT_ID, t.PICKUP, t.PITY_TAG, t.TAG_SOURCE),
+            ) { position, insert, entry ->
+                insert.values(
+                    recordId,
+                    position.toShort(),
+                    entry.studentId,
+                    entry.studentId in pickupIds,
+                    entry.tag?.code,
+                    entry.source.code,
+                )
+            }.execute()
+    }
+
+    private fun sourceOf(tag: PityTag?): PitySource = if (tag == null) PitySource.AUTO else PitySource.MANUAL
+
+    /**
+     * Before an admin banner change: waits out the record writes under way and holds the next ones until
+     * commit, so none computes on the banners of before (the members' writes share the lock).
+     */
+    fun lockBannersForChange() {
+        dsl.execute("select pg_advisory_xact_lock(hashtext('mollu.recruitment_banners:' || current_schema()))")
+    }
+
+    /** Locks the member row for the write, under the shared banner lock; returns their setting. */
+    private fun lockMember(memberId: Long): Boolean {
+        dsl.execute("select pg_advisory_xact_lock_shared(hashtext('mollu.recruitment_banners:' || current_schema()))")
+        return dsl
+            .select(USERS.RECRUITMENT_PITY_AUTO)
+            .from(USERS)
+            .where(USERS.ID.eq(memberId))
+            .forUpdate()
+            .fetchOne()
+            ?.value1()
+            ?: throw AccountException(AccountError.NOT_A_MEMBER)
+    }
+
+    private fun pityAuto(memberId: Long): Boolean =
+        dsl
+            .select(USERS.RECRUITMENT_PITY_AUTO)
+            .from(USERS)
+            .where(USERS.ID.eq(memberId))
+            .fetchOne()
+            ?.value1()
+            ?: throw AccountException(AccountError.NOT_A_MEMBER)
+
+    private fun started(
+        banners: Map<Long, Banner>,
+        bannerId: Long,
+    ): Banner =
+        banners[bannerId]?.takeUnless { it.periodStartsAt.isAfter(clock.now()) }
+            ?: throw RecruitmentException(RecruitmentError.BANNER_NOT_FOUND)
+
+    private fun loadBanners(): Map<Long, Banner> {
+        // A grade not known yet counts as ★3, as the banner check lets it in.
+        val belowStar3 =
+            dsl
+                .select(STUDENTS.ID)
+                .from(STUDENTS)
+                .where(STUDENTS.STAR_GRADE.lt(STAR3))
+                .fetchSet { it.value1()!! }
+        return dsl
+            .select(
+                RECRUITMENT_BANNERS.ID,
+                RECRUITMENT_BANNERS.PERIOD_ID,
+                RECRUITMENT_BANNERS.TYPE,
+                RECRUITMENT_BANNERS.STACK_SCOPE,
+                RECRUITMENT_PERIODS.STARTS_AT,
+                RECRUITMENT_PERIODS.ENDS_AT,
+                RECRUITMENT_BANNERS.PICKUP_STUDENT_ID,
+                RECRUITMENT_BANNERS.SECOND_PICKUP_STUDENT_ID,
+                RECRUITMENT_BANNERS.RERUN,
+                RECRUITMENT_BANNERS.EVENT_ID,
+            ).from(RECRUITMENT_BANNERS)
+            .join(RECRUITMENT_PERIODS)
+            .on(RECRUITMENT_PERIODS.ID.eq(RECRUITMENT_BANNERS.PERIOD_ID))
+            .fetch()
+            .associate { r ->
+                val startsAt = r.value5()!!.toInstant()
+                val endsAt = r.value6()!!.toInstant()
+                r.value1()!! to
+                    Banner(
+                        BannerFacts(
+                            id = r.value1()!!,
+                            periodId = r.value2()!!,
+                            type = codeValueOf<BannerType>(r.value3()!!)!!,
+                            scope = codeValueOf<StackScope>(r.value4()!!)!!,
+                            startsAt = startsAt,
+                            endsAt = endsAt,
+                            pickupIds = listOfNotNull(r.value7(), r.value8()),
+                            star3Pickups = listOfNotNull(r.value7(), r.value8()).count { it !in belowStar3 },
+                        ),
+                        periodStartsAt = startsAt,
+                        periodEndsAt = endsAt,
+                        rerun = r.value9()!!,
+                        eventId = r.value10(),
+                    )
+            }
+    }
+
+    /** Whether [next] gives the rule what [stored] gave: pulls, the ★3 list, the end and a typed start. */
+    private fun sameRuleInputs(
+        stored: RecordFacts,
+        next: RecordFacts,
+    ) = stored.pulls == next.pulls &&
+        stored.unnamed == next.unnamed &&
+        stored.entries.map { it.studentId } == next.entries.map { it.studentId } &&
+        stored.endStack == next.endStack &&
+        stored.startTyped == next.startTyped &&
+        (!next.startTyped || stored.startStack == next.startStack)
+
+    private fun loadRecords(memberId: Long): List<Stored> {
+        val records = dsl.selectFrom(RECRUITMENT_RECORDS).where(RECRUITMENT_RECORDS.USER_ID.eq(memberId)).fetch()
+        val students =
+            dsl
+                .selectFrom(RECRUITMENT_RECORD_STUDENTS)
+                .where(RECRUITMENT_RECORD_STUDENTS.RECORD_ID.`in`(records.map { it.id }))
+                .orderBy(RECRUITMENT_RECORD_STUDENTS.POSITION)
+                .fetch()
+                .groupBy { it.recordId!! }
+        return records.map { r ->
+            val rows = students[r.id].orEmpty()
+            val tags =
+                rows.map { row ->
+                    row.pityTag?.let { codeValueOf<PityTag>(it)!! } to
+                        codeValueOf<PitySource>(row.tagSource!!)!!
+                }
+            Stored(
+                id = r.id!!,
+                facts =
+                    RecordFacts(
+                        bannerId = r.bannerId!!,
+                        createdAt = r.createdAt!!.toInstant(),
+                        gemPulls = r.gemPulls!!,
+                        ticketPulls = r.ticketPulls!!,
+                        freePulls = r.freePulls!!,
+                        star3Count = r.star3Count!!,
+                        unnamed = r.studentsUnnamed!!,
+                        startStack = r.startStack?.toInt(),
+                        startTyped = r.startStackTyped!!,
+                        endStack = r.endStack?.toInt(),
+                        entries =
+                            rows.zip(tags) { row, (tag, source) ->
+                                EntryFacts(
+                                    row.studentId!!,
+                                    tag.takeIf { source == PitySource.MANUAL },
+                                    tag.takeIf { source == PitySource.AUTO },
+                                )
+                            },
+                        ownHalfFailures = r.manualHalfFailures?.toInt(),
+                        ownChoice = r.ownChoice!!,
+                        frozenHalfFailures = r.derivedHalfFailures?.toInt(),
+                    ),
+                updatedAt = r.updatedAt!!.toInstant(),
+                memo = r.memo,
+                mode = codeValueOf<PitySource>(r.pityMode!!)!!,
+                derivedHalfFailures = r.derivedHalfFailures?.toInt(),
+                tags = tags,
+                pickupFlags = rows.map { it.pickup!! },
+            )
+        }
+    }
+
+    /** Name and collection picture key per student. */
+    private fun studentNames(ids: Set<Int>): Map<Int, Pair<String, String?>> =
+        dsl
+            .select(STUDENTS.ID, STUDENTS.NAME, STUDENTS.COLLECTION_KEY)
+            .from(STUDENTS)
+            .where(STUDENTS.ID.`in`(ids))
+            .fetch()
+            .associate { it.value1()!! to (it.value2()!! to it.value3()) }
+
+    /** One name per event, as `GET /home` names a rerun run by its event (plan 3.1). */
+    private fun eventNames(ids: Set<Int>): Map<Int, String?> =
+        dsl
+            .selectDistinct(GAME_EVENTS.EVENT_ID, GAME_EVENTS.NAME)
+            .from(GAME_EVENTS)
+            .where(GAME_EVENTS.EVENT_ID.`in`(ids.map(EventIds::eventIdOf)))
+            .fetch()
+            .associate { it.value1()!! to it.value2() }
+
+    /** The key art storage key per event ID (one picture serves every run, spec 11.1), none when taken down. */
+    private fun keyArts(ids: Set<Int>): Map<Int, String> {
+        if (AssetTakedown.isTakenDown(dsl, EventPictureKind.KEY_ART.prefix)) return emptyMap()
+        return dsl
+            .select(EVENT_PICTURES.EVENT_ID, EVENT_PICTURES.STORAGE_KEY)
+            .from(EVENT_PICTURES)
+            .where(
+                EVENT_PICTURES.EVENT_ID.`in`(ids.map(EventIds::eventIdOf)),
+                EVENT_PICTURES.KIND.eq(EventPictureKind.KEY_ART.value),
+                EVENT_PICTURES.TAKEN_DOWN.isFalse,
+                EVENT_PICTURES.STORAGE_KEY.isNotNull,
+            ).fetch()
+            .associate { it.value1()!! to it.value2()!! }
+    }
+
+    private fun aliases(): Map<Int, List<String>> =
+        dsl
+            .select(STUDENT_ALIASES.STUDENT_ID, STUDENT_ALIASES.ALIAS)
+            .from(STUDENT_ALIASES)
+            .where(STUDENT_ALIASES.ENABLED.isTrue)
+            .fetch()
+            .groupBy({ it.value1()!! }, { it.value2()!! })
+
+    private fun check(
+        ok: Boolean,
+        error: RecruitmentError,
+    ) {
+        if (!ok) throw RecruitmentException(error)
+    }
+
+    companion object {
+        const val PERIODS_PER_PAGE = 10
+        const val PAGE_MAX = 100_000
+
+        /** ★3 entries per record: far above any real banner, and it bounds one save. */
+        const val STUDENTS_MAX = 100
+        const val PULLS_MAX = 9999
+        const val STACK_MAX = 199
+        const val HALF_FAILURES_MAX = 99
+        const val MEMO_MAX = 500
+        const val GEMS_PER_PULL = 120
+        const val STAR3: Short = 3
+    }
+}

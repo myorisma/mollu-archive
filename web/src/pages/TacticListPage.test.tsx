@@ -370,7 +370,7 @@ describe('applying and the loader (direction.md 39, 40.5)', () => {
       const steps: [() => void, string][] = [
         [button('대결전'), 'content=grand_assault'],
         [button(/시가지/), 'terrain=street'],
-        [button(/폭발/), 'armorType=light'],
+        [button(/경장갑/), 'armorType=light'],
         [() => pick('난이도', '인세인'), 'difficulty=insane'],
         [radio('정확히'), 'gradeMatch=exact'],
         [() => pick('파티 수 최소', '2'), 'minParties=2'],
@@ -425,12 +425,12 @@ describe('applying and the loader (direction.md 39, 40.5)', () => {
 describe('the filter controls (direction.md 40)', () => {
   const anyList = { 'GET /api/v1/tactics?*': () => Response.json(listPage([listItem()])) };
 
-  it('makes 콘텐츠, 지형 and 타입 toggle groups with no 전체: nothing pressed is every value', async () => {
+  it('makes 콘텐츠, 지형 and 방어 타입 toggle groups with no 전체: nothing pressed is every value', async () => {
     const { router } = await open('/tactics', notLoggedIn, anyList);
     for (const [name, count, words] of [
       ['콘텐츠', 2, '고르지 않으면 모두'],
       ['지형', 3, '고르지 않으면 모두'],
-      ['타입', 4, '여러 개 고를 수 있고, 고르지 않으면 모두'],
+      ['방어 타입', 4, '여러 개 고를 수 있고, 고르지 않으면 모두'],
     ] as const) {
       const group = within(main()).getByRole('group', { name });
       const hint = document.getElementById(group.getAttribute('aria-describedby') ?? '');
@@ -460,23 +460,39 @@ describe('the filter controls (direction.md 40)', () => {
 
   it("presses several types at once, each on its own, the address in the toggles' order (40.6)", async () => {
     const { router } = await open('/tactics', notLoggedIn, anyList);
-    const group = within(main()).getByRole('group', { name: '타입' });
-    // The label says so beside the name, for the eye: the group's name stays 타입.
+    const group = within(main()).getByRole('group', { name: '방어 타입' });
+    // The label says so beside the name, for the eye: the group's name stays 방어 타입.
     const label = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
     expect(label?.querySelector('.filter-label-note')?.textContent).toBe('여러 개');
     const type = (name: RegExp) => within(group).getByRole('button', { name });
 
-    fireEvent.click(type(/관통/));
+    fireEvent.click(type(/중장갑/));
     await waitFor(() => expect(address(router)).toBe('/tactics?armorType=heavy'));
     await act(() => settle());
-    fireEvent.click(type(/폭발/));
+    fireEvent.click(type(/경장갑/));
     await waitFor(() => expect(address(router)).toBe('/tactics?armorType=light&armorType=heavy'));
     await act(() => settle());
-    expect(type(/폭발/).getAttribute('aria-pressed')).toBe('true');
-    expect(type(/관통/).getAttribute('aria-pressed')).toBe('true');
+    expect(type(/경장갑/).getAttribute('aria-pressed')).toBe('true');
+    expect(type(/중장갑/).getAttribute('aria-pressed')).toBe('true');
     // Pressing one again lets that one go, the other stays.
-    fireEvent.click(type(/관통/));
+    fireEvent.click(type(/중장갑/));
     await waitFor(() => expect(address(router)).toBe('/tactics?armorType=light'));
+  });
+
+  it('keeps the armorType address: an old link presses 경장갑 (direction.md 64.3)', async () => {
+    await open('/tactics?armorType=light', notLoggedIn, anyList);
+    const group = within(main()).getByRole('group', { name: '방어 타입' });
+    await act(() => settle());
+    expect(
+      within(group)
+        .getByRole('button', { name: /경장갑/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      within(group)
+        .getByRole('button', { name: /중장갑/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
   });
 
   it('makes 난이도 the site dropdown: 전체 first, arrows on the closed box only open it', async () => {
@@ -676,7 +692,7 @@ describe('the panel while its base data loads (direction.md 5.9 "While waiting",
     const live = [
       ...within(within(panel).getByRole('group', { name: '콘텐츠' })).getAllByRole('button'),
       ...within(within(panel).getByRole('group', { name: '지형' })).getAllByRole('button'),
-      ...within(within(panel).getByRole('group', { name: '타입' })).getAllByRole('button'),
+      ...within(within(panel).getByRole('group', { name: '방어 타입' })).getAllByRole('button'),
       within(panel).getByRole('combobox', { name: '난이도' }),
       ...within(panel).getAllByRole('radio'),
       within(panel).getByRole('combobox', { name: '파티 수 최소' }),

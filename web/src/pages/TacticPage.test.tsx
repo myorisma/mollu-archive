@@ -102,7 +102,7 @@ describe('TacticPage', () => {
     expect(top.textContent).toBe('시험 보스 INSANE인세인 총력전');
     expect(within(top).getByText('INSANE').getAttribute('aria-hidden')).toBe('true');
     // Line 3: the type and the terrain, then the like (no score and no video: no strip).
-    expect(band.querySelector('.ig-meta')?.textContent).toBe('신비 시가지 0');
+    expect(band.querySelector('.ig-meta')?.textContent).toBe('방어 타입 특수장갑 시가지 0');
     // The pictures are decoration.
     for (const layer of band.querySelectorAll('.ig-bg, .ig-art, .ig-scrim')) {
       expect(layer.getAttribute('aria-hidden')).toBe('true');

@@ -69,6 +69,10 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
                 HttpMethod.DELETE to "/api/v1/me",
                 // Leaving at the re-consent step, the same deletion (spec 8, 2026-12-15).
                 HttpMethod.DELETE to "/api/v1/signup/member",
+                // 내 모집 기록 is owner-only, never seen by others (spec 4.1, 11.4; AI pick 2026-12-18).
+                HttpMethod.PUT to "/api/v1/me/recruitment/records/*",
+                HttpMethod.DELETE to "/api/v1/me/recruitment/records/*",
+                HttpMethod.PUT to "/api/v1/me/recruitment/settings",
             )
     }
 }

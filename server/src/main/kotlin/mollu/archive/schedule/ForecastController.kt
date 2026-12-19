@@ -10,6 +10,7 @@ import mollu.archive.assets.RaidPictureKind
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.BossArtFile
 import mollu.archive.basedata.BossArtFileException
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.ImportProperties
 import mollu.archive.basedata.MultiFloorRaidFace
 import mollu.archive.basedata.RecruitKind
@@ -138,6 +139,7 @@ class ForecastService(
                     BOSSES.BANNER_SCALE,
                     BOSSES.ARMOR_TYPE,
                     BOSSES.SUB_ARMOR_TYPE,
+                    BOSSES.ATTACK_TYPE_INSANE,
                 ).from(BOSSES)
                 .fetch()
                 .associateBy { it.value1()!! }
@@ -216,6 +218,7 @@ class ForecastService(
                                     PortraitFace(face.x, face.y, face.scale.toDouble())
                                 },
                             season = item.season,
+                            attackType = it.attackType,
                         )
                     },
                 mainStory = (details as? MainStoryDetails)?.let { ForecastMainStoryResponse(it.volume, it.chapter) },
@@ -275,6 +278,7 @@ class ForecastService(
                 lobbyBgUrl = pictures.lobbyBgUrl,
                 portraitFace = pictures.portraitFace,
                 season = season,
+                attackType = bosses[bossKey]?.value10()?.let { BossAttackType.fromCode(it) },
             )
         }
 
@@ -317,6 +321,7 @@ class ForecastService(
                 it.timeAttackId?.let { id -> drillRules[id] }.orEmpty().map { rule ->
                     ForecastDrillRuleResponse(rule.name, raidPicture(RaidPictureKind.TIMEATTACK_RULE, rule.icon))
                 },
+            attackType = it.attackType,
         )
 
         private fun event(details: EventDetails): ForecastEventResponse {

@@ -1,6 +1,7 @@
 package mollu.archive.schedule
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Terrain
 import mollu.archive.tactic.PortraitFace
@@ -135,6 +136,11 @@ data class ForecastAssaultResponse(
     val portraitFace: PortraitFace = PortraitFace.CENTER,
     /** The Korean season number (spec 8); null for no chip. */
     val season: Int? = null,
+    /**
+     * The representative high-difficulty attack type (the boss's Insane value; spec 8 v1.214, design standard 64.2); null when
+     * unknown.
+     */
+    val attackType: BossAttackType? = null,
 )
 
 data class ForecastTimeAttackResponse(
@@ -155,6 +161,8 @@ data class ForecastTimeAttackResponse(
     val groundUrl: String? = null,
     /** The highest difficulty's rules without the terrain and armor rules; empty when unknown. */
     val rules: List<ForecastDrillRuleResponse> = emptyList(),
+    /** The enemies' attack type, `normal` (spec 8 v1.214); null when unknown. */
+    val attackType: BossAttackType? = null,
 )
 
 data class ForecastDrillRuleResponse(
@@ -187,6 +195,8 @@ data class ForecastMultiFloorRaidResponse(
     val portraitFace: PortraitFace = PortraitFace.CENTER,
     /** The Korean season number (spec 8); null for no chip. */
     val season: Int? = null,
+    /** The highest difficulty's attack type, as stored (spec 8 v1.214); null when unknown. */
+    val attackType: BossAttackType? = null,
 )
 
 data class ForecastMainStoryResponse(

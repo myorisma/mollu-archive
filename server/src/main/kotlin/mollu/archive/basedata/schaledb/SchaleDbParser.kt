@@ -2,6 +2,7 @@ package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.RecruitKind
@@ -171,6 +172,12 @@ class SchaleDbParser(
                 hasUniqueItem = node.hasUniqueItem(),
                 linkedStudentId = node.linkedStudentId(id),
                 recruitKind = node.recruitKind(),
+                starGrade =
+                    node
+                        .field("StarGrade")
+                        ?.takeIf(::isInt)
+                        ?.intValue()
+                        ?.takeIf { it in 1..3 },
                 officialLine = node.officialLine(),
                 birthday = node.birthday(),
             )
@@ -280,6 +287,8 @@ class SchaleDbParser(
                     // 0 is "normal" only for a released region. Unreleased is null, whatever the number.
                     maxDifficultyJp = if (releasedJp) node.requireDifficulty(Region.JP) else null,
                     maxDifficultyGlobal = if (releasedGlobal) node.requireDifficulty(Region.GLOBAL) else null,
+                    attackType = node.optionalCode("BulletType", BossAttackType::fromSchaleDb),
+                    attackTypeInsane = node.optionalCode("BulletTypeInsane", BossAttackType::fromSchaleDb),
                 )
             }
         return failDuplicates(result, "PathName") { it.pathName to it.externalId }

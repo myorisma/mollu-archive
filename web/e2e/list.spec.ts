@@ -117,15 +117,15 @@ test('writing starts from the 작성 of the list, for a member only; the home is
 }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
 
-  // The home (direction.md 5.7): its guide alone, with no way to write and no tactics.
+  // The home (direction.md 5.7, 62): it has links now, but no way to write and no tactics.
   await page.goto('/');
   const home = page.getByRole('main');
   await expect(home.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
   await expect(home.getByText(/비공식 팬 사이트입니다/)).toBeVisible();
-  await expect(home.getByRole('link')).toHaveCount(0);
   await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '택틱 쓰기' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '새 택틱' })).toHaveCount(0);
+  await expect(home.locator('a[href^="/tactics/new"]')).toHaveCount(0);
 
   // The sidebar's 택틱 leads to the list, whose 작성 leads to the 보스 정보 screen (5.9).
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -574,7 +574,7 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
       page.getByRole('combobox', { name: '난이도' }),
       page.getByRole('combobox', { name: '파티 수 최소' }),
       page.getByRole('button', { name: '포함 학생 선택' }),
-      ...['지형', '타입'].map((name) =>
+      ...['지형', '방어 타입'].map((name) =>
         page.getByRole('group', { name }).getByRole('button').first(),
       ),
       // A word row is a field track (51.2): the track is the 56px box, its pills 3px inside.
@@ -595,7 +595,7 @@ test('every filter condition box is 56px, and each toggle group is one row on a 
       (await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height,
     ).toBeCloseTo(44, 2);
     // No value sits alone on a row (40.6).
-    for (const name of ['콘텐츠', '지형', '타입']) {
+    for (const name of ['콘텐츠', '지형', '방어 타입']) {
       const tops = await page
         .getByRole('group', { name })
         .getByRole('button')

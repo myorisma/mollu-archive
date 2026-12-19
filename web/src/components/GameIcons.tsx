@@ -1,8 +1,16 @@
 import { type CSSProperties, createContext, type ReactNode, use, useEffect, useState } from 'react';
-import { type ArmorType, fetchIcons, type Icons, type Student, type Terrain } from '../api';
+import {
+  type ArmorType,
+  type BossAttackType,
+  fetchIcons,
+  type Icons,
+  type Student,
+  type Terrain,
+} from '../api';
 import {
   ARMOR_TYPE_LABELS,
-  BOSS_TYPE_LABELS,
+  BOSS_ATTACK_COLORS,
+  BOSS_ATTACK_LABELS,
   ROLE_LABELS,
   TERRAIN_LABELS,
   TYPE_COLORS,
@@ -83,50 +91,97 @@ export function TerrainName({ terrain }: { terrain: Terrain }) {
   );
 }
 
-/**
- * The attack type icon in the type color of [armorType] (the attack type that works on it), or
- * nothing. The boss conditions' "타입" uses it.
- */
-export function BossTypeIcon({ armorType, size = 16 }: { armorType: ArmorType; size?: 16 | 20 }) {
-  const url = usePicture(useIcons()?.type.attack);
-  if (!url) return null;
+/** A type icon (the shield or the sword) painted in a type color, or nothing (direction.md 64). */
+function TypeIcon({
+  url,
+  color,
+  size,
+}: {
+  url: string | null | undefined;
+  color: string;
+  size: 16 | 20;
+}) {
+  const shown = usePicture(url);
+  if (!shown) return null;
   return (
     <span
-      className={`game-icon${size === 20 ? ' is-large' : ''} type-icon type-${TYPE_COLORS[armorType]}`}
-      style={maskStyle(url)}
+      className={`game-icon${size === 20 ? ' is-large' : ''} type-icon type-${color}`}
+      style={maskStyle(shown)}
       aria-hidden="true"
     />
   );
 }
 
+/** The defense icon in the color of the boss's armor (방어 타입, direction.md 64.1), or nothing. */
+export function BossArmorIcon({ armorType, size = 16 }: { armorType: ArmorType; size?: 16 | 20 }) {
+  return <TypeIcon url={useIcons()?.type.defense} color={TYPE_COLORS[armorType]} size={size} />;
+}
+
+/** The attack icon in the color of the boss's attack type (공격 타입, direction.md 64.2), or nothing. */
+export function BossAttackIcon({
+  attackType,
+  size = 16,
+}: {
+  attackType: BossAttackType;
+  size?: 16 | 20;
+}) {
+  return (
+    <TypeIcon url={useIcons()?.type.attack} color={BOSS_ATTACK_COLORS[attackType]} size={size} />
+  );
+}
+
 /**
- * The boss conditions' "타입" (spec 5, direction.md 2.5): the attack type's icon and name, the armor
- * in hidden words and the title, "신비(특수장갑 보스)". With the boss's sub armor type when the tactic
- * fights the main one, as [armorWords] writes it: "신비(부 폭발)".
+ * The boss's 방어 타입 (direction.md 64.1): the armor's icon and name, "방어 타입" in hidden words
+ * unless a label stands before it ([labelled]). With the boss's sub armor when the tactic fights the
+ * main one: "특수장갑 · 경장갑", the second heard as "부 방어 타입 경장갑".
  */
-export function BossType({
+export function BossArmor({
   armorType,
   boss,
+  labelled = false,
 }: {
   armorType: ArmorType;
   boss?: { armorType: ArmorType; subArmorType?: ArmorType | null };
+  labelled?: boolean;
 }) {
   const sub = boss && armorType === boss.armorType ? (boss.subArmorType ?? null) : null;
-  const title = `${BOSS_TYPE_LABELS[armorType]}(${ARMOR_TYPE_LABELS[armorType]} 보스)${
-    sub ? `, 부 ${BOSS_TYPE_LABELS[sub]}(${ARMOR_TYPE_LABELS[sub]})` : ''
-  }`;
   return (
-    <span className="icon-name" title={title}>
-      <BossTypeIcon armorType={armorType} />
-      {BOSS_TYPE_LABELS[armorType]}
-      <span className="visually-hidden">({ARMOR_TYPE_LABELS[armorType]} 보스)</span>
+    <>
+      <span className="icon-name" title={`방어 타입 ${ARMOR_TYPE_LABELS[armorType]}`}>
+        <BossArmorIcon armorType={armorType} />
+        {!labelled && <span className="visually-hidden">방어 타입 </span>}
+        {ARMOR_TYPE_LABELS[armorType]}
+      </span>
       {sub && (
         <>
-          (부 <BossTypeIcon armorType={sub} />
-          {BOSS_TYPE_LABELS[sub]}
-          <span className="visually-hidden">({ARMOR_TYPE_LABELS[sub]})</span>)
+          {' · '}
+          <span className="icon-name" title={`부 방어 타입 ${ARMOR_TYPE_LABELS[sub]}`}>
+            <BossArmorIcon armorType={sub} />
+            <span className="visually-hidden">부 방어 타입 </span>
+            {ARMOR_TYPE_LABELS[sub]}
+          </span>
         </>
       )}
+    </>
+  );
+}
+
+/**
+ * The boss's 공격 타입 (direction.md 64.2): the sword and the name, "공격 타입" in hidden words unless
+ * a label stands before it ([labelled]).
+ */
+export function BossAttack({
+  attackType,
+  labelled = false,
+}: {
+  attackType: BossAttackType;
+  labelled?: boolean;
+}) {
+  return (
+    <span className="icon-name" title={`공격 타입 ${BOSS_ATTACK_LABELS[attackType]}`}>
+      <BossAttackIcon attackType={attackType} />
+      {!labelled && <span className="visually-hidden">공격 타입 </span>}
+      {BOSS_ATTACK_LABELS[attackType]}
     </span>
   );
 }

@@ -265,6 +265,7 @@ class TacticService(
                     portraitUrl = bossPictures.portraitUrl,
                     lobbyBgUrl = bossPictures.lobbyBgUrl,
                     portraitFace = bossPictures.portraitFace,
+                    attackType = bossPictures.attackType,
                 ),
             season =
                 row.get(SEASONS.ID)?.let { id ->

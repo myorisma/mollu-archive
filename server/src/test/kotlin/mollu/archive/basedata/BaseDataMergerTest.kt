@@ -42,6 +42,8 @@ class BaseDataMergerTest {
                 "terrains",
                 "maxDifficultyJp",
                 "maxDifficultyGlobal",
+                "attackType",
+                "attackTypeInsane",
             ),
             BaseDataEntity.BOSS.fields.map { it.fieldName },
         )
@@ -102,6 +104,8 @@ class BaseDataMergerTest {
                 Triple("terrains", "[\"indoor\"]", boss.copy(terrains = listOf(Terrain.INDOOR))),
                 Triple("maxDifficultyJp", "\"torment\"", boss.copy(maxDifficultyJp = Difficulty.TORMENT)),
                 Triple("maxDifficultyGlobal", "\"very_hard\"", boss.copy(maxDifficultyGlobal = Difficulty.VERY_HARD)),
+                Triple("attackType", "\"normal\"", boss.copy(attackType = BossAttackType.NORMAL)),
+                Triple("attackTypeInsane", "null", boss.copy(attackTypeInsane = null)),
             )
         assertEquals(BaseDataEntity.BOSS.fields.size, cases.size)
         for ((field, value, expected) in cases) {

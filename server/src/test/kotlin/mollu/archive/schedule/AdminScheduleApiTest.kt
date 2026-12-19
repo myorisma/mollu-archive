@@ -1,6 +1,7 @@
 package mollu.archive.schedule
 
 import mollu.archive.account.TEST_ADMIN_SUBJECT
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.jooq.tables.references.FORECAST_BASELINES
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.security.SecurityConfig
@@ -392,16 +393,18 @@ class AdminScheduleApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a recorded time attack or raid must match its record, and a raid takes the record's boss name and key`() {
+    fun `a recorded drill or raid must match its record, and takes its attack type, boss name and key`() {
         insertObservation(
             "time_attack",
             "7",
-            """{"timeAttackId":7,"dungeonType":"escort","terrain":"street","armorTypes":["heavy"]}""",
+            """{"timeAttackId":7,"dungeonType":"escort","terrain":"street","armorTypes":["heavy"],""" +
+                """"attackType":"normal"}""",
         )
         insertObservation(
             "multi_floor_raid",
             "3",
-            """{"multiFloorRaidId":3,"terrain":"outdoor","armorTypes":["special"],"bossName":"층보스","bossKey":"fake"}""",
+            """{"multiFloorRaidId":3,"terrain":"outdoor","armorTypes":["special"],"bossName":"층보스",""" +
+                """"bossKey":"fake","attackType":"pierce"}""",
         )
         val timeAttack = { terrain: String ->
             """{"kind":"time_attack","startsAt":"$START","endsAt":"$END","timeAttackId":7,""" +
@@ -422,17 +425,23 @@ class AdminScheduleApiTest : TacticDbTest() {
                     .response,
             )
         assertEquals("층보스", answer["names"]["multiFloorRaids"][0]["bossName"].asString())
-        val stored =
-            dsl
-                .select(SCHEDULE_ENTRIES.DETAILS)
-                .from(SCHEDULE_ENTRIES)
-                .where(SCHEDULE_ENTRIES.KIND.eq("multi_floor_raid"))
-                .fetchOne()!!
-                .value1()!!
-                .data()
-        val details = ScheduleJson.read(ScheduleKind.MULTI_FLOOR_RAID, stored) as MultiFloorRaidDetails
+
+        fun stored(kind: ScheduleKind) =
+            ScheduleJson.read(
+                kind,
+                dsl
+                    .select(SCHEDULE_ENTRIES.DETAILS)
+                    .from(SCHEDULE_ENTRIES)
+                    .where(SCHEDULE_ENTRIES.KIND.eq(kind.code))
+                    .fetchOne()!!
+                    .value1()!!
+                    .data(),
+            )
+        val details = stored(ScheduleKind.MULTI_FLOOR_RAID) as MultiFloorRaidDetails
         assertEquals("층보스", details.bossName)
         assertEquals("fake", details.bossKey)
+        assertEquals(BossAttackType.PIERCE, details.attackType)
+        assertEquals(BossAttackType.NORMAL, (stored(ScheduleKind.TIME_ATTACK) as TimeAttackDetails).attackType)
     }
 
     @Test

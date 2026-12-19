@@ -2,6 +2,7 @@ package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.RecruitKind
@@ -103,6 +104,8 @@ data class SchaleDbStudent(
     val linkedStudentId: Int? = null,
     /** `IsLimited` at the global slot (design standard 43.5 item 6); null when absent or unknown. */
     val recruitKind: RecruitKind? = null,
+    /** `StarGrade`, the initial ★ (1–3, spec 6.2 `star_grade`); null when absent or out of range. */
+    val starGrade: Int? = null,
     /**
      * `CharacterSSRNew`, the recruit line, for the 명함 only (spec 11.1 "Exception: the 명함 recruit
      * line"): the one game text kept besides the name. Never in the facts, so never in `source`.
@@ -136,6 +139,10 @@ data class SchaleDbBoss(
     val maxDifficultyJp: Difficulty?,
     /** Null when the boss is not released in the global service. */
     val maxDifficultyGlobal: Difficulty?,
+    /** `BulletType`, below Insane; null when the source has none. */
+    val attackType: BossAttackType? = null,
+    /** `BulletTypeInsane`, from Insane up; null when the source has none. */
+    val attackTypeInsane: BossAttackType? = null,
 )
 
 /** `region/content/external_id`, which is also the season key of a correction. */
