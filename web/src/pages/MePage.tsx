@@ -5,7 +5,6 @@ import {
   ADMIN_CANNOT_WITHDRAW_LINE,
   ADMIN_IDENTITY_HINT,
   BOTH_ACCOUNTS_LINE,
-  type LinkLine,
   lastAccountHint,
   linkLine,
   linkStartFailed,
@@ -32,6 +31,7 @@ import { DiscordMark, GoogleMark } from '../components/LoginMarks';
 import { Namecard } from '../components/Namecard';
 import { PasskeySection } from '../components/PasskeySection';
 import { SuspensionNotice } from '../components/SuspensionNotice';
+import { useToast } from '../components/Toast';
 import { WithdrawDialog } from '../components/WithdrawDialog';
 import { codeMessage, errorMessage, hasCode } from '../errorMessages';
 import { PROVIDER_NAMES } from '../login';
@@ -43,8 +43,8 @@ const SOCIAL: readonly Provider[] = ['google', 'discord'];
 
 /**
  * `/me`, 내 정보: the account settings of spec 7 (step 13; direction.md 5.10b "The 명함
- * restructure", 51.3). One column: the 명함 (the member's own card, with 로그아웃 at its foot),
- * 로그인 방법 (the social rows and the passkeys), and 회원 탈퇴 as small text under them.
+ * restructure", 51.3, 65). One column: the 명함 (the member's own card, with 로그아웃 at its foot),
+ * 인증 및 보안 (연결된 계정 and 패스키), and 회원 탈퇴 as small text under them.
  */
 export function MePage() {
   const { account } = useAccount();
@@ -77,43 +77,39 @@ function MemberInfo({ me }: { me: Me }) {
       </h1>
       <SuspensionNotice />
       <Namecard me={me} />
-      <LoginMethods me={me} />
+      <SignInSecurity me={me} />
       <Leave me={me} />
     </div>
   );
 }
 
-/** Where the focus goes once the screen has drawn a result (after a dialog gave it back). */
-type FocusTarget = { to: 'line' } | { to: 'link'; provider: Provider } | null;
-
 /**
- * "로그인 방법" (direction.md 5.10b): a row per social provider with 연결하기 or 연결 끊기, the one
- * result line of the section, and the passkeys.
+ * "인증 및 보안" (direction.md 5.10b, 65.2): the area 연결된 계정, a block with a row per social
+ * provider with 연결하기 or 연결 끊기, and the area 패스키. Results show as toasts (65.4); the focus
+ * goes to the row's button once the screen has drawn a result, or to the area's heading when the
+ * row has none.
  */
-function LoginMethods({ me }: { me: Me }) {
+function SignInSecurity({ me }: { me: Me }) {
   const { setMe, setSessionEnded } = useAccount();
   const location = useLocation();
   const navigate = useNavigate();
   const titleId = useId();
+  const accountsId = useId();
   const hintId = useId();
+  const toast = useToast();
   // The providers that are on (`GET /signup` `providers`); null until the answer comes.
   const [offered, setOffered] = useState<readonly Provider[] | null>(null);
-  // The `?link=` flag of a link's return picks the first line (spec 8).
-  const [line, setLine] = useState<LinkLine | null>(() => {
-    const { flag } = readLinkFlag(location.search);
-    return flag ? linkLine(flag.result, flag.provider) : null;
-  });
   const [starting, setStarting] = useState<Provider | null>(null);
   const [unlinking, setUnlinking] = useState<Provider | null>(null);
   const [unlinkBusy, setUnlinkBusy] = useState(false);
   const [unlinkError, setUnlinkError] = useState<string | null>(null);
   // The 연결 끊기 that opened the confirm, named because WebKit does not focus a clicked button.
   const unlinkOpener = useRef<HTMLElement | null>(null);
-  const [focus, setFocus] = useState<FocusTarget>(() =>
-    readLinkFlag(location.search).flag ? { to: 'line' } : null,
-  );
-  const lineRef = useRef<HTMLParagraphElement>(null);
-  const linkButtons = useRef(new Map<Provider, HTMLButtonElement>());
+  // The row whose button takes the focus once the rows are drawn with the providers' answer, or
+  // the 연결된 계정 heading (65.2).
+  const [focus, setFocus] = useState<Provider | 'heading' | null>(null);
+  const accountsHeading = useRef<HTMLHeadingElement>(null);
+  const rowButtons = useRef(new Map<Provider, HTMLButtonElement>());
 
   const loadProviders = useCallback((signal?: AbortSignal) => {
     fetchSignupStatus(signal)
@@ -130,22 +126,28 @@ function LoginMethods({ me }: { me: Me }) {
     return () => controller.abort();
   }, [loadProviders]);
 
-  // The flag leaves the address at once, with a replace (as `?login=` does, direction.md 5.10a).
+  // The `?link=` flag of a link's return says the result (spec 8), then leaves the address at
+  // once, with a replace (as `?login=` does, direction.md 5.10a).
   useEffect(() => {
-    const { present, rest } = readLinkFlag(location.search);
+    const { present, rest, flag } = readLinkFlag(location.search);
     if (!present) return;
+    if (flag) {
+      const line = linkLine(flag.result, flag.provider);
+      toast(line.kind === 'done' ? 'done' : 'error', line.text);
+      setFocus(flag.provider);
+    }
     navigate(
       { pathname: location.pathname, search: rest, hash: location.hash },
       { replace: true, state: location.state },
     );
-  }, [location, navigate]);
+  }, [location, navigate, toast]);
 
   useEffect(() => {
-    if (focus === null) return;
-    const button = focus.to === 'link' ? linkButtons.current.get(focus.provider) : undefined;
-    (button ?? lineRef.current)?.focus();
+    if (focus === null || offered === null) return;
+    const button = focus === 'heading' ? undefined : rowButtons.current.get(focus);
+    (button ?? accountsHeading.current)?.focus();
     setFocus(null);
-  }, [focus]);
+  }, [focus, offered]);
 
   /** `GET /me` again: the rows follow the server, not the screen's guess. */
   const reloadMe = useCallback(async () => {
@@ -154,7 +156,7 @@ function LoginMethods({ me }: { me: Me }) {
       if (fresh) setMe(fresh);
       else setSessionEnded();
     } catch {
-      // The line already says what happened; the rows stay as they were.
+      // The toast already says what happened; the rows stay as they were.
     }
   }, [setMe, setSessionEnded]);
 
@@ -184,17 +186,17 @@ function LoginMethods({ me }: { me: Me }) {
       if (hasCode(error, 'unauthenticated')) {
         setSessionEnded();
       } else if (hasCode(error, 'providerAlreadyLinked')) {
-        setLine({ kind: 'failed', text: codeMessage('providerAlreadyLinked') });
-        // The row's button turns into 연결 끊기, another element: the focus goes to the line.
-        setFocus({ to: 'line' });
+        toast('error', codeMessage('providerAlreadyLinked'));
         await reloadMe();
+        // The row's button is 연결 끊기 now, another element.
+        setFocus(provider);
       } else if (hasCode(error, 'providerOff')) {
-        setLine({ kind: 'failed', text: codeMessage('providerOff') });
-        // The row loses its button: the focus goes to the line (AI proposal).
-        setFocus({ to: 'line' });
+        toast('error', codeMessage('providerOff'));
+        // The row loses its button: the focus goes to the area's heading.
+        setFocus('heading');
         loadProviders();
       } else {
-        setLine({ kind: 'failed', text: linkStartFailed(provider) });
+        toast('error', linkStartFailed(provider));
       }
     }
   }
@@ -207,8 +209,8 @@ function LoginMethods({ me }: { me: Me }) {
       await unlinkProvider(provider);
       setUnlinking(null);
       setMe({ ...me, identities: me.identities.filter((each) => each.provider !== provider) });
-      setLine({ kind: 'done', text: unlinkDone(provider) });
-      setFocus({ to: 'link', provider });
+      toast('done', unlinkDone(provider));
+      setFocus(provider);
     } catch (error: unknown) {
       if (hasCode(error, 'unauthenticated')) {
         setUnlinking(null);
@@ -226,9 +228,9 @@ function LoginMethods({ me }: { me: Me }) {
           : hasCode(error, 'adminIdentity')
             ? 'adminIdentity'
             : 'identityNotFound';
-        setLine({ kind: code === 'identityNotFound' ? 'done' : 'failed', text: codeMessage(code) });
-        setFocus({ to: 'line' });
+        toast(code === 'identityNotFound' ? 'done' : 'error', codeMessage(code));
         await reloadMe();
+        setFocus(provider);
       } else {
         setUnlinkError(UNLINK_FAILED);
       }
@@ -237,98 +239,99 @@ function LoginMethods({ me }: { me: Me }) {
     }
   }
 
+  /** Keeps the row's one button (연결하기 or 연결 끊기) for the focus. */
+  const rowButton = (provider: Provider) => (element: HTMLButtonElement | null) => {
+    if (element) rowButtons.current.set(provider, element);
+    else rowButtons.current.delete(provider);
+  };
+
   const linkedCount = SOCIAL.filter((provider) => linked.has(provider)).length;
   // While one is linked and the other provider is on: link both (spec 7).
   const lone = linkedCount === 1 ? SOCIAL.find((provider) => linked.has(provider)) : undefined;
   const guideBoth = lone !== undefined && isOn(otherProvider(lone));
 
   return (
-    // The result line goes away at the next press in the section.
-    <section aria-labelledby={titleId} className="surface" onClickCapture={() => setLine(null)}>
-      <h2 id={titleId}>로그인 방법</h2>
-      {line && (
-        <p
-          ref={lineRef}
-          tabIndex={-1}
-          role={line.kind === 'done' ? 'status' : 'alert'}
-          className={line.kind === 'done' ? 'done account-line' : 'error account-line'}
-        >
-          {line.text}
-        </p>
-      )}
-      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
-      <ul className="account-rows" role="list">
-        {SOCIAL.map((provider) => {
-          const isLinked = linked.has(provider);
-          const last = isLinked && linkedCount === 1;
-          const admin = isLinked && provider === adminProvider;
-          // The admin's reason first: linking another login does not lift it (AI proposal).
-          const hint = admin
-            ? ADMIN_IDENTITY_HINT
-            : last
-              ? lastAccountHint(offered === null || isOn(otherProvider(provider)))
-              : null;
-          const kept = hint !== null;
-          const rowHintId = `${hintId}-${provider}`;
-          return (
-            <li key={provider} className="account-row">
-              <span className={`account-mark account-mark-${provider}`}>
-                {provider === 'google' ? <GoogleMark /> : <DiscordMark />}
-              </span>
-              <span className="account-label">
-                <span className="account-name">{PROVIDER_NAMES[provider]}</span>
-                <span className={isLinked ? 'account-state is-linked' : 'account-state'}>
-                  {isLinked ? '연결됨' : '연결 안 됨'}
+    <section aria-labelledby={titleId} className="surface">
+      <h2 id={titleId}>인증 및 보안</h2>
+      <section aria-labelledby={accountsId} className="me-area">
+        <div className="me-area-head">
+          <h3 id={accountsId} ref={accountsHeading} tabIndex={-1}>
+            연결된 계정
+          </h3>
+          <span className="me-area-note">로그인에 쓰는 소셜 계정</span>
+        </div>
+        {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
+        <ul className="me-block" role="list">
+          {SOCIAL.map((provider) => {
+            const isLinked = linked.has(provider);
+            const last = isLinked && linkedCount === 1;
+            const admin = isLinked && provider === adminProvider;
+            // The admin's reason first: linking another login does not lift it (AI proposal).
+            const hint = admin
+              ? ADMIN_IDENTITY_HINT
+              : last
+                ? lastAccountHint(offered === null || isOn(otherProvider(provider)))
+                : null;
+            const kept = hint !== null;
+            const rowHintId = `${hintId}-${provider}`;
+            return (
+              <li key={provider} className="me-row account-row">
+                <span className={`me-row-mark account-mark-${provider}`}>
+                  {provider === 'google' ? <GoogleMark /> : <DiscordMark />}
                 </span>
-              </span>
-              {isLinked && (
-                <button
-                  type="button"
-                  className="text-action text-action-danger account-action"
-                  aria-disabled={kept || undefined}
-                  aria-describedby={kept ? rowHintId : undefined}
-                  aria-haspopup={kept ? undefined : 'dialog'}
-                  onClick={(event) => {
-                    // The last sign-in cannot go: the press moves the focus to the reason (51.4).
-                    if (kept) {
-                      document.getElementById(rowHintId)?.focus();
-                      return;
-                    }
-                    unlinkOpener.current = event.currentTarget;
-                    setUnlinkError(null);
-                    setUnlinking(provider);
-                  }}
-                >
-                  연결 끊기
-                </button>
-              )}
-              {!isLinked && offered !== null && !isOn(provider) && (
-                <span className="account-off">{PROVIDER_OFF_LINE}</span>
-              )}
-              {!isLinked && isOn(provider) && (
-                <button
-                  ref={(element) => {
-                    if (element) linkButtons.current.set(provider, element);
-                    else linkButtons.current.delete(provider);
-                  }}
-                  type="button"
-                  className="text-action account-action"
-                  aria-disabled={starting !== null || undefined}
-                  onClick={() => link(provider)}
-                >
-                  {starting === provider ? '연결하는 중' : '연결하기'}
-                </button>
-              )}
-              {kept && (
-                <p id={rowHintId} className="hint account-hint" tabIndex={-1}>
-                  {hint}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {guideBoth && <p className="hint account-both">{BOTH_ACCOUNTS_LINE}</p>}
+                <span className="account-label">
+                  <span className="account-name">{PROVIDER_NAMES[provider]}</span>
+                  <span className={isLinked ? 'account-state is-linked' : 'account-state'}>
+                    {isLinked ? '연결됨' : '연결 안 됨'}
+                  </span>
+                </span>
+                {isLinked && (
+                  <button
+                    ref={rowButton(provider)}
+                    type="button"
+                    className="text-action text-action-danger account-action"
+                    aria-disabled={kept || undefined}
+                    aria-describedby={kept ? rowHintId : undefined}
+                    aria-haspopup={kept ? undefined : 'dialog'}
+                    onClick={(event) => {
+                      // The last sign-in cannot go: the press moves the focus to the reason (51.4).
+                      if (kept) {
+                        document.getElementById(rowHintId)?.focus();
+                        return;
+                      }
+                      unlinkOpener.current = event.currentTarget;
+                      setUnlinkError(null);
+                      setUnlinking(provider);
+                    }}
+                  >
+                    연결 끊기
+                  </button>
+                )}
+                {!isLinked && offered !== null && !isOn(provider) && (
+                  <span className="account-off">{PROVIDER_OFF_LINE}</span>
+                )}
+                {!isLinked && isOn(provider) && (
+                  <button
+                    ref={rowButton(provider)}
+                    type="button"
+                    className="text-action account-action"
+                    aria-disabled={starting !== null || undefined}
+                    onClick={() => link(provider)}
+                  >
+                    {starting === provider ? '연결하는 중' : '연결하기'}
+                  </button>
+                )}
+                {kept && (
+                  <p id={rowHintId} className="hint account-hint" tabIndex={-1}>
+                    {hint}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {guideBoth && <p className="hint account-both">{BOTH_ACCOUNTS_LINE}</p>}
+      </section>
       <PasskeySection />
       {unlinking && (
         <UnlinkDialog

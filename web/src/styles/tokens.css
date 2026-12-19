@@ -145,6 +145,11 @@
   --type-purple: #9a45a7;
   --type-purple-on: #ffffff;
   --type-purple-ink: light-dark(#9a45a7, #b475be);
+  /* 분해 and 복합장갑: the game's composite armor fill, a word on it, and the ink of marks and words on
+     the page (direction.md 2.5). */
+  --type-green: #137974;
+  --type-green-on: #ffffff;
+  --type-green-ink: light-dark(#137873, #499894);
   --type-gray: #66707e;
   --type-gray-on: #ffffff;
   --type-gray-ink: light-dark(#626c79, #aab5c4);
@@ -367,6 +372,7 @@
     --type-amber-ink: #975d1b;
     --type-blue-ink: #216f9c;
     --type-purple-ink: #9a45a7;
+    --type-green-ink: #137873;
     --type-gray-ink: #626c79;
     --class-striker: #c8381e;
     --class-special: #1f6fc8;

@@ -98,10 +98,8 @@ test('adds a passkey from its dialog: a cancel keeps it with 다시 등록, then
 
   await again.click();
   await expect(dialog).toHaveCount(0);
-  await expect(
-    page.getByRole('status').filter({ hasText: '패스키를 등록했습니다.' }),
-  ).toBeVisible();
-  await expect(page.locator('.passkey-list li')).toHaveCount(1);
+  await expect(page.locator('.toast', { hasText: '패스키를 등록했습니다.' })).toBeVisible();
+  await expect(page.locator('.me-row', { has: page.locator('.passkey-label') })).toHaveCount(1);
   await expect(page.locator('.passkey-label')).toHaveText('패스키 1');
   await expect(add).toBeFocused();
   expect(registered).toMatchObject({ publicKey: { label: '패스키 1' } });
@@ -134,8 +132,6 @@ test('registers a real passkey with the server, from the screen', async ({
   const dialog = page.getByRole('dialog', { name: '패스키 추가' });
   await dialog.getByRole('button', { name: '등록' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(
-    page.getByRole('status').filter({ hasText: '패스키를 등록했습니다.' }),
-  ).toBeVisible();
+  await expect(page.locator('.toast', { hasText: '패스키를 등록했습니다.' })).toBeVisible();
   await expect(page.locator('.passkey-label')).toHaveText('패스키 1');
 });

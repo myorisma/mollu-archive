@@ -14,7 +14,7 @@ package mollu.archive.assets
  * - [ARENA_MAP]: the twelve 전술대항전 maps by their key in lower case, the hidden map and the lobby
  *   tile.
  * - [MAIN_VOLUME]: the home's main story volume banners by our slug (spec 11.1 v1.209), by the SHA-256
- *   of the lossless WebP the upload makes; `main-story-art.json` maps the volume labels to these slugs.
+ *   of the lossless WebP the upload makes; a `main_story` entry names one by its `pictureKey` (v1.219).
  */
 object RaidPictureHashes {
     val MULTI_FLOOR_RAID: Map<String, String> =

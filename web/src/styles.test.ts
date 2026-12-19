@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BOSS_ATTACK_COLORS, TYPE_COLORS } from './labels';
 import { readStyles } from './testing/styles';
 
 // The color and type tokens of styles.css (docs/design/direction.md 2.6, 3.3, 3.4), and the type
@@ -475,6 +476,7 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-region: 11px',
+      '.home-story-original: 11px',
       // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
       '.news-kind: 11px',
       '.home-links a: 13px',
@@ -550,6 +552,7 @@ describe('the type', () => {
       '.home-guess: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
+      '.home-story-title: var(--size-2xs)',
       '.home-story-text small: var(--size-2xs)',
       '.home-story-link: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
@@ -719,7 +722,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     // No per-type tint and no diamond: the type colors only the frame and the band.
     expect(RULES.filter((rule) => rule.declarations.has('--fc-tint'))).toEqual([]);
     expect(RULES.filter((rule) => rule.selector === '.fcard-win::before')).toEqual([]);
-    for (const type of ['explosion', 'pierce', 'mystic', 'sonic']) {
+    for (const type of ['explosion', 'pierce', 'mystic', 'sonic', 'chemical']) {
       expect([...onlyRule(`.fcard[data-type="${type}"]`).keys()]).toEqual(['--fc-band']);
     }
     const ground = onlyRule('.fcard-win').get('background');
@@ -789,7 +792,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
   it("measures the card's parts in its hundredths, written out under the preview's zoom", () => {
     // Every share of the card goes through --fc-cw and --fc-ch: no other container query unit
-    // but the 미래시 timeline's week.
+    // but the home's and the 미래시's own (none of them zoomed).
     const units = RULES.flatMap((rule) =>
       [...rule.declarations]
         .filter(([, value]) => /\dcq(w|h|i|b|min|max)\b/.test(value))
@@ -808,6 +811,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
       '.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25))',
       '.home-story-art height: clamp(72px, 7cqi, 96px)',
+      // The narrow 미래시 raid card's banner, placed in its art box by the face point (52.1).
+      '.future-card:not(.is-square-art) .ig-boss translate: clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
@@ -824,6 +829,45 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
     expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
     expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
+  });
+});
+
+describe('the narrow 미래시 raid card (direction.md 52.1, 2026-12-19)', () => {
+  const NARROW = ['@container card-column (inline-size < 34rem)'];
+
+  it('keeps the old strip and its gap as top padding, so the card is as tall as before', () => {
+    const card = onlyRule('.future-card', NARROW);
+    expect(card.get('--card-h')).toBe('auto');
+    expect(card.get('padding')).toBe(
+      'calc((100% - 2px) * 220 / 923 + var(--space-2)) var(--space-3) var(--space-2) var(--space-4)',
+    );
+  });
+
+  it('draws the banner the full height behind the words, its face at 62% of the card, clamped', () => {
+    const art = onlyRule('.future-card .ig-art', NARROW);
+    expect(art.get('container-type')).toBe('inline-size');
+    expect(art.get('left')).toBe('0');
+    expect(art.get('mask-image')).toBe('none');
+    const boss = onlyRule('.future-card:not(.is-square-art) .ig-boss', NARROW);
+    expect(boss.get('top')).toBe('0');
+    expect(boss.get('left')).toBe('0');
+    expect(boss.get('height')).toBe('100%');
+    expect(boss.get('translate')).toBe('clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)');
+    expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 2rem)');
+  });
+
+  it('puts one .62 navy band behind the words, fading over 1.5rem above them, and shadows the words', () => {
+    expect(onlyRule('.future-card .ig-scrim', NARROW).get('background')).toBe('none');
+    const band = onlyRule('.future-card:not(.is-square-art) .ig-text::before', NARROW);
+    expect(band.get('content')).toBe('""');
+    expect(band.get('inset')).toBe('-1.5rem -2rem -2rem');
+    expect(band.get('z-index')).toBe('-1');
+    expect(band.get('background')).toBe(
+      'linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem)',
+    );
+    expect(onlyRule('.future-card:not(.is-square-art) .ig-text', NARROW).get('text-shadow')).toBe(
+      '0 1px 2px rgb(0 0 0 / 0.85), 0 0 1px rgb(0 0 0 / 0.9)',
+    );
   });
 });
 
@@ -1027,6 +1071,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.future-help-button > span',
     // The home's face chips, 28px round (direction.md 62.3).
     '.home-chip img, .home-chip-none',
+    // The toast's 20px round mark (direction.md 65.4).
+    '.toast-mark',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1254,6 +1300,33 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
     for (const rule of RULES.filter((each) => each.declarations.has('mask-position'))) {
       expect(rule.selector).not.toMatch(/(^|,\s*)\.(game-icon\.)?terrain-icon\b/);
     }
+  });
+});
+
+describe('the type colors (direction.md 2.5)', () => {
+  const colors = [
+    ...new Set([...Object.values(TYPE_COLORS), ...Object.values(BOSS_ATTACK_COLORS)]),
+  ];
+
+  it('give 분해 and 복합장갑 green in both themes', () => {
+    expect(ROOT.get('--type-green')).toBe('#137974');
+    expect(ROOT.get('--type-green-on')).toBe('#ffffff');
+    expect(ROOT.get('--type-green-ink')).toBe('light-dark(#137873, #499894)');
+    expect(onlyRule('.fcard[data-type="chemical"]').get('--fc-band')).toBe('#137974');
+  });
+
+  it.each(colors)('draw %s as an icon, on art and in forced colors', (color) => {
+    expect(ROOT.has(`--type-${color}`)).toBe(true);
+    // The ink where the type has one (2.5: a mark on the page), else the type color.
+    const ink = ROOT.has(`--type-${color}-ink`) ? `--type-${color}-ink` : `--type-${color}`;
+    expect(onlyRule(`.type-icon.type-${color}`).get('background-color')).toBe(`var(${ink})`);
+    expect(onlyRule(`.ig-type.is-${color}`).has('color')).toBe(true);
+    const forced = RULES.find(
+      (rule) =>
+        rule.within.includes('@media (forced-colors: active)') &&
+        rule.selector.includes('.type-icon.type-red'),
+    );
+    expect(forced?.selector.split(/,\s*/)).toContain(`.type-icon.type-${color}`);
   });
 });
 

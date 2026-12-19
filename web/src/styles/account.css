@@ -69,23 +69,96 @@
   color: var(--link-hover);
 }
 
-/* 내 정보's passkeys (direction.md 51.3 settings rows): a row each, the name over its day, and the
-   삭제 text action at the end, rows split by a --line hairline. The name stays on one line. */
-.passkey-list {
-  margin: var(--space-3) 0;
+/*
+ * 내 정보's areas (direction.md 65.2, 65.3 option A): an h3 head row with a note or an action at
+ * its end, then the area's rows as one block on --field, 12px round, no border. Rows inside a
+ * block are parted by a neutral 1px hairline that starts after the 28px mark (52px in) and runs to
+ * the block's end. Areas stand 28px apart.
+ */
+.me-area + .me-area {
+  margin-top: 28px;
+}
+
+.me-area-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin-block: var(--space-3) var(--space-2);
+}
+
+.me-area-head > h3 {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.me-area-note {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.me-block {
+  margin: 0;
   padding: 0;
+  border-radius: 12px;
+  background: var(--field);
   list-style: none;
 }
 
-.passkey-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-3);
-  min-height: 3.5rem;
-  border-block-end: 1px solid var(--line);
+.me-block-empty {
+  padding: 12px 14px;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
+/* A row (51.3 settings rows): the mark, the name and its state or date, the action at the end. */
+.me-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 3.25rem;
+  box-sizing: border-box;
+  padding: 12px 14px;
+}
+
+.me-row + .me-row::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 52px 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.me-row-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-muted);
+}
+
+/* The row's text action keeps its 44px target inside the row's 12px padding. */
+.me-row > .text-action {
+  margin-block: -12px;
+}
+
+/* Forced colors: the block keeps an edge, the hairlines their line. */
+@media (forced-colors: active) {
+  .me-block {
+    border: 1px solid CanvasText;
+  }
+
+  .me-row + .me-row::before {
+    background: CanvasText;
+  }
+}
+
+/* A passkey: the name over its dates; the name stays on one line. */
 .passkey-text {
   display: grid;
   min-width: 0;
@@ -103,33 +176,7 @@
   font-size: var(--size-xs);
 }
 
-/*
- * 내 정보's settings rows (direction.md 5.10b, 51.3): a 56px row per item, its 28px mark, the name
- * and the state, and one text action at the row's end, which goes under the name below 360px.
- * Rows are split by --line hairlines (51.1).
- */
-.account-rows {
-  margin: var(--space-3) 0;
-  padding: 0;
-  list-style: none;
-}
-
-.account-row {
-  display: grid;
-  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--space-3);
-  min-height: 3.5rem;
-  border-block-end: 1px solid var(--line);
-}
-
-.account-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-}
+/* 연결된 계정's rows (direction.md 5.10b, 51.3, 65.2): the action goes under the name below 360px. */
 
 /* The mark in Discord's blurple on the page, as on its button in the popup (direction.md 5.10a). */
 .account-mark-discord {
@@ -166,35 +213,25 @@
 }
 
 /* 로그아웃's failure line, under its row. */
-.account-row > .inline-error {
-  grid-column: 1 / -1;
-  padding-block-end: var(--space-2);
-}
-
 .account-row > .account-hint {
   grid-column: 2 / -1;
-  padding-block-end: var(--space-2);
+  margin: var(--space-1) 0 0;
 }
 
 @media (max-width: 22.49rem) {
   .account-row {
-    grid-template-columns: 1.5rem minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
   }
 
   .account-row > :is(.account-action, .account-off) {
     grid-column: 2;
     justify-self: start;
-    margin-block-end: var(--space-2);
+    margin-block: 0;
   }
 }
 
-/* The section's one result line, under its heading (direction.md 5.10b "Result line"). */
-.account-line {
-  margin-block: var(--space-3);
-}
-
 .account-both {
-  margin-block: var(--space-2) var(--space-4);
+  margin-block: var(--space-2) 0;
 }
 
 /* 내 정보 is one column up to 40rem (direction.md 5.10b): the 명함, then 로그인 방법, 24px apart,
@@ -267,8 +304,7 @@ p.hint.me-leave {
  * (.namecard-sample) wear the same looks. Plain colours, the same in both themes: a picture, like
  * the sky, does not follow the theme (light-dark() is for the tokens only).
  */
-:is(.namecard-band, .namecard-sample).is-sky,
-:is(.namecard-band, .namecard-sample).is-student {
+:is(.namecard-band, .namecard-sample).is-sky {
   background: linear-gradient(160deg, color-mix(in srgb, var(--sky) 55%, var(--paper)), var(--sky));
 }
 
@@ -302,21 +338,9 @@ p.hint.me-leave {
     linear-gradient(160deg, #35506f, #1d3049);
 }
 
-/* The 당번's upper body on the right 46%, faded out toward the left (5.15 crop: the top of the art). */
-:is(.namecard-band, .namecard-sample) > .namecard-picture {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  width: 46%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 0;
-  mask-image: linear-gradient(to right, transparent, #000 55%);
-}
-
 /*
  * 명함 꾸미기 (5.10b): the pill is 36px of look inside a 44px target, at the band's top left at
- * every width and background (on the right it covered the 당번 picture's head). The same colours
+ * every width and background. The same colours
  * in both themes, so it reads on every background.
  */
 .namecard-decorate {
@@ -450,7 +474,7 @@ p.hint.me-leave {
 
 .namecard-body {
   container-type: inline-size;
-  padding: 0 var(--surface-pad-x) var(--space-2);
+  padding: 0 var(--surface-pad-x);
 }
 
 @media (width < 22.5rem) {
@@ -636,13 +660,11 @@ p.hint.me-leave {
   font-size: var(--size-xs);
 }
 
-/* The codes: two columns from 40rem, one below, under a hairline. */
+/* The codes: two columns from 40rem, one below, 20px under the name line or the 대표 대사 (65.3). */
 .namecard-codes {
   display: grid;
   gap: var(--space-3) var(--space-5);
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
+  margin-top: 20px;
 }
 
 @media (width >= 40rem) {
@@ -655,7 +677,7 @@ p.hint.me-leave {
   min-width: 0;
 }
 
-.namecard-code-label {
+.namecard-code .namecard-code-label {
   display: flex;
   align-items: center;
   min-height: 2.75rem;
@@ -664,12 +686,34 @@ p.hint.me-leave {
   font-weight: 700;
 }
 
-.namecard-code > .namecard-code-label:has(+ .text-action) {
+.namecard-code.field > .namecard-code-label {
   min-height: 0;
 }
 
-.namecard-code > .text-action {
-  margin-inline-start: -12px;
+/*
+ * An empty or opened code (65.1): a field of the input family, at most 22rem, with "저장" inside its
+ * end once the value differs from the saved one (the field keeps 7rem for it, as wide as "저장하는 중").
+ */
+.code-field {
+  position: relative;
+  max-width: 22rem;
+}
+
+.field .code-field > input {
+  max-width: none;
+  padding-inline-end: 7rem;
+  letter-spacing: 0.06em;
+}
+
+.field .code-field > input::placeholder {
+  letter-spacing: normal;
+}
+
+.code-field > .text-action {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  padding-inline: 12px;
 }
 
 .namecard-code-value {
@@ -685,41 +729,23 @@ p.hint.me-leave {
   letter-spacing: 0.06em;
 }
 
-.namecard-copied {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
+/* The foot (65.3): a --field band across the card's bottom, inside its rounded corners. */
 .namecard-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin: var(--space-3) 0 0;
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--line);
+  margin: 20px 0 0;
+  padding: 12px 20px;
+  background: var(--field);
   color: var(--ink-muted);
   font-size: var(--size-xs);
 }
 
+/* 로그아웃 keeps its 44px target inside the band's padding. */
 .namecard-foot > .quiet-action {
+  margin-block: -12px;
   margin-inline-end: -8px;
-}
-
-.namecard-body > :is(.done, .error) {
-  margin: var(--space-2) 0;
-}
-
-/* 패스키's h3 row with "+ 패스키 추가" at its end. */
-.passkeys-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.passkeys-head > h3 {
-  margin: 0;
 }
 
 .passkey-name-line,

@@ -73,6 +73,10 @@
   background-color: var(--type-purple-ink);
 }
 
+.type-icon.type-green {
+  background-color: var(--type-green-ink);
+}
+
 .type-icon.type-gray {
   background-color: var(--type-gray-ink);
 }
@@ -109,6 +113,7 @@
   .type-icon.type-amber,
   .type-icon.type-blue,
   .type-icon.type-purple,
+  .type-icon.type-green,
   .type-icon.type-gray,
   .role-letters.role-striker,
   .role-letters.role-special {

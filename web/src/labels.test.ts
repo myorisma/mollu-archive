@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARMOR_TYPE_LABELS,
+  BOSS_ATTACK_COLORS,
+  BOSS_ATTACK_LABELS,
   CONTENT_LABELS,
   DIFFICULTY_LABELS,
   seasonBossLabel,
@@ -9,9 +11,15 @@ import {
   seasonPickParts,
   TACTIC_ROLE_LABELS,
   TERRAIN_LABELS,
+  TYPE_COLORS,
 } from './labels';
 
 describe('the labels', () => {
+  it('name 분해 and draw it green, the color of 복합장갑 it pairs with (design standard 2.5)', () => {
+    expect(BOSS_ATTACK_LABELS.chemical).toBe('분해');
+    expect([BOSS_ATTACK_COLORS.chemical, TYPE_COLORS.composite]).toEqual(['green', 'green']);
+  });
+
   it('name a merged season by the global number first and the Japanese one in brackets (spec 5)', () => {
     expect(seasonLabel({ jpDisplay: '94', globalDisplay: '91' })).toBe('S91 (일본 S94)');
     expect(seasonLabel({ jpDisplay: '39', globalDisplay: '39' })).toBe('S39');

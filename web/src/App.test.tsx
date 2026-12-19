@@ -491,9 +491,9 @@ describe('App by address', () => {
     stubFetch({});
     render(<App />);
 
-    const intro = screen.getByRole('heading', { name: '서비스와 이 약관' }).nextElementSibling;
-    expect(intro?.querySelector('li')?.textContent).toContain(
-      '넥슨, 넥슨게임즈 등 <블루 아카이브>의 권리자와 관련이 없습니다.',
+    const rights = screen.getByRole('heading', { name: '2. 저작권' }).nextElementSibling;
+    expect(rights?.textContent).toContain(
+      '게임 이미지와 콘텐츠의 권리는 넥슨 및 넥슨게임즈에 있으며, 몰루 아카이브는 이들과 관련이 없습니다.',
     );
   });
 
@@ -555,82 +555,33 @@ describe('App by address', () => {
     expect(window.location.pathname + window.location.search).toBe('/tactics');
   });
 
-  it('shows the final terms and privacy policy of edition 2, with no draft line', () => {
-    for (const [path, h2, start] of [
-      ['/terms', '권리 침해 신고', '시행일: 2026년 12월 18일'],
-      ['/privacy', '국외 이전', '시행일: 2026년 12월 18일'],
-    ]) {
+  it('shows the terms and the privacy policy with their header lines, and no email address', () => {
+    for (const [path, h2, lines] of [
+      ['/terms', '6. 권리 침해 신고', ['작성일: 2026년 12월 19일', '운영자: Myorisma']],
+      ['/privacy', '보관과 삭제', ['작성일: 2026년 12월 19일', '개인정보처리자: 운영자 Myorisma']],
+    ] as const) {
       openAt(path);
       stubFetch({});
       render(<App />);
 
       const page = screen.getByRole('article');
-      expect(page.querySelector('.draft')).toBeNull();
       expect(within(page).getByRole('heading', { level: 2, name: h2 })).toBeTruthy();
-      expect(within(page).getByText('판: 2')).toBeTruthy();
-      // The 시행일 line has the filled date (released 2026-12-18).
-      expect(within(page).getByText(start)).toBeTruthy();
-      // The contact is a mail link.
-      const mail = within(page).getAllByRole('link', { name: 'molluarchive.app@gmail.com' })[0];
-      expect(mail.getAttribute('href')).toBe('mailto:molluarchive.app@gmail.com');
+      for (const line of lines) expect(within(page).getByText(line)).toBeTruthy();
+      expect(within(page).getByText(/^시행일: /)).toBeTruthy();
+      expect(page.textContent).not.toContain('@');
       cleanup();
     }
   });
 
-  it("draws the privacy policy's sub-headings, bold lead, nested list and table", () => {
-    openAt('/privacy');
-    stubFetch({});
-    render(<App />);
-    const page = screen.getByRole('article');
-    expect(within(page).getByRole('heading', { level: 3, name: '회원 정보' })).toBeTruthy();
-    expect(page.querySelector('strong')?.textContent).toBe('SESSION');
-    expect(
-      within(page)
-        .getByText(/그림 지우기: 그림이 붙은 택틱의 공개 번호와 제목/)
-        .closest('ul')?.parentElement?.tagName,
-    ).toBe('LI');
-    const table = within(page).getByRole('table');
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((cell) => cell.textContent),
-    ).toEqual(['맡는 곳', '맡기는 일', '처리 위치']);
-    expect(within(table).getAllByRole('row')).toHaveLength(3);
-  });
-
-  it('ends the privacy policy with its earlier editions, each kept at /privacy/{n} (spec 7)', () => {
-    openAt('/privacy');
-    stubFetch({});
-    render(<App />);
-    const page = screen.getByRole('article');
-    const headings = within(page).getAllByRole('heading', { level: 2 });
-    expect(headings.at(-1)?.textContent).toBe('이전 판');
-    const list = headings.at(-1)?.nextElementSibling as HTMLElement;
-    expect(list.tagName).toBe('UL');
-    const item = list.querySelector(':scope > li') as HTMLElement;
-    expect(item.firstChild?.textContent).toBe('판 1 (2026년 12월 1일~2026년 12월 17일)');
-    expect(item.textContent).toContain(
-      '가입을 열기 전의 임시본이었습니다. 판 2에서 전체를 새로 썼습니다.',
-    );
-    expect(within(item).getByRole('link', { name: '판 1 보기' }).getAttribute('href')).toBe(
-      '/privacy/1',
-    );
-    cleanup();
-
-    // The kept text, word for word, under a note that points to the current edition.
-    openAt('/privacy/1');
-    stubFetch({});
-    render(<App />);
-    expect(document.title).toBe('개인정보처리방침(판 1) · 몰루 아카이브');
-    const kept = screen.getByRole('article');
-    expect(within(kept).getByRole('heading', { level: 1 }).textContent).toBe('개인정보처리방침');
-    expect(within(kept).getByText('임시본(버전 1). 공개 전에 바뀝니다.')).toBeTruthy();
-    expect(
-      within(kept).getByRole('heading', { level: 2, name: '수집·저장하는 항목' }),
-    ).toBeTruthy();
-    expect(within(kept).getByRole('link', { name: '개인정보 처리방침' }).getAttribute('href')).toBe(
-      '/privacy',
-    );
+  it('links 제안/문의 in both legal texts', () => {
+    for (const path of ['/terms', '/privacy']) {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
+      const links = within(screen.getByRole('article')).getAllByRole('link', { name: '제안/문의' });
+      expect(links.map((link) => link.getAttribute('href'))).toContain('/inquiry');
+      cleanup();
+    }
   });
 
   it('titles the terms and the privacy policy tab after their h1', () => {
@@ -677,16 +628,13 @@ describe('App by address', () => {
     expect(page.textContent).not.toContain('보스 배너');
   });
 
-  it('names both cookies and the backups in the privacy policy', () => {
+  it('names the backups in the privacy policy', () => {
     openAt('/privacy');
     stubFetch({});
     render(<App />);
 
     const policy = screen.getByRole('article');
-    expect(within(policy).getByText('SESSION')).toBeTruthy();
-    expect(within(policy).getByText('XSRF-TOKEN')).toBeTruthy();
-    expect(policy.textContent).toContain('로그인 세션은 백업에 넣지 않습니다.');
-    expect(policy.textContent).toContain('스냅샷에는 DB(세션 포함)');
-    expect(policy.textContent).toContain('회원의 이메일, 실명, 전화번호는 받지 않습니다.');
+    const backups = within(policy).getByRole('cell', { name: '백업' }).closest('tr');
+    expect(backups?.textContent).toBe('백업삭제나 탈퇴 후 약 200일');
   });
 });

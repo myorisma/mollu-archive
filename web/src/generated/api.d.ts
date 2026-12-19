@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/schedule/main-story-pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mainStoryPictures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/schedule/preview": {
         parameters: {
             query?: never;
@@ -865,9 +881,9 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string|null} */
-            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
             insaneFace: components["schemas"]["PortraitFace"];
@@ -1045,7 +1061,7 @@ export interface components {
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey: string;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1104,12 +1120,19 @@ export interface components {
         ForecastMainStoryResponse: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             volume: string;
+            volumeOriginal?: string | null;
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey?: string | null;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1166,7 +1189,7 @@ export interface components {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             artUrl?: string | null;
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
             groundUrl?: string | null;
@@ -1275,10 +1298,17 @@ export interface components {
         HomeMainStoryChapter: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             pictureUrl?: string | null;
             /** Format: date-time */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
         };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
@@ -1345,19 +1375,31 @@ export interface components {
             afterMaintenance?: boolean | null;
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
             /** Format: date-time */
             endsAt?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "main_story";
+            /** Format: int32 */
+            part: number;
+            pictureKey?: string | null;
             /**
              * Format: date-time
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
+        };
+        MainStoryPictureResponse: {
+            key: string;
+            url: string;
         };
         MaintenanceEntry: {
             afterMaintenance?: boolean | null;
@@ -1379,7 +1421,6 @@ export interface components {
             adminProvider?: "google" | "discord" | null;
             cardLine?: string | null;
             displayName: string;
-            dutyCollectionUrl?: string | null;
             /** Format: int32 */
             dutyStudentId?: number | null;
             friendCode?: string | null;
@@ -1388,7 +1429,7 @@ export interface components {
             joinedAt: string;
             memberCode?: string | null;
             /** @enum {string} */
-            namecardBackground: "sky" | "sunset" | "night" | "triangles" | "plate" | "student";
+            namecardBackground: "sky" | "sunset" | "night" | "triangles" | "plate";
             namecardLine?: string | null;
             /** @enum {string} */
             namecardLineMode: "official" | "custom" | "hidden";
@@ -1445,7 +1486,7 @@ export interface components {
         };
         MyTacticBoss: {
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -2016,7 +2057,7 @@ export interface components {
         StudentResponse: {
             aliases: string[];
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
             exTags: components["schemas"]["StudentExTag"][];
@@ -2063,7 +2104,7 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -2231,7 +2272,7 @@ export interface components {
         };
         TacticStudent: {
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** Format: int32 */
             formNo?: number | null;
             hasUniqueItem: boolean;
@@ -2326,7 +2367,7 @@ export interface components {
             friendCode?: string | null;
             memberCode?: string | null;
             /** @enum {string|null} */
-            namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | "student" | null;
+            namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | null;
             namecardLine?: string | null;
             /** @enum {string|null} */
             namecardLineMode?: "official" | "custom" | "hidden" | null;
@@ -2870,6 +2911,35 @@ export interface operations {
                 };
             };
             /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    mainStoryPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainStoryPictureResponse"][];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
             403: {
                 headers: {
                     [name: string]: unknown;

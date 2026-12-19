@@ -69,9 +69,21 @@ sealed interface ScheduleEntryInput {
         override val startsAt: String,
         override val endsAt: String?,
         override val afterMaintenance: Boolean?,
+        /** The 부, from 1 (spec 6.2 v1.219). */
+        val part: Int,
         /** The volume as the Korean game shows it, e.g. "Vol.0 총학생회 편" (spec 6.2). */
         val volume: String,
         val chapter: Int,
+        /** When the notice splits the chapter. */
+        val half: MainStoryHalf? = null,
+        /** The chapter title as the notice writes it, 1 to 60 characters. */
+        val chapterTitle: String? = null,
+        /** The Japanese original of a provisional [volume]. */
+        val volumeOriginal: String? = null,
+        /** The Japanese original of a provisional [chapterTitle]. */
+        val chapterTitleOriginal: String? = null,
+        /** The volume picture, `stories/main-volume/<slug>`, one that is uploaded. */
+        val pictureKey: String? = null,
     ) : ScheduleEntryInput
 
     @JsonTypeName("event")
@@ -191,7 +203,19 @@ sealed interface ScheduleEntryInput {
         ): ScheduleEntryInput =
             when (details) {
                 is MainStoryDetails -> {
-                    MainStory(startsAt, endsAt, afterMaintenance, details.volume, details.chapter)
+                    MainStory(
+                        startsAt,
+                        endsAt,
+                        afterMaintenance,
+                        details.part,
+                        details.volume,
+                        details.chapter,
+                        details.half,
+                        details.chapterTitle,
+                        details.volumeOriginal,
+                        details.chapterTitleOriginal,
+                        details.pictureKey,
+                    )
                 }
 
                 is EventDetails -> {
