@@ -2151,3 +2151,38 @@ describe('the type colours (direction.md 2.5)', () => {
     ]);
   });
 });
+
+describe('the type words on art (direction.md 5.9 line 3)', () => {
+  const ON_ART = {
+    red: '#ffb3b9',
+    amber: '#ffc766',
+    blue: '#8ccdf2',
+    purple: '#e5b3f7',
+    gray: '#d3dbe6',
+  };
+
+  /** The row's band (--mine-scrim-mid) laid over the card ground, as where no picture shows. */
+  function bandOn(theme: Theme): string {
+    const values = tokens(theme);
+    const band = /^rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)$/.exec(
+      values.get('--mine-scrim-mid') ?? '',
+    );
+    const ground = values.get('--mine-ground') ?? '';
+    if (!band) throw new Error('--mine-scrim-mid is not rgb()');
+    const alpha = Number(band[4]);
+    return `#${[1, 2, 3]
+      .map((part) => {
+        const under = Number.parseInt(ground.slice(part * 2 - 1, part * 2 + 1), 16);
+        const value = Math.round(Number(band[part]) * alpha + under * (1 - alpha));
+        return value.toString(16).padStart(2, '0');
+      })
+      .join('')}`;
+  }
+
+  it.each(Object.entries(ON_ART))('%s is %s, 4.5:1 on the row band in both themes', (type, hex) => {
+    expect(onlyRule(`.ig-type.is-${type}`).get('color')).toBe(hex);
+    for (const theme of ['light', 'dark'] as const) {
+      expect(contrast(hex, bandOn(theme)), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
