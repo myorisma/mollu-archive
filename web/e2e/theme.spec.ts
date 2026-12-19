@@ -1036,12 +1036,12 @@ const VISITOR_PATHS = [
 /** The read screen with the longest texts and 20 parties: for the width check only. */
 const LONG_TEXT_PATH = readPath(READ_LONG_TEXT_ID);
 
-// A link inside a sentence of the legal texts is Bold (direction.md 51.2b); the references page's
-// links end their items and keep the running weight.
+// A link inside a sentence of the legal texts is Bold (direction.md 51.2b), and so are the
+// references page's links.
 test('a link inside a legal sentence is bold', async ({ page }) => {
   for (const [path, name, weight] of [
     ['/privacy', '제안/문의', '700'],
-    ['/references', 'SchaleDB', '500'],
+    ['/references', 'SchaleDB', '700'],
   ]) {
     await page.goto(path);
     await waitForScreen(page);
