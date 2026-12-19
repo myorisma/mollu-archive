@@ -44,11 +44,11 @@ export function stacked(list: readonly Toast[], added: Toast): Toast[] {
 
 /**
  * The drawn order (65.4): newest on top, except that a done toast added while two toasts stay
- * (only errors stay, so the stack is past two) shows under them.
+ * (only errors stay) shows under them.
  */
 export function shownOrder(list: readonly Toast[]): Toast[] {
   const newestFirst = list.toReversed();
-  if (newestFirst.length <= 2) return newestFirst;
+  if (newestFirst.filter((toast) => toast.kind !== 'done').length < 2) return newestFirst;
   return [
     ...newestFirst.filter((toast) => toast.kind !== 'done'),
     ...newestFirst.filter((toast) => toast.kind === 'done'),

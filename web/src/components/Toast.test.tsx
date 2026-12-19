@@ -116,6 +116,21 @@ describe('toasts (direction.md 65.4)', () => {
     expect(texts()).toEqual(['오류 2', '오류 1', '완료 3']);
   });
 
+  it('keeps newest on top with one error and two done toasts (the older done one goes, 65.4)', () => {
+    render(
+      <ToastProvider>
+        <Probe />
+      </ToastProvider>,
+    );
+    act(() => show('error', '오류 1'));
+    act(() => show('done', '완료 2'));
+    act(() => show('done', '완료 3'));
+    const texts = () =>
+      [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+    // Only one stays, so the new done toast is on top; past two the older done one goes.
+    expect(texts()).toEqual(['완료 3', '오류 1']);
+  });
+
   it('puts a new done toast on top of one error (65.4 newest on top)', () => {
     render(
       <ToastProvider>
