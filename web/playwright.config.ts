@@ -88,9 +88,10 @@ const localOnly = { proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,12
 /**
  * The specs that WebKit (and, in the release run, Firefox) run too: the editor's and the read
  * screen's (step 9, 5), with step 11's share window, fork, like, bookmark, popup and player, and
- * the list screens that lead to the read screen (home, list, bookmarks).
+ * the list screens that lead to the read screen (home, list, bookmarks), and 제안/문의, which the read
+ * screen's 신고 opens (Step 11k).
  */
-const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list)\.spec\.ts$/;
+const EDITOR_AND_READ = /[\\/](editor|editor-[a-z-]+|read|share|list|inquiry)\.spec\.ts$/;
 
 /**
  * The 미래시, which leans on container queries, :has, light-dark, mask-image, round() and a sticky

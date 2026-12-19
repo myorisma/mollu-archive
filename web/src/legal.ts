@@ -4,4 +4,4 @@
  * login. `legal.test.ts` checks that the two are the same, and the sign-up screen lets nobody
  * agree while the running server says another number.
  */
-export const TERMS_VERSION = 2;
+export const TERMS_VERSION = 3;

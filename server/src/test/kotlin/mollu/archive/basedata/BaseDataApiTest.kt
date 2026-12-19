@@ -4,6 +4,8 @@ import mollu.archive.account.NamecardBackground
 import mollu.archive.account.NamecardLineMode
 import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
+import mollu.archive.inquiry.InquiryKind
+import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -557,6 +559,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     StudentKind.entries,
                     ManualReason.entries,
                     WarningCode.entries,
+                    // 제안/문의 (spec 8, Step 11k).
+                    InquiryKind.entries,
+                    InquiryStatus.entries,
                 ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())

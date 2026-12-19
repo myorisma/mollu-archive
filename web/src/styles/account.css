@@ -678,11 +678,6 @@ p.hint.me-leave {
   letter-spacing: 0.06em;
 }
 
-.namecard-copied {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
 .namecard-foot {
   display: flex;
   align-items: center;

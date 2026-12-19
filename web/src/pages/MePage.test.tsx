@@ -66,6 +66,8 @@ function card(): HTMLElement {
   return screen.getByRole('region', { name: '명함' });
 }
 
+const toastText = () => document.querySelector('.toasts [role="status"]')?.textContent;
+
 async function openCard() {
   render(<App />);
   await screen.findByRole('region', { name: '명함' });
@@ -400,23 +402,23 @@ describe('the 명함 codes', () => {
     });
   });
 
-  it('copies a code, and says how when the clipboard is refused', async () => {
+  it('copies a code with its copy icon, and says how when the clipboard is refused', async () => {
     serveMember(member({ memberCode: 'AB12CD34EF' }));
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     await openCard();
 
-    fireEvent.click(within(card()).getByRole('button', { name: '복사' }));
+    const copy = within(card()).getByRole('button', { name: '회원 코드 복사' });
+    expect(copy.className).toBe('copy-icon');
+    fireEvent.click(copy);
     await act(() => settle());
     expect(writeText).toHaveBeenCalledWith('AB12CD34EF');
-    expect(card().querySelector('.namecard-copied')?.textContent).toBe('복사했습니다');
+    expect(toastText()).toBe('회원 코드를 복사했습니다.');
 
     writeText.mockImplementation(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
-    fireEvent.click(within(card()).getByRole('button', { name: '복사' }));
+    fireEvent.click(copy);
     await act(() => settle());
-    expect(within(card()).getByRole('alert').textContent).toBe(
-      '복사하지 못했습니다. 길게 눌러 복사해 주세요.',
-    );
+    expect(toastText()).toBe('복사하지 못했습니다. 길게 눌러 복사해 주세요.');
     expect(window.getSelection()?.toString()).toBe('AB12CD34EF');
   });
 });
@@ -781,6 +783,6 @@ describe('MePage for a visitor', () => {
     fakeServer({ 'GET /api/v1/me': () => new Promise<Response>(() => {}) });
     render(<App />);
 
-    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+    expect(screen.getByText('불러오는 중입니다.').getAttribute('role')).toBe('status');
   });
 });

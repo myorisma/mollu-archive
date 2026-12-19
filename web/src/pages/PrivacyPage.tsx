@@ -8,6 +8,13 @@ import privacy from './legal/privacy.md?raw';
  */
 const EARLIER = [
   {
+    edition: 2,
+    dates: '2026년 12월 18일~2026년 12월 19일',
+    changes: [
+      '판 3에서 제안/문의를 더했습니다. 보낸 문의와 신고, 답장 받을 메일의 처리와 보유 기간을 적었습니다.',
+    ],
+  },
+  {
     edition: 1,
     dates: '2026년 12월 1일~2026년 12월 17일',
     changes: ['가입을 열기 전의 임시본이었습니다. 판 2에서 전체를 새로 썼습니다.'],
@@ -15,7 +22,8 @@ const EARLIER = [
 ];
 
 /**
- * `/privacy`: the privacy policy as reviewed (legal-draft-privacy.md, edition 2), drawn from
+ * `/privacy`: the privacy policy (edition 3: edition 2 as reviewed, legal-draft-privacy.md, with the
+ * 제안/문의 changes of spec 11.3 "Privacy policy edition 3"), drawn from
  * privacy.md, then its earlier editions. It shares the edition with the terms (TERMS_VERSION).
  */
 export function PrivacyPage() {

@@ -12,9 +12,9 @@ import {
   tacticLink,
   VISIBILITIES,
 } from '../tactic/visibility';
+import { CopyIconButton } from './CopyIconButton';
 import { Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
-import { CopyIcon } from './icons';
 import { useLoginPopup } from './LoginPopup';
 
 /**
@@ -121,19 +121,6 @@ export function ShareDialog({
     }
   }
 
-  async function copy() {
-    try {
-      if (!navigator.clipboard) throw new Error('no clipboard');
-      await navigator.clipboard.writeText(link);
-      setCopied('copied');
-    } catch {
-      // Blocked (no permission, an old browser): the address stays chosen for the person to copy.
-      linkBox.current?.focus();
-      linkBox.current?.select();
-      setCopied('blocked');
-    }
-  }
-
   const sameHint = `${ids}-same`;
   const shared = visibility !== 'private';
 
@@ -209,10 +196,13 @@ export function ShareDialog({
               readOnly
               value={link}
             />
-            <button type="button" className="tool-button" onClick={copy}>
-              <CopyIcon />
-              링크 복사
-            </button>
+            {/* Blocked (no permission, an old browser): the address stays chosen to copy. */}
+            <CopyIconButton
+              value={link}
+              label="링크 복사"
+              target={linkBox}
+              onCopy={(done) => setCopied(done ? 'copied' : 'blocked')}
+            />
           </div>
           <p role="status" className="share-copied">
             {copied === 'copied'

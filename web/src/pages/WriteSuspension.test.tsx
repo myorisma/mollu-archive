@@ -21,7 +21,7 @@ import { tacticResponse } from '../testing/tacticFixtures';
 // screen and 내 정보; the refused presses' lines; the editor that cannot save.
 
 const NOTICE =
-  '글쓰기가 정지된 계정입니다. 택틱 저장·공개·복제, 그림 올리기, 신고, 좋아요, 이름·명함 바꾸기를 할 수 없습니다. 내 택틱 지우기와 탈퇴는 할 수 있습니다.';
+  '글쓰기가 정지된 계정입니다. 택틱 저장·공개·복제, 그림 올리기, 좋아요, 이름·명함 바꾸기를 할 수 없습니다. 내 택틱 지우기와 탈퇴는 할 수 있습니다.';
 const ID = 'e2eReadExample00000001';
 const LIKE = `PUT /api/v1/tactics/${ID}/like`;
 const FORK = `POST /api/v1/tactics/${ID}/fork`;
