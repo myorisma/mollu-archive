@@ -518,6 +518,16 @@ tasks.register<BootRun>("cleanCardPictures") {
     args("clean-card-pictures")
 }
 
+// `mollu recruitment-banners`: loads the reviewed recruitment banner file into the development database.
+tasks.register<BootRun>("importRecruitmentBanners") {
+    description = "Loads the reviewed recruitment banner file (base-data/recruitment-banners.json)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("import-recruitment-banners")
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
     // The WebP encoder loads a native library: `java -jar` reads this as --enable-native-access.

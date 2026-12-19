@@ -12,6 +12,7 @@ import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
+import mollu.archive.recruitment.RecruitmentBannerImport
 import org.slf4j.LoggerFactory
 import org.springframework.boot.Banner
 import org.springframework.boot.WebApplicationType
@@ -117,6 +118,12 @@ enum class BaseDataCommand(
      * without a row, and removed rows past 30 days.
      */
     CLEAN_CARD_PICTURES("clean-card-pictures"),
+
+    /**
+     * Loads the reviewed recruitment banner file into `recruitment_banners` (recruitment record plan
+     * 9 step 5). Sends no request. Run after the import (the pickup students must be there).
+     */
+    IMPORT_RECRUITMENT_BANNERS("import-recruitment-banners"),
 }
 
 /**
@@ -213,6 +220,10 @@ object BaseDataCli {
 
                 BaseDataCommand.CLEAN_CARD_PICTURES -> {
                     it.getBean(CardPictureCleanup::class.java).run().exitCode
+                }
+
+                BaseDataCommand.IMPORT_RECRUITMENT_BANNERS -> {
+                    it.getBean(RecruitmentBannerImport::class.java).run()
                 }
             }
         }
