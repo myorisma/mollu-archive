@@ -465,11 +465,6 @@
   margin-top: var(--space-3);
 }
 
-.field textarea.report-note-box {
-  min-height: 4.5rem;
-  height: 4.5rem;
-}
-
 .report-counter {
   justify-self: end;
   color: var(--ink-muted);
@@ -500,18 +495,10 @@
   margin-top: var(--space-1);
 }
 
-.share-link-input {
-  box-sizing: border-box;
+.share-link-row > .ig-field {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--fog);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--size-xs);
+  max-width: none;
 }
 
 .share-copied {

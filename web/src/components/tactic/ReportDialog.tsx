@@ -4,6 +4,7 @@ import { errorMessage } from '../../errorMessages';
 import { GONE } from '../../tactic/reactions';
 import { REASON_MAX, REPORT_REASONS } from '../../tactic/reports';
 import { Dialog } from '../Dialog';
+import { IgTextArea } from '../IgField';
 
 /** What the window shows after a press of "신고하기". */
 type Outcome = 'sent' | 'already';
@@ -142,10 +143,9 @@ export function ReportDialog({
           </fieldset>
           <div className="field report-note">
             <label htmlFor={`${ids}-note`}>자세한 내용 (선택)</label>
-            <textarea
+            <IgTextArea
               ref={noteBox}
               id={`${ids}-note`}
-              className="report-note-box"
               value={note}
               maxLength={REASON_MAX}
               aria-invalid={problem === 'note' || undefined}

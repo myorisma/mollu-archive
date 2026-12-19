@@ -28,6 +28,7 @@ import {
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
+import { IgField, IgTextArea } from '../components/IgField';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage } from '../errorMessages';
 import { KIND_LABELS } from '../labels';
@@ -298,7 +299,7 @@ function DraftSection({
       <form className="form" onSubmit={onSubmit} noValidate>
         <div className="field">
           <label htmlFor={fieldId}>초안(JSON)</label>
-          <textarea
+          <IgTextArea
             ref={field}
             id={fieldId}
             className="schedule-draft"
@@ -792,7 +793,7 @@ function BaselineRow({
       <div className="field">
         <label htmlFor={fieldId}>{label}</label>
         {/* Text, not a native date box (direction.md 40.3, 40.4); checked on save. */}
-        <input
+        <IgField
           ref={input}
           id={fieldId}
           type="text"

@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { IgField } from './IgField';
 
 /** What the view gets to open the field: the element the focus comes back to, and the opener. */
 export type Opener = { ref: RefObject<HTMLButtonElement | null>; open: () => void };
@@ -34,7 +35,7 @@ export function EditButton({ label, opener }: { label: string; opener: Opener })
 /**
  * One value edited in place (direction.md 5.10b "Inline edit"; 닉네임, the codes, a passkey's
  * name): [view] draws the value with its opener (an [EditButton], or a "+ … 입력" text action),
- * which swaps it for a field of the input family with the text actions 저장 and 취소 on its line.
+ * which swaps it for an `ig-field` (51.2a) with the text action 저장 inside it and 취소 after it.
  * The field opens with its text selected; Enter saves, Escape cancels; 취소 or Escape gives the
  * focus back to the opener. 저장 is never off (51.4): a press with a value [check] refuses keeps
  * the field open with the reason under it, joined by `aria-describedby`, and so does a refusal
@@ -181,7 +182,7 @@ export function InlineEdit({
     <div className={className}>
       {caption}
       <form className="inline-form" onSubmit={onSubmit}>
-        <input
+        <IgField
           ref={field}
           type="text"
           value={draft}
@@ -206,10 +207,12 @@ export function InlineEdit({
             event.stopPropagation();
             close();
           }}
+          end={
+            <button type="submit" className="text-action">
+              {sending ? '저장하는 중' : '저장'}
+            </button>
+          }
         />
-        <button type="submit" className="text-action">
-          {sending ? '저장하는 중' : '저장'}
-        </button>
         <button type="button" className="text-action" onClick={close}>
           취소
         </button>

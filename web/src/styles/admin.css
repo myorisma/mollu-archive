@@ -171,11 +171,8 @@
   margin-inline-start: 0;
 }
 
-.field textarea.schedule-draft {
-  max-width: none;
-  min-height: 14rem;
+.schedule-draft > .ig-field-input {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: var(--size-xs);
   white-space: pre;
   overflow-wrap: normal;
 }
@@ -296,7 +293,7 @@
   gap: var(--space-2);
 }
 
-.baseline-row .field input {
+.baseline-row .ig-field {
   max-width: 12rem;
 }
 

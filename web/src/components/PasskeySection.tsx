@@ -14,6 +14,7 @@ import { isUnauthenticated, type PasskeyOutcome, registerPasskey } from '../pass
 import { textLength } from '../tactic/limits';
 import { ConfirmDialog, Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
+import { IgField } from './IgField';
 import { EditButton, InlineEdit } from './InlineEdit';
 
 const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
@@ -308,7 +309,7 @@ function PasskeyAddDialog({
           <p>등록하면 다음부터 로그인 팝업의 "패스키로 로그인"으로 로그인할 수 있습니다.</p>
           <div className="field">
             <label htmlFor={fieldId}>패스키 이름</label>
-            <input
+            <IgField
               ref={field}
               id={fieldId}
               type="text"
