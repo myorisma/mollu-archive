@@ -227,11 +227,20 @@ describe('내 정보 account settings', () => {
 
   it('reloads the providers when the provider is off now', async () => {
     let status = signupStatus();
+    // The second answer, held until the toast is up, so the row loses its button after the click.
+    let answer: (response: Response) => void = () => {};
+    let held = false;
     serve(member(), {
       routes: {
-        'GET /api/v1/signup': () => Response.json(status),
+        'GET /api/v1/signup': () =>
+          held
+            ? new Promise<Response>((resolve) => {
+                answer = resolve;
+              })
+            : Response.json(status),
         'POST /api/v1/me/identities/discord/link': () => {
           status = signupStatus({ providers: ['google'] });
+          held = true;
           return problem(400, 'providerOff');
         },
       },
@@ -242,8 +251,8 @@ describe('내 정보 account settings', () => {
     fireEvent.click(await rowButton('Discord', '연결하기'));
     const toast = await within(main()).findByRole('alert');
     expect(toast.textContent).toBe('지금은 연결할 수 없는 로그인 방법입니다.');
-    // The row has no button now: the focus goes to the area's heading, and stays there once the
-    // providers' answer has taken the button away (docs 65.2).
+    await act(async () => answer(Response.json(status)));
+    // The row has no button now: the focus is on the area's heading (65.2).
     await within(row('Discord')).findByText('지금은 연결할 수 없습니다.');
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '연결된 계정' }));
   });

@@ -19,12 +19,72 @@ function Probe() {
   return null;
 }
 
+/** The page under the toasts: a heading, the copy that fails, and the frame's menu between. */
+function Page({ copy = true }: { copy?: boolean }) {
+  return (
+    <ToastProvider>
+      <Probe />
+      <main>
+        <h1>내 정보</h1>
+        {copy && (
+          <button type="button" onClick={() => show('error', '복사하지 못했습니다.')}>
+            복사
+          </button>
+        )}
+        <button type="button">메뉴</button>
+      </main>
+    </ToastProvider>
+  );
+}
+
 describe('toasts (direction.md 65.4)', () => {
   it('stays 4 s, a second more for every 20 characters over 20, at most 6 s', () => {
     expect(doneTime('가'.repeat(20))).toBe(4000);
     expect(doneTime('가'.repeat(39))).toBe(4000);
     expect(doneTime('가'.repeat(40))).toBe(5000);
     expect(doneTime('가'.repeat(200))).toBe(6000);
+  });
+
+  it('gives the focus back to what raised the error when 닫기 closes it, past other stops (59.1)', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    const copy = screen.getByRole('button', { name: '복사' });
+    copy.focus();
+    fireEvent.click(copy);
+    // Tabbing on through the frame to 닫기: the last stop before it is not where it goes back.
+    screen.getByRole('button', { name: '메뉴' }).focus();
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    fireEvent.click(close);
+    act(() => vi.advanceTimersByTime(160));
+    expect(screen.queryByRole('button', { name: '닫기' })).toBeNull();
+    expect(document.activeElement).toBe(copy);
+  });
+
+  it('gives the focus to the page heading when what raised it is gone, never the body', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<Page />);
+    const copy = screen.getByRole('button', { name: '복사' });
+    copy.focus();
+    fireEvent.click(copy);
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    rerender(<Page copy={false} />);
+    fireEvent.click(close);
+    act(() => vi.advanceTimersByTime(160));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '내 정보' }));
+  });
+
+  it('gives the focus to the page heading when nothing had it as the error came', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => show('error', '불러오지 못했습니다.'));
+    const close = screen.getByRole('button', { name: '닫기' });
+    screen.getByRole('button', { name: '메뉴' }).focus();
+    close.focus();
+    fireEvent.click(close);
+    act(() => vi.advanceTimersByTime(160));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '내 정보' }));
   });
 
   it('stacks two, replaces the same text, and lets an error stay', () => {
@@ -100,5 +160,47 @@ describe('toasts (direction.md 65.4)', () => {
     act(() => document.querySelector('dialog')?.removeAttribute('open'));
     act(() => vi.advanceTimersByTime(200));
     expect(doneToast()).toBe('명함을 꾸몄습니다.');
+  });
+
+  it('shows a done toast under two that stay (65.4)', () => {
+    render(
+      <ToastProvider>
+        <Probe />
+      </ToastProvider>,
+    );
+    act(() => show('error', '오류 1'));
+    act(() => show('error', '오류 2'));
+    act(() => show('done', '완료 3'));
+    const texts = () =>
+      [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+    expect(texts()).toEqual(['오류 2', '오류 1', '완료 3']);
+  });
+
+  it('keeps newest on top with one error and two done toasts (the older done one goes, 65.4)', () => {
+    render(
+      <ToastProvider>
+        <Probe />
+      </ToastProvider>,
+    );
+    act(() => show('error', '오류 1'));
+    act(() => show('done', '완료 2'));
+    act(() => show('done', '완료 3'));
+    const texts = () =>
+      [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+    // Only one stays, so the new done toast is on top; past two the older done one goes.
+    expect(texts()).toEqual(['완료 3', '오류 1']);
+  });
+
+  it('puts a new done toast on top of one error (65.4 newest on top)', () => {
+    render(
+      <ToastProvider>
+        <Probe />
+      </ToastProvider>,
+    );
+    act(() => show('error', '오류 1'));
+    act(() => show('done', '완료 2'));
+    const texts = () =>
+      [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+    expect(texts()).toEqual(['완료 2', '오류 1']);
   });
 });

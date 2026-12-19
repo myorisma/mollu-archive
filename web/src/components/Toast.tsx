@@ -9,7 +9,8 @@ import {
 } from 'react';
 
 type Kind = 'done' | 'error';
-type Toast = { id: number; kind: Kind; text: string };
+/** [trigger]: what had the focus as it was raised (the copy that failed), for 닫기 to give it back. */
+type Toast = { id: number; kind: Kind; text: string; trigger?: HTMLElement | null };
 
 /** Shows a toast: a done one goes by itself, an error one stays until 닫기 (direction.md 65.4). */
 export type ShowToast = (kind: Kind, text: string) => void;
@@ -43,6 +44,19 @@ export function stacked(list: readonly Toast[], added: Toast): Toast[] {
 }
 
 /**
+ * The drawn order (65.4): newest on top, except that a done toast added while two toasts stay
+ * (only errors stay) shows under them.
+ */
+export function shownOrder(list: readonly Toast[]): Toast[] {
+  const newestFirst = list.toReversed();
+  if (newestFirst.filter((toast) => toast.kind !== 'done').length < 2) return newestFirst;
+  return [
+    ...newestFirst.filter((toast) => toast.kind !== 'done'),
+    ...newestFirst.filter((toast) => toast.kind === 'done'),
+  ];
+}
+
+/**
  * The toasts (알림, direction.md 65.4): the result of a save or change, at the top of the content
  * area, newest on top. The stack comes first in the content's tab order. Done toasts are read
  * through one live region that is always in the page; an error toast is an alert with 닫기.
@@ -58,7 +72,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback<ShowToast>((kind, text) => {
     nextId.current += 1;
-    const added = { id: nextId.current, kind, text };
+    const focused = document.activeElement;
+    const trigger = focused instanceof HTMLElement && focused !== document.body ? focused : null;
+    const added = { id: nextId.current, kind, text, trigger };
     setToasts((list) => stacked(list, added));
     if (kind === 'done') setWaiting(added);
   }, []);
@@ -76,7 +92,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [waiting]);
 
-  const close = useCallback((id: number) => {
+  const stack = useRef<HTMLDivElement>(null);
+
+  // 닫기 with the focus in the stack gives it back to what raised the toast (59.1), or to the
+  // page's heading when that is gone or was nothing; never the body.
+  const close = useCallback((id: number, trigger?: HTMLElement | null) => {
+    if (stack.current?.contains(document.activeElement)) {
+      let back = trigger?.isConnected ? trigger : null;
+      if (back === null) {
+        back = document.querySelector<HTMLElement>('main h1');
+        if (back !== null && !back.hasAttribute('tabindex')) back.tabIndex = -1;
+      }
+      back?.focus();
+    }
     setLeaving((ids) => new Set(ids).add(id));
     // The fade out (160ms, 120ms with reduced motion) before it leaves the page.
     setTimeout(() => {
@@ -91,13 +119,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ToastContext.Provider value={show}>
-      <div className="toasts">
-        {toasts.toReversed().map((toast) => (
+      <div ref={stack} className="toasts">
+        {shownOrder(toasts).map((toast) => (
           <ToastPill
             key={toast.id}
             toast={toast}
             leaving={leaving.has(toast.id)}
-            onClose={() => close(toast.id)}
+            onClose={() => close(toast.id, toast.trigger)}
           />
         ))}
       </div>
