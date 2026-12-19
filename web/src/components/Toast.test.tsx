@@ -74,6 +74,29 @@ describe('toasts (direction.md 65.4)', () => {
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: '내 정보' }));
   });
 
+  it('forgets where the focus came from when it enters again from nowhere', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Probe />
+        <main>
+          <h1>내 정보</h1>
+          <button type="button">복사</button>
+        </main>
+      </ToastProvider>,
+    );
+    act(() => show('error', '복사하지 못했습니다.'));
+    screen.getByRole('button', { name: '복사' }).focus();
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    close.blur();
+    // Back in from nowhere (the window, the address bar): no element to go back to.
+    close.focus();
+    fireEvent.click(close);
+    act(() => vi.advanceTimersByTime(160));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '내 정보' }));
+  });
+
   it('stacks two, replaces the same text, and lets an error stay', () => {
     expect(stacked([done(1), done(2)], done(3)).map((each) => each.id)).toEqual([2, 3]);
     expect(stacked([done(1, '같음'), done(2)], done(3, '같음')).map((each) => each.id)).toEqual([

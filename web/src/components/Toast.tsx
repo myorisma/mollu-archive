@@ -99,7 +99,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (box === null) return;
     const entered = (event: FocusEvent) => {
       const from = event.relatedTarget;
-      if (from instanceof HTMLElement && !box.contains(from)) cameFrom.current = from;
+      // From inside the stack it keeps the one before; from nowhere there is none to go back to.
+      if (from === null) cameFrom.current = null;
+      else if (from instanceof HTMLElement && !box.contains(from)) cameFrom.current = from;
     };
     box.addEventListener('focusin', entered);
     return () => box.removeEventListener('focusin', entered);
