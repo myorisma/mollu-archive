@@ -3323,11 +3323,11 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "attackTypeInsane" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "bannerFace" : {
             "$ref" : "#/components/schemas/PortraitFace"
@@ -3736,7 +3736,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "bossKey" : {
             "type" : "string"
@@ -3942,7 +3942,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "bossKey" : {
             "type" : [ "string", "null" ]
@@ -4097,7 +4097,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "dungeonType" : {
             "type" : "string",
@@ -4781,7 +4781,7 @@
         "properties" : {
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "key" : {
             "type" : "string"
@@ -6286,7 +6286,7 @@
           },
           "attackType" : {
             "type" : "string",
-            "enum" : [ "explosion", "pierce", "mystic", "sonic" ]
+            "enum" : [ "explosion", "pierce", "mystic", "sonic", "chemical" ]
           },
           "defenseType" : {
             "type" : "string",
@@ -6396,7 +6396,7 @@
           },
           "attackType" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", null ]
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
           },
           "key" : {
             "type" : "string"
@@ -6867,7 +6867,7 @@
         "properties" : {
           "attackType" : {
             "type" : "string",
-            "enum" : [ "explosion", "pierce", "mystic", "sonic" ]
+            "enum" : [ "explosion", "pierce", "mystic", "sonic", "chemical" ]
           },
           "formNo" : {
             "type" : [ "integer", "null" ],

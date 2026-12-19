@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BOSS_ATTACK_COLORS, TYPE_COLORS } from './labels';
 import { readStyles } from './testing/styles';
 
 // The color and type tokens of styles.css (docs/design/direction.md 2.6, 3.3, 3.4), and the type
@@ -698,7 +699,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     // No per-type tint and no diamond: the type colors only the frame and the band.
     expect(RULES.filter((rule) => rule.declarations.has('--fc-tint'))).toEqual([]);
     expect(RULES.filter((rule) => rule.selector === '.fcard-win::before')).toEqual([]);
-    for (const type of ['explosion', 'pierce', 'mystic', 'sonic']) {
+    for (const type of ['explosion', 'pierce', 'mystic', 'sonic', 'chemical']) {
       expect([...onlyRule(`.fcard[data-type="${type}"]`).keys()]).toEqual(['--fc-band']);
     }
     const ground = onlyRule('.fcard-win').get('background');
@@ -1233,6 +1234,33 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
     for (const rule of RULES.filter((each) => each.declarations.has('mask-position'))) {
       expect(rule.selector).not.toMatch(/(^|,\s*)\.(game-icon\.)?terrain-icon\b/);
     }
+  });
+});
+
+describe('the type colors (direction.md 2.5)', () => {
+  const colors = [
+    ...new Set([...Object.values(TYPE_COLORS), ...Object.values(BOSS_ATTACK_COLORS)]),
+  ];
+
+  it('give 분해 and 복합장갑 green in both themes', () => {
+    expect(ROOT.get('--type-green')).toBe('#137974');
+    expect(ROOT.get('--type-green-on')).toBe('#ffffff');
+    expect(ROOT.get('--type-green-ink')).toBe('light-dark(#137974, #459591)');
+    expect(onlyRule('.fcard[data-type="chemical"]').get('--fc-band')).toBe('#137974');
+  });
+
+  it.each(colors)('draw %s as an icon, on art and in forced colors', (color) => {
+    expect(ROOT.has(`--type-${color}`)).toBe(true);
+    // The ink where the type has one (2.5: a mark on the page), else the type color.
+    const ink = ROOT.has(`--type-${color}-ink`) ? `--type-${color}-ink` : `--type-${color}`;
+    expect(onlyRule(`.type-icon.type-${color}`).get('background-color')).toBe(`var(${ink})`);
+    expect(onlyRule(`.ig-type.is-${color}`).has('color')).toBe(true);
+    const forced = RULES.find(
+      (rule) =>
+        rule.within.includes('@media (forced-colors: active)') &&
+        rule.selector.includes('.type-icon.type-red'),
+    );
+    expect(forced?.selector.split(/,\s*/)).toContain(`.type-icon.type-${color}`);
   });
 });
 

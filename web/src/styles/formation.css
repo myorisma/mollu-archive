@@ -92,8 +92,8 @@
  * The formation cards (plan 3.2b, 3.4b; direction.md 5.8 "편성 카드"), the editor's and the read
  * screen's: the in-game card, leaning 10° (skewX), with what is drawn on it skewed back upright.
  * Ground, frame and band are the attack type's color (explosion red, piercing gold, mystic blue,
- * sonic purple); the face icon is as tall as the card, top-aligned and centered, so the face
- * (forehead to chin) is never cut. These are picture colors: the same in both themes.
+ * sonic purple, chemical green); the face icon is as tall as the card, top-aligned and centered,
+ * so the face (forehead to chin) is never cut. These are picture colors: the same in both themes.
  */
 .fboard {
   display: flex;
@@ -183,6 +183,10 @@
 
 .fcard[data-type="sonic"] {
   --fc-band: #7b45a8;
+}
+
+.fcard[data-type="chemical"] {
+  --fc-band: #137974;
 }
 
 .fcard {

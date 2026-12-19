@@ -811,9 +811,9 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string|null} */
-            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
             insaneFace: components["schemas"]["PortraitFace"];
@@ -991,7 +991,7 @@ export interface components {
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey: string;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1055,7 +1055,7 @@ export interface components {
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey?: string | null;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1112,7 +1112,7 @@ export interface components {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             artUrl?: string | null;
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
             groundUrl?: string | null;
@@ -1391,7 +1391,7 @@ export interface components {
         };
         MyTacticBoss: {
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -1947,7 +1947,7 @@ export interface components {
         StudentResponse: {
             aliases: string[];
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
             exTags: components["schemas"]["StudentExTag"][];
@@ -1994,7 +1994,7 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -2162,7 +2162,7 @@ export interface components {
         };
         TacticStudent: {
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** Format: int32 */
             formNo?: number | null;
             hasUniqueItem: boolean;
