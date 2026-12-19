@@ -1,7 +1,6 @@
 package mollu.archive.report
 
 import mollu.archive.account.TEST_ADMIN_SUBJECT
-import mollu.archive.jooq.tables.references.CARD_PICTURES
 import mollu.archive.jooq.tables.references.MODERATION_ACTIONS
 import mollu.archive.jooq.tables.references.REPORTS
 import mollu.archive.jooq.tables.references.TACTICS
@@ -23,12 +22,12 @@ import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
 import java.time.Duration
+import java.time.ZoneOffset
 
 /**
- * Reports and hiding (spec 8 `POST /tactics/{publicId}/reports`, `/admin/reports`,
- * `/admin/tactics/{publicId}/hide`, `/unhide`, 11.4; design standard 59; gates plan P4). Reasons
- * and the note from the user (2026-12-15): 부적절한 내용, 부적절한 그림, 저작권·초상권, 스팸·도배,
- * 기타, a note of at most 500 characters, required for 기타.
+ * The reports of Steps 14 to 11k, read-only since (spec 8 `/admin/reports`, 11.4; design standard
+ * 59, 66.6), and hiding (`/admin/tactics/{publicId}/hide`, `/unhide`; gates plan P4). New reports
+ * are 제안/문의 (InquiryApiTest); the reports here are written as the old endpoint wrote them.
  */
 class ReportApiTest : CardPictureDbTest() {
     private var adminId = 0L
@@ -51,18 +50,23 @@ class ReportApiTest : CardPictureDbTest() {
     private fun admin(): RequestPostProcessor =
         user(adminId.toString()).roles(SecurityConfig.MEMBER, SecurityConfig.ADMIN)
 
+    /** A pending report, as `POST /tactics/{publicId}/reports` wrote one until Step 11k. */
     private fun report(
-        reason: String? = "content",
+        reason: String = "content",
         note: String? = null,
-        who: RequestPostProcessor = member(reporter),
+        who: Long = reporter,
         tactic: String = publicId,
-    ): ResultActionsDsl =
-        mockMvc.post("/api/v1/tactics/$tactic/reports") {
-            with(who)
-            with(mockMvc.withCsrf())
-            contentType = MediaType.APPLICATION_JSON
-            content = json.writeValueAsString(mapOf("reason" to reason, "note" to note).filterValues { it != null })
-        }
+    ) {
+        dsl
+            .insertInto(REPORTS)
+            .set(REPORTS.TACTIC_ID, tacticId(tactic))
+            .set(REPORTS.REPORTER_ID, who)
+            .set(REPORTS.REASON, reason)
+            .set(REPORTS.NOTE, note)
+            .set(REPORTS.STATUS, "pending")
+            .set(REPORTS.CREATED_AT, clock.now().atOffset(ZoneOffset.UTC))
+            .execute()
+    }
 
     private fun adminPost(
         path: String,
@@ -121,67 +125,31 @@ class ReportApiTest : CardPictureDbTest() {
         mockMvc.get("/api/v1/tactics/$publicId") { with(who) }
 
     @Test
-    fun `a member reports a tactic they can read, once while it is pending`() {
-        report("other", "  같은 택틱을 여러 번 올립니다  ").andExpect { status { isCreated() } }
-        val row = dsl.selectFrom(REPORTS).fetchSingle()
-        assertEquals(reporter, row.reporterId)
-        assertEquals(tacticId(publicId), row.tacticId)
-        assertEquals("other", row.reason)
-        assertEquals("같은 택틱을 여러 번 올립니다", row.note)
-        assertEquals("pending", row.status)
-
-        assertEquals("alreadyReported", code(report("spam").andExpect { status { isConflict() } }))
-        // A blank note on a reason that needs none is no note.
-        report("picture", "   ", who = member(other)).andExpect { status { isCreated() } }
-        assertNull(dsl.fetchValue(REPORTS.NOTE, REPORTS.REPORTER_ID.eq(other)))
-
-        // Once handled, the same member may report again.
-        adminPost("reports/${reportIds().first()}/dismiss").andExpect { status { isNoContent() } }
-        report("spam").andExpect { status { isCreated() } }
-    }
-
-    @Test
-    fun `a report needs a known reason, and a note within 500 characters, for 기타 at all`() {
-        for ((reason, note) in listOf(
-            null to null,
-            "rude" to null,
-            "other" to null,
-            "other" to " ",
-            "content" to "가".repeat(501),
-        )) {
-            assertEquals("invalidReport", code(report(reason, note).andExpect { status { isBadRequest() } }), "$reason")
-        }
-        report("content", "가".repeat(500)).andExpect { status { isCreated() } }
-    }
-
-    @Test
-    fun `only a tactic the reporter can read is reported, by a member who may write`() {
-        val private = createTactic(author)
-        assertEquals("tacticNotFound", code(report(tactic = private).andExpect { status { isNotFound() } }))
-        assertEquals("tacticNotFound", code(report(tactic = "no-such-tactic").andExpect { status { isNotFound() } }))
-        assertEquals("cannotReportOwn", code(report(who = member(author)).andExpect { status { isBadRequest() } }))
+    fun `a member can no longer report a tactic, nor the admin dismiss or remove from a report`() {
         mockMvc
             .post("/api/v1/tactics/$publicId/reports") {
+                with(member(reporter))
                 with(mockMvc.withCsrf())
                 contentType = MediaType.APPLICATION_JSON
                 content = """{"reason":"content"}"""
-            }.andExpect { status { isUnauthorized() } }
-        adminPost("users/$reporter/suspend", "도배").andExpect { status { isOk() } }
-        assertEquals("writeSuspended", code(report().andExpect { status { isForbidden() } }))
-        assertEquals(0, dsl.fetchCount(REPORTS))
+            }.andExpect { status { isForbidden() } }
+        report("spam")
+        val id = dsl.fetchValue(REPORTS.ID)!!
+        adminPost("reports/$id/dismiss").andExpect { status { isNotFound() } }
+        assertEquals(listOf("pending"), statuses())
     }
 
     @Test
     fun `the admin sees the pending reports grouped by tactic, with its live pictures`() {
         val pictureId = insertPicture(tacticId(publicId), author, state = "attached")
         insertPicture(tacticId(publicId), author, state = "removed", removedReason = "admin")
-        report("picture", "얼굴 사진").andExpect { status { isCreated() } }
+        report("picture", "얼굴 사진")
         clock.offset = Duration.ofMinutes(1)
-        report("picture", who = member(other)).andExpect { status { isCreated() } }
+        report("picture", who = other)
         val second = createTactic(other)
         setVisibility(second, Visibility.LINK)
         clock.offset = Duration.ofMinutes(2)
-        report("spam", tactic = second).andExpect { status { isCreated() } }
+        report("spam", tactic = second)
 
         val answer = list()
         assertEquals(2, answer["pendingTactics"].asInt())
@@ -216,8 +184,8 @@ class ReportApiTest : CardPictureDbTest() {
 
     @Test
     fun `hiding takes the tactic from others, handles its pending reports and tells the author why`() {
-        report("picture").andExpect { status { isCreated() } }
-        report("content", who = member(other)).andExpect { status { isCreated() } }
+        report("picture")
+        report("content", who = other)
         assertEquals(
             "invalidReason",
             code(adminPost("tactics/$publicId/hide", " ").andExpect { status { isBadRequest() } }),
@@ -265,44 +233,8 @@ class ReportApiTest : CardPictureDbTest() {
     }
 
     @Test
-    fun `dismissing handles every pending report of the tactic and logs it`() {
-        report("spam").andExpect { status { isCreated() } }
-        report("spam", who = member(other)).andExpect { status { isCreated() } }
-        assertEquals("reportNotFound", code(adminPost("reports/999999/dismiss").andExpect { status { isNotFound() } }))
-        adminPost("reports/${reportIds().last()}/dismiss").andExpect { status { isNoContent() } }
-        assertEquals(listOf("rejected", "rejected"), statuses())
-        assertEquals(1, list("rejected")["tactics"].size())
-        // Again: none pending, nothing logged.
-        adminPost("reports/${reportIds().last()}/dismiss").andExpect { status { isNoContent() } }
-        assertEquals(listOf("dismissReport"), actions().map { it[2] })
-        assertEquals("reports 2", actions()[0][3])
-    }
-
-    @Test
-    fun `a picture of the reported tactic is removed from the report with a reason`() {
-        val pictureId = insertPicture(tacticId(publicId), author, state = "attached")
-        val elsewhere = insertPicture(tacticId(createTactic(other)), other, state = "attached", sha256 = "b".repeat(64))
-        report("picture").andExpect { status { isCreated() } }
-        val id = reportIds().single()
-        assertEquals(
-            "invalidReason",
-            code(adminPost("reports/$id/card-pictures/$pictureId/remove", "").andExpect { status { isBadRequest() } }),
-        )
-        assertEquals(
-            "pictureNotFound",
-            code(adminPost("reports/$id/card-pictures/$elsewhere/remove", "초상권").andExpect { status { isNotFound() } }),
-        )
-        adminPost("reports/$id/card-pictures/$pictureId/remove", "초상권").andExpect {
-            status { isOk() }
-            jsonPath("$.removed") { value(1) }
-        }
-        assertEquals("removed", dsl.fetchValue(CARD_PICTURES.STATE, CARD_PICTURES.ID.eq(pictureId)))
-        assertEquals(listOf("removeCardPicture" to "초상권 · family 1"), actions().map { it[2] to it[3] })
-    }
-
-    @Test
     fun `a report stays without its reporter when they leave, and goes with the tactic`() {
-        report("content").andExpect { status { isCreated() } }
+        report("content")
         mockMvc
             .delete("/api/v1/me") {
                 with(member(reporter))

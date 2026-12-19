@@ -1,10 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 /**
  * A legal text drawn from its Markdown file (terms.md, privacy.md), so the page says exactly what
  * was reviewed. Only what the texts use: `#`, `##` and `###` headings, `- ` items one level deep
  * with `  - ` items under them, a `|` table with its header row, plain paragraphs, `**bold**`, and
- * the contact address as a mail link.
+ * `[text](/path)` links to a page of the site.
  */
 export function LegalText({ source }: { source: string }) {
   const blocks: ReactNode[] = [];
@@ -83,22 +84,20 @@ export function LegalText({ source }: { source: string }) {
   return <>{blocks}</>;
 }
 
-/** The public contact (spec 11.3), a mail link wherever a text names it. */
-const CONTACT = 'molluarchive.app@gmail.com';
-
-/** `**bold**` and the contact address inside a line. */
+/** `**bold**` and `[text](/path)` inside a line. */
 function inline(text: string): ReactNode {
-  return text.split(/(\*\*[^*]+\*\*|molluarchive\.app@gmail\.com)/).map((part, at) => {
+  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(\/[^)]*\))/).map((part, at) => {
     if (part.startsWith('**')) {
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one line, in order.
       return <strong key={at}>{part.slice(2, -2)}</strong>;
     }
-    if (part === CONTACT) {
+    const link = /^\[([^\]]+)\]\((\/[^)]*)\)$/.exec(part);
+    if (link) {
       return (
         // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one line, in order.
-        <a key={at} href={`mailto:${CONTACT}`}>
-          {CONTACT}
-        </a>
+        <Link key={at} to={link[2]}>
+          {link[1]}
+        </Link>
       );
     }
     // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one line, in order.

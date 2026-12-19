@@ -578,8 +578,11 @@ for (const theme of ['light', 'dark'] as const) {
       const box = cover.getByRole('combobox', { name: '시즌' });
       await box.scrollIntoViewIfNeeded();
       if (width === 1280) {
-        // The box fills its cell, as wide as its row neighbour 클리어 타임 (direction.md 29.2).
-        const neighbour = cover.getByLabel('클리어 타임', { exact: true });
+        // The box fills its cell, as wide as its row neighbour 클리어 타임 (direction.md 29.2): its
+        // plate, as the input sits inside the plate's slant.
+        const neighbour = cover
+          .locator('.field', { has: page.getByLabel('클리어 타임', { exact: true }) })
+          .locator('.ig-field');
         expect((await box.boundingBox())?.width).toBeCloseTo(
           (await neighbour.boundingBox())?.width ?? 0,
           0,

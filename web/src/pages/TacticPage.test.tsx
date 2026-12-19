@@ -72,7 +72,7 @@ describe('TacticPage', () => {
     const server = serve(held.answer);
     openAt();
 
-    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+    expect(screen.getByText('불러오는 중입니다.').getAttribute('role')).toBe('status');
     held.release(Response.json(tacticResponse()));
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('시험 택틱');
@@ -291,7 +291,7 @@ describe('TacticPage', () => {
     expect(calls).toBe(2);
     expect(again.isConnected).toBe(true);
     expect(again.getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByRole('status').textContent).toBe('다시 불러오는 중입니다.');
+    expect(screen.getByText('다시 불러오는 중입니다.').getAttribute('role')).toBe('status');
     fireEvent.click(again);
     await settle();
     expect(calls).toBe(2);

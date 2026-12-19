@@ -3,6 +3,7 @@ import type { Target } from '../../api';
 import { memberCandidates, targetCandidates } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
+import { IgField } from '../IgField';
 import { PickChip } from './ChipPicker';
 import { useEditor } from './EditorContext';
 
@@ -116,7 +117,7 @@ export function TargetPicker({
           <div className="field">
             <label htmlFor={customId}>직접 입력</label>
             <span className="inline-field">
-              <input
+              <IgField
                 ref={customInput}
                 className="inline-field-input"
                 id={customId}

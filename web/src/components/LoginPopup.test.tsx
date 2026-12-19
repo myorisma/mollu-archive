@@ -213,6 +213,14 @@ describe('step 2: 가입', () => {
       name: '이용약관에 동의하고, 개인정보 처리방침을 확인했습니다',
     });
     const adult = within(dialog).getByRole('checkbox', { name: '만 14세 이상입니다' });
+    // direction.md 51.2b: the two links open new tabs, so each starts with the external-link icon.
+    for (const name of ['이용약관', '개인정보 처리방침']) {
+      expect(
+        within(dialog)
+          .getByRole('link', { name })
+          .firstElementChild?.matches('svg.external-icon[aria-hidden="true"]'),
+      ).toBe(true);
+    }
     fireEvent.click(submit);
     await act(() => settle());
     expect(document.activeElement).toBe(nameBox);

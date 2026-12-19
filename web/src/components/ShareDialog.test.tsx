@@ -119,9 +119,13 @@ describe('ShareDialog', () => {
     const box = within(dialog()).getByRole('textbox', { name: '링크' }) as HTMLInputElement;
     expect(box.readOnly).toBe(true);
     expect(box.value).toBe(`${window.location.origin}/tactics/T1`);
-    fireEvent.click(within(dialog()).getByRole('button', { name: '링크 복사' }));
+    const icon = within(dialog()).getByRole('button', { name: '링크 복사' });
+    // The copy icon (66.8), no word button.
+    expect([icon.textContent, icon.title]).toEqual(['', '링크 복사']);
+    fireEvent.click(icon);
 
     expect(await within(dialog()).findByText('링크를 복사했습니다.')).toBeTruthy();
+    expect(icon.querySelector('.copy-check')).not.toBeNull();
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/tactics/T1`);
   });
 

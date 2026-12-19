@@ -415,13 +415,6 @@
   font-size: var(--size-xs);
 }
 
-.field textarea {
-  min-height: 5.5rem;
-  padding: 0.625rem 0.75rem;
-  line-height: 1.6;
-  resize: vertical;
-}
-
 .small-label {
   margin: 0 0 var(--space-2);
   color: var(--ink-muted);

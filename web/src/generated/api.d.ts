@@ -36,6 +36,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/inquiries/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/inquiries/{id}/handle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/recruitment/banners": {
         parameters: {
             query?: never;
@@ -84,38 +132,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/reports/{id}/card-pictures/{pictureId}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["removeReportedPicture"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/reports/{id}/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["dismissReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/schedule": {
         parameters: {
             query?: never;
@@ -141,6 +157,22 @@ export interface paths {
         };
         get: operations["scheduleBaselines"];
         put: operations["saveScheduleBaselines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/schedule/main-story-pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mainStoryPictures"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -372,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -414,6 +462,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["startLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -708,22 +772,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tactics/{publicId}/reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reportTactic"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/tactics/{publicId}/visibility": {
         parameters: {
             query?: never;
@@ -744,6 +792,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminInquiriesResponse: {
+            items: components["schemas"]["AdminInquiry"][];
+        };
+        AdminInquiry: {
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            displayName: string;
+            fromPath?: string | null;
+            /** Format: date-time */
+            handledAt?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "suggestion" | "bug" | "data_error" | "content_report" | "rights" | "privacy" | "other";
+            /** Format: int64 */
+            memberId: number;
+            replyEmail?: string | null;
+            /** @enum {string|null} */
+            reportReason?: "content" | "picture" | "rights" | "spam" | "other" | null;
+            /** @enum {string} */
+            status: "received" | "handled";
+            url?: string | null;
+        };
         AdminPictureProblem: {
             code: string;
             detail: string;
@@ -865,9 +937,9 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string|null} */
-            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
             insaneFace: components["schemas"]["PortraitFace"];
@@ -1045,7 +1117,7 @@ export interface components {
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey: string;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1104,12 +1176,19 @@ export interface components {
         ForecastMainStoryResponse: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             volume: string;
+            volumeOriginal?: string | null;
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey?: string | null;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1166,7 +1245,7 @@ export interface components {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             artUrl?: string | null;
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
             groundUrl?: string | null;
@@ -1275,10 +1354,17 @@ export interface components {
         HomeMainStoryChapter: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             pictureUrl?: string | null;
             /** Format: date-time */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
         };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
@@ -1325,6 +1411,18 @@ export interface components {
              */
             type: "immediate";
         };
+        InquiryRequest: {
+            body?: string | null;
+            fromPath?: string | null;
+            kind?: string | null;
+            replyEmail?: string | null;
+            reportReason?: string | null;
+            url?: string | null;
+        };
+        InquirySummary: {
+            /** Format: int32 */
+            received: number;
+        };
         JsonNode: {
             [key: string]: unknown;
         };
@@ -1345,19 +1443,31 @@ export interface components {
             afterMaintenance?: boolean | null;
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
             /** Format: date-time */
             endsAt?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "main_story";
+            /** Format: int32 */
+            part: number;
+            pictureKey?: string | null;
             /**
              * Format: date-time
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
+        };
+        MainStoryPictureResponse: {
+            key: string;
+            url: string;
         };
         MaintenanceEntry: {
             afterMaintenance?: boolean | null;
@@ -1379,7 +1489,6 @@ export interface components {
             adminProvider?: "google" | "discord" | null;
             cardLine?: string | null;
             displayName: string;
-            dutyCollectionUrl?: string | null;
             /** Format: int32 */
             dutyStudentId?: number | null;
             friendCode?: string | null;
@@ -1388,7 +1497,7 @@ export interface components {
             joinedAt: string;
             memberCode?: string | null;
             /** @enum {string} */
-            namecardBackground: "sky" | "sunset" | "night" | "triangles" | "plate" | "student";
+            namecardBackground: "sky" | "sunset" | "night" | "triangles" | "plate";
             namecardLine?: string | null;
             /** @enum {string} */
             namecardLineMode: "official" | "custom" | "hidden";
@@ -1443,9 +1552,29 @@ export interface components {
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
         };
+        MyInquiriesResponse: {
+            hasMore: boolean;
+            items: components["schemas"]["MyInquiry"][];
+        };
+        MyInquiry: {
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            handledAt?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "suggestion" | "bug" | "data_error" | "content_report" | "rights" | "privacy" | "other";
+            /** @enum {string|null} */
+            reportReason?: "content" | "picture" | "rights" | "spam" | "other" | null;
+            /** @enum {string} */
+            status: "received" | "handled";
+            url?: string | null;
+        };
         MyTacticBoss: {
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -1819,10 +1948,6 @@ export interface components {
             /** Format: int32 */
             removed: number;
         };
-        ReportRequest: {
-            note?: string | null;
-            reason?: string | null;
-        };
         RoleIcons: {
             special?: string | null;
             striker?: string | null;
@@ -2016,7 +2141,7 @@ export interface components {
         StudentResponse: {
             aliases: string[];
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
             exTags: components["schemas"]["StudentExTag"][];
@@ -2058,12 +2183,14 @@ export interface components {
         };
         TacticAuthor: {
             displayName: string;
+            /** Format: int64 */
+            id?: number | null;
         };
         TacticBoss: {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -2231,7 +2358,7 @@ export interface components {
         };
         TacticStudent: {
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** Format: int32 */
             formNo?: number | null;
             hasUniqueItem: boolean;
@@ -2326,7 +2453,7 @@ export interface components {
             friendCode?: string | null;
             memberCode?: string | null;
             /** @enum {string|null} */
-            namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | "student" | null;
+            namecardBackground?: "sky" | "sunset" | "night" | "triangles" | "plate" | null;
             namecardLine?: string | null;
             /** @enum {string|null} */
             namecardLineMode?: "official" | "custom" | "hidden" | null;
@@ -2440,6 +2567,86 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The inquiries of the status, newest first, with the sender and the reply email. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInquiriesResponse"];
+                };
+            };
+            /** @description `code`: `invalidFilter`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count of 접수 inquiries, for the menu badge. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquirySummary"];
+                };
+            };
+        };
+    };
+    handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 처리 완료, now or already. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `inquiryNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -2626,80 +2833,6 @@ export interface operations {
             };
         };
     };
-    removeReportedPicture: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-                pictureId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SuspensionRequest"];
-            };
-        };
-        responses: {
-            /** @description Removed with its family, as `/admin/card-pictures/remove`; the reason is logged with the count. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RemoveCardPictureResponse"];
-                };
-            };
-            /** @description `code`: `invalidReason`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `reportNotFound` or `pictureNotFound` (no live picture of the reported tactic). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
-    dismissReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Every pending report of that tactic is `rejected`; logged when any was. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `code`: `reportNotFound`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-        };
-    };
     listSchedule: {
         parameters: {
             query?: never;
@@ -2870,6 +3003,35 @@ export interface operations {
                 };
             };
             /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    mainStoryPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainStoryPictureResponse"][];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3366,6 +3528,57 @@ export interface operations {
             };
         };
     };
+    send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InquiryRequest"];
+            };
+        };
+        responses: {
+            /** @description Sent; the stored item. A write-suspended member may send too. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyInquiry"];
+                };
+            };
+            /** @description `code`: `invalidInquiry`, with `errors` (`{ reason, path }`: `missing`, `tooLong`, `invalid`, `notOwnSite` or `notAllowed` at `/kind`, `/body`, `/url`, `/reportReason`, `/replyEmail`, `/fromPath`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `alreadyReported`: the member's content report of the address is still 접수. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `tooManyRequests`: 10 a day, or the writes per minute; `Retry-After` says. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -3592,6 +3805,28 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    mine: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's inquiries, newest first, 20 a page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyInquiriesResponse"];
                 };
             };
         };
@@ -4942,66 +5177,6 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["TacticProblem"];
-                };
-            };
-        };
-    };
-    reportTactic: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                publicId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportRequest"];
-            };
-        };
-        responses: {
-            /** @description Reported. The author is never told who reported. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `code`: `invalidReport` (no known reason, a note over 500, or `other` without a note), or `cannotReportOwn` (the author's own tactic). */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `writeSuspended` or `csrf`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `tacticNotFound`: no tactic the member may read. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
-                };
-            };
-            /** @description `code`: `alreadyReported`: the member's report on it is still pending. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

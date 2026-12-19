@@ -13,6 +13,7 @@ import {
   setCsrfCookie,
   settle,
 } from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
 
 beforeEach(() => setCsrfCookie('passkey-token'));
 
@@ -98,20 +99,29 @@ const REGISTER_OPTIONS = {
 
 describe('PasskeySection (내 정보)', () => {
   it('lists the passkeys with their names, ✎ and days, each with its 삭제', async () => {
-    await openMe();
+    await openMe(() =>
+      Response.json([
+        KEY,
+        { ...KEY, id: 'b3RoZXI', label: '노트북', lastUsedAt: '2026-12-17T03:00:00Z' },
+      ]),
+    );
 
     const rows = within(section()).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual(['휴대폰✎2026년 12월 1일 등록삭제']);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '휴대폰✎12월 1일 등록 · 사용 기록 없음삭제',
+      '노트북✎12월 1일 등록 · 12월 17일 사용삭제',
+    ]);
     expect(within(rows[0]).getByRole('button', { name: '패스키 이름 수정' })).toBeTruthy();
     expect(within(rows[0]).getByRole('button', { name: '삭제: 휴대폰' })).toBeTruthy();
     // No add field on the page: adding is the dialog's.
     expect(within(section()).queryByRole('textbox')).toBeNull();
   });
 
-  it('draws no list with no passkey', async () => {
+  it('says there is none with no passkey', async () => {
     await openMe(() => Response.json([]));
 
     expect(within(section()).queryByRole('list')).toBeNull();
+    expect(within(section()).getByText('등록한 패스키가 없습니다.')).toBeTruthy();
     expect(within(section()).getByRole('button', { name: '+ 패스키 추가' })).toBeTruthy();
   });
 
@@ -137,7 +147,7 @@ describe('PasskeySection (내 정보)', () => {
     expect(sent?.body).toEqual({ label: '노트북' });
     expect(sent?.headers.get('X-XSRF-TOKEN')).toBe('passkey-token');
     expect(within(section()).getByRole('listitem').textContent).toContain('노트북');
-    expect(within(section()).getByRole('status').textContent).toBe('패스키 이름을 수정했습니다.');
+    expect(doneToast()).toBe('패스키 이름을 수정했습니다.');
     expect(document.activeElement?.getAttribute('aria-label')).toBe('패스키 이름 수정');
   });
 
@@ -149,6 +159,9 @@ describe('PasskeySection (내 정보)', () => {
     fireEvent.change(field, { target: { value: '가'.repeat(41) } });
     const save = within(section()).getByRole('button', { name: '저장' });
     expect(save.getAttribute('aria-disabled')).toBeNull();
+    // 저장 sits inside the field's plate (direction.md 51.2a, 65.1).
+    expect(save.parentElement).toBe(field.parentElement);
+    expect(field.parentElement?.className).toBe('ig-field');
     fireEvent.click(save);
     await act(() => settle());
     const reason = within(section()).getByRole('alert');
@@ -177,7 +190,7 @@ describe('PasskeySection (내 정보)', () => {
     await act(() => settle());
 
     expect(server.requests()).toContain(`DELETE /api/v1/me/passkeys/${KEY.id}`);
-    expect(within(section()).getByRole('status').textContent).toBe('패스키를 삭제했습니다.');
+    expect(doneToast()).toBe('패스키를 삭제했습니다.');
     expect(within(section()).queryByRole('list')).toBeNull();
   });
 
@@ -194,7 +207,8 @@ describe('PasskeySection (내 정보)', () => {
     );
     await act(() => settle());
 
-    expect(within(section()).getByRole('alert').textContent).toBe(
+    // An error toast, which stays until 닫기 (direction.md 65.4).
+    expect(document.querySelector('.toast.is-error [role="alert"]')?.textContent).toBe(
       '패스키를 삭제하지 못했습니다. 이미 삭제한 패스키입니다.',
     );
   });
@@ -240,7 +254,7 @@ describe('PasskeySection (내 정보)', () => {
     expect(new Uint8Array(options?.challenge as ArrayBuffer)).toEqual(new Uint8Array([1, 2, 3]));
     expect(new Uint8Array(options?.user.id as ArrayBuffer)).toEqual(new Uint8Array([4, 5]));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(section()).getByRole('status').textContent).toBe('패스키를 등록했습니다.');
+    expect(doneToast()).toBe('패스키를 등록했습니다.');
     expect(within(section()).getAllByRole('listitem')).toHaveLength(1);
   });
 

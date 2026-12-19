@@ -624,8 +624,9 @@ describe('the reference video’s player', () => {
     expect(slot.nextElementSibling?.className).toBe('read-byline');
     // The bar: the address in a new tab, and the close.
     const bar = document.querySelector('.video-bar') as HTMLElement;
-    expect(bar.textContent).toBe('YouTube에서 보기 ↗ (새 탭에서 열림)× 영상 닫기');
+    expect(bar.textContent).toBe('YouTube에서 보기 (새 탭에서 열림)× 영상 닫기');
     const watch = within(bar).getByRole('link', { name: 'YouTube에서 보기 (새 탭에서 열림)' });
+    expect(watch.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
     expect(watch.getAttribute('href')).toBe(VIDEO);
     expect(watch.getAttribute('target')).toBe('_blank');
     expect(watch.getAttribute('rel')).toBe('noopener noreferrer nofollow ugc');
@@ -687,6 +688,7 @@ describe('the popup window', () => {
     const link = within(alert).getByRole('link');
     expect(link.getAttribute('href')).toBe(`/tactics/${ID}/popup`);
     expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
   });
 
   it('draws the tactic with no header, no account and no button row', async () => {
@@ -714,6 +716,7 @@ describe('the popup window', () => {
     const back = screen.getByRole('link', { name: /^택틱 페이지에서 열기/ });
     expect(back.getAttribute('href')).toBe(`/tactics/${ID}`);
     expect(back.getAttribute('target')).toBe('_blank');
+    expect(back.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
     // The player is the same there.
     expect(screen.getByRole('button', { name: '참고 영상' })).toBeTruthy();
     // The like is the card's text mark, not a button (5.10c "Popup").

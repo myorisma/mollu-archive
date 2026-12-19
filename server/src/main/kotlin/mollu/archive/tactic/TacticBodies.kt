@@ -249,9 +249,15 @@ data class TacticPicture(
     val stored: Boolean,
 )
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 data class TacticAuthor(
     /** As stored: without the screen's " 선생님". */
     val displayName: String,
+    /**
+     * The author's member ID, for an admin's 작성자 글쓰기 정지 on the read screen (design 66.6);
+     * left out for anyone else and on lists.
+     */
+    val id: Long? = null,
 )
 
 data class TacticGimmick(

@@ -1,6 +1,7 @@
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import { textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
+import { IgField } from '../IgField';
 
 /**
  * A window with one text field, such as the text of a written-in block (direction.md 5.8 "고른
@@ -60,7 +61,7 @@ export function TextDialog({
       <form onSubmit={onSubmit} className="dialog-form">
         <div className="field">
           <label htmlFor={inputId}>{label}</label>
-          <input
+          <IgField
             ref={input}
             id={inputId}
             value={text}

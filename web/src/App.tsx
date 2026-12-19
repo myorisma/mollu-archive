@@ -16,13 +16,14 @@ import { SiteFrame } from './components/SiteFrame';
 import { tidyPath } from './navigation';
 import { NEWS_PATH } from './news';
 import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
+import { AdminInquiriesPage } from './pages/AdminInquiriesPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
 import { EditorPage } from './pages/EditorPage';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
-import { PrivacyEdition1 } from './pages/legal/PrivacyEdition1';
+import { InquiryPage } from './pages/InquiryPage';
 import { MePage } from './pages/MePage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
 import { NewsPage } from './pages/NewsPage';
@@ -41,7 +42,8 @@ import { comingSoonScreens } from './siteNav';
  * The frame of every screen but the preview window. The account is asked for here, and so not in
  * that window, which sends the server no request (plan step 8, section 4.12-9). The sidebar marks
  * its item by the router's path, tidied the way the screens are matched: "/me/" is "/me" (plan
- * step 7, section 6). The login popup opens over any of these screens (direction.md 5.10a).
+ * step 7, section 6). The login popup opens over any of these screens (direction.md 5.10a), and the
+ * toasts show at their top (65.4).
  */
 function Layout() {
   const path = tidyPath(useLocation().pathname);
@@ -110,8 +112,7 @@ export const routes: RouteObject[] = [
       { path: 'me/tactics', caseSensitive: true, element: <MyTacticsPage /> },
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
-      // Earlier editions, kept word for word (spec 7).
-      { path: 'privacy/1', caseSensitive: true, element: <PrivacyEdition1 /> },
+      { path: 'inquiry', caseSensitive: true, element: <InquiryPage /> },
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
       // Reached from the home only; no menu item (spec 7).
       { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
@@ -134,6 +135,15 @@ export const routes: RouteObject[] = [
         element: (
           <AdminRoute>
             <AdminCardPicturesPage />
+          </AdminRoute>
+        ),
+      },
+      {
+        path: 'admin/inquiries',
+        caseSensitive: true,
+        element: (
+          <AdminRoute>
+            <AdminInquiriesPage />
           </AdminRoute>
         ),
       },

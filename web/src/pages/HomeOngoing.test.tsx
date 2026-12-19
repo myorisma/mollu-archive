@@ -292,7 +292,7 @@ describe('the home event hero (direction.md 62.2)', () => {
     );
     const line = block.querySelector('.home-maintenance') as HTMLElement;
     expect(said(line)).toBe(
-      '점검 D-2 12월 18일 03:00 ~ 08:00 게임에 접속할 수 없습니다 공식 공지 ↗ (새 탭)',
+      '점검 D-2 12월 18일 03:00 ~ 08:00 게임에 접속할 수 없습니다 공식 공지 (새 탭)',
     );
     expect(
       within(block)
