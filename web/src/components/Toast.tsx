@@ -89,7 +89,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [waiting]);
 
+  // Where the focus came from into the stack: 닫기 gives it back there, as the toast leaves.
+  const stack = useRef<HTMLDivElement>(null);
+  const cameFrom = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const box = stack.current;
+    if (box === null) return;
+    const entered = (event: FocusEvent) => {
+      const from = event.relatedTarget;
+      if (from instanceof HTMLElement && !box.contains(from)) cameFrom.current = from;
+    };
+    box.addEventListener('focusin', entered);
+    return () => box.removeEventListener('focusin', entered);
+  }, []);
+
   const close = useCallback((id: number) => {
+    if (stack.current?.contains(document.activeElement) && cameFrom.current?.isConnected) {
+      cameFrom.current.focus();
+    }
     setLeaving((ids) => new Set(ids).add(id));
     // The fade out (160ms, 120ms with reduced motion) before it leaves the page.
     setTimeout(() => {
@@ -104,7 +122,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ToastContext.Provider value={show}>
-      <div className="toasts">
+      <div ref={stack} className="toasts">
         {shownOrder(toasts).map((toast) => (
           <ToastPill
             key={toast.id}

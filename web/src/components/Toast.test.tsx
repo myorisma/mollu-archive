@@ -27,6 +27,25 @@ describe('toasts (direction.md 65.4)', () => {
     expect(doneTime('가'.repeat(200))).toBe(6000);
   });
 
+  it('gives the focus back to where it came from when 닫기 closes an error by keyboard', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Probe />
+        <button type="button">복사</button>
+      </ToastProvider>,
+    );
+    act(() => show('error', '복사하지 못했습니다.'));
+    const copy = screen.getByRole('button', { name: '복사' });
+    copy.focus();
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    fireEvent.click(close);
+    act(() => vi.advanceTimersByTime(160));
+    expect(screen.queryByRole('button', { name: '닫기' })).toBeNull();
+    expect(document.activeElement).toBe(copy);
+  });
+
   it('stacks two, replaces the same text, and lets an error stay', () => {
     expect(stacked([done(1), done(2)], done(3)).map((each) => each.id)).toEqual([2, 3]);
     expect(stacked([done(1, '같음'), done(2)], done(3, '같음')).map((each) => each.id)).toEqual([
