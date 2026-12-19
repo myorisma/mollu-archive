@@ -661,6 +661,15 @@ describe('App by address', () => {
     expect(within(page).getByRole('link', { name: 'SchaleDB' }).getAttribute('href')).toBe(
       'https://schaledb.com/',
     );
+    // SchaleDB is another site: the external-link icon before it; the fonts file is ours.
+    expect(
+      within(page)
+        .getByRole('link', { name: 'SchaleDB' })
+        .firstElementChild?.matches('svg.external-icon[aria-hidden="true"]'),
+    ).toBe(true);
+    expect(
+      within(page).getByRole('link', { name: '폰트 라이선스' }).querySelector('svg'),
+    ).toBeNull();
     expect(within(page).getAllByRole('listitem')).toHaveLength(2);
     // The unofficial notice stays in the footer, the one place it is in.
     expect(page.textContent).not.toContain('비공식 팬 사이트');

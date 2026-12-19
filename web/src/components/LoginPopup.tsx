@@ -43,6 +43,7 @@ import { Dialog } from './Dialog';
 import { DisplayNameField } from './DisplayNameField';
 import { focusMissing } from './focusMissing';
 import { useGameButton } from './GameButton';
+import { ExternalIcon } from './icons';
 import { DiscordMark, GoogleMark, KeyMark } from './LoginMarks';
 import { WithdrawDialog } from './WithdrawDialog';
 
@@ -703,10 +704,12 @@ function TermsAgreement({
         <span>
           {changed ? '바뀐 ' : ''}
           <a href="/terms" target="_blank" rel="noreferrer" aria-describedby={newTabHint}>
+            <ExternalIcon />
             이용약관
           </a>
           에 동의하고, {changed ? '바뀐 ' : ''}
           <a href="/privacy" target="_blank" rel="noreferrer" aria-describedby={newTabHint}>
+            <ExternalIcon />
             개인정보 처리방침
           </a>
           을 확인했습니다

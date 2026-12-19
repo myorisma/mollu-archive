@@ -134,8 +134,7 @@
   background: none;
   color: var(--ink);
   font: inherit;
-  text-decoration: underline 1px;
-  text-underline-offset: 3px;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -146,6 +145,10 @@
 
 .draft-actions .notice-link {
   min-height: 2.75rem;
+}
+
+.notice-link:hover:not([aria-disabled="true"]) {
+  color: var(--link-hover);
 }
 
 /* Parts that only carry `inert` while the editor is locked: no box of their own. */

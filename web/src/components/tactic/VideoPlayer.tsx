@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { playerUrl, type YouTubeVideo } from '../../tactic/youtube';
-import { PlayIcon } from '../icons';
+import { ExternalIcon, PlayIcon } from '../icons';
 
 /**
  * The reference video of the read screen head (direction.md 5.10c "Reference video"): its state,
@@ -79,7 +79,8 @@ export type Video = ReturnType<typeof useVideo>;
 
 /**
  * "▶ 참고 영상" on the strip: a toggle for the player, drawn only for a YouTube address. Any other
- * stored address is the link "참고 영상 ↗" in a new tab, with no player (spec 14 item 78).
+ * stored address is the link "참고 영상" with the external-link icon, in a new tab, with no player
+ * (spec 14 item 78).
  */
 export function VideoControl({
   url,
@@ -93,8 +94,8 @@ export function VideoControl({
   if (!youTube) {
     return (
       <a className="read-play" href={url} target="_blank" rel="noopener noreferrer nofollow ugc">
-        참고 영상 <span aria-hidden="true">↗</span>
-        <span className="visually-hidden"> (새 탭에서 열림)</span>
+        <ExternalIcon />
+        참고 영상 <span className="visually-hidden">(새 탭에서 열림)</span>
       </a>
     );
   }
@@ -150,7 +151,8 @@ function contentRight(place: Element): number {
 }
 
 /**
- * The player under the band: 16:9, the band's width, then "YouTube에서 보기 ↗" and "× 영상 닫기".
+ * The player under the band: 16:9, the band's width, then "YouTube에서 보기" (the external-link icon
+ * before it) and "× 영상 닫기".
  * When its place scrolls out of view above, the same box becomes a fixed mini player: the iframe
  * never moves in the DOM, so the video keeps playing, and a placeholder of the box's height keeps
  * the page from jumping. While docked, the page gets room under the dock and the scroll padding
@@ -199,8 +201,8 @@ export function VideoPlayer({
             target="_blank"
             rel="noopener noreferrer nofollow ugc"
           >
-            YouTube에서 보기 <span aria-hidden="true">↗</span>
-            <span className="visually-hidden"> (새 탭에서 열림)</span>
+            <ExternalIcon />
+            YouTube에서 보기 <span className="visually-hidden">(새 탭에서 열림)</span>
           </a>
           <button type="button" className="tool-button" onClick={video.close}>
             <span aria-hidden="true">×</span> 영상 닫기

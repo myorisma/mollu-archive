@@ -651,9 +651,11 @@
   color: var(--link);
   font: inherit;
   font-weight: 700;
-  text-decoration: underline 1px;
-  text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.picture-note-redo:hover {
+  color: var(--link-hover);
 }
 
 /* A closed card's thumbnail: the slot's size, not a control (its band opens the card). */

@@ -94,7 +94,8 @@ describe('the popup', () => {
     expect(link.getAttribute('href')).toBe(STORED.url);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(link.textContent).toContain('↗');
+    expect(link.textContent).not.toContain('↗');
+    expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
     expect(link.hasAttribute('aria-haspopup')).toBe(false);
 
     const opened = { opener: {} as unknown, location: { href: '' } };

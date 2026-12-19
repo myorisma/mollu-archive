@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { Home, HomeBirthday, HomeUpdateNote } from '../api';
+import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { homeBirthdays, mainStoryLines, updateNote } from '../forecast';
@@ -84,7 +85,8 @@ export function HomeNotes({ notes, now }: { notes: HomeUpdateNote[]; now: Date }
                   target="_blank"
                   rel="noreferrer"
                 >
-                  공식 공지 ↗<span className="visually-hidden"> (새 탭)</span>
+                  <ExternalIcon />
+                  공식 공지 <span className="visually-hidden">(새 탭)</span>
                 </a>
               </li>
             );
@@ -173,11 +175,8 @@ export function HomeLinks() {
             <dd>
               {group.links.map((link) => (
                 <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">
-                  {link.name}
-                  <span className="home-link-mark" aria-hidden="true">
-                    ↗
-                  </span>
-                  <span className="visually-hidden"> (새 탭)</span>
+                  <ExternalIcon />
+                  {link.name} <span className="visually-hidden">(새 탭)</span>
                 </a>
               ))}
             </dd>
