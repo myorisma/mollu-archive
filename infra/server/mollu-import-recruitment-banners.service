@@ -1,0 +1,31 @@
+# Managed by infra/server/install.sh. Loads the reviewed recruitment banner file in the JAR
+# (base-data/recruitment-banners.json) into recruitment_banners once (recruitment record plan 9),
+# then recalculates the members' records. It downloads nothing and refuses a file not marked
+# reviewed. Not enabled and no timer: a person starts it after mollu-import (the pickup students
+# must be there), and "systemctl start" waits until the run ends (the private operations guide).
+#
+# Exit codes: 0 loaded, 1 nothing loaded (not reviewed, a bad row, or the run failed).
+[Unit]
+Description=mollu-archive recruitment banner import
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=mollu
+Group=mollu
+WorkingDirectory=/opt/mollu
+EnvironmentFile=/etc/mollu/mollu.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# The import's log file, apart from the server's app.log.
+Environment=LOGGING_FILE_NAME=/var/log/mollu/import.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-recruitment-banners
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/log/mollu
+# Runs as the web user, as mollu-import: no way to the instance metadata service. It needs no AWS access.
+IPAddressDeny=169.254.169.254 fd00:ec2::254

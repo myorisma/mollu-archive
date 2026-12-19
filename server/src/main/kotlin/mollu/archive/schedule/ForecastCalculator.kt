@@ -192,7 +192,7 @@ class ForecastCalculator(
         }
     }
 
-    /** Main story chapters pair by volume and chapter with the Japan items of Japan notices (4.1). */
+    /** Main story chapters pair by part, volume, chapter and half with the Japan items of Japan notices (4.1). */
     private fun mainStory() {
         val kind = ScheduleKind.MAIN_STORY
         val japan =
@@ -212,13 +212,18 @@ class ForecastCalculator(
                     Unit,
                     entry.span.start,
                     entry.details,
-                    japan.firstOrNull { it.details == entry.details },
+                    japan.firstOrNull { sameChapter(it.details, entry.details) },
                     Mode.FIXED_ONLY,
                 )
             }
-        val pairing = pairKind(kind, japan, korea, { a, b -> a == b }, null)
+        val pairing = pairKind(kind, japan, korea, ::sameChapter, null)
         forecasts(kind, pairing) { j, lag -> Row.forecast(kind, j.span.shifted(lag), j.span.start, j.details) }
     }
+
+    private fun sameChapter(
+        a: ScheduleDetails,
+        b: ScheduleDetails,
+    ): Boolean = a is MainStoryDetails && b is MainStoryDetails && a.pairsWith(b)
 
     /** Time attacks and multi floor raids: forecast from the daily record (4.1). */
     private fun recordedRaids(kind: ScheduleKind) {

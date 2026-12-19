@@ -304,3 +304,31 @@
   color: var(--error);
   font-weight: 700;
 }
+
+/* One volume picture pick per main story volume of the preview (spec 8 v1.219). */
+.schedule-pictures {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.schedule-picture {
+  display: block;
+  max-width: 100%;
+  height: 72px;
+  margin-top: var(--space-2);
+  object-fit: contain;
+  object-position: left;
+}
+
+.schedule-picture-pick label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.schedule-picture-pick .schedule-picture {
+  height: 44px;
+  margin-top: 0;
+}

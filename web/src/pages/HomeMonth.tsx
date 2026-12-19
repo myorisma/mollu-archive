@@ -3,6 +3,7 @@ import type { Home, HomeBirthday, HomeUpdateNote } from '../api';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { homeBirthdays, mainStoryLines, updateNote } from '../forecast';
+import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
 import { HomePanel } from './HomeOngoing';
 
 /**
@@ -104,12 +105,14 @@ function VolumeBanner({ src }: { src: string }) {
 /**
  * 메인 스토리 (design 62.8, spec 11.1): the Korean latest's volume banner (else the Japanese
  * latest's), then one line per region, 한국 first, one "한국 · 일본" line when both are the same
- * chapter, then the link to the 메인 스토리 page. Neither region draws no panel.
+ * chapter: the name, the chapter title in quotes, the Japanese original, the date. Then the link to
+ * the 메인 스토리 page. Neither region draws no panel.
  */
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
-  const picture = story.kr?.pictureUrl ?? story.jp?.pictureUrl;
+  // The Japanese latest's picture only when Korea has no entry (62.8).
+  const picture = story.kr ? story.kr.pictureUrl : story.jp?.pictureUrl;
   return (
     <HomePanel id="home-story" title="메인 스토리" className="home-story">
       {picture && <VolumeBanner src={picture} />}
@@ -119,6 +122,16 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
             <span className="home-story-region">{line.region}</span>
             <span className="home-story-text">
               <b title={line.name}>{line.name}</b>
+              {line.title && (
+                <span className="home-story-title" title={line.title}>
+                  “{line.title}”
+                </span>
+              )}
+              {line.original && (
+                <span className="home-story-original" lang="ja" title={line.original}>
+                  {line.original}
+                </span>
+              )}
               <small>
                 <span>{line.date}</span> <span>{line.ago}</span>
               </small>
@@ -183,6 +196,38 @@ export function HomeLinks() {
           </div>
         ))}
       </dl>
+    </HomePanel>
+  );
+}
+
+/**
+ * 몰루 아카이브 소식 (design 50.5, 62.7): the latest three entries, one line each: the date, the
+ * kind tag, then a link to the entry on `/news` (a notice's title, a patch note's group counts);
+ * "전체 보기 ›" at the top right. No entry draws no panel.
+ */
+export function HomeNews() {
+  if (NEWS.length === 0) return null;
+  return (
+    <HomePanel
+      id="home-news"
+      title={NEWS_TITLE}
+      note={<Link to={NEWS_PATH}>전체 보기 ›</Link>}
+      className="home-news"
+    >
+      <ul className="home-news-lines">
+        {NEWS.slice(0, 3).map((entry) => {
+          const line = newsLine(entry);
+          return (
+            <li key={entry.id}>
+              <time dateTime={entry.date}>{newsDay(entry.date)}</time>
+              <span className="news-kind">{KIND_LABEL[entry.kind]}</span>
+              <Link to={`${NEWS_PATH}#${entry.id}`} title={line}>
+                {line}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </HomePanel>
   );
 }
