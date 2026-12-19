@@ -105,12 +105,14 @@ function VolumeBanner({ src }: { src: string }) {
 /**
  * 메인 스토리 (design 62.8, spec 11.1): the Korean latest's volume banner (else the Japanese
  * latest's), then one line per region, 한국 first, one "한국 · 일본" line when both are the same
- * chapter, then the link to the 메인 스토리 page. Neither region draws no panel.
+ * chapter: the name, the chapter title in quotes, the Japanese original, the date. Then the link to
+ * the 메인 스토리 page. Neither region draws no panel.
  */
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
-  const picture = story.kr?.pictureUrl ?? story.jp?.pictureUrl;
+  // The Japanese latest's picture only when Korea has no entry (62.8).
+  const picture = story.kr ? story.kr.pictureUrl : story.jp?.pictureUrl;
   return (
     <HomePanel id="home-story" title="메인 스토리" className="home-story">
       {picture && <VolumeBanner src={picture} />}
@@ -120,6 +122,16 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
             <span className="home-story-region">{line.region}</span>
             <span className="home-story-text">
               <b title={line.name}>{line.name}</b>
+              {line.title && (
+                <span className="home-story-title" title={line.title}>
+                  “{line.title}”
+                </span>
+              )}
+              {line.original && (
+                <span className="home-story-original" lang="ja" title={line.original}>
+                  {line.original}
+                </span>
+              )}
               <small>
                 <span>{line.date}</span> <span>{line.ago}</span>
               </small>

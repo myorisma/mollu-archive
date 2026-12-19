@@ -229,9 +229,9 @@ describe('the name line', () => {
         }),
       ),
     ).toBe(true);
-    expect(kindOnly(item({ kind: 'main_story', mainStory: { volume: 'Vol.1', chapter: 2 } }))).toBe(
-      false,
-    );
+    expect(
+      kindOnly(item({ kind: 'main_story', mainStory: { part: 1, volume: 'Vol.1', chapter: 2 } })),
+    ).toBe(false);
   });
 
   it('names a student the base data does not know by number', () => {

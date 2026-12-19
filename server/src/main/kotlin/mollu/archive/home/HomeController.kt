@@ -6,13 +6,11 @@ import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.RaidPictureKind
-import mollu.archive.basedata.ImportProperties
-import mollu.archive.basedata.MainStoryArtFile
-import mollu.archive.basedata.MainStoryArtFileException
-import mollu.archive.jooq.tables.references.RAID_PICTURES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryDetails
+import mollu.archive.schedule.MainStoryHalf
+import mollu.archive.schedule.MainStoryPictures
 import mollu.archive.schedule.ScheduleEntries
 import mollu.archive.schedule.ScheduleEntryInput
 import mollu.archive.schedule.ScheduleNames
@@ -20,7 +18,6 @@ import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.schedule.TacticalChallengeDetails
 import mollu.archive.schedule.entryView
 import org.jooq.DSLContext
-import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
@@ -49,11 +46,19 @@ data class HomeMainStory(
 )
 
 data class HomeMainStoryChapter(
+    /** The 부, from 1 (spec 8 v1.219). */
+    val part: Int,
     /** The volume label as entered ("Vol.4 카르바노그의 토끼 편"). */
     val volume: String,
     val chapter: Int,
+    /** Null when the chapter is not split. */
+    val half: MainStoryHalf?,
+    val chapterTitle: String?,
+    /** The Japanese originals of a provisional [volume] and [chapterTitle]; null when there are none. */
+    val volumeOriginal: String?,
+    val chapterTitleOriginal: String?,
     val startsAt: Instant,
-    /** The volume's picture through `main-story-art.json`; null when it has none, or it is not filled or taken down. */
+    /** The picture of the entry's `pictureKey`; null when it has none, or it is not uploaded or taken down. */
     val pictureUrl: String?,
 )
 
@@ -109,23 +114,7 @@ class HomeController(
 class HomeService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
-    private val importProperties: ImportProperties,
 ) {
-    private val log = LoggerFactory.getLogger(javaClass)
-
-    /**
-     * The main story art file (spec 11.1 v1.209), read once: the file ships with the app. A file that
-     * does not read gives no picture and an ERROR line; the import fails on it as well.
-     */
-    private val mainStoryArt: Map<String, String> by lazy {
-        try {
-            MainStoryArtFile.read(importProperties.mainStoryArt)
-        } catch (e: MainStoryArtFileException) {
-            log.error("Home: the main story pictures are not used: {}", e.message)
-            emptyMap()
-        }
-    }
-
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun home(now: Instant): HomeResponse {
         val entries = ScheduleEntries(dsl)
@@ -192,7 +181,7 @@ class HomeService(
 
     /**
      * Spec 11.1 "Latest main story": per region the `main_story` entry with the latest start not after
-     * [now], a tie going to the higher chapter; its volume's picture through the main story art file.
+     * [now], a tie going to the higher chapter; the picture of its `pictureKey`.
      */
     private fun mainStory(
         rows: List<ScheduleEntries.Stored>,
@@ -200,15 +189,7 @@ class HomeService(
     ): HomeMainStory {
         val kind = RaidPictureKind.MAIN_VOLUME
         val takenDown = kind.prefix in AssetTakedown.takenDownOf(dsl, listOf(kind.prefix))
-        val pictures =
-            dsl
-                .select(RAID_PICTURES.NAME, RAID_PICTURES.STORAGE_KEY)
-                .from(RAID_PICTURES)
-                .where(RAID_PICTURES.KIND.eq(kind.value))
-                .and(RAID_PICTURES.TAKEN_DOWN.isFalse)
-                .and(RAID_PICTURES.STORAGE_KEY.isNotNull)
-                .fetch()
-                .associate { it.value1()!! to it.value2()!! }
+        val pictures = if (takenDown) emptyMap() else MainStoryPictures.uploaded(dsl)
 
         fun latest(region: ScheduleRegion): HomeMainStoryChapter? =
             rows
@@ -221,19 +202,15 @@ class HomeService(
                 ?.let {
                     val details = it.details as MainStoryDetails
                     HomeMainStoryChapter(
+                        part = details.part,
                         volume = details.volume,
                         chapter = details.chapter,
+                        half = details.half,
+                        chapterTitle = details.chapterTitle,
+                        volumeOriginal = details.volumeOriginal,
+                        chapterTitleOriginal = details.chapterTitleOriginal,
                         startsAt = it.startsAt.toInstant(),
-                        pictureUrl =
-                            if (takenDown) {
-                                null
-                            } else {
-                                assets.urlOf(
-                                    mainStoryArt[details.volume]?.let { slug ->
-                                        pictures[slug]
-                                    },
-                                )
-                            },
+                        pictureUrl = assets.urlOf(details.pictureKey?.let { key -> pictures[key] }),
                     )
                 }
         return HomeMainStory(latest(ScheduleRegion.KR), latest(ScheduleRegion.JP))

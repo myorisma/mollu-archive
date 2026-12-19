@@ -219,7 +219,8 @@ class SchaleDbParserTest {
             students.values.filter { it.defenseType == ArmorType.COMPOSITE }.map { it.id },
         )
         assertEquals(TacticRole.entries.toSet(), students.values.mapNotNull { it.tacticRole }.toSet())
-        assertEquals(AttackType.entries.toSet(), students.values.map { it.attackType }.toSet())
+        // 분해 has its own variant file (BaseDataImportTest): no student has it yet.
+        assertEquals(AttackType.entries.toSet() - AttackType.CHEMICAL, students.values.map { it.attackType }.toSet())
     }
 
     @Test

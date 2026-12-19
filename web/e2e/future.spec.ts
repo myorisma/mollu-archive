@@ -263,6 +263,123 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
+// 62.8 (v1.220, layout A): made-up names as long as the longest real ones ("2부 Vol.2 … 편 1장 전반"
+// with its title, "2부 Ex. … 편 3장" with its original, "1부 Vol.4 … 편 3장"). At the panel widths,
+// light and dark, the name, the quoted title and the original each keep one line uncut, and from
+// 60rem the notes under the panel still show one whole notice.
+const STORY_NOTE = (thread: number, day: string) => ({
+  sourceUrl: `https://forum.nexon.com/bluearchive/board_view?thread=${thread}`,
+  noticeDate: `2026-12-${day}`,
+  entries: [
+    {
+      kind: 'maintenance',
+      startsAt: `2026-12-${day}T03:00+09:00`,
+      endsAt: `2026-12-${day}T08:00+09:00`,
+    },
+    { kind: 'other', startsAt: `2026-12-${day}T11:00+09:00`, label: '가짜 출석 행사' },
+    {
+      kind: 'other',
+      startsAt: `2026-12-${day}T11:00+09:00`,
+      endsAt: '2026-12-30T03:59+09:00',
+      label: '가짜 미션 행사',
+    },
+  ],
+  names: { bosses: [], events: [], multiFloorRaids: [], students: [] },
+});
+const STORY_PICTURE = svg(983, 345, '<path d="M60 0H983L923 345H0Z" fill="#456"/>');
+const LONG_STORIES = {
+  half: {
+    part: 2,
+    volume: 'Vol.2 가짜바다섬 편',
+    chapter: 1,
+    half: 'first',
+    chapterTitle: '눈속임에 비친 가짜선',
+    startsAt: '2026-12-11T02:00:00Z',
+    pictureUrl: '/images/stories/main-volume/fake-2.webp',
+  },
+  original: {
+    part: 2,
+    volume: 'Ex. 가짜추적 편',
+    chapter: 3,
+    chapterTitle: '꿈속의 가짜 열차',
+    volumeOriginal: 'Ex.「ニセ追跡」編',
+    chapterTitleOriginal: '夢の中の偽列車',
+    startsAt: '2026-12-04T02:00:00Z',
+    pictureUrl: null,
+  },
+  volume: {
+    part: 1,
+    volume: 'Vol.4 가짜바노그의 토끼 편',
+    chapter: 3,
+    chapterTitle: '눈속임에 비친 가짜선',
+    startsAt: '2026-12-11T02:00:00Z',
+    pictureUrl: '/images/stories/main-volume/fake-2.webp',
+  },
+};
+for (const theme of THEMES) {
+  for (const width of [1920, 1440, 1280, 390]) {
+    test(`at ${width} in ${theme} the home's main story names keep one line, and the notes a notice`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      await page.route('**/images/stories/main-volume/**', (route) =>
+        route.fulfill({ contentType: 'image/svg+xml', body: STORY_PICTURE }),
+      );
+      await page.setViewportSize({ width, height: 900 });
+      for (const kr of [LONG_STORIES.half, LONG_STORIES.volume]) {
+        await page.route('**/api/v1/home', (route) =>
+          route.fulfill({
+            json: {
+              birthdays: [],
+              updateNotes: [STORY_NOTE(3, '18'), STORY_NOTE(2, '11'), STORY_NOTE(1, '04')],
+              mainStory: { kr, jp: LONG_STORIES.original },
+              tacticalChallengeNext: null,
+            },
+          }),
+        );
+        await page.goto('/');
+        const panel = page.locator('.home-story');
+        await expect(panel.locator('.home-story-original')).toHaveText(
+          'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
+        );
+        await expect(panel.locator('.home-story-art')).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const measured = await page.evaluate(() => {
+          const rect = (element: Element | null) => element?.getBoundingClientRect();
+          const cut = [
+            ...document.querySelectorAll(
+              '.home-story-text :is(b, .home-story-title, .home-story-original)',
+            ),
+          ]
+            .filter((each) => each.scrollWidth > each.clientWidth)
+            .map((each) => each.textContent);
+          const scroll = rect(document.querySelector('.home-notes-scroll'));
+          const note = rect(document.querySelector('.home-note'));
+          return {
+            cut,
+            panel: rect(document.querySelector('.home-story'))?.height ?? 0,
+            panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
+            notes: scroll?.height ?? 0,
+            // The scroll area's last 28px are its faded padding (62.7).
+            noteShown: note && scroll ? scroll.bottom - 28 - note.bottom : 0,
+            region: [...document.querySelectorAll('.home-story-region')].map(
+              (each) => each.textContent,
+            ),
+          };
+        });
+        console.log(
+          `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth}), notes ${measured.notes}px, first notice margin ${measured.noteShown}px`,
+        );
+        expect(measured.region).toEqual(['한국', '일본']);
+        expect(measured.cut).toEqual([]);
+        if (width >= 1280) expect(measured.noteShown).toBeGreaterThanOrEqual(0);
+        await page.unroute('**/api/v1/home');
+      }
+    });
+  }
+}
+
 // 62.2: the event name reads in every hero form and theme: white on the scene's dark scrim (base.css
 // makes every h3 --ink, so the scene must override it), --ink as every panel heading on the paper panel.
 for (const theme of ['light', 'dark'] as const) {
@@ -1150,8 +1267,8 @@ for (const [width, height, times] of [
   });
 }
 
-// 52.1 and 52.5: a card stacks (art strip on top, the words under it) when the column it sits in
-// is under 34rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
+// 52.1 and 52.5: a card stacks (the words at the bottom, the art the card's full height behind
+// them, 2026-12-19) when the column it sits in is under 34rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
 // column, never in the left column beside it (585px at 1280, the narrowest at the 60rem edge). An ongoing 대결전 with three types keeps every line on one line.
 for (const size of ['1920', '1280', 'edge'] as const) {
   test(`at ${size} a raid card stacks in a column under 34rem`, async ({ page }) => {
@@ -1205,14 +1322,21 @@ for (const size of ['1920', '1280', 'edge'] as const) {
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           // 52.3: a square-art card is one block, the words over its art.
           square: element.classList.contains('is-square-art'),
-          under: text.top >= art.bottom - 1,
+          arena: element.classList.contains('is-arena'),
+          covered: art.top <= box.top + 1.5 && art.bottom >= box.bottom - 1.5,
+          lower: text.top >= box.top + box.height / 3,
           lines,
           textInside: text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
         };
       });
       expect(fit.stacked).toBe(fit.narrow);
-      // Stacked, the words are under the art strip (전술대항전 draws no strip).
-      if (fit.stacked && !fit.square) expect(fit.under).toBe(true);
+      // Stacked, the art box is the whole card and the words sit in its lower part (전술대항전 has
+      // no art box).
+      if (fit.stacked && !fit.square && !fit.arena)
+        expect({ covered: fit.covered, lower: fit.lower }).toEqual({
+          covered: true,
+          lower: true,
+        });
       expect(fit.textInside).toBe(true);
       for (const line of fit.lines) expect(line).toEqual({ oneLine: true, inside: true });
     }
@@ -1230,12 +1354,11 @@ for (const size of ['1920', '1280', 'edge'] as const) {
   });
 }
 
-// QA of PR 229: a stacked 전술대항전 card has the stacked strip (52.1: 923:220 at the full width)
-// with its map behind it, as the approved sheet's ~150px card at 390, in the 22rem column too.
+// QA of PR 229: a stacked 전술대항전 card shows its map above and behind the words, as tall as the
+// approved sheet's ~150px card at 390 (the old 923:220 strip is its top padding, 52.1), in the
+// 22rem column too.
 for (const width of [1920, 1280, 390, 320]) {
-  test(`at ${width} a stacked 전술대항전 card shows its map in the 923:220 strip`, async ({
-    page,
-  }) => {
+  test(`at ${width} a stacked 전술대항전 card shows its map above the words`, async ({ page }) => {
     await serveForecast(page);
     await serveRaidPictures(page);
     const forecast = raidForecast();
@@ -1253,19 +1376,18 @@ for (const width of [1920, 1280, 390, 320]) {
     await expect(card).toHaveCSS('--card-h', 'auto');
     const fit = await card.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
       const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
       const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+      // The old strip: 923:220 of the card's inner width, then its 8px gap.
+      const strip = ((box.width - 2) * 220) / 923 + 8;
       return {
-        ratio: art.width / art.height,
-        fullWidth: art.width >= box.width - 3,
-        mapBehind: ground.top <= art.top + 0.5 && ground.bottom >= art.bottom - 0.5,
-        under: text.top >= art.bottom - 1,
+        fullWidth: ground.width >= box.width - 3,
+        mapBehind: ground.top <= box.top + 1.5 && ground.bottom >= box.bottom - 1.5,
+        under: text.top >= box.top + strip - 0.5,
         height: box.height,
         map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
       };
     });
-    expect(fit.ratio).toBeCloseTo(923 / 220, 1);
     expect(fit.fullWidth).toBe(true);
     expect(fit.mapBehind).toBe(true);
     expect(fit.under).toBe(true);
@@ -1332,7 +1454,6 @@ for (const width of [576, 600, 639]) {
         );
         return {
           wide: (element.closest('.future-group') as HTMLElement).clientWidth >= 544,
-          square: element.classList.contains('is-square-art'),
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           artInFlow: getComputedStyle(art).position !== 'absolute',
           clipped:
@@ -1342,8 +1463,8 @@ for (const width of [576, 600, 639]) {
       });
       expect({ stacked: fit.stacked, artInFlow: fit.artInFlow, clipped: fit.clipped }).toEqual({
         stacked: !fit.wide,
-        // 52.3: a square-art card has no strip; its art fills the block.
-        artInFlow: !fit.wide && !fit.square,
+        // 52.1 (2026-12-19) and 52.3: no card has a strip; the art fills the card.
+        artInFlow: false,
         clipped: false,
       });
     }
@@ -1404,7 +1525,7 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
   const forecast = sampleForecast();
   const story = forecast.items.find((item) => item.kind === 'main_story');
   if (!story?.mainStory) throw new Error('the sample has no main story');
-  story.mainStory = { volume, chapter: 3 };
+  story.mainStory = { part: 1, volume, chapter: 3 };
   await serveForecast(page);
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
   await page.setViewportSize({ width: 320, height: 800 });
@@ -1412,9 +1533,9 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
   await waitForRows(page);
 
   const name = page.locator('.future-name.future-fit');
-  await expect(name).toHaveText(`${volume} 3장`);
+  await expect(name).toHaveText(`1부 ${volume} 3장`);
   await expect(name).toHaveClass(/is-step/);
-  await expect(name).toHaveAttribute('title', `${volume} 3장`);
+  await expect(name).toHaveAttribute('title', `1부 ${volume} 3장`);
   const fit = await name.evaluate((element) => ({
     size: getComputedStyle(element).fontSize,
     lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
@@ -1429,12 +1550,12 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
 });
 
 // A name measured before the site font arrives is measured again once it loads: with the fallback
-// font "Vol.4 카르바노그의 토끼 편 2장" needs the 16px step at 320, with 경기천년제목 it fits at 18px.
+// font "1부 Vol.4 가짜바노 토끼 편 2장" may need the 16px step at 320, with 경기천년제목 it fits at 18px.
 test('at 320 a main story name is fitted again after the font loads late', async ({ page }) => {
   const forecast = sampleForecast();
   const story = forecast.items.find((item) => item.kind === 'main_story');
   if (!story?.mainStory) throw new Error('the sample has no main story');
-  story.mainStory = { volume: 'Vol.4 카르바노그의 토끼 편', chapter: 2 };
+  story.mainStory = { part: 1, volume: 'Vol.4 가짜바노 토끼 편', chapter: 2 };
   await serveForecast(page);
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
   // The title font comes 4s late, after the first measure.
@@ -1448,10 +1569,34 @@ test('at 320 a main story name is fitted again after the font loads late', async
   await page.evaluate(() => document.fonts.ready);
 
   const name = page.locator('.future-name.future-fit');
-  await expect(name).toHaveText('Vol.4 카르바노그의 토끼 편 2장');
+  await expect(name).toHaveText('1부 Vol.4 가짜바노 토끼 편 2장');
   await expect(name).not.toHaveClass(/is-step/);
   expect(await name.evaluate((element) => getComputedStyle(element).fontSize)).toBe('18px');
   await expect(name).not.toHaveAttribute('title');
+});
+
+// 62.8 (v1.220): the 미래시 writes the home's first line, 부 and half included; the longest name
+// (made up, as long as "2부 Vol.2 … 편 1장 전반") keeps one line uncut on the card at 390.
+test('at 390 the 미래시 writes a main story with its part and half, uncut', async ({ page }) => {
+  const forecast = sampleForecast();
+  const story = forecast.items.find((item) => item.kind === 'main_story');
+  if (!story?.mainStory) throw new Error('the sample has no main story');
+  story.mainStory = { part: 2, volume: 'Vol.2 가짜바다섬 편', chapter: 1, half: 'first' };
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await page.evaluate(() => document.fonts.ready);
+
+  const name = page.locator('.future-name.future-fit');
+  await expect(name).toHaveText('2부 Vol.2 가짜바다섬 편 1장 전반');
+  const fit = await name.evaluate((element) => ({
+    size: getComputedStyle(element).fontSize,
+    cut: element.scrollWidth > element.clientWidth,
+  }));
+  console.log(`MEASURE future 390: ${fit.size}, cut ${fit.cut}`);
+  expect(fit.cut).toBe(false);
 });
 
 /** The 8-week timeline's scrolling region. */

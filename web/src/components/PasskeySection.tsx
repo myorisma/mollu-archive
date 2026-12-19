@@ -16,8 +16,23 @@ import { ConfirmDialog, Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
 import { IgField } from './IgField';
 import { EditButton, InlineEdit } from './InlineEdit';
+import { KeyMark } from './LoginMarks';
+import { useToast } from './Toast';
 
-const day = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
+/** "12월 1일", the day in Korea (direction.md 65.2). */
+const day = new Intl.DateTimeFormat('ko-KR', {
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'Asia/Seoul',
+});
+
+/** "12월 1일 등록 · 12월 17일 사용", or "· 사용 기록 없음" (65.2). */
+export function passkeyDates(passkey: Passkey): string {
+  const used = passkey.lastUsedAt
+    ? `${day.format(new Date(passkey.lastUsedAt))} 사용`
+    : '사용 기록 없음';
+  return passkey.createdAt ? `${day.format(new Date(passkey.createdAt))} 등록 · ${used}` : used;
+}
 
 /** The longest name the server takes (PasskeyLabelFilter): the list row stays one line. */
 export const PASSKEY_LABEL_MAX = 40;
@@ -56,19 +71,17 @@ function failureText(outcome: Exclude<PasskeyOutcome, { kind: 'done' }>): string
   }
 }
 
-type Result = { kind: 'done'; text: string } | { kind: 'failed'; text: string } | null;
-
 /**
- * 내 정보's passkeys under 로그인 방법 (spec 3.2, 7; direction.md 5.10b "The 명함 restructure"): the
- * h3 row with "+ 패스키 추가", which opens the add dialog, and a row per passkey with its name and
- * ✎, the date, and 삭제.
+ * The 패스키 area of 인증 및 보안 (spec 3.2, 7; direction.md 5.10b, 65.2): the h3 row with
+ * "+ 패스키 추가", which opens the add dialog, and a block with a row per passkey: the key mark, the
+ * name and ✎, the dates, and 삭제. Results show as toasts (65.4).
  */
 export function PasskeySection() {
   const { setSessionEnded } = useAccount();
   const titleId = useId();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [listFailed, setListFailed] = useState<string | null>(null);
-  const [result, setResult] = useState<Result>(null);
+  const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Passkey | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -109,13 +122,12 @@ export function PasskeySection() {
   async function rename(passkey: Passkey, draft: string): Promise<string | null> {
     const label = draft.trim();
     if (label === passkey.label) return null;
-    setResult(null);
     try {
       await renamePasskey(passkey.id, label);
       setPasskeys(
         (list) => list?.map((each) => (each.id === passkey.id ? { ...each, label } : each)) ?? null,
       );
-      setResult({ kind: 'done', text: '패스키 이름을 수정했습니다.' });
+      toast('done', '패스키 이름을 수정했습니다.');
       return null;
     } catch (error: unknown) {
       if (ended(error)) return null;
@@ -126,32 +138,28 @@ export function PasskeySection() {
 
   async function remove(passkey: Passkey) {
     setDeleting(null);
-    setResult(null);
     try {
       await deletePasskey(passkey.id);
-      setResult({ kind: 'done', text: '패스키를 삭제했습니다.' });
+      toast('done', '패스키를 삭제했습니다.');
       load();
     } catch (error: unknown) {
       if (!ended(error)) {
-        setResult({ kind: 'failed', text: errorMessage(error, '패스키를 삭제하지 못했습니다.') });
+        toast('error', errorMessage(error, '패스키를 삭제하지 못했습니다.'));
       }
     }
     addButton.current?.focus();
   }
 
   return (
-    <section aria-labelledby={titleId} className="passkeys">
-      <div className="passkeys-head">
+    <section aria-labelledby={titleId} className="me-area">
+      <div className="me-area-head">
         <h3 id={titleId}>패스키</h3>
         <button
           ref={addButton}
           type="button"
           className="text-action"
           aria-haspopup="dialog"
-          onClick={() => {
-            setResult(null);
-            setAdding(true);
-          }}
+          onClick={() => setAdding(true)}
         >
           + 패스키 추가
         </button>
@@ -161,11 +169,17 @@ export function PasskeySection() {
           {listFailed}
         </p>
       )}
+      {passkeys && passkeys.length === 0 && (
+        <p className="me-block me-block-empty">등록한 패스키가 없습니다.</p>
+      )}
       {passkeys && passkeys.length > 0 && (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it
-        <ul className="passkey-list" role="list">
+        <ul className="me-block" role="list">
           {passkeys.map((passkey) => (
-            <li key={passkey.id}>
+            <li key={passkey.id} className="me-row">
+              <span className="me-row-mark">
+                <KeyMark />
+              </span>
               <span className="passkey-text">
                 <InlineEdit
                   className="passkey-name-line"
@@ -181,13 +195,8 @@ export function PasskeySection() {
                   check={labelProblem}
                   save={(draft) => rename(passkey, draft)}
                 />
-                {passkey.createdAt && editing !== passkey.id && (
-                  <span className="passkey-date">
-                    <time dateTime={passkey.createdAt}>
-                      {day.format(new Date(passkey.createdAt))}
-                    </time>{' '}
-                    등록
-                  </span>
+                {editing !== passkey.id && (
+                  <span className="passkey-date">{passkeyDates(passkey)}</span>
                 )}
               </span>
               {editing !== passkey.id && (
@@ -207,16 +216,6 @@ export function PasskeySection() {
           ))}
         </ul>
       )}
-      {result?.kind === 'done' && (
-        <p role="status" className="done">
-          {result.text}
-        </p>
-      )}
-      {result?.kind === 'failed' && (
-        <p role="alert" className="error">
-          {result.text}
-        </p>
-      )}
       {adding && (
         <PasskeyAddDialog
           suggested={nextLabel(passkeys ?? [])}
@@ -225,7 +224,7 @@ export function PasskeySection() {
           onClose={() => setAdding(false)}
           onAdded={() => {
             setAdding(false);
-            setResult({ kind: 'done', text: '패스키를 등록했습니다.' });
+            toast('done', '패스키를 등록했습니다.');
             load();
           }}
         />

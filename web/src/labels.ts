@@ -112,27 +112,32 @@ export const BOSS_ATTACK_LABELS: Record<BossAttackType, string> = {
   pierce: '관통',
   mystic: '신비',
   sonic: '진동',
+  chemical: '분해',
 };
 
-/** The type color of a boss's attack type (direction.md 64.2): 일반 is gray. */
+/** The type color of a boss's attack type (direction.md 64.2): 일반 is gray, 분해 green. */
 export const BOSS_ATTACK_COLORS: Record<
   BossAttackType,
-  'red' | 'amber' | 'blue' | 'purple' | 'gray'
+  'red' | 'amber' | 'blue' | 'purple' | 'green' | 'gray'
 > = {
   normal: 'gray',
   explosion: 'red',
   pierce: 'amber',
   mystic: 'blue',
   sonic: 'purple',
+  chemical: 'green',
 };
 
 /** The type color of an armor type and the attack type that matches it (direction.md 2.5). */
-export const TYPE_COLORS: Record<ArmorType, 'red' | 'amber' | 'blue' | 'purple' | 'gray'> = {
+export const TYPE_COLORS: Record<
+  ArmorType,
+  'red' | 'amber' | 'blue' | 'purple' | 'green' | 'gray'
+> = {
   light: 'red',
   heavy: 'amber',
   special: 'blue',
   elastic: 'purple',
-  composite: 'gray',
+  composite: 'green',
 };
 
 /** A student's class (spec 5): the screen reader's words for the class lettering too. */

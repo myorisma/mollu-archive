@@ -92,7 +92,7 @@ mollu:
     required: false
     # The terms of use and the privacy policy, one number. Raise it with the texts: members on an
     # older version agree again before they are logged in.
-    terms-version: 2
+    terms-version: 1
     # A member: idle limit and, from the login, absolute limit (decision 2).
     member-session-timeout: 14d
     # A provider login that waits for sign-up or for agreeing to new terms.

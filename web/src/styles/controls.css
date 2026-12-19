@@ -601,3 +601,37 @@
   align-items: center;
   min-height: 2.75rem;
 }
+
+/* The copy icon (direction.md 66.8): a 32px quiet square right after the value, in a 44px hit
+   area (the outer 6px are transparent and taken back by the margin). */
+.copy-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.copy-face {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-s);
+}
+
+.copy-button:hover {
+  color: var(--ink);
+}
+
+.copy-button:hover > .copy-face {
+  background: var(--field);
+}

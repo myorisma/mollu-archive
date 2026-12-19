@@ -16,6 +16,7 @@ import {
   setCsrfCookie,
   signupStatus,
 } from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
 
 const goTo = vi.hoisted(() => vi.fn());
 vi.mock('../navigation', async (importOriginal) => ({
@@ -79,7 +80,7 @@ async function rowButton(name: string, label: string): Promise<HTMLElement> {
 }
 
 async function settled(): Promise<void> {
-  await screen.findByRole('heading', { level: 2, name: '로그인 방법' });
+  await screen.findByRole('heading', { level: 2, name: '인증 및 보안' });
   // The providers' answer: every row not linked then has 연결하기 or the off line. A linked row's
   // 연결 끊기 comes from `me` alone, before that answer, so it is no sign of it.
   await waitFor(() => {
@@ -93,7 +94,7 @@ async function settled(): Promise<void> {
 }
 
 describe('내 정보 account settings', () => {
-  it('has the 명함, then 로그인 방법 with the passkeys under it, and no 계정 group', async () => {
+  it('has the 명함, then 인증 및 보안 with 연결된 계정 and 패스키, and no 계정 group', async () => {
     serve();
     render(<App />);
     await settled();
@@ -101,7 +102,13 @@ describe('내 정보 account settings', () => {
     const headings = within(main())
       .getAllByRole('heading')
       .map((heading) => `${heading.tagName} ${heading.textContent}`);
-    expect(headings).toEqual(['H1 내 정보', 'H2 명함', 'H2 로그인 방법', 'H3 패스키']);
+    expect(headings).toEqual([
+      'H1 내 정보',
+      'H2 명함',
+      'H2 인증 및 보안',
+      'H3 연결된 계정',
+      'H3 패스키',
+    ]);
     expect(document.title).toBe('내 정보 · 몰루 아카이브');
   });
 
@@ -127,9 +134,7 @@ describe('내 정보 account settings', () => {
     expect(within(discord).getByText('연결 안 됨')).toBeTruthy();
     expect(within(discord).getByRole('button', { name: '연결하기' })).toBeTruthy();
     expect(
-      screen.getByText(
-        'Google과 Discord를 둘 다 연결해 두면 하나를 쓸 수 없게 되어도 로그인할 수 있습니다.',
-      ),
+      screen.getByText('둘 다 연결해 두면 하나를 쓸 수 없게 되어도 로그인할 수 있습니다.'),
     ).toBeTruthy();
   });
 
@@ -210,11 +215,12 @@ describe('내 정보 account settings', () => {
     await settled();
 
     fireEvent.click(await rowButton('Discord', '연결하기'));
-    const line = await within(main()).findByRole('alert');
-    expect(line.textContent).toBe('이미 연결한 로그인 방법입니다.');
+    const toast = await within(main()).findByRole('alert');
+    expect(toast.textContent).toBe('이미 연결한 로그인 방법입니다.');
     await waitFor(() => expect(within(row('Discord')).getByText('연결됨')).toBeTruthy());
-    // The button became 연결 끊기: the focus is on the line, not lost to the body.
-    await waitFor(() => expect(document.activeElement).toBe(line));
+    // The button became 연결 끊기: the focus is on it, not lost to the body.
+    const unlink = await rowButton('Discord', '연결 끊기');
+    await waitFor(() => expect(document.activeElement).toBe(unlink));
     expect(server.requests().filter((each) => each === 'GET /api/v1/me')).toHaveLength(2);
     expect(goTo).not.toHaveBeenCalled();
   });
@@ -234,12 +240,12 @@ describe('내 정보 account settings', () => {
     await settled();
 
     fireEvent.click(await rowButton('Discord', '연결하기'));
-    const line = await within(main()).findByRole('alert');
-    expect(line.textContent).toBe('지금은 연결할 수 없는 로그인 방법입니다.');
-    // The line is in the DOM at the commit, but the focus moves in the effect after it: the
-    // failure came in a promise, not an event, so React runs that effect in a later task.
-    await waitFor(() => expect(document.activeElement).toBe(line));
+    const toast = await within(main()).findByRole('alert');
+    expect(toast.textContent).toBe('지금은 연결할 수 없는 로그인 방법입니다.');
+    // The row has no button now: the focus goes to the area's heading, and stays there once the
+    // providers' answer has taken the button away (docs 65.2).
     await within(row('Discord')).findByText('지금은 연결할 수 없습니다.');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '연결된 계정' }));
   });
 
   it('says the start failed for anything else, and goes home when the session ended', async () => {
@@ -273,16 +279,39 @@ describe('내 정보 account settings', () => {
     ],
     ['cancelled', 'status', 'Discord 연결을 취소했습니다.'],
     ['error', 'alert', 'Discord 계정을 연결하지 못했습니다. 다시 시도해 주세요.'],
-  ])('shows the link result %s once, focused, and removes the flag', async (result, role, text) => {
-    openAt(`/me?link=${result}&provider=discord`);
-    serve(member({ identities: BOTH }));
-    render(<App />);
+  ])(
+    'shows the link result %s as a toast, focuses the row, and removes the flag',
+    async (result, role, text) => {
+      openAt(`/me?link=${result}&provider=discord`);
+      serve(member({ identities: BOTH }));
+      render(<App />);
 
-    const line = await within(main()).findByText(text);
-    expect(line.getAttribute('role')).toBe(role);
-    await waitFor(() => expect(document.activeElement).toBe(line));
-    await waitFor(() => expect(window.location.search).toBe(''));
-    expect(window.location.pathname).toBe('/me');
+      if (role === 'status') await waitFor(() => expect(doneToast()).toBe(text));
+      else expect((await within(main()).findByRole('alert')).textContent).toBe(text);
+      const unlink = await rowButton('Discord', '연결 끊기');
+      await waitFor(() => expect(document.activeElement).toBe(unlink));
+      await waitFor(() => expect(window.location.search).toBe(''));
+      expect(window.location.pathname).toBe('/me');
+    },
+  );
+
+  it('waits for the providers before it focuses 연결하기 after a cancelled link', async () => {
+    openAt('/me?link=cancelled&provider=discord');
+    let answer: (response: Response) => void = () => {};
+    serve(member(), {
+      routes: {
+        'GET /api/v1/signup': () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    render(<App />);
+    await waitFor(() => expect(doneToast()).toBe('Discord 연결을 취소했습니다.'));
+    await act(async () => answer(Response.json(signupStatus())));
+
+    const relink = await rowButton('Discord', '연결하기');
+    await waitFor(() => expect(document.activeElement).toBe(relink));
   });
 
   it('shows nothing for a flag it does not know, and still removes it', async () => {
@@ -291,7 +320,8 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
     await waitFor(() => expect(window.location.search).toBe(''));
-    expect(document.querySelector('.account-line')).toBeNull();
+    expect(doneToast()).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
 
     cleanup();
     openAt('/me?link=done&provider=Evil%20Corp');
@@ -299,7 +329,8 @@ describe('내 정보 account settings', () => {
     render(<App />);
     await settled();
     await waitFor(() => expect(window.location.search).toBe(''));
-    expect(document.querySelector('.account-line')).toBeNull();
+    expect(doneToast()).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(/Evil/)).toBeNull();
   });
 
@@ -334,8 +365,7 @@ describe('내 정보 account settings', () => {
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: '취소' }));
 
     fireEvent.click(within(dialog).getByRole('button', { name: '연결 끊기' }));
-    const line = await within(main()).findByRole('status');
-    expect(line.textContent).toBe('Google 연결을 끊었습니다.');
+    await waitFor(() => expect(doneToast()).toBe('Google 연결을 끊었습니다.'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(row('Google')).getByText('연결 안 됨')).toBeTruthy();
     const relink = await rowButton('Google', '연결하기');
@@ -344,13 +374,9 @@ describe('내 정보 account settings', () => {
     expect(request?.headers.get('X-XSRF-TOKEN')).toBe('settings-token');
     // The other account is the last one now.
     expect(isOff(await rowButton('Discord', '연결 끊기'))).toBe(true);
-
-    // The next press in the section takes the line away.
-    fireEvent.click(relink);
-    expect(within(main()).queryByText('Google 연결을 끊었습니다.')).toBeNull();
   });
 
-  it('closes on lastSocialAccount, reloads me and focuses the line', async () => {
+  it('closes on lastSocialAccount, reloads me and focuses the row', async () => {
     let me = member({ identities: BOTH });
     const server = serve(me, {
       routes: {
@@ -366,12 +392,13 @@ describe('내 정보 account settings', () => {
 
     fireEvent.click(await rowButton('Google', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
-    const line = await within(main()).findByRole('alert');
-    expect(line.textContent).toBe(
+    const toast = await within(main()).findByRole('alert');
+    expect(toast.textContent).toBe(
       'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(line));
+    const kept = await rowButton('Google', '연결 끊기');
+    await waitFor(() => expect(document.activeElement).toBe(kept));
     await waitFor(() => expect(within(row('Discord')).getByText('연결 안 됨')).toBeTruthy());
     expect(server.requests().filter((each) => each === 'GET /api/v1/me')).toHaveLength(2);
   });
@@ -405,7 +432,7 @@ describe('내 정보 account settings', () => {
     );
   });
 
-  it('closes on adminIdentity, reloads me and focuses the line', async () => {
+  it('closes on adminIdentity, reloads me and focuses the row', async () => {
     let me = member({ identities: BOTH });
     const server = serve(me, {
       routes: {
@@ -421,10 +448,11 @@ describe('내 정보 account settings', () => {
 
     fireEvent.click(await rowButton('Google', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
-    const line = await within(main()).findByRole('alert');
-    expect(line.textContent).toBe('관리자로 지정된 로그인 방법은 끊을 수 없습니다.');
+    const toast = await within(main()).findByRole('alert');
+    expect(toast.textContent).toBe('관리자로 지정된 로그인 방법은 끊을 수 없습니다.');
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(line));
+    const kept = await rowButton('Google', '연결 끊기');
+    await waitFor(() => expect(document.activeElement).toBe(kept));
     await waitFor(() =>
       expect(isOff(within(row('Google')).getByRole('button', { name: '연결 끊기' }))).toBe(true),
     );
@@ -440,7 +468,7 @@ describe('내 정보 account settings', () => {
 
     fireEvent.click(await rowButton('Discord', '연결 끊기'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '연결 끊기' }));
-    expect((await within(main()).findByRole('status')).textContent).toBe('이미 끊은 연결입니다.');
+    await waitFor(() => expect(doneToast()).toBe('이미 끊은 연결입니다.'));
   });
 
   it('keeps the dialog open with its error line for any other failure', async () => {

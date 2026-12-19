@@ -594,12 +594,27 @@
   min-width: 0;
 }
 
-.home-story-text b {
+.home-story-text :is(b, .home-story-title, .home-story-original) {
   overflow: hidden;
-  font-size: var(--size-xs);
-  font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.home-story-text b {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The chapter title in quotes, then the Japanese original as a small line (v1.220). */
+.home-story-title {
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.home-story-original {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .home-story-text small {
