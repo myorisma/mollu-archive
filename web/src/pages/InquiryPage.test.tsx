@@ -103,6 +103,8 @@ describe('the member form', () => {
     expect(server.requests()).not.toContain(SEND);
     expect(errorsOf(chip('제안'))).toEqual(['종류를 골라 주세요.']);
     expect(errorsOf(body())).toEqual(['내용을 적어 주세요.']);
+    // The focus moves on the next frame (the fields drawn first): wait for that frame, not timers.
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
     expect(document.activeElement).toBe(chip('제안'));
   });
 
