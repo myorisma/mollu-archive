@@ -118,6 +118,19 @@ describe('the member form', () => {
     expect(errorsOf(mail)).toEqual(['메일 주소를 확인해 주세요.']);
   });
 
+  it('leaves out a 보낸 곳 longer than the server takes, so the inquiry still goes', async () => {
+    const long = `/tactics?q=${'%ED%95%9C'.repeat(60)}`;
+    const server = await open({}, undefined, { from: long });
+    fireEvent.click(chip('제안'));
+    fireEvent.change(body(), { target: { value: '긴 검색에서 보냄' } });
+    fireEvent.click(sendButton());
+    await act(() => settle());
+    expect(server.sent.find((each) => each.method === 'POST')?.body).toEqual({
+      kind: 'suggestion',
+      body: '긴 검색에서 보냄',
+    });
+  });
+
   it('sends, says so in a toast, empties the form and puts it on top of 보낸 문의', async () => {
     const server = await open({}, undefined, { from: '/tactics?boss=binah' });
     expect(screen.getByText('보낸 곳: /tactics?boss=binah')).toBeTruthy();
@@ -206,6 +219,18 @@ describe('보낸 문의', () => {
   it('says there is none yet', async () => {
     await open();
     expect(screen.getByText('보낸 문의가 없습니다.')).toBeTruthy();
+  });
+
+  it('shows a row once when the next page repeats it (one sent on this visit shifts the pages)', async () => {
+    const first = Array.from({ length: 20 }, (_, index) => sentItem({ id: 100 - index }));
+    await open({
+      [MINE(0)]: () => Response.json({ items: first, hasMore: true }),
+      [MINE(1)]: () =>
+        Response.json({ items: [sentItem({ id: 81 }), sentItem({ id: 80 })], hasMore: false }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    await act(() => settle());
+    expect(document.querySelectorAll('.inquiry-row')).toHaveLength(21);
   });
 
   it('lists 20 at a time with 더 보기, each row opening to the full text', async () => {

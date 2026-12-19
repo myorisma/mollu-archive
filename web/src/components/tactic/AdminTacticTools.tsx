@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError, hideTactic, suspendMember, unhideTactic } from '../../api';
 import { errorMessage } from '../../errorMessages';
 import { useGameButton } from '../GameButton';
@@ -29,7 +29,15 @@ export function AdminTacticTools({
   const [asking, setAsking] = useState<'hide' | 'suspend' | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // 숨기기 and 숨김 풀기 take each other's place: one ref, and after a change the focus goes to the
+  // button drawn now, as the one pressed is gone (59.1).
   const hideButton = useRef<HTMLButtonElement>(null);
+  const shownHidden = useRef(hidden);
+  useEffect(() => {
+    if (shownHidden.current === hidden) return;
+    shownHidden.current = hidden;
+    hideButton.current?.focus();
+  }, [hidden]);
   const suspendButton = useRef<HTMLButtonElement>(null);
   const danger = useGameButton('sub', { small: true, className: 'is-danger' });
   const plain = useGameButton('sub', { small: true });
@@ -56,6 +64,7 @@ export function AdminTacticTools({
         <span className="read-admin-label">관리자</span>
         {hidden ? (
           <button
+            ref={hideButton}
             type="button"
             className={plain.className}
             style={plain.style}

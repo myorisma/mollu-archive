@@ -129,8 +129,21 @@ describe("the admin's row (66.6)", () => {
     await act(() => settle());
     expect(server.sent.at(-1)?.body).toEqual({ reason: '도배' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: '숨김 풀기' })).toBeTruthy();
+    const unhide = screen.getByRole('button', { name: '숨김 풀기' });
+    // The dialog's button is gone with the swap: the focus goes to the button that took its place (59.1).
+    expect(document.activeElement).toBe(unhide);
     expect(toastText()).toBe('숨겼습니다.');
+  });
+
+  it('puts the focus on 숨기기 after 숨김 풀기 (59.1)', async () => {
+    await openRead(
+      { ...shared, hidden: true } as Partial<TacticResponse>,
+      { [`POST /api/v1/admin/tactics/${ID}/unhide`]: () => new Response(null, { status: 204 }) },
+      admin,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '숨김 풀기' }));
+    await act(() => settle());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '숨기기' }));
   });
 
   it('suspends the author by the member ID the read gives the admin', async () => {

@@ -31,6 +31,9 @@ import { useArrivalFocus } from '../useArrivalFocus';
  * list, or for a guest the way to sign in and the email address. A link from a 신고 button brings
  * the address to report and chooses 콘텐츠 신고; the page a link came from is sent as "보낸 곳".
  */
+/** The server's limit on the page the inquiry was sent from (InquiryService URL_MAX). */
+const FROM_PATH_MAX = 500;
+
 export function InquiryPage() {
   const { account } = useAccount();
   const arrival = (useLocation().state ?? {}) as InquiryArrival;
@@ -224,7 +227,8 @@ function MemberInquiry({
         url: url.trim() || undefined,
         reportReason: report ? (reason ?? undefined) : undefined,
         replyEmail: email.trim() || undefined,
-        fromPath: from,
+        // The server takes 500 characters; a longer one (a long search) is left out, not refused.
+        fromPath: from !== undefined && [...from].length <= FROM_PATH_MAX ? from : undefined,
       });
       setKind(null);
       setReason(null);
@@ -421,11 +425,15 @@ function SentInquiries({ sent }: { sent: MyInquiry[] }) {
     fetchMyInquiries(page, signal)
       .then((answer) => {
         setFailure(null);
-        setLoaded((now) => ({
-          items: [...(now?.items ?? []), ...answer.items],
-          hasMore: answer.hasMore,
-          page,
-        }));
+        // One sent on this visit shifts the pages by one, so a later page may repeat a row.
+        setLoaded((now) => {
+          const had = new Set((now?.items ?? []).map((each) => each.id));
+          return {
+            items: [...(now?.items ?? []), ...answer.items.filter((each) => !had.has(each.id))],
+            hasMore: answer.hasMore,
+            page,
+          };
+        });
       })
       .catch((error: unknown) => {
         if (!signal?.aborted) setFailure(error);
