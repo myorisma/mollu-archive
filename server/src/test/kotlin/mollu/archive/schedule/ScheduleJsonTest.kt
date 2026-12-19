@@ -15,6 +15,17 @@ class ScheduleJsonTest {
         val all =
             listOf(
                 PickupDetails(listOf(91018, 91001), PickupRunType.FIRST),
+                MainStoryDetails(1, "Vol.1 가짜 편", 3),
+                MainStoryDetails(
+                    2,
+                    "Vol.2 가짜 편",
+                    1,
+                    MainStoryHalf.FIRST,
+                    "가짜 제목",
+                    "仮編",
+                    "仮の題",
+                    "stories/main-volume/vol-4",
+                ),
                 TimeAttackDetails(1, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY)),
                 TimeAttackDetails(null, DungeonType.SHOOTING, Terrain.STREET, listOf(ArmorType.LIGHT)),
                 MultiFloorRaidDetails(1000001, Terrain.OUTDOOR, listOf(ArmorType.SPECIAL), "테스트층보스"),
@@ -43,6 +54,7 @@ class ScheduleJsonTest {
             """{"studentIds":[91018,91001],"runType":"first"}""",
             ScheduleJson.write(PickupDetails(listOf(91018, 91001), PickupRunType.FIRST)),
         )
+        assertEquals("""{"part":1,"volume":"Vol.1","chapter":2}""", ScheduleJson.write(MainStoryDetails(1, "Vol.1", 2)))
     }
 
     @Test
@@ -176,7 +188,11 @@ class ScheduleJsonTest {
         )
         val rejected =
             listOf(
-                ScheduleKind.MAIN_STORY to """{"volume": "", "chapter": 1}""",
+                ScheduleKind.MAIN_STORY to """{"part": 1, "volume": "", "chapter": 1}""",
+                ScheduleKind.MAIN_STORY to """{"volume": "Vol.1", "chapter": 1}""",
+                ScheduleKind.MAIN_STORY to """{"part": 0, "volume": "Vol.1", "chapter": 1}""",
+                ScheduleKind.MAIN_STORY to """{"part": 1, "volume": "Vol.1", "chapter": 1, "half": "middle"}""",
+                ScheduleKind.MAIN_STORY to """{"part": 1, "volume": "Vol.1", "chapter": 1, "pictureKey": "events/x"}""",
                 ScheduleKind.MAIN_STORY to """{"volume": 9, "chapter": 1}""",
                 ScheduleKind.MAIN_STORY to """{"volume": "Vol.1"}""",
                 ScheduleKind.EVENT to """{"eventId": 1, "runType": "later"}""",
@@ -193,7 +209,7 @@ class ScheduleJsonTest {
     private fun sample(kind: ScheduleKind): String =
         when (kind) {
             ScheduleKind.MAIN_STORY -> {
-                """{"volume": "Vol.9", "chapter": 1}"""
+                """{"part": 2, "volume": "Vol.9", "chapter": 1, "half": "second", "chapterTitle": "가짜 제목", "volumeOriginal": "仮編", "chapterTitleOriginal": "仮の題", "pictureKey": "stories/main-volume/vol-4"}"""
             }
 
             ScheduleKind.EVENT -> {

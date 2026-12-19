@@ -91,6 +91,7 @@ describe('게임 업데이트 노트 (direction.md 50.5, home plan 5.1)', () => 
       note([
         {
           kind: 'main_story',
+          part: 1,
           volume: 'Vol.F',
           chapter: 3,
           startsAt: '2026-12-08T11:00:00+09:00',
@@ -99,6 +100,6 @@ describe('게임 업데이트 노트 (direction.md 50.5, home plan 5.1)', () => 
       now,
     );
     expect(view.maintenance).toEqual([]);
-    expect(view.lines).toEqual(['메인 스토리 Vol.F 3장 · 12월 8일부터']);
+    expect(view.lines).toEqual(['메인 스토리 1부 Vol.F 3장 · 12월 8일부터']);
   });
 });

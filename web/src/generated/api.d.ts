@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/schedule/main-story-pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mainStoryPictures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/schedule/preview": {
         parameters: {
             query?: never;
@@ -1050,7 +1066,14 @@ export interface components {
         ForecastMainStoryResponse: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             volume: string;
+            volumeOriginal?: string | null;
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
@@ -1221,10 +1244,17 @@ export interface components {
         HomeMainStoryChapter: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             pictureUrl?: string | null;
             /** Format: date-time */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
         };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
@@ -1291,19 +1321,31 @@ export interface components {
             afterMaintenance?: boolean | null;
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
             /** Format: date-time */
             endsAt?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "main_story";
+            /** Format: int32 */
+            part: number;
+            pictureKey?: string | null;
             /**
              * Format: date-time
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
+        };
+        MainStoryPictureResponse: {
+            key: string;
+            url: string;
         };
         MaintenanceEntry: {
             afterMaintenance?: boolean | null;
@@ -2659,6 +2701,35 @@ export interface operations {
                 };
             };
             /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    mainStoryPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainStoryPictureResponse"][];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
             403: {
                 headers: {
                     [name: string]: unknown;

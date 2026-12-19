@@ -18,6 +18,7 @@ import {
   RECRUIT_KIND_LABELS,
   TERRAIN_LABELS,
 } from './labels';
+import { type ChapterName, mainStoryLabel, mainStoryOriginal } from './scheduleText';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The words and the dates of the 미래시 screen (docs/design/direction.md 5.14; plan section 5).
@@ -423,11 +424,6 @@ export function kindTone(kind: ForecastItem['kind']): string {
     default:
       return 'other';
   }
-}
-
-/** A main story chapter as the screen writes it: "{volume} {chapter}장" (direction.md 5.14). */
-export function mainStoryLabel(story: { volume: string; chapter: number }): string {
-  return `${story.volume} ${story.chapter}장`;
 }
 
 /** The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order. */
@@ -903,7 +899,7 @@ function noteWhat(entry: ScheduleEntry, names: HomeUpdateNote['names']): string 
     case 'time_attack':
       return `${DUNGEON_LABELS[entry.dungeonType]} ${TERRAIN_LABELS[entry.terrain]}`;
     case 'main_story':
-      return `${entry.volume} ${entry.chapter}장`;
+      return mainStoryLabel(entry);
     case 'tactical_challenge':
       return `시즌 ${entry.season}`;
     case 'other':
@@ -947,15 +943,31 @@ export function updateNote(note: HomeUpdateNote, now: Date): UpdateNoteView {
 }
 
 /** A region's latest main story chapter as `GET /home` sends it (spec 8 `mainStory`). */
-type LatestChapter = { volume: string; chapter: number; startsAt: string } | null | undefined;
+type LatestChapter =
+  | (ChapterName & {
+      chapterTitle?: string | null;
+      volumeOriginal?: string | null;
+      chapterTitleOriginal?: string | null;
+      startsAt: string;
+    })
+  | null
+  | undefined;
 
-/** One line of the home's 메인 스토리 (design 62.8). */
-export type MainStoryLine = { region: string; name: string; date: string; ago: string };
+/** One line of the home's 메인 스토리 (design 62.8); `title` and `original` null when none. */
+export type MainStoryLine = {
+  region: string;
+  name: string;
+  title: string | null;
+  original: string | null;
+  date: string;
+  ago: string;
+};
 
 /**
  * The home's 메인 스토리 lines (design 62.8): 한국 then 일본, each the name as the 미래시 writes it,
- * "12월 11일 업데이트" and "7일 전" ("오늘" on the day); one "한국 · 일본" line with the Korean date
- * when both are the same chapter; a region with none has no line.
+ * the chapter title, the Japanese original, "12월 11일 업데이트" and "7일 전" ("오늘" on the day);
+ * one "한국 · 일본" line with the Korean entry when both are the same chapter (part, volume, chapter
+ * and half, spec 6.2); a region with none has no line.
  */
 export function mainStoryLines(
   story: { kr?: LatestChapter; jp?: LatestChapter },
@@ -966,12 +978,21 @@ export function mainStoryLines(
     return {
       region,
       name: mainStoryLabel(chapter),
+      title: chapter.chapterTitle ?? null,
+      original: mainStoryOriginal(chapter),
       date: `${dayLabel(chapter.startsAt, seoulYear(now))} 업데이트`,
       ago: days > 0 ? `${days}일 전` : '오늘',
     };
   };
   const { kr, jp } = story;
-  if (kr && jp && kr.volume === jp.volume && kr.chapter === jp.chapter)
+  if (
+    kr &&
+    jp &&
+    kr.part === jp.part &&
+    kr.volume === jp.volume &&
+    kr.chapter === jp.chapter &&
+    (kr.half ?? null) === (jp.half ?? null)
+  )
     return [line('한국 · 일본', kr)];
   return [...(kr ? [line('한국', kr)] : []), ...(jp ? [line('일본', jp)] : [])];
 }

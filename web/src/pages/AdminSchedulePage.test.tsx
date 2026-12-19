@@ -86,6 +86,11 @@ function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = (
     'GET /api/v1/icons': () => problem(404),
     'GET /api/v1/admin/schedule': () => Response.json(list()),
     'GET /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    'GET /api/v1/admin/schedule/main-story-pictures': () =>
+      Response.json([
+        { key: 'stories/main-volume/fake-1', url: '/images/stories/main-volume/fake-1-0.webp' },
+        { key: 'stories/main-volume/fake-2', url: '/images/stories/main-volume/fake-2-0.webp' },
+      ]),
     ...routes,
   });
 }
@@ -207,6 +212,63 @@ describe('AdminSchedulePage', () => {
     expect(put?.headers.get('X-XSRF-TOKEN')).toBe('schedule-token');
     expect(draftField().value).toBe('');
     expect(await screen.findByRole('table', { name: /저장한 공지/ })).toBeTruthy();
+  });
+
+  it("fills a main story's picture from its volume's last saved entry, and a pick previews again", async () => {
+    const story = (chapter: number, pictureKey?: string) => ({
+      kind: 'main_story' as const,
+      startsAt: `2026-01-0${chapter}T11:00+09:00`,
+      part: 2,
+      volume: 'Vol.2 가짜 편',
+      chapter,
+      ...(pictureKey ? { pictureKey } : {}),
+    });
+    const savedList: ScheduleList = {
+      ...EMPTY_LIST,
+      notices: [
+        { ...NOTICE, entries: [story(1, 'stories/main-volume/fake-1')] },
+        { ...NOTICE, sourceUrl: `${URL_1}0`, entries: [story(2, 'stories/main-volume/fake-2')] },
+      ],
+    };
+    const server = serve(
+      {
+        'POST /api/v1/admin/schedule/preview': (request) =>
+          Response.json({
+            notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+            names: NAMES,
+          }),
+        'PUT /api/v1/admin/schedule': () => Response.json({ ...PREVIEW, replaced: 0 }),
+      },
+      () => savedList,
+    );
+    render(<App />);
+    await screen.findAllByRole('table', { name: /저장한 공지/ });
+    const draft = { sourceUrl: URL_1, noticeDate: '2026-01-01', entries: [story(3)] };
+    fireEvent.change(draftField(), { target: { value: JSON.stringify(draft) } });
+    fireEvent.click(button('미리보기'));
+
+    // The last saved entry of the volume (chapter 2) gives its key; the text shows it.
+    const pick = await screen.findByRole('group', { name: 'Vol.2 가짜 편 권 그림' });
+    const chosen = () =>
+      within(pick)
+        .getAllByRole('radio')
+        .filter((radio) => (radio as HTMLInputElement).checked)
+        .map((radio) => radio.parentElement?.textContent);
+    expect(chosen()).toEqual(['fake-2']);
+    const previews = () =>
+      server.sent.filter((request) => request.method === 'POST').map((request) => request.body);
+    expect(previews()).toEqual([{ ...draft, entries: [story(3, 'stories/main-volume/fake-2')] }]);
+    expect(JSON.parse(draftField().value)).toEqual(previews()[0]);
+
+    // 그림 없음 previews the text without the key, and does not fill it again.
+    fireEvent.click(within(pick).getByRole('radio', { name: '그림 없음' }));
+    await waitFor(() => expect(previews()).toHaveLength(2));
+    await waitFor(() => expect(chosen()).toEqual(['그림 없음']));
+    expect(previews()[1]).toEqual(draft);
+    await waitFor(() => expect(isOff(button('저장'))).toBe(false));
+    fireEvent.click(button('저장'));
+    await screen.findByText(/저장했습니다/);
+    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(draft);
   });
 
   it('lists every refused field of a draft', async () => {

@@ -263,6 +263,123 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
+// 62.8 (v1.220, layout A): made-up names as long as the longest real ones ("2부 Vol.2 … 편 1장 전반"
+// with its title, "2부 Ex. … 편 3장" with its original, "1부 Vol.4 … 편 3장"). At the panel widths,
+// light and dark, the name, the quoted title and the original each keep one line uncut, and from
+// 60rem the notes under the panel still show one whole notice.
+const STORY_NOTE = (thread: number, day: string) => ({
+  sourceUrl: `https://forum.nexon.com/bluearchive/board_view?thread=${thread}`,
+  noticeDate: `2026-12-${day}`,
+  entries: [
+    {
+      kind: 'maintenance',
+      startsAt: `2026-12-${day}T03:00+09:00`,
+      endsAt: `2026-12-${day}T08:00+09:00`,
+    },
+    { kind: 'other', startsAt: `2026-12-${day}T11:00+09:00`, label: '가짜 출석 행사' },
+    {
+      kind: 'other',
+      startsAt: `2026-12-${day}T11:00+09:00`,
+      endsAt: '2026-12-30T03:59+09:00',
+      label: '가짜 미션 행사',
+    },
+  ],
+  names: { bosses: [], events: [], multiFloorRaids: [], students: [] },
+});
+const STORY_PICTURE = svg(983, 345, '<path d="M60 0H983L923 345H0Z" fill="#456"/>');
+const LONG_STORIES = {
+  half: {
+    part: 2,
+    volume: 'Vol.2 가짜바다섬 편',
+    chapter: 1,
+    half: 'first',
+    chapterTitle: '눈속임에 비친 가짜선',
+    startsAt: '2026-12-11T02:00:00Z',
+    pictureUrl: '/images/stories/main-volume/fake-2.webp',
+  },
+  original: {
+    part: 2,
+    volume: 'Ex. 가짜추적 편',
+    chapter: 3,
+    chapterTitle: '꿈속의 가짜 열차',
+    volumeOriginal: 'Ex.「ニセ追跡」編',
+    chapterTitleOriginal: '夢の中の偽列車',
+    startsAt: '2026-12-04T02:00:00Z',
+    pictureUrl: null,
+  },
+  volume: {
+    part: 1,
+    volume: 'Vol.4 가짜바노그의 토끼 편',
+    chapter: 3,
+    chapterTitle: '눈속임에 비친 가짜선',
+    startsAt: '2026-12-11T02:00:00Z',
+    pictureUrl: '/images/stories/main-volume/fake-2.webp',
+  },
+};
+for (const theme of THEMES) {
+  for (const width of [1920, 1440, 1280, 390]) {
+    test(`at ${width} in ${theme} the home's main story names keep one line, and the notes a notice`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      await page.route('**/images/stories/main-volume/**', (route) =>
+        route.fulfill({ contentType: 'image/svg+xml', body: STORY_PICTURE }),
+      );
+      await page.setViewportSize({ width, height: 900 });
+      for (const kr of [LONG_STORIES.half, LONG_STORIES.volume]) {
+        await page.route('**/api/v1/home', (route) =>
+          route.fulfill({
+            json: {
+              birthdays: [],
+              updateNotes: [STORY_NOTE(3, '18'), STORY_NOTE(2, '11'), STORY_NOTE(1, '04')],
+              mainStory: { kr, jp: LONG_STORIES.original },
+              tacticalChallengeNext: null,
+            },
+          }),
+        );
+        await page.goto('/');
+        const panel = page.locator('.home-story');
+        await expect(panel.locator('.home-story-original')).toHaveText(
+          'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
+        );
+        await expect(panel.locator('.home-story-art')).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const measured = await page.evaluate(() => {
+          const rect = (element: Element | null) => element?.getBoundingClientRect();
+          const cut = [
+            ...document.querySelectorAll(
+              '.home-story-text :is(b, .home-story-title, .home-story-original)',
+            ),
+          ]
+            .filter((each) => each.scrollWidth > each.clientWidth)
+            .map((each) => each.textContent);
+          const scroll = rect(document.querySelector('.home-notes-scroll'));
+          const note = rect(document.querySelector('.home-note'));
+          return {
+            cut,
+            panel: rect(document.querySelector('.home-story'))?.height ?? 0,
+            panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
+            notes: scroll?.height ?? 0,
+            // The scroll area's last 28px are its faded padding (62.7).
+            noteShown: note && scroll ? scroll.bottom - 28 - note.bottom : 0,
+            region: [...document.querySelectorAll('.home-story-region')].map(
+              (each) => each.textContent,
+            ),
+          };
+        });
+        console.log(
+          `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth}), notes ${measured.notes}px, first notice margin ${measured.noteShown}px`,
+        );
+        expect(measured.region).toEqual(['한국', '일본']);
+        expect(measured.cut).toEqual([]);
+        if (width >= 1280) expect(measured.noteShown).toBeGreaterThanOrEqual(0);
+        await page.unroute('**/api/v1/home');
+      }
+    });
+  }
+}
+
 // 62.2: the event name reads in every hero form and theme: white on the scene's dark scrim (base.css
 // makes every h3 --ink, so the scene must override it), --ink as every panel heading on the paper panel.
 for (const theme of ['light', 'dark'] as const) {
@@ -1404,7 +1521,7 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
   const forecast = sampleForecast();
   const story = forecast.items.find((item) => item.kind === 'main_story');
   if (!story?.mainStory) throw new Error('the sample has no main story');
-  story.mainStory = { volume, chapter: 3 };
+  story.mainStory = { part: 1, volume, chapter: 3 };
   await serveForecast(page);
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
   await page.setViewportSize({ width: 320, height: 800 });
@@ -1412,9 +1529,9 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
   await waitForRows(page);
 
   const name = page.locator('.future-name.future-fit');
-  await expect(name).toHaveText(`${volume} 3장`);
+  await expect(name).toHaveText(`1부 ${volume} 3장`);
   await expect(name).toHaveClass(/is-step/);
-  await expect(name).toHaveAttribute('title', `${volume} 3장`);
+  await expect(name).toHaveAttribute('title', `1부 ${volume} 3장`);
   const fit = await name.evaluate((element) => ({
     size: getComputedStyle(element).fontSize,
     lineHeight: Number.parseFloat(getComputedStyle(element).lineHeight),
@@ -1429,12 +1546,12 @@ test('at 320 a 40-character main story volume keeps to one line, stepped down an
 });
 
 // A name measured before the site font arrives is measured again once it loads: with the fallback
-// font "Vol.4 카르바노그의 토끼 편 2장" needs the 16px step at 320, with 경기천년제목 it fits at 18px.
+// font "1부 Vol.4 가짜바노 토끼 편 2장" may need the 16px step at 320, with 경기천년제목 it fits at 18px.
 test('at 320 a main story name is fitted again after the font loads late', async ({ page }) => {
   const forecast = sampleForecast();
   const story = forecast.items.find((item) => item.kind === 'main_story');
   if (!story?.mainStory) throw new Error('the sample has no main story');
-  story.mainStory = { volume: 'Vol.4 카르바노그의 토끼 편', chapter: 2 };
+  story.mainStory = { part: 1, volume: 'Vol.4 가짜바노 토끼 편', chapter: 2 };
   await serveForecast(page);
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
   // The title font comes 4s late, after the first measure.
@@ -1448,10 +1565,34 @@ test('at 320 a main story name is fitted again after the font loads late', async
   await page.evaluate(() => document.fonts.ready);
 
   const name = page.locator('.future-name.future-fit');
-  await expect(name).toHaveText('Vol.4 카르바노그의 토끼 편 2장');
+  await expect(name).toHaveText('1부 Vol.4 가짜바노 토끼 편 2장');
   await expect(name).not.toHaveClass(/is-step/);
   expect(await name.evaluate((element) => getComputedStyle(element).fontSize)).toBe('18px');
   await expect(name).not.toHaveAttribute('title');
+});
+
+// 62.8 (v1.220): the 미래시 writes the home's first line, 부 and half included; the longest name
+// (made up, as long as "2부 Vol.2 … 편 1장 전반") keeps one line uncut on the card at 390.
+test('at 390 the 미래시 writes a main story with its part and half, uncut', async ({ page }) => {
+  const forecast = sampleForecast();
+  const story = forecast.items.find((item) => item.kind === 'main_story');
+  if (!story?.mainStory) throw new Error('the sample has no main story');
+  story.mainStory = { part: 2, volume: 'Vol.2 가짜바다섬 편', chapter: 1, half: 'first' };
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/future');
+  await waitForRows(page);
+  await page.evaluate(() => document.fonts.ready);
+
+  const name = page.locator('.future-name.future-fit');
+  await expect(name).toHaveText('2부 Vol.2 가짜바다섬 편 1장 전반');
+  const fit = await name.evaluate((element) => ({
+    size: getComputedStyle(element).fontSize,
+    cut: element.scrollWidth > element.clientWidth,
+  }));
+  console.log(`MEASURE future 390: ${fit.size}, cut ${fit.cut}`);
+  expect(fit.cut).toBe(false);
 });
 
 /** The 8-week timeline's scrolling region. */

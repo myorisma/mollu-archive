@@ -200,9 +200,17 @@ data class ForecastMultiFloorRaidResponse(
 )
 
 data class ForecastMainStoryResponse(
+    /** The 부, from 1 (spec 8 v1.219). */
+    val part: Int,
     /** The volume label as entered ("Vol.0 총학생회 편", spec 6.2). */
     val volume: String,
     val chapter: Int,
+    /** Null when the chapter is not split. */
+    val half: MainStoryHalf?,
+    val chapterTitle: String?,
+    /** The Japanese originals of a provisional [volume] and [chapterTitle]; null when there are none. */
+    val volumeOriginal: String?,
+    val chapterTitleOriginal: String?,
 )
 
 data class ForecastStudentResponse(
