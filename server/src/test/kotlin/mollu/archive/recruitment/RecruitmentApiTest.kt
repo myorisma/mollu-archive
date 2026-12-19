@@ -508,4 +508,24 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.record.students[0].tagSource") { value("manual") }
         }
     }
+
+    @Test
+    fun `an own tag the rule comes to agree with stays the member's on a re-save`() {
+        val october = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_10001)
+        save(october, """{"gemPulls": 10, "endStack": 0}""")
+        // c = 100: the rule says half; the member sets ceiling (no pin).
+        val own =
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "memo": "메모",
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}]}"""
+        save(november, own)
+        // The earlier record now ends at 100, so the rule says ceiling too (c = 200).
+        save(october, """{"gemPulls": 10, "endStack": 100}""")
+        save(november, own).andExpect { jsonPath("$.record.students[0].tagSource") { value("manual") } }
+        // The rule moves back: the member's ceiling stays.
+        save(october, """{"gemPulls": 10, "endStack": 0}""")
+        record(november).andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("ceiling") }
+            jsonPath("$.record.students[0].tagSource") { value("manual") }
+        }
+    }
 }

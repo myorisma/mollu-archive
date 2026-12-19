@@ -61,7 +61,7 @@ class RecruitmentBannerImportTest : TacticDbTest() {
     }
 
     @Test
-    fun `a reviewed file is upserted by notice and student, and a corrected scope stays`() {
+    fun `a reviewed file adds the notices not loaded yet and leaves the loaded ones to the admin`() {
         assertEquals(0, run(true, row(STRIKER_9001), row(SPECIAL_20001, type = "fes")))
         assertEquals(2, dsl.fetchCount(RECRUITMENT_BANNERS))
         assertEquals(1, dsl.fetchCount(RECRUITMENT_PERIODS))
@@ -76,21 +76,37 @@ class RecruitmentBannerImportTest : TacticDbTest() {
                     it.value1()
                 },
         )
-        dsl.execute("update recruitment_banners set stack_scope = 'none' where pickup_student_id = $STRIKER_9001")
+        // The admin corrects a loaded banner's pickup student and scope.
+        dsl.execute(
+            "update recruitment_banners set pickup_student_id = $STRIKER_10001, stack_scope = 'none' " +
+                "where pickup_student_id = $STRIKER_9001",
+        )
 
-        // Run again with one row changed and one added: no duplicate, the admin's scope kept.
+        // A run again with the loaded notice changed and a new notice: only the new notice is added,
+        // and the admin's corrections stay, with no duplicate.
         assertEquals(
             0,
-            run(true, row(STRIKER_9001, rerun = true), row(SPECIAL_20001, type = "fes"), row(STRIKER_10001)),
+            run(
+                true,
+                row(STRIKER_9001, rerun = true),
+                row(SPECIAL_20001, type = "fes"),
+                row(STRIKER_9001, source = "https://example.com/2"),
+            ),
         )
         assertEquals(3, dsl.fetchCount(RECRUITMENT_BANNERS))
         val corrected =
             dsl
                 .selectFrom(
                     RECRUITMENT_BANNERS,
-                ).where(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID.eq(STRIKER_9001))
-        assertEquals("none", corrected.fetchSingle().stackScope)
-        assertEquals(true, corrected.fetchSingle().rerun)
+                ).where(RECRUITMENT_BANNERS.SOURCE_URL.eq("https://example.com/notice/1"))
+        assertEquals(
+            listOf(STRIKER_10001, SPECIAL_20001),
+            corrected.orderBy(RECRUITMENT_BANNERS.ID).fetch {
+                it.pickupStudentId
+            },
+        )
+        assertEquals(listOf("none", "special"), corrected.orderBy(RECRUITMENT_BANNERS.ID).fetch { it.stackScope })
+        assertEquals(false, corrected.orderBy(RECRUITMENT_BANNERS.ID).fetch { it.rerun }.first())
     }
 
     @Test
@@ -104,5 +120,7 @@ class RecruitmentBannerImportTest : TacticDbTest() {
         val file = RecruitmentBannerImport.parse(bytes)
         assertTrue(file.banners.isNotEmpty())
         assertTrue(file.banners.all { it.source.startsWith("https://") && it.start.isBefore(it.end) })
+        // No period over 60 days (an event with no end would give one).
+        assertEquals(emptyList(), file.banners.filter { it.end.isAfter(it.start.plusDays(60)) }.map { it.source })
     }
 }

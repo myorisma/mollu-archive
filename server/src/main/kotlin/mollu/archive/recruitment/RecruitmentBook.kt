@@ -122,6 +122,8 @@ data class BannerFacts(
     val startsAt: Instant,
     val endsAt: Instant,
     val pickupIds: List<Int>,
+    /** How many of [pickupIds] are ★3: a launch-era tab's ★2 second pickup does not stop the rule. */
+    val star3Pickups: Int = pickupIds.size,
 )
 
 /** One ★3 entry as stored: the member's own tag, if any, and on a pinned record the rule's tag at pin time. */
@@ -268,14 +270,17 @@ class RecruitmentBook(
      * [record] with the own values that only repeat the rule's dropped (plan 4.2): a form that sends
      * back what `GET` gave does not make the record manual. A 반천장 실패 count of 0 where the rule
      * cannot tell is the default, so it goes too. A pinned record ([RecordFacts.ownChoice]) keeps the
-     * rule's values of this moment as frozen ones, so a later recompute does not move them. [snapshot] is
-     * the stored pinned record when this save keeps its pin and its own rule inputs: its frozen values
-     * stand for the rule's, so an echo of them stays the rule's and a value left out does not move.
+     * rule's values of this moment as frozen ones, so a later recompute does not move them. [stored] is the
+     * record as saved before: an echo of its own tag stays the member's. With [keepPin] (the save keeps the
+     * pin and the rule inputs) its frozen values stand for the rule's, so an echo of them stays the rule's
+     * and a value left out does not move.
      */
     fun withoutEchoes(
         record: RecordFacts,
-        snapshot: RecordFacts? = null,
+        stored: RecordFacts? = null,
+        keepPin: Boolean = false,
     ): RecordFacts {
+        val snapshot = stored?.takeIf { keepPin }
         val computed =
             evaluate(
                 record.copy(
@@ -289,10 +294,10 @@ class RecruitmentBook(
         return record.copy(
             entries =
                 record.entries.zip(computed.entries).mapIndexed { i, (own, computedEntry) ->
-                    val stored = snapshot?.entries?.getOrNull(i)
+                    val before = stored?.entries?.getOrNull(i)?.takeIf { it.studentId == own.studentId }
                     // An entry the member had changed keeps no frozen tag: an echo of their tag stays theirs.
-                    val rule = stored?.frozenTag ?: computedEntry.tag
-                    val echoOfOwn = stored?.ownTag != null && own.ownTag == stored.ownTag
+                    val rule = snapshot?.entries?.getOrNull(i)?.frozenTag ?: computedEntry.tag
+                    val echoOfOwn = before?.ownTag != null && own.ownTag == before.ownTag
                     EntryFacts(
                         own.studentId,
                         own.ownTag.takeUnless { it == rule && !echoOfOwn },
@@ -341,7 +346,7 @@ class RecruitmentBook(
                 era == Era.BEFORE -> ManualReason.BEFORE_RULE
                 era == Era.STRADDLING -> ManualReason.STRADDLES_RULE
                 banner.scope == StackScope.NONE -> ManualReason.NO_SCOPE
-                banner.pickupIds.size > 1 -> ManualReason.TWO_PICKUPS
+                banner.star3Pickups > 1 -> ManualReason.TWO_PICKUPS
                 record.unnamed -> ManualReason.STUDENTS_UNNAMED
                 start == null -> ManualReason.NO_START_STACK
                 end == null -> ManualReason.NO_END_STACK
@@ -350,7 +355,10 @@ class RecruitmentBook(
         val derived = if (baseReason == null) RecruitmentPity.derive(start!!, n, end!!, k) else null
         // A pin keeps the rule's values from the time it was saved (plan 4.2).
         val derivedHalfFailures = if (record.ownChoice) record.frozenHalfFailures else derived?.halfFailures
-        val ownValues = record.ownChoice || record.entries.any { it.ownTag != null } || record.ownHalfFailures != null
+        val ownValues =
+            record.ownChoice ||
+                record.entries.zip(kinds).any { (entry, kind) -> entry.ownTag != null && kind == StudentKind.PICKUP } ||
+                record.ownHalfFailures != null
         val reason =
             baseReason
                 ?: ManualReason.PICKUPS_BEYOND_BOUND.takeIf { derived == null }
@@ -389,7 +397,7 @@ class RecruitmentBook(
         if (!record.unnamed && record.star3Count != record.entries.size) {
             warnings += RecruitmentWarning(WarningCode.STAR3_COUNT_MISMATCH, value = record.entries.size)
         }
-        if (era == Era.STACKED && stacked && banner.pickupIds.size == 1 && !record.unnamed && start != null &&
+        if (era == Era.STACKED && stacked && banner.star3Pickups == 1 && !record.unnamed && start != null &&
             end != null
         ) {
             warnings += RecruitmentPity.warnings(start, n, end, k, kinds.count { it != StudentKind.PICKUP })

@@ -126,6 +126,9 @@ class AdminRecruitmentApiTest : TacticDbTest() {
                 body("$STRIKER_9001", source = "https://example.com/2", extra = ", \"eventId\": 0") to "invalidBanner",
                 body("1", source = "https://example.com/2") to "studentNotFound",
                 body("$SPECIAL_20001", source = "https://example.com/2") to "notStar3",
+                // A period over 60 days is a mistake (an event with no end): refused.
+                body("$STRIKER_9001", end = "2027-01-18T10:59+09:00", source = "https://example.com/2") to
+                    "invalidBanner",
             )
         for ((json, code) in refused) add(json).andExpect { problem(400, code) }
         assertEquals(2, dsl.fetchCount(RECRUITMENT_BANNERS))
@@ -176,5 +179,66 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         correct(old, body("$STRIKER_10001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
             .andExpect { status { isOk() } }
         assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PICKUP))
+    }
+
+    @Test
+    fun `a wrong pickup correction and its revert keep a pinned tag and a member's own tag`() {
+        val other = memberSessionCookie(insertMember("recruit-other"), Role.MEMBER)
+        val earlier = idOf(body("$STRIKER_9001"))
+        val times = arrayOf("2026-12-02T11:00+09:00", "2026-12-16T10:59+09:00")
+        val later =
+            idOf(body("$STRIKER_10001", start = times[0], end = times[1], source = "https://example.com/notice/2"))
+        saveRecord(earlier, """{"gemPulls": 10, "endStack": 0}""")
+        // c = 100 from the prefill 0: the rule says half, and the member pins it.
+        saveRecord(
+            later,
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "ownChoice": true,
+               "students": [{"studentId": $STRIKER_10001}]}""",
+        )
+        // The other member sets ceiling of their own.
+        for (json in listOf(
+            """{"gemPulls": 10, "endStack": 0}""",
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_10001, "pityTag": "ceiling"}]}""",
+        )) {
+            mockMvc
+                .put("/api/v1/me/recruitment/records/${if (json.contains("students")) later else earlier}") {
+                    cookie(other)
+                    with(mockMvc.withCsrf())
+                    contentType = MediaType.APPLICATION_JSON
+                    content = json
+                }.andExpect { status { isOk() } }
+        }
+        // The earlier record now ends at 30: the rule would say natural; the pin keeps half.
+        saveRecord(earlier, """{"gemPulls": 10, "endStack": 30}""")
+
+        // A wrong pickup, then back.
+        correct(later, body("$STRIKER_9001", start = times[0], end = times[1], source = "https://example.com/notice/2"))
+        correct(
+            later,
+            body("$STRIKER_10001", start = times[0], end = times[1], source = "https://example.com/notice/2"),
+        )
+
+        mockMvc.get("/api/v1/me/recruitment/records/$later") { cookie(member) }.andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.record.students[0].tagSource") { value("auto") }
+        }
+        mockMvc.get("/api/v1/me/recruitment/records/$later") { cookie(other) }.andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("ceiling") }
+            jsonPath("$.record.students[0].tagSource") { value("manual") }
+        }
+    }
+
+    @Test
+    fun `a second pickup that is not ★3 does not turn the 천장 calculation off`() {
+        dsl.execute("update students set star_grade = 2 where id = $SPECIAL_20001")
+        val banner = idOf(body("$STRIKER_10001, $SPECIAL_20001"))
+        saveRecord(
+            banner,
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_10001}]}""",
+        ).andExpect {
+            jsonPath("$.record.pityMode") { value("auto") }
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.banner.pickups.length()") { value(2) }
+        }
     }
 }

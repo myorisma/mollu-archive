@@ -22,7 +22,7 @@ data class RecruitmentBannerRow(
     val event: Int?,
     /** The ★3 pickup student first. */
     val students: List<Int>,
-    /** Null: the type's default, or the banner's own when it is there already. */
+    /** Null: the type's default. */
     val scope: StackScope? = null,
     /** What the draft inferred, for the reviewer; never stored. */
     val check: String? = null,
@@ -39,7 +39,8 @@ data class RecruitmentBannerFile(
 
 /**
  * The one-time banner backfill (recruitment record plan 9 step 5): loads the reviewed banner file
- * into `recruitment_banners`, upserting by source notice and pickup student. Sends no request.
+ * into `recruitment_banners`: the notices not loaded yet are added, the loaded ones left to the admin.
+ * Sends no request.
  */
 @Component
 class RecruitmentBannerImport(
@@ -60,14 +61,14 @@ class RecruitmentBannerImport(
             log.error("Recruitment banner file {} is not reviewed yet (\"reviewed\": false); nothing loaded", location)
             return ImportResult.EXIT_FAILED
         }
-        val (added, updated) =
+        val (added, skipped) =
             try {
                 banners.import(file.banners.map { it.toInput() })
             } catch (e: IllegalArgumentException) {
                 log.error("Recruitment banner file {}: {}; nothing loaded", location, e.message)
                 return ImportResult.EXIT_FAILED
             }
-        log.info("Recruitment banners loaded: {} added, {} updated", added, updated)
+        log.info("Recruitment banners loaded: {} added, {} skipped (their notice is loaded already)", added, skipped)
         return 0
     }
 

@@ -251,7 +251,8 @@ enum class RecruitmentError(
     INVALID_BANNER(
         HttpStatus.BAD_REQUEST,
         "invalidBanner",
-        "The period ends after it starts; one or two different pickup students; an event ID above 0; " +
+        "The period ends after it starts and within 60 days; one or two different pickup students; an event ID " +
+            "above 0; " +
             "an https source address of at most 500 characters.",
     ),
     BANNER_EXISTS(

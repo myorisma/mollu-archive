@@ -8,3 +8,9 @@ alter table students add constraint students_star_grade_check check (star_grade 
 -- The banner import upserts by source notice and pickup student (plan 9 step 5).
 alter table recruitment_banners
   add constraint recruitment_banners_source_student_key unique (source_url, pickup_student_id);
+
+-- A ★3 row keeps its tag when an admin correction takes it out of the pickup set, so a correction
+-- back restores the member's own or pinned tag (PR 288 review). The tag no longer needs the pickup flag.
+alter table recruitment_record_students drop constraint recruitment_record_students_tag_check;
+alter table recruitment_record_students add constraint recruitment_record_students_tag_check check (
+  pity_tag in ('natural', 'half', 'ceiling') or pity_tag is null);

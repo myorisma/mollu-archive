@@ -32,6 +32,7 @@ class RecruitmentBanners(
     /** `POST /admin/recruitment/banners`. */
     @Transactional
     fun add(input: RecruitmentBannerInput): AdminRecruitmentBanner {
+        records.lockBannersForChange()
         validate(input)
         check(existing(input) == null, RecruitmentError.BANNER_EXISTS)
         val id = write(null, input, input.stackScope ?: defaultScope(input.type))
@@ -45,6 +46,7 @@ class RecruitmentBanners(
         id: Long,
         input: RecruitmentBannerInput,
     ): AdminRecruitmentBanner {
+        records.lockBannersForChange()
         val before = banner(id)
         validate(input)
         check(existing(input).let { it == null || it == id }, RecruitmentError.BANNER_EXISTS)
@@ -55,13 +57,15 @@ class RecruitmentBanners(
     }
 
     /**
-     * The backfill (plan 9 step 5): upserts every row by source notice and pickup student, keeping a
-     * corrected scope when the row gives none, then recalculates every member with a record. Returns
-     * how many banners were added and how many updated. A bad row throws [IllegalArgumentException]
-     * naming it, and nothing is written.
+     * The backfill (plan 9 step 5): adds the rows of the notices not loaded yet, then recalculates
+     * every member with a record. A notice that has a banner already is the admin's from then on, so
+     * its rows are skipped: a run again never undoes a correction nor duplicates a corrected banner.
+     * Returns how many banners were added and how many rows skipped. A bad row throws
+     * [IllegalArgumentException] naming it, and nothing is written.
      */
     @Transactional
     fun import(rows: List<RecruitmentBannerInput>): Pair<Int, Int> {
+        records.lockBannersForChange()
         for (row in rows) {
             try {
                 validate(row)
@@ -69,22 +73,26 @@ class RecruitmentBanners(
                 throw IllegalArgumentException("${row.sourceUrl} ${row.pickupStudentIds}: ${e.error.code}", e)
             }
         }
-        var added = 0
-        for (row in rows) {
-            val id = existing(row)
-            val before = id?.let(::banner)
-            write(id, row, row.stackScope ?: before?.stackScope ?: defaultScope(row.type))
-            before?.let { dropEmptyPeriod(it.periodId) }
-            if (id == null) added++
+        val loaded =
+            dsl
+                .selectDistinct(
+                    RECRUITMENT_BANNERS.SOURCE_URL,
+                ).from(RECRUITMENT_BANNERS)
+                .fetchSet { it.value1() }
+        val added = rows.filter { it.sourceUrl !in loaded }
+        require(added.distinctBy { it.sourceUrl to it.pickupStudentIds.first() }.size == added.size) {
+            "two rows of one notice have the same first pickup student"
         }
+        added.forEach { write(null, it, it.stackScope ?: defaultScope(it.type)) }
         records.recalculateMembers(null, StackScope.entries)
-        return added to rows.size - added
+        return added.size to rows.size - added.size
     }
 
     private fun validate(input: RecruitmentBannerInput) {
         val ids = input.pickupStudentIds
         check(
             input.startsAt.isBefore(input.endsAt) &&
+                !input.endsAt.isAfter(input.startsAt.plusDays(PERIOD_DAYS_MAX)) &&
                 ids.size in 1..2 &&
                 ids.distinct().size == ids.size &&
                 (input.eventId == null || input.eventId > 0) &&
@@ -235,6 +243,9 @@ class RecruitmentBanners(
 
     companion object {
         const val SOURCE_MAX = 500
+
+        /** The longest period: about two weeks is usual, and an event with no end must not slip in. */
+        const val PERIOD_DAYS_MAX = 60L
 
         /** Plan 3.1 (user): 픽업 → 통상 스택; 특별 픽업, 페스, 리콜렉트 and 앙코르 → 한정 스택. */
         fun defaultScope(type: BannerType): StackScope =
