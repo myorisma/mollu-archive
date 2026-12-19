@@ -603,21 +603,49 @@ export function forkTactic(publicId: string): Promise<CreateTacticResponse> {
 /** Why a member reports a tactic (spec 11.3), in the window's order. */
 export type ReportReason = components['schemas']['AdminReport']['reason'];
 
+// 제안/문의 (spec 8, Step 11k; direction.md 66).
+
+export type InquiryKind = components['schemas']['MyInquiry']['kind'];
+export type InquiryRequest = components['schemas']['InquiryRequest'];
+export type MyInquiry = components['schemas']['MyInquiry'];
+export type MyInquiries = components['schemas']['MyInquiriesResponse'];
+export type AdminInquiry = components['schemas']['AdminInquiry'];
+export type InquiryStatus = AdminInquiry['status'];
+
 /**
- * Reports a tactic to the admin (201). [note] goes only when there is one; `other` needs it.
+ * Sends an inquiry (201); answers the stored item.
  *
- * @throws ApiError 400 `invalidReport` or `cannotReportOwn`, 401, 403 `writeSuspended`, 404
- *   `tacticNotFound`, 409 `alreadyReported`, 429.
+ * @throws ApiError 400 `invalidInquiry` (with `errors`), 401, 409 `alreadyReported`, 429.
  */
-export async function reportTactic(
-  publicId: string,
-  reason: ReportReason,
-  note?: string,
-): Promise<void> {
-  await send('POST', `/api/v1/tactics/${encodeURIComponent(publicId)}/reports`, {
-    reason,
-    ...(note ? { note } : {}),
-  });
+export function sendInquiry(body: InquiryRequest): Promise<MyInquiry> {
+  return sendJson<MyInquiry>('POST', '/api/v1/inquiries', body);
+}
+
+/** The member's inquiries, newest first, 20 a page from [page] 0. */
+export function fetchMyInquiries(page: number, signal?: AbortSignal): Promise<MyInquiries> {
+  return getJson<MyInquiries>(`/api/v1/me/inquiries?page=${page}`, signal);
+}
+
+/** The admin's inquiries of [status], newest first. Admins only. */
+export function fetchAdminInquiries(
+  status: InquiryStatus,
+  signal?: AbortSignal,
+): Promise<components['schemas']['AdminInquiriesResponse']> {
+  return getJson(`/api/v1/admin/inquiries?${new URLSearchParams({ status })}`, signal);
+}
+
+/** The count of 접수 inquiries, for the menu's badge. Admins only. */
+export async function fetchInquiryCount(signal?: AbortSignal): Promise<number> {
+  const summary = await getJson<components['schemas']['InquirySummary']>(
+    '/api/v1/admin/inquiries/summary',
+    signal,
+  );
+  return summary.received;
+}
+
+/** Marks an inquiry 처리 완료 (204). @throws ApiError 404 `inquiryNotFound`. */
+export async function handleInquiry(id: number): Promise<void> {
+  await send('POST', `/api/v1/admin/inquiries/${id}/handle`);
 }
 
 /**
@@ -807,7 +835,7 @@ export function removeCardPicture(
   return sendJson('POST', `${CARD_PICTURES_ADMIN}/remove`, { pictureId });
 }
 
-// 신고 (spec 11.3; direction.md 59.2). Admins only.
+// 지난 신고 (spec 11.3; direction.md 59.2, 66.6): read-only from Step 11k, and hiding. Admins only.
 
 export type AdminReports = components['schemas']['AdminReportsResponse'];
 export type AdminReportedTactic = components['schemas']['AdminReportedTactic'];
@@ -836,28 +864,6 @@ export async function hideTactic(publicId: string, reason: string): Promise<void
 /** Shows a hidden tactic again and clears its reason (204). @throws ApiError 404. */
 export async function unhideTactic(publicId: string): Promise<void> {
   await send('POST', `/api/v1/admin/tactics/${encodeURIComponent(publicId)}/unhide`, {});
-}
-
-/** Dismisses every pending report of the tactic report [id] is about (204). @throws ApiError 404. */
-export async function dismissReport(id: number): Promise<void> {
-  await send('POST', `/api/v1/admin/reports/${id}/dismiss`);
-}
-
-/**
- * Removes a card picture of the reported tactic with its family; answers how many rows went.
- *
- * @throws ApiError 400 `invalidReason`, 404 `reportNotFound` or `pictureNotFound`.
- */
-export function removeReportedPicture(
-  reportId: number,
-  pictureId: string,
-  reason: string,
-): Promise<components['schemas']['RemoveCardPictureResponse']> {
-  return sendJson(
-    'POST',
-    `/api/v1/admin/reports/${reportId}/card-pictures/${encodeURIComponent(pictureId)}/remove`,
-    { reason },
-  );
 }
 
 /**

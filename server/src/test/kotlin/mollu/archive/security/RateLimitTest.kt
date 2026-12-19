@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 /**
  * The write request limits (spec 11.4, gates plan 2026-12-15 §4): sign-up and the login start per
- * IP, a member's writes, creates and reports per member, admins exempt. The run's other tests use
+ * IP, a member's writes, creates and inquiries per member, admins exempt. The run's other tests use
  * the limits ×1000 (build.gradle.kts); this class the real ones.
  */
 @SpringBootTest(
@@ -190,6 +190,25 @@ class RateLimitTest {
                 with(csrf)
                 with(member(4))
             }.expectLimited(Duration.ofHours(1))
+    }
+
+    @Test
+    fun `a member sends 10 inquiries a day`() {
+        val csrf = mockMvc.withCsrf()
+        val send: MockHttpServletRequestDsl.() -> Unit = {
+            with(csrf)
+            with(member(5))
+            contentType = MediaType.APPLICATION_JSON
+            content = "{}"
+        }
+        repeat(10) {
+            assertTrue(!mockMvc.post("/api/v1/inquiries", dsl = send).isLimited())
+            clock.offset = clock.offset.plusMinutes(1)
+        }
+        mockMvc.post("/api/v1/inquiries", dsl = send).expectLimited(Duration.ofDays(1))
+
+        clock.offset = Duration.ofDays(1)
+        assertTrue(!mockMvc.post("/api/v1/inquiries", dsl = send).isLimited())
     }
 
     @Test

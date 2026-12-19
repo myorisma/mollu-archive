@@ -44,8 +44,10 @@ import java.time.ZoneOffset
  *    live (not removed) picture of the same family remains (the admin record of a takedown).
  * 6. **Sweep.** Keys under `user/card-pictures/` older than the grace window that no row names are
  *    deleted from the store.
- * 7. **Records.** Moderation records and handled reports past their 3 years go ([RecordRetention]).
- *    Last, so that its failure does not keep the pictures' steps from running.
+ * 7. **Records.** Moderation records and handled reports past their 3 years go ([RecordRetention]);
+ *    inquiries handled a year ago go, and the reply emails of those handled 30 days ago are emptied
+ *    ([RecordRetention.purgeInquiries], spec 11.3). Last, so that its failure does not keep the pictures'
+ *    steps from running.
  *
  * The pictures' database steps run before the store is opened. A failure stops the run (exit code 1); what
  * was done stays done, and the next day's run takes up the rest. The log has counts only.
@@ -72,6 +74,8 @@ class CardPictureCleanup(
         var purged = 0
         var records = 0
         var reports = 0
+        var inquiriesDeleted = 0
+        var replyEmails = 0
         var swept = 0
         val opened = mutableListOf<AutoCloseable>()
         val error =
@@ -88,6 +92,10 @@ class CardPictureCleanup(
                     records = r
                     reports = p
                 }
+                retention.purgeInquiries(now).let { (d, e) ->
+                    inquiriesDeleted = d
+                    replyEmails = e
+                }
                 null
             } catch (e: Exception) {
                 // The class only: store messages name keys and buckets.
@@ -96,9 +104,21 @@ class CardPictureCleanup(
                 opened.forEach { it.close() }
             }
         val result =
-            CardPictureCleanupResult(orphaned, givenUp, deleteJobs, copyJobs, purged, records, reports, swept, error)
+            CardPictureCleanupResult(
+                orphaned,
+                givenUp,
+                deleteJobs,
+                copyJobs,
+                purged,
+                records,
+                reports,
+                inquiriesDeleted,
+                replyEmails,
+                swept,
+                error,
+            )
         val line =
-            "Card picture cleanup: {} orphaned, {} uploads given up, {} delete jobs, {} copy jobs, {} purged, {} records and {} reports past retention, {} swept{}"
+            "Card picture cleanup: {} orphaned, {} uploads given up, {} delete jobs, {} copy jobs, {} purged, {} records, {} reports and {} inquiries past retention, {} reply emails emptied, {} swept{}"
         val args =
             arrayOf<Any>(
                 orphaned,
@@ -108,6 +128,8 @@ class CardPictureCleanup(
                 purged,
                 records,
                 reports,
+                inquiriesDeleted,
+                replyEmails,
                 swept,
                 error?.let { "; the run stopped on $it" } ?: "",
             )
@@ -330,6 +352,10 @@ data class CardPictureCleanupResult(
     val records: Int,
     /** Handled reports past their retention, deleted. */
     val reports: Int,
+    /** Inquiries handled more than a year ago, deleted. */
+    val inquiries: Int,
+    /** Reply emails of inquiries handled more than 30 days ago, emptied. */
+    val replyEmails: Int,
     /** Keys under the prefix with no row, past the grace window, deleted from the store. */
     val swept: Int,
     val error: String?,

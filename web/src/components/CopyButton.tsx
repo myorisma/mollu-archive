@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CopyIcon } from './icons';
+import { useToast } from './Toast';
 
 /** What a copy says when the clipboard is refused (direction.md 5.10b, 66.8). */
 export const COPY_FAILED = '복사하지 못했습니다. 길게 눌러 복사해 주세요.';
@@ -33,4 +34,29 @@ export function CopyButton({ label, copy }: { label: string; copy: () => Promise
       </span>
     </button>
   );
+}
+
+/**
+ * A [CopyButton]'s copy for a value shown in [shown]: a done toast saying [done], or the value
+ * selected for the person to copy and the 5.10b error toast. Resolves whether it went.
+ */
+export function useCopyText(): (
+  value: string,
+  shown: HTMLElement | null,
+  done: string,
+) => Promise<boolean> {
+  const toast = useToast();
+  return async (value, shown, done) => {
+    try {
+      if (!navigator.clipboard) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(value);
+      toast('done', done);
+      return true;
+    } catch {
+      const selection = window.getSelection();
+      if (shown && selection) selection.selectAllChildren(shown);
+      toast('error', COPY_FAILED);
+      return false;
+    }
+  };
 }

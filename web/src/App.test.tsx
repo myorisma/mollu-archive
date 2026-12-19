@@ -320,7 +320,7 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
     stubFetch({ '/api/v1/me': () => new Promise<Response>(() => {}) as unknown as Response });
     render(<App />);
 
-    expect(screen.getByRole('status').textContent).toBe('불러오는 중입니다.');
+    expect(screen.getByText('불러오는 중입니다.').getAttribute('role')).toBe('status');
     expect(window.location.pathname).toBe('/me/students');
   });
 

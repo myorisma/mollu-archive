@@ -42,7 +42,8 @@ const ADMIN = [
     '그림 지우기 /admin/card-pictures',
     '기믹 목록 /admin/gimmicks',
     '기믹 제안 /admin/gimmick-proposals',
-    '신고 /admin/reports',
+    '문의 /admin/inquiries',
+    '지난 신고 /admin/reports',
     '설정 /admin/settings',
   ],
 ] as const;
