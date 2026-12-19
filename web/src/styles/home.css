@@ -220,6 +220,7 @@
 .home-grid,
 .home-battle-row,
 .home-bottom-row,
+.home-bottom-side,
 .home-left,
 .home-stack {
   display: grid;
@@ -719,6 +720,52 @@
   background: var(--mist);
 }
 
+/* 몰루 아카이브 소식 (50.5): one line an entry, the date in 4.5em, the kind tag, then the link,
+   cut with "…" (the whole in its title), never wrapped. Each line is a 44px press row. */
+.home-news-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-news-lines li {
+  display: grid;
+  grid-template-columns: 4.5em auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.home-news-lines time {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.home-news-lines a {
+  overflow: hidden;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 2.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-panel-note a {
+  font-weight: 700;
+}
+
+/* The kind tag (공지, 패치 노트), on the home and on /news: as the region tag of 메인 스토리. */
+.news-kind {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--mist);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* 공식 링크 (62.9): the country, then its links, one line each, wrapping between links only. */
 .home-links dl {
   display: grid;
@@ -826,8 +873,8 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 
-  /* 공식 링크 keeps the 1fr column with no birthdays this month (62.7). */
-  .home-bottom-row > .home-links {
+  /* 소식 and 공식 링크 keep the 1fr column with no birthdays this month (62.7). */
+  .home-bottom-row > .home-bottom-side {
     grid-column: 2;
   }
 }

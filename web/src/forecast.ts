@@ -859,9 +859,9 @@ export function homeTacticQuery(item: ForecastItem): string | null {
 export type HomeBirthdayView = HomeBirthday & { mark: string; past: boolean };
 
 /**
- * 이번 달 생일 (direction.md 50.5, home plan 4): the upcoming first by day (then ID), today's as
- * "오늘", the others as "D-3"; the past ones of the month after them, by day, with their date in
- * place of the D-day. Today is Korea's.
+ * 이번 달 생일 (direction.md 50.5, home plan 4): the whole month in calendar order, by day (then
+ * ID); today's as "오늘", upcoming ones as "D-3", past ones with their date in place of the D-day.
+ * Today is Korea's.
  */
 export function homeBirthdays(birthdays: readonly HomeBirthday[], now: Date): HomeBirthdayView[] {
   const today = seoul(now);
@@ -872,7 +872,7 @@ export function homeBirthdays(birthdays: readonly HomeBirthday[], now: Date): Ho
     const mark = past ? `${birthday.month}월 ${birthday.day}일` : left === 0 ? '오늘' : `D-${left}`;
     return { ...birthday, mark, past, left };
   });
-  views.sort((a, b) => Number(a.past) - Number(b.past) || a.left - b.left || a.id - b.id);
+  views.sort((a, b) => a.day - b.day || a.id - b.id);
   return views.map(({ left: _left, ...view }) => view);
 }
 

@@ -1,0 +1,52 @@
+import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router';
+import { KIND_LABEL, NEWS, NEWS_TITLE, newsDay, patchGroups } from '../news';
+import { useArrivalFocus } from '../useArrivalFocus';
+
+/**
+ * `/news` (spec 7, home plan 5.2): every notice and patch note, newest first, each in full under
+ * its own anchor (the file name). Reached from the home's 소식 panel; no menu item. An address with
+ * an anchor takes the focus to that entry, so it is read and in sight.
+ */
+export function NewsPage() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.focus();
+  }, [hash]);
+
+  return (
+    <article className="legal news">
+      <title>{`${NEWS_TITLE} · 몰루 아카이브`}</title>
+      <h1 ref={heading} tabIndex={-1}>
+        {NEWS_TITLE}
+      </h1>
+      {NEWS.map((entry) => (
+        <section key={entry.id} className="news-entry" aria-labelledby={entry.id}>
+          <h2 id={entry.id} tabIndex={-1}>
+            {entry.title}
+          </h2>
+          <p className="news-meta">
+            <time dateTime={entry.date}>
+              {entry.date.slice(0, 4)}년 {newsDay(entry.date)}
+            </time>
+            <span className="news-kind">{KIND_LABEL[entry.kind]}</span>
+          </p>
+          {entry.kind === 'notice'
+            ? entry.body.map((line) => <p key={line}>{line}</p>)
+            : patchGroups(entry).map((group) => (
+                <div key={group.name}>
+                  <h3>{group.name}</h3>
+                  <ul>
+                    {group.lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+        </section>
+      ))}
+    </article>
+  );
+}
