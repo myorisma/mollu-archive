@@ -104,6 +104,8 @@ data class SchaleDbStudent(
     val linkedStudentId: Int? = null,
     /** `IsLimited` at the global slot (design standard 43.5 item 6); null when absent or unknown. */
     val recruitKind: RecruitKind? = null,
+    /** `StarGrade`, the initial ★ (1–3, spec 6.2 `star_grade`); null when absent or out of range. */
+    val starGrade: Int? = null,
     /**
      * `CharacterSSRNew`, the recruit line, for the 명함 only (spec 11.1 "Exception: the 명함 recruit
      * line"): the one game text kept besides the name. Never in the facts, so never in `source`.

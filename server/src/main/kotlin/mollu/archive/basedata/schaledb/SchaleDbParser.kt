@@ -172,6 +172,12 @@ class SchaleDbParser(
                 hasUniqueItem = node.hasUniqueItem(),
                 linkedStudentId = node.linkedStudentId(id),
                 recruitKind = node.recruitKind(),
+                starGrade =
+                    node
+                        .field("StarGrade")
+                        ?.takeIf(::isInt)
+                        ?.intValue()
+                        ?.takeIf { it in 1..3 },
                 officialLine = node.officialLine(),
                 birthday = node.birthday(),
             )

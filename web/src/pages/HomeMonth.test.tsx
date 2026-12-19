@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.md 50.5, 62.4)', () => {
-  it('lists the birthdays upcoming first, each with its name, date and D-day, the past ones last', async () => {
+  it('lists the birthdays in calendar order, each with its name, date and D-day, past ones in place', async () => {
     stubFetch({
       birthdays: [birthday(1, 3, '가나'), birthday(2, 19, '다라'), birthday(3, 16, '마바')],
       updateNotes: [],
@@ -67,14 +67,14 @@ describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.m
     const block = await screen.findByRole('region', { name: '이번 달 생일' });
     const items = within(block).getAllByRole('listitem');
     expect(items.map((each) => each.textContent)).toEqual([
+      '가나12월 3일',
       '마바12월 16일오늘',
       '다라12월 19일D-3',
-      '가나12월 3일',
     ]);
     // Nothing fades (62.4): a past one keeps its empty third line.
     expect(block.querySelectorAll('.is-past')).toHaveLength(0);
-    expect(items[2].querySelector('.birthday-dday')?.textContent).toBe('');
-    expect(within(items[0]).getByText('오늘').className).toBe('birthday-today');
+    expect(items[0].querySelector('.birthday-dday')?.textContent).toBe('');
+    expect(within(items[1]).getByText('오늘').className).toBe('birthday-today');
   });
 
   it('shows each notice with its date, the maintenance first, the lines and its link', async () => {

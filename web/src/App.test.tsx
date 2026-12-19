@@ -112,12 +112,17 @@ describe('App', () => {
     expect(main.querySelector('p')?.textContent).toBe(
       '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
     );
-    // The slots keep their place as "일정 없음"; the only links are the official ones (new tabs).
+    // The slots keep their place as "일정 없음"; the only links are the official ones (new tabs)
+    // and the 몰루 아카이브 소식 panel's, to /news.
     expect(within(main).getAllByText('일정 없음')).toHaveLength(6);
     expect(
       within(main)
         .getAllByRole('link')
-        .every((link) => link.getAttribute('target') === '_blank'),
+        .every(
+          (link) =>
+            link.getAttribute('target') === '_blank' ||
+            link.getAttribute('href')?.startsWith('/news'),
+        ),
     ).toBe(true);
     expect(within(main).queryByRole('link', { name: '작성' })).toBeNull();
     // No tactics and no bosses asked for: only the frame's own requests (the account, the icons).

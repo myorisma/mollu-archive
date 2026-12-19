@@ -213,6 +213,8 @@ class BaseDataImportTest : BaseDataDbTest() {
         )
         val snapshot = BaseDataJson.readOrNull(student(91002).source, StudentFacts::class.java)
         assertEquals(RecruitKind.LIMITED, snapshot?.recruitKind)
+        // The same made-up file gives StarGrade 3, 2, 7 (none) and "3" (none).
+        assertEquals(listOf<Short?>(3, 2, null, null), (91001..91004).map { student(it).starGrade })
     }
 
     /**

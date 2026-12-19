@@ -175,6 +175,16 @@ class RecruitmentPityTest {
     }
 
     @Test
+    fun `the rule starts with the 2026-11-10 maintenance - the periods ending at 10 59 that day are before it`() {
+        val ending = banner(1, "2026-10-27T02:00:00Z", "2026-11-10T01:59:00Z")
+        val starting = banner(2, "2026-11-10T02:00:00Z", "2026-11-17T01:59:00Z")
+        val book = RecruitmentBook(listOf(ending, starting), listOf(record(1, 10, 0)), true)
+        assertEquals(ManualReason.BEFORE_RULE, book.evaluate().single().manualReason)
+        // So the banner after the maintenance is the scope's first: it starts from 0.
+        assertEquals(StackPrefill(0, null), book.prefill(2, Instant.EPOCH))
+    }
+
+    @Test
     fun `the start stack prefills from the previous record of the scope, 0 for the scope's first banner`() {
         val limitedOnly = listOf(limited.copy(id = 7, periodId = 7), third)
         assertEquals(StackPrefill(0, null), RecruitmentBook(limitedOnly, emptyList(), true).prefill(7, Instant.EPOCH))
