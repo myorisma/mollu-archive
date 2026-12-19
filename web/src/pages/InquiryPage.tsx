@@ -436,6 +436,7 @@ function SentInquiries({ sent }: { sent: MyInquiry[] }) {
         });
       })
       .catch((error: unknown) => {
+        pendingFocus.current = null;
         if (!signal?.aborted) setFailure(error);
       })
       .finally(() => setLoading(false));
@@ -453,9 +454,25 @@ function SentInquiries({ sent }: { sent: MyInquiry[] }) {
   const seen = new Set(sent.map((each) => each.id));
   const items = [...sent, ...(loaded?.items ?? []).filter((each) => !seen.has(each.id))];
 
+  // After 더 보기 (its button may go with the last page) the focus goes to the first row it
+  // brought, or to the heading when it brought none (59.1); never the body.
+  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const pendingFocus = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when a page arrives
+  useEffect(() => {
+    const at = pendingFocus.current;
+    if (at === null) return;
+    pendingFocus.current = null;
+    const row = section.current?.querySelectorAll<HTMLElement>('.inquiry-row summary')[at];
+    (row ?? heading.current)?.focus();
+  }, [loaded]);
+
   return (
-    <section className="inquiry-sent" aria-labelledby="inquiry-sent-title">
-      <h2 id="inquiry-sent-title">보낸 문의</h2>
+    <section ref={section} className="inquiry-sent" aria-labelledby="inquiry-sent-title">
+      <h2 ref={heading} id="inquiry-sent-title" tabIndex={-1}>
+        보낸 문의
+      </h2>
       {failure !== null && (
         <p role="alert" className="error">
           {errorMessage(failure, '보낸 문의를 불러오지 못했습니다.')}
@@ -478,7 +495,9 @@ function SentInquiries({ sent }: { sent: MyInquiry[] }) {
             style={more.style}
             aria-disabled={loading || undefined}
             onClick={() => {
-              if (!loading) load(loaded.page + 1);
+              if (loading) return;
+              pendingFocus.current = items.length;
+              load(loaded.page + 1);
             }}
           >
             더 보기

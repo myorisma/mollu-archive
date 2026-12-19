@@ -235,6 +235,19 @@ describe('보낸 문의', () => {
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     await act(() => settle());
     expect(document.querySelectorAll('.inquiry-row')).toHaveLength(21);
+    const added = [...document.querySelectorAll('.inquiry-row')].at(-1) as HTMLElement;
+    expect(document.activeElement).toBe(added.querySelector('summary'));
+  });
+
+  it('moves the focus to 보낸 문의 when 더 보기 brings only rows already shown', async () => {
+    const first = Array.from({ length: 20 }, (_, index) => sentItem({ id: 100 - index }));
+    await open({
+      [MINE(0)]: () => Response.json({ items: first, hasMore: true }),
+      [MINE(1)]: () => Response.json({ items: [sentItem({ id: 81 })], hasMore: false }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
+    await act(() => settle());
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '보낸 문의' }));
   });
 
   it('lists 20 at a time with 더 보기, each row opening to the full text', async () => {
@@ -269,6 +282,8 @@ describe('보낸 문의', () => {
     expect(last.querySelector('.inquiry-row-line')?.textContent).toBe('스팸·도배');
     expect(last.querySelector('.inquiry-status')?.textContent).toBe('처리 완료');
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
+    // The button went with the last page: the focus is on the first row it brought, not the body.
+    expect(document.activeElement).toBe(last.querySelector('summary'));
   });
 });
 
