@@ -53,6 +53,7 @@ class RecruitmentService(
         val mode: PitySource,
         val derivedHalfFailures: Int?,
         val tags: List<Pair<PityTag?, PitySource>>,
+        val pickupFlags: List<Boolean>,
     )
 
     /** What the screen needs besides the facts: names, pictures, the member's records. */
@@ -280,6 +281,11 @@ class RecruitmentService(
         )
         val ids = students.map { it.studentId }.toSet()
         check(dsl.fetchCount(STUDENTS, STUDENTS.ID.`in`(ids)) == ids.size, RecruitmentError.STUDENT_NOT_FOUND)
+        // ★3 students only (plan 3.2); a grade the import has not filled yet passes.
+        check(
+            dsl.fetchCount(STUDENTS, STUDENTS.ID.`in`(ids), STUDENTS.STAR_GRADE.ne(STAR3)) == 0,
+            RecruitmentError.NOT_STAR3,
+        )
         check(
             body.manualHalfFailures == null || body.manualHalfFailures in 0..HALF_FAILURES_MAX,
             RecruitmentError.INVALID_HALF_FAILURES,
@@ -315,7 +321,8 @@ class RecruitmentService(
                 ownChoice = body.ownChoice || existing?.ownChoice == true,
             )
         // A pinned record re-saved with its own rule inputs as they were keeps its snapshot (plan 4.2).
-        val facts = book.withoutEchoes(incoming, existing?.takeIf { it.ownChoice && sameRuleInputs(it, incoming) })
+        val facts =
+            book.withoutEchoes(incoming, existing, existing?.ownChoice == true && sameRuleInputs(existing, incoming))
         val at = now.atOffset(ZoneOffset.UTC)
         val values =
             mapOf(
@@ -440,10 +447,44 @@ class RecruitmentService(
                     .where(RECRUITMENT_RECORDS.ID.eq(record.id))
                     .execute()
             }
-            if (record.tags != evaluation.entries.map { it.tag to it.source }) {
-                writeStudents(record.id, evaluation.entries, banners.getValue(record.facts.bannerId).facts.pickupIds)
+            val pickupIds = banners.getValue(record.facts.bannerId).facts.pickupIds
+            // A row a banner correction takes out of the pickup set keeps its stored own or pinned tag, so a
+            // correction back gives it again; the rule reads tags on pickup rows only.
+            val entries =
+                evaluation.entries.mapIndexed { i, entry ->
+                    val (tag, source) = record.tags[i]
+                    if (entry.kind == StudentKind.PICKUP) entry else entry.copy(tag = tag, source = source)
+                }
+            // A corrected banner can change the pickup student under unchanged tags.
+            if (record.tags != entries.map { it.tag to it.source } ||
+                record.pickupFlags != entries.map { it.studentId in pickupIds }
+            ) {
+                writeStudents(record.id, entries, pickupIds)
             }
         }
+    }
+
+    /**
+     * After an admin banner change (plan 4.2): recalculates the members who recorded [bannerId] or a
+     * banner of [scopes], so the later records of a scope and its 0 prefill follow. Members in ID order;
+     * the caller holds [lockBannersForChange], so no record write runs between the read and the locks.
+     */
+    @Transactional
+    fun recalculateMembers(
+        bannerId: Long?,
+        scopes: Collection<StackScope>,
+    ) {
+        val banners = loadBanners()
+        val stacked = scopes.filter { it != StackScope.NONE }.map { it.code }
+        dsl
+            .selectDistinct(RECRUITMENT_RECORDS.USER_ID)
+            .from(RECRUITMENT_RECORDS)
+            .join(RECRUITMENT_BANNERS)
+            .on(RECRUITMENT_BANNERS.ID.eq(RECRUITMENT_RECORDS.BANNER_ID))
+            .where(RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId).or(RECRUITMENT_BANNERS.STACK_SCOPE.`in`(stacked)))
+            .orderBy(RECRUITMENT_RECORDS.USER_ID)
+            .fetch { it.value1()!! }
+            .forEach { recalculate(it, banners, lockMember(it)) }
     }
 
     /** Replaces the record's ★3 rows. */
@@ -472,9 +513,18 @@ class RecruitmentService(
 
     private fun sourceOf(tag: PityTag?): PitySource = if (tag == null) PitySource.AUTO else PitySource.MANUAL
 
-    /** Locks the member row for the write; returns their setting. */
-    private fun lockMember(memberId: Long): Boolean =
-        dsl
+    /**
+     * Before an admin banner change: waits out the record writes under way and holds the next ones until
+     * commit, so none computes on the banners of before (the members' writes share the lock).
+     */
+    fun lockBannersForChange() {
+        dsl.execute("select pg_advisory_xact_lock(hashtext('mollu.recruitment_banners:' || current_schema()))")
+    }
+
+    /** Locks the member row for the write, under the shared banner lock; returns their setting. */
+    private fun lockMember(memberId: Long): Boolean {
+        dsl.execute("select pg_advisory_xact_lock_shared(hashtext('mollu.recruitment_banners:' || current_schema()))")
+        return dsl
             .select(USERS.RECRUITMENT_PITY_AUTO)
             .from(USERS)
             .where(USERS.ID.eq(memberId))
@@ -482,6 +532,7 @@ class RecruitmentService(
             .fetchOne()
             ?.value1()
             ?: throw AccountException(AccountError.NOT_A_MEMBER)
+    }
 
     private fun pityAuto(memberId: Long): Boolean =
         dsl
@@ -499,8 +550,15 @@ class RecruitmentService(
         banners[bannerId]?.takeUnless { it.periodStartsAt.isAfter(clock.now()) }
             ?: throw RecruitmentException(RecruitmentError.BANNER_NOT_FOUND)
 
-    private fun loadBanners(): Map<Long, Banner> =
-        dsl
+    private fun loadBanners(): Map<Long, Banner> {
+        // A grade not known yet counts as ★3, as the banner check lets it in.
+        val belowStar3 =
+            dsl
+                .select(STUDENTS.ID)
+                .from(STUDENTS)
+                .where(STUDENTS.STAR_GRADE.lt(STAR3))
+                .fetchSet { it.value1()!! }
+        return dsl
             .select(
                 RECRUITMENT_BANNERS.ID,
                 RECRUITMENT_BANNERS.PERIOD_ID,
@@ -529,6 +587,7 @@ class RecruitmentService(
                             startsAt = startsAt,
                             endsAt = endsAt,
                             pickupIds = listOfNotNull(r.value7(), r.value8()),
+                            star3Pickups = listOfNotNull(r.value7(), r.value8()).count { it !in belowStar3 },
                         ),
                         periodStartsAt = startsAt,
                         periodEndsAt = endsAt,
@@ -536,6 +595,7 @@ class RecruitmentService(
                         eventId = r.value10(),
                     )
             }
+    }
 
     /** Whether [next] gives the rule what [stored] gave: pulls, the ★3 list, the end and a typed start. */
     private fun sameRuleInputs(
@@ -595,6 +655,7 @@ class RecruitmentService(
                 mode = codeValueOf<PitySource>(r.pityMode!!)!!,
                 derivedHalfFailures = r.derivedHalfFailures?.toInt(),
                 tags = tags,
+                pickupFlags = rows.map { it.pickup!! },
             )
         }
     }
@@ -658,5 +719,6 @@ class RecruitmentService(
         const val HALF_FAILURES_MAX = 99
         const val MEMO_MAX = 500
         const val GEMS_PER_PULL = 120
+        const val STAR3: Short = 3
     }
 }

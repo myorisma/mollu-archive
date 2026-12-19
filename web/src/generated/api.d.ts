@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/recruitment/banners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/recruitment/banners/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["correct"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -109,6 +141,22 @@ export interface paths {
         };
         get: operations["scheduleBaselines"];
         put: operations["saveScheduleBaselines"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/schedule/main-story-pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mainStoryPictures"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -427,7 +475,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -719,6 +767,28 @@ export interface components {
             status: number;
             title: string;
         };
+        AdminRecruitmentBanner: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            eventId?: number | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            periodId: number;
+            pickupStudentIds: number[];
+            rerun: boolean;
+            sourceUrl: string;
+            /** @enum {string} */
+            stackScope: "regular" | "special" | "none";
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            type: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
+        };
+        AdminRecruitmentBannersResponse: {
+            banners: components["schemas"]["AdminRecruitmentBanner"][];
+        };
         AdminReport: {
             /** Format: date-time */
             createdAt: string;
@@ -811,9 +881,9 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string|null} */
-            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
             insaneFace: components["schemas"]["PortraitFace"];
@@ -991,7 +1061,7 @@ export interface components {
         ForecastAssaultResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey: string;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1050,12 +1120,19 @@ export interface components {
         ForecastMainStoryResponse: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             volume: string;
+            volumeOriginal?: string | null;
         };
         ForecastMultiFloorRaidResponse: {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bossKey?: string | null;
             bossName?: string | null;
             lobbyBgUrl?: string | null;
@@ -1112,7 +1189,7 @@ export interface components {
             armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
             artUrl?: string | null;
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             /** @enum {string} */
             dungeonType: "shooting" | "defense" | "destruction" | "escort";
             groundUrl?: string | null;
@@ -1221,10 +1298,17 @@ export interface components {
         HomeMainStoryChapter: {
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
+            /** Format: int32 */
+            part: number;
             pictureUrl?: string | null;
             /** Format: date-time */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
         };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
@@ -1291,19 +1375,31 @@ export interface components {
             afterMaintenance?: boolean | null;
             /** Format: int32 */
             chapter: number;
+            chapterTitle?: string | null;
+            chapterTitleOriginal?: string | null;
             /** Format: date-time */
             endsAt?: string | null;
+            /** @enum {string|null} */
+            half?: "first" | "second" | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
             kind: "main_story";
+            /** Format: int32 */
+            part: number;
+            pictureKey?: string | null;
             /**
              * Format: date-time
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
             volume: string;
+            volumeOriginal?: string | null;
+        };
+        MainStoryPictureResponse: {
+            key: string;
+            url: string;
         };
         MaintenanceEntry: {
             afterMaintenance?: boolean | null;
@@ -1390,7 +1486,7 @@ export interface components {
         };
         MyTacticBoss: {
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -1565,6 +1661,21 @@ export interface components {
             rerun: boolean;
             /** @enum {string} */
             stackScope: "regular" | "special" | "none";
+            /** Format: date-time */
+            startsAt: string;
+            /** @enum {string} */
+            type: "pickup" | "special_pickup" | "fes" | "recollect" | "encore";
+        };
+        RecruitmentBannerInput: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            eventId?: number | null;
+            pickupStudentIds: number[];
+            rerun: boolean;
+            sourceUrl: string;
+            /** @enum {string|null} */
+            stackScope?: "regular" | "special" | "none" | null;
             /** Format: date-time */
             startsAt: string;
             /** @enum {string} */
@@ -1946,7 +2057,7 @@ export interface components {
         StudentResponse: {
             aliases: string[];
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
             exTags: components["schemas"]["StudentExTag"][];
@@ -1993,7 +2104,7 @@ export interface components {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
             /** @enum {string|null} */
-            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             key: string;
             lobbyBgUrl?: string | null;
             name: string;
@@ -2161,7 +2272,7 @@ export interface components {
         };
         TacticStudent: {
             /** @enum {string} */
-            attackType: "explosion" | "pierce" | "mystic" | "sonic";
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             /** Format: int32 */
             formNo?: number | null;
             hasUniqueItem: boolean;
@@ -2370,6 +2481,148 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["AdminPictureProblem"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every banner, newest period first, banners not started yet included. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecruitmentBannersResponse"];
+                };
+            };
+            /** @description `code`: `forbidden`, not the admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentBannerInput"];
+            };
+        };
+        responses: {
+            /** @description Added; a period with the same start and end is shared. No `stackScope`: the type's default. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecruitmentBanner"];
+                };
+            };
+            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerExists`, the notice has a banner for this pickup student. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentBannerInput"];
+            };
+        };
+        responses: {
+            /** @description Corrected; the records of the members who recorded it or a banner of its old or new scope are recalculated. No `stackScope`: the banner's own. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecruitmentBanner"];
+                };
+            };
+            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `bannerExists`, another banner of the notice has this pickup student. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -2658,6 +2911,35 @@ export interface operations {
                 };
             };
             /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    mainStoryPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainStoryPictureResponse"][];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3520,7 +3802,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;

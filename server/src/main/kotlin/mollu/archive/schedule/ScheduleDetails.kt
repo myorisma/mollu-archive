@@ -2,7 +2,9 @@ package mollu.archive.schedule
 
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
+import mollu.archive.assets.AssetPrefixes
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Terrain
 
@@ -104,6 +106,8 @@ data class MultiFloorRaidDetails(
 
 /** `main_story`: one chapter of the main story. */
 data class MainStoryDetails(
+    /** The 부, from 1 (spec 6.2 v1.219). V50 gave the rows stored before it 1. */
+    val part: Int,
     /**
      * The volume as the Korean game shows it ("Vol.0 총학생회 편", "Ex. 로어추적 편"; spec 6.2
      * v1.187): 1 to [MAX_VOLUME] characters on one line, trimmed. A Japan and a Korean chapter pair
@@ -111,20 +115,66 @@ data class MainStoryDetails(
      */
     val volume: String,
     val chapter: Int,
+    /** When the notice splits the chapter; not written when null. */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val half: MainStoryHalf? = null,
+    /** The chapter title copied from the notice, 1 to [MAX_CHAPTER_TITLE] characters on one line. */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val chapterTitle: String? = null,
+    /** The Japanese original of [volume] when it is a provisional translation, as [volume]. */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val volumeOriginal: String? = null,
+    /** The Japanese original of [chapterTitle], as [chapterTitle]. */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val chapterTitleOriginal: String? = null,
+    /** The volume picture's key, `stories/main-volume/<slug>` (spec 11.1 v1.219). */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val pictureKey: String? = null,
 ) : ScheduleDetails {
     init {
+        require(part > 0) { "part must be positive" }
         require(isVolume(volume)) { "volume is not 1 to $MAX_VOLUME characters on one line, trimmed" }
         require(chapter > 0) { "chapter must be positive" }
+        require(chapterTitle == null || isText(chapterTitle, MAX_CHAPTER_TITLE)) { "chapterTitle is not a title" }
+        require(volumeOriginal == null || isVolume(volumeOriginal)) { "volumeOriginal is not a volume" }
+        require(chapterTitleOriginal == null || isText(chapterTitleOriginal, MAX_CHAPTER_TITLE)) {
+            "chapterTitleOriginal is not a title"
+        }
+        require(pictureKey == null || isPictureKey(pictureKey)) { "pictureKey is not a volume picture key" }
     }
+
+    /** Spec 6.2: a Japan and a Korean chapter pair when part, volume, chapter and half are equal. */
+    fun pairsWith(other: MainStoryDetails): Boolean =
+        part == other.part && volume == other.volume && chapter == other.chapter && half == other.half
 
     companion object {
         const val MAX_VOLUME = 40
+        const val MAX_CHAPTER_TITLE = 60
 
         /** Whether [volume] is a volume label; UTF-16 units, as the other labels count them. */
-        fun isVolume(volume: String): Boolean =
-            volume.isNotBlank() && volume == volume.trim() && volume.length <= MAX_VOLUME &&
-                volume.none { it.isISOControl() }
+        fun isVolume(volume: String): Boolean = isText(volume, MAX_VOLUME)
+
+        /** 1 to [max] characters on one line, trimmed. */
+        fun isText(
+            text: String,
+            max: Int,
+        ): Boolean = text.isNotBlank() && text == text.trim() && text.length <= max && text.none { it.isISOControl() }
+
+        /** A key under `stories/main-volume/` with a picture name (V37 `raid_pictures_name_check`). */
+        fun isPictureKey(key: String): Boolean =
+            key.startsWith(AssetPrefixes.MAIN_VOLUME) &&
+                PICTURE_NAME.matches(key.removePrefix(AssetPrefixes.MAIN_VOLUME))
+
+        private val PICTURE_NAME = Regex("[a-z0-9_-]{1,100}")
     }
+}
+
+/** A `main_story` entry's half, when the notice splits a chapter (spec 6.2 v1.219). */
+enum class MainStoryHalf(
+    override val code: String,
+) : BaseDataCode {
+    FIRST("first"),
+    SECOND("second"),
 }
 
 /** `event` (이벤트 스토리): one run of one event. */

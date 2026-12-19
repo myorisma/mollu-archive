@@ -110,6 +110,21 @@ class SchaleDbParserTest {
         )
     }
 
+    /** The initial ★ (spec 6.2 `star_grade`): `StarGrade` 1 to 3; another value or none is none, never a failure. */
+    @Test
+    fun `the star grade is StarGrade from 1 to 3, and an odd value is none`() {
+        val grades = parser.parse(SchaleDbFixtures.files(students = "students-kind.min.json"))
+        assertEquals(emptyMap(), grades.students.failedKeys)
+        assertEquals(
+            listOf(3, 2, null, null, null),
+            (91001..91005).map { id ->
+                grades.students.items
+                    .single { it.id == id }
+                    .starGrade
+            },
+        )
+    }
+
     /**
      * The 명함's recruit line (spec 11.1): `CharacterSSRNew`, trimmed, its own line breaks kept. No
      * text, a blank one or one over 200 characters is none, never a failure. The parser keeps it
@@ -204,7 +219,8 @@ class SchaleDbParserTest {
             students.values.filter { it.defenseType == ArmorType.COMPOSITE }.map { it.id },
         )
         assertEquals(TacticRole.entries.toSet(), students.values.mapNotNull { it.tacticRole }.toSet())
-        assertEquals(AttackType.entries.toSet(), students.values.map { it.attackType }.toSet())
+        // 분해 has its own variant file (BaseDataImportTest): no student has it yet.
+        assertEquals(AttackType.entries.toSet() - AttackType.CHEMICAL, students.values.map { it.attackType }.toSet())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package mollu.archive.home
 
+import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.kind
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
@@ -96,17 +97,31 @@ class HomeApiTest {
     }
 
     @Test
-    fun `the main story is each region's latest started chapter, with its volume picture`() {
+    fun `the main story is each region's latest started chapter, with its picture key's picture`() {
         val now = Instant.parse("2026-12-15T03:00:00Z")
         assertEquals(listOf(null, null), home.home(now).mainStory.let { listOf(it.kr, it.jp) })
 
         // Korea: chapter 2 and 3 start together (the tie goes to 3); chapter 4 has not started.
+        val key = """, "pictureKey": "stories/main-volume/vol-4""""
         mainStory("thread=1", "Vol.4 카르바노그의 토끼 편", 1, "2026-12-01T11:00")
-        mainStory("thread=2", "Vol.4 카르바노그의 토끼 편", 3, "2026-12-10T11:00")
-        mainStory("thread=2", "Vol.4 카르바노그의 토끼 편", 2, "2026-12-10T11:00")
-        mainStory("thread=3", "Vol.4 카르바노그의 토끼 편", 4, "2026-12-20T11:00")
-        // Japan: a volume without an entry in main-story-art.json.
-        mainStory("thread=4", "Vol.9 시험 편", 1, "2026-11-01T11:00", region = "jp")
+        mainStory(
+            "thread=2",
+            "Vol.4 카르바노그의 토끼 편",
+            3,
+            "2026-12-10T11:00",
+            more = """, "half": "first", "chapterTitle": "가짜 제목"$key""",
+        )
+        mainStory("thread=2", "Vol.4 카르바노그의 토끼 편", 2, "2026-12-10T11:00", more = key)
+        mainStory("thread=3", "Vol.4 카르바노그의 토끼 편", 4, "2026-12-20T11:00", more = key)
+        // Japan: no picture key, with the originals.
+        mainStory(
+            "thread=4",
+            "Vol.9 시험 편",
+            1,
+            "2026-11-01T11:00",
+            region = "jp",
+            more = """, "volumeOriginal": "テスト編", "chapterTitleOriginal": "仮の題"""",
+        )
         dsl.execute(
             "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, created_at, updated_at) " +
                 "values ('main-volume', 'vol-4', 'stories/main-volume/vol-4-0123456789ab.webp', 'upload', 'upload', now(), now())",
@@ -114,12 +129,24 @@ class HomeApiTest {
 
         val story = home.home(now).mainStory
         val kr = story.kr!!
-        assertEquals(listOf<Any>("Vol.4 카르바노그의 토끼 편", 3), listOf(kr.volume, kr.chapter))
+        assertEquals(
+            listOf<Any?>(2, "Vol.4 카르바노그의 토끼 편", 3, MainStoryHalf.FIRST, "가짜 제목", null, null),
+            listOf(
+                kr.part,
+                kr.volume,
+                kr.chapter,
+                kr.half,
+                kr.chapterTitle,
+                kr.volumeOriginal,
+                kr.chapterTitleOriginal,
+            ),
+        )
         assertEquals(Instant.parse("2026-12-10T02:00:00Z"), kr.startsAt)
         assertEquals("/images/stories/main-volume/vol-4-0123456789ab.webp", kr.pictureUrl)
+        val jp = story.jp!!
         assertEquals(
-            listOf<Any?>("Vol.9 시험 편", 1, null),
-            listOf(story.jp!!.volume, story.jp.chapter, story.jp.pictureUrl),
+            listOf<Any?>("Vol.9 시험 편", 1, null, "テスト編", "仮の題", null),
+            listOf(jp.volume, jp.chapter, jp.half, jp.volumeOriginal, jp.chapterTitleOriginal, jp.pictureUrl),
         )
 
         // Taken down: the lines stay, the picture goes.
@@ -179,11 +206,12 @@ class HomeApiTest {
         chapter: Int,
         start: String,
         region: String = "kr",
+        more: String = "",
     ) = notice(
         thread,
         "2026-12-01",
         "main_story",
-        """{"volume": "$volume", "chapter": $chapter}""",
+        """{"part": 2, "volume": "$volume", "chapter": $chapter$more}""",
         start = start,
         region = region,
     )

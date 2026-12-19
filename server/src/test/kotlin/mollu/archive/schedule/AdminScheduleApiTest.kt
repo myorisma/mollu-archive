@@ -181,12 +181,18 @@ class AdminScheduleApiTest : TacticDbTest() {
                 "invalidValue /entries/0/volume" to
                     draft(
                         KR_URL,
-                        entries = listOf("""{"kind":"main_story","startsAt":"$START","volume":9,"chapter":1}"""),
+                        entries =
+                            listOf(
+                                """{"kind":"main_story","startsAt":"$START","part":2,"volume":9,"chapter":1}""",
+                            ),
                     ),
                 "invalidValue /entries/0/startsAt" to
                     draft(KR_URL, entries = listOf("""{"kind":"other","startsAt":20260102,"label":"x"}""")),
                 "invalidValue /entries/0/chapter" to
-                    draft(KR_URL, entries = listOf("""{"kind":"main_story","startsAt":"$START","volume":"Vol.9"}""")),
+                    draft(
+                        KR_URL,
+                        entries = listOf("""{"kind":"main_story","startsAt":"$START","part":2,"volume":"Vol.9"}"""),
+                    ),
                 "invalidValue /region" to draft(KR_URL, region = "\"global\"", entries = listOf(TOTAL_ASSAULT)),
                 "malformedJson " to """{"sourceUrl": """,
             )
@@ -354,7 +360,7 @@ class AdminScheduleApiTest : TacticDbTest() {
     @Test
     fun `a main story volume is a text label`() {
         val story = { volume: String ->
-            """{"kind":"main_story","startsAt":"$START","endsAt":null,"volume":$volume,"chapter":2}"""
+            """{"kind":"main_story","startsAt":"$START","part":2,"endsAt":null,"volume":$volume,"chapter":2}"""
         }
         for (bad in listOf("\"\"", "\" Vol.1\"", "\"Vol.1\\n편\"", "\"" + "가".repeat(41) + "\"")) {
             assertEquals(
@@ -372,12 +378,67 @@ class AdminScheduleApiTest : TacticDbTest() {
         )
     }
 
+    /** Spec 6.2, 8 v1.219: part, half, the titles and originals, and a picture key that is uploaded. */
+    @Test
+    fun `a main story has its part, half, titles, originals and an uploaded picture key`() {
+        dsl.execute(
+            "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, created_at, updated_at) " +
+                "values ('main-volume', 'vol-4', 'stories/main-volume/vol-4-0123456789ab.webp', 'upload', 'upload', " +
+                "now(), now()), " +
+                "('main-volume', 'vol-5', null, 'upload', 'upload', now(), now())",
+        )
+        val story = { fields: String ->
+            """{"kind":"main_story","startsAt":"$START","part":2,"volume":"Vol.2 가짜 편","chapter":1$fields}"""
+        }
+        val long = "가".repeat(61)
+        val cases =
+            mapOf(
+                story(""","chapterTitle":"$long"""") to "invalidText /entries/0/chapterTitle",
+                story(""","chapterTitle":" 앞 공백"""") to "invalidText /entries/0/chapterTitle",
+                story(""","volumeOriginal":"${"가".repeat(41)}"""") to "invalidText /entries/0/volumeOriginal",
+                story(""","chapterTitleOriginal":"$long"""") to "invalidText /entries/0/chapterTitleOriginal",
+                story(""","pictureKey":"stories/main-volume/vol-5"""") to "invalidValue /entries/0/pictureKey",
+                story(""","pictureKey":"stories/main-volume/vol-9"""") to "invalidValue /entries/0/pictureKey",
+                story(""","half":"middle"""") to "invalidValue /entries/0/half",
+            )
+        val partZero = story("").replace(""""part":2""", """"part":0""")
+        for ((entry, expected) in cases + (partZero to "numberOutOfRange /entries/0/part")) {
+            assertEquals(listOf(expected), refusals(preview(draft(KR_URL, entries = listOf(entry)))), entry)
+        }
+
+        val full =
+            ""","half":"first","chapterTitle":"가짜 제목","volumeOriginal":"仮編",""" +
+                """"chapterTitleOriginal":"仮の題","pictureKey":"stories/main-volume/vol-4""""
+        save(draft(KR_URL, entries = listOf(story(full)))).andExpect { status { isOk() } }
+        val saved = body(mockMvc.get(SCHEDULE) { with(admin()) }.andReturn().response)["notices"][0]["entries"][0]
+        assertEquals(
+            listOf("2", "Vol.2 가짜 편", "1", "first", "가짜 제목", "仮編", "仮の題", "stories/main-volume/vol-4"),
+            listOf(
+                "part",
+                "volume",
+                "chapter",
+                "half",
+                "chapterTitle",
+                "volumeOriginal",
+                "chapterTitleOriginal",
+                "pictureKey",
+            ).map { saved[it].asString() },
+        )
+
+        // The admin form's list: the uploaded ones only.
+        val pictures = body(mockMvc.get("$SCHEDULE/main-story-pictures") { with(admin()) }.andReturn().response)
+        assertEquals(
+            listOf("stories/main-volume/vol-4" to "/images/stories/main-volume/vol-4-0123456789ab.webp"),
+            pictures.items().map { it["key"].asString() to it["url"].asString() },
+        )
+    }
+
     @Test
     fun `a Japan notice takes the Japan address and only the kinds SchaleDB has no Japan date for`() {
         val jpEntries =
             listOf(
                 TOTAL_ASSAULT,
-                """{"kind":"main_story","startsAt":"$START","endsAt":null,"volume":"Vol.9","chapter":2}""",
+                """{"kind":"main_story","startsAt":"$START","part":2,"endsAt":null,"volume":"Vol.9","chapter":2}""",
                 PICKUP_ALONE,
             )
         assertEquals(
@@ -648,7 +709,7 @@ class AdminScheduleApiTest : TacticDbTest() {
                         """{"kind":"pickup","startsAt":"2026-01-02T15:00:00+09:00","endsAt":"$END",""" +
                             """"afterMaintenance":true,"studentIds":[10001],"runType":"first","eventBound":true}""",
                         """{"kind":"main_story","startsAt":"2026-01-02T15:00+09:00","endsAt":null,""" +
-                            """"afterMaintenance":true,"volume":"Vol.9","chapter":1}""",
+                            """"afterMaintenance":true,"part":2,"volume":"Vol.9","chapter":1}""",
                         """{"kind":"other","startsAt":"$START","endsAt":"$END","label":"출석 이벤트"}""",
                     ),
             )
