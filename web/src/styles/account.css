@@ -685,7 +685,7 @@ p.hint.me-leave {
 
 /*
  * An empty or opened code (65.1): a field of the input family, at most 22rem, with "저장" inside its
- * end once the value differs from the saved one (the field keeps 4.5rem for it).
+ * end once the value differs from the saved one (the field keeps 7rem for it, as wide as "저장하는 중").
  */
 .code-field {
   position: relative;
@@ -694,7 +694,7 @@ p.hint.me-leave {
 
 .field .code-field > input {
   max-width: none;
-  padding-inline-end: 4.5rem;
+  padding-inline-end: 7rem;
   letter-spacing: 0.06em;
 }
 

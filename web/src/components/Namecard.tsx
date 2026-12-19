@@ -418,8 +418,8 @@ function Code({
     }
     setDraft(code);
     setEditing(false);
-    // Set: the focus goes to its ✎ (65.1); cleared, it stays in the field, which is still there.
-    if (code !== '') setFocus('pencil');
+    // Set: the focus goes to its ✎ (65.1); cleared, to the field, as 저장 that may hold it goes.
+    setFocus(code === '' ? 'field' : 'pencil');
   }
 
   if (value !== '' && !editing) {

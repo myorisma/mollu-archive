@@ -395,14 +395,16 @@ describe('the 명함 codes', () => {
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
 
     fireEvent.change(field('친구 코드'), { target: { value: '  ' } });
+    save().focus();
     fireEvent.click(save());
     await act(() => settle());
     expect(server.sent.find((request) => request.method === 'PATCH')?.body).toEqual({
       friendCode: '',
     });
     expect(doneToast()).toBe('친구 코드를 삭제했습니다.');
-    // Cleared: the code's place is the empty field again.
+    // Cleared: the code's place is the empty field again, with the focus, as 저장 has gone.
     expect(field('친구 코드').value).toBe('');
+    expect(document.activeElement).toBe(field('친구 코드'));
   });
 
   it('takes a 회원 코드 of exactly 13 capitals and digits', async () => {

@@ -105,8 +105,9 @@ function SignInSecurity({ me }: { me: Me }) {
   const [unlinkError, setUnlinkError] = useState<string | null>(null);
   // The 연결 끊기 that opened the confirm, named because WebKit does not focus a clicked button.
   const unlinkOpener = useRef<HTMLElement | null>(null);
-  // The row whose button takes the focus after the next draw.
-  const [focus, setFocus] = useState<Provider | null>(null);
+  // The row whose button takes the focus once the rows are drawn with the providers' answer, or
+  // the 연결된 계정 heading (65.2).
+  const [focus, setFocus] = useState<Provider | 'heading' | null>(null);
   const accountsHeading = useRef<HTMLHeadingElement>(null);
   const rowButtons = useRef(new Map<Provider, HTMLButtonElement>());
 
@@ -142,10 +143,11 @@ function SignInSecurity({ me }: { me: Me }) {
   }, [location, navigate, toast]);
 
   useEffect(() => {
-    if (focus === null) return;
-    (rowButtons.current.get(focus) ?? accountsHeading.current)?.focus();
+    if (focus === null || offered === null) return;
+    const button = focus === 'heading' ? undefined : rowButtons.current.get(focus);
+    (button ?? accountsHeading.current)?.focus();
     setFocus(null);
-  }, [focus]);
+  }, [focus, offered]);
 
   /** `GET /me` again: the rows follow the server, not the screen's guess. */
   const reloadMe = useCallback(async () => {
@@ -191,7 +193,7 @@ function SignInSecurity({ me }: { me: Me }) {
       } else if (hasCode(error, 'providerOff')) {
         toast('error', codeMessage('providerOff'));
         // The row loses its button: the focus goes to the area's heading.
-        setFocus(provider);
+        setFocus('heading');
         loadProviders();
       } else {
         toast('error', linkStartFailed(provider));

@@ -67,4 +67,38 @@ describe('toasts (direction.md 65.4)', () => {
     act(() => vi.advanceTimersByTime(160));
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('puts a new toast on top, and reads each done toast once, also when a later one leaves first', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Probe />
+      </ToastProvider>,
+    );
+    act(() => show('done', '가'.repeat(45)));
+    act(() => show('done', '나'));
+    const texts = () =>
+      [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
+    expect(texts()).toEqual(['나', '가'.repeat(45)]);
+    expect(doneToast()).toBe('나');
+    // The short one goes first (4 s against 5 s): the long one is not read again.
+    act(() => vi.advanceTimersByTime(4000 + 160));
+    expect(texts()).toEqual(['가'.repeat(45)]);
+    expect(doneToast()).toBe('나');
+  });
+
+  it('reads a done toast shown under an open modal once no dialog is open (65.7)', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Probe />
+        <dialog open>명함 꾸미기</dialog>
+      </ToastProvider>,
+    );
+    act(() => show('done', '명함을 꾸몄습니다.'));
+    expect(doneToast()).toBe('');
+    act(() => document.querySelector('dialog')?.removeAttribute('open'));
+    act(() => vi.advanceTimersByTime(200));
+    expect(doneToast()).toBe('명함을 꾸몄습니다.');
+  });
 });

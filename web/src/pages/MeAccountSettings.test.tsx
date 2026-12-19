@@ -242,11 +242,10 @@ describe('내 정보 account settings', () => {
     fireEvent.click(await rowButton('Discord', '연결하기'));
     const toast = await within(main()).findByRole('alert');
     expect(toast.textContent).toBe('지금은 연결할 수 없는 로그인 방법입니다.');
-    // The row has no button now: the focus goes to the area's heading.
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('heading', { name: '연결된 계정' })),
-    );
+    // The row has no button now: the focus goes to the area's heading, and stays there once the
+    // providers' answer has taken the button away (docs 65.2).
     await within(row('Discord')).findByText('지금은 연결할 수 없습니다.');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: '연결된 계정' }));
   });
 
   it('says the start failed for anything else, and goes home when the session ended', async () => {
@@ -295,6 +294,25 @@ describe('내 정보 account settings', () => {
       expect(window.location.pathname).toBe('/me');
     },
   );
+
+  it('waits for the providers before it focuses 연결하기 after a cancelled link', async () => {
+    openAt('/me?link=cancelled&provider=discord');
+    let answer: (response: Response) => void = () => {};
+    serve(member(), {
+      routes: {
+        'GET /api/v1/signup': () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    render(<App />);
+    await waitFor(() => expect(doneToast()).toBe('Discord 연결을 취소했습니다.'));
+    await act(async () => answer(Response.json(signupStatus())));
+
+    const relink = await rowButton('Discord', '연결하기');
+    await waitFor(() => expect(document.activeElement).toBe(relink));
+  });
 
   it('shows nothing for a flag it does not know, and still removes it', async () => {
     openAt('/me?link=pwned&provider=discord');

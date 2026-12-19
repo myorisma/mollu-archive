@@ -343,6 +343,31 @@ test('an empty code saves from its own field, and the result is a toast under th
   const hit = await copy.boundingBox();
   const face = await copy.locator('.copy-face').boundingBox();
   expect([hit?.width, hit?.height, face?.width, face?.height]).toEqual([44, 44, 32, 32]);
+  // "저장하는 중" stays inside the end the field keeps free, also over a 13-character code at 320.
+  await page.setViewportSize({ width: 320, height: 800 });
+  const member = page.getByRole('textbox', { name: '회원 코드' });
+  await member.fill('a1b2c3d4e5f6g');
+  let release: () => void = () => {};
+  await page.route('**/api/v1/me', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await route.fallback();
+  });
+  const sending = page.locator('.code-field').getByRole('button', { name: '저장하는 중' });
+  await page.locator('.code-field').getByRole('button', { name: '저장' }).click();
+  await expect(sending).toBeVisible();
+  const reserve = await member.evaluate((input) =>
+    Number.parseFloat(getComputedStyle(input).paddingInlineEnd),
+  );
+  expect(
+    (await sending.boundingBox())?.width ?? Infinity,
+    '저장하는 중 fits the end',
+  ).toBeLessThanOrEqual(reserve);
+  release();
+  await expect(page.locator('.toast', { hasText: '회원 코드를 수정했습니다.' })).toBeVisible();
+  await page.unroute('**/api/v1/me');
   // From 64rem the stack is centred over the content area, right of the 15rem sidebar.
   await page.setViewportSize({ width: 1280, height: 800 });
   const stack = await page.locator('.toasts').boundingBox();

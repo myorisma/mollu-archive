@@ -51,12 +51,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [leaving, setLeaving] = useState<ReadonlySet<number>>(new Set());
   const nextId = useRef(0);
+  // The done toast the live region reads, and one waiting for every open modal to close: outside
+  // a modal the page is inert, so a line written there is not heard (65.7).
+  const [heard, setHeard] = useState<Toast | null>(null);
+  const [waiting, setWaiting] = useState<Toast | null>(null);
 
   const show = useCallback<ShowToast>((kind, text) => {
     nextId.current += 1;
     const added = { id: nextId.current, kind, text };
     setToasts((list) => stacked(list, added));
+    if (kind === 'done') setWaiting(added);
   }, []);
+
+  useEffect(() => {
+    if (waiting === null) return;
+    const read = () => {
+      if (document.querySelector('dialog[open]')) return false;
+      setHeard(waiting);
+      setWaiting(null);
+      return true;
+    };
+    if (read()) return;
+    const timer = setInterval(read, 100);
+    return () => clearInterval(timer);
+  }, [waiting]);
 
   const close = useCallback((id: number) => {
     setLeaving((ids) => new Set(ids).add(id));
@@ -70,8 +88,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       });
     }, 160);
   }, []);
-
-  const lastDone = toasts.findLast((toast) => toast.kind === 'done');
 
   return (
     <ToastContext.Provider value={show}>
@@ -88,7 +104,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {/* A live region, not role=status, after the page: its own status lines and live regions stay the first. */}
       <div aria-live="polite" aria-atomic="true" className="visually-hidden toast-live">
-        {lastDone && <p key={lastDone.id}>{lastDone.text}</p>}
+        {heard && <p key={heard.id}>{heard.text}</p>}
       </div>
     </ToastContext.Provider>
   );

@@ -9,11 +9,12 @@ export const COPY_FAILED = '복사하지 못했습니다. 길게 눌러 복사�
  * [copy] resolves true once the value is on the clipboard: the icon is a check for 2 seconds.
  */
 export function CopyButton({ label, copy }: { label: string; copy: () => Promise<boolean> }) {
-  const [done, setDone] = useState(false);
+  // Counts the copies, so each one starts the 2 seconds again; 0: the sheets.
+  const [done, setDone] = useState(0);
 
   useEffect(() => {
-    if (!done) return;
-    const timer = setTimeout(() => setDone(false), 2000);
+    if (done === 0) return;
+    const timer = setTimeout(() => setDone(0), 2000);
     return () => clearTimeout(timer);
   }, [done]);
 
@@ -23,10 +24,12 @@ export function CopyButton({ label, copy }: { label: string; copy: () => Promise
       className="copy-button"
       aria-label={label}
       title={label}
-      onClick={async () => setDone(await copy())}
+      onClick={async () => {
+        if (await copy()) setDone((count) => count + 1);
+      }}
     >
       <span className="copy-face">
-        <CopyIcon done={done} />
+        <CopyIcon done={done > 0} />
       </span>
     </button>
   );
