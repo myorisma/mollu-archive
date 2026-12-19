@@ -89,7 +89,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, [waiting]);
 
-  // Where the focus came from into the stack: 닫기 gives it back there, as the toast leaves.
+  // Where the focus came from into the stack: 닫기 gives it back there (or to the page's
+  // heading when that is gone), as the toast leaves.
   const stack = useRef<HTMLDivElement>(null);
   const cameFrom = useRef<HTMLElement | null>(null);
 
@@ -105,8 +106,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const close = useCallback((id: number) => {
-    if (stack.current?.contains(document.activeElement) && cameFrom.current?.isConnected) {
-      cameFrom.current.focus();
+    if (stack.current?.contains(document.activeElement)) {
+      // That element may be gone by now: then the page's heading, never the body.
+      let back = cameFrom.current?.isConnected ? cameFrom.current : null;
+      if (back === null) {
+        back = document.querySelector<HTMLElement>('main h1');
+        if (back !== null && !back.hasAttribute('tabindex')) back.tabIndex = -1;
+      }
+      back?.focus();
     }
     setLeaving((ids) => new Set(ids).add(id));
     // The fade out (160ms, 120ms with reduced motion) before it leaves the page.
