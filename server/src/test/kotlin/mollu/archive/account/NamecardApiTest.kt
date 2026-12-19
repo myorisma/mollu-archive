@@ -40,7 +40,6 @@ class NamecardApiTest : AccountDbTest() {
     private fun insertStudent(
         id: Int,
         officialLine: String?,
-        collectionKey: String? = null,
     ) {
         val at = clock.now().atOffset(ZoneOffset.UTC)
         dsl
@@ -54,7 +53,6 @@ class NamecardApiTest : AccountDbTest() {
             .set(STUDENTS.RELEASED_JP, true)
             .set(STUDENTS.RELEASED_GLOBAL, true)
             .set(STUDENTS.OFFICIAL_LINE, officialLine)
-            .set(STUDENTS.COLLECTION_KEY, collectionKey)
             .set(STUDENTS.CREATED_AT, at)
             .set(STUDENTS.UPDATED_AT, at)
             .execute()
@@ -162,6 +160,8 @@ class NamecardApiTest : AccountDbTest() {
         refused.forEach { (body, error) -> patch(id, body).andExpect { problem(400, error.code) } }
         // An unknown background or mode is a body that cannot be read.
         patch(id, """{"namecardBackground":"gold"}""").andExpect { status { isBadRequest() } }
+        // The 당번 학생 background is gone (spec 6.2, 2026-12-18).
+        patch(id, """{"namecardBackground":"student"}""").andExpect { status { isBadRequest() } }
         patch(id, """{"namecardLineMode":"loud"}""").andExpect { status { isBadRequest() } }
 
         val row = dsl.selectFrom(USERS).fetchSingle()
@@ -181,16 +181,12 @@ class NamecardApiTest : AccountDbTest() {
         insertStudent(STUDENT, officialLine = null)
 
         patch(id, """{"dutyStudentId":$STUDENT}""").andExpect { jsonPath("$.dutyStudentId") { value(STUDENT) } }
-        patch(id, """{"namecardBackground":"student"}""").andExpect {
-            jsonPath("$.dutyStudentId") { value(STUDENT) }
-        }
         patch(id, """{"dutyStudentId":null}""").andExpect { jsonPath("$.dutyStudentId") { doesNotExist() } }
 
         patch(id, """{"dutyStudentId":$STUDENT}""").andExpect { status { isOk() } }
         dsl.deleteFrom(STUDENTS).where(STUDENTS.ID.eq(STUDENT)).execute()
         val card = me(id)
         assertEquals(false, card.has("dutyStudentId"))
-        assertEquals("student", card["namecardBackground"].asString(), "the screen draws sky then")
     }
 
     @Test
@@ -220,28 +216,6 @@ class NamecardApiTest : AccountDbTest() {
             jsonPath("$.officialLine") { doesNotExist() }
             jsonPath("$.cardLine") { value("내 대사") }
         }
-    }
-
-    @Test
-    fun `the 당번's upper-body picture is there until it is taken down`() {
-        val id = insertMember("duty-picture")
-        val key = "students/collection/$STUDENT-0123456789ab.webp"
-        insertStudent(STUDENT, officialLine = null, collectionKey = key)
-        insertStudent(STUDENT + 1, officialLine = null)
-
-        assertEquals(false, me(id).has("dutyCollectionUrl"))
-        patch(id, """{"dutyStudentId":$STUDENT}""").andExpect {
-            jsonPath("$.dutyCollectionUrl") { value("/images/$key") }
-        }
-        patch(id, """{"dutyStudentId":${STUDENT + 1}}""").andExpect {
-            jsonPath("$.dutyCollectionUrl") { doesNotExist() }
-        }
-        patch(id, """{"dutyStudentId":$STUDENT}""")
-        dsl.execute(
-            "insert into operation_flags (flag, scope, note, set_at) " +
-                "values ('assets_taken_down', 'students/collection/', 'namecard test', now())",
-        )
-        assertEquals(false, me(id).has("dutyCollectionUrl"))
     }
 
     companion object {

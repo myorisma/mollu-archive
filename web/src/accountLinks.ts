@@ -78,7 +78,7 @@ export function lastAccountHint(otherOn: boolean): string {
 }
 
 export const BOTH_ACCOUNTS_LINE =
-  'Google과 Discord를 둘 다 연결해 두면 하나를 쓸 수 없게 되어도 로그인할 수 있습니다.';
+  '둘 다 연결해 두면 하나를 쓸 수 없게 되어도 로그인할 수 있습니다.';
 
 export const PROVIDER_OFF_LINE = '지금은 연결할 수 없습니다.';
 

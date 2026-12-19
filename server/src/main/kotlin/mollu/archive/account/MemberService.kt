@@ -1,9 +1,6 @@
 package mollu.archive.account
 
 import mollu.archive.admin.ModerationLog
-import mollu.archive.assets.AssetPrefixes
-import mollu.archive.assets.AssetTakedown
-import mollu.archive.assets.AssetsProperties
 import mollu.archive.jooq.tables.references.STUDENTS
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
@@ -16,7 +13,6 @@ class MemberService(
     private val identities: UserIdentityRepository,
     private val roles: MemberRoles,
     private val dsl: DSLContext,
-    private val assets: AssetsProperties,
     private val moderation: ModerationLog,
 ) {
     /** Null when there is no such member. */
@@ -69,20 +65,14 @@ class MemberService(
 
     private fun toResponse(user: UserAccount): MeResponse {
         val linked = identities.findByUserIdOrderByCreatedAtAscIdAsc(user.id!!)
-        val duty =
+        val officialLine =
             user.dutyStudentId?.let {
                 dsl
-                    .select(STUDENTS.OFFICIAL_LINE, STUDENTS.COLLECTION_KEY)
+                    .select(STUDENTS.OFFICIAL_LINE)
                     .from(STUDENTS)
                     .where(STUDENTS.ID.eq(it))
-                    .fetchOne()
+                    .fetchOne(STUDENTS.OFFICIAL_LINE)
             }
-        val officialLine = duty?.value1()
-        val dutyCollectionUrl =
-            duty
-                ?.value2()
-                ?.takeUnless { AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION) }
-                ?.let { assets.urlOf(it) }
         return MeResponse(
             displayName = user.displayName,
             role = user.role,
@@ -96,7 +86,6 @@ class MemberService(
             namecardLineMode = user.namecardLineMode,
             namecardLine = user.namecardLine,
             officialLine = officialLine,
-            dutyCollectionUrl = dutyCollectionUrl,
             cardLine =
                 when (user.namecardLineMode) {
                     NamecardLineMode.OFFICIAL -> officialLine ?: user.namecardLine
