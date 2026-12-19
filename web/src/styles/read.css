@@ -82,6 +82,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A link inside a legal text's sentence is Bold: its colour alone is too close to the ink
+   (direction.md 51.2b). */
+.legal > :is(p, ul:not(.references), table) a {
+  font-weight: 700;
+}
+
 /* The references page's links end their item, none inside running text, so each gets a 44px box
    and 8px between two boxes (direction.md 4.6, 5.12); Bold, as its items are sentences (51.2b). */
 .legal .references a {
