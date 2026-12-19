@@ -467,26 +467,20 @@
     outline: 2px solid Highlight;
   }
 
-  /* The multi-line layers keep their system colours: the edge in text colour on the canvas. */
+  /* The multi-line polygon layers are backgrounds, which forced colors removes (51.2a): the
+     textarea takes a real border instead, and a Highlight outline while focused. */
   .ig-field.is-multi::before,
   .ig-field.is-multi::after,
   .ig-field.is-multi > .ig-field-ring {
-    border: 0;
-    forced-color-adjust: none;
+    display: none;
   }
 
-  .ig-field.is-multi::before,
-  .ig-field.is-multi > .ig-field-ring {
-    background: CanvasText;
+  .ig-field.is-multi > .ig-field-input {
+    border: 1px solid CanvasText;
   }
 
-  .ig-field.is-multi::after {
-    background: Canvas;
-  }
-
-  .ig-field.is-multi:has(> .ig-field-input:focus)::before,
-  .ig-field.is-multi:has(> .ig-field-input:focus) > .ig-field-ring {
-    background: Highlight;
+  .ig-field.is-multi > .ig-field-input:focus {
+    outline: 2px solid Highlight;
   }
 }
 

@@ -2200,6 +2200,22 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
       onlyRule('.ig-field-clear:focus-visible', ['@media (forced-colors: active)']).get('outline'),
     ).toBe('2px solid highlight');
   });
+
+  it('gives the multi-line field a real border in forced colors, a Highlight outline at the focus', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(
+      onlyRule(
+        '.ig-field.is-multi::before, .ig-field.is-multi::after, .ig-field.is-multi > .ig-field-ring',
+        forced,
+      ).get('display'),
+    ).toBe('none');
+    expect(onlyRule('.ig-field.is-multi > .ig-field-input', forced).get('border')).toBe(
+      '1px solid canvastext',
+    );
+    expect(onlyRule('.ig-field.is-multi > .ig-field-input:focus', forced).get('outline')).toBe(
+      '2px solid highlight',
+    );
+  });
 });
 
 describe('the disabled policy (direction.md 51.4)', () => {
