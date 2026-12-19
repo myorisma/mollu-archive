@@ -91,11 +91,17 @@ export function FlagIcon() {
   );
 }
 
-/** Two sheets before "링크 복사". */
-export function CopyIcon() {
+/** The copy icon's picture (direction.md 66.8): two sheets, a check for a while once [done]. */
+export function CopyIcon({ done }: { done: boolean }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" className="tool-icon">
-      <path d="M5.5 5.5h7v8h-7z M3.5 10.5v-8h7" {...LINE} />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      className={done ? 'copy-check' : undefined}
+    >
+      <path d={done ? 'M3 8.5l3.5 3.5 6.5-7.5' : 'M5.5 5.5h7v8h-7z M3.5 10.5v-8h7'} {...LINE} />
     </svg>
   );
 }

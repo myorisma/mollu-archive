@@ -73,7 +73,7 @@ class ProviderConverter : AttributeConverter<Provider, String> {
         dbData?.let { Provider.fromCode(it) ?: throw IllegalStateException("Unknown provider \"$it\"") }
 }
 
-/** `users.namecard_background`: the 명함's cover (spec 6.2). `student` draws the 당번 학생's picture. */
+/** `users.namecard_background`: the 명함's cover (spec 6.2), CSS only. */
 enum class NamecardBackground(
     override val code: String,
 ) : AccountCode {
@@ -82,7 +82,6 @@ enum class NamecardBackground(
     NIGHT("night"),
     TRIANGLES("triangles"),
     PLATE("plate"),
-    STUDENT("student"),
     ;
 
     companion object {
