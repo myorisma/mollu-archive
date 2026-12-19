@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import java.time.Duration
 import kotlin.test.assertEquals
@@ -190,6 +191,25 @@ class RateLimitTest {
                 with(csrf)
                 with(member(4))
             }.expectLimited(Duration.ofHours(1))
+    }
+
+    @Test
+    fun `a member's 내 학생 upserts and adds share 600 an hour`() {
+        val csrf = mockMvc.withCsrf()
+        val body: MockHttpServletRequestDsl.(String) -> Unit = { json ->
+            with(csrf)
+            with(member(5))
+            contentType = MediaType.APPLICATION_JSON
+            content = json
+        }
+        // 20 a minute, under the minute rule.
+        repeat(300) {
+            assertTrue(!mockMvc.put("/api/v1/me/students") { body("""{"students": []}""") }.isLimited())
+            assertTrue(!mockMvc.post("/api/v1/me/students/add") { body("""{"studentIds": []}""") }.isLimited())
+            clock.offset = clock.offset.plusSeconds(6)
+        }
+        mockMvc.post("/api/v1/me/students/add") { body("""{"studentIds": []}""") }.expectLimited(Duration.ofHours(1))
+        mockMvc.put("/api/v1/me/students") { body("""{"students": []}""") }.expectLimited(Duration.ofHours(1))
     }
 
     @Test

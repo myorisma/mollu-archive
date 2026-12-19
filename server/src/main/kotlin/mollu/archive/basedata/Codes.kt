@@ -113,6 +113,21 @@ enum class TacticRole(
     }
 }
 
+/** A student's position (SchaleDB `Position`, spec 6.2 `students.position`; my students plan 3). */
+enum class Position(
+    override val code: String,
+    val schaleDb: String,
+) : BaseDataCode {
+    FRONT("front", "Front"),
+    MIDDLE("middle", "Middle"),
+    BACK("back", "Back"),
+    ;
+
+    companion object {
+        fun fromSchaleDb(value: String): Position? = entries.firstOrNull { it.schaleDb == value }
+    }
+}
+
 /**
  * How a student is recruited (`IsLimited`, design standard 43.5 item 6): the pickup band's kind.
  * [schaleDb] is the value at the global slot. 아카이브 (4) is a launch-era student moved out of the

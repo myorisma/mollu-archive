@@ -190,6 +190,15 @@ class RateLimiter(
                     setOf(HttpMethod.POST),
                     listOf("/api/v1/tactics", "/api/v1/tactics/*/fork"),
                 ),
+                // 내 학생 (my students plan 4): the table batches its rows into one PUT and an import is one.
+                RuleSpec(
+                    "my-students",
+                    Key.MEMBER,
+                    600,
+                    Duration.ofHours(1),
+                    setOf(HttpMethod.PUT, HttpMethod.POST),
+                    listOf("/api/v1/me/students", "/api/v1/me/students/add"),
+                ),
                 RuleSpec(
                     "reports",
                     Key.MEMBER,

@@ -1,11 +1,13 @@
 package mollu.archive.account
 
 import jakarta.servlet.http.Cookie
+import mollu.archive.jooq.tables.references.MEMBER_STUDENTS
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
 import mollu.archive.jooq.tables.references.SPRING_SESSION
+import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.jooq.tables.references.TACTIC_LIKES
 import mollu.archive.jooq.tables.references.TACTIC_PARTIES
@@ -207,6 +209,27 @@ class WithdrawalTest : TacticDbTest() {
         assertEquals(1, dsl.fetchCount(RECRUITMENT_RECORDS, RECRUITMENT_RECORDS.USER_ID.eq(other)))
         assertEquals(1, dsl.fetchCount(RECRUITMENT_RECORD_STUDENTS))
         assertEquals(1, dsl.fetchCount(RECRUITMENT_BANNERS))
+    }
+
+    @Test
+    fun `leaving deletes the member's 내 학생 rows, not the student or others' rows`() {
+        val leaver = insertMember("leaver-subject")
+        val other = insertMember("other-subject")
+        for (member in listOf(leaver, other)) {
+            mockMvc
+                .put("/api/v1/me/students") {
+                    cookie(memberSessionCookie(member, Role.MEMBER))
+                    with(mockMvc.withCsrf())
+                    contentType = MediaType.APPLICATION_JSON
+                    content = """{"students": [{"studentId": 9001, "spec": {"level": 90}}]}"""
+                }.andExpect { status { isOk() } }
+        }
+
+        withdraw(memberSessionCookie(leaver, Role.MEMBER)).andExpect { status { isNoContent() } }
+
+        assertEquals(0, dsl.fetchCount(MEMBER_STUDENTS, MEMBER_STUDENTS.USER_ID.eq(leaver)))
+        assertEquals(1, dsl.fetchCount(MEMBER_STUDENTS, MEMBER_STUDENTS.USER_ID.eq(other)))
+        assertEquals(1, dsl.fetchCount(STUDENTS, STUDENTS.ID.eq(TacticTestData.STRIKER_9001)))
     }
 
     @Test

@@ -43,9 +43,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_1"];
         put?: never;
-        post: operations["add"];
+        post: operations["add_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -459,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -511,6 +511,54 @@ export interface paths {
         put: operations["settings"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/students": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put: operations["upsert"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/students/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/students/{studentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1443,6 +1491,35 @@ export interface components {
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
         };
+        MyStudent: {
+            /** Format: date */
+            recruitedOn?: string | null;
+            spec: components["schemas"]["MemberSpec"];
+            /** Format: int32 */
+            studentId: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MyStudentInput: {
+            /** Format: date */
+            recruitedOn?: string | null;
+            spec: components["schemas"]["MemberSpec"];
+            /** Format: int32 */
+            studentId: number;
+        };
+        MyStudentsAddRequest: {
+            /** Format: date */
+            recruitedOn?: string | null;
+            /** Format: int32 */
+            star?: number | null;
+            studentIds: number[];
+        };
+        MyStudentsRequest: {
+            students: components["schemas"]["MyStudentInput"][];
+        };
+        MyStudentsResponse: {
+            students: components["schemas"]["MyStudent"][];
+        };
         MyTacticBoss: {
             /** @enum {string|null} */
             attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | null;
@@ -1737,6 +1814,7 @@ export interface components {
             ticketPulls: number;
         };
         RecruitmentRecordStudent: {
+            isNew: boolean;
             /** @enum {string} */
             kind: "pickup" | "otherPickup" | "other";
             /** @enum {string|null} */
@@ -2011,6 +2089,7 @@ export interface components {
             order: number;
         };
         StudentListResponse: {
+            anyReleasedOn: boolean;
             students: components["schemas"]["StudentResponse"][];
         };
         StudentResponse: {
@@ -2029,8 +2108,12 @@ export interface components {
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
+            /** @enum {string|null} */
+            position?: "front" | "middle" | "back" | null;
             releasedGlobal: boolean;
             releasedJp: boolean;
+            /** Format: date */
+            releasedOn?: string | null;
             /** @enum {string} */
             role: "striker" | "special";
             /** @enum {string|null} */
@@ -2444,7 +2527,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2473,7 +2556,7 @@ export interface operations {
             };
         };
     };
-    add: {
+    add_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3732,7 +3815,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3985,6 +4068,184 @@ export interface operations {
             };
             /** @description `code`: `csrf`. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member's owned students, by student ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStudentsResponse"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    upsert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyStudentsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; the whole list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStudentsResponse"];
+                };
+            };
+            /** @description `code`: `invalidStudentSpec` (with `field`, a JSON Pointer from the body root, and `reason`, a tactic reason code), `studentNotFound` (with `field`) or `invalidStudents`; nothing is saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyStudentsAddRequest"];
+            };
+        };
+        responses: {
+            /** @description The students not owned yet are added; the whole list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStudentsResponse"];
+                };
+            };
+            /** @description `code`: `invalidStudentSpec` (`field` `/star`), `studentNotFound` (with `field`) or `invalidStudents`; nothing is saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                studentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `myStudentNotFound`. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
