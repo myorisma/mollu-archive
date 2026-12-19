@@ -379,7 +379,8 @@
 }
 
 /* A text action inside the plate (the inline edit's 저장): a deeper fixed blue, 5.89:1 on the plate
-   and 5.33:1 on the read-only one; no ground under the pointer, an underline instead. */
+   and 5.33:1 on the read-only one; no ground under the pointer, a stronger blue instead (51.2b:
+   the light --link-hover, as the plate stays light in both themes). */
 .ig-field > .text-action {
   flex: none;
   margin-inline-end: -8px;
@@ -389,8 +390,7 @@
 
 .ig-field > .text-action:hover {
   background: none;
-  color: #0a5fb8;
-  text-decoration: underline;
+  color: #07407f;
 }
 
 .ig-field > .text-action:focus-visible {

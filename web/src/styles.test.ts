@@ -2243,8 +2243,13 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
     for (const ground of [PLATE, READ_ONLY]) {
       expect(contrast(save.get('color') ?? '', ground)).toBeGreaterThanOrEqual(4.5);
     }
+    // Under the pointer a stronger blue, no underline (51.2b): the light --link-hover, as the plate stays light.
     const hover = onlyRule('.ig-field > .text-action:hover');
-    expect([hover.get('background'), hover.get('color')]).toEqual(['none', save.get('color')]);
+    expect([hover.get('background'), hover.get('color'), hover.get('text-decoration')]).toEqual([
+      'none',
+      '#07407f',
+      undefined,
+    ]);
   });
 
   it('multi-line kind: a fixed 8px clip-path slant, three layers, 4 lines of sm Medium at rest', () => {
