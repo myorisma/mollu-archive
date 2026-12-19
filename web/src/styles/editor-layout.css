@@ -156,6 +156,12 @@
   box-shadow: none;
 }
 
+/* An ig-field (51.2a) has no box of its own: its plate takes the read-only look while locked. */
+.editor-lock.is-locked .ig-field {
+  --ig-field-plate: #e6edf5;
+  --ig-field-edge: inset 0 0 0 1px var(--sub-edge);
+}
+
 .editor-lock.is-locked .growth-switch {
   border-style: dashed;
   border-color: var(--line-off);

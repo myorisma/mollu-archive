@@ -2,6 +2,7 @@ import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import type { Me, UpdateMeRequest } from '../api';
 import { Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
+import { IgField } from './IgField';
 import { Segments } from './list/FilterPanel';
 
 type Background = Me['namecardBackground'];
@@ -145,7 +146,7 @@ export function NamecardDialog({
                 <label htmlFor={lineId} className="visually-hidden">
                   직접 쓰는 대표 대사
                 </label>
-                <input
+                <IgField
                   ref={field}
                   id={lineId}
                   type="text"

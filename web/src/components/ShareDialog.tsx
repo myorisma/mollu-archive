@@ -14,6 +14,7 @@ import {
 } from '../tactic/visibility';
 import { Dialog } from './Dialog';
 import { useGameButton } from './GameButton';
+import { IgField } from './IgField';
 import { CopyIcon } from './icons';
 import { useLoginPopup } from './LoginPopup';
 
@@ -202,13 +203,7 @@ export function ShareDialog({
             링크
           </label>
           <div className="share-link-row">
-            <input
-              ref={linkBox}
-              id={`${ids}-link`}
-              className="share-link-input"
-              readOnly
-              value={link}
-            />
+            <IgField ref={linkBox} id={`${ids}-link`} readOnly value={link} />
             <button type="button" className="tool-button" onClick={copy}>
               <CopyIcon />
               링크 복사

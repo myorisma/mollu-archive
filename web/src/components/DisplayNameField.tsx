@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength } from '../displayName';
+import { IgField } from './IgField';
 
 /**
  * The display name input of sign-up and of the my-info screen, with the length the server counts.
@@ -31,7 +32,7 @@ export function DisplayNameField({
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input
+      <IgField
         id={id}
         type="text"
         value={value}

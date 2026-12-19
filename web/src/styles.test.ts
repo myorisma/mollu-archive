@@ -1976,7 +1976,7 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
-    const field = onlyRule('.field :is(input, select, textarea)');
+    const field = onlyRule('.field :is(input:where(:not(.ig-field-input)), select, textarea)');
     expect(
       ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
         (name) => field.get(name),
@@ -1989,9 +1989,11 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--field)',
       'var(--ink)',
     ]);
-    expect(onlyRule('.field :is(input, select, textarea)::placeholder').get('color')).toBe(
-      'var(--ink-muted)',
-    );
+    expect(
+      onlyRule('.field :is(input:where(:not(.ig-field-input)), select, textarea)::placeholder').get(
+        'color',
+      ),
+    ).toBe('var(--ink-muted)');
     // The old rules that drew a paper box in a full --line-strong edge are gone.
     for (const selector of ['.field input', '.field select, .field textarea']) {
       expect(RULES.some((rule) => rule.selector === selector)).toBe(false);
@@ -1999,16 +2001,22 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('edges the whole field on hover, fills it with paper on focus', () => {
-    expect(onlyRule('.field :is(input, select, textarea):hover').get('border-color')).toBe(
-      'var(--line-strong)',
+    expect(
+      onlyRule('.field :is(input:where(:not(.ig-field-input)), select, textarea):hover').get(
+        'border-color',
+      ),
+    ).toBe('var(--line-strong)');
+    const focus = onlyRule(
+      '.field :is(input:where(:not(.ig-field-input)), select, textarea):focus',
     );
-    const focus = onlyRule('.field :is(input, select, textarea):focus');
     expect(focus.get('background')).toBe('var(--paper)');
     expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
   });
 
   it('turns an invalid field rose all round, on a 6% rose fill', () => {
-    const invalid = onlyRule('.field :is(input, select, textarea)[aria-invalid="true"]');
+    const invalid = onlyRule(
+      '.field :is(input:where(:not(.ig-field-input)), select, textarea)[aria-invalid="true"]',
+    );
     expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
       'var(--error)',
       'color-mix(in srgb, var(--error) 6%, var(--paper))',
@@ -2053,6 +2061,91 @@ describe('the input family (direction.md 51.2)', () => {
     // In a filter row the track stays 56px high (40.1a): the pills grow to fill it.
     expect(onlyRule('.filter .filter-row .segments.is-words > .segment').get('min-height')).toBe(
       'calc(3.5rem - 6px)',
+    );
+  });
+});
+
+describe('the in-game text field ig-field (direction.md 51.2a)', () => {
+  const PLATE = '#f4f8fc';
+
+  it('leans a 44px ig-sub plate under upright text, 16px and 14px in from its ends', () => {
+    const field = onlyRule('.ig-field');
+    expect(
+      ['min-height', 'padding-inline', 'max-width', '--ig-field-plate', '--ig-field-edge'].map(
+        (name) => field.get(name),
+      ),
+    ).toEqual([
+      '2.75rem',
+      '16px 14px',
+      '24rem',
+      'var(--sub-plate)',
+      'inset 0 0 0 1px var(--sub-edge)',
+    ]);
+    const plate = onlyRule('.ig-field::before');
+    expect(
+      ['border-radius', 'background', 'box-shadow', 'transform'].map((name) => plate.get(name)),
+    ).toEqual([
+      '6px',
+      'var(--ig-field-plate)',
+      'var(--ig-field-edge), 0 3px 0 var(--sub-drop)',
+      'skewx(-10deg)',
+    ]);
+    // The plate stays light in both themes, as ig-sub does.
+    expect([tokens('light').get('--sub-plate'), tokens('dark').get('--sub-plate')]).toEqual([
+      PLATE,
+      PLATE,
+    ]);
+  });
+
+  it('writes sm Bold navy, the placeholder Medium #5f7189, both readable on the plate', () => {
+    const input = onlyRule('.ig-field-input');
+    expect(
+      ['font-size', 'font-weight', 'color', 'border', 'outline'].map((name) => input.get(name)),
+    ).toEqual(['var(--size-sm)', '700', 'var(--sub-ink)', '0', 'none']);
+    const placeholder = onlyRule('.ig-field-input::placeholder');
+    expect([placeholder.get('color'), placeholder.get('font-weight')]).toEqual(['#5f7189', '500']);
+    expect(contrast(tokens('dark').get('--sub-ink') ?? '', PLATE)).toBeGreaterThanOrEqual(9);
+    expect(contrast('#5f7189', PLATE)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('edges the plate navy on hover, fixed blue on focus, fixed red when invalid', () => {
+    expect(onlyRule('.ig-field:hover').get('--ig-field-edge')).toBe(
+      'inset 0 0 0 1px var(--sub-ink)',
+    );
+    expect(
+      onlyRule('.ig-field:has(> .ig-field-input[aria-invalid="true"])').get('--ig-field-edge'),
+    ).toBe('inset 0 0 0 2px #b42332');
+    expect(onlyRule('.ig-field:has(> .ig-field-input:focus)').get('--ig-field-edge')).toBe(
+      'inset 0 0 0 2px #0b6fd6',
+    );
+    // Fixed, not --focus and --error: those are for the theme's ground, the plate stays light.
+    expect(contrast('#0b6fd6', PLATE)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#b42332', PLATE)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(tokens('dark').get('--focus') ?? '', PLATE)).toBeLessThan(3);
+    // The focus rule comes after the error one, so a marked field still shows the focus.
+    const order = RULES.map((rule) => rule.selector);
+    expect(order.indexOf('.ig-field:has(> .ig-field-input:focus)')).toBeGreaterThan(
+      order.indexOf('.ig-field:has(> .ig-field-input[aria-invalid="true"])'),
+    );
+  });
+
+  it('tints a read-only or disabled field fog, with no hover edge', () => {
+    const still = onlyRule('.ig-field:has(> .ig-field-input:read-only)');
+    expect([still.get('--ig-field-plate'), still.get('--ig-field-edge')]).toEqual([
+      '#e6edf5',
+      'inset 0 0 0 1px var(--sub-edge)',
+    ]);
+  });
+
+  it('keeps a 44px 지우기 round a 32px face', () => {
+    const clear = onlyRule('.ig-field-clear');
+    expect([clear.get('width'), clear.get('height')]).toEqual(['2.75rem', '2.75rem']);
+    expect(onlyRule('.ig-field-clear-face').get('width')).toBe('2rem');
+  });
+
+  it('brings a system edge back in forced colors', () => {
+    expect(onlyRule('.ig-field::before', ['@media (forced-colors: active)']).get('border')).toBe(
+      '1px solid canvastext',
     );
   });
 });

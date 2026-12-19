@@ -5,6 +5,7 @@ import { ApiError, type Boss, createTactic, fetchBosses } from '../api';
 import { BossConditionsFields } from '../components/editor/BossConditionsFields';
 import { focusMissing } from '../components/focusMissing';
 import { VisitorGuide } from '../components/Guards';
+import { IgField } from '../components/IgField';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage, hasCode } from '../errorMessages';
 import { type ConditionsDraft, completeConditions } from '../tactic/editor/conditions';
@@ -144,7 +145,7 @@ function NewTacticForm() {
         <label htmlFor={nameId}>
           택틱 제목 <span className="optional">(선택)</span>
         </label>
-        <input
+        <IgField
           id={nameId}
           type="text"
           autoComplete="off"
@@ -172,7 +173,7 @@ function NewTacticForm() {
         <label htmlFor={videoId}>
           참고 영상 <span className="optional">(선택)</span>
         </label>
-        <input
+        <IgField
           id={videoId}
           type="url"
           inputMode="url"

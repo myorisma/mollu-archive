@@ -7,6 +7,7 @@ import {
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
+import { IgField } from '../components/IgField';
 import { errorMessage } from '../errorMessages';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -125,7 +126,7 @@ function CardPicturesBody() {
       <form className="form" onSubmit={onFind} noValidate>
         <div className="field">
           <label htmlFor={fieldId}>그림 주소</label>
-          <input
+          <IgField
             ref={input}
             id={fieldId}
             type="url"

@@ -296,7 +296,7 @@
   gap: var(--space-2);
 }
 
-.baseline-row .field input {
+.baseline-row .ig-field {
   max-width: 12rem;
 }
 
