@@ -13,7 +13,7 @@ import {
   withdrawnOf,
 } from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
-import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNotes } from './HomeMonth';
+import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeNotes } from './HomeMonth';
 import {
   HomeBattle,
   HomeHeroes,
@@ -27,9 +27,9 @@ import {
  * `/` (direction.md 5.7 "홈", 50, 62, spec 7): the title, the unofficial fan site notice in the
  * footer's words, then 지금 진행 중: the maintenance line and the event hero (62.2), then the panels in
  * the order of 62.7: 픽업 학생; the battle row (전투 콘텐츠 and 전술대항전 left, 메인 스토리 and 게임
- * 업데이트 노트 right, the right stack as tall as the left); the bottom row (이번 달 생일, 공식 링크).
- * The open items come from `GET /forecast`, the rest from `GET /home`. 캠페인 waits for its
- * schedule kind and 몰루 아카이브 소식 for the news page; neither is drawn yet.
+ * 업데이트 노트 right, the right stack as tall as the left); the bottom row (이번 달 생일 left,
+ * 몰루 아카이브 소식 and 공식 링크 right). The open items come from `GET /forecast`, 소식 from the
+ * bundled files, the rest from `GET /home`. 캠페인 waits for its schedule kind and is not drawn yet.
  * Writing starts from the tactic list's "작성" (direction.md 5.9), not here.
  *
  * An address the site does not serve comes here with one of two notices in its history entry
@@ -191,7 +191,10 @@ function HomeBody({
         </div>
         <div className="home-bottom-row">
           {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
-          <HomeLinks />
+          <div className="home-bottom-side">
+            <HomeNews />
+            <HomeLinks />
+          </div>
         </div>
       </div>
     </>
