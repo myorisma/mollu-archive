@@ -19,6 +19,7 @@ import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastGroup
 import mollu.archive.schedule.ForecastState
+import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.PickupRunType
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleReason
@@ -544,6 +545,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     RecruitKind.entries,
                     // The boss attack type (spec 5 "공격 타입 (boss)").
                     BossAttackType.entries,
+                    // A main story chapter's half (spec 6.2 v1.219).
+                    MainStoryHalf.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
