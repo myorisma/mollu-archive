@@ -13,6 +13,7 @@ import {
   ownedMap,
   parseRecruitedOn,
   readForm,
+  scrollCue,
   sortStudents,
   specForm,
   toggled,
@@ -234,6 +235,18 @@ describe('the values (direction.md 67.3, the editor 성장 표 rules)', () => {
 });
 
 describe('layout by the main column (direction.md 67.1)', () => {
+  it('cues the sides of the table with hidden columns, 1px of them as none (67.2)', () => {
+    const cue = (left: number, room = 341) => scrollCue(left, room, 1171);
+    expect(cue(0)).toEqual({ start: false, end: true });
+    expect(cue(1)).toEqual({ start: false, end: true });
+    expect(cue(2)).toEqual({ start: true, end: true });
+    expect(cue(828)).toEqual({ start: true, end: true });
+    // Scrolled positions are fractions at some zooms: the end is within 1px.
+    expect(cue(829.4)).toEqual({ start: true, end: false });
+    expect(cue(830)).toEqual({ start: true, end: false });
+    expect(cue(0, 1171)).toEqual({ start: false, end: false });
+  });
+
   it('puts the filters beside from 52.5rem, in a dropdown under it, in a sheet on a phone', () => {
     expect(filterPlace(840, 16, false)).toBe('side');
     expect(filterPlace(839, 16, false)).toBe('dropdown');

@@ -251,6 +251,18 @@ export function filterPlace(contentWidth: number, rem: number, phone: boolean): 
   return contentWidth >= 52.5 * rem ? 'side' : 'dropdown';
 }
 
+/**
+ * The sides of the 표 view with hidden columns (67.2 "Scroll cue"), from how far it is scrolled, the
+ * room it has and the table's width; 1px or less is not hidden.
+ */
+export function scrollCue(
+  left: number,
+  room: number,
+  width: number,
+): { start: boolean; end: boolean } {
+  return { start: left > 1, end: width - room - left > 1 };
+}
+
 /** A typed value column of the edit dialog and the 표 view, in the editor's 성장 표 order. */
 export type SpecColumn = { path: SpecPath; head: string; name: string };
 

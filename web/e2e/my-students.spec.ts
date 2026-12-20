@@ -340,6 +340,68 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
   });
 
+  await test.step('the table shows on which sides columns are hidden', async () => {
+    await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
+    const box = main(page).locator('.mys-table-scroll');
+    /** The marks drawn: their distance from the names' and the box's edges, their widths and lines. */
+    const cues = () =>
+      main(page)
+        .locator('.mys-table-cue')
+        .evaluate((frame) => {
+          const names = frame.querySelector('.growth-who') as HTMLElement;
+          const drawn = (which: string) => {
+            const style = getComputedStyle(frame, which);
+            return style.content === 'none' || style.display === 'none' ? null : style;
+          };
+          const [start, end] = [drawn('::before'), drawn('::after')];
+          return {
+            start: start && [
+              Math.round(
+                frame.getBoundingClientRect().left +
+                  Number.parseFloat(start.left) -
+                  names.getBoundingClientRect().right,
+              ),
+              start.width,
+            ],
+            end: end && [end.right, end.width, end.borderRightWidth],
+            lines: [...frame.querySelectorAll('.growth-who')].every(
+              (who) =>
+                getComputedStyle(who).borderRightWidth === '2px' &&
+                getComputedStyle(who.nextElementSibling as Element).borderLeftWidth === '0px',
+            ),
+          };
+        });
+    const [START, END] = [
+      [0, '12px'],
+      ['0px', '16px', '2px'],
+    ];
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/me/students');
+      await expect(main(page).locator('.mys-table-name')).toHaveCount(40);
+      await page.evaluate(() => document.fonts.ready);
+      await expect
+        .poll(cues, `at the start, ${width}`)
+        .toEqual({ start: null, end: END, lines: true });
+      await box.evaluate((e) => e.scrollTo(150, 0));
+      await expect
+        .poll(cues, `in the middle, ${width}`)
+        .toEqual({ start: START, end: END, lines: true });
+      await box.evaluate((e) => e.scrollTo(e.scrollWidth, 0));
+      await expect
+        .poll(cues, `at the end, ${width}`)
+        .toEqual({ start: START, end: null, lines: true });
+    }
+    // The main column is 1026px at most and the table is wider, so it is let out here to fit.
+    await page.setViewportSize({ width: 2400, height: 900 });
+    await page.addStyleTag({
+      content:
+        '.mys-main { max-width: none } .mys-body.is-side { grid-template-columns: 1fr 24.5rem }',
+    });
+    await expect.poll(cues, 'a table that fits').toEqual({ start: null, end: null, lines: true });
+    await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+  });
+
   await test.step('the side panel ends inside the window, its last group in reach', async () => {
     for (const [width, height] of [
       [1440, 900],

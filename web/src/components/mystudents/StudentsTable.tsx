@@ -13,6 +13,7 @@ import type { SpecPath } from '../../tactic/spec';
 import { StarPicker } from '../editor/StarPicker';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
+import { TableScroll } from './TableScroll';
 import type { TableEdits } from './tableEdits';
 
 /**
@@ -41,14 +42,7 @@ export function StudentsTable({
       <h2 id={headId} className="visually-hidden">
         보유 학생 성장 표
       </h2>
-      {/* biome-ignore lint/a11y/useSemanticElements: a scroll box for the wide table */}
-      <div
-        className="growth-scroll mys-table-scroll"
-        role="group"
-        aria-labelledby={headId}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
-        tabIndex={0}
-      >
+      <TableScroll labelledBy={headId}>
         <table className="growth-table mys-table">
           <thead>
             <tr>
@@ -103,7 +97,7 @@ export function StudentsTable({
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </>
   );
 }

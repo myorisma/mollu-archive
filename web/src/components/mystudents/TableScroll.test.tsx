@@ -1,0 +1,66 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { TableScroll } from './TableScroll';
+
+// The box's sizes, which jsdom does not lay out: 341px of room for a 1171px table (390px phone).
+const size = { room: 341, table: 1171, names: 175 };
+const resized: (() => void)[] = [];
+
+beforeEach(() => {
+  Object.assign(size, { room: 341, table: 1171, names: 175 });
+  resized.length = 0;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resized.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.room);
+  vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => size.table);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => size.names);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('shows a cue on each side with hidden columns, on scroll and when the table changes', () => {
+  render(
+    <TableScroll labelledBy="head">
+      <table>
+        <thead>
+          <tr>
+            <th className="growth-who">학생</th>
+          </tr>
+        </thead>
+      </table>
+    </TableScroll>,
+  );
+  const box = screen.getByRole('group');
+  const frame = box.parentElement as HTMLElement;
+  const cue = () => frame.className.replace('mys-table-cue', '').trim();
+  const scrollTo = (left: number) => {
+    box.scrollLeft = left;
+    fireEvent.scroll(box);
+  };
+  expect(cue()).toBe('has-end');
+  expect(frame.style.getPropertyValue('--names')).toBe('175px');
+  scrollTo(400);
+  expect(cue()).toBe('has-start has-end');
+  scrollTo(830);
+  expect(cue()).toBe('has-start');
+  scrollTo(0);
+  // A filter leaves shorter names, and the table fits a wider box.
+  Object.assign(size, { room: 1171, names: 136 });
+  act(() => {
+    for (const callback of resized) callback();
+  });
+  expect(cue()).toBe('');
+  expect(frame.style.getPropertyValue('--names')).toBe('136px');
+});
