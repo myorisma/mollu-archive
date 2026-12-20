@@ -232,7 +232,15 @@ async function serveLongNames(page: Page): Promise<void> {
     releasedJp: true,
     role: 'striker',
     tacticRole: 'dealer',
+    // One face that draws and one that fails to load; the others have none.
+    imageUrl: { 7: '/images/e2e-face.svg', 8: '/images/e2e-no-face.svg' }[i],
   }));
+  await page.route('**/images/e2e-face.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"><rect width="28" height="28" fill="#4a90d9"/></svg>',
+    }),
+  );
   await page.route('**/api/v1/students', (route) =>
     route.fulfill({ json: { students, anyReleasedOn: false } }),
   );
@@ -481,6 +489,90 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
       expect(await reachable(date), `모집한 날 at ${width}`).toBe(true);
       await expectFits(page, width, '내 학생 edit dialog');
     }
+  });
+
+  await test.step('on a phone the dialog fills its width, errors under their row', async () => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/me/students');
+      await main(page).locator('.mys-card-button').first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox', { name: 'EX EX 스킬' }).fill('x');
+      await dialog.getByRole('textbox', { name: '서브 서브 스킬' }).fill('x');
+      await dialog.getByRole('textbox', { name: '랭크 인연 랭크' }).fill('100');
+      await dialog.getByRole('button', { name: '저장', exact: true }).click();
+      const found = await dialog.evaluate((root) => {
+        const body = root.querySelector('.mys-dialog-body') as HTMLElement;
+        const style = getComputedStyle(body);
+        const left = body.getBoundingClientRect().left + Number.parseFloat(style.paddingLeft);
+        const right = left + body.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
+        const edge = (x: number, end: number) => Math.abs(x - end) <= 1;
+        const boxes = (place: Element, what: string) =>
+          [...place.querySelectorAll(what)].map((each) => each.getBoundingClientRect());
+        const rows = [...root.querySelectorAll('.mys-dialog-row')];
+        const halves = boxes(root, '.mys-dialog-actions > :is(.ig-sub, .ig-final)');
+        return {
+          rows: rows.map((row) => {
+            const fields = boxes(row, '.mys-number');
+            return (
+              new Set(fields.map((field) => Math.round(field.top))).size === 1 &&
+              edge(fields[0].left, left) &&
+              edge(fields[fields.length - 1].right, right)
+            );
+          }),
+          cut: [...root.querySelectorAll<HTMLInputElement>('.mys-number > input')].filter(
+            (input) => input.scrollWidth > input.clientWidth,
+          ).length,
+          names: [...root.querySelectorAll<HTMLElement>('.mys-field-name')].filter((name) => {
+            const words = document.createRange();
+            words.selectNode(name.firstChild as Node);
+            return words.getBoundingClientRect().right > name.getBoundingClientRect().right + 1;
+          }).length,
+          errors: [...root.querySelectorAll('.mys-dialog-row > .field-error')].map((error) => {
+            const box = error.getBoundingClientRect();
+            const fields = boxes(error.parentElement as Element, '.mys-number');
+            return [error.textContent, box.top >= fields[0].bottom && edge(box.left, left)];
+          }),
+          halves:
+            halves.length === 2 &&
+            edge(halves[0].left, left) &&
+            edge(halves[1].right, right) &&
+            edge(halves[0].width, halves[1].width) &&
+            edge(halves[0].top, halves[1].top),
+        };
+      });
+      expect(found, `the edit dialog at ${width}`).toEqual({
+        rows: [true, true, true, true],
+        cut: 0,
+        names: 0,
+        errors: [
+          ['스킬 EX: 숫자만 입력해 주세요.', true],
+          ['스킬 서브: 숫자만 입력해 주세요.', true],
+        ],
+        halves: true,
+      });
+    }
+  });
+
+  await test.step('a missing face keeps its place in the table', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
+    await page.goto('/me/students');
+    await expect(main(page).locator('.mys-table img.spec-face')).toHaveCount(1);
+    await expect(main(page).locator('.mys-no-face')).toHaveCount(39);
+    const places = await main(page)
+      .locator('.mys-table tbody .growth-who')
+      .evaluateAll((cells) => [
+        ...new Set(
+          cells.map((cell) => {
+            const face = (cell.querySelector('.spec-face') as Element).getBoundingClientRect();
+            const name = (cell.querySelector('.mys-table-name') as Element).getBoundingClientRect();
+            return [face.width, face.height, Math.round(name.left - face.left)].join(' ');
+          }),
+        ),
+      ]);
+    expect(places).toEqual(['28 28 36']);
+    await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
   });
 
   await test.step('the sheet foot covers the groups under it, in both themes', async () => {

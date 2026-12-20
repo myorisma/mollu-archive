@@ -306,6 +306,12 @@ export const SPEC_GROUPS: readonly { head: string; columns: readonly SpecColumn[
   },
 ];
 
+/** The edit dialog's rows on a phone (67.3): 기본 정보 and 인연 share one, the others have their own. */
+export const DIALOG_ROWS = [
+  SPEC_GROUPS.slice(0, 2),
+  ...SPEC_GROUPS.slice(2).map((group) => [group]),
+];
+
 export const SPEC_COLUMNS: readonly SpecColumn[] = SPEC_GROUPS.flatMap((group) => group.columns);
 
 /** What is wrong in a form, by the value (or 모집한 날, 'date') it is at. */

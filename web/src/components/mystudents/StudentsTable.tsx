@@ -136,7 +136,16 @@ function Row({
     <tr ref={row} onBlur={blur}>
       <th scope="row" className="growth-who">
         <span className="growth-who-in">
-          <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
+          {face.src === null ? (
+            // No picture: the card's stand-in keeps its place, so the names start on one line.
+            <span className="spec-face mys-no-face" aria-hidden="true">
+              <span className="portrait-shape">
+                <span />
+              </span>
+            </span>
+          ) : (
+            <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
+          )}
           <span className="mys-table-name" title={name}>
             {name}
           </span>

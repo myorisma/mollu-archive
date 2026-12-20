@@ -589,6 +589,84 @@ describe('내 학생 (direction.md 67)', () => {
     expect(wrong('전용무기 레벨')).toBe(false);
   });
 
+  it('writes a wrong value under its field, and on a phone under its row with its name (67.3)', async () => {
+    const wrong = { spec: { star: 5 as const } };
+    const fill = (dialog: HTMLElement, name: string) =>
+      fireEvent.change(within(dialog).getByRole('textbox', { name }), { target: { value: 'x' } });
+    /** Opens 아루's dialog with two wrong skills and a wrong 랭크, and tries to save. */
+    const tried = async () => {
+      serve([owned(10, wrong)]);
+      await open();
+      await click(screen.getByRole('button', { name: '아루, ★5' }));
+      const dialog = screen.getByRole('dialog', { name: '아루' });
+      for (const name of ['강화 강화 스킬', '기본 기본 스킬', '랭크 인연 랭크']) fill(dialog, name);
+      await click(within(dialog).getByRole('button', { name: '저장' }));
+      return dialog;
+    };
+    /** What a field is described by, as a screen reader says it. */
+    const said = (dialog: HTMLElement, name: string) =>
+      (within(dialog).getByRole('textbox', { name }).getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent);
+
+    const wide = await tried();
+    expect(said(wide, '기본 기본 스킬')).toEqual(['숫자만 입력해 주세요.']);
+    expect(
+      within(wide)
+        .getByRole('textbox', { name: '기본 기본 스킬' })
+        .closest('.mys-dialog-field')
+        ?.querySelector('.field-error'),
+    ).not.toBeNull();
+    cleanup();
+
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(width < 40rem)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const phone = await tried();
+    expect(said(phone, '기본 기본 스킬')).toEqual(['스킬 기본: 숫자만 입력해 주세요.']);
+    expect(said(phone, '랭크 인연 랭크')).toEqual(['인연 랭크: 숫자만 입력해 주세요.']);
+    const rows = [...phone.querySelectorAll('.mys-dialog-row')].map((row) => ({
+      groups: [...row.querySelectorAll('legend')].map((legend) => legend.textContent),
+      errors: [...row.querySelectorAll('.field-error')].map((error) => error.textContent),
+    }));
+    expect(rows).toEqual([
+      { groups: ['기본 정보', '인연'], errors: ['인연 랭크: 숫자만 입력해 주세요.'] },
+      {
+        groups: ['스킬'],
+        errors: ['스킬 기본: 숫자만 입력해 주세요.', '스킬 강화: 숫자만 입력해 주세요.'],
+      },
+      { groups: ['장비'], errors: [] },
+      { groups: ['능력 개방'], errors: [] },
+    ]);
+    expect(phone.querySelector('fieldset .field-error')).toBeNull();
+    expect(
+      [...phone.querySelectorAll('.mys-dialog-actions button')].map((button) => button.textContent),
+    ).toEqual(['내 학생에서 빼기', '취소', '저장']);
+  });
+
+  it('keeps the place of a missing face in the table with the card stand-in (67.2)', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    serve([owned(10), owned(20)], {
+      'GET /api/v1/students': () =>
+        Response.json({
+          students: [student(10, '아루'), student(20, '히나', { imageUrl: '/images/20.webp' })],
+          anyReleasedOn: false,
+        }),
+    });
+    await open();
+    const face = (name: string) =>
+      screen.getByRole('rowheader', { name }).querySelector('.spec-face') as HTMLElement;
+    const standsIn = (element: HTMLElement) =>
+      element.getAttribute('aria-hidden') === 'true' &&
+      element.querySelector('.portrait-shape > span') !== null;
+    expect(standsIn(face('아루'))).toBe(true);
+    expect(face('히나').tagName).toBe('IMG');
+    fireEvent.error(face('히나'));
+    expect(standsIn(face('히나'))).toBe(true);
+  });
+
   it('forgets a wrong table cell once the edit dialog has saved the student', async () => {
     localStorage.setItem(VIEW_STORAGE_KEY, 'table');
     serve([owned(10, { spec: { star: 5 } })], {
