@@ -59,6 +59,8 @@ if [ ${#missing[@]} -gt 0 ]; then
   log "installing ${missing[*]}"
   dnf install -y "${missing[@]}"
 fi
+# setpriv for the CloudWatch agent check at the end. Here, so a dnf failure stops before the JAR.
+command -v setpriv > /dev/null || dnf install -y /usr/bin/setpriv
 java -version 2>&1 | grep -q 'version "25' || { echo "java is not 25: $(java -version 2>&1 | head -1)" >&2; exit 1; }
 
 case "$(uname -m)" in
@@ -577,13 +579,14 @@ done
 # Otherwise the app-errors, import-stale and card picture alarms watch nothing. Tested with the
 # running agent's own uid, gid and groups from /proc: sudo -u or runuser would give cwagent its
 # groups from /etc/group, which the agent may not have. Last, so the new release is in either way.
-command -v setpriv > /dev/null || dnf install -y /usr/bin/setpriv
 cw_agent_bin="$(readlink -f /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent)"
 cw_pid=""
 for _ in $(seq 1 30); do
   pid="$(systemctl show -p MainPID --value amazon-cloudwatch-agent)"
-  # The unit's starter runs as root until it switches and execs the agent itself.
-  if [ "$pid" != 0 ] && [ "$(readlink "/proc/$pid/exe" 2> /dev/null || true)" = "$cw_agent_bin" ]; then
+  # The unit's starter runs as root until it switches and execs the agent itself. After an
+  # in-place upgrade of the agent without a restart, the link ends in " (deleted)".
+  exe="$(readlink "/proc/$pid/exe" 2> /dev/null || true)"
+  if [ "$pid" != 0 ] && [ "${exe% (deleted)}" = "$cw_agent_bin" ]; then
     cw_pid="$pid"
     break
   fi
