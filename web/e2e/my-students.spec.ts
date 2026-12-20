@@ -266,6 +266,46 @@ const reachable = (target: Locator) =>
     return box.top >= 0 && box.bottom <= window.innerHeight && e.contains(hit);
   });
 
+/** The plate parts in [place], at rest and pressed, whose word is under 4.5:1 on its ground. */
+const lowContrast = (place: Locator) =>
+  place.evaluate((root) => {
+    const canvas = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    const light = (color: string) => {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((each) => {
+        const part = each / 255;
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    /** The fill drawn behind [part]: its own when pressed, else the plate's around it. */
+    const ground = (part: Element) => {
+      for (let at: Element | null = part; at && at !== root; at = at.parentElement) {
+        const { content, backgroundColor } = getComputedStyle(at, '::before');
+        if (content !== 'none' && backgroundColor !== 'rgba(0, 0, 0, 0)') return backgroundColor;
+      }
+      return 'no plate';
+    };
+    const faint: string[] = [];
+    for (const part of root.querySelectorAll('.segments.is-plate .segment')) {
+      const pressed = part.classList.contains('is-on');
+      for (const on of [false, true]) {
+        part.classList.toggle('is-on', on);
+        const fill = ground(part);
+        const pair = [light(getComputedStyle(part).color), light(fill)];
+        const ratio = (Math.max(...pair) + 0.05) / (Math.min(...pair) + 0.05);
+        if (fill === 'no plate' || ratio < 4.5)
+          faint.push(
+            `${part.textContent} ${on ? 'pressed' : 'at rest'}: ${ratio.toFixed(2)}, ${fill}`,
+          );
+      }
+      part.classList.toggle('is-on', pressed);
+    }
+    return faint;
+  });
+
 test('names are whole, and panels, sheet and dialog keep their ends in view', async ({ page }) => {
   test.setTimeout(180_000);
   await signUp(page, MEMBER_SUBJECT, '학생회원');
@@ -361,6 +401,12 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
           getComputedStyle(e.closest('dialog') as Element).backgroundColor,
         ]);
       expect(ground[0], `the foot's ground in ${theme}`).toBe(ground[1]);
+      expect(await lowContrast(sheet), `faint words in the sheet, ${theme}`).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(sidePanel(page)).toBeVisible();
+      expect(await lowContrast(sidePanel(page)), `faint words in the panel, ${theme}`).toEqual([]);
     }
   });
 });
