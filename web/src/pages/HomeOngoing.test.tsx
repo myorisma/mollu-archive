@@ -106,8 +106,8 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     const chips = [...slot.querySelectorAll('.ig-where .ig-type')];
     // Direction.md 64: the armors with the shield, the sub armor second, then the sword.
     expect(chips.map((chip) => said(chip))).toEqual([
-      '방어 타입 특수장갑',
-      '부 방어 타입 경장갑',
+      '방어 타입 특수',
+      '부 방어 타입 경장',
       '공격 타입 관통 (인세인 이상)',
     ]);
     expect(chips.map((chip) => chip.className)).toEqual([
