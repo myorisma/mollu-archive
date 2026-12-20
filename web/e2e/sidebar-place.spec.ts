@@ -69,6 +69,31 @@ for (const { who, name, rows } of [
   });
 }
 
+test('a failed account request keeps the remembered rows and does not move 제안/문의', async ({
+  page,
+}) => {
+  await page.goto('/terms');
+  // After the guest's answer, which removes the key.
+  await expect(placeOf(page).getByRole('button', { name: '로그인' })).toBeVisible();
+  await storeTwoRows(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/me', async (route) => {
+    await held;
+    await route.fulfill({ status: 500 });
+  });
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(placeOf(page)).toBeEmpty();
+  const before = await inquiryTop(page);
+  release();
+  await expect(placeOf(page).getByRole('button', { name: '로그인' })).toBeVisible();
+  expect(await inquiryTop(page)).toBeCloseTo(before, 1);
+  expect(await storedRows(page)).toBe('2');
+});
+
 test('a visit below 64rem and one with the rail leave the remembered rows', async ({ page }) => {
   // A one-row name, whose plate in the open sidebar would remove the key.
   await signUp(page, MEMBER_SUBJECT, '하나');
