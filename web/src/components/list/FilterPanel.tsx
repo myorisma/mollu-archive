@@ -451,7 +451,7 @@ const ROWS: Record<
     label: '포함 학생',
     add: '학생 선택',
     title: '포함 학생 선택',
-    note: `모두 들어 있는 택틱입니다. 조력자로만 쓴 택틱은 세지 않습니다. 최대 ${INCLUDE_LIMIT}명`,
+    note: `모두 들어 있는 택틱(조력자 포함)입니다. 최대 ${INCLUDE_LIMIT}명`,
     limit: INCLUDE_LIMIT,
   },
   exclude: {
@@ -465,7 +465,7 @@ const ROWS: Record<
     label: '조력자',
     add: '조력자 선택',
     title: '조력자 선택',
-    note: '이 학생을 조력자로 쓴 택틱입니다.',
+    note: '이 학생을 조력자로 쓴 택틱만 찾습니다.',
     limit: null,
   },
 };
