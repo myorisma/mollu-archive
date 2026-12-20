@@ -102,8 +102,14 @@ const FUTURE = /[\\/]future\.spec\.ts$/;
 /** 내 정보's 패스키 추가 dialog, whose WebAuthn start each engine checks in its own way. */
 const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
 
-/** 내 학생's 표 view saves: WebKit does not focus a pressed button, which its star picker shows. */
+/**
+ * 내 학생's 표 view saves as the focus leaves a row: in WebKit a pressed star takes the focus only
+ * because it has a tabindex.
+ */
 const MY_STUDENTS_SAVE = /[\\/]my-students-save\.spec\.ts$/;
+
+/** The account's answer moves nothing in the sidebar; its menu list scrolls: WebKit's timing too. */
+const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
@@ -163,7 +169,14 @@ export default defineConfig({
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'], ...localOnly },
-      testMatch: [EDITOR_AND_READ, FUTURE, PASSKEY_ADD, MY_STUDENTS_SAVE, FONT_METRICS],
+      testMatch: [
+        EDITOR_AND_READ,
+        FUTURE,
+        PASSKEY_ADD,
+        MY_STUDENTS_SAVE,
+        SIDEBAR_PLACE,
+        FONT_METRICS,
+      ],
     },
     {
       // Released Safari, which ignores the font's metric overrides (FONT_METRICS above).

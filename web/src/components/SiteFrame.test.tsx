@@ -170,7 +170,7 @@ describe('the site frame', () => {
     expect(alert.textContent).toBe(
       '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
     );
-    expect(alert.previousElementSibling?.className).toBe('frame-account');
+    expect(alert.previousElementSibling?.className).toBe('frame-account-place');
   });
 
   it('marks the item of /raids, named 시즌·보스 정보, and its group', async () => {

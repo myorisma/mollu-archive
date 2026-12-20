@@ -212,6 +212,20 @@
   font-size: var(--size-2xs);
 }
 
+/* The account place keeps the member plate's height in every state, empty while the account loads,
+   so the answer moves nothing over the foot (31.1 "Account place, one height"). */
+.frame-account-place {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.9375rem;
+}
+
+/* The open sidebar remembers a plate of two rows (accountRows.ts). */
+.frame-account-place[data-rows="2"] {
+  min-height: 4.3125rem;
+}
+
 /* The member's name and 로그아웃 on a white plate with a 1px drop (31.4 "Foot"). */
 .frame-account {
   display: flex;

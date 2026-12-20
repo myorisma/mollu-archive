@@ -1,0 +1,235 @@
+import { expect, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+
+// The sidebar's account place and its menu list's cue (docs/design/direction.md 31.1 "Account
+// place, one height", "More below, more above"): the account's answer moves nothing above the foot,
+// the current page's row is in view, and an edge with hidden rows says so.
+
+const ROWS_KEY = 'mollu-archive.account-rows';
+
+test.beforeEach(async ({ page }) => {
+  await resetAccounts();
+  await setSignupOpen(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+  await resetAccounts();
+});
+
+/** Holds the account's answer on the next screens until the returned function is called. */
+async function holdAccount(page: Page): Promise<() => void> {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/me', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return release;
+}
+
+const storedRows = (page: Page) => page.evaluate((key) => localStorage.getItem(key), ROWS_KEY);
+const storeTwoRows = (page: Page) =>
+  page.evaluate((key) => localStorage.setItem(key, '2'), ROWS_KEY);
+const listOf = (page: Page) => page.locator('.frame-side .frame-nav-list');
+const placeOf = (page: Page) => page.locator('.frame-side .frame-account-place');
+
+/** Waits for the account's answer and the fonts, after which the sidebar changes the key no more. */
+async function expectAnswered(page: Page, member: boolean) {
+  await expect(
+    placeOf(page).getByRole('button', { name: member ? '로그아웃' : '로그인' }),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function inquiryTop(page: Page): Promise<number> {
+  await page.evaluate(() => document.fonts.ready);
+  return page
+    .locator('.frame-side .frame-inquiry-link')
+    .evaluate((link) => link.getBoundingClientRect().top);
+}
+
+for (const { who, name, rows, plate } of [
+  { who: 'a guest', name: null, rows: null, plate: null },
+  { who: 'a name of 2 letters', name: '하나', rows: null, plate: 47 },
+  { who: 'a name of 8 letters, remembered', name: '가나다라마바사아', rows: '2', plate: 69 },
+  {
+    who: 'a name of 16 letters, remembered',
+    name: '가나다라마바사아자차카타파하가나',
+    rows: '2',
+    plate: 66,
+  },
+]) {
+  test(`the account's answer does not move 제안/문의: ${who}`, async ({ page }) => {
+    if (name) await signUp(page, MEMBER_SUBJECT, name);
+    else await page.goto('/terms');
+    await expectAnswered(page, name !== null);
+    await page.evaluate((key) => localStorage.removeItem(key), ROWS_KEY);
+    if (rows) await storeTwoRows(page);
+    const release = await holdAccount(page);
+    await page.goto('/terms');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(placeOf(page)).toBeEmpty();
+    const before = await inquiryTop(page);
+    release();
+    await expect(
+      placeOf(page).getByRole('button', { name: name ? '로그아웃' : '로그인' }),
+    ).toBeVisible();
+    // Within half a pixel: the two-row plate is 69.4px in its 69px place.
+    expect(Math.abs((await inquiryTop(page)) - before)).toBeLessThan(0.5);
+    expect(await storedRows(page)).toBe(rows);
+    if (plate) {
+      const drawn = placeOf(page).locator('.frame-account');
+      expect(await drawn.evaluate((each) => Math.round(each.getBoundingClientRect().height))).toBe(
+        plate,
+      );
+    }
+  });
+}
+
+test('a failed account request keeps the remembered rows and does not move 제안/문의', async ({
+  page,
+}) => {
+  await page.goto('/terms');
+  await expectAnswered(page, false);
+  await storeTwoRows(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/v1/me', async (route) => {
+    await held;
+    await route.fulfill({ status: 500 });
+  });
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(placeOf(page)).toBeEmpty();
+  const before = await inquiryTop(page);
+  release();
+  await expect(placeOf(page).getByRole('button', { name: '로그인' })).toBeVisible();
+  expect(await inquiryTop(page)).toBeCloseTo(before, 1);
+  expect(await storedRows(page)).toBe('2');
+});
+
+test('a visit below 64rem and one with the rail leave the remembered rows', async ({ page }) => {
+  // A one-row name, whose plate in the open sidebar would remove the key.
+  await signUp(page, MEMBER_SUBJECT, '하나');
+  await expectAnswered(page, true);
+  await storeTwoRows(page);
+  await page.setViewportSize({ width: 800, height: 720 });
+  await page.goto('/terms');
+  await page.getByRole('banner').getByRole('button', { name: '메뉴' }).click();
+  const drawer = page.getByRole('dialog', { name: '메뉴' });
+  await expect(drawer.getByText('하나 선생님')).toBeVisible();
+  expect(await drawer.locator('.frame-account-place').evaluate((place) => place.clientHeight)).toBe(
+    47,
+  );
+  expect(await storedRows(page)).toBe('2');
+
+  await page.evaluate(() => localStorage.setItem('mollu-archive.nav-collapsed', 'collapsed'));
+  // Widened on a blank page, so that the open sidebar is never on screen.
+  await page.goto('about:blank');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/terms');
+  await expect(page.locator('.frame-side')).toHaveAttribute('data-collapsed');
+  await expect(page.locator('.frame-rail-account')).toBeVisible();
+  expect(await placeOf(page).evaluate((place) => place.clientHeight)).toBe(44);
+  expect(await storedRows(page)).toBe('2');
+});
+
+test("내 학생's row is in view once the account's answer adds it", async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '하나');
+  const release = await holdAccount(page);
+  await page.goto('/me/students');
+  await expect(listOf(page)).toBeVisible();
+  await expect(listOf(page).getByRole('link', { name: '내 학생' })).toHaveCount(0);
+  release();
+  const row = listOf(page).getByRole('link', { name: '내 학생' });
+  await expect(row).toHaveAttribute('aria-current', 'page');
+  // Whole, and clear of the 16px shade at both edges.
+  const room = await row.evaluate((link) => {
+    const list = (link.closest('.frame-nav-list') as HTMLElement).getBoundingClientRect();
+    const { top, bottom } = link.getBoundingClientRect();
+    return { above: top - list.top, below: list.bottom - bottom };
+  });
+  expect(room.above).toBeGreaterThanOrEqual(15);
+  expect(room.below).toBeGreaterThanOrEqual(15);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('the list says at each edge that rows are hidden, in forced colours too', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '하나');
+  await page.goto('/future');
+  await expect(listOf(page).getByRole('link', { name: '내 정보' })).toBeAttached();
+  /** The cue drawn at each edge: its width, its line and whether it has the shade; null for none. */
+  const cues = () =>
+    listOf(page).evaluate((list) => {
+      const frame = list.parentElement as HTMLElement;
+      const drawn = (pseudo: '::before' | '::after', side: 'Top' | 'Bottom') => {
+        const style = getComputedStyle(frame, pseudo);
+        if (style.content === 'none') return null;
+        return {
+          width: style.width,
+          line: `${style[`border${side}Width`]} ${style[`border${side}Style`]}`,
+          shade: style.backgroundImage !== 'none',
+        };
+      };
+      return { above: drawn('::before', 'Top'), below: drawn('::after', 'Bottom') };
+    });
+  const scrollTo = (to: 'middle' | 'end') =>
+    listOf(page).evaluate((list, where) => {
+      const most = list.scrollHeight - list.clientHeight;
+      list.scrollTop = where === 'end' ? most : most / 2;
+    }, to);
+  // As wide as the 15rem sidebar.
+  const cue = { width: '240px', line: '2px solid', shade: true };
+
+  await expect.poll(cues).toEqual({ above: null, below: cue });
+  await scrollTo('middle');
+  await expect.poll(cues).toEqual({ above: cue, below: cue });
+  // A press on the cue reaches the list under it.
+  expect(
+    await listOf(page).evaluate((list) => {
+      const box = list.getBoundingClientRect();
+      return [box.top + 6, box.bottom - 6].map((y) =>
+        list.contains(document.elementFromPoint(box.left + box.width / 2, y)),
+      );
+    }),
+  ).toEqual([true, true]);
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  // Where the engine can emulate them.
+  if (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) {
+    const line = { ...cue, shade: false };
+    await expect.poll(cues).toEqual({ above: line, below: line });
+  }
+  await page.emulateMedia({ forcedColors: 'none' });
+
+  await scrollTo('end');
+  await expect.poll(cues).toEqual({ above: cue, below: null });
+
+  // Not under 29rem of height, where the whole sidebar scrolls, nor in the rail.
+  await page.setViewportSize({ width: 1280, height: 450 });
+  await expect.poll(cues).toEqual({ above: null, below: null });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Scrolling by itself again, the cue follows wherever the browser left the list.
+  await expect
+    .poll(async () => {
+      const { above, below } = await cues();
+      const hidden = await listOf(page).evaluate((list) => ({
+        above: list.scrollTop > 1,
+        below: list.scrollHeight - list.clientHeight - list.scrollTop > 1,
+      }));
+      return (
+        (hidden.above || hidden.below) &&
+        (above !== null) === hidden.above &&
+        (below !== null) === hidden.below
+      );
+    })
+    .toBe(true);
+  await page.locator('.frame-side').getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await expect.poll(cues).toEqual({ above: null, below: null });
+});

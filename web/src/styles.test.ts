@@ -1196,6 +1196,46 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
   });
 });
 
+// direction.md 31.1 "Account place, one height" and "More below, more above".
+describe('the sidebar account place and the menu list cue', () => {
+  const wide = ['@media (width >= 64rem)'];
+  const forced = [...wide, '@media (forced-colors: active)'];
+  const scroll = '.frame-side:not([data-collapsed]) .frame-nav-scroll';
+
+  it("keeps the plate's height, two rows' when remembered, an icon's in the rail", () => {
+    expect(onlyRule('.frame-account-place').get('min-height')).toBe('2.9375rem');
+    expect(onlyRule('.frame-account-place[data-rows="2"]').get('min-height')).toBe('4.3125rem');
+    expect(
+      onlyRule('.frame-side[data-collapsed] .frame-account-place', wide).get('min-height'),
+    ).toBe('2.75rem');
+  });
+
+  it('draws the cue over the rows, lets presses through, and keeps the line in forced colors', () => {
+    const both = `${scroll}.has-start::before, ${scroll}.has-end::after`;
+    expect(onlyRule(both, wide).get('pointer-events')).toBe('none');
+    expect(onlyRule(both, wide).get('height')).toBe('1rem');
+    expect(onlyRule(`${scroll}.has-start::before`, wide).get('border-top')).toBe(
+      '2px solid var(--line-strong)',
+    );
+    expect(onlyRule(`${scroll}.has-end::after`, wide).get('border-bottom')).toBe(
+      '2px solid var(--line-strong)',
+    );
+    expect([...onlyRule(both, forced)]).toEqual([['background', 'none']]);
+  });
+
+  it('keeps the cue under the foot, which covers the end of the list in a low window', () => {
+    expect(onlyRule(scroll, wide).get('isolation')).toBe('isolate');
+  });
+
+  it('keeps a row the focus scrolls to clear of the cue', () => {
+    expect(
+      onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).get(
+        'scroll-padding-block',
+      ),
+    ).toBe('1rem');
+  });
+});
+
 // direction.md 3.5: with the font's metric overrides the old per-place nudges are gone, and the
 // values measured again in PR 130 stay put. A nudge coming back would set the text off again.
 describe('text centring without nudges (direction.md 3.5)', () => {
