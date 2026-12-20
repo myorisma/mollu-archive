@@ -87,7 +87,7 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
 }
 
 // The home's 총력전 slot (62.5, 62.7): the date on one line, the card one link, and the boss face
-// at 68% of the strip unless the clamp bites, with no empty edge on either side of the picture.
+// at 75% of the strip unless the clamp bites, with no empty edge at the picture's right.
 for (const width of [1920, 1280, 390]) {
   test(`at ${width} the home's 총력전 slot keeps its date on one line and the boss face right of centre`, async ({
     page,
@@ -124,9 +124,9 @@ for (const width of [1920, 1280, 390]) {
       const art = (image.parentElement as HTMLElement).getBoundingClientRect();
       const box = image.getBoundingClientRect();
       const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--fx'));
-      // 62.5: left = clamp(stripW − W, 0.68 × stripW − fx% × W, 0) in the art box (the strip).
-      const free = 0.68 * art.width - (fx / 100) * box.width;
-      const want = Math.min(0, Math.max(art.width - box.width, free));
+      // 62.5: left = max(stripW − W, 0.75 × stripW − fx% × W) in the art box (the strip).
+      const free = 0.75 * art.width - (fx / 100) * box.width;
+      const want = Math.max(art.width - box.width, free);
       return {
         at: (box.left + (fx / 100) * box.width - art.left) / art.width,
         left: box.left - art.left,
@@ -135,11 +135,10 @@ for (const width of [1920, 1280, 390]) {
         clamped: Math.abs(want - free) > 0.5,
       };
     });
-    // No empty edge; placed by the 62.5 rule; the face at 68% where the clamp does not bite.
-    expect(face.left).toBeLessThanOrEqual(0.5);
+    // No empty right edge; placed by the 62.5 rule; the face at 75% where the clamp does not bite.
     expect(face.right).toBeLessThanOrEqual(0.5);
     expect(Math.abs(face.left - face.want)).toBeLessThan(1);
-    if (!face.clamped) expect(Math.abs(face.at - 0.68)).toBeLessThan(0.01);
+    if (!face.clamped) expect(Math.abs(face.at - 0.75)).toBeLessThan(0.01);
     {
       // The bold date and time ("12월 8일 11:00까지") on one line; the time left beside it.
       const date = slot.locator('.home-slot-date b');
@@ -149,6 +148,36 @@ for (const width of [1920, 1280, 390]) {
         return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
       });
       expect(lines).toBe(1);
+    }
+  });
+}
+
+// The home's square art (62.5): 1.05 × the 8rem strip × its scale, its face point at 82% across.
+for (const width of [1920, 390]) {
+  test(`at ${width} the home's drill and 세트의 분노 art is sized by its strip`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const arts = page.locator('.home-slot .is-square-art img.ig-boss');
+    await expect(arts).toHaveCount(2);
+    for (const art of await arts.all()) {
+      const drawn = await art.evaluate((image) => {
+        const strip = (image.closest('.ig-art') as HTMLElement).getBoundingClientRect();
+        const box = image.getBoundingClientRect();
+        const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--sq-fx'));
+        return {
+          width: box.width,
+          height: box.height,
+          at: (box.left + (fx / 100) * box.width - strip.left) / strip.width,
+        };
+      });
+      expect(drawn.width).toBeCloseTo(1.05 * 128, 0);
+      expect(drawn.height).toBeCloseTo(1.05 * 128, 0);
+      expect(drawn.at).toBeCloseTo(0.82, 2);
     }
   });
 }
@@ -953,7 +982,7 @@ for (const theme of THEMES) {
         '시험보스다시즌 12',
       ]);
       await expect(page.locator('.future-card.is-boss .ig-meta').last()).toHaveText(
-        '방어 타입 경장방어 타입 중장방어 타입 특수 시가지',
+        '시가지 방어 타입 경장방어 타입 중장방어 타입 특수',
       );
       for (const card of await cards.all()) {
         // Every drawn word and tile ends inside the words' box (.ig-meta's band behind it reaches
@@ -1154,7 +1183,7 @@ for (const width of [1920, 1280, 390, 320]) {
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
       ).toBe('auto');
     // Line 2 is one line: the types, then the terrain.
-    await expect(card.locator('.ig-meta')).toHaveText('방어 타입 특수부 방어 타입 경장 시가지');
+    await expect(card.locator('.ig-meta')).toHaveText('시가지 방어 타입 특수부 방어 타입 경장');
     await expectFits(page, width, `the boss row at ${width}`);
   });
 }

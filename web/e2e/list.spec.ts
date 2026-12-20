@@ -195,7 +195,7 @@ test('the list filters and sorts by keyboard, the conditions in the address', as
       .locator('.mine-likes')
       .evaluate((mark) => getComputedStyle(mark).color);
   expect(await inkOf(0)).toBe(await inkOf(1));
-  // The mark ends line 3, after the terrain or the score, on the row's line, with no plate (5.9
+  // The mark ends line 3, after the 방어 타입 or the score, on the row's line, with no plate (5.9
   // "Like mark place", option A); the party 1 preview has no "+N" beside it.
   for (const index of [0, 1]) {
     const meta = cards.nth(index).locator('.ig-meta');
