@@ -102,7 +102,10 @@ const FUTURE = /[\\/]future\.spec\.ts$/;
 /** 내 정보's 패스키 추가 dialog, whose WebAuthn start each engine checks in its own way. */
 const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
 
-/** 내 학생's 표 view saves: WebKit does not focus a pressed button, which its star picker shows. */
+/**
+ * 내 학생's 표 view saves as the focus leaves a row: in WebKit a pressed star takes the focus only
+ * because it has a tabindex.
+ */
 const MY_STUDENTS_SAVE = /[\\/]my-students-save\.spec\.ts$/;
 
 /**
