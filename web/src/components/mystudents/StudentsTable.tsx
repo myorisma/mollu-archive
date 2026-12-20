@@ -128,7 +128,7 @@ function Row({
   const error = (key: SpecPath | 'date') =>
     problems[key] ? (
       <span id={`${ids}-${key}-error`} className="field-error growth-error">
-        {problems[key]}
+        {problems[key].text}
       </span>
     ) : null;
 

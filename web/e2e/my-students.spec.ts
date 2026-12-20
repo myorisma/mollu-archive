@@ -498,7 +498,7 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
       await main(page).locator('.mys-card-button').first().click();
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('textbox', { name: 'EX EX 스킬' }).fill('x');
-      await dialog.getByRole('textbox', { name: '서브 서브 스킬' }).fill('x');
+      await dialog.getByRole('textbox', { name: '서브 서브 스킬' }).fill('11');
       await dialog.getByRole('textbox', { name: '랭크 인연 랭크' }).fill('100');
       await dialog.getByRole('button', { name: '저장', exact: true }).click();
       const found = await dialog.evaluate((root) => {
@@ -547,7 +547,7 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
         names: 0,
         errors: [
           ['스킬 EX: 숫자만 입력해 주세요.', true],
-          ['스킬 서브: 숫자만 입력해 주세요.', true],
+          ['서브 스킬은 10까지입니다.', true],
         ],
         halves: true,
       });

@@ -30,7 +30,8 @@ import { IgField } from '../IgField';
  * A student's edit dialog (direction.md 67.3): the editor's 성장 표 row as a form, then 모집한 날
  * (YYYY-MM-DD, may be empty), 저장, 취소 and a danger text action that takes the student out. Opened
  * by the add of a grey card ([added]) the action reads "추가 취소" and undoes that add. On a phone a
- * wrong value is told under its group's row, with its name, as its column is too narrow for it.
+ * wrong value is told under its group's row, as its column is too narrow for it, with its name in
+ * front where the sentence does not name it.
  */
 export function StudentEditDialog({
   student,
@@ -183,7 +184,7 @@ export function StudentEditDialog({
                           )}
                           {problem && !phone && (
                             <span id={`${id}-error`} className="field-error">
-                              {problem}
+                              {problem.text}
                             </span>
                           )}
                         </div>
@@ -194,14 +195,16 @@ export function StudentEditDialog({
               ))}
               {phone &&
                 groups.flatMap((group) =>
-                  group.columns.map(
-                    ({ path, head }) =>
-                      problems[path] && (
+                  group.columns.map(({ path, head }) => {
+                    const problem = problems[path];
+                    return (
+                      problem && (
                         <span key={path} id={`${ids}-${path}-error`} className="field-error">
-                          {`${group.head} ${head}: ${problems[path]}`}
+                          {problem.named ? problem.text : `${group.head} ${head}: ${problem.text}`}
                         </span>
-                      ),
-                  ),
+                      )
+                    );
+                  }),
                 )}
             </div>
           ))}

@@ -641,6 +641,16 @@ describe('내 학생 (direction.md 67)', () => {
       { groups: ['능력 개방'], errors: [] },
     ]);
     expect(phone.querySelector('fieldset .field-error')).toBeNull();
+    // A value out of its range: its sentence names it already.
+    for (const [name, value] of [
+      ['Lv 레벨', '91'],
+      ['기본 기본 스킬', '11'],
+    ])
+      fireEvent.change(within(phone).getByRole('textbox', { name }), { target: { value } });
+    await click(within(phone).getByRole('button', { name: '저장' }));
+    expect(said(phone, 'Lv 레벨')).toEqual(['레벨은 90까지입니다.']);
+    expect(said(phone, '기본 기본 스킬')).toEqual(['기본 스킬은 10까지입니다.']);
+    expect(said(phone, '강화 강화 스킬')).toEqual(['스킬 강화: 숫자만 입력해 주세요.']);
     expect(
       [...phone.querySelectorAll('.mys-dialog-actions button')].map((button) => button.textContent),
     ).toEqual(['내 학생에서 빼기', '취소', '저장']);
