@@ -32,6 +32,7 @@ import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { BossArmorIcon, BossAttackIcon, maskStyle, useIcons } from '../GameIcons';
 import { IgField } from '../IgField';
+import { ExternalIcon } from '../icons';
 import { usePicture } from '../StudentFace';
 import { TogglePlate } from '../TogglePlate';
 
@@ -45,6 +46,8 @@ export type FilterState = {
   setOrder: (order: SortOrder) => void;
   view: ViewMode;
   setView: (view: ViewMode) => void;
+  /** 몰루로그에서 가져오기 (67.4), the focus back to [opener]; false when it cannot open now. */
+  openImport: (opener: HTMLButtonElement | null) => boolean;
 };
 
 const ATTACK_TYPES: readonly Student['attackType'][] = [
@@ -283,6 +286,21 @@ function ResetAction({ state, focusNext }: { state: FilterState; focusNext: () =
   );
 }
 
+/** The link under the groups that opens the import dialog (67.1a, 67.4). */
+export function ImportLink({ onPress }: { onPress: (button: HTMLButtonElement) => void }) {
+  return (
+    <button
+      type="button"
+      className="text-action mys-import-link"
+      aria-haspopup="dialog"
+      onClick={(event) => onPress(event.currentTarget)}
+    >
+      <ExternalIcon />
+      몰루로그에서 가져오기
+    </button>
+  );
+}
+
 /** The side panel (67.1a): a surface titled 필터 및 정렬, sticky beside the grid. */
 export function SidePanel({ state }: { state: FilterState }) {
   const titleId = useId();
@@ -378,6 +396,11 @@ export function DropdownFilters({ state }: { state: FilterState }) {
         <ResetAction state={state} focusNext={() => button.current?.focus()} />
         <div id={panelId} className="mys-dropdown" hidden={!open}>
           <FilterGroups state={state} withView={false} />
+          <ImportLink
+            onPress={() => {
+              if (state.openImport(button.current)) setOpen(false);
+            }}
+          />
         </div>
       </div>
     </div>
@@ -404,6 +427,11 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
       {open && (
         <Sheet onClose={() => setOpen(false)} returnFocus={button}>
           <FilterGroups state={state} withView />
+          <ImportLink
+            onPress={() => {
+              if (state.openImport(button.current)) setOpen(false);
+            }}
+          />
           <p className="mys-sheet-foot">
             <button
               type="button"

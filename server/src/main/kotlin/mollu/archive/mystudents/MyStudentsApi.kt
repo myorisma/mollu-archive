@@ -58,7 +58,11 @@ enum class MyStudentsError(
         "A value is outside the tactic member ranges (spec 6.5); see field and reason.",
     ),
     STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student; see field."),
-    INVALID_STUDENTS(HttpStatus.BAD_REQUEST, "invalidStudents", "Each student once, and at most 500 a request."),
+    INVALID_STUDENTS(
+        HttpStatus.BAD_REQUEST,
+        "invalidStudents",
+        "The list must be readable, with each student once and at most 500 a request.",
+    ),
     MY_STUDENT_NOT_FOUND(HttpStatus.NOT_FOUND, "myStudentNotFound", "The member does not own this student."),
 }
 
