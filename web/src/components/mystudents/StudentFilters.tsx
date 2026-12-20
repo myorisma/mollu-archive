@@ -326,6 +326,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
   const panelId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  const look = useGameButton('sub', { className: 'is-filter' });
 
   useEffect(() => {
     if (!open) return;
@@ -354,7 +355,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
         <button
           ref={button}
           type="button"
-          className="ig-sub is-filter"
+          {...look}
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen(!open)}
@@ -376,13 +377,14 @@ export function DropdownFilters({ state }: { state: FilterState }) {
 export function SheetFilters({ state, shown }: { state: FilterState; shown: number }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const look = useGameButton('sub', { className: 'is-filter mys-float' });
   const show = useGameButton('sub', { small: true });
   return (
     <>
       <button
         ref={button}
         type="button"
-        className="ig-sub is-filter mys-float"
+        {...look}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
