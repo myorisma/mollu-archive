@@ -241,7 +241,7 @@ test('a member likes, finds it in the liked filter, opens the popup and forks a 
     'href',
     readPath(original),
   );
-  // One row of quiet utilities: 공유 설정, the fork, the popup; no label (5.10c, 29.7).
+  // One row of tools: 공유 설정, the fork, the popup; no label (5.10c, 29.7).
   await expect(page.getByText('내가 쓴 택틱')).toHaveCount(0);
   await expect(page.locator('.read-actions-row').locator('a, button')).toHaveText([
     '편집',
@@ -311,9 +311,11 @@ test('a hidden tactic cannot be forked, and says why', async ({ page, context })
 
   const fork = page.getByRole('button', { name: '복제해서 쓰기' });
   await expect(fork).toHaveAttribute('aria-disabled', 'true');
-  await expect(fork).toHaveClass('tool-button');
-  // Off, it keeps the dashed edge among the borderless utilities (direction.md 29.7).
-  await expect(fork).toHaveCSS('border-top-style', 'dashed');
+  await expect(fork).toHaveClass(/(^| )ig-sub( |$)/);
+  // Off, its plate is the family's dashed edge (direction.md 5.2).
+  expect(await fork.evaluate((button) => getComputedStyle(button, '::before').outlineStyle)).toBe(
+    'dashed',
+  );
   await expect(fork).toHaveAccessibleDescription('숨긴 택틱은 복제할 수 없습니다.');
   // Playwright waits for an aria-disabled button to turn on; the press is forced to see it do nothing.
   await fork.click({ force: true });
@@ -362,6 +364,23 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, `share-390-${theme}`);
   });
 }
+
+test("the author's row stays on one line on a phone (5.10c)", async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await openTactic(page, await createTactic(context, page, { title: '한 줄 택틱' }));
+  const popup = page.getByRole('button', { name: '팝업 창으로 보기' });
+  for (const width of [320, 390, 480, 512]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (width < 512) await expect(popup).toBeHidden();
+    else await expect(popup).toBeVisible();
+    const tops = await rowWords(page).evaluateAll((all) =>
+      all.filter((each) => each.checkVisibility()).map((each) => each.getBoundingClientRect().top),
+    );
+    expect(tops, `the row at ${width}`).toHaveLength(width < 512 ? 3 : 4);
+    expect(Math.max(...tops) - Math.min(...tops), `the row at ${width}`).toBeLessThanOrEqual(1);
+    await expectFits(page, width, "the author's row");
+  }
+});
 
 /** The row's buttons and links, by their visible words. */
 const rowWords = (page: Page) => page.locator('.read-actions-row').locator('a, button');
@@ -516,6 +535,24 @@ test('below 40rem the video button sits right after the like', async ({ page }) 
   }
 });
 
+/** The player's link and 영상 닫기 on one line, neither past the bar (direction.md 5.10c). */
+async function expectBarFits(page: Page, where: string) {
+  const bar = await page.locator('.read-player .video-bar').evaluate((element) => {
+    const [link, close] = [...element.children].map((each) => each.getBoundingClientRect());
+    const own = element.getBoundingClientRect();
+    return {
+      lines: Math.abs(link.top - close.top),
+      before: own.left - link.left,
+      between: link.right - close.left,
+      after: close.right - own.right,
+    };
+  });
+  expect(bar.lines, `${where}: one line`).toBeLessThanOrEqual(1);
+  for (const part of ['before', 'between', 'after'] as const) {
+    expect(bar[part], `${where}: past the bar, ${part}`).toBeLessThanOrEqual(0.5);
+  }
+}
+
 test('the player docks when scrolled away on a phone, keeps playing, and closes back to its button', async ({
   page,
 }) => {
@@ -560,13 +597,11 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   expect(dock.width).toBeCloseTo(234, 0);
   expect(dock.x + dock.width).toBeCloseTo((await pageWidth(page)) - 12, 0);
   expect(dock.y + dock.height).toBeLessThanOrEqual(844 - 11);
-  // Both bar controls on one line of the dock.
-  const bar = await page.evaluate(() =>
-    [...document.querySelectorAll('.read-player .video-bar > *')].map(
-      (each) => each.getBoundingClientRect().top,
-    ),
-  );
-  expect(new Set(bar.map(Math.round)).size).toBe(1);
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(player).toHaveClass('read-player is-mini is-dock');
+    await expectBarFits(page, `the dock at ${width}`);
+  }
   // The footer leaves room for the dock at its end, and the scroll padding does too.
   const room = await page.evaluate(() => ({
     body: getComputedStyle(document.querySelector('.site-footer') as Element).paddingBottom,
@@ -614,6 +649,7 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
   await expect(player).toHaveClass(/is-mini/);
   if ((await player.getAttribute('class'))?.includes('is-side')) await clearOfCards();
   await expect(player).toHaveClass('read-player is-mini is-dock');
+  await expectBarFits(page, 'the dock at 1280');
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(player).not.toHaveClass(/is-mini/);
@@ -621,6 +657,11 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(player).toHaveClass('read-player is-mini is-side');
   await clearOfCards();
+  // At its narrowest (SIDE.min in VideoPlayer.tsx) the bar still holds both.
+  await player.evaluate((element) => {
+    element.style.width = '240px';
+  });
+  await expectBarFits(page, 'the side player at 240px');
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
 });
 

@@ -7,6 +7,7 @@ import {
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
+import { useGameButton } from '../components/GameButton';
 import { IgField } from '../components/IgField';
 import { errorMessage } from '../errorMessages';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -46,6 +47,9 @@ export function AdminCardPicturesPage() {
 
 function CardPicturesBody() {
   const announce = useAnnounce();
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
+  const no = useGameButton('sub', { small: true });
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
   const fieldId = useId();
@@ -144,7 +148,12 @@ function CardPicturesBody() {
           )}
         </div>
         <p className="admin-actions">
-          <button type="submit" className="button" aria-disabled={finding || undefined}>
+          <button
+            type="submit"
+            className={no.className}
+            style={no.style}
+            aria-disabled={finding || undefined}
+          >
             {finding ? '찾는 중' : '찾기'}
           </button>
         </p>
@@ -187,7 +196,8 @@ function CardPicturesBody() {
           <p className="dialog-actions">
             <button
               type="button"
-              className="tool-button danger"
+              className={yes.className}
+              style={yes.style}
               aria-disabled={removing || undefined}
               onClick={() => void onRemove()}
             >
@@ -195,7 +205,8 @@ function CardPicturesBody() {
             </button>
             <button
               type="button"
-              className="button dialog-cancel"
+              className={`${no.className} dialog-cancel`}
+              style={no.style}
               onClick={() => {
                 if (!removing) setAsking(false);
               }}

@@ -34,7 +34,7 @@ test('the icons api names every picture, and a picture is served as png', async 
     card: { roleTab: null, assist: null, digits: null, ground: null },
     common: { undo: null, heart: null },
     block: { manualControl: null },
-    button: { subPattern: null, okPattern: null, finalPattern: null },
+    button: { subPattern: null, okPattern: null, finalPattern: null, dangerPattern: null },
     comingSoon: { video: null, poster: null },
     gacha: { pickup: null, new: null },
   });

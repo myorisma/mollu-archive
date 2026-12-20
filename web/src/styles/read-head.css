@@ -443,8 +443,7 @@
   }
 }
 
-/* "편집", "공유 설정", "복제해서 쓰기" and "팝업 창으로 보기": quiet utilities from the left, no plate until
-   hovered. */
+/* "편집" and "팝업 창으로 보기": quiet utilities from the left, no plate until hovered. */
 .read-utilities {
   gap: var(--space-1);
 }
@@ -465,13 +464,21 @@
   background: var(--fog);
 }
 
-/* A hidden tactic's 복제해서 쓰기 keeps the off look of a tool button (dashed --line-off). */
-.read-utilities .tool-button[aria-disabled="true"],
-.read-utilities .tool-button[aria-disabled="true"]:hover {
-  border-style: dashed;
-  border-color: var(--line-off);
-  background: none;
-  color: var(--ink-muted);
+/* 공유 설정 and 복제해서 쓰기 on the compact white plate, 신고 a text action, one word size (direction.md
+   5.10c "Row plates"): the icon 6px before the word, 8px between the two plates. */
+.read-utilities :is(.ig-sub.is-compact, .text-action) {
+  gap: 6px;
+  font-size: var(--size-xs);
+  white-space: nowrap;
+}
+
+.read-utilities .ig-sub.is-compact {
+  min-width: 0;
+  padding: 0 0.875rem;
+}
+
+.read-utilities .ig-sub + .ig-sub {
+  margin-left: var(--space-1);
 }
 
 .read-utilities .popup-button::before {
@@ -488,10 +495,16 @@
   height: 1.125rem;
 }
 
-/* Below 30rem the popup goes (a phone only opens a new tab), so no button falls alone onto a second
-   line. */
-@media (width < 30rem) {
+/* The author's row stays on one line: below 32rem the popup goes (a phone only opens a new tab),
+   below 22.5rem the plates' icons too (5.10c "Row plates"). */
+@media (width < 32rem) {
   .read-utilities .popup-button {
+    display: none;
+  }
+}
+
+@media (width < 22.5rem) {
+  .read-utilities .ig-sub .tool-icon {
     display: none;
   }
 }
@@ -524,10 +537,6 @@
   white-space: nowrap;
 }
 
-.read-player.is-mini .tool-button {
-  padding: 0 0.75rem;
-}
-
 .read-player.is-side {
   right: 1rem;
   bottom: 1rem;
@@ -558,6 +567,11 @@
 
 @media (width < 40rem) {
   .read-player.is-dock .video-bar {
+    font-size: var(--size-2xs);
+  }
+
+  .read-player.is-dock .ig-sub.is-compact {
+    padding: 0 0.625rem;
     font-size: var(--size-2xs);
   }
 }

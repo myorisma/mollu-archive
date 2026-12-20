@@ -7,9 +7,9 @@ import { useToast } from '../Toast';
 
 /**
  * The admin's row on a tactic they did not write (direction.md 66.6; spec 11.4): "숨기기" or
- * "숨김 풀기", and "작성자 글쓰기 정지", small `ig-sub` buttons (숨기기 and 정지 with the fixed red
- * word). 숨기기 and 정지 open the 59.2 dialogs with an empty reason; 숨김 풀기 goes at once. The
- * result is a done toast; a failure stays under the row.
+ * "숨김 풀기", and "작성자 글쓰기 정지", small white `ig-sub` buttons. 숨기기 and 정지 open the 59.2
+ * dialogs, which hold the red button, with an empty reason; 숨김 풀기 goes at once. The result is a
+ * done toast; a failure stays under the row.
  */
 export function AdminTacticTools({
   publicId,
@@ -39,7 +39,6 @@ export function AdminTacticTools({
     hideButton.current?.focus();
   }, [hidden]);
   const suspendButton = useRef<HTMLButtonElement>(null);
-  const danger = useGameButton('sub', { small: true, className: 'is-danger' });
   const plain = useGameButton('sub', { small: true });
   const author = `${authorName} 선생님`;
 
@@ -77,8 +76,8 @@ export function AdminTacticTools({
           <button
             ref={hideButton}
             type="button"
-            className={danger.className}
-            style={danger.style}
+            className={plain.className}
+            style={plain.style}
             aria-haspopup="dialog"
             onClick={() => setAsking('hide')}
           >
@@ -89,8 +88,8 @@ export function AdminTacticTools({
           <button
             ref={suspendButton}
             type="button"
-            className={danger.className}
-            style={danger.style}
+            className={plain.className}
+            style={plain.style}
             aria-haspopup="dialog"
             onClick={() => setAsking('suspend')}
           >

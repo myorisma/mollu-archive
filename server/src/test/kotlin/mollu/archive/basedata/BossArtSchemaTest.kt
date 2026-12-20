@@ -107,6 +107,14 @@ class BossArtSchemaTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `the red button pattern is a sprite row without a key`() {
+        assertEquals(
+            listOf<Any?>(null),
+            dsl.fetchValues("select storage_key from ui_icons where kind = 'sprite' and code = 'btn-red-pattern'"),
+        )
+    }
+
+    @Test
     fun `the like heart is a sprite row without a key`() {
         assertEquals(
             listOf<Any?>(null),

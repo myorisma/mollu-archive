@@ -28,6 +28,7 @@ import {
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
+import { useGameButton } from '../components/GameButton';
 import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
@@ -223,6 +224,7 @@ function DraftSection({
   const errorId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
+  const previewLook = useGameButton('sub', { small: true });
   const [noDraft, setNoDraft] = useState(false);
   const [unpreviewed, setUnpreviewed] = useState(false);
   const emptyShown = noDraft && text.trim() === '';
@@ -327,7 +329,8 @@ function DraftSection({
           <button
             ref={previewButton}
             type="button"
-            className="button"
+            className={previewLook.className}
+            style={previewLook.style}
             aria-disabled={busy || undefined}
             aria-describedby={unpreviewed && !ready ? saveHint : undefined}
             onClick={() => {
@@ -341,7 +344,7 @@ function DraftSection({
           >
             미리보기
           </button>
-          <SubmitButton busy={busy} describedBy={saveHint}>
+          <SubmitButton busy={busy} describedBy={saveHint} kind="final">
             저장
           </SubmitButton>
         </p>
@@ -600,6 +603,9 @@ function DeleteDialog({
   returnFocus: RefObject<HTMLElement | null>;
   onDeleted: (message: string) => Promise<void>;
 }) {
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
+  const no = useGameButton('sub', { small: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Nothing closes the window while the deletion is on the way.
@@ -647,7 +653,8 @@ function DeleteDialog({
       <p className="dialog-actions">
         <button
           type="button"
-          className="tool-button danger"
+          className={yes.className}
+          style={yes.style}
           aria-disabled={busy || undefined}
           onClick={() => {
             if (!busy) void onConfirm();
@@ -655,7 +662,12 @@ function DeleteDialog({
         >
           {busy ? '삭제하는 중' : '삭제'}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={close}>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={close}
+        >
           취소
         </button>
       </p>
@@ -823,7 +835,7 @@ function BaselineRow({
       <p className="admin-actions">
         <button
           type="button"
-          className="button"
+          className="text-action"
           aria-disabled={busy || undefined}
           onClick={() => {
             if (busy) return;
@@ -840,7 +852,7 @@ function BaselineRow({
         </button>
         <button
           type="button"
-          className="button"
+          className="text-action text-action-danger"
           aria-disabled={busy || row.jpBackfillFrom == null ? true : undefined}
           onClick={() => {
             if (row.jpBackfillFrom != null) void send(null);
