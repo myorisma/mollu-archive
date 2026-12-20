@@ -238,7 +238,7 @@ for (const width of [1280, 390]) {
     const message = `the word sits ${off}px below the strip's middle`;
     expect(off, message).toBeGreaterThan(high);
     expect(off, message).toBeLessThan(0.6);
-    // The slant cuts the strip from 1.4px to 5.6px from its right at the top and from 0 to 7px at
+    // The slant cuts 1.4px off the left and 5.6px off the right at the top, 0 and 7px at
     // the foot, so at the word's height its seen middle is 2.8px left of its box's. The word sat
     // 3 to 3.8px right of it. Chromium puts the word on a whole pixel, hence the 0.8.
     const across = (rows.left + rows.right) / 2 - (box.width / 2 - 2.8);

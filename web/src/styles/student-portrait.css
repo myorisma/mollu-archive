@@ -163,7 +163,7 @@
   right: 0;
   bottom: calc(5px + 2 * 1.25 * var(--size-2xs));
   left: 0;
-  padding: 1px 0 2px;
+  padding: 1px 6.5px 2px 0;
   clip-path: polygon(1.4px 0, calc(100% - 5.6px) 0, calc(100% - 7px) 100%, 0 100%);
   background: rgb(0 0 0 / 0.55);
   color: #ffffff;
@@ -176,7 +176,9 @@
 
 /* The 16px line 1px from the band's top, 2px from its foot: the word's ink sits half a pixel
    high in the line, so the line half a pixel up puts it on the band's middle. On whole pixels
-   (the panel is rounded to them) Chromium draws it there; 1.5px each side it rounded 1px low. */
+   (the panel is rounded to them) Chromium draws it there; 1.5px each side it rounded 1px low.
+   The slant cuts more off the right than the left, so the band as seen has its middle 2.8px left
+   of the box's; the 6.5px at the right moves the word there (with the ink's own side space). */
 
 @media (forced-colors: active) {
   .portrait-shape::before,
