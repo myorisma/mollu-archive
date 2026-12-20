@@ -108,10 +108,13 @@ const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
  */
 const MY_STUDENTS_SAVE = /[\\/]my-students-save\.spec\.ts$/;
 
+/** Signing up, 내 정보 and logging out; and 내 학생's two views. */
+const ACCOUNT_AND_MY_STUDENTS = /[\\/](account|my-students)\.spec\.ts$/;
+
 /** The account's answer moves nothing in the sidebar; its menu list scrolls: WebKit's timing too. */
 const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 
-/** The rail's fixed flyouts and labels beside its scroll box, in Firefox too (direction.md 31.2). */
+/** The rail's fixed flyouts and labels beside its scroll box, in every engine (direction.md 31.2). */
 const RAIL = /[\\/]rail\.spec\.ts$/;
 
 /**
@@ -157,8 +160,8 @@ export default defineConfig({
       metadata: { theme: 'dark' },
       testMatch: /theme\.spec\.ts/,
     },
-    // The rest (accounts but the passkey dialog, legal pages, theme) runs in Chromium only, to keep
-    // the run short.
+    // The rest (the other account screens, legal pages, theme) runs in Chromium only, to keep the
+    // run short.
     // Firefox only in the release run (withFirefox above).
     ...(withFirefox
       ? [
@@ -178,6 +181,8 @@ export default defineConfig({
         PASSKEY_ADD,
         MY_STUDENTS_SAVE,
         SIDEBAR_PLACE,
+        RAIL,
+        ACCOUNT_AND_MY_STUDENTS,
         FONT_METRICS,
       ],
     },

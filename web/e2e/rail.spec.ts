@@ -27,6 +27,13 @@ test.afterEach(async () => {
   await resetAccounts();
 });
 
+/**
+ * Moves the focus to the next stop. Safari's Tab passes over links by default (a setting), and its
+ * Option+Tab stops on them as Tab does elsewhere.
+ */
+const pressTab = (page: Page) =>
+  page.keyboard.press(test.info().project.name === 'webkit' ? 'Alt+Tab' : 'Tab');
+
 const sideOf = (page: Page) => page.locator('.frame-side');
 const lastIcon = (page: Page) => sideOf(page).getByRole('button', { name: '사이드 메뉴 펼치기' });
 
@@ -137,7 +144,7 @@ test('every label shows whole on hover and on focus, the last after the Tab scro
   await scrollRail(page, 0);
   await sideOf(page).locator('.frame-mark').focus();
   for (const icon of icons) {
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(icon).toBeFocused();
     await expectLabel(icon, 500);
   }
@@ -183,7 +190,7 @@ test('a press on an icon cut off by the window opens its flyout', async ({ page 
   await expect(admin).toHaveAttribute('aria-expanded', 'true');
 
   // Esc from its items: the icon whole, with its label.
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   await expect(sideOf(page).getByRole('link', { name: '기초 데이터' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(admin).toBeFocused();
@@ -202,10 +209,10 @@ test("the icon after a flyout's last item comes whole into view, with its label"
   await page.keyboard.press('Enter');
   const items = sideOf(page).locator('[data-group="admin"] ul a');
   for (const item of await items.all()) {
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(item).toBeFocused();
   }
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   await expect(inquiry).toBeFocused();
   await expect(admin).toHaveAttribute('aria-expanded', 'false');
   await expect(inquiry).toBeInViewport({ ratio: 1 });
@@ -218,9 +225,9 @@ test('a flyout closes when the rail scrolls, and its keys work inside it', async
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
   // The focus goes through its items without moving the rail.
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   await expect(sideOf(page).getByRole('link', { name: '시즌·보스 정보' })).toBeFocused();
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   await expect(sideOf(page).getByRole('link', { name: '택틱' })).toBeFocused();
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
 
@@ -278,7 +285,7 @@ test('a lower window keeps the focused button in view, unless the person scrolle
 }) => {
   await railFor(page, 'admin', 800);
   await sideOf(page).locator('.frame-foot .theme-toggle').focus();
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   await expect(lastIcon(page)).toBeFocused();
   await expectLabel(lastIcon(page), 800);
   await page.setViewportSize({ width: 1280, height: 560 });
