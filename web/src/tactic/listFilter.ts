@@ -402,7 +402,7 @@ export function conditionChips(filter: ListFilter, names: ConditionNames): Condi
     add('difficulty', DIFFICULTY_LABELS[filter.difficulty], { difficulty: null });
   }
   if (filter.terrain !== null) add('terrain', TERRAIN_LABELS[filter.terrain], { terrain: null });
-  // Several armors are one condition, one chip: "경장갑·중장갑" (40.6, 64.3).
+  // Several armors are one condition, one chip: "경장·중장" (40.6, 64.3).
   if (filter.armorTypes.length > 0) {
     add('armorType', filter.armorTypes.map((type) => ARMOR_TYPE_LABELS[type]).join('·'), {
       armorTypes: [],

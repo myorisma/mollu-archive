@@ -1310,7 +1310,7 @@ describe('the type colors (direction.md 2.5)', () => {
     ...new Set([...Object.values(TYPE_COLORS), ...Object.values(BOSS_ATTACK_COLORS)]),
   ];
 
-  it('give 분해 and 복합장갑 green in both themes', () => {
+  it('give 분해 and 복합 green in both themes', () => {
     expect(ROOT.get('--type-green')).toBe('#137974');
     expect(ROOT.get('--type-green-on')).toBe('#ffffff');
     expect(ROOT.get('--type-green-ink')).toBe('light-dark(#137873, #499894)');
