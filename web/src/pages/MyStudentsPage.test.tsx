@@ -82,6 +82,24 @@ const click = async (element: HTMLElement) => {
   });
 };
 
+/** A server answer that waits until the test lets it go. */
+function deferred() {
+  let resolve: (response: Response) => void = () => {};
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+/** Timers and promises move on together under fake timers. */
+const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** The PUT bodies' rows sent so far. */
+const puts = (server: { sent: Sent[] }) =>
+  server.sent
+    .filter((request) => request.method === 'PUT')
+    .map((request) => (request.body as { students: MyStudent[] }).students);
+
 const grid = () => screen.getByRole('list', { name: '학생 목록' });
 const cardNames = () =>
   within(grid())
@@ -219,5 +237,93 @@ describe('내 학생 (direction.md 67)', () => {
       ],
     });
     expect(screen.getAllByText('저장했습니다.').length).toBeGreaterThan(0);
+  });
+
+  it('opens no other card while a grey card is being added', async () => {
+    const add = deferred();
+    serve([owned(30, { spec: { star: 3 } })], {
+      'POST /api/v1/me/students/add': () => add.promise,
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, 미보유, 눌러서 보유로 추가' }));
+    await click(screen.getByRole('button', { name: '세리카, ★3' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => {
+      add.resolve(
+        Response.json({
+          students: [owned(30, { spec: { star: 3 } }), owned(10, { spec: { star: 2 } })],
+        }),
+      );
+      await settle();
+    });
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    expect(within(dialog).getByRole('button', { name: '추가 취소' })).toBeTruthy();
+  });
+
+  it('saves a table row typed into again while its first save is out', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const first = deferred();
+    let calls = 0;
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': (request) => {
+        calls += 1;
+        const body = Response.json({
+          students: (request.body as { students: MyStudent[] }).students,
+        });
+        if (calls > 1) return body;
+        return first.promise;
+      },
+    });
+    await open();
+    vi.useFakeTimers();
+    const level = screen.getByRole('textbox', { name: '아루 레벨' });
+    fireEvent.change(level, { target: { value: '90' } });
+    fireEvent.focusOut(level, { relatedTarget: document.body });
+    await tick(ROW_SAVE_DELAY_MS);
+    fireEvent.change(level, { target: { value: '85' } });
+    fireEvent.focusOut(level, { relatedTarget: document.body });
+    await tick(ROW_SAVE_DELAY_MS);
+    first.resolve(
+      Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] }),
+    );
+    await tick();
+    await tick(ROW_SAVE_DELAY_MS);
+    expect(puts(server).map((rows) => rows[0].spec.level)).toEqual([90, 85]);
+  });
+
+  it('says a table row with a wrong value was not saved when the view changes', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const server = serve([owned(10, { spec: { star: 5 } })]);
+    await open();
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '999' },
+    });
+    await click(screen.getByRole('button', { name: '간략히' }));
+    expect(server.requests()).not.toContain('PUT /api/v1/me/students');
+    expect(screen.getAllByText('값을 고칠 학생 1명은 저장하지 못했습니다.').length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  it('holds card presses until the table saves on leaving', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const put = deferred();
+    serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': () => put.promise,
+    });
+    await open();
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '90' },
+    });
+    await click(screen.getByRole('button', { name: '간략히' }));
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => {
+      put.resolve(Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] }));
+      await settle();
+    });
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    expect(within(dialog).getByRole('textbox', { name: 'Lv 레벨' })).toHaveProperty('value', '90');
   });
 });

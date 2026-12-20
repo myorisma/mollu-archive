@@ -50,12 +50,15 @@ export const EMPTY_FILTER: StudentFilter = {
   tacticRoles: [],
 };
 
-/** How many groups are set, for the 필터 및 정렬 button's badge (67.1b); the name counts as one. */
-export function filterCount(filter: StudentFilter): number {
+/**
+ * How many groups are set, for the 필터 및 정렬 button's badge (67.1b); the name counts as one.
+ * The 표 view has no 보유 group ([table]), so a 보유 left pressed from the cards does not count.
+ */
+export function filterCount(filter: StudentFilter, table: boolean): number {
   return (
     (filter.query.trim() === '' ? 0 : 1) +
     [
-      filter.ownership,
+      table ? [] : filter.ownership,
       filter.roles,
       filter.attackTypes,
       filter.defenseTypes,

@@ -33,6 +33,7 @@ export function StudentsTable({
   every,
   owned,
   onSaved,
+  onSaving,
 }: {
   /** The rows shown, filtered and sorted. */
   students: readonly Student[];
@@ -40,21 +41,31 @@ export function StudentsTable({
   every: readonly Student[];
   owned: ReadonlyMap<number, MyStudent>;
   onSaved: (list: MyStudents) => void;
+  /** Each save as it goes out: the page holds card presses until it ends. */
+  onSaving: (request: Promise<unknown>) => void;
 }) {
   const toast = useToast();
   const headId = useId();
   // The rows typed into and not saved yet, by student ID.
   const [edits, setEdits] = useState<ReadonlyMap<number, SpecForm>>(new Map());
   const [problems, setProblems] = useState<ReadonlyMap<number, Problems>>(new Map());
-  const latest = useRef({ edits, owned, every, onSaved, toast });
-  latest.current = { edits, owned, every, onSaved, toast };
+  const latest = useRef({ edits, owned, every, onSaved, onSaving, toast });
+  latest.current = { edits, owned, every, onSaved, onSaving, toast };
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef(false);
+  // A flush came while a save was out: it runs again once that save ends.
+  const pending = useRef(false);
+  // The view is going: what cannot be saved is said in a toast, the cells are gone.
+  const leaving = useRef(false);
 
   const flush = useCallback(async () => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
-    if (saving.current) return;
+    if (saving.current) {
+      pending.current = true;
+      return;
+    }
+    pending.current = false;
     const now = latest.current;
     const byId = new Map(now.every.map((student) => [student.id, student]));
     const sent: { id: number; form: SpecForm }[] = [];
@@ -74,10 +85,14 @@ export function StudentsTable({
       body.push({ studentId: id, spec: read.spec, recruitedOn: read.recruitedOn });
     }
     setProblems(found);
+    if (leaving.current && found.size > 0)
+      now.toast('error', `값을 고칠 학생 ${found.size}명은 저장하지 못했습니다.`);
     if (body.length === 0) return;
     saving.current = true;
     try {
-      const list = await saveMyStudents(body);
+      const request = saveMyStudents(body);
+      now.onSaving(request);
+      const list = await request;
       now.onSaved(list);
       // A row typed into again while it was on its way stays to be saved.
       setEdits((current) => {
@@ -91,14 +106,17 @@ export function StudentsTable({
     } finally {
       saving.current = false;
     }
-    // A row left while this save was out waits for the next leave no more.
-    if (timer.current === null && latest.current.edits.size > sent.length)
+    // A row left (or typed into again) while this save was out is saved in turn.
+    if (pending.current && timer.current === null) {
+      pending.current = false;
       timer.current = setTimeout(() => void flush(), ROW_SAVE_DELAY_MS);
+    }
   }, []);
 
   // Leaving the view (or the page) sends what waits at once.
   useEffect(
     () => () => {
+      leaving.current = true;
       if (latest.current.edits.size > 0) void flush();
     },
     [flush],

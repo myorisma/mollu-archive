@@ -98,8 +98,11 @@ describe('filters (direction.md 67.1a)', () => {
   });
 
   it('counts the set groups and toggles values', () => {
-    expect(filterCount(EMPTY_FILTER)).toBe(0);
-    expect(filterCount({ ...EMPTY_FILTER, query: ' 아 ', roles: ['special'] })).toBe(2);
+    expect(filterCount(EMPTY_FILTER, false)).toBe(0);
+    expect(filterCount({ ...EMPTY_FILTER, query: ' 아 ', roles: ['special'] }, false)).toBe(2);
+    // The 표 view has no 보유 group: a 보유 chip left from the cards does not count there.
+    expect(filterCount({ ...EMPTY_FILTER, ownership: ['owned'] }, false)).toBe(1);
+    expect(filterCount({ ...EMPTY_FILTER, ownership: ['owned'] }, true)).toBe(0);
     expect(toggled(['a'], 'b')).toEqual(['a', 'b']);
     expect(toggled(['a', 'b'], 'a')).toEqual(['b']);
   });
