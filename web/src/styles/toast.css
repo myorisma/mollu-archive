@@ -104,6 +104,24 @@
   color: var(--ink);
 }
 
+/* The one action, before 닫기 (65.4 "Action toast"): a sm text action with the undo icon. */
+.toast-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--link);
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+.toast-action:hover {
+  color: var(--link);
+}
+
+.toast-action + .toast-close {
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
 .toast-close:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 0;

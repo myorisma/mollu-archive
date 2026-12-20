@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import {
   csrfToken,
@@ -10,7 +9,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { expectFits, hideAriaReflection } from './editor';
+import { expectFits, seriousViolations } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import {
   EXAMPLE_DOCUMENT,
@@ -85,8 +84,8 @@ const gimmick = (id: number) => {
 /** Line 1 of every read tactic's head band: the boss, the difficulty (heard in Korean), the content. */
 const TOP = `${READ_BOSS.name} INSANE인세인 총력전`;
 
-/** Line 3 of the band without a season: the 방어 타입, the 공격 타입 at Insane and the terrain (64.3). */
-const WHERE = '방어 타입 특수 공격 타입 신비 시가지';
+/** Line 3 of the band without a season: the terrain, the 방어 타입 and the 공격 타입 at Insane (64.3). */
+const WHERE = '시가지 방어 타입 특수 공격 타입 신비';
 
 /** Opens a read screen and waits until the tactic is there, not the loading line. */
 async function openTactic(page: Page, publicId: string): Promise<void> {
@@ -459,18 +458,10 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
 
   // axe with a card pressed: the sun band and its number (plan section 8), in both themes. This
   // file runs only in the light project, so the dark one opens here by the attribute.
-  const seriousViolations = async () => {
-    await hideAriaReflection(page);
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    return results.violations
-      .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
-      .flatMap((rule) => rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')}`));
-  };
-  expect(await seriousViolations(), 'serious and critical violations with a card pressed').toEqual(
-    [],
-  );
+  expect(
+    await seriousViolations(page),
+    'serious and critical violations with a card pressed',
+  ).toEqual([]);
 
   await applyDarkTheme(page);
   await page.reload();
@@ -478,7 +469,7 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
   await secondButton.click();
   await expect(secondButton).toHaveAttribute('aria-pressed', 'true');
   expect(
-    await seriousViolations(),
+    await seriousViolations(page),
     'serious and critical violations with a card pressed, dark',
   ).toEqual([]);
 });
@@ -791,7 +782,10 @@ test('a 100-letter title is never cut, and the band grows with it', async ({ pag
 
 /** The head band's picture box and strip, in page pixels, and what the picture formulas read. */
 function bandGeometry(page: Page) {
-  return page.locator('header.read-band').evaluate((band) => {
+  return page.locator('header.read-band').evaluate(async (band) => {
+    // The band measures itself in the first frame it is drawn in, before the paint: two frames on,
+    // that frame is over, and a value still missing is the page's fault.
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
     const rect = (selector: string) => band.querySelector(selector)?.getBoundingClientRect();
     const art = band.querySelector('.ig-art') as HTMLElement;
     return {

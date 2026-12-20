@@ -178,8 +178,23 @@ class MyStudentsApiTest : TacticDbTest() {
             problem(400, "studentNotFound")
             jsonPath("$.field") { value("/studentIds/1") }
         }
-        // A null ID is refused while the body is read, before the service sorts the IDs.
-        add("""{"studentIds": [null]}""").andExpect { status { isBadRequest() } }
+        assertEquals(0, dsl.fetchCount(MEMBER_STUDENTS))
+    }
+
+    @Test
+    fun `a null student or a null ID is 400 invalidStudents without parser text, and nothing is saved`() {
+        val valid = """{"studentId": $STRIKER_9001, "spec": {}}"""
+        listOf(
+            put("""{"students": [$valid, null]}"""),
+            put("""{"students": [$valid, {"studentId": null, "spec": {}}]}"""),
+            add("""{"studentIds": [$STRIKER_9001, null]}"""),
+            add("""{"studentIds": null}"""),
+        ).forEach {
+            it.andExpect {
+                problem(400, "invalidStudents")
+                jsonPath("$.detail") { value(MyStudentsError.INVALID_STUDENTS.detail) }
+            }
+        }
         assertEquals(0, dsl.fetchCount(MEMBER_STUDENTS))
     }
 

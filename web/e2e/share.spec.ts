@@ -603,12 +603,10 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
     await expectBarFits(page, `the dock at ${width}`);
   }
   // The footer leaves room for the dock at its end, and the scroll padding does too.
-  const room = await page.evaluate(() => ({
-    body: getComputedStyle(document.querySelector('.site-footer') as Element).paddingBottom,
-    scroll: getComputedStyle(document.documentElement).scrollPaddingBottom,
-  }));
-  expect(room.body).toBe(`${Math.round(dock.height) + 24}px`);
-  expect(room.scroll).toBe(room.body);
+  // The page measures it on the resize event, which WebKit may send after the resize has answered.
+  const room = `${Math.round(dock.height) + 24}px`;
+  await expect(page.locator('.site-footer')).toHaveCSS('padding-bottom', room);
+  await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', room);
   // The footer can be scrolled clear of the dock.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const footer = await page.locator('.site-footer p').last().boundingBox();

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { doneToast } from '../testing/toasts';
-import { doneTime, type ShowToast, stacked, ToastProvider, useToast } from './Toast';
+import { doneTime, type ShowToast, shownOrder, stacked, ToastProvider, useToast } from './Toast';
 
 afterEach(() => {
   cleanup();
@@ -11,7 +11,7 @@ afterEach(() => {
 const done = (id: number, text = `완료 ${id}`) => ({ id, kind: 'done' as const, text });
 const error = (id: number, text = `오류 ${id}`) => ({ id, kind: 'error' as const, text });
 
-let show: ShowToast = () => {};
+let show: ShowToast = () => () => {};
 
 /** Holds the provider's show for the test. */
 function Probe() {
@@ -202,5 +202,89 @@ describe('toasts (direction.md 65.4)', () => {
     const texts = () =>
       [...document.querySelectorAll('.toast-text')].map((each) => each.textContent);
     expect(texts()).toEqual(['완료 2', '오류 1']);
+  });
+});
+
+describe('the action toast (direction.md 65.4)', () => {
+  const action = (id: number, text = `채움 ${id}`) => ({
+    ...done(id, text),
+    action: { label: '되돌리기', run: () => {} },
+  });
+
+  it('stays with an error as one that stays, one at a time', () => {
+    const ids = (list: readonly { id: number }[]) => list.map((each) => each.id);
+    expect(ids(stacked([action(1), done(2)], done(3)))).toEqual([1, 3]);
+    expect(ids(stacked([action(1)], action(2)))).toEqual([2]);
+    const three = stacked([error(1), action(2)], done(3));
+    expect(ids(three)).toEqual([1, 2, 3]);
+    expect(ids(shownOrder(three))).toEqual([2, 1, 3]);
+  });
+
+  it('has no timer, runs its action once and gives the focus back', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    const raiser = screen.getByRole('button', { name: '메뉴' });
+    raiser.focus();
+    const run = vi.fn();
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run }));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(doneToast()).toBe('3명을 채웠습니다.');
+    const undo = screen.getByRole('button', { name: '되돌리기' });
+    expect(undo.nextElementSibling?.textContent).toBe('닫기');
+    undo.focus();
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(raiser);
+    act(() => vi.advanceTimersByTime(160));
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+  });
+
+  it('goes when what raised it takes it back', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    let dismiss = () => {};
+    act(() => {
+      dismiss = show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} });
+    });
+    act(() => dismiss());
+    act(() => vi.advanceTimersByTime(160));
+    expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
+  });
+
+  it('gives the focus to the heading when what raised it cannot take it', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    const raiser = screen.getByRole<HTMLButtonElement>('button', { name: '메뉴' });
+    raiser.focus();
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    // As a button in a hidden party or a folded table: in the page, but not focusable.
+    raiser.disabled = true;
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('keeps the focus on its button when another toast goes by itself', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));
+    act(() => void show('done', '저장했습니다.'));
+    const undo = screen.getByRole('button', { name: '되돌리기' });
+    undo.focus();
+    act(() => vi.advanceTimersByTime(4000));
+    act(() => vi.advanceTimersByTime(200));
+    expect(document.querySelectorAll('.toast')).toHaveLength(1);
+    expect(document.activeElement).toBe(undo);
+  });
+
+  it('describes its buttons with its sentence', () => {
+    render(<Page />);
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));
+    for (const name of ['되돌리기', '닫기']) {
+      const id = screen.getByRole('button', { name }).getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(id)?.textContent).toBe('3명을 채웠습니다.');
+    }
   });
 });

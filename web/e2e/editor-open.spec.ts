@@ -550,7 +550,7 @@ test('the chip never covers the steps header controls while the page scrolls', a
   page,
   context,
 }) => {
-  // Many scroll steps, each measured: about 31.6s on WebKit, past the 30s default (QA of PR 234).
+  // Many scroll steps, each with a frame of its own, which WebKit draws slowly on a busy machine.
   test.slow();
   await openOnOffer(page, context);
   for (const width of [1280, 390]) {
@@ -558,12 +558,19 @@ test('the chip never covers the steps header controls while the page scrolls', a
     const covered = await page.evaluate(async () => {
       const found: string[] = [];
       const end = document.documentElement.scrollHeight - window.innerHeight;
+      const buttons = () => [
+        ...document.querySelectorAll<HTMLElement>('.party-panel:not([hidden]) .steps-head button'),
+      ];
+      const onScreen = (button: HTMLElement) => {
+        const { top, bottom } = button.getBoundingClientRect();
+        return bottom > 0 && top < window.innerHeight;
+      };
       for (let y = 0; y <= end; y += 8) {
         window.scrollTo(0, y);
+        // With every button off the screen there is nothing to cover, so no frame to wait for.
+        if (!buttons().some(onScreen)) continue;
         await new Promise((done) => requestAnimationFrame(() => done(null)));
-        for (const button of document.querySelectorAll<HTMLElement>(
-          '.party-panel:not([hidden]) .steps-head button',
-        )) {
+        for (const button of buttons()) {
           const rect = button.getBoundingClientRect();
           // Each corner, 3px in, and the middle, where they are on the screen.
           const points = [

@@ -320,15 +320,51 @@ export async function hideAriaReflection(page: Page): Promise<void> {
   }, ARIA_ELEMENT_PROPERTIES);
 }
 
-/** The serious and critical violations of the page as it is. */
+/**
+ * Waits until no animation or transition that ends is running: axe would read a toast half faded
+ * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
+ * that causes it, so two frames pass before each look.
+ */
+async function animationsEnded(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    for (;;) {
+      await frame();
+      await frame();
+      const running = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === 'running' &&
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        );
+      if (running.length === 0) return;
+      await Promise.allSettled(running.map((animation) => animation.finished));
+    }
+  });
+}
+
+/**
+ * The serious and critical violations of the page as it is, its animations ended; a contrast one
+ * with the colours and the ratio axe measured.
+ */
 export async function seriousViolations(page: Page): Promise<string[]> {
+  await animationsEnded(page);
   await hideAriaReflection(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   return results.violations
     .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
-    .flatMap((rule) => rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')}`));
+    .flatMap((rule) =>
+      rule.nodes.map((node) => {
+        const seen = rule.id === 'color-contrast' ? node.any[0]?.data : null;
+        const colours = seen
+          ? ` (${seen.fgColor} on ${seen.bgColor}, ${seen.contrastRatio}:1)`
+          : '';
+        return `${rule.id}: ${node.target.join(' ')}${colours}`;
+      }),
+    );
 }
 
 /**

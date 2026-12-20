@@ -7,13 +7,28 @@ import {
   useRef,
   useState,
 } from 'react';
+import { UndoIcon } from './GameIcons';
 
 type Kind = 'done' | 'error';
+/** The one action a toast may carry besides 닫기, an undo (65.4 "Action toast"). */
+type Action = { label: string; run: () => void };
 /** [trigger]: what had the focus as it was raised (the copy that failed), for 닫기 to give it back. */
-type Toast = { id: number; kind: Kind; text: string; trigger?: HTMLElement | null };
+type Toast = {
+  id: number;
+  kind: Kind;
+  text: string;
+  action?: Action;
+  trigger?: HTMLElement | null;
+};
 
-/** Shows a toast: a done one goes by itself, an error one stays until 닫기 (direction.md 65.4). */
-export type ShowToast = (kind: Kind, text: string) => void;
+/**
+ * Shows a toast: a done one goes by itself, an error one and one with an [action] stay until 닫기 or
+ * the action (direction.md 65.4). Gives the way to take it away before that.
+ */
+export type ShowToast = (kind: Kind, text: string, action?: Action) => () => void;
+
+/** Whether it stays until it is closed: an error, or one with an action. */
+const stays = (toast: Toast) => toast.kind === 'error' || toast.action !== undefined;
 
 const ToastContext = createContext<ShowToast | null>(null);
 
@@ -31,12 +46,16 @@ export function doneTime(text: string): number {
 
 /**
  * The stack after [added] (65.4 "Stacking"): the same text again replaces the one showing; past
- * two, the oldest done toast goes (an error stays), so with two errors up a done one is a third.
+ * two, the oldest done toast goes (one that stays does not), so with two of those up a done one is
+ * a third. One with an action replaces the one before it.
  */
 export function stacked(list: readonly Toast[], added: Toast): Toast[] {
-  const next = [...list.filter((toast) => toast.text !== added.text), added];
+  const next = [
+    ...list.filter((toast) => toast.text !== added.text && !(added.action && toast.action)),
+    added,
+  ];
   while (next.length > 2) {
-    const oldest = next.findIndex((toast) => toast.kind === 'done' && toast !== added);
+    const oldest = next.findIndex((toast) => !stays(toast) && toast !== added);
     if (oldest < 0) break;
     next.splice(oldest, 1);
   }
@@ -45,15 +64,12 @@ export function stacked(list: readonly Toast[], added: Toast): Toast[] {
 
 /**
  * The drawn order (65.4): newest on top, except that a done toast added while two toasts stay
- * (only errors stay) shows under them.
+ * (an error, or one with an action) shows under them.
  */
 export function shownOrder(list: readonly Toast[]): Toast[] {
   const newestFirst = list.toReversed();
-  if (newestFirst.filter((toast) => toast.kind !== 'done').length < 2) return newestFirst;
-  return [
-    ...newestFirst.filter((toast) => toast.kind !== 'done'),
-    ...newestFirst.filter((toast) => toast.kind === 'done'),
-  ];
+  if (newestFirst.filter(stays).length < 2) return newestFirst;
+  return [...newestFirst.filter(stays), ...newestFirst.filter((toast) => !stays(toast))];
 }
 
 /**
@@ -70,15 +86,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [heard, setHeard] = useState<Toast | null>(null);
   const [waiting, setWaiting] = useState<Toast | null>(null);
 
-  const show = useCallback<ShowToast>((kind, text) => {
-    nextId.current += 1;
-    const focused = document.activeElement;
-    const trigger = focused instanceof HTMLElement && focused !== document.body ? focused : null;
-    const added = { id: nextId.current, kind, text, trigger };
-    setToasts((list) => stacked(list, added));
-    if (kind === 'done') setWaiting(added);
-  }, []);
-
   useEffect(() => {
     if (waiting === null) return;
     const read = () => {
@@ -94,16 +101,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const stack = useRef<HTMLDivElement>(null);
 
-  // 닫기 with the focus in the stack gives it back to what raised the toast (59.1), or to the
-  // page's heading when that is gone or was nothing; never the body.
+  // 닫기 with the focus in that toast gives it back to what raised the toast (59.1), or to the
+  // page's heading when that is gone, hidden or was nothing; never the body.
   const close = useCallback((id: number, trigger?: HTMLElement | null) => {
-    if (stack.current?.contains(document.activeElement)) {
-      let back = trigger?.isConnected ? trigger : null;
-      if (back === null) {
-        back = document.querySelector<HTMLElement>('main h1');
-        if (back !== null && !back.hasAttribute('tabindex')) back.tabIndex = -1;
+    const pill = stack.current?.querySelector(`#toast-${id}`);
+    if (pill?.contains(document.activeElement)) {
+      trigger?.focus();
+      if (pill.contains(document.activeElement)) {
+        const heading = document.querySelector<HTMLElement>('main h1');
+        if (heading !== null && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+        heading?.focus();
       }
-      back?.focus();
     }
     setLeaving((ids) => new Set(ids).add(id));
     // The fade out (160ms, 120ms with reduced motion) before it leaves the page.
@@ -116,6 +124,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       });
     }, 160);
   }, []);
+
+  const show = useCallback<ShowToast>(
+    (kind, text, action) => {
+      nextId.current += 1;
+      const focused = document.activeElement;
+      const trigger = focused instanceof HTMLElement && focused !== document.body ? focused : null;
+      const added = { id: nextId.current, kind, text, action, trigger };
+      setToasts((list) => stacked(list, added));
+      if (kind === 'done') setWaiting(added);
+      return () => close(added.id, trigger);
+    },
+    [close],
+  );
 
   return (
     <ToastContext.Provider value={show}>
@@ -152,17 +173,19 @@ function ToastPill({
   const left = useRef(doneTime(toast.text));
 
   useEffect(() => {
-    if (toast.kind !== 'done' || paused || leaving) return;
+    if (stays(toast) || paused || leaving) return;
     const started = Date.now();
     const timer = setTimeout(onClose, left.current);
     return () => {
       clearTimeout(timer);
       left.current -= Date.now() - started;
     };
-  }, [toast.kind, paused, leaving, onClose]);
+  }, [toast, paused, leaving, onClose]);
 
   const className = `toast is-${toast.kind}${leaving ? ' is-leaving' : ''}`;
-  if (toast.kind === 'done') {
+  const { action } = toast;
+  const textId = `toast-${toast.id}-text`;
+  if (!stays(toast)) {
     // Read through the live region; the pill is for the eye.
     return (
       <div
@@ -177,13 +200,35 @@ function ToastPill({
     );
   }
   return (
-    // The sentence is the alert; 닫기 stays out of what is read.
-    <div className={className}>
+    // An error's sentence is the alert; 닫기 stays out of what is read. A done one's is read through
+    // the live region.
+    <div id={`toast-${toast.id}`} className={className}>
       <span className="toast-mark" />
-      <span role="alert" className="toast-text">
-        {toast.text}
-      </span>
-      <button type="button" className="toast-close" onClick={onClose}>
+      {toast.kind === 'error' ? (
+        <span id={textId} role="alert" className="toast-text">
+          {toast.text}
+        </span>
+      ) : (
+        <span id={textId} aria-hidden="true" className="toast-text">
+          {toast.text}
+        </span>
+      )}
+      {action && (
+        <button
+          type="button"
+          className="toast-close toast-action"
+          aria-describedby={textId}
+          onClick={() => {
+            if (leaving) return;
+            action.run();
+            onClose();
+          }}
+        >
+          <UndoIcon />
+          {action.label}
+        </button>
+      )}
+      <button type="button" className="toast-close" aria-describedby={textId} onClick={onClose}>
         닫기
       </button>
     </div>

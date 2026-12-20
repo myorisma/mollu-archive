@@ -99,6 +99,11 @@ const blockButton = (page: Page, id: string) =>
   page.locator('.edit-steps .block-press', { hasText: `블록 ${id}` });
 const palette = (page: Page) => page.getByRole('complementary', { name: '블록 추가' });
 const announced = (page: Page, text: string | RegExp) => page.getByText(text, { exact: true });
+/**
+ * The editor's own live region (a polite hidden paragraph, not a toast's div): it holds one string,
+ * so a failure prints what it held instead of only a count of 0.
+ */
+const liveRegion = (page: Page) => page.locator('p.visually-hidden[aria-live="polite"]');
 
 async function center(target: Locator): Promise<{ x: number; y: number }> {
   const box = await target.boundingBox();
@@ -396,7 +401,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await expect(page.locator('.block-slot, .step-new-slot')).toHaveCount(0);
   await expect(page.locator('#card-s2 li.block').first()).toContainText('학생10001');
   await expect(card(page, 's2')).toHaveClass(/is-editing/);
-  await expect(announced(page, /^EX .+ 블록을 즉시 카드의 1번째에 추가했습니다.$/)).toHaveCount(1);
+  await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 즉시 카드의 1번째에 추가했습니다.$/);
   await draftKept(page);
   expect(drafts.at(-1)?.[1]).toMatch(/^s2:[^,]+,d$/);
 
@@ -424,11 +429,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   expect(await onPage()).toBeCloseTo(placed, 2);
   await page.mouse.up();
   await expect(page.locator('.step-new-slot')).toHaveCount(0);
-  // The editor's own live region (a polite hidden paragraph, not a toast's div): it holds one
-  // string, so a failure prints what it held instead of only a count of 0.
-  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
-    /^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/,
-  );
+  await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/);
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
   await expect(page.locator('.edit-steps > li').nth(2)).toContainText('학생10001');
   await expect(page.locator('.edit-steps > li').nth(2)).toHaveClass(/is-editing/);
@@ -452,9 +453,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await carry(page, chip, { x: last.x + last.width / 2, y: last.y + last.height + 80 });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
   await page.mouse.up();
-  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 6번째에 추가했습니다.$/)).toHaveCount(
-    1,
-  );
+  await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 6번째에 추가했습니다.$/);
   await expect(page.locator('.edit-steps > li')).toHaveCount(6);
   await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
 });
@@ -494,9 +493,7 @@ test('a card or a chip dropped on the closing line lands at the end, the line st
   await carry(page, chip, await center(closing));
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
   await page.mouse.up();
-  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/)).toHaveCount(
-    1,
-  );
+  await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/);
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
   await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
   await expect.poll(lastInScroll).toBe(true);
@@ -529,9 +526,7 @@ test('a palette chip dropped under the steps box at 390 makes the last card', as
   await page.mouse.move(last.x + last.width / 2, y, { steps: 8 });
   await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
   await page.mouse.up();
-  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/)).toHaveCount(
-    1,
-  );
+  await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/);
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
   await expect(page.locator('.edit-steps > li').last()).toContainText('학생10001');
 });
@@ -556,9 +551,7 @@ test('a palette chip dropped in a party with no steps makes its first card', asy
 
   await expect(page.locator('.edit-steps > li')).toHaveCount(1);
   await expect(page.locator('.edit-steps > li').first()).toContainText('학생9001');
-  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 1번째에 추가했습니다.$/)).toHaveCount(
-    1,
-  );
+  await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 1번째에 추가했습니다.$/);
 });
 
 // T5 가: the open card's ↑ and ↓ move it a place, said as a drag's move, and one undo takes it back.

@@ -141,6 +141,7 @@ export function editServer(
     'GET /api/v1/signup': () => Response.json(signupStatus()),
     'GET /api/v1/tactics/T1/edit': () => Response.json(tactic),
     'GET /api/v1/students': () => Response.json({ students: EDIT_STUDENTS }),
+    'GET /api/v1/me/students': () => Response.json({ students: [] }),
     'GET /api/v1/bosses': () => Response.json({ bosses: [EDIT_BOSS] }),
     'GET /api/v1/seasons': () => Response.json({ seasons: [] }),
     'GET /api/v1/gimmicks/common': () => Response.json({ gimmicks: commonGimmicks }),

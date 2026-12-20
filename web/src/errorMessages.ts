@@ -45,7 +45,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   studentNotFound: '없는 학생입니다. 다시 골라 주세요.',
   // 내 학생 (spec 8); the screen checks the ranges first, so these mean the data moved meanwhile.
   invalidStudentSpec: '범위를 벗어난 값이 있어 저장하지 못했습니다.',
-  invalidStudents: '한 번에 저장할 수 있는 학생 수를 넘었습니다.',
+  // Too many students, one named twice, or a body the server cannot read.
+  invalidStudents: '학생 목록을 저장할 수 없습니다. 학생 수나 입력한 값을 확인해 주세요.',
   myStudentNotFound: '이미 내 학생에서 뺀 학생입니다.',
   // The account settings' (direction.md 5.10b "Codes"): none of them names a provider.
   lastSocialAccount: 'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',

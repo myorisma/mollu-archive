@@ -302,8 +302,8 @@ function TacticsLink({ query }: { query: string | null }) {
 
 /**
  * A raid row's card (direction.md 52.1): the My tactics card's band (BandArt) at 8rem, line 1 the
- * name and "시즌 N", line 2 the types and the terrain, and a drill's rule icons under them. The
- * pictures are decoration; the words say name, season, types and terrain in that order.
+ * name and "시즌 N", line 2 the terrain and the types, and a drill's rule icons under them. The
+ * pictures are decoration; the words say name, season, terrain and types in that order.
  */
 export function RaidCardView({ card }: { card: RaidCard }) {
   // The square art's face point and scale, and a drill's shared ground (52.3).
