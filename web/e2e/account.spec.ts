@@ -209,6 +209,7 @@ test.afterEach(async () => {
 test('the admin signs up while sign-up is closed, renames, logs out and logs in again', async ({
   page,
   context,
+  browserName,
 }) => {
   const membersBefore = await memberCount();
 
@@ -344,15 +345,17 @@ test('the admin signs up while sign-up is closed, renames, logs out and logs in 
     await expect(done).toHaveCSS('animation-name', 'toast-in');
     await page.emulateMedia({ reducedMotion: null });
     // Its check mark is a mask in the text's colour in forced colors, or it would take the system
-    // background and vanish (V12; direction.md 65.4).
-    const doneMarkAdjust = () =>
-      done
-        .locator('.toast-mark')
-        .evaluate((element) => getComputedStyle(element, '::before').forcedColorAdjust);
-    await page.emulateMedia({ forcedColors: 'active' });
-    expect(await doneMarkAdjust(), 'the check mark in forced colors').toBe('none');
-    await page.emulateMedia({ forcedColors: 'none' });
-    expect(await doneMarkAdjust(), 'the check mark again').not.toBe('none');
+    // background and vanish (V12; direction.md 65.4). WebKit has no forced-color-adjust to read.
+    if (browserName !== 'webkit') {
+      const doneMarkAdjust = () =>
+        done
+          .locator('.toast-mark')
+          .evaluate((element) => getComputedStyle(element, '::before').forcedColorAdjust);
+      await page.emulateMedia({ forcedColors: 'active' });
+      expect(await doneMarkAdjust(), 'the check mark in forced colors').toBe('none');
+      await page.emulateMedia({ forcedColors: 'none' });
+      expect(await doneMarkAdjust(), 'the check mark again').not.toBe('none');
+    }
 
     const token = (await context.cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value;
     expect(token).toBeTruthy();
