@@ -317,10 +317,13 @@ export function keepClear(scroller: HTMLElement, target: EventTarget) {
           target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
       };
       toStart();
-      // WebKit scrolls after the focus event, to the cell's end, which puts its start under them.
-      requestAnimationFrame(() => {
-        if (document.activeElement === target) toStart();
-      });
+      // WebKit scrolls to the cell's end from a timer that can come after the next frame, which
+      // puts its start under them: asked again in the one after.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (document.activeElement === target) toStart();
+        }),
+      );
       return;
     }
   }

@@ -37,7 +37,9 @@ describe('keepClear', () => {
     document.body.append(scroller);
     chip.focus();
     keepClear(scroller, chip);
+    await frame();
     expect(chip.scrollIntoView).not.toHaveBeenCalled();
+    // WebKit's scroll comes after the first frame.
     chip.getBoundingClientRect = () => rect(252, 112);
     await frame();
     expect(chip.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
@@ -48,6 +50,7 @@ describe('keepClear', () => {
     // Not once the focus has moved on.
     keepClear(scroller, chip);
     chip.blur();
+    await frame();
     await frame();
     expect(chip.scrollIntoView).toHaveBeenCalledTimes(2);
     scroller.remove();
