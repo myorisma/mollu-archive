@@ -312,6 +312,8 @@ for (const deviceScaleFactor of [1, 2]) {
         const bands = page.locator('.mys-stars');
         await expect(bands).toHaveCount(specs.length);
         await expect(page.locator('.mys-star.is-sprite')).toHaveCount(pictures ? 25 : 0);
+        // The picture is a background: nothing in the page says when it is drawn.
+        await page.waitForLoadState('networkidle');
         for (let i = 0; i < specs.length; i++) {
           const band = bands.nth(i);
           await band.scrollIntoViewIfNeeded();
