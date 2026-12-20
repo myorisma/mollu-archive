@@ -135,6 +135,23 @@ async function scrollSettled(page: Page, scroll: () => Promise<void>): Promise<v
     .toBe(true);
 }
 
+/**
+ * Scrolls [target] to the middle of the window and waits until it rests, so a chip carried to it is
+ * not held near the window's foot, where the page scrolls under the pointer (dnd-kit's auto-scroll).
+ */
+async function scrollToMiddle(target: Locator): Promise<void> {
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  let before = Number.NaN;
+  await expect
+    .poll(async () => {
+      const top = (await target.boundingBox())?.y;
+      const still = top === before;
+      before = top ?? Number.NaN;
+      return still;
+    })
+    .toBe(true);
+}
+
 const card = (page: Page, id: string) => page.locator(`#card-${id}:not([data-dnd-placeholder])`);
 
 /** Chooses the first card, whose blocks can then be dragged. */
@@ -384,6 +401,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   expect(drafts.at(-1)?.[1]).toMatch(/^s2:[^,]+,d$/);
 
   // Between the second card and the divider: a new card at the third place.
+  await scrollToMiddle(page.locator('.edit-steps > li.step-divider-edit'));
   const above = await card(page, 's2').boundingBox();
   const below = await page.locator('.edit-steps > li.step-divider-edit').boundingBox();
   if (!above || !below) throw new Error('not drawn');
@@ -428,6 +446,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
 
   // Below the last step, anywhere in the box: a new card at the end.
+  await scrollToMiddle(page.locator('.edit-steps > li').last());
   const last = await page.locator('.edit-steps > li').last().boundingBox();
   if (!last) throw new Error('not drawn');
   await carry(page, chip, { x: last.x + last.width / 2, y: last.y + last.height + 80 });
