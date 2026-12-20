@@ -40,10 +40,16 @@ test('a pressed star is saved with no other press, and a reload with edits waiti
   if (browserName !== 'webkit') await panel.getByRole('textbox').focus();
   await expect(page.getByText('저장했습니다.').first()).toBeVisible();
 
-  await page
-    .getByRole('main')
-    .getByRole('textbox', { name: `${STUDENT} 레벨` })
-    .fill('77');
+  // Three digits are whole in the table's narrow cell, in its thicker error edge too.
+  const level = page.getByRole('main').getByRole('textbox', { name: `${STUDENT} 레벨` });
+  const hidden = () => level.evaluate((e) => e.scrollWidth - e.clientWidth);
+  await level.fill('100');
+  expect(await hidden()).toBeLessThanOrEqual(0);
+  await panel.getByRole('textbox').focus();
+  await expect(level).toHaveAttribute('aria-invalid', 'true');
+  expect(await hidden()).toBeLessThanOrEqual(0);
+
+  await level.fill('77');
   const asked = page.waitForEvent('dialog');
   const reload = page.reload().catch(() => null);
   const question = await asked;

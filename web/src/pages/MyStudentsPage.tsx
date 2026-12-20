@@ -224,7 +224,7 @@ function StudentsView({
   const editingMine = editing ? owned.get(editing.student.id) : undefined;
 
   return (
-    <div ref={box} className={`mys-body is-${place}`}>
+    <div ref={box} className={`mys-body is-${place}${table ? ' is-table' : ''}`}>
       <div className="mys-main">
         {place === 'dropdown' && <DropdownFilters state={state} />}
         <p ref={count} className="mys-count" aria-live="polite" tabIndex={-1}>

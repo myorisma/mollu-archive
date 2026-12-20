@@ -408,13 +408,21 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     await page.emulateMedia({ forcedColors: 'active' });
     await expect.poll(shades, 'forced colors').toEqual(['none', 'none', '2px']);
     await page.emulateMedia({ forcedColors: null });
-    // The main column is 1026px at most and the table is wider, so it is let out here to fit.
-    await page.setViewportSize({ width: 2400, height: 900 });
-    await page.addStyleTag({
-      content:
-        '.mys-main { max-width: none } .mys-body.is-side { grid-template-columns: 1fr 24.5rem }',
-    });
+    // The table takes the room beside the panel: whole at 1920, under the cue at 1440.
+    await box.evaluate((e) => e.scrollTo(0, 0));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(cues, 'at 1440').toEqual({ start: null, end: END, lines: true });
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await expect.poll(cues, 'a table that fits').toEqual({ start: null, end: null, lines: true });
+    const column = () =>
+      page.locator('.mys-body').evaluate((body) => {
+        const [main, side] = [...body.children].map((each) => each.getBoundingClientRect());
+        return { width: main.width, gap: side.left - main.right };
+      });
+    expect(await column(), 'the column of the table').toEqual({ width: 1088, gap: 24 });
+    await sidePanel(page).getByRole('button', { name: '간략히' }).click();
+    await expect(main(page).locator('.mys-card-button').first()).toBeVisible();
+    expect(await column(), 'the column of the cards').toEqual({ width: 1026, gap: 24 });
     await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
   });
 

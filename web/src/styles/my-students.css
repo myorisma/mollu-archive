@@ -29,6 +29,15 @@
   justify-content: start;
 }
 
+/* The 표 view's column is wider: its table with the longest name (67.2). */
+.mys-body.is-side.is-table {
+  grid-template-columns: minmax(0, 68rem) 24.5rem;
+}
+
+.mys-body.is-side.is-table > .mys-main {
+  max-width: 68rem;
+}
+
 /* The panel's column sticks 16px from the top and scrolls inside when taller than the screen: the
    screen less the 7.75rem the head of the page takes above it, so its end shows before any scroll. */
 .mys-side {
@@ -451,6 +460,17 @@
 
 .mys-table-name {
   white-space: nowrap;
+}
+
+/* Beside the panel, narrower than in the editor, so the table fits on a wide screen (67.2). */
+.is-side .mys-table thead tr + tr th {
+  padding-inline: var(--space-1);
+}
+
+.is-side .mys-table .growth-input:not(.mys-table-date) {
+  width: 2.25rem;
+  margin-inline: 3px;
+  padding: 0;
 }
 
 .mys-table-date {
