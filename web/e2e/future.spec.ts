@@ -1112,6 +1112,72 @@ for (const theme of THEMES) {
   });
 }
 
+// 52.1 (2026-12-21): under 34rem each boss is drawn at its own scale, its face at 75% of the card:
+// one with a scale of 2 in a picture of another shape (호크마), and one whose face is far left.
+for (const width of [1280, 390, 320]) {
+  test(`at ${width} a small card draws each boss at its scale with the face at 75%`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.route('**/images/raids/multi-floor-raid/chokmah.png', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: svg(902, 536, '<circle cx="270" cy="268" r="60" fill="#5a3d7a"/>'),
+      }),
+    );
+    const forecast = sampleForecast();
+    const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid');
+    if (!floor?.multiFloorRaid) throw new Error('the sample has no 제약해제결전');
+    Object.assign(floor.multiFloorRaid, {
+      bossName: '호크마',
+      portraitUrl: '/images/raids/multi-floor-raid/chokmah.png',
+      portraitFace: { x: 30, y: 50, scale: 2 },
+    });
+    forecast.items = [
+      floor,
+      item({
+        group: 'ongoing',
+        state: 'confirmed',
+        kind: 'total_assault',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-08T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: ['light'],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 34, y: 40, scale: 1 },
+        },
+      }),
+    ];
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    for (const [name, fx, scale] of [
+      ['호크마', 0.3, 2],
+      ['시험보스나', 0.34, 1],
+    ] as const) {
+      const card = page.locator('.is-ongoing .future-card', { hasText: name });
+      const drawn = await card.evaluate((element) => {
+        const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
+        const boss = (element.querySelector('img.ig-boss') as HTMLElement).getBoundingClientRect();
+        return { art, boss, inner: element.clientHeight };
+      });
+      expect(drawn.art.height, `${name}: the art fills the card`).toBeCloseTo(drawn.inner, 0);
+      expect(drawn.boss.height / drawn.art.height, `${name}: its scale`).toBeCloseTo(scale, 1);
+      const face = drawn.boss.left + fx * drawn.boss.width - drawn.art.left;
+      expect(face / drawn.art.width, `${name}: the face across`).toBeCloseTo(0.75, 2);
+      expect(drawn.boss.right, `${name}: no empty right edge`).toBeGreaterThanOrEqual(
+        drawn.art.right - 0.5,
+      );
+    }
+  });
+}
+
 // 43.5 item 1, 52.1: the kind line and the next badge above the card, the tactics link under it.
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} a boss row has the badge above its card and the tactics link under it`, async ({
