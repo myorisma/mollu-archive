@@ -1501,7 +1501,6 @@ export function Editor({
           <ConfirmDialog
             title="다시 불러오기"
             confirm="다시 불러오기"
-            danger
             onConfirm={reload}
             onCancel={() => setConfirming(null)}
             returnFocus={confirmOpener}
@@ -1517,7 +1516,6 @@ export function Editor({
           <ConfirmDialog
             title="파티 삭제"
             confirm="파티 삭제"
-            danger
             onConfirm={() => removeShownParty(confirming.index)}
             onCancel={() => setConfirming(null)}
             returnFocus={confirmOpener}
@@ -1534,7 +1532,7 @@ export function Editor({
           <ConfirmDialog
             title="임시저장본을 버릴까요?"
             confirm="버리기"
-            danger
+            final
             onConfirm={discardDraft}
             onCancel={() => setConfirming(null)}
             returnFocus={confirmOpener}
@@ -1600,6 +1598,9 @@ function SaveResultView({
   onReload: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onKeep: () => void;
 }) {
+  // The in-game pair (direction.md 51.3, 51.2c): the blue ig-ok and the white ig-sub.
+  const yes = useGameButton('ok', { small: true });
+  const no = useGameButton('sub', { small: true });
   if (result === null) return null;
   switch (result.kind) {
     case 'saved':
@@ -1651,13 +1652,14 @@ function SaveResultView({
           <p className="panel-actions">
             <button
               type="button"
-              className="button"
+              className={yes.className}
+              style={yes.style}
               data-focus={CONFLICT_RELOAD}
               onClick={onReload}
             >
               다시 불러오기
             </button>
-            <button type="button" className="button" onClick={onKeep}>
+            <button type="button" className={no.className} style={no.style} onClick={onKeep}>
               내 편집 내용 남기기
             </button>
           </p>

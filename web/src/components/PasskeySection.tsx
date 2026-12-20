@@ -233,7 +233,7 @@ export function PasskeySection() {
         <ConfirmDialog
           title="패스키 삭제"
           confirm="삭제"
-          danger
+          final
           onConfirm={() => remove(deleting)}
           onCancel={() => setDeleting(null)}
           returnFocus={deleteOpener}

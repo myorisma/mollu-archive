@@ -28,6 +28,7 @@ import {
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
+import { useGameButton } from '../components/GameButton';
 import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
@@ -341,7 +342,7 @@ function DraftSection({
           >
             미리보기
           </button>
-          <SubmitButton busy={busy} describedBy={saveHint}>
+          <SubmitButton busy={busy} describedBy={saveHint} final>
             저장
           </SubmitButton>
         </p>
@@ -600,6 +601,9 @@ function DeleteDialog({
   returnFocus: RefObject<HTMLElement | null>;
   onDeleted: (message: string) => Promise<void>;
 }) {
+  // Gone for good: the yellow ig-final, 취소 the white ig-sub (direction.md 51.2c).
+  const yes = useGameButton('final', { small: true });
+  const no = useGameButton('sub', { small: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Nothing closes the window while the deletion is on the way.
@@ -647,7 +651,8 @@ function DeleteDialog({
       <p className="dialog-actions">
         <button
           type="button"
-          className="tool-button danger"
+          className={yes.className}
+          style={yes.style}
           aria-disabled={busy || undefined}
           onClick={() => {
             if (!busy) void onConfirm();
@@ -655,7 +660,12 @@ function DeleteDialog({
         >
           {busy ? '삭제하는 중' : '삭제'}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={close}>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={close}
+        >
           취소
         </button>
       </p>

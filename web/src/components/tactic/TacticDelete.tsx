@@ -4,6 +4,7 @@ import { useAccount } from '../../account';
 import { ApiError, deleteTactic } from '../../api';
 import type { MyTacticsState } from '../../pages/MyTacticsPage';
 import { Dialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { useLoginPopup } from '../LoginPopup';
 import { shownTitle } from './TacticHead';
 
@@ -40,6 +41,9 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  // Gone for good: the yellow ig-final, 취소 the white ig-sub (direction.md 51.2c).
+  const yes = useGameButton('final', { small: true });
+  const no = useGameButton('sub', { small: true });
 
   function gone() {
     const handOver: MyTacticsState = { deleted: true };
@@ -114,13 +118,19 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
           <p className="dialog-actions">
             <button
               type="button"
-              className="tool-button danger"
+              className={yes.className}
+              style={yes.style}
               aria-disabled={busy || undefined}
               onClick={onConfirm}
             >
               {busy ? '삭제하는 중' : '삭제'}
             </button>
-            <button type="button" className="button dialog-cancel" onClick={close}>
+            <button
+              type="button"
+              className={`${no.className} dialog-cancel`}
+              style={no.style}
+              onClick={close}
+            >
               취소
             </button>
           </p>

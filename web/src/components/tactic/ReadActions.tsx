@@ -13,6 +13,7 @@ import {
   pressLike,
   type Reactions,
 } from '../../tactic/reactions';
+import { useGameButton } from '../GameButton';
 import { LikeHeart } from '../GameIcons';
 import { ExternalIcon, FlagIcon, ForkIcon, HeartIcon, PencilIcon, ShareIcon } from '../icons';
 import { useLoginPopup } from '../LoginPopup';
@@ -88,6 +89,8 @@ export function useReadActions({
   const likeButton = useRef<HTMLButtonElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const reportButton = useRef<HTMLButtonElement>(null);
+  // 공유 설정 and 복제해서 쓰기 are the white ig-sub, 신고 the quiet text action (direction.md 51.2c).
+  const sub = useGameButton('sub', { small: true });
   const pressButtons = { fork: forkButton, like: likeButton, report: reportButton };
   const [adminHidden, setAdminHidden] = useState(read.hidden);
 
@@ -196,7 +199,8 @@ export function useReadActions({
           <button
             type="button"
             ref={shareButton}
-            className="tool-button"
+            className={sub.className}
+            style={sub.style}
             aria-haspopup="dialog"
             onClick={() => {
               setFailure(null);
@@ -210,7 +214,8 @@ export function useReadActions({
         <button
           type="button"
           ref={forkButton}
-          className="tool-button"
+          className={sub.className}
+          style={sub.style}
           aria-disabled={forkOff || undefined}
           aria-describedby={forkHidden ? (noteShown ? noteId : failureId) : undefined}
           onClick={fork}
@@ -220,7 +225,7 @@ export function useReadActions({
         </button>
         <PopupButton word="팝업 창으로 보기" onClick={openPopup} />
         {!read.mine && (
-          <button type="button" ref={reportButton} className="tool-button" onClick={report}>
+          <button type="button" ref={reportButton} className="text-action" onClick={report}>
             <FlagIcon />
             신고
           </button>

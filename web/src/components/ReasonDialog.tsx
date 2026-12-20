@@ -1,6 +1,7 @@
 import { type RefObject, useId, useRef, useState } from 'react';
 import { REASON_MAX } from '../tactic/reports';
 import { Dialog } from './Dialog';
+import { useGameButton } from './GameButton';
 import { IgTextArea } from './IgField';
 
 /**
@@ -37,6 +38,9 @@ export function ReasonDialog({
   const [empty, setEmpty] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // 숨기기 and 정지 can be lifted: the blue ig-ok, 취소 the white ig-sub (direction.md 51.2c).
+  const yes = useGameButton('ok', { small: true });
+  const no = useGameButton('sub', { small: true });
   const leave = () => {
     if (!sending) onCancel();
   };
@@ -99,13 +103,19 @@ export function ReasonDialog({
       <p className="dialog-actions">
         <button
           type="button"
-          className="tool-button danger"
+          className={yes.className}
+          style={yes.style}
           aria-disabled={sending || undefined}
           onClick={() => void send()}
         >
           {sending ? confirming : confirm}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={leave}>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={leave}
+        >
           취소
         </button>
       </p>

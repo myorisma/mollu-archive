@@ -12,14 +12,17 @@ import { useGameButton } from './GameButton';
 export function SubmitButton({
   busy = false,
   describedBy,
+  final = false,
   children,
 }: {
   busy?: boolean;
+  /** The page's final commit (direction.md 51.3): the yellow ig-final in place of the blue. */
+  final?: boolean;
   /** The id of a text that says what the button needs and does. */
   describedBy: string;
   children: ReactNode;
 }) {
-  const look = useGameButton('ok', { small: true });
+  const look = useGameButton(final ? 'final' : 'ok', { small: true });
   return (
     <button
       type="submit"
