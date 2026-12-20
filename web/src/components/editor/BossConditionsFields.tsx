@@ -52,7 +52,7 @@ export function BossConditionsFields({
   return (
     <>
       <Choices
-        words
+        plate
         legend="콘텐츠"
         name={`${bossId}-content`}
         choices={CONTENTS.map((value) => ({
@@ -82,12 +82,13 @@ export function BossConditionsFields({
         }
       />
       <Choices
+        plate
         legend="지형"
         name={`${bossId}-terrain`}
         choices={TERRAINS.map((value) => ({
           value,
           label: TERRAIN_LABELS[value],
-          icon: <TerrainIcon terrain={value} size={32} />,
+          icon: <TerrainIcon terrain={value} size={20} />,
           off: boss !== undefined && !boss.terrains.includes(value),
         }))}
         value={draft.terrain ?? null}
@@ -114,6 +115,7 @@ export function BossConditionsFields({
       />
       {draft.content === 'grand_assault' ? (
         <Choices
+          plate
           legend="방어 타입"
           name={`${bossId}-armor`}
           choices={ARMOR_TYPES.map((value) => ({

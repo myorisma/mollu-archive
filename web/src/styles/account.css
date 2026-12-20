@@ -393,7 +393,7 @@ p.hint.me-leave {
   width: 100%;
 }
 
-.namecard-line-modes .segment {
+.namecard-line-modes .segments.is-plate > .segment {
   justify-content: center;
   min-width: 0;
   padding-inline: 4px;

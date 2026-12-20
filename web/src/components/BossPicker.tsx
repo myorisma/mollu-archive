@@ -111,9 +111,7 @@ export function BossPicker({
           ) : (
             <span className="boss-row-name boss-picker-empty">{empty}</span>
           )}
-          <span className="boss-picker-caret" aria-hidden="true">
-            ▾
-          </span>
+          <span className="boss-picker-caret" aria-hidden="true" />
         </div>
         <div
           id={listId}

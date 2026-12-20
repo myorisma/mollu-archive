@@ -55,13 +55,13 @@ export function conditionNames(data: FilterData): ConditionNames {
   };
 }
 
-/** "× 조건 모두 지우기": off while nothing is picked (direction.md 5.9). */
+/** "× 조건 초기화", the quiet danger text action (51.2c, 51.3): off while nothing is picked. */
 export function ClearButton({ filter, change }: { filter: ListFilter; change: FilterChange }) {
   const on = hasConditions(filter);
   return (
     <button
       type="button"
-      className="tool-button danger"
+      className="text-action text-action-danger"
       aria-disabled={on ? undefined : true}
       onClick={() => {
         if (on) change(clearConditions(filter));
@@ -138,7 +138,7 @@ export function FilterPanel({
         <button
           ref={toggleRef}
           type="button"
-          className="tool-button filter-detail-toggle"
+          className="ig-sub filter-detail-toggle"
           aria-expanded={detail.open}
           aria-controls={detailId}
           onClick={() => detail.setOpen(!detail.open)}
@@ -182,7 +182,7 @@ const entries = <T extends string>(labels: Record<T, string>) =>
 /** The armor types a boss has (spec 5): the filter offers these four as types. */
 const BOSS_ARMOR_TYPES: readonly ArmorType[] = ['light', 'heavy', 'special', 'elastic'];
 
-/** A segmented choice (direction.md 5.8, 5.9): radio buttons drawn as one row of boxes. */
+/** A segmented choice (direction.md 5.8, 5.9): radio buttons on the joined toggle plate (51.2c). */
 export function Segments<T extends string>({
   label,
   labelHidden = false,
@@ -209,7 +209,7 @@ export function Segments<T extends string>({
         {label}
       </span>
       <span
-        className={wordsOnly(options) ? 'segments is-words' : 'segments'}
+        className="segments is-plate"
         role="radiogroup"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
@@ -239,11 +239,6 @@ export function Segments<T extends string>({
       </span>
     </span>
   );
-}
-
-/** A row with no pictures takes the field look; the picture rows keep theirs (direction.md 51.2). */
-function wordsOnly(options: readonly { icon?: ReactNode }[]): boolean {
-  return options.every((option) => option.icon === undefined);
 }
 
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
@@ -336,9 +331,7 @@ function ToggleGroup<T extends string>({
       </span>
       {/* biome-ignore lint/a11y/useSemanticElements: the segmented row; a fieldset's legend is no flex item */}
       <span
-        className={
-          wordsOnly(options) ? 'segments toggle-segments is-words' : 'segments toggle-segments'
-        }
+        className="segments toggle-segments is-plate"
         role="group"
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
@@ -434,11 +427,11 @@ function BossConditions({
         />
       )}
       {liked && (
-        // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
-        // applies at once as the segmented choices do (39.1).
+        // The joined toggle plate with one part (51.2c), on and off (aria-pressed). It applies at
+        // once as the segmented choices do (39.1).
         <span className="segment-field">
           <span className="filter-label">좋아요</span>
-          <span className="segments is-words">
+          <span className="segments is-plate">
             <button
               type="button"
               className={filter.liked ? 'segment liked-toggle is-on' : 'segment liked-toggle'}
@@ -568,7 +561,7 @@ function StudentRow({
             <button
               ref={addRef}
               type="button"
-              className="tool-button"
+              className="ig-sub"
               aria-haspopup="dialog"
               aria-label={row.title}
               aria-describedby={noteId}

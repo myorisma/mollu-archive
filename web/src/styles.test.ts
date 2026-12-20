@@ -1413,13 +1413,13 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     ).toBe('buttontext');
   });
 
-  it('makes the closed season box a 44px field the width of its cell, on paper', () => {
+  it('makes the closed season box a 44px field the width of its cell, on the plate', () => {
     expect(onlyRule('.season-picker .boss-picker-anchor').get('width')).toBe('100%');
     const box = onlyRule('.season-picker .boss-picker-box');
     expect(['min-height', 'padding', 'background'].map((name) => box.get(name))).toEqual([
       '2.75rem',
       '0 2.5rem 0 0.75rem',
-      'var(--paper)',
+      undefined,
     ]);
     expect(onlyRule('.season-picker .boss-picker-caret').get('width')).toBe('2.5rem');
     expect(onlyRule('.season-picker .boss-picker-box .season-number').get('font-size')).toBe(
@@ -1654,8 +1654,8 @@ describe('the list filter: one 56px box height, icons centred by their ink (dire
   const BOXES = [
     '.filter-boss .boss-picker-box',
     '.filter .dropdown-box',
-    '.filter .filter-row .segment',
-    '.filter .filter-picks > li > .tool-button',
+    '.filter .segments.is-plate > .segment',
+    '.filter .ig-sub',
   ];
 
   it('makes every condition box 56px at every width', () => {
@@ -2118,41 +2118,45 @@ describe('the input family (direction.md 51.2)', () => {
     expect(onlyRule('.field').get('gap')).toBe('6px');
   });
 
-  it('draws a word toggle row as a field track holding 38px pills', () => {
-    const track = onlyRule('.segments.is-words');
+  it('draws the plate controls on the leaned ig-sub plate (direction.md 51.2c)', () => {
+    const SHELL = ':is(.segments.is-plate, .dropdown-box, .boss-picker-box)';
+    const plate = onlyRule(`${SHELL}::before`);
     expect(
-      ['padding', 'gap', 'border', 'border-radius', 'background', 'box-shadow'].map((name) =>
-        track.get(name),
-      ),
+      ['background', 'border-radius', 'transform', 'box-shadow'].map((name) => plate.get(name)),
     ).toEqual([
-      '3px',
-      '2px',
-      '0',
-      '10px 10px 4px 4px',
-      'var(--field)',
-      'inset 0 -1px 0 var(--line-strong)',
+      'var(--sub-plate)',
+      '6px',
+      'skewX(-10deg)',
+      'var(--plate-edge), 0 3px 0 var(--sub-drop)',
     ]);
-    const pill = onlyRule('.segments.is-words > .segment');
-    expect(
-      ['min-height', 'border-radius', 'background', 'color'].map((name) => pill.get(name)),
-    ).toEqual(['38px', '8px', 'none', 'var(--ink-muted)']);
-    // A pill never breaks its words (the no-wrap rule): 링크 공유, 최신 공개순 at 320.
-    expect(pill.get('white-space')).toBe('nowrap');
-    // An off pill is dashed with its border, inside its 38px: an outline would win over the focus
-    // ring (.segment:has(:focus-visible)) and hide it while the arrows move onto the pill.
-    const off = onlyRule('.segments.is-words > .segment.is-off');
-    expect(off.get('border')).toBe('1.5px dashed var(--line-off)');
-    expect([...off.keys()].filter((name) => name.startsWith('outline'))).toEqual([]);
-    const on = onlyRule('.segments.is-words > .segment.is-on');
-    expect([on.get('background'), on.get('color'), on.get('box-shadow')]).toEqual([
-      'var(--field-pick)',
-      'var(--ink)',
-      'var(--shadow-pick)',
-    ]);
-    // In a filter row the track stays 56px high (40.1a): the pills grow to fill it.
-    expect(onlyRule('.filter .filter-row .segments.is-words > .segment').get('min-height')).toBe(
-      'calc(3.5rem - 6px)',
+    expect(onlyRule(SHELL).get('--plate-edge')).toBe('inset 0 0 0 1px var(--sub-edge)');
+    expect(onlyRule(`${SHELL}:hover`).get('--plate-edge')).toBe('inset 0 0 0 1px var(--sub-ink)');
+    expect(onlyRule(':is(.dropdown-box, .boss-picker-box).is-set').get('--plate-edge')).toBe(
+      'inset 0 0 0 2px var(--sub-ink)',
     );
+    expect(
+      onlyRule(
+        ':is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"])',
+      ).get('--plate-edge'),
+    ).toBe('inset 0 0 0 2px #0b6fd6');
+    // A joined plate's part: 14px sides, the leaned divider, the pressed navy inset with white words.
+    const part = onlyRule('.segments.is-plate > .segment');
+    expect([part.get('padding'), part.get('color'), part.get('white-space')]).toEqual([
+      '0 14px',
+      'var(--sub-ink)',
+      'nowrap',
+    ]);
+    expect(onlyRule('.segments.is-plate > .segment + .segment::after').get('inset-block')).toBe(
+      '10px',
+    );
+    const pressed = onlyRule('.segments.is-plate > .segment::before');
+    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual(['4px 3px', '4px']);
+    expect(onlyRule('.segments.is-plate > .segment.is-on::before').get('background')).toBe(
+      '#2d4664',
+    );
+    expect(onlyRule('.segments.is-plate > .segment.is-on').get('color')).toBe('#fff');
+    // No word track is left (it was 51.2's .segments.is-words).
+    expect(RULES.filter((rule) => rule.selector.includes('is-words'))).toEqual([]);
   });
 });
 

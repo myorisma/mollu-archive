@@ -145,9 +145,13 @@
 
 .filter-detail-toggle {
   flex: none;
-  /* 1px from the start to the end: the chevron and the words drew 1 to 1.3px right of the middle
-     (measured 2026-12-14). */
-  padding-inline: calc(0.625rem - 1px) calc(0.625rem + 1px);
+}
+
+/* Open: the 2px --sub-ink edge (51.2c), the chevron turned (below). */
+.filter-detail-toggle[aria-expanded="true"]:not(:focus-visible)::before {
+  box-shadow:
+    inset 0 0 0 2px var(--sub-ink),
+    var(--ig-drop);
 }
 
 /* The fold's drawn chevron (direction.md 29.2), kept at the start of this inline toggle: it points
@@ -270,8 +274,9 @@
 
 /*
  * The site dropdown (direction.md 40.2): a closed box at least 8rem wide with a 12px line chevron
- * at its end, and the list right under it, rows 44px. A box with a value has the picked chip's
- * grammar, 2px --ink on --mist (5.5).
+ * at its end, and the list right under it, rows 44px. The closed box is the plate dropdown
+ * (51.2c, the plate itself with the plate controls in editor-cards.css): xs Bold --sub-ink, 16px
+ * start padding; a value other than the empty row has the 2px --sub-ink edge.
  */
 .dropdown-anchor {
   position: relative;
@@ -285,20 +290,11 @@
   min-width: 8rem;
   max-width: 100%;
   min-height: 2.75rem;
-  padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
+  padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 16px;
   font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.dropdown-box.is-set {
-  border: 2px solid var(--ink);
-  background: var(--mist);
 }
 
 .dropdown-box::after {
@@ -381,6 +377,11 @@
 }
 
 @media (forced-colors: active) {
+  .dropdown-box::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
   .dropdown-option[aria-selected="true"],
   .dropdown-option.is-active {
     outline: 2px solid Highlight;
@@ -391,22 +392,24 @@
   }
 }
 
-/* One height for every condition box on the filter: 56px at every width (direction.md 40.1a). */
+/* One height for every control of the filter: 56px at every width, the top row and the 상세 조건
+   fold alike (direction.md 40.1a, 51.2c "One height"); "↺ 초기화" stays a 44px text action. */
 .filter .dropdown-box {
   min-height: 3.5rem;
 }
 
-.filter .filter-row .segment {
+.filter .segments.is-plate > .segment {
   min-height: 3.5rem;
 }
 
-/* A word row keeps the filter row's 56px (40.1a): the pills fill the track inside its 3px. */
-.filter .filter-row .segments.is-words > .segment {
-  min-height: calc(3.5rem - 6px);
-}
-
-.filter .filter-picks > li > .tool-button {
+/* The filter actions (상세 조건, + 학생 선택, + 조력자 선택) are ig-sub (51.2c), at the filter's
+   size: 56px, xs Bold, 16px sides, as wide as their words. */
+.filter .ig-sub {
+  gap: 6px;
+  min-width: 0;
   min-height: 3.5rem;
+  padding: 0 16px;
+  font-size: var(--size-xs);
 }
 
 /* Under 40rem a toggle group is one row of equal columns, so no value sits alone (40.6). */
