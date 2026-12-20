@@ -154,7 +154,9 @@ describe('내 학생 (direction.md 67)', () => {
     });
     await open();
     expect(
-      screen.getByText('아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가할 수 있습니다.'),
+      screen.getByText(
+        '아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가하거나 몰루로그에서 가져올 수 있습니다.',
+      ),
     ).toBeTruthy();
     await click(screen.getByRole('button', { name: '아루, 미보유, 눌러서 보유로 추가' }));
     const add = server.sent.find((request) => request.method === 'POST');
@@ -645,9 +647,10 @@ describe('내 학생 (direction.md 67)', () => {
       const dropdown = () => document.getElementById(opener().getAttribute('aria-controls') ?? '');
       expect(reset()).toBeNull();
       await click(opener());
-      // No empty row: the groups are all the dropdown has.
+      // No empty row: the groups and the import link are all the dropdown has.
       expect([...(dropdown()?.children ?? [])].map((each) => each.classList[0])).toEqual([
         'mys-groups',
+        'text-action',
       ]);
 
       await click(screen.getByRole('button', { name: 'STRIKER 스트라이커' }));

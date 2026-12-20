@@ -10,7 +10,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
+import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -119,6 +121,10 @@ class MyStudentsController(
     fun delete(
         @PathVariable studentId: Int,
     ) = service.delete(memberId(), studentId)
+
+    /** A body that cannot be read, such as one with a null student or a null ID. */
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun unreadableBody(): ProblemDetail = MyStudentsException(MyStudentsError.INVALID_STUDENTS).body
 
     private fun memberId(): Long = current.id() ?: throw AccountException(AccountError.NOT_A_MEMBER)
 

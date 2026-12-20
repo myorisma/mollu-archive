@@ -1,0 +1,375 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { MyStudent, Student } from './api';
+import { importPreview, MollulogError, type MollulogRow, readMollulog } from './mollulog';
+import { fakeServer, type Sent } from './testing/fakeServer';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const KEY = 'made-up';
+const MINE = 'GET https://api.mollulog.net/v1/me/students?limit=100';
+const NAMES = 'GET https://api.mollulog.net/v1/students?limit=100';
+const read = (known: readonly number[] = [10]) =>
+  readMollulog(KEY, new Set(known.map(String)), new AbortController().signal);
+
+const page = (students: unknown, nextCursor: unknown = null) =>
+  Response.json({ students, nextCursor });
+const row = (studentUid: string, changes: Record<string, unknown> = {}): MollulogRow => ({
+  studentUid,
+  tier: 5,
+  weaponTier: 0,
+  ...changes,
+});
+
+describe('reading Mollulog (my students plan 5)', () => {
+  it('reads the pages one after another, the key in the header only', async () => {
+    let out = 0;
+    const paged = (rows: unknown, next: string | null) => async () => {
+      expect(++out).toBe(1);
+      await Promise.resolve();
+      out--;
+      return page(rows, next);
+    };
+    const server = fakeServer({
+      [MINE]: paged([row('10')], 'a&b'),
+      [`${MINE}&cursor=a%26b`]: paged([row('20')], null),
+    });
+    const { rows, names } = await read([10, 20]);
+    expect([...rows.keys()]).toEqual(['10', '20']);
+    expect(names.size).toBe(0);
+    expect(server.requests()).toEqual([MINE, `${MINE}&cursor=a%26b`]);
+    for (const { url, headers } of server.sent) {
+      expect(headers.get('Authorization')).toBe(`Bearer ${KEY}`);
+      expect(url).not.toContain(KEY);
+    }
+    for (const [, init] of vi.mocked(fetch).mock.calls)
+      expect(init).toMatchObject({
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+        redirect: 'error',
+      });
+  });
+
+  it('counts a student listed twice once', async () => {
+    fakeServer({ [MINE]: () => page([row('10'), row('10', { level: 5 })]) });
+    expect((await read()).rows.size).toBe(1);
+  });
+
+  it('asks for the names only when a student is unknown here', async () => {
+    const server = fakeServer({
+      [MINE]: () => page([row('10'), row('99'), row('98')]),
+      [NAMES]: () => page([{ studentUid: '10', name: '아루' }], 'n'),
+      [`${NAMES}&cursor=n`]: () => page([{ studentUid: '99', name: '새 학생' }]),
+    });
+    const { names } = await read();
+    expect([...names]).toEqual([['99', '새 학생']]);
+    expect(server.requests()).toHaveLength(3);
+  });
+
+  it('goes on without the names when only their list fails, but not once stopped', async () => {
+    const mine = { [MINE]: () => page([row('99')]) };
+    fakeServer({ ...mine, [NAMES]: () => Response.json({ error: {} }, { status: 429 }) });
+    const { rows, names } = await read();
+    expect([rows.size, names.size]).toEqual([1, 0]);
+
+    const controller = new AbortController();
+    fakeServer({
+      ...mine,
+      [NAMES]: () => {
+        controller.abort();
+        throw new DOMException('stopped', 'AbortError');
+      },
+    });
+    await expect(readMollulog(KEY, new Set(), controller.signal)).rejects.toThrow();
+  });
+
+  const failure = async (answer: (request: Sent) => Response | Promise<Response>) => {
+    const server = fakeServer({ [MINE]: answer });
+    const error = await read().then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(MollulogError);
+    expect(server.sent).toHaveLength(1);
+    const { message, key } = error as MollulogError;
+    expect(message).not.toContain(KEY);
+    return { message, key };
+  };
+  const status = (code: number) => () => Response.json({ error: {} }, { status: code });
+
+  it('says a wrong key, their limit, and any other status', async () => {
+    expect(await failure(status(401))).toEqual({
+      message: '키를 확인해 주세요. (HTTP 401)',
+      key: true,
+    });
+    expect(await failure(status(403))).toEqual({
+      message: '키를 확인해 주세요. (HTTP 403)',
+      key: true,
+    });
+    expect(await failure(status(429))).toEqual({
+      message: '몰루로그 요청이 많습니다. 1분 뒤 다시 시도해 주세요.',
+      key: false,
+    });
+    expect((await failure(status(500))).message).toBe(
+      '몰루로그에서 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    );
+  });
+
+  it('stops on a 429 of a later page', async () => {
+    const server = fakeServer({
+      [MINE]: () => page([row('10')], 'b'),
+      [`${MINE}&cursor=b`]: status(429),
+    });
+    await expect(read()).rejects.toThrow('1분 뒤');
+    expect(server.sent).toHaveLength(2);
+  });
+
+  it('says when Mollulog cannot be reached', async () => {
+    expect((await failure(() => Promise.reject(new TypeError('Failed to fetch')))).message).toBe(
+      '몰루로그에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+    );
+  });
+
+  it.each([
+    ['no JSON', () => new Response('<html>')],
+    ['null', () => Response.json(null)],
+    ['no list', () => Response.json({ nextCursor: null })],
+    ['a row that is no object', () => page([1])],
+    ['a row with no student ID', () => page([{ tier: 5 }])],
+    ['a numeric student ID', () => page([{ studentUid: 10 }])],
+    ['a wrong cursor', () => page([], 3)],
+  ])('refuses an answer of another shape: %s', async (_, answer) => {
+    expect((await failure(answer)).message).toBe(
+      '몰루로그의 응답을 읽지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+    );
+  });
+
+  it('does not follow cursors without end', async () => {
+    const server = fakeServer({
+      'GET https://api.mollulog.net/v1/me/students?*': () => page([], 'again'),
+    });
+    await expect(read()).rejects.toThrow('응답을 읽지 못했습니다');
+    expect(server.sent).toHaveLength(20);
+  });
+
+  it('sends nothing for a key that no header can carry', async () => {
+    const server = fakeServer({});
+    for (const key of ['키', 'a b', 'a\nb'])
+      await expect(
+        readMollulog(key, new Set(), new AbortController().signal),
+      ).rejects.toMatchObject({ key: true, message: '키를 확인해 주세요.' });
+    expect(server.sent).toHaveLength(0);
+  });
+});
+
+function student(id: number, name: string, changes: Partial<Student> = {}): Student {
+  return {
+    id,
+    name,
+    aliases: [],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: true,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+    ...changes,
+  };
+}
+
+const FULL = {
+  level: 90,
+  skillEx: 5,
+  skillNormal: 10,
+  skillEnhanced: 9,
+  skillSub: 8,
+  equip1: 10,
+  equip2: 9,
+  equip3: 8,
+  equip1Level: 70,
+  equipSpecial: 2,
+  weaponTier: 3,
+  weaponLevel: 50,
+  abilityHp: 25,
+  abilityAtk: 24,
+  abilityHeal: 0,
+  bond: 100,
+  bondExp: 7,
+};
+const FULL_SPEC = {
+  star: 5,
+  weaponStar: 3,
+  level: 90,
+  weaponLevel: 50,
+  bondRank: 100,
+  skills: { ex: 5, basic: 10, enhanced: 9, sub: 8 },
+  equipmentTiers: [10, 9, 8],
+  uniqueItemTier: 2,
+  potential: { maxHp: 25, attack: 24, healing: 0 },
+};
+
+const preview = (
+  rows: MollulogRow[],
+  students: Student[],
+  mine: Partial<MyStudent>[] = [],
+  unsaved: number[] = [],
+) =>
+  importPreview(
+    new Map(rows.map((each) => [each.studentUid, each])),
+    students,
+    new Map(mine.map((each) => [each.studentId as number, each as MyStudent])),
+    new Set(unsaved),
+  );
+/** One student's new values and the values left empty, over [spec] of ours when given. */
+function mapped(
+  values: Record<string, unknown>,
+  spec?: MyStudent['spec'],
+  changes: Partial<Student> = {},
+) {
+  const found = preview(
+    [row('10', values)],
+    [student(10, '아루', changes)],
+    spec && [{ studentId: 10, spec }],
+  );
+  return { spec: found.changes[0]?.spec, emptied: found.changes[0]?.emptied };
+}
+
+describe('the import preview (my students plan 5)', () => {
+  it('maps every value', () => {
+    expect(mapped(FULL)).toEqual({ spec: FULL_SPEC, emptied: 0 });
+  });
+
+  it.each([
+    ['tier', 1, 5, 'star'],
+    ['weaponTier', 1, 4, 'weaponStar'],
+    ['level', 1, 90, 'level'],
+    ['weaponLevel', 1, 60, 'weaponLevel'],
+    ['skillEx', 1, 5, 'skills.ex'],
+    ['skillNormal', 1, 10, 'skills.basic'],
+    ['skillEnhanced', 1, 10, 'skills.enhanced'],
+    ['skillSub', 1, 10, 'skills.sub'],
+    ['equip1', 1, 10, 'equipmentTiers.0'],
+    ['equipSpecial', 1, 2, 'uniqueItemTier'],
+    ['bond', 1, 100, 'bondRank'],
+    ['abilityHp', 0, 25, 'potential.maxHp'],
+    ['abilityAtk', 0, 25, 'potential.attack'],
+    ['abilityHeal', 0, 25, 'potential.healing'],
+  ])('%s fits from %i to %i, and is left empty and counted outside', (field, min, max, path) => {
+    const at = (value: unknown) => {
+      const { spec, emptied } = mapped({ [field]: value });
+      const found = path
+        .split('.')
+        .reduce<unknown>((part, key) => (part as Record<string, unknown>)?.[key], spec);
+      return [found, emptied];
+    };
+    expect(at(min)).toEqual([min, 0]);
+    expect(at(max)).toEqual([max, 0]);
+    for (const wrong of [max + 1, -1, 1.5, '3', true, {}])
+      expect(at(wrong)).toEqual([undefined, 1]);
+    // 0 is how Mollulog writes "no 전용무기".
+    if (min === 1) expect(at(0)).toEqual([undefined, field.startsWith('weapon') ? 0 : 1]);
+  });
+
+  it('leaves an equipment tier behind an empty slot out, and counts it', () => {
+    expect(mapped({ equip1: null, equip2: 5, equip3: 5 })).toEqual({
+      spec: { star: 5 },
+      emptied: 2,
+    });
+    expect(mapped({ equip1: 5, equip2: 11, equip3: 5 })).toEqual({
+      spec: { star: 5, equipmentTiers: [5] },
+      emptied: 2,
+    });
+  });
+
+  it('leaves out what opens at ★5 for a lower star, and a 애용품 the student does not have', () => {
+    expect(mapped({ tier: 3, weaponLevel: 0, abilityHp: 0 })).toEqual({
+      spec: { star: 3 },
+      emptied: 0,
+    });
+    expect(mapped({ tier: 3, weaponTier: 1, weaponLevel: 9, abilityHp: 2 })).toEqual({
+      spec: { star: 3 },
+      emptied: 3,
+    });
+    expect(mapped({ equipSpecial: 1 }, undefined, { hasUniqueItem: false })).toEqual({
+      spec: { star: 5 },
+      emptied: 1,
+    });
+  });
+
+  it('keeps ours where Mollulog has nothing, and empties ours where its value does not fit', () => {
+    expect(mapped({ level: null, weaponTier: 3, bond: 5 }, FULL_SPEC).spec).toEqual({
+      ...FULL_SPEC,
+      bondRank: 5,
+    });
+    expect(mapped({ level: 95, weaponTier: 3 }, FULL_SPEC)).toEqual({
+      spec: { ...FULL_SPEC, level: undefined },
+      emptied: 1,
+    });
+    // No 전용무기 there: neither its star nor its level here.
+    for (const weaponLevel of [0, null]) {
+      const { spec } = mapped({ weaponTier: 0, weaponLevel }, FULL_SPEC);
+      expect(spec).not.toHaveProperty('weaponStar');
+      expect(spec).not.toHaveProperty('weaponLevel');
+    }
+  });
+
+  it('lists only the students that change, by name, with old and new values', () => {
+    const { changes } = preview(
+      [row('30', { level: 90, skillEx: 5 }), row('20'), row('10', FULL)],
+      [student(10, '아루'), student(20, '히나'), student(30, '세리카'), student(40, '이오리')],
+      [
+        { studentId: 10, spec: FULL_SPEC },
+        { studentId: 30, spec: { star: 5, level: 80 }, recruitedOn: '2025-03-01' },
+        { studentId: 40, spec: { level: 1 } },
+      ],
+    );
+    expect(changes.map((each) => [each.student.name, each.values])).toEqual([
+      [
+        '세리카',
+        [
+          { text: '레벨 80 → 90', cleared: false },
+          { text: 'EX 없음 → 5', cleared: false },
+        ],
+      ],
+      ['히나', [{ text: '새로 추가', cleared: false }]],
+    ]);
+  });
+
+  it('says only 값 새로 추가 for an owned student with no value written (67.4)', () => {
+    const [aru, hina] = [student(10, '아루'), student(20, '히나')];
+    const { changes } = preview(
+      [row('10', FULL), row('20', { tier: null })],
+      [aru, hina],
+      [
+        { studentId: 10, spec: {} },
+        { studentId: 20, spec: {} },
+      ],
+    );
+    // 히나 gets no value either: nothing changes.
+    expect(changes.map((each) => [each.student, each.values])).toEqual([
+      [aru, [{ text: '값 새로 추가', cleared: false }]],
+    ]);
+    expect(changes[0].spec).toEqual(FULL_SPEC);
+  });
+
+  it('gives the students we do not have, and does not count their values', () => {
+    const found = preview([row('99', { level: 999 })], [student(10, '아루')]);
+    expect(found).toEqual({ changes: [], unknown: ['99'], unsaved: 0 });
+  });
+
+  it('leaves out and counts the students that would change but have unsaved values', () => {
+    const found = preview(
+      [row('10', { level: 90 }), row('20'), row('30')],
+      [student(10, '아루'), student(20, '히나'), student(30, '세리카')],
+      [
+        { studentId: 10, spec: { star: 5, level: 80 } },
+        { studentId: 20, spec: { star: 5 } },
+      ],
+      [10, 20],
+    );
+    expect(found.changes.map((each) => each.student.name)).toEqual(['세리카']);
+    expect(found.unsaved).toBe(1);
+  });
+});

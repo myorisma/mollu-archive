@@ -791,7 +791,10 @@ test('a 100-letter title is never cut, and the band grows with it', async ({ pag
 
 /** The head band's picture box and strip, in page pixels, and what the picture formulas read. */
 function bandGeometry(page: Page) {
-  return page.locator('header.read-band').evaluate((band) => {
+  return page.locator('header.read-band').evaluate(async (band) => {
+    // The band measures itself in the first frame it is drawn in, before the paint: two frames on,
+    // that frame is over, and a value still missing is the page's fault.
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
     const rect = (selector: string) => band.querySelector(selector)?.getBoundingClientRect();
     const art = band.querySelector('.ig-art') as HTMLElement;
     return {
