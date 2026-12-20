@@ -1,5 +1,6 @@
-# The whole check (.\mollu check) on every pull request, on every push to develop and before every
-# deploy. setup-gradle saves its cache only for runs on the default branch (develop), so the push run
+# The whole check (.\mollu check) and the WebKit browser tests of the editor, read and share screens,
+# on every pull request, on every push to develop and before every deploy. The job `check` is the one
+# that the branch ruleset requires. setup-gradle saves its cache only for runs on the default branch (develop), so the push run
 # is what fills the Gradle cache; pull request and deploy runs restore it instead of downloading every
 # plugin and library again.
 name: check
@@ -14,12 +15,12 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  gradle:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # A new push to a pull request cancels its older run. Deploy calls (push to main) never cancel.
     concurrency:
-      group: check-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      group: check-gradle-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     services:
       # Server tests make a throwaway schema in this database (spec 9.1).
@@ -63,3 +64,80 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Check
         run: ./server/gradlew -p server --console=plain checkAll
+
+  # Safari is the main phone engine. The other browser tests run by hand (.\mollu e2e).
+  # Two halves, each with its own database and JAR: the tests run one at a time.
+  webkit:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: check-webkit-${{ matrix.shard }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: mollu_test
+          POSTGRES_PASSWORD: mollu_test
+          POSTGRES_DB: mollu_archive_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mollu_test -d mollu_archive_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DB_URL: jdbc:postgresql://localhost:5432/mollu_archive_test
+      TEST_DB_USER: mollu_test
+      TEST_DB_PASSWORD: mollu_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Build the JAR
+        run: ./server/gradlew -p server --console=plain bootJar
+      - name: Install WebKit
+        working-directory: web
+        run: npx playwright install --with-deps webkit
+      - name: Browser tests
+        timeout-minutes: 35
+        working-directory: web
+        run: npx playwright test --project=webkit --shard=${{ matrix.shard }}/2 'e2e/(editor|editor-[a-z-]+|read|share)\.spec\.ts$'
+      # Made-up test data only (web/e2e/global-setup.ts).
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webkit-traces-${{ matrix.shard }}
+          path: web/test-results/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # always(): GitHub counts a skipped required check as passed, so this job must run and fail.
+  check:
+    needs: [gradle, webkit]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Both jobs passed
+        env:
+          GRADLE: ${{ needs.gradle.result }}
+          WEBKIT: ${{ needs.webkit.result }}
+        run: |
+          echo "gradle: $GRADLE, webkit: $WEBKIT"
+          [ "$GRADLE" = success ] && [ "$WEBKIT" = success ]
