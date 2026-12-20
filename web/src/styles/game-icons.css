@@ -440,7 +440,7 @@
 
 /* On the light plate (51.2c) the words are fixed colours, as it stays light in dark: the name and
    a filter's "전체" --sub-ink, the small line and an empty box's words #5f7189, the season number
-   the light theme's --link. The banner stops 1px inside the plate's edge. */
+   the light theme's --link. The banner stops inside the plate's edge, 2px at its widest. */
 .boss-picker-box .boss-row-name,
 .filter-boss .boss-picker-box:not([aria-disabled="true"]) .boss-picker-empty {
   color: var(--sub-ink);
@@ -455,7 +455,7 @@
 }
 
 .boss-picker-box .boss-row-banner {
-  clip-path: inset(1px 0);
+  clip-path: inset(2px 0);
 }
 
 /* A phone's filter puts the box over the whole row. */

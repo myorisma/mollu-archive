@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
 import type { ArmorType, Boss, Student } from '../../api';
 import {
   ARMOR_TYPE_LABELS,
@@ -216,7 +216,8 @@ export function Segments<T extends string>({
         {label}
       </span>
       <span
-        className="segments is-plate"
+        className="segments toggle-segments is-plate"
+        style={{ '--columns': options.length } as CSSProperties}
         role="radiogroup"
         aria-labelledby={labelId}
         aria-describedby={describedBy}

@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type CSSProperties, type ReactNode, useId } from 'react';
 import type { TogglePart } from '../TogglePlate';
 
 export type Choice<T extends string> = {
@@ -78,7 +78,16 @@ export function Choices<T extends string>({
     <div className={className}>
       <fieldset className="choices" aria-describedby={describedBy || undefined}>
         <legend>{legend}</legend>
-        {plate ? <span className="segments is-plate">{items}</span> : items}
+        {plate ? (
+          <span
+            className="segments toggle-segments is-plate"
+            style={{ '--columns': choices.length } as CSSProperties}
+          >
+            {items}
+          </span>
+        ) : (
+          items
+        )}
       </fieldset>
       {why && (
         <p id={whyId} className="choice-why">

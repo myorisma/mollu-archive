@@ -2130,7 +2130,11 @@ describe('the input family (direction.md 51.2)', () => {
       'skewx(-10deg)',
       'var(--plate-edge), 0 3px 0 var(--sub-drop)',
     ]);
-    expect(onlyRule(SHELL).get('--plate-edge')).toBe('inset 0 0 0 1px var(--sub-edge)');
+    // In :where(), as the hover is: in the shell rule it would outrank the hover and hide it.
+    expect(onlyRule(SHELL).has('--plate-edge')).toBe(false);
+    expect(
+      onlyRule(':where(.segments.is-plate, .dropdown-box, .boss-picker-box)').get('--plate-edge'),
+    ).toBe('inset 0 0 0 1px var(--sub-edge)');
     expect(
       onlyRule(':where(.segments.is-plate, .dropdown-box, .boss-picker-box):hover').get(
         '--plate-edge',
@@ -2144,6 +2148,28 @@ describe('the input family (direction.md 51.2)', () => {
         ':is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"])',
       ).get('--plate-edge'),
     ).toBe('inset 0 0 0 2px #0b6fd6');
+    // An off or an invalid boss box is still reached by the keyboard: the focus edge comes after
+    // theirs (the same specificity), and the off one's ::before still draws --plate-edge.
+    const at = (selector: string) => RULES.findIndex((rule) => rule.selector === selector);
+    const focusAt = at(
+      ':is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"])',
+    );
+    expect(focusAt).toBeGreaterThan(at('.boss-picker-box[aria-invalid="true"]'));
+    expect(focusAt).toBeGreaterThan(at('.boss-picker-box[aria-disabled="true"]'));
+    expect(onlyRule('.boss-picker-box[aria-disabled="true"]::before').has('box-shadow')).toBe(
+      false,
+    );
+    // Forced colors drop the shadows: the focus is a Highlight border or outline.
+    const forced = ['@media (forced-colors: active)'];
+    expect(
+      onlyRule(':is(.dropdown-box, .boss-picker-box):focus-visible::before', forced).get('border'),
+    ).toBe('2px solid highlight');
+    expect(
+      onlyRule(
+        '.segments.is-plate > .segment:is(:focus-visible, :has(:focus-visible))::before',
+        forced,
+      ).get('outline'),
+    ).toBe('2px solid highlight');
     // A joined plate's part: 14px sides, the leaned divider, the pressed navy inset with white words.
     const part = onlyRule('.segments.is-plate > .segment');
     expect([part.get('padding'), part.get('color'), part.get('white-space')]).toEqual([
