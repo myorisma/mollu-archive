@@ -602,9 +602,7 @@ test('every filter control is 56px, and each toggle group is one row on a phone'
       }
     }
     // The reset is not a control of the row: a 44px text action (49).
-    expect(
-      (await page.getByRole('button', { name: '조건 초기화' }).boundingBox())?.height,
-    ).toBeCloseTo(44, 2);
+    expect((await page.locator('.filter-reset').boundingBox())?.height).toBeCloseTo(44, 2);
     // No value sits alone on a row (40.6).
     for (const name of ['콘텐츠', '지형', '방어 타입']) {
       const tops = await page
@@ -876,18 +874,30 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const pills = async (where: string) => {
       const found = await page.locator('.segments.is-plate > .segment:visible').evaluateAll((all) =>
-        all.map((pill) => ({
-          text: pill.textContent ?? '',
-          // 1px: both are rounded, and a third of the plate is rarely a whole width.
-          fits: pill.scrollWidth <= pill.clientWidth + 1,
-          // At the plate's top: every part in the plate's one row.
-          inset: Math.round(
-            pill.getBoundingClientRect().top -
-              (pill.parentElement as HTMLElement).getBoundingClientRect().top,
-          ),
-          track: Math.round((pill.parentElement as HTMLElement).getBoundingClientRect().right),
-          right: Math.round(pill.getBoundingClientRect().right),
-        })),
+        all.map((pill) => {
+          // The words and the icon, not scrollWidth: the leaned inset reaches past the part by design.
+          const ink = document.createRange();
+          ink.selectNodeContents(pill);
+          const words = ink.getBoundingClientRect();
+          const part = pill.getBoundingClientRect();
+          // A picture's empty side is pulled out by its negative margin: no ink there (40.8).
+          const icon = pill.querySelector('.game-icon');
+          const pulled = icon ? Number.parseFloat(getComputedStyle(icon).marginInlineStart) : 0;
+          return {
+            text: pill.textContent ?? '',
+            fits:
+              words.left >= part.left + pulled - 0.5 &&
+              words.right <= part.right + 0.5 &&
+              words.height < 40,
+            // At the plate's top: every part in the plate's one row.
+            inset: Math.round(
+              pill.getBoundingClientRect().top -
+                (pill.parentElement as HTMLElement).getBoundingClientRect().top,
+            ),
+            track: Math.round((pill.parentElement as HTMLElement).getBoundingClientRect().right),
+            right: Math.round(pill.getBoundingClientRect().right),
+          };
+        }),
       );
       expect(found.length, where).toBeGreaterThan(0);
       for (const pill of found) {
@@ -905,15 +915,20 @@ for (const width of [320, 390]) {
       expect.arrayContaining(['비공개', '링크 공유', '전체 공개', '최근 작성순']),
     );
 
-    await page.goto('/tactics');
+    // A set party count opens 상세 조건 with its count: the widest the fold's row gets.
+    await page.goto('/tactics?minParties=2');
     await waitFilterReady(page);
     await page.locator('details.filter-fold > summary').click();
+    await expect(page.getByRole('radiogroup', { name: '등급 기준' })).toBeVisible();
     // The member-only 좋아요한 택틱 comes with the member: wait for it before reading the pills.
     await expect(page.locator('main .segment', { hasText: '좋아요한 택틱' })).toBeVisible();
     // The pictures widen the 방어 타입 and 지형 parts.
     await expect(page.locator('main .segment .type-icon')).toHaveCount(4);
     await expect(page.locator('main .segment .terrain-icon')).toHaveCount(3);
-    expect(await pills('list')).toEqual(expect.arrayContaining(['최신 공개순', '좋아요한 택틱']));
+    expect(await pills('list')).toEqual(
+      expect.arrayContaining(['최신 공개순', '좋아요한 택틱', '정확히']),
+    );
+    await expectFits(page, width, 'list', { axe: false });
 
     await page.goto('/tactics/new');
     await expect(page.getByRole('group', { name: '콘텐츠' })).toBeVisible();

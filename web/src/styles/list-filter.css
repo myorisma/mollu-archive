@@ -129,11 +129,13 @@
   border-top: 2px dotted var(--line);
 }
 
-/* The detail fold (5.9 "Detail fold"): the toggle at the start of the dotted line. */
+/* The detail fold (5.9 "Detail fold"): the toggle at the start of the dotted line. At 320 the toggle
+   with its count leaves no room for the reset, which takes the next line's end. */
 .filter-detail-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   margin-top: var(--space-4);
 }
 
@@ -154,6 +156,8 @@
   flex: none;
   width: 16px;
   height: 16px;
+  /* Its ink starts inside the box: pulled back, so the ink and the words are centred (40.8). */
+  margin-inline-start: -2px;
   background-color: currentColor;
   mask-image: url("../assets/fold-chevron.svg");
   mask-position: center;
@@ -197,6 +201,7 @@
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
+  margin-inline-start: auto;
 }
 
 .filter-reset:hover {
