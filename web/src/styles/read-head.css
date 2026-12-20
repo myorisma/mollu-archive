@@ -443,8 +443,7 @@
   }
 }
 
-/* "편집", "공유 설정", "복제해서 쓰기" and "팝업 창으로 보기": quiet utilities from the left, no plate until
-   hovered. */
+/* "편집" and "팝업 창으로 보기": quiet utilities from the left, no plate until hovered. */
 .read-utilities {
   gap: var(--space-1);
 }
@@ -465,13 +464,11 @@
   background: var(--fog);
 }
 
-/* A hidden tactic's 복제해서 쓰기 keeps the off look of a tool button (dashed --line-off). */
-.read-utilities .tool-button[aria-disabled="true"],
-.read-utilities .tool-button[aria-disabled="true"]:hover {
-  border-style: dashed;
-  border-color: var(--line-off);
-  background: none;
-  color: var(--ink-muted);
+/* 공유 설정 and 복제해서 쓰기 on the white plate and the text action 신고 (direction.md 51.2c): the
+   icon 6px before the words, which stay on one line. */
+.read-utilities :is(.ig-sub, .text-action) {
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .read-utilities .popup-button::before {

@@ -311,9 +311,11 @@ test('a hidden tactic cannot be forked, and says why', async ({ page, context })
 
   const fork = page.getByRole('button', { name: '복제해서 쓰기' });
   await expect(fork).toHaveAttribute('aria-disabled', 'true');
-  await expect(fork).toHaveClass('tool-button');
-  // Off, it keeps the dashed edge among the borderless utilities (direction.md 29.7).
-  await expect(fork).toHaveCSS('border-top-style', 'dashed');
+  await expect(fork).toHaveClass(/(^| )ig-sub( |$)/);
+  // Off, its plate is the family's dashed edge (direction.md 5.2).
+  expect(await fork.evaluate((button) => getComputedStyle(button, '::before').outlineStyle)).toBe(
+    'dashed',
+  );
   await expect(fork).toHaveAccessibleDescription('숨긴 택틱은 복제할 수 없습니다.');
   // Playwright waits for an aria-disabled button to turn on; the press is forced to see it do nothing.
   await fork.click({ force: true });
