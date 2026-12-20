@@ -2126,7 +2126,7 @@ describe('the input family (direction.md 51.2)', () => {
     ).toEqual([
       'var(--sub-plate)',
       '6px',
-      'skewX(-10deg)',
+      'skewx(-10deg)',
       'var(--plate-edge), 0 3px 0 var(--sub-drop)',
     ]);
     expect(onlyRule(SHELL).get('--plate-edge')).toBe('inset 0 0 0 1px var(--sub-edge)');
