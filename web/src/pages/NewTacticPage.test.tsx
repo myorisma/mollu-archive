@@ -69,6 +69,10 @@ describe('NewTacticPage', () => {
     const content = await screen.findByRole('group', { name: '콘텐츠' });
     expect(content.querySelector('.segments.is-plate')).toBeTruthy();
     expect(content.querySelectorAll('.segment')).toHaveLength(2);
+    // Equal columns under 40rem, so the plate never runs past a phone's form (51.2c).
+    const plate = content.querySelector<HTMLElement>('.segments');
+    expect(plate?.classList.contains('toggle-segments')).toBe(true);
+    expect(plate?.style.getPropertyValue('--columns')).toBe('2');
     expect(content.querySelector('.choice')).toBeNull();
     pick('콘텐츠', '대결전');
     expect(

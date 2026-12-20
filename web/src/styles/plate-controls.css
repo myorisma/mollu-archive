@@ -8,7 +8,8 @@
  *
  * Used on any page: Dropdown, BossPicker, TogglePlate (or `segments is-plate` on a radio row),
  * IgField, and `ig-sub is-filter` for a filter's openers. Inside `.filter-controls` each of them is
- * 56px ("One height"), elsewhere 44px.
+ * 56px ("One height"); elsewhere the plates, the Dropdown and IgField are 44px, and the boss box
+ * keeps its own height (64px, 52px on a phone; game-icons.css).
  */
 .filter-controls {
   --control-height: 3.5rem;
@@ -20,8 +21,17 @@ dialog {
   --control-height: initial;
 }
 
-:is(.segments.is-plate, .dropdown-box, .boss-picker-box) {
+/* :where() keeps the rest and the hover edge below a set value, an error, the focus and an open
+   list. */
+:where(.segments.is-plate, .dropdown-box, .boss-picker-box) {
   --plate-edge: inset 0 0 0 1px var(--sub-edge);
+}
+
+:where(.segments.is-plate, .dropdown-box, .boss-picker-box):hover {
+  --plate-edge: inset 0 0 0 1px var(--sub-ink);
+}
+
+:is(.segments.is-plate, .dropdown-box, .boss-picker-box) {
   position: relative;
   isolation: isolate;
   border: 0;
@@ -43,18 +53,8 @@ dialog {
   transform: skewX(-10deg);
 }
 
-/* :where() keeps the hover below a set value, the focus, an open list and an error. */
-:where(.segments.is-plate, .dropdown-box, .boss-picker-box):hover {
-  --plate-edge: inset 0 0 0 1px var(--sub-ink);
-}
-
 :is(.dropdown-box, .boss-picker-box).is-set {
   --plate-edge: inset 0 0 0 2px var(--sub-ink);
-}
-
-:is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"]) {
-  --plate-edge: inset 0 0 0 2px #0b6fd6;
-  outline: none;
 }
 
 .boss-picker-box[aria-invalid="true"] {
@@ -63,15 +63,20 @@ dialog {
 
 /* Off (51.4): a dashed edge, no fill change, the word #5f7189. */
 .boss-picker-box[aria-disabled="true"] {
-  --plate-edge: none;
+  --plate-edge: 0 0 0 0 transparent;
   color: #5f7189;
   cursor: default;
 }
 
 .boss-picker-box[aria-disabled="true"]::before {
-  box-shadow: 0 3px 0 var(--sub-drop);
   outline: 1.5px dashed var(--line-off);
   outline-offset: -1.5px;
+}
+
+/* Last, so an invalid or an off box, which the keyboard still reaches, shows its focus too. */
+:is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"]) {
+  --plate-edge: inset 0 0 0 2px #0b6fd6;
+  outline: none;
 }
 
 /* The joined toggle plate (51.2c): one plate for the group, the parts split by a leaned 1px line
@@ -210,6 +215,11 @@ dialog {
   .toggle-segments.is-plate > .segment {
     padding-inline: 4px;
   }
+
+  /* A form's radio row takes its whole row, as a filter's group does. */
+  .choices > .toggle-segments {
+    width: 100%;
+  }
 }
 
 /* A filter in a panel, a dropdown or a sheet (67.1a): every plate fills the place in equal columns,
@@ -300,7 +310,7 @@ dialog {
 }
 
 /* Forced colors: every plate keeps a 1px CanvasText edge; a pressed part is Highlight with
-   HighlightText; the icons are CanvasText masks. */
+   HighlightText; the icons are CanvasText masks. The focus, a shadow elsewhere, is Highlight. */
 @media (forced-colors: active) {
   .segments.is-plate {
     forced-color-adjust: auto;
@@ -310,6 +320,10 @@ dialog {
 
   :is(.segments.is-plate, .dropdown-box, .boss-picker-box)::before {
     border: 1px solid CanvasText;
+  }
+
+  :is(.dropdown-box, .boss-picker-box):focus-visible::before {
+    border: 2px solid Highlight;
   }
 
   .segments.is-plate > .segment {
@@ -332,5 +346,11 @@ dialog {
 
   .segments.is-plate > .segment.is-off {
     color: GrayText;
+  }
+
+  /* 1px off the pressed part's own Highlight fill, so it shows there too. */
+  .segments.is-plate > .segment:is(:focus-visible, :has(:focus-visible))::before {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
   }
 }

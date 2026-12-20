@@ -100,6 +100,10 @@ describe('FilterPanel', () => {
     // With 등급 기준 in the detail rows, and no word track left.
     expect(container.querySelectorAll('.segments.is-plate')).toHaveLength(6);
     expect(container.querySelector('.is-words')).toBeNull();
+    // The radio row has the toggle groups' equal columns under 40rem too.
+    const grade = screen.getByRole('radiogroup', { name: '등급 기준', hidden: true });
+    expect(grade.classList.contains('toggle-segments')).toBe(true);
+    expect(grade.style.getPropertyValue('--columns')).toBe(String(grade.children.length));
     expect(screen.getByRole('button', { name: /^상세 조건/ }).className).toBe(
       'ig-sub is-filter filter-detail-toggle',
     );
