@@ -5,8 +5,8 @@ import { type ConditionsDraft, completeConditions } from '../../tactic/editor/co
 import { setBossConditions } from '../../tactic/editor/edit';
 import { bossAttackType } from '../../tactic/editor/preview';
 import { Dialog } from '../Dialog';
-import { useGameButton } from '../GameButton';
 import { focusMissing } from '../focusMissing';
+import { useGameButton } from '../GameButton';
 import { BossArmor, BossAttack, TerrainName } from '../GameIcons';
 import { BossConditionsFields } from './BossConditionsFields';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
@@ -99,8 +99,8 @@ function BossDialog({
   const [missing, setMissing] = useState(false);
   const [focusAsked, setFocusAsked] = useState(0);
   const form = useRef<HTMLFormElement>(null);
-  // The in-game pair (direction.md 51.3, 51.2c): the blue ig-ok and the white ig-sub.
-  const yes = useGameButton('ok', { small: true });
+  // The dialog's yes the yellow ig-final, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('final', { small: true });
   const no = useGameButton('sub', { small: true });
   useEffect(() => {
     if (focusAsked > 0) focusMissing(form.current);

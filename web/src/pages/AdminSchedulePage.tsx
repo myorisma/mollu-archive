@@ -342,7 +342,7 @@ function DraftSection({
           >
             미리보기
           </button>
-          <SubmitButton busy={busy} describedBy={saveHint} final>
+          <SubmitButton busy={busy} describedBy={saveHint} kind="final">
             저장
           </SubmitButton>
         </p>
@@ -601,8 +601,8 @@ function DeleteDialog({
   returnFocus: RefObject<HTMLElement | null>;
   onDeleted: (message: string) => Promise<void>;
 }) {
-  // Gone for good: the yellow ig-final, 취소 the white ig-sub (direction.md 51.2c).
-  const yes = useGameButton('final', { small: true });
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

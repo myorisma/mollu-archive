@@ -1501,6 +1501,7 @@ export function Editor({
           <ConfirmDialog
             title="다시 불러오기"
             confirm="다시 불러오기"
+            danger
             onConfirm={reload}
             onCancel={() => setConfirming(null)}
             returnFocus={confirmOpener}
@@ -1516,6 +1517,7 @@ export function Editor({
           <ConfirmDialog
             title="파티 삭제"
             confirm="파티 삭제"
+            danger
             onConfirm={() => removeShownParty(confirming.index)}
             onCancel={() => setConfirming(null)}
             returnFocus={confirmOpener}
@@ -1532,7 +1534,7 @@ export function Editor({
           <ConfirmDialog
             title="임시저장본을 버릴까요?"
             confirm="버리기"
-            final
+            danger
             onConfirm={discardDraft}
             onCancel={() => setConfirming(null)}
             returnFocus={confirmOpener}
@@ -1598,8 +1600,8 @@ function SaveResultView({
   onReload: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onKeep: () => void;
 }) {
-  // The in-game pair (direction.md 51.3, 51.2c): the blue ig-ok and the white ig-sub.
-  const yes = useGameButton('ok', { small: true });
+  // 다시 불러오기 drops the edits: the red ig-danger; 남기기 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
   if (result === null) return null;
   switch (result.kind) {
@@ -1750,10 +1752,10 @@ function DraftNoticePanel({
   const { first, rest } = noticeSentences(notice);
   const off = busy || undefined;
   const described = { 'aria-describedby': `${id}-text` };
-  // The notice's buttons at the compact size (direction.md 29.1): 이어서 편집 the blue confirm,
-  // 버리기 the white plate with a fixed red word.
+  // The notice's buttons at the compact size (direction.md 29.1): 이어서 편집 the blue step,
+  // 버리기 the red ig-danger (5.2 "Four colours by role").
   const continueLook = useGameButton('ok', { className: 'is-compact' });
-  const discardLook = useGameButton('sub', { className: 'is-compact is-danger' });
+  const discardLook = useGameButton('danger', { className: 'is-compact' });
   const discard = (
     <button type="button" {...discardLook} {...described} aria-disabled={off} onClick={onDiscard}>
       버리기

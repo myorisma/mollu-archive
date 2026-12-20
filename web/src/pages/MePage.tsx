@@ -366,8 +366,8 @@ function UnlinkDialog({
   onCancel: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }) {
-  // It can be linked again: the blue ig-ok, 취소 the white ig-sub (direction.md 51.2c).
-  const yes = useGameButton('ok', { small: true });
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
   return (
     <Dialog

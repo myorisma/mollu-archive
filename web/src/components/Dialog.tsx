@@ -147,7 +147,7 @@ export function ConfirmDialog({
   title,
   children,
   confirm,
-  final = false,
+  danger = false,
   onConfirm,
   onCancel,
   returnFocus,
@@ -156,15 +156,15 @@ export function ConfirmDialog({
   children: ReactNode;
   /** The button's words: what pressing it does ("지우기", "나가기"). */
   confirm: string;
-  /** The site cannot undo it (the thing is gone): the yellow ig-final, else the blue ig-ok. */
-  final?: boolean;
+  /** It removes or throws away something real: the red ig-danger, else the yellow ig-final. */
+  danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   /** The button that opened it: WebKit does not focus a clicked one (see [Dialog]). */
   returnFocus: RefObject<HTMLElement | null>;
 }) {
-  // The in-game pair with its pattern (direction.md 51.2c "Confirm dialogs").
-  const yes = useGameButton(final ? 'final' : 'ok', { small: true });
+  // The in-game pair with its pattern (direction.md 5.2 "Four colours by role").
+  const yes = useGameButton(danger ? 'danger' : 'final', { small: true });
   const no = useGameButton('sub', { small: true });
   return (
     <Dialog

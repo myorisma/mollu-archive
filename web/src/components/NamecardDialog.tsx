@@ -59,7 +59,7 @@ export function NamecardDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const okLook = useGameButton('ok', { small: true });
+  const okLook = useGameButton('final', { small: true });
   const subLook = useGameButton('sub', { small: true });
 
   const note =

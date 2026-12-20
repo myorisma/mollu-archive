@@ -47,8 +47,8 @@ export function AdminCardPicturesPage() {
 
 function CardPicturesBody() {
   const announce = useAnnounce();
-  // 지우기 is gone for good: the yellow ig-final, 취소 the white ig-sub (direction.md 51.2c).
-  const yes = useGameButton('final', { small: true });
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -148,7 +148,12 @@ function CardPicturesBody() {
           )}
         </div>
         <p className="admin-actions">
-          <button type="submit" className="button" aria-disabled={finding || undefined}>
+          <button
+            type="submit"
+            className={no.className}
+            style={no.style}
+            aria-disabled={finding || undefined}
+          >
             {finding ? '찾는 중' : '찾기'}
           </button>
         </p>

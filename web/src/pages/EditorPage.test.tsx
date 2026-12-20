@@ -1568,12 +1568,10 @@ describe('EditorPage with the automatic draft', () => {
     expect(titleBox().value).toBe('시험 택틱');
     expect(noticeText()).toMatch(OFFER);
     expect(noticeButtons()).toEqual(['이어서 편집', '버리기']);
-    // direction.md 29.1: the blue confirm and the white plate with the red word, both compact.
+    // direction.md 29.1, 5.2 "Four colours by role": the blue step and the red danger, both compact.
     const [go, drop] = notice()?.querySelectorAll('.draft-actions button') ?? [];
     expect([...go.classList]).toEqual(expect.arrayContaining(['ig-ok', 'is-compact']));
-    expect([...drop.classList]).toEqual(
-      expect.arrayContaining(['ig-sub', 'is-compact', 'is-danger']),
-    );
+    expect([...drop.classList]).toEqual(expect.arrayContaining(['ig-danger', 'is-compact']));
     expect(notice()?.tagName).toBe('SECTION');
     expect(notice()?.getAttribute('role')).toBeNull();
     expect(screen.getByRole('region', { name: /에 저장하지 않은 편집 내용이 있습니다\.$/ })).toBe(
@@ -1901,7 +1899,7 @@ describe('EditorPage with the automatic draft', () => {
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
       ['계속 편집', 'ig-sub is-small dialog-cancel'],
-      ['나가기', 'ig-ok is-small'],
+      ['나가기', 'ig-final is-small'],
     ]);
     expect(document.activeElement).toBe(buttons[0]);
   });
@@ -2107,8 +2105,8 @@ describe('EditorPage with the automatic draft', () => {
     expect(within(dialog).getByText(/임시저장하지 못한 편집 내용은 사라집니다/)).toBeTruthy();
     const buttons = within(dialog).getAllByRole('button');
     expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
-      ['나가기', 'ig-sub is-small is-danger'],
-      ['계속 편집', 'ig-ok is-small dialog-cancel'],
+      ['나가기', 'ig-danger is-small'],
+      ['계속 편집', 'ig-sub is-small dialog-cancel'],
     ]);
     expect(document.activeElement).toBe(buttons[1]);
   });

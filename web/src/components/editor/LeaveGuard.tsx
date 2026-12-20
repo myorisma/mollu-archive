@@ -39,10 +39,10 @@ export function LeaveGuard({
   const [logout, setLogout] = useState<((leave: boolean) => void) | null>(null);
   const blocked = blocker.state === 'blocked';
   const asking = blocked || logout !== null;
-  // The two answers are one family (direction.md 5.2, 51.2c "Confirm dialogs"): 계속 편집 the small
-  // white ig-sub; 나가기 the blue ig-ok with the draft kept, else the yellow ig-final (edits lost).
-  const okLook = useGameButton('ok', { small: true });
+  // The two answers are one family (direction.md 5.2 "Four colours by role"): 계속 편집 the small
+  // white ig-sub; 나가기 the yellow ig-final with the draft kept, else the red ig-danger (edits lost).
   const finalLook = useGameButton('final', { small: true });
+  const dangerLook = useGameButton('danger', { small: true });
   const subLook = useGameButton('sub', { small: true });
 
   const ask = useRef(onAsk);
@@ -122,8 +122,8 @@ export function LeaveGuard({
     <button
       key="leave"
       type="button"
-      className={(kept ? okLook : finalLook).className}
-      style={(kept ? okLook : finalLook).style}
+      className={(kept ? finalLook : dangerLook).className}
+      style={(kept ? finalLook : dangerLook).style}
       onClick={() => answer(true)}
     >
       나가기

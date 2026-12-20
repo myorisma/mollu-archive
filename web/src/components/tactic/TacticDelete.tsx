@@ -22,7 +22,7 @@ const deleteLogin = (ended: boolean) =>
 /**
  * "택틱 삭제" (direction.md 29.7, user decision "1 D (추천)", 2026-12-06): the author's delete, at
  * the very end of the read screen, never in the popup. It has the shape of 내 정보's 탈퇴 (5.10b): an
- * h2, one line, and the tool button in --error, after a 1px rule, so it is never next to an
+ * h2, one line, and the quiet danger text action (51.3), after a 1px rule, so it is never next to an
  * everyday button. The dialog (32rem, "취소" first) names the tactic.
  *
  * After 204, and after a 404 (it is gone already, which is what was asked), My tactics opens with
@@ -41,8 +41,8 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  // Gone for good: the yellow ig-final, 취소 the white ig-sub (direction.md 51.2c).
-  const yes = useGameButton('final', { small: true });
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
 
   function gone() {
@@ -84,7 +84,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
         <button
           ref={opener}
           type="button"
-          className="tool-button danger"
+          className="text-action text-action-danger"
           aria-haspopup="dialog"
           onClick={() => {
             setFailed(false);

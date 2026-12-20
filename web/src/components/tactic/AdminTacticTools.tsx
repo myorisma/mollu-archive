@@ -39,7 +39,6 @@ export function AdminTacticTools({
     hideButton.current?.focus();
   }, [hidden]);
   const suspendButton = useRef<HTMLButtonElement>(null);
-  const danger = useGameButton('sub', { small: true, className: 'is-danger' });
   const plain = useGameButton('sub', { small: true });
   const author = `${authorName} 선생님`;
 
@@ -77,8 +76,8 @@ export function AdminTacticTools({
           <button
             ref={hideButton}
             type="button"
-            className={danger.className}
-            style={danger.style}
+            className={plain.className}
+            style={plain.style}
             aria-haspopup="dialog"
             onClick={() => setAsking('hide')}
           >
@@ -89,8 +88,8 @@ export function AdminTacticTools({
           <button
             ref={suspendButton}
             type="button"
-            className={danger.className}
-            style={danger.style}
+            className={plain.className}
+            style={plain.style}
             aria-haspopup="dialog"
             onClick={() => setAsking('suspend')}
           >

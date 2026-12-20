@@ -39,8 +39,8 @@ export function TextDialog({
   // 바꾸기 stays on (51.4): a press with nothing to store focuses the field and says why.
   const [missed, setMissed] = useState(false);
   const emptyShown = missed && empty;
-  // The in-game pair (direction.md 51.3, 51.2c): the blue ig-ok and the white ig-sub.
-  const yes = useGameButton('ok', { small: true });
+  // The dialog's yes the yellow ig-final, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('final', { small: true });
   const no = useGameButton('sub', { small: true });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {

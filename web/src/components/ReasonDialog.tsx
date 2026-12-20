@@ -38,8 +38,8 @@ export function ReasonDialog({
   const [empty, setEmpty] = useState(false);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  // 숨기기 and 정지 can be lifted: the blue ig-ok, 취소 the white ig-sub (direction.md 51.2c).
-  const yes = useGameButton('ok', { small: true });
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
   const leave = () => {
     if (!sending) onCancel();

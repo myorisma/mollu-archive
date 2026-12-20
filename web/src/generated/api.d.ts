@@ -965,6 +965,7 @@ export interface components {
             kind: "boss";
         };
         ButtonIcons: {
+            dangerPattern?: string | null;
             finalPattern?: string | null;
             okPattern?: string | null;
             subPattern?: string | null;

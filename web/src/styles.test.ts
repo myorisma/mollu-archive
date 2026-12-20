@@ -1354,9 +1354,9 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
       'var(--line-strong)',
     ]);
     // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
-    expect(onlyRule(':is(.ig-sub, .ig-ok, .ig-final).is-compact').get('min-height')).toBe(
-      '2.75rem',
-    );
+    expect(
+      onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
+    ).toBe('2.75rem');
   });
 
   it("gives 되돌리기 the lock's off look in the locked editor", () => {
@@ -1439,7 +1439,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
 });
 
 describe('the game button family as the primary (direction.md 5.2, 30)', () => {
-  const FAMILY = '.ig-sub, .ig-ok, .ig-final';
+  const FAMILY = '.ig-sub, .ig-ok, .ig-final, .ig-danger';
 
   it('retires the sky primary button and its hover token', () => {
     expect(RULES.filter((rule) => rule.selector.includes('primary-button'))).toEqual([]);
@@ -1458,6 +1458,22 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     expect(onlyRule(`:is(${FAMILY})::before`).get('box-shadow')).toBe(
       'inset 0 0 0 1px var(--ig-edge), var(--ig-drop)',
     );
+  });
+
+  it('draws the red like the blue: a flat plate, a dark red rim and foot, a red-brown word', () => {
+    // direction.md 5.2 "Four colours by role": the yes that removes something real.
+    const danger = onlyRule('.ig-danger');
+    expect(
+      ['--ig-plate', '--ig-edge', '--ig-drop', '--ig-ink'].map((name) => danger.get(name)),
+    ).toEqual([
+      '#ff6a4a',
+      'rgb(110 22 6 / 0.55)',
+      '0 1.5px 0 rgb(92 18 6 / 0.72), 0 2px 3.5px rgb(47 12 8 / 0.48)',
+      'var(--danger-ink)',
+    ]);
+    expect(tokens('light').get('--danger-ink')).toBe('#4a0b03');
+    expect(tokens('dark').get('--danger-ink')).toBe('#4a0b03');
+    expect(contrast('#4a0b03', '#ff6a4a')).toBeGreaterThanOrEqual(5.5);
   });
 
   it('lays the pattern at .6 on the blue and white, .75 on the yellow', () => {
@@ -1510,6 +1526,7 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
       { rule: '.ig-ok', plates: ['#6fddff'], ink: '#2d4664', lowest: 5.46 },
       { rule: '.ig-ok', plates: ['#98efff'], ink: '#2d4664', lowest: 6.08 },
       { rule: '.ig-final', plates: ['#fdea4b'], ink: '#662d16', lowest: 7.74 },
+      { rule: '.ig-danger', plates: ['#ff6a4a'], ink: '#4a0b03', lowest: 5.19 },
     ];
     expect(light.get('--sub-ink')).toBe('#2d4664');
     for (const { rule, plates, ink, lowest } of kinds) {
@@ -1522,9 +1539,10 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     }
   });
 
-  it('keeps one compact size and one red-word rule for the family', () => {
+  it('keeps one compact size and no red-word rule for the family', () => {
     expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
-    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toHaveLength(1);
+    // The red word retired (direction.md 5.2 "Four colours by role"): the red is ig-danger.
+    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toEqual([]);
   });
 
   it('dashes an off button in forced colors', () => {

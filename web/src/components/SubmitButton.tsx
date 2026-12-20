@@ -12,17 +12,17 @@ import { useGameButton } from './GameButton';
 export function SubmitButton({
   busy = false,
   describedBy,
-  final = false,
+  kind = 'ok',
   children,
 }: {
   busy?: boolean;
-  /** The page's final commit (direction.md 51.3): the yellow ig-final in place of the blue. */
-  final?: boolean;
+  /** The yellow `final` for a commit (관리 일정 저장), the blue `ok` for a step (파티 편성으로). */
+  kind?: 'ok' | 'final';
   /** The id of a text that says what the button needs and does. */
   describedBy: string;
   children: ReactNode;
 }) {
-  const look = useGameButton(final ? 'final' : 'ok', { small: true });
+  const look = useGameButton(kind, { small: true });
   return (
     <button
       type="submit"

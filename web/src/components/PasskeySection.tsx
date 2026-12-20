@@ -233,7 +233,7 @@ export function PasskeySection() {
         <ConfirmDialog
           title="패스키 삭제"
           confirm="삭제"
-          final
+          danger
           onConfirm={() => remove(deleting)}
           onCancel={() => setDeleting(null)}
           returnFocus={deleteOpener}
@@ -273,7 +273,7 @@ function PasskeyAddDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const okLook = useGameButton('ok', { small: true });
+  const okLook = useGameButton('final', { small: true });
   const subLook = useGameButton('sub', { small: true });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {

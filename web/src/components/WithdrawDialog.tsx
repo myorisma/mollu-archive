@@ -33,8 +33,8 @@ export function WithdrawDialog({
   const checkRef = useRef<HTMLInputElement>(null);
   // A press without the check moves the focus to it, its hint its error (51.4).
   const [missed, setMissed] = useState(false);
-  // Gone for good: the yellow ig-final, 취소 the white ig-sub (direction.md 51.2c).
-  const yes = useGameButton('final', { small: true });
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
 
   async function onConfirm() {
