@@ -88,6 +88,7 @@
     margin: 0 -4px;
     padding: 4px;
     scroll-padding-block: 1rem;
+    scrollbar-width: thin;
   }
 
   /* The scroll cue (31.1 "More below, more above"), the 내 학생 table's upright: a shade and a 2px

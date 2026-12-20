@@ -227,3 +227,42 @@ test('the focus stays on the filter when the pressed part goes', async ({ page }
     await expect(opener).toHaveAttribute('aria-expanded', open);
   }
 });
+
+test('the dropdown closes when the focus leaves it, and only then', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto('/me/students');
+  const main = page.getByRole('main');
+  const part = (name: string) => main.getByRole('button', { name, exact: true });
+  const opener = main.getByRole('button', { name: /^필터 및 정렬/ });
+  const expanded = (open: boolean) => expect(opener).toHaveAttribute('aria-expanded', String(open));
+
+  // The mouse on the parts, from the search box and from the button: it stays open.
+  await opener.click();
+  await main.getByRole('textbox', { name: '이름 검색' }).click();
+  await part('STRIKER 스트라이커').click();
+  await part('모집순').click();
+  await expanded(true);
+  await part('초기화').click();
+  await expect(opener).toBeFocused();
+  await expanded(true);
+  await part('SPECIAL 스페셜').click();
+  await expanded(true);
+  await part('SPECIAL 스페셜').click();
+
+  // Tab past the last part: the next stop has the focus.
+  await page.locator('.mys-dropdown').locator('a, button, input').last().focus();
+  await expanded(true);
+  await page.keyboard.press('Tab');
+  await expanded(false);
+  await expect(main.getByRole('group', { name: '보유 학생 성장 표' })).toBeFocused();
+
+  // Shift+Tab from the button: 보기 방식 has it.
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expanded(true);
+  await page.keyboard.press('Shift+Tab');
+  await expanded(false);
+  await expect(part('자세히')).toBeFocused();
+});

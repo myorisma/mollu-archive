@@ -1269,6 +1269,21 @@ describe('the sidebar account place and the menu list cue', () => {
       ),
     ).toBe('1rem');
   });
+
+  it('puts the skip link over the rail, under the toasts', () => {
+    const layer = (selector: string, within: string[] = []) =>
+      Number(onlyRule(selector, within).get('z-index'));
+    expect(layer('.skip-link')).toBeGreaterThan(
+      layer('.site-frame > .frame-side[data-collapsed]', wide),
+    );
+    expect(layer('.skip-link')).toBeLessThan(layer('.toasts'));
+  });
+
+  it('gives the list a thin scroll bar, so that it takes less of the rows', () => {
+    expect(
+      onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).get('scrollbar-width'),
+    ).toBe('thin');
+  });
 });
 
 // direction.md 3.5: with the font's metric overrides the old per-place nudges are gone, and the

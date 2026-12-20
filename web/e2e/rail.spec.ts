@@ -272,3 +272,36 @@ test('at 1280×800 the rail has nothing to scroll and its foot ends at the botto
   expect(await overOf(page)).toEqual({ down: 0, sideways: 0 });
   expect((await rectOf(sideOf(page).locator('.frame-foot'))).bottom).toBeCloseTo(800, 0);
 });
+
+test('a lower window keeps the focused button in view, unless the person scrolled it away', async ({
+  page,
+}) => {
+  await railFor(page, 'admin', 800);
+  await sideOf(page).locator('.frame-foot .theme-toggle').focus();
+  await page.keyboard.press('Tab');
+  await expect(lastIcon(page)).toBeFocused();
+  await expectLabel(lastIcon(page), 800);
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await expect(lastIcon(page)).toBeInViewport({ ratio: 1 });
+  await expect(async () => expectLabel(lastIcon(page), 560)).toPass({ timeout: 5_000 });
+
+  await scrollRail(page, 0);
+  await expect(lastIcon(page)).not.toHaveAttribute('data-tip');
+  await page.setViewportSize({ width: 1280, height: 540 });
+  await page.waitForTimeout(200);
+  expect(await sideOf(page).evaluate((side) => side.scrollTop)).toBe(0);
+});
+
+test('the skip link lies whole over the rail', async ({ page }) => {
+  await railFor(page, 'member', 800);
+  const skip = page.getByRole('link', { name: '본문으로 건너뛰기' });
+  await skip.focus();
+  expect(
+    await skip.evaluate((link) => {
+      const { left, right, top, bottom } = link.getBoundingClientRect();
+      return [left + 4, (left + right) / 2, right - 4].map((x) =>
+        link.contains(document.elementFromPoint(x, (top + bottom) / 2)),
+      );
+    }),
+  ).toEqual([true, true, true]);
+});
