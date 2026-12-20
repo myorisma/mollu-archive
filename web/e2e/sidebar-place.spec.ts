@@ -358,8 +358,9 @@ for (const height of [600, 720]) {
     await expectAnswered(page, true);
     const before = await row();
     await failLogout();
-    await expect.poll(async () => (await row()).below).toBeGreaterThanOrEqual(15.5);
-    expect((await row()).above).toBeGreaterThanOrEqual(15.5);
+    // 16px clear, less up to 1px: WebKit drops the fraction of a scrollTop that is set.
+    await expect.poll(async () => (await row()).below).toBeGreaterThanOrEqual(15);
+    expect((await row()).above).toBeGreaterThanOrEqual(15);
     expect((await row()).scroll).toBeGreaterThan(before.scroll);
 
     // Scrolled away by the person, it stays away.
