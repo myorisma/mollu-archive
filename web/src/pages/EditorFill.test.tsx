@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { MyStudent } from '../api';
 import { editResponse, editServer } from '../testing/editorFixtures';
-import { heldAnswer, problem, settle } from '../testing/fakeServer';
+import { heldAnswer, isOff, problem, settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
 import { doneToast } from '../testing/toasts';
 
@@ -151,8 +151,8 @@ describe('내 학생으로 채우기', () => {
       first = false;
       return mine();
     });
-    const release = async () => {
-      held.release(mine());
+    const release = async (answered: Response = mine()) => {
+      held.release(answered);
       await act(() => settle());
     };
     return { server, release };
@@ -220,5 +220,59 @@ describe('내 학생으로 채우기', () => {
     expect(level('시험학생일').value).toBe('7a');
     await pressFill();
     expect(level('시험학생일').value).toBe('77');
+  });
+
+  const WAITING = '불러오는 중…';
+  const waitingButton = () => screen.queryByRole('button', { name: WAITING });
+  /** Longer than the 150ms the button keeps its words for. */
+  const pass = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+
+  it('says it is reading once the read takes longer than 150ms, and keeps the focus', async () => {
+    const { server, release } = await openHeld();
+    const button = fillButton();
+    act(() => button.focus());
+    await pressFill();
+    expect(waitingButton()).toBeNull();
+    await pass();
+    expect(waitingButton()).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(button);
+    expect(document.querySelectorAll('.toast')).toHaveLength(0);
+
+    fireEvent.click(button);
+    await act(() => settle());
+    expect(server.requests().filter((each) => each === MINE)).toHaveLength(2);
+    expect(waitingButton()).toBe(button);
+
+    await release();
+    expect(fillButton()).toBe(button);
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(document.activeElement).toBe(button);
+    expect(level('시험학생일').value).toBe('77');
+  });
+
+  it('never says so for a fast read', async () => {
+    const { release } = await openHeld();
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(document.body.textContent ?? ''));
+    watch.observe(document.body, { childList: true, characterData: true, subtree: true });
+    await pressFill();
+    await release();
+    await pass();
+    watch.disconnect();
+    expect(said.length).toBeGreaterThan(0);
+    expect(said.filter((each) => each.includes(WAITING))).toEqual([]);
+  });
+
+  it('gets its words back after a slow read that failed', async () => {
+    const { release } = await openHeld();
+    await pressFill();
+    await pass();
+    expect(waitingButton()).not.toBeNull();
+    await release(problem(500));
+    expect(waitingButton()).toBeNull();
+    expect(isOff(fillButton())).toBe(false);
+    expect(screen.getByRole('alert').textContent).toMatch(/^내 학생을 불러오지 못했습니다\./);
   });
 });
