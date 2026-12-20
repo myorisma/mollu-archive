@@ -1297,7 +1297,8 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     );
     // The band (43.5 item 6) sits on whole pixels now: its word's ink is half a pixel low in the
     // 16px line, so 1.5px each side rounded it 1px low in Chromium; 1px over 2px centres it.
-    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 0 2px');
+    // The 6.5px at the right is the slant's: the word sits on the middle of the band as seen.
+    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 6.5px 2px 0');
     // 1.5px, not 2px: on the old 48px plate the 14px account name sat 1px low in Chromium; the
     // plate is 47px now.
     expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
@@ -1342,7 +1343,7 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
     const band = onlyRule('.portrait-badge');
     expect(band.get('line-height')).toBe('16px');
-    expect(band.get('padding')).toBe('1px 0 2px');
+    expect(band.get('padding')).toBe('1px 6.5px 2px 0');
   });
 });
 
