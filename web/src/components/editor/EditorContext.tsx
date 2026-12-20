@@ -1,5 +1,5 @@
 import { createContext, use } from 'react';
-import type { Gimmick, Student, TacticContent } from '../../api';
+import type { Gimmick, MyStudent, Student, TacticContent } from '../../api';
 import type { FieldError } from '../../tactic/editor/fieldErrors';
 import type { EditPlace } from '../../tactic/editor/history';
 import type { EditorField } from '../../tactic/editor/reasons';
@@ -37,6 +37,8 @@ export type EditorApi = {
   names: TacticNames;
   /** Every student, by name: the pickers' list. */
   students: readonly Student[];
+  /** The author's 내 학생 by student ID; empty until it is read (direction.md 67.5). */
+  owned: ReadonlyMap<number, MyStudent>;
   /**
    * The common blocks, and the gimmicks of the boss now (the palette and the targets). The boss's
    * list is empty until its state is 'ready': never the list of the boss before.

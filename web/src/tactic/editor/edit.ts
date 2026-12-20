@@ -330,6 +330,16 @@ export function setMemberSpec(
   });
 }
 
+/** [members] back in the party that still holds [from], wherever it is now; none, no change. */
+export function restoreMembers(
+  content: TacticContent,
+  from: readonly Member[],
+  members: readonly Member[],
+): TacticContent {
+  const index = content.document.parties.findIndex((party) => party.members === from);
+  return updateParty(content, index, (party) => ({ ...party, members: [...members] }));
+}
+
 /**
  * A member's "퍼펙트 적용" (direction.md 27, spec 6.3 `perfect`): only the mark. The stored spec
  * stays as it is under it and the screens show the 퍼펙트 values while it is on ([shownSpec]), so

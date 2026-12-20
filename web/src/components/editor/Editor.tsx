@@ -102,6 +102,7 @@ import { ShortcutsMenu } from './ShortcutsMenu';
 import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
 import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
+import { useOwned } from './useOwned';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
@@ -264,6 +265,7 @@ export function Editor({
   onGone: (why: EditorGone) => void;
 }) {
   const { account, setSessionEnded } = useAccount();
+  const owned = useOwned();
   /** The server refuses the member's writes (spec 11.3): nothing is sent (design standard 59.5). */
   const suspended = useWriteSuspension() !== null;
   const suspensionId = useId();
@@ -753,6 +755,7 @@ export function Editor({
     paletteDrops,
     names,
     students,
+    owned,
     commonGimmicks: data.commonGimmicks,
     bossGimmicks: bossGimmicksState === 'ready' ? bossGimmicks.list : [],
     bossGimmicksState,

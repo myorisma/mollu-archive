@@ -8,6 +8,7 @@ import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
 import { TableScroll } from '../TableScroll';
 import { useEditor } from './EditorContext';
+import { GrowthFill } from './GrowthFill';
 import { GrowthName } from './GrowthName';
 import { StarPicker } from './StarPicker';
 
@@ -197,6 +198,7 @@ export function GrowthTable({ index }: { index: number }) {
           </span>
         </summary>
         <div className="growth-body">
+          <GrowthFill index={index} />
           {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
           <div className="growth-guides">
             <p className="growth-hint">

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { MyStudent, Student } from './api';
+import type { Member, MyStudent, Student, TacticContent } from './api';
 import {
   cardLabel,
   countLine,
   defaultSort,
   EMPTY_FILTER,
+  fillLine,
+  fillParty,
   filterCount,
   filterPlace,
   filterStudents,
@@ -270,5 +272,96 @@ describe('layout by the main column (direction.md 67.1)', () => {
     expect(railFor(null, '/me/tactics', screen)).toBe(false);
     expect(railFor(false, '/me/students', screen)).toBe(false);
     expect(railFor(null, '/me/students', { ...screen, besidePage: false })).toBe(false);
+  });
+});
+
+describe('내 학생으로 채우기 (67.5, my students plan 7)', () => {
+  const mine = (studentId: number, spec: MyStudent['spec']): MyStudent => ({
+    studentId,
+    spec,
+    recruitedOn: null,
+    updatedAt: '2026-12-20T00:00:00Z',
+  });
+  const content = (...parties: Member[][]) =>
+    ({
+      document: {
+        schemaVersion: 2,
+        parties: parties.map((members) => ({ members, startSkills: [], steps: [] })),
+      },
+    }) as unknown as TacticContent;
+  const row = (studentId: number, changes: Partial<Member> = {}): Member => ({
+    slot: 'striker1',
+    studentId,
+    assist: false,
+    ...changes,
+  });
+  const specOf = (after: TacticContent, party = 0, member = 0) =>
+    after.document.parties[party].members[member].spec;
+
+  it('copies every value of an owned student, over what the row had', () => {
+    const spec = {
+      star: 5,
+      weaponStar: 3,
+      level: 90,
+      weaponLevel: 50,
+      bondRank: 20,
+      skills: { ex: 5, basic: 10, enhanced: 9, sub: 8 },
+      equipmentTiers: [9, 8, 7],
+      uniqueItemTier: 2,
+      potential: { maxHp: 1, attack: 25, healing: 3 },
+    };
+    const before = content([row(1, { spec: { star: 3, level: 12, skills: { ex: 1 } } })]);
+    expect(specOf(fillParty(before, 0, ownedMap([mine(1, spec)])))).toEqual(spec);
+  });
+
+  it('leaves what 내 학생 does not say, and a student not in it', () => {
+    const before = content([
+      row(1, { spec: { level: 80, equipmentTiers: [9, 9, 9] } }),
+      row(2, { slot: 'striker2', spec: { level: 70 } }),
+    ]);
+    const after = fillParty(before, 0, ownedMap([mine(1, { star: 4, equipmentTiers: [7] })]));
+    expect(specOf(after)).toEqual({ star: 4, level: 80, equipmentTiers: [7, 9, 9] });
+    expect(after.document.parties[0].members[1]).toBe(before.document.parties[0].members[1]);
+  });
+
+  it('keeps the star cell one value: no old weapon star or ★5 value under a lower star', () => {
+    const before = content([
+      row(1, { spec: { star: 5, weaponStar: 4, weaponLevel: 60, potential: { attack: 25 } } }),
+      row(2, { slot: 'striker2', spec: { star: 5, weaponStar: 4 } }),
+      row(3, { slot: 'striker3', spec: { star: 3 } }),
+    ]);
+    const after = fillParty(
+      before,
+      0,
+      ownedMap([mine(1, { star: 4 }), mine(2, { star: 5 }), mine(3, { weaponLevel: 40 })]),
+    );
+    expect(specOf(after, 0, 0)).toEqual({ star: 4 });
+    expect(specOf(after, 0, 1)).toEqual({ star: 5 });
+    expect(specOf(after, 0, 2)).toEqual({ star: 3 });
+  });
+
+  it('fills under a 퍼펙트 row, which stays 퍼펙트, and only the party asked for', () => {
+    const before = content([row(1)], [row(1, { perfect: true })]);
+    const after = fillParty(before, 1, ownedMap([mine(1, { level: 50 })]));
+    expect(after.document.parties[0]).toBe(before.document.parties[0]);
+    expect(after.document.parties[1].members[0]).toEqual(
+      row(1, { perfect: true, spec: { level: 50 } }),
+    );
+  });
+
+  it('gives the same content back when nothing changes', () => {
+    const before = content([row(1, { spec: { level: 50 } }), row(2, { slot: 'striker2' })]);
+    const owned = ownedMap([mine(1, { level: 50 }), mine(2, {})]);
+    expect(fillParty(before, 0, owned)).toBe(before);
+  });
+
+  it('says how many were filled and how many are not in 내 학생', () => {
+    const owned = ownedMap([mine(1, { level: 50 }), mine(2, {})]);
+    expect(fillLine([row(1), row(3), row(4)], owned)).toBe(
+      '1명을 채웠습니다. 2명은 내 학생에 없습니다.',
+    );
+    expect(fillLine([row(1), row(2)], owned)).toBe('1명을 채웠습니다.');
+    expect(fillLine([row(3)], owned)).toBe('1명은 내 학생에 없습니다.');
+    expect(fillLine([row(2)], owned)).toBe('내 학생에 적은 값이 없습니다.');
   });
 });
