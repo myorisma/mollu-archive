@@ -10,16 +10,17 @@ import {
 import { errorMessage } from '../../errorMessages';
 import {
   DATE_PROBLEM,
+  DIALOG_ROWS,
   type FormProblems,
   keptProblems,
   offReason,
   readForm,
-  SPEC_GROUPS,
   type SpecForm,
   specForm,
   withoutGaps,
   withStar,
 } from '../../myStudents';
+import { useMediaQuery } from '../../navRail';
 import { Dialog } from '../Dialog';
 import { StarPicker } from '../editor/StarPicker';
 import { useGameButton } from '../GameButton';
@@ -28,7 +29,9 @@ import { IgField } from '../IgField';
 /**
  * A student's edit dialog (direction.md 67.3): the editor's 성장 표 row as a form, then 모집한 날
  * (YYYY-MM-DD, may be empty), 저장, 취소 and a danger text action that takes the student out. Opened
- * by the add of a grey card ([added]) the action reads "추가 취소" and undoes that add.
+ * by the add of a grey card ([added]) the action reads "추가 취소" and undoes that add. On a phone a
+ * wrong value is told under its group's row, as its column is too narrow for it, with its name in
+ * front where the sentence does not name it.
  */
 export function StudentEditDialog({
   student,
@@ -55,6 +58,7 @@ export function StudentEditDialog({
   const final = useGameButton('final', { small: true });
   const sub = useGameButton('sub', { small: true });
   const label = student.name;
+  const phone = useMediaQuery('(width < 40rem)');
 
   const close = () => {
     if (busy) return false;
@@ -131,58 +135,78 @@ export function StudentEditDialog({
               onPick={(choice) => change(withStar(form, choice))}
             />
           </div>
-          {SPEC_GROUPS.map((group) => (
-            <fieldset key={group.head} className="mys-dialog-group">
-              <legend className="mys-field-label">{group.head}</legend>
-              <div className="mys-dialog-fields">
-                {group.columns.map((column) => {
-                  const id = `${ids}-${column.path}`;
-                  const why = offReason(form, column.path, student.hasUniqueItem);
-                  const problem = problems[column.path];
-                  return (
-                    <div key={column.path} className="mys-dialog-field">
-                      <label htmlFor={id} className="mys-field-name">
-                        {column.head} <span className="visually-hidden">{column.name}</span>
-                      </label>
-                      <IgField
-                        id={id}
-                        className="mys-number"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        maxLength={3}
-                        placeholder="–"
-                        value={why === null ? (form.texts[column.path] ?? '') : ''}
-                        readOnly={why !== null || busy !== null}
-                        aria-disabled={why !== null || undefined}
-                        aria-invalid={problem ? true : undefined}
-                        aria-describedby={
-                          [problem && `${id}-error`, why && `${id}-why`]
-                            .filter(Boolean)
-                            .join(' ') || undefined
-                        }
-                        onChange={(event) =>
-                          change({
-                            ...form,
-                            texts: { ...form.texts, [column.path]: event.target.value },
-                          })
-                        }
-                        onBlur={() => change(withoutGaps(form))}
-                      />
-                      {why && (
-                        <span id={`${id}-why`} hidden>
-                          {why}
+          {DIALOG_ROWS.map((groups) => (
+            <div
+              key={groups[0].head}
+              className={groups.length > 1 ? 'mys-dialog-row is-pair' : 'mys-dialog-row'}
+            >
+              {groups.map((group) => (
+                <fieldset key={group.head} className="mys-dialog-group">
+                  <legend className="mys-field-label">{group.head}</legend>
+                  <div className="mys-dialog-fields">
+                    {group.columns.map((column) => {
+                      const id = `${ids}-${column.path}`;
+                      const why = offReason(form, column.path, student.hasUniqueItem);
+                      const problem = problems[column.path];
+                      return (
+                        <div key={column.path} className="mys-dialog-field">
+                          <label htmlFor={id} className="mys-field-name">
+                            {column.head} <span className="visually-hidden">{column.name}</span>
+                          </label>
+                          <IgField
+                            id={id}
+                            className="mys-number"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            maxLength={3}
+                            placeholder="–"
+                            value={why === null ? (form.texts[column.path] ?? '') : ''}
+                            readOnly={why !== null || busy !== null}
+                            aria-disabled={why !== null || undefined}
+                            aria-invalid={problem ? true : undefined}
+                            aria-describedby={
+                              [problem && `${id}-error`, why && `${id}-why`]
+                                .filter(Boolean)
+                                .join(' ') || undefined
+                            }
+                            onChange={(event) =>
+                              change({
+                                ...form,
+                                texts: { ...form.texts, [column.path]: event.target.value },
+                              })
+                            }
+                            onBlur={() => change(withoutGaps(form))}
+                          />
+                          {why && (
+                            <span id={`${id}-why`} hidden>
+                              {why}
+                            </span>
+                          )}
+                          {problem && !phone && (
+                            <span id={`${id}-error`} className="field-error">
+                              {problem.text}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+              {phone &&
+                groups.flatMap((group) =>
+                  group.columns.map(({ path, head }) => {
+                    const problem = problems[path];
+                    return (
+                      problem && (
+                        <span key={path} id={`${ids}-${path}-error`} className="field-error">
+                          {problem.named ? problem.text : `${group.head} ${head}: ${problem.text}`}
                         </span>
-                      )}
-                      {problem && (
-                        <span id={`${id}-error`} className="field-error">
-                          {problem}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </fieldset>
+                      )
+                    );
+                  }),
+                )}
+            </div>
           ))}
           <div className="mys-dialog-date">
             <label htmlFor={`${ids}-date`} className="mys-field-label">

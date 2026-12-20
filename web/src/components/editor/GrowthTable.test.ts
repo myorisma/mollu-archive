@@ -31,6 +31,31 @@ describe('keepClear', () => {
     expect(chip.scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it("puts a wide control back after the browser's own scroll took it under the columns", async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    const { scroller, chip } = table(300, 112);
+    document.body.append(scroller);
+    chip.focus();
+    keepClear(scroller, chip);
+    await frame();
+    expect(chip.scrollIntoView).not.toHaveBeenCalled();
+    // WebKit's scroll comes after the first frame.
+    chip.getBoundingClientRect = () => rect(252, 112);
+    await frame();
+    expect(chip.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+      block: 'nearest',
+      inline: 'start',
+    });
+
+    // Not once the focus has moved on.
+    keepClear(scroller, chip);
+    chip.blur();
+    await frame();
+    await frame();
+    expect(chip.scrollIntoView).toHaveBeenCalledTimes(2);
+    scroller.remove();
+  });
+
   it('leaves the nearest scroll to a control that fits and is under the columns', () => {
     const { scroller, chip } = table(250, 80);
     keepClear(scroller, chip);

@@ -306,10 +306,19 @@ export const SPEC_GROUPS: readonly { head: string; columns: readonly SpecColumn[
   },
 ];
 
+/** The edit dialog's rows on a phone (67.3): 기본 정보 and 인연 share one, the others have their own. */
+export const DIALOG_ROWS = [
+  SPEC_GROUPS.slice(0, 2),
+  ...SPEC_GROUPS.slice(2).map((group) => [group]),
+];
+
 export const SPEC_COLUMNS: readonly SpecColumn[] = SPEC_GROUPS.flatMap((group) => group.columns);
 
 /** What is wrong in a form, by the value (or 모집한 날, 'date') it is at. */
-export type FormProblems = Partial<Record<SpecPath | 'date', string>>;
+export type FormProblems = Partial<Record<SpecPath | 'date', FormProblem>>;
+
+/** A problem's sentence, and whether it names its value itself ("레벨은 90까지입니다."). */
+type FormProblem = { text: string; named: boolean };
 
 /** One student's values as typed: the star cell's choice, each value's text, 모집한 날's text. */
 export type SpecForm = { star: string; texts: Partial<Record<SpecPath, string>>; date: string };
@@ -399,16 +408,16 @@ export function readForm(
     const text = (form.texts[path] ?? '').trim();
     if (text === '' || offReason(form, path, hasUniqueItem) !== null) continue;
     if (!/^\d+$/.test(text)) {
-      problems[path] = '숫자만 입력해 주세요.';
+      problems[path] = { text: '숫자만 입력해 주세요.', named: false };
       continue;
     }
     const value = Number(text);
     const problem = specProblem(path, value);
-    if (problem !== null) problems[path] = problem;
+    if (problem !== null) problems[path] = { text: problem, named: true };
     else spec = withValue(spec, path, value);
   }
   const recruitedOn = parseRecruitedOn(form.date);
-  if (recruitedOn === undefined) problems.date = DATE_PROBLEM;
+  if (recruitedOn === undefined) problems.date = { text: DATE_PROBLEM, named: false };
   if (Object.keys(problems).length > 0 || recruitedOn === undefined) return { ok: false, problems };
   return { ok: true, spec, recruitedOn };
 }

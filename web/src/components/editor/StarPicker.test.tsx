@@ -254,14 +254,18 @@ describe('StarPicker on a wide screen (option S3)', () => {
 
 describe('StarPicker on a phone (option S4)', () => {
   const chip = () => screen.getByRole('button', { name: /^에이미 성급/ });
+  /** The digits drawn on the chip, which are not its name. */
+  const drawn = () => chip().querySelector('[aria-hidden]')?.textContent;
 
   it('is a chip with the value that opens the same stars in a popover, closed by a press', async () => {
     screenIs(390);
     const picks: string[] = [];
     render(<Held start="w3" icons={SPRITES} picks={picks} />);
     expect(screen.queryByRole('radiogroup')).toBeNull();
-    expect(chip().getAttribute('aria-label')).toBe('에이미 성급 5성, 전무 3');
-    expect(chip().textContent).toBe('53');
+    expect(screen.getByRole('button', { name: '에이미 성급 5성, 전무 3' })).toBe(chip());
+    expect(drawn()).toBe('53');
+    // A name in words, not an aria-label, which axe would hold against the drawn "53".
+    expect(chip().hasAttribute('aria-label')).toBe(false);
     expect(chip().getAttribute('data-focus')).toBe('spec-0-striker1-star');
     expect(chip().getAttribute('aria-expanded')).toBe('false');
     expect(chip().querySelectorAll('.star-chip-i.is-sprite')).toHaveLength(2);
@@ -280,8 +284,8 @@ describe('StarPicker on a phone (option S4)', () => {
     press('3성');
     expect(picks).toEqual(['3']);
     expect(screen.queryByRole('radiogroup')).toBeNull();
-    expect(chip().getAttribute('aria-label')).toBe('에이미 성급 3성');
-    expect(chip().textContent).toBe('3');
+    expect(screen.getByRole('button', { name: '에이미 성급 3성' })).toBe(chip());
+    expect(drawn()).toBe('3');
     expect(document.activeElement).toBe(chip());
 
     // Pressed again on its lit last star, it empties, and the chip says "–".
@@ -290,15 +294,15 @@ describe('StarPicker on a phone (option S4)', () => {
     });
     press('3성');
     expect(picks).toEqual(['3', '']);
-    expect(chip().getAttribute('aria-label')).toBe('에이미 성급');
-    expect(chip().textContent).toBe('–');
+    expect(screen.getByRole('button', { name: '에이미 성급' })).toBe(chip());
+    expect(drawn()).toBe('–');
   });
 
   it('keeps the popover open while the arrows pick, and Escape closes it to the chip', async () => {
     screenIs(390);
     const picks: string[] = [];
     render(<Held picks={picks} />);
-    expect(chip().textContent).toBe('–');
+    expect(drawn()).toBe('–');
     await act(async () => {
       fireEvent.click(chip());
     });
@@ -312,7 +316,7 @@ describe('StarPicker on a phone (option S4)', () => {
     fireEvent.keyDown(radio('전무 4'), { key: 'Escape' });
     expect(screen.queryByRole('radiogroup')).toBeNull();
     expect(document.activeElement).toBe(chip());
-    expect(chip().getAttribute('aria-label')).toBe('에이미 성급 5성, 전무 4');
+    expect(screen.getByRole('button', { name: '에이미 성급 5성, 전무 4' })).toBe(chip());
   });
 
   it('shut by 퍼펙트 적용, the chip is described and does not open', async () => {

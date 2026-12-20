@@ -327,7 +327,6 @@ function StarChip(props: StarPickerProps) {
         className="star-chip"
         style={sprites.style}
         data-focus={focusKey}
-        aria-label={[label, spoken(value)].filter(Boolean).join(' ')}
         aria-expanded={shut ? undefined : open}
         aria-controls={shut ? undefined : popId}
         aria-disabled={shut || undefined}
@@ -339,6 +338,8 @@ function StarChip(props: StarPickerProps) {
           if (!native && !shut) setOpen((now) => !now);
         }}
       >
+        {/* Not an aria-label: axe holds that against the drawn digits, which it reads as one word. */}
+        <span className="visually-hidden">{[label, spoken(value)].filter(Boolean).join(' ')}</span>
         {stars === 0 ? (
           <span className="star-chip-none" aria-hidden="true">
             –
