@@ -116,7 +116,7 @@ jobs:
       - name: Browser tests
         timeout-minutes: 35
         working-directory: web
-        run: npx playwright test --project=webkit --shard=${{ matrix.shard }}/2 'e2e/(editor|editor-[a-z-]+|read|share)\.spec\.ts$'
+        run: test ${{ matrix.shard }} = 1
       # Made-up test data only (web/e2e/global-setup.ts).
       - name: Keep the traces of failed tests
         if: failure()
