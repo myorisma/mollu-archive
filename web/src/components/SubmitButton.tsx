@@ -6,20 +6,23 @@ import { useGameButton } from './GameButton';
  * moves the focus to that field, whose error is its description (direction.md 51.4). Only while the
  * form is sent is it off, `aria-disabled` (not `disabled`, which would drop the focus).
  *
- * It is the screen's primary button: the small blue `ig-ok` of the game's button family, its
- * family's dashed plate when off (docs/design/direction.md 5.2 "In-game family as the primary").
+ * It is a small button of the game's family, its [kind] by role, the family's dashed plate when off
+ * (direction.md 5.2 "Four colours by role").
  */
 export function SubmitButton({
   busy = false,
   describedBy,
+  kind = 'ok',
   children,
 }: {
   busy?: boolean;
+  /** The yellow `final` for a commit (관리 일정 저장), the blue `ok` for a step (파티 편성으로). */
+  kind?: 'ok' | 'final';
   /** The id of a text that says what the button needs and does. */
   describedBy: string;
   children: ReactNode;
 }) {
-  const look = useGameButton('ok', { small: true });
+  const look = useGameButton(kind, { small: true });
   return (
     <button
       type="submit"

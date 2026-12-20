@@ -1600,6 +1600,9 @@ function SaveResultView({
   onReload: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onKeep: () => void;
 }) {
+  // 다시 불러오기 drops the edits: the red ig-danger; 남기기 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
+  const no = useGameButton('sub', { small: true });
   if (result === null) return null;
   switch (result.kind) {
     case 'saved':
@@ -1651,13 +1654,14 @@ function SaveResultView({
           <p className="panel-actions">
             <button
               type="button"
-              className="button"
+              className={yes.className}
+              style={yes.style}
               data-focus={CONFLICT_RELOAD}
               onClick={onReload}
             >
               다시 불러오기
             </button>
-            <button type="button" className="button" onClick={onKeep}>
+            <button type="button" className={no.className} style={no.style} onClick={onKeep}>
               내 편집 내용 남기기
             </button>
           </p>
@@ -1748,10 +1752,10 @@ function DraftNoticePanel({
   const { first, rest } = noticeSentences(notice);
   const off = busy || undefined;
   const described = { 'aria-describedby': `${id}-text` };
-  // The notice's buttons at the compact size (direction.md 29.1): 이어서 편집 the blue confirm,
-  // 버리기 the white plate with a fixed red word.
+  // The notice's buttons at the compact size (direction.md 29.1): 이어서 편집 the blue step,
+  // 버리기 the red ig-danger (5.2 "Four colours by role").
   const continueLook = useGameButton('ok', { className: 'is-compact' });
-  const discardLook = useGameButton('sub', { className: 'is-compact is-danger' });
+  const discardLook = useGameButton('danger', { className: 'is-compact' });
   const discard = (
     <button type="button" {...discardLook} {...described} aria-disabled={off} onClick={onDiscard}>
       버리기
@@ -1786,7 +1790,7 @@ function DraftNoticePanel({
       )}
       <p className="draft-actions">
         {rereadError !== null ? (
-          <button type="button" className="button" {...described} onClick={onReload}>
+          <button type="button" className="text-action" {...described} onClick={onReload}>
             다시 불러오기
           </button>
         ) : notice.kind === 'offer' ? (

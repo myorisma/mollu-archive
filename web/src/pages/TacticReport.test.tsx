@@ -53,12 +53,12 @@ const reportButton = () => screen.getByRole('button', { name: '신고' });
 const toastText = doneToast;
 
 describe('the report button', () => {
-  it('is a quiet tool button with a flag, last in the row, for a member', async () => {
+  it('is the quiet text action with a flag (direction.md 51.2c), last in the row, for a member', async () => {
     await openRead();
     const row = document.querySelector('.read-actions-row') as HTMLElement;
     const buttons = within(row).getAllByRole('button');
     expect(buttons.at(-1)).toBe(reportButton());
-    expect(reportButton().className).toBe('tool-button');
+    expect(reportButton().className).toBe('text-action');
     expect(reportButton().getAttribute('aria-haspopup')).toBeNull();
     expect(reportButton().querySelector('svg.tool-icon')).toBeTruthy();
   });
@@ -110,7 +110,8 @@ describe("the admin's row (66.6)", () => {
         .getAllByRole('button')
         .map((each) => each.textContent),
     ).toEqual(['숨기기', '작성자 글쓰기 정지']);
-    expect(within(row).getByRole('button', { name: '숨기기' }).className).toContain('is-danger');
+    // The opener is plain white; the dialog holds the red (direction.md 5.2 "Four colours by role").
+    expect(within(row).getByRole('button', { name: '숨기기' }).className).toBe('ig-sub is-small');
     cleanup();
     await openRead(shared);
     expect(document.querySelector('.read-admin-row')).toBeNull();

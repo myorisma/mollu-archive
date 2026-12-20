@@ -39,9 +39,10 @@ export function LeaveGuard({
   const [logout, setLogout] = useState<((leave: boolean) => void) | null>(null);
   const blocked = blocker.state === 'blocked';
   const asking = blocked || logout !== null;
-  // The two answers are one family (direction.md 5.2 "In-game family as the primary"): the main
-  // one the small blue ig-ok, the other the small white ig-sub, red-worded when it discards edits.
-  const okLook = useGameButton('ok', { small: true });
+  // The two answers are one family (direction.md 5.2 "Four colours by role"): 계속 편집 the small
+  // white ig-sub; 나가기 the yellow ig-final with the draft kept, else the red ig-danger (edits lost).
+  const finalLook = useGameButton('final', { small: true });
+  const dangerLook = useGameButton('danger', { small: true });
   const subLook = useGameButton('sub', { small: true });
 
   const ask = useRef(onAsk);
@@ -110,8 +111,8 @@ export function LeaveGuard({
     <button
       key="stay"
       type="button"
-      className={`${(kept ? subLook : okLook).className} dialog-cancel`}
-      style={(kept ? subLook : okLook).style}
+      className={`${subLook.className} dialog-cancel`}
+      style={subLook.style}
       onClick={() => answer(false)}
     >
       계속 편집
@@ -121,8 +122,8 @@ export function LeaveGuard({
     <button
       key="leave"
       type="button"
-      className={kept ? okLook.className : `${subLook.className} is-danger`}
-      style={(kept ? okLook : subLook).style}
+      className={(kept ? finalLook : dangerLook).className}
+      style={(kept ? finalLook : dangerLook).style}
       onClick={() => answer(true)}
     >
       나가기

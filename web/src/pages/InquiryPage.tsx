@@ -181,7 +181,7 @@ function MemberInquiry({
   const ids = useId();
   const toast = useToast();
   const suspended = useWriteSuspension() !== null;
-  const send = useGameButton('ok', { small: true });
+  const send = useGameButton('final', { small: true });
   const [kind, setKind] = useState<InquiryKind | null>(arrival.report ? 'content_report' : null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [body, setBody] = useState('');

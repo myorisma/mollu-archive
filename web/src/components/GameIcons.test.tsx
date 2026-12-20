@@ -233,12 +233,14 @@ describe('useGameButton (direction.md 5.2)', () => {
     subPattern: '/images/ui/button/sub.png',
     okPattern: '/images/ui/button/ok.png',
     finalPattern: '/images/ui/button/final.png',
+    dangerPattern: '/images/ui/button/danger.png',
   };
 
   it.each([
     ['sub', PATTERNS.subPattern],
     ['ok', PATTERNS.okPattern],
     ['final', PATTERNS.finalPattern],
+    ['danger', PATTERNS.dangerPattern],
   ] as const)('lays the %s pattern of /icons over the plate', (kind, url) => {
     const { container } = render(
       <IconsGiven icons={{ ...ICONS, button: PATTERNS }}>

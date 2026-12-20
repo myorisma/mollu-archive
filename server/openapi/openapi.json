@@ -3906,6 +3906,9 @@
       "ButtonIcons" : {
         "type" : "object",
         "properties" : {
+          "dangerPattern" : {
+            "type" : [ "string", "null" ]
+          },
           "finalPattern" : {
             "type" : [ "string", "null" ]
           },

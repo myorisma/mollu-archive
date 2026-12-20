@@ -162,6 +162,11 @@ describe('AdminSchedulePage', () => {
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '확정 일정' });
 
+    // The looks by role (direction.md 5.2, 51.3).
+    expect([button('미리보기').className, button('저장').className]).toEqual([
+      'ig-sub is-small',
+      'ig-final is-small',
+    ]);
     // Both stay on (51.4): 미리보기 with no draft focuses the field, its error its description.
     expect(isOff(button('미리보기'))).toBe(false);
     fireEvent.click(button('미리보기'));
@@ -403,6 +408,8 @@ describe('AdminSchedulePage', () => {
     await screen.findByText('저장했습니다.');
     // The time attack row has nothing to clear.
     const clears = screen.getAllByRole('button', { name: '비우기' });
+    expect(button('종합전술시험 기준일 저장').className).toBe('text-action');
+    expect(clears[0].className).toBe('text-action text-action-danger');
     expect(isOff(clears[0])).toBe(true);
     fireEvent.click(clears[2]);
     await screen.findByText('비웠습니다.');

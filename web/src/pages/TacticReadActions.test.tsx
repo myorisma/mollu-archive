@@ -71,8 +71,8 @@ describe('the read screen’s button row', () => {
         .getAllByRole('button')
         .map((each) => each.getAttribute('aria-label') ?? each.textContent),
     ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)', '신고']);
-    // The fork is a quiet utility with its copy picture (direction.md 29.7).
-    expect(button('복제해서 쓰기').className).toBe('tool-button');
+    // The fork is a compact white plate with its copy picture (direction.md 5.10c).
+    expect(button('복제해서 쓰기').className).toBe('ig-sub is-compact');
     expect(button('복제해서 쓰기').querySelector('svg.tool-icon rect')).toBeTruthy();
     expect(row.classList.contains('read-utilities')).toBe(true);
     expect(row.querySelector('.popup-button')).toBeTruthy();
@@ -104,7 +104,7 @@ describe('the read screen’s button row', () => {
       card: { roleTab: null, assist: null, digits: null, ground: null },
       common: { undo: null, heart: HEART },
       block: { manualControl: null },
-      button: { subPattern: null, okPattern: null, finalPattern: null },
+      button: { subPattern: null, okPattern: null, finalPattern: null, dangerPattern: null },
     });
 
   it('draws the game heart when the like is on (5.10)', async () => {
@@ -324,9 +324,9 @@ describe('the read screen’s button row', () => {
         each.textContent?.replace(/\s*\(.*\)$/, ''),
       ),
     ).toEqual(['편집', '공유 설정', '복제해서 쓰기', '팝업 창으로 보기']);
-    expect(button('복제해서 쓰기').className).toBe('tool-button');
+    expect(button('복제해서 쓰기').className).toBe('ig-sub is-compact');
     expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
-    // 편집 is the row's first quiet utility, as 공유 설정 (strip "s1", 2026-12-07).
+    // 편집 is the row's first tool, before 공유 설정 (strip "s1", 2026-12-07).
     const edit = within(row).getByRole('link', { name: '편집' });
     expect(edit.getAttribute('href')).toBe(`/tactics/${ID}/edit`);
     expect(edit.className).toBe('tool-button');
@@ -395,7 +395,7 @@ describe('the tactic delete', () => {
     expect(section.textContent).toContain(
       '삭제하면 내 택틱에서 사라지고 링크로도 볼 수 없습니다. 되돌릴 수 없습니다.',
     );
-    expect(removeButton().className).toBe('tool-button danger');
+    expect(removeButton().className).toBe('text-action text-action-danger');
     // After the parties and the clear time: nothing of the tactic follows it.
     const view = document.querySelector('.tactic-view') as HTMLElement;
     expect(view.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

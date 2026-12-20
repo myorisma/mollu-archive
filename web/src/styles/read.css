@@ -335,6 +335,21 @@
   font-size: var(--size-xs);
 }
 
+/* "× 영상 닫기", the compact white plate at the bar's word size (direction.md 5.10c). */
+.video-bar .ig-sub.is-compact {
+  gap: 4px;
+  min-width: 0;
+  padding: 0 0.875rem;
+  font-size: var(--size-xs);
+  white-space: nowrap;
+}
+
+@media (width < 22.5rem) {
+  .video-bar .ig-sub > span {
+    display: none;
+  }
+}
+
 /* The share window (direction.md 5.10 "공유 창"): 32rem, the three ranges as rows of the choice
    grammar with a round radio mark. */
 .share-dialog {

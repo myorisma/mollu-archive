@@ -132,18 +132,18 @@
 }
 
 /*
- * The game's button family (direction.md 5.2): the white secondary `ig-sub` (an action that opens a
- * tool and confirms nothing, the read screen's "편집"), the blue confirm `ig-ok` (a yes inside a
- * dialog or a step in a flow: 로그인, 동의하고 로그인) and the yellow final `ig-final` (the last step
- * of a flow: 가입하기, the editor's 저장). From 2026-12-06 the blue is also every primary of the site
- * (direction.md 5.2 "In-game family as the primary"). All three plates are bright in both themes;
- * the word follows the plate (navy on white and blue, brown on yellow), and only the white and
- * yellow drop band follows the theme. The game's pattern lies over the plate's right part
+ * The game's button family (direction.md 5.2 "Four colours by role"): the yellow `ig-final` is the
+ * yes that commits (저장, 바꾸기, 보내기), the blue `ig-ok` a step that leads on to one (로그인, 작성),
+ * the red `ig-danger` the yes that removes or throws away something real (삭제, 탈퇴), the white
+ * `ig-sub` everything else (취소, 닫기). All plates are bright in both themes; the word follows the
+ * plate (navy on white and blue, brown on yellow, red-brown on red), and only the white and yellow
+ * drop band follows the theme. The game's pattern lies over the plate's right part
  * (.has-art, its address in --icon, at --ig-art); without it one deeper CSS facet does.
  */
 .ig-sub,
 .ig-ok,
-.ig-final {
+.ig-final,
+.ig-danger {
   --ig-plate: var(--sub-plate);
   --ig-edge: var(--sub-edge);
   --ig-facet: rgb(185 203 224 / 0.45);
@@ -192,17 +192,29 @@
   --ig-art: 0.75;
 }
 
-:is(.ig-sub, .ig-ok, .ig-final).is-small {
+/* The red danger button (direction.md 5.2 "Four colours by role"): the yes that removes or throws
+   away something real. Drawn like the blue: a flat bright plate in both themes, a dark red rim and
+   foot, the word dark red-brown (5.53:1 on the plate, 5.19:1 or more over the pattern). */
+.ig-danger {
+  --ig-plate: #ff6a4a;
+  --ig-edge: rgb(110 22 6 / 0.55);
+  --ig-drop: 0 1.5px 0 rgb(92 18 6 / 0.72), 0 2px 3.5px rgb(47 12 8 / 0.48);
+  --ig-facet: rgb(255 65 26 / 0.45);
+  --ig-facet-far: rgb(255 65 26 / 0.25);
+  --ig-ink: var(--danger-ink);
+}
+
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-small {
   min-height: 2.75rem;
 }
 
-:is(.ig-sub, .ig-ok, .ig-final):hover {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger):hover {
   color: var(--ig-ink);
   text-decoration: none;
 }
 
-:is(.ig-sub, .ig-ok, .ig-final)::before,
-:is(.ig-sub, .ig-ok, .ig-final)::after {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::before,
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -212,7 +224,7 @@
 
 /* The faint left facet (direction.md 5.2 "Left facet") lies over the plate, the mirror of the
    right one's far part; the plate is the last layer, as --ig-plate is a gradient on the blue. */
-:is(.ig-sub, .ig-ok, .ig-final)::before {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::before {
   z-index: -2;
   background: linear-gradient(298deg, transparent 74%, var(--ig-facet-far) 74%), var(--ig-plate);
   box-shadow:
@@ -220,7 +232,7 @@
     var(--ig-drop);
 }
 
-:is(.ig-sub, .ig-ok, .ig-final)::after {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::after {
   z-index: -1;
   background: linear-gradient(
     118deg,
@@ -231,7 +243,7 @@
 }
 
 /* The pattern picture is leaned already: it is laid upright, flush with the plate's right. */
-:is(.ig-sub, .ig-ok, .ig-final).has-art::after {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).has-art::after {
   right: -1px;
   border-radius: 0;
   background: var(--icon) right center / auto 100% no-repeat;
@@ -239,19 +251,19 @@
   transform: none;
 }
 
-:is(.ig-sub, .ig-ok, .ig-final):hover::before {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger):hover::before {
   filter: brightness(1.04);
 }
 
-:is(.ig-sub, .ig-ok, .ig-final):not([aria-disabled="true"]):active {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger):not([aria-disabled="true"]):active {
   transform: translateY(1px);
 }
 
-:is(.ig-sub, .ig-ok, .ig-final):focus-visible {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger):focus-visible {
   outline: none;
 }
 
-:is(.ig-sub, .ig-ok, .ig-final):focus-visible::before {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger):focus-visible::before {
   box-shadow:
     inset 0 0 0 1px var(--ig-edge),
     var(--ig-drop),
@@ -260,12 +272,12 @@
 }
 
 /* Off (aria-disabled, direction.md 5.2): a dashed plate with no fill, the word muted. */
-:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)[aria-disabled="true"] {
   color: var(--ink-muted);
   cursor: default;
 }
 
-:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)[aria-disabled="true"]::before {
   background: none;
   box-shadow: none;
   outline: 1.5px dashed var(--line-off);
@@ -273,29 +285,29 @@
   filter: none;
 }
 
-:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]:focus-visible::before {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)[aria-disabled="true"]:focus-visible::before {
   box-shadow:
     0 0 0 2px var(--paper),
     0 0 0 4px var(--focus);
 }
 
-:is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::after {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger)[aria-disabled="true"]::after {
   display: none;
 }
 
 /* Forced colors drop the plates' colors and shadows: a system edge and the outline come back. */
 @media (forced-colors: active) {
   .popup-button::before,
-  :is(.ig-sub, .ig-ok, .ig-final)::before {
+  :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::before {
     border: 1px solid ButtonText;
   }
 
   /* No facet wedge or plate gradient on the system plate (direction.md 5.2 "Left facet"). */
-  :is(.ig-sub, .ig-ok, .ig-final)::before {
+  :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::before {
     background-image: none;
   }
 
-  :is(.ig-sub, .ig-ok, .ig-final)::after {
+  :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::after {
     display: none;
   }
 
@@ -304,17 +316,17 @@
   }
 
   .popup-button:focus-visible,
-  :is(.ig-sub, .ig-ok, .ig-final):focus-visible {
+  :is(.ig-sub, .ig-ok, .ig-final, .ig-danger):focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
 
   /* Off still reads off: dashes and the word in GrayText, not a live ButtonText plate. */
-  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"] {
+  :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)[aria-disabled="true"] {
     color: GrayText;
   }
 
-  :is(.ig-sub, .ig-ok, .ig-final)[aria-disabled="true"]::before {
+  :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)[aria-disabled="true"]::before {
     border: 1px dashed GrayText;
     outline: none;
   }
@@ -322,23 +334,16 @@
 
 /* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
    for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
-:is(.ig-sub, .ig-ok, .ig-final).is-compact {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact {
   min-width: 6.5rem;
   min-height: 2.75rem;
   padding: 0 1.25rem;
   font-size: var(--size-sm);
 }
 
-:is(.ig-sub, .ig-ok, .ig-final).is-compact::before,
-:is(.ig-sub, .ig-ok, .ig-final).is-compact::after {
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::before,
+:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::after {
   inset-block: 5px;
-}
-
-/* A white plate with a red word (the draft notice's 버리기): the plate stays bright in dark, where
-   --error is a pale pink, so the red is fixed: 6.10:1 on the plate, and over the pattern too. */
-.ig-sub.is-danger:not([aria-disabled="true"]),
-.ig-sub.is-danger:not([aria-disabled="true"]):hover {
-  color: #b42332;
 }
 
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
