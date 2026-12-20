@@ -212,13 +212,23 @@ dialog {
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   }
 
-  .toggle-segments.is-plate > .segment {
+  /* A group that fills its row: the column gives the room. A radio row (등급 기준, 정렬) is as wide
+     as its words, so it keeps the 14px. */
+  .toggle-segments.is-plate:not([role="radiogroup"]) > .segment {
     padding-inline: 4px;
   }
 
   /* A form's radio row takes its whole row, as a filter's group does. */
   .choices > .toggle-segments {
     width: 100%;
+  }
+}
+
+/* A 320px phone: in the boss dialog a part is 54 to 74px, and with the full gap a pressed word (시가지)
+   crossed the leaned edge of its fill. */
+@media (width < 22.5rem) {
+  .toggle-segments.is-plate > .segment {
+    gap: 2px;
   }
 }
 
@@ -332,6 +342,7 @@ dialog {
   }
 
   .segments.is-plate > .segment.is-on {
+    outline: none;
     color: HighlightText;
   }
 
