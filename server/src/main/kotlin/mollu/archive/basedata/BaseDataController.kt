@@ -72,6 +72,8 @@ class BaseDataController(
             ).from(RECRUITMENT_BANNERS)
             .join(RECRUITMENT_PERIODS)
             .on(RECRUITMENT_PERIODS.ID.eq(RECRUITMENT_BANNERS.PERIOD_ID))
+            // A pickup that has happened: a 미래시 banner is no release yet.
+            .where(RECRUITMENT_PERIODS.STARTS_AT.le(DSL.currentOffsetDateTime()))
             .fetch()
             .forEach { r ->
                 val day = r.value3()!!.atZoneSameInstant(KST).toLocalDate()

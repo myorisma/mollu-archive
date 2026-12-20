@@ -55,7 +55,8 @@ class MyStudentsService(
         if (ids.isNotEmpty()) {
             dsl
                 .batch(
-                    body.students.map { row ->
+                    // In student order, so two writes of one member lock rows in the same order.
+                    body.students.sortedBy { it.studentId }.map { row ->
                         val values = columns(row.spec) + (MEMBER_STUDENTS.UPDATED_AT to at)
                         // Left out keeps the date; null clears it.
                         val update =
@@ -99,7 +100,7 @@ class MyStudentsService(
         if (ids.isNotEmpty()) {
             dsl
                 .batch(
-                    body.studentIds.map { id ->
+                    body.studentIds.sorted().map { id ->
                         dsl
                             .insertInto(MEMBER_STUDENTS)
                             .set(MEMBER_STUDENTS.USER_ID, memberId)
