@@ -470,6 +470,7 @@ class MyTacticApiTest : TacticDbTest() {
             "content=grand_assault | grand",
             "armorType=light | grand",
             "assist=${TacticTestData.STRIKER_9001} | grand",
+            "include=${TacticTestData.STRIKER_9001} | grand",
             "include=${TacticTestData.STRIKER_10001}:5&gradeMatch=exact | grand",
             "include=${TacticTestData.STRIKER_10001}:5&gradeMatch=atMost | grand plain",
             "minParties=2 | grand",

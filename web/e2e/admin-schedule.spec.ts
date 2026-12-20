@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import {
   MEMBER_SUBJECT,
@@ -8,6 +7,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
+import { seriousViolations } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import { READ_BOSS, READ_STUDENTS } from './tactics';
 
@@ -58,15 +58,6 @@ async function clearSchedule(): Promise<void> {
     await db.query(`delete from ${table('schedule_entries')}`);
     await db.query(`delete from ${table('forecast_baselines')}`);
   });
-}
-
-async function seriousViolations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return results.violations
-    .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
-    .flatMap((rule) => rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')}`));
 }
 
 test.beforeEach(async () => {

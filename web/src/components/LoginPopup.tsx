@@ -119,7 +119,9 @@ export function LoginPopupProvider({ children }: { children: ReactNode }) {
         if (step) setRequest({ step, status, back });
       })
       .catch(() => {
-        // Nothing to show: the guest presses 로그인 again.
+        // The flag is off the address, so this was the one chance to ask: step 1 says the login
+        // failed, and logging in again comes back to the same page.
+        setRequest({ step: 'login', failure: 'error', back });
       });
   }, [flag, account.status]);
 

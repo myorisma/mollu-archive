@@ -508,7 +508,7 @@
 
   /* The art box is the whole card, and the container the banner measures it by. */
   .future-card .ig-art {
-    container-type: inline-size;
+    container-type: size;
     left: 0;
     mask-image: none;
   }
@@ -568,14 +568,15 @@
     content: none;
   }
 
-  /* The banner at the card's full height, its face point at 62% of the card, clamped so it covers
-     the card on both sides (one narrower than the card ends at its right); its left edge fades. */
+  /* The boss at its own scale (--s, 1 = as high as the card), its face point at 75% of the card, as
+     on the home (62.5); the right edge is never empty, and the left one fades into the ground. */
   .future-card:not(.is-square-art) .ig-boss {
-    top: 0;
-    left: 0;
-    height: 100%;
-    translate: clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px);
-    mask-image: linear-gradient(to right, transparent, #000 2rem);
+    --h: calc(100cqh * var(--s, 1));
+    --w: calc(var(--r, 3.25) * var(--h));
+    top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100));
+    left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100);
+    height: var(--h);
+    mask-image: linear-gradient(to right, transparent, #000 4rem);
   }
 
   .future-card .ig-boss-name {

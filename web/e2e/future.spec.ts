@@ -1097,6 +1097,35 @@ for (const theme of THEMES) {
   }
 }
 
+// The scrim under a boss card's words is drawn in every engine: Chromium drops a whole background
+// whose gradient size adds a length to a percentage. A small 미래시 card has its band instead (52.1).
+test('every boss card has its scrim, or its band, under the words', async ({ page }) => {
+  await serveForecast(page);
+  await serveRaidPictures(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+  const grounds = (selector: string, pseudo?: string) =>
+    page
+      .locator(`.future-card.is-boss:not(.is-square-art) ${selector}`)
+      .evaluateAll(
+        (parts, of) => parts.map((part) => getComputedStyle(part, of).backgroundImage),
+        pseudo,
+      );
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const path of ['/', '/future']) {
+    await page.goto(path);
+    await expect(page.locator('.future-card.is-boss').first()).toBeVisible();
+    const drawn = await grounds('.ig-scrim');
+    expect(drawn.length, path).toBeGreaterThan(0);
+    for (const each of drawn) expect(each, path).toContain('gradient');
+  }
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  const bands = await grounds('.ig-text', '::before');
+  expect(bands.length).toBeGreaterThan(0);
+  for (const each of bands) expect(each).toContain('gradient');
+});
+
 // 52.3 (2026-12-15): on a phone a drill card and 세트의 분노 are one 8.5rem block with no strip;
 // the square art, 1.6 × the block high × its scale, has its face point at 84% across and 42% down,
 // and a drill lies on the shared drill ground.
@@ -1200,6 +1229,72 @@ for (const theme of THEMES) {
   });
 }
 
+// 52.1 (2026-12-21): under 34rem each boss is drawn at its own scale, its face at 75% of the card:
+// one with a scale of 2 in a picture of another shape (호크마), and one whose face is far left.
+for (const width of [1280, 390, 320]) {
+  test(`at ${width} a small card draws each boss at its scale with the face at 75%`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.route('**/images/raids/multi-floor-raid/chokmah.png', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: svg(902, 536, '<circle cx="270" cy="268" r="60" fill="#5a3d7a"/>'),
+      }),
+    );
+    const forecast = sampleForecast();
+    const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid');
+    if (!floor?.multiFloorRaid) throw new Error('the sample has no 제약해제결전');
+    Object.assign(floor.multiFloorRaid, {
+      bossName: '호크마',
+      portraitUrl: '/images/raids/multi-floor-raid/chokmah.png',
+      portraitFace: { x: 30, y: 50, scale: 2 },
+    });
+    forecast.items = [
+      floor,
+      item({
+        group: 'ongoing',
+        state: 'confirmed',
+        kind: 'total_assault',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-08T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: ['light'],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 34, y: 40, scale: 1 },
+        },
+      }),
+    ];
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    for (const [name, fx, scale] of [
+      ['호크마', 0.3, 2],
+      ['시험보스나', 0.34, 1],
+    ] as const) {
+      const card = page.locator('.is-ongoing .future-card', { hasText: name });
+      const drawn = await card.evaluate((element) => {
+        const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
+        const boss = (element.querySelector('img.ig-boss') as HTMLElement).getBoundingClientRect();
+        return { art, boss, inner: element.clientHeight };
+      });
+      expect(drawn.art.height, `${name}: the art fills the card`).toBeCloseTo(drawn.inner, 0);
+      expect(drawn.boss.height / drawn.art.height, `${name}: its scale`).toBeCloseTo(scale, 1);
+      const face = drawn.boss.left + fx * drawn.boss.width - drawn.art.left;
+      expect(face / drawn.art.width, `${name}: the face across`).toBeCloseTo(0.75, 2);
+      expect(drawn.boss.right, `${name}: no empty right edge`).toBeGreaterThanOrEqual(
+        drawn.art.right - 0.5,
+      );
+    }
+  });
+}
+
 // 43.5 item 1, 52.1: the kind line and the next badge above the card, the tactics link under it.
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} a boss row has the badge above its card and the tactics link under it`, async ({
@@ -1274,6 +1369,8 @@ for (const [width, column] of [
       expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
       // Scrolled down, it stays in view: by its top when it fits the window, by its bottom 32px
       // above the window's foot when it is taller (52.5; WebKit's column is 835px at 1920).
+      // The pointer over the page: over the sidebar the page is held on purpose (overscroll-behavior).
+      await page.locator('main').hover();
       await page.mouse.wheel(0, 600);
       await expect
         .poll(async () => {
