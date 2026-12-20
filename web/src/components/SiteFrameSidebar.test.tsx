@@ -187,6 +187,22 @@ describe('the account place', () => {
     expect(failed.place().dataset.rows).toBe('2');
   });
 
+  it("goes by this page's own answer, not by what another tab stores later", async () => {
+    const guest = frameAt('/terms');
+    await guest.answer(notLoggedIn());
+    store();
+    guest.moveTo('/future');
+    expect(guest.place().dataset.rows).toBeUndefined();
+
+    cleanup();
+    localStorage.clear();
+    const oneRow = frameAt('/terms');
+    await oneRow.answer(Response.json(member()));
+    store();
+    oneRow.moveTo('/future');
+    expect(oneRow.place().dataset.rows).toBeUndefined();
+  });
+
   it('counts no rows of a plate that is not drawn, nor before the fonts are in', async () => {
     store();
     plateRows = 0;
@@ -198,11 +214,14 @@ describe('the account place', () => {
     Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
     try {
       plateRows = 1;
-      await frameAt('/terms').answer(Response.json(member()));
+      const frame = frameAt('/terms');
+      await frame.answer(Response.json(member()));
       expect(stored()).toBe('2');
+      expect(frame.place().dataset.rows).toBe('2');
       fonts.status = 'loaded';
       act(() => void fonts.dispatchEvent(new Event('loadingdone')));
       expect(stored()).toBeNull();
+      expect(frame.place().dataset.rows).toBeUndefined();
     } finally {
       Reflect.deleteProperty(document, 'fonts');
     }

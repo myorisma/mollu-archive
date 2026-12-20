@@ -65,8 +65,10 @@
 
   /* 4px of room on every side, so the focus rings of the first and last rows are not clipped;
      the 12px gap under the tiles stays (8px margin and the 4px). */
+  /* Isolated, so that the cue stays under the foot where a low window's foot covers the list. */
   .frame-side:not([data-collapsed]) .frame-nav-scroll {
     position: relative;
+    isolation: isolate;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;

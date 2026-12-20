@@ -1222,6 +1222,10 @@ describe('the sidebar account place and the menu list cue', () => {
     expect([...onlyRule(both, forced)]).toEqual([['background', 'none']]);
   });
 
+  it('keeps the cue under the foot, which covers the end of the list in a low window', () => {
+    expect(onlyRule(scroll, wide).get('isolation')).toBe('isolate');
+  });
+
   it('keeps a row the focus scrolls to clear of the cue', () => {
     expect(
       onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).get(

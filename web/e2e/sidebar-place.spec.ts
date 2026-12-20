@@ -37,6 +37,14 @@ const storeTwoRows = (page: Page) =>
 const listOf = (page: Page) => page.locator('.frame-side .frame-nav-list');
 const placeOf = (page: Page) => page.locator('.frame-side .frame-account-place');
 
+/** Waits for the account's answer and the fonts, after which the sidebar changes the key no more. */
+async function expectAnswered(page: Page, member: boolean) {
+  await expect(
+    placeOf(page).getByRole('button', { name: member ? '로그아웃' : '로그인' }),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
 async function inquiryTop(page: Page): Promise<number> {
   await page.evaluate(() => document.fonts.ready);
   return page
@@ -53,6 +61,7 @@ for (const { who, name, rows } of [
   test(`the account's answer does not move 제안/문의: ${who}`, async ({ page }) => {
     if (name) await signUp(page, MEMBER_SUBJECT, name);
     else await page.goto('/terms');
+    await expectAnswered(page, name !== null);
     await page.evaluate((key) => localStorage.removeItem(key), ROWS_KEY);
     if (rows) await storeTwoRows(page);
     const release = await holdAccount(page);
@@ -73,8 +82,7 @@ test('a failed account request keeps the remembered rows and does not move 제�
   page,
 }) => {
   await page.goto('/terms');
-  // After the guest's answer, which removes the key.
-  await expect(placeOf(page).getByRole('button', { name: '로그인' })).toBeVisible();
+  await expectAnswered(page, false);
   await storeTwoRows(page);
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -97,6 +105,7 @@ test('a failed account request keeps the remembered rows and does not move 제�
 test('a visit below 64rem and one with the rail leave the remembered rows', async ({ page }) => {
   // A one-row name, whose plate in the open sidebar would remove the key.
   await signUp(page, MEMBER_SUBJECT, '하나');
+  await expectAnswered(page, true);
   await storeTwoRows(page);
   await page.setViewportSize({ width: 800, height: 720 });
   await page.goto('/terms');

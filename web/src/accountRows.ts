@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useSyncExternalStore } from 'react';
+import { type RefObject, useLayoutEffect, useState } from 'react';
 import type { Account } from './account';
 import { storage } from './theme';
 
@@ -12,8 +12,6 @@ import { storage } from './theme';
 /** The localStorage key: TWO_ROWS, or nothing. */
 export const ACCOUNT_ROWS_STORAGE_KEY = 'mollu-archive.account-rows';
 export const TWO_ROWS = '2';
-
-const listeners = new Set<() => void>();
 
 function readTwoRows(): boolean {
   try {
@@ -30,20 +28,23 @@ function storeTwoRows(two: boolean): void {
   } catch {
     // Not remembered: the next visit starts at the one-row height.
   }
-  for (const listener of listeners) listener();
 }
 
 /**
- * Whether the account place keeps the two-row height, kept in step with what [place] draws. Only
- * while [onScreen], the open sidebar beside the page: the drawer has another width, and the rail
- * and a hidden plate have no rows to count, so they neither read nor change the key. An account
- * that could not be asked (`failed`) says nothing about the name, so it leaves the key too.
+ * Whether the account place keeps the two-row height. Until this page has its own answer it goes by
+ * the key; then by the rows of [place]'s plate, which it stores, or by there being no member.
+ * Only while [onScreen], the open sidebar beside the page: the drawer has another width, and the
+ * rail and a hidden plate have no rows to count, so they neither read nor change the key. An
+ * account that could not be asked (`failed`) says nothing about the name, so it leaves the key too.
  */
 export function useTwoRowPlace(
   place: RefObject<HTMLElement | null>,
   account: Account,
   onScreen: boolean,
 ): boolean {
+  // The rows this page counted, or null before that.
+  const [counted, setCounted] = useState<boolean | null>(null);
+
   useLayoutEffect(() => {
     if (!onScreen) return;
     if (account.status === 'visitor') storeTwoRows(false);
@@ -57,6 +58,8 @@ export function useTwoRowPlace(
       if (plate.offsetHeight === 0 || fonts?.status === 'loading') return;
       // On one row the taller 로그아웃 starts above the name.
       storeTwoRows(logout.offsetTop > name.offsetTop);
+      // Read back, so that blocked storage stays at the one-row height.
+      setCounted(readTwoRows());
     };
     measure();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
@@ -68,11 +71,6 @@ export function useTwoRowPlace(
     };
   }, [place, account, onScreen]);
 
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => onScreen && readTwoRows(),
-  );
+  if (!onScreen || account.status === 'visitor') return false;
+  return (account.status === 'member' ? counted : null) ?? readTwoRows();
 }
