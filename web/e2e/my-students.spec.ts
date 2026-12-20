@@ -224,7 +224,9 @@ test('the filters follow the main column at each width', async ({ page }) => {
     await expect(filterButton(page)).toBeVisible();
     await expect(frame).not.toHaveAttribute('data-rail', /.*/);
     // The scroll bar's room, which each engine has its own width for, is part of the window.
-    const bar = await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
+    const bar = await page.evaluate(
+      () => window.innerWidth - document.documentElement.getBoundingClientRect().width,
+    );
     for (const [inside, collapse] of [
       [1808, false],
       [1640, true],
@@ -247,6 +249,9 @@ test('the filters follow the main column at each width', async ({ page }) => {
       [390, 4],
       [320, 3],
     ] as const) {
+      // WebKit may measure before the page has answered the new width: the panel goes first.
+      await page.setViewportSize({ width, height: 800 });
+      await expect(sidePanel(page)).toHaveCount(0);
       await expectFits(page, width, '내 학생');
       expect(await gridColumns(page), `cards a row at ${width}`).toBe(columns);
       await filterButton(page).click();
