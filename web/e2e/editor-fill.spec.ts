@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { createTactic, expectFits, openEditor, SMALL_DOCUMENT, seriousViolations } from './editor';
 
@@ -85,7 +85,7 @@ test('a party is filled from 내 학생 and taken back by keyboard, in one step 
       await fill(page).evaluate((button) => button.scrollIntoView({ block: 'center' }));
       const place = await fill(page).evaluate((button) => {
         const lines = document.createRange();
-        lines.selectNodeContents(button);
+        lines.selectNodeContents(button.firstElementChild ?? button);
         const { left, right, height } = button.getBoundingClientRect();
         const toast = document.querySelector('.toast')?.getBoundingClientRect();
         return {
@@ -172,4 +172,59 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
     await fold.click();
   }
   await expect(level(page)).toHaveValue('1');
+});
+
+test('a slow read is said on the button, which keeps its width and the focus', async ({
+  page,
+  context,
+}, testInfo) => {
+  await openFilled(page, context);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/api/v1/me/students', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const waiting = page.getByRole('button', { name: '불러오는 중…' });
+  const widths = [320, 360, 1280, 1920];
+  const boxes = async (button: Locator) => {
+    const found = [];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      found.push(
+        await button.evaluate((each) => {
+          const { x, width, height } = each.getBoundingClientRect();
+          return { x, width, height };
+        }),
+      );
+    }
+    return found;
+  };
+  const before = await boxes(fill(page));
+  await fill(page).press('Enter');
+  await expect(waiting).toBeFocused();
+  await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+  expect(await boxes(waiting)).toEqual(before);
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark')
+      await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    expect(await seriousViolations(page), theme).toEqual([]);
+    if (process.env.MOLLU_SCREENSHOTS) {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
+        await waiting.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+        await page.screenshot({
+          path: testInfo.outputPath(`${testInfo.project.name}-wait-${theme}-${width}.png`),
+        });
+      }
+    }
+  }
+  await waiting.press('Enter');
+  await expect(level(page)).toHaveValue('');
+  answer();
+  await expect(fill(page)).toBeFocused();
+  await expect(fill(page)).not.toHaveAttribute('aria-disabled');
+  await expect(level(page)).toHaveValue('90');
 });

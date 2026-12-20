@@ -1038,6 +1038,35 @@ for (const theme of THEMES) {
   }
 }
 
+// The scrim under a boss card's words is drawn in every engine: Chromium drops a whole background
+// whose gradient size adds a length to a percentage. A small 미래시 card has its band instead (52.1).
+test('every boss card has its scrim, or its band, under the words', async ({ page }) => {
+  await serveForecast(page);
+  await serveRaidPictures(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+  const grounds = (selector: string, pseudo?: string) =>
+    page
+      .locator(`.future-card.is-boss:not(.is-square-art) ${selector}`)
+      .evaluateAll(
+        (parts, of) => parts.map((part) => getComputedStyle(part, of).backgroundImage),
+        pseudo,
+      );
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const path of ['/', '/future']) {
+    await page.goto(path);
+    await expect(page.locator('.future-card.is-boss').first()).toBeVisible();
+    const drawn = await grounds('.ig-scrim');
+    expect(drawn.length, path).toBeGreaterThan(0);
+    for (const each of drawn) expect(each, path).toContain('gradient');
+  }
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  const bands = await grounds('.ig-text', '::before');
+  expect(bands.length).toBeGreaterThan(0);
+  for (const each of bands) expect(each).toContain('gradient');
+});
+
 // 52.3 (2026-12-15): on a phone a drill card and 세트의 분노 are one 8.5rem block with no strip;
 // the square art, 1.6 × the block high × its scale, has its face point at 84% across and 42% down,
 // and a drill lies on the shared drill ground.
@@ -1281,6 +1310,8 @@ for (const [width, column] of [
       expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
       // Scrolled down, it stays in view: by its top when it fits the window, by its bottom 32px
       // above the window's foot when it is taller (52.5; WebKit's column is 835px at 1920).
+      // The pointer over the page: over the sidebar the page is held on purpose (overscroll-behavior).
+      await page.locator('main').hover();
       await page.mouse.wheel(0, 600);
       await expect
         .poll(async () => {
