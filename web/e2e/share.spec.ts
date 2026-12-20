@@ -365,6 +365,23 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test("the author's row stays on one line on a phone (5.10c)", async ({ page, context }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await openTactic(page, await createTactic(context, page, { title: '한 줄 택틱' }));
+  const popup = page.getByRole('button', { name: '팝업 창으로 보기' });
+  for (const width of [320, 390, 480, 512]) {
+    await page.setViewportSize({ width, height: 844 });
+    if (width < 512) await expect(popup).toBeHidden();
+    else await expect(popup).toBeVisible();
+    const tops = await rowWords(page).evaluateAll((all) =>
+      all.filter((each) => each.checkVisibility()).map((each) => each.getBoundingClientRect().top),
+    );
+    expect(tops, `the row at ${width}`).toHaveLength(width < 512 ? 3 : 4);
+    expect(Math.max(...tops) - Math.min(...tops), `the row at ${width}`).toBeLessThanOrEqual(1);
+    await expectFits(page, width, "the author's row");
+  }
+});
+
 /** The row's buttons and links, by their visible words. */
 const rowWords = (page: Page) => page.locator('.read-actions-row').locator('a, button');
 

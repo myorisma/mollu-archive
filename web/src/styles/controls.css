@@ -583,6 +583,17 @@
   outline-offset: 0;
 }
 
+/* One that cannot act now reads off (51.4): muted, no ground under the pointer. */
+.text-action[aria-disabled="true"] {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.text-action[aria-disabled="true"]:hover {
+  background: none;
+  color: var(--ink-muted);
+}
+
 /* A danger text action (연결 끊기, 삭제, 탈퇴하기; direction.md 51.3) rests muted and turns --error on
    an 8% --error ground only under the pointer and the focus; one that cannot act now stays muted. */
 .text-action-danger {

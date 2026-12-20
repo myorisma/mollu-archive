@@ -132,15 +132,12 @@
 }
 
 /*
- * The game's button family (direction.md 5.2): the white secondary `ig-sub` (an action that opens a
- * tool and confirms nothing, the read screen's "편집"), the blue confirm `ig-ok` (a yes inside a
- * dialog or a step in a flow: 로그인, 동의하고 로그인) and the yellow final `ig-final` (the last step
- * of a flow: 가입하기, the editor's 저장), and the red `ig-danger` (the yes that removes something;
- * from 2026-12-20 the roles are 5.2 "Four colours by role"). From 2026-12-06 the blue is also every
- * primary of the site (direction.md 5.2 "In-game family as the primary"). All plates are bright in
- * both themes; the word follows the plate (navy on white and blue, brown on yellow, red-brown on
- * red), and only the white and
- * yellow drop band follows the theme. The game's pattern lies over the plate's right part
+ * The game's button family (direction.md 5.2 "Four colours by role"): the yellow `ig-final` is the
+ * yes that commits (저장, 바꾸기, 보내기), the blue `ig-ok` a step that leads on to one (로그인, 작성),
+ * the red `ig-danger` the yes that removes or throws away something real (삭제, 탈퇴), the white
+ * `ig-sub` everything else (취소, 닫기). All plates are bright in both themes; the word follows the
+ * plate (navy on white and blue, brown on yellow, red-brown on red), and only the white and yellow
+ * drop band follows the theme. The game's pattern lies over the plate's right part
  * (.has-art, its address in --icon, at --ig-art); without it one deeper CSS facet does.
  */
 .ig-sub,

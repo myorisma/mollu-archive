@@ -2032,6 +2032,20 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
   });
 });
 
+describe("the read row's plates (direction.md 5.10c)", () => {
+  it('draws the two plates small enough for one line', () => {
+    const words = onlyRule('.read-utilities :is(.ig-sub.is-compact, .text-action)');
+    expect([words.get('gap'), words.get('font-size')]).toEqual(['6px', 'var(--size-xs)']);
+    const plate = onlyRule('.read-utilities .ig-sub.is-compact');
+    expect([plate.get('min-width'), plate.get('padding')]).toEqual(['0', '0 0.875rem']);
+    // The row's own gap (--space-1) and this: 8px between the two.
+    expect(onlyRule('.read-utilities .ig-sub + .ig-sub').get('margin-left')).toBe('var(--space-1)');
+    const gone = (selector: string, media: string) => onlyRule(selector, [media]).get('display');
+    expect(gone('.read-utilities .popup-button', '@media (width < 32rem)')).toBe('none');
+    expect(gone('.read-utilities .ig-sub .tool-icon', '@media (width < 22.5rem)')).toBe('none');
+  });
+});
+
 describe('the quiet text action (direction.md 51.3)', () => {
   it('is 44px high, 12px at the sides, sm Bold in --link, no border, on one line', () => {
     const action = onlyRule('.text-action');
@@ -2067,7 +2081,15 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
-    // One that cannot act now keeps its muted words under the pointer, not .text-action's --link.
+    // One that cannot act now reads off, at rest and under the pointer (51.4).
+    const off = onlyRule('.text-action[aria-disabled="true"]');
+    expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
+    const offHover = onlyRule('.text-action[aria-disabled="true"]:hover');
+    expect([offHover.get('color'), offHover.get('background')]).toEqual([
+      'var(--ink-muted)',
+      'none',
+    ]);
+    // The danger one keeps its muted words under the pointer too, not .text-action's --link.
     const kept = onlyRule('.text-action-danger[aria-disabled="true"]:hover');
     expect([kept.get('color'), kept.get('background')]).toEqual(['var(--ink-muted)', 'none']);
     // --error nowhere else on the danger action.

@@ -223,7 +223,7 @@ export function StudentPicker({
 }) {
   const [query, setQuery] = useState('');
   const pickedLabelId = useId();
-  // One footer button that changes family as you pick: 닫기 white, the done word blue (5.2).
+  // One footer button that changes family as you pick: 닫기 white, the done word yellow (5.2).
   const doneLook = useGameButton('final', { small: true });
   const closeLook = useGameButton('sub', { small: true });
   const picked = many ? choices.filter((each) => each.pressed) : [];

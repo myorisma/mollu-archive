@@ -1835,6 +1835,8 @@ describe('EditorPage with the automatic draft', () => {
     await confirmDiscard();
     await flush();
     expect(noticeButtons()).toEqual(['다시 불러오기']);
+    // A fix-it link inside the message (direction.md 51.3).
+    expect(notice()?.querySelector('.draft-actions button')?.className).toBe('text-action');
     expect(screen.queryByText('내 편집 내용 남기기')).toBeNull();
 
     await press('다시 불러오기');

@@ -31,6 +31,7 @@ function openPicker() {
 describe('TargetPicker on the backdrop', () => {
   it('closes with 직접 입력 empty', () => {
     const { onClose, pressBackdrop } = openPicker();
+    expect(screen.getByRole('button', { name: '닫기' }).className).toBe('ig-sub is-small');
     pressBackdrop();
     expect(onClose).toHaveBeenCalledOnce();
   });

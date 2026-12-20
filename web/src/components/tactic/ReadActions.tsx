@@ -89,8 +89,9 @@ export function useReadActions({
   const likeButton = useRef<HTMLButtonElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const reportButton = useRef<HTMLButtonElement>(null);
-  // 공유 설정 and 복제해서 쓰기 are the white ig-sub, 신고 the quiet text action (direction.md 51.2c).
-  const sub = useGameButton('sub', { small: true });
+  // 공유 설정 and 복제해서 쓰기 are the compact white ig-sub, 신고 the quiet text action (direction.md
+  // 51.2c, 5.10c "Row plates").
+  const sub = useGameButton('sub', { className: 'is-compact' });
   const pressButtons = { fork: forkButton, like: likeButton, report: reportButton };
   const [adminHidden, setAdminHidden] = useState(read.hidden);
 

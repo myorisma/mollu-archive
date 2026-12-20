@@ -59,7 +59,7 @@ export function NamecardDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const okLook = useGameButton('final', { small: true });
+  const finalLook = useGameButton('final', { small: true });
   const subLook = useGameButton('sub', { small: true });
 
   const note =
@@ -168,7 +168,7 @@ export function NamecardDialog({
           <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
             취소
           </button>
-          <button type="submit" className={okLook.className} style={okLook.style}>
+          <button type="submit" className={finalLook.className} style={finalLook.style}>
             {busy ? '저장하는 중' : '저장'}
           </button>
         </p>

@@ -224,6 +224,7 @@ function DraftSection({
   const errorId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
+  const previewLook = useGameButton('sub', { small: true });
   const [noDraft, setNoDraft] = useState(false);
   const [unpreviewed, setUnpreviewed] = useState(false);
   const emptyShown = noDraft && text.trim() === '';
@@ -328,7 +329,8 @@ function DraftSection({
           <button
             ref={previewButton}
             type="button"
-            className="button"
+            className={previewLook.className}
+            style={previewLook.style}
             aria-disabled={busy || undefined}
             aria-describedby={unpreviewed && !ready ? saveHint : undefined}
             onClick={() => {
@@ -833,7 +835,7 @@ function BaselineRow({
       <p className="admin-actions">
         <button
           type="button"
-          className="button"
+          className="text-action"
           aria-disabled={busy || undefined}
           onClick={() => {
             if (busy) return;
@@ -850,7 +852,7 @@ function BaselineRow({
         </button>
         <button
           type="button"
-          className="button"
+          className="text-action text-action-danger"
           aria-disabled={busy || row.jpBackfillFrom == null ? true : undefined}
           onClick={() => {
             if (row.jpBackfillFrom != null) void send(null);

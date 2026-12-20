@@ -464,11 +464,21 @@
   background: var(--fog);
 }
 
-/* 공유 설정 and 복제해서 쓰기 on the white plate and the text action 신고 (direction.md 51.2c): the
-   icon 6px before the words, which stay on one line. */
-.read-utilities :is(.ig-sub, .text-action) {
+/* 공유 설정 and 복제해서 쓰기 on the compact white plate, 신고 a text action, one word size (direction.md
+   5.10c "Row plates"): the icon 6px before the word, 8px between the two plates. */
+.read-utilities :is(.ig-sub.is-compact, .text-action) {
   gap: 6px;
+  font-size: var(--size-xs);
   white-space: nowrap;
+}
+
+.read-utilities .ig-sub.is-compact {
+  min-width: 0;
+  padding: 0 0.875rem;
+}
+
+.read-utilities .ig-sub + .ig-sub {
+  margin-left: var(--space-1);
 }
 
 .read-utilities .popup-button::before {
@@ -485,10 +495,16 @@
   height: 1.125rem;
 }
 
-/* Below 30rem the popup goes (a phone only opens a new tab), so no button falls alone onto a second
-   line. */
-@media (width < 30rem) {
+/* The author's row stays on one line: below 32rem the popup goes (a phone only opens a new tab),
+   below 22.5rem the plates' icons too (5.10c "Row plates"). */
+@media (width < 32rem) {
   .read-utilities .popup-button {
+    display: none;
+  }
+}
+
+@media (width < 22.5rem) {
+  .read-utilities .ig-sub .tool-icon {
     display: none;
   }
 }

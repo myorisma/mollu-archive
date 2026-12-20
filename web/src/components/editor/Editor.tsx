@@ -1790,7 +1790,7 @@ function DraftNoticePanel({
       )}
       <p className="draft-actions">
         {rereadError !== null ? (
-          <button type="button" className="button" {...described} onClick={onReload}>
+          <button type="button" className="text-action" {...described} onClick={onReload}>
             다시 불러오기
           </button>
         ) : notice.kind === 'offer' ? (

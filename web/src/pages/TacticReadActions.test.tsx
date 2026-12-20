@@ -72,7 +72,7 @@ describe('the read screen’s button row', () => {
         .map((each) => each.getAttribute('aria-label') ?? each.textContent),
     ).toEqual(['복제해서 쓰기', '팝업 창으로 보기 (새 창에서 열림)', '신고']);
     // The fork is a quiet utility with its copy picture (direction.md 29.7).
-    expect(button('복제해서 쓰기').className).toBe('ig-sub is-small');
+    expect(button('복제해서 쓰기').className).toBe('ig-sub is-compact');
     expect(button('복제해서 쓰기').querySelector('svg.tool-icon rect')).toBeTruthy();
     expect(row.classList.contains('read-utilities')).toBe(true);
     expect(row.querySelector('.popup-button')).toBeTruthy();
@@ -324,7 +324,7 @@ describe('the read screen’s button row', () => {
         each.textContent?.replace(/\s*\(.*\)$/, ''),
       ),
     ).toEqual(['편집', '공유 설정', '복제해서 쓰기', '팝업 창으로 보기']);
-    expect(button('복제해서 쓰기').className).toBe('ig-sub is-small');
+    expect(button('복제해서 쓰기').className).toBe('ig-sub is-compact');
     expect(screen.queryByText('내가 쓴 택틱')).toBeNull();
     // 편집 is the row's first quiet utility, as 공유 설정 (strip "s1", 2026-12-07).
     const edit = within(row).getByRole('link', { name: '편집' });
