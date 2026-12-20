@@ -85,8 +85,8 @@ const gimmick = (id: number) => {
 /** Line 1 of every read tactic's head band: the boss, the difficulty (heard in Korean), the content. */
 const TOP = `${READ_BOSS.name} INSANE인세인 총력전`;
 
-/** Line 3 of the band without a season: the 방어 타입, the 공격 타입 at Insane and the terrain (64.3). */
-const WHERE = '방어 타입 특수 공격 타입 신비 시가지';
+/** Line 3 of the band without a season: the terrain, the 방어 타입 and the 공격 타입 at Insane (64.3). */
+const WHERE = '시가지 방어 타입 특수 공격 타입 신비';
 
 /** Opens a read screen and waits until the tactic is there, not the loading line. */
 async function openTactic(page: Page, publicId: string): Promise<void> {
