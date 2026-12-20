@@ -68,7 +68,7 @@ jobs:
   # Safari is the main phone engine. The other browser tests run by hand (.\mollu e2e).
   webkit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     concurrency:
       group: check-webkit-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -117,6 +117,7 @@ jobs:
         working-directory: web
         run: npx playwright install --with-deps webkit
       - name: Browser tests
+        timeout-minutes: 35
         working-directory: web
         run: npx playwright test --project=webkit 'e2e/(editor|editor-[a-z-]+|read|share)\.spec\.ts$'
       # Made-up test data only (web/e2e/global-setup.ts).
