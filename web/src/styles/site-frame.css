@@ -223,7 +223,7 @@
 
 /* The open sidebar remembers a plate of two rows (accountRows.ts). */
 .frame-account-place[data-rows="2"] {
-  min-height: 4.3125rem;
+  min-height: 4.375rem;
 }
 
 /* The member's name and 로그아웃 on a white plate with a 1px drop (31.4 "Foot"). */
