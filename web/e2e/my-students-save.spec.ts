@@ -125,6 +125,7 @@ test('a logout the wrong value stops says so in the menu drawer', async ({ page 
 });
 
 test('a cell focused by Tab stands clear of the names and of the shade', async ({ page }) => {
+  test.setTimeout(60_000);
   await signUp(page, MEMBER_SUBJECT, '학생회원');
   await serveTable(page);
   for (const width of [800, 390, 320]) {
@@ -137,9 +138,9 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
     for (const key of ['Tab', 'Shift+Tab']) {
       for (let at = 0; at < 14; at++) {
         await page.keyboard.press(key);
-        const found = await page.evaluate(async () => {
-          // After the browser's own scroll and the one that answers it.
-          for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+        // WebKit scrolls after the key, and the table answers that scroll.
+        await page.waitForTimeout(150);
+        const found = await page.evaluate(() => {
           const cell = document.activeElement as HTMLElement;
           const scroller = cell.closest('.mys-table-scroll') as HTMLElement;
           const box = cell.getBoundingClientRect();
