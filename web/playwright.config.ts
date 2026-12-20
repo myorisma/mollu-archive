@@ -111,6 +111,9 @@ const MY_STUDENTS_SAVE = /[\\/]my-students-save\.spec\.ts$/;
 /** The account's answer moves nothing in the sidebar; its menu list scrolls: WebKit's timing too. */
 const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 
+/** The rail's fixed flyouts and labels beside its scroll box, in Firefox too (direction.md 31.2). */
+const RAIL = /[\\/]rail\.spec\.ts$/;
+
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
  * main release (`gradlew e2eRelease`, `mollu e2e-release`). The run for each pull request
@@ -162,7 +165,7 @@ export default defineConfig({
           {
             name: 'firefox',
             use: { ...devices['Desktop Firefox'], ...localOnly },
-            testMatch: [EDITOR_AND_READ, PASSKEY_ADD, FONT_METRICS],
+            testMatch: [EDITOR_AND_READ, PASSKEY_ADD, RAIL, FONT_METRICS],
           },
         ]
       : []),

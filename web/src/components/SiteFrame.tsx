@@ -1,4 +1,12 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAccount, viewerOf } from '../account';
 import { useTwoRowPlace } from '../accountRows';
@@ -24,6 +32,7 @@ import { useLoginPopup } from './LoginPopup';
 import { LogoutButton } from './LogoutButton';
 import { MenuToggle } from './MenuToggle';
 import { NavList } from './NavList';
+import { onScrollAway, placeFlyout, useRailCurrentInView, useRailLabels } from './railFloats';
 import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
 import { ThemeToggle } from './ThemeToggle';
 import { ToastProvider } from './Toast';
@@ -90,6 +99,9 @@ export function SiteFrame({ path, children }: Props) {
   const sideOpen = besidePage && !rail;
   const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
+  const layout = groups.map((group) => group.id).join();
+  useRailLabels(sideRef, rail, layout);
+  useRailCurrentInView(sideRef, rail, path, layout);
   // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").
   // Widening past 64rem closes it for good, so narrowing again does not open it unasked.
   if (besidePage && menu.open) menu.close();
@@ -219,11 +231,30 @@ type Flyout = {
 /**
  * One flyout open at a time, for the screen it was opened on and only in the rail. A press opens
  * it; Esc in it or on its button (the focus back to the button), a press outside it, a press on
- * another icon, or the focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
+ * another icon, the focus leaving it, or the rail's scroll closes it. Its element is the one marked
+ * `data-flyout` with its id.
  */
 function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | null>): Flyout {
   const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);
   const openId = rail && openOn?.path === path ? openOn.id : null;
+
+  // Beside its icon before it is painted, and gone when the rail scrolls the icon away from it.
+  useLayoutEffect(() => {
+    const rail = side.current;
+    const owner = openId && rail?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
+    if (!rail || !owner) return;
+    const stopPlacing = placeFlyout(owner);
+    const stopWatching = onScrollAway(rail, () => {
+      // A focus inside goes to the icon, not to nothing; the person's scroll stays.
+      if (owner.contains(document.activeElement))
+        owner.querySelector('button')?.focus({ preventScroll: true });
+      setOpenOn(null);
+    });
+    return () => {
+      stopPlacing();
+      stopWatching();
+    };
+  }, [openId, side]);
 
   useEffect(() => {
     const owner = openId && side.current?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
