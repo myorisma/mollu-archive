@@ -129,8 +129,8 @@ test('a member adds a student, writes its values, and the table saves a row', as
     const level = main(page).getByRole('textbox', { name: `${STUDENT} 레벨` });
     await expect(level).toHaveValue('90');
     await level.fill('85');
-    // Focus leaves the row: the name search is outside the table.
-    await sidePanel(page).getByRole('textbox', { name: '이름 검색' }).focus();
+    // Focus leaves the row: the filter button is outside the table.
+    await filterButton(page).focus();
     await expect(page.locator('.toast-text', { hasText: '저장했습니다.' })).toBeVisible();
     await page.reload();
     await expect(main(page).getByRole('textbox', { name: `${STUDENT} 레벨` })).toHaveValue('85');
@@ -186,6 +186,57 @@ test('the filters follow the main column at each width', async ({ page }) => {
     await page.keyboard.press('Escape');
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await expect(button).toBeFocused();
+  });
+
+  await test.step('초기화 stands after the button, and leaves the dropdown as it is', async () => {
+    const button = filterButton(page);
+    const reset = main(page).getByRole('button', { name: '초기화' });
+    const place = await page.locator('.mys-dropdown-box').evaluate((box) => {
+      const [opener, action] = [...box.children].map((each) => each.getBoundingClientRect());
+      return { gap: action.left - opener.right, height: action.height };
+    });
+    expect(place).toEqual({ gap: 8, height: 44 });
+    await button.click();
+    await reset.click();
+    await expect(reset).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // Nothing but the groups in it: 16px of padding and the 1px edge over the first.
+    expect(
+      await page
+        .locator('.mys-dropdown')
+        .evaluate(
+          (e) =>
+            (e.firstElementChild as Element).getBoundingClientRect().top -
+            e.getBoundingClientRect().top,
+        ),
+    ).toBe(17);
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('beside the table only where both fit whole, by the sidebar as it is', async () => {
+    const choose = (view: string) =>
+      main(page).getByRole('button', { name: view, exact: true }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(sidePanel(page)).toBeVisible();
+    await choose('자세히');
+    await expect(sidePanel(page)).toHaveCount(0);
+    await expect(filterButton(page)).toBeVisible();
+    await expect(frame).not.toHaveAttribute('data-rail', /.*/);
+    for (const [edge, collapse] of [
+      [1823, false],
+      [1655, true],
+    ] as const) {
+      if (collapse) await page.locator('.frame-collapse').click();
+      await page.setViewportSize({ width: edge - 1, height: 900 });
+      await expect(sidePanel(page), `at ${edge - 1}`).toHaveCount(0);
+      await page.setViewportSize({ width: edge, height: 900 });
+      await expect(sidePanel(page), `at ${edge}`).toBeVisible();
+    }
+    await page.locator('.frame-collapse').click();
+    await page.evaluate(() => localStorage.removeItem('mollu-archive.nav-collapsed'));
+    await page.reload();
+    await choose('간략히');
   });
 
   await test.step('phone: the floating button and the sheet', async () => {
@@ -427,12 +478,18 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     await page.emulateMedia({ forcedColors: 'active' });
     await expect.poll(shades, 'forced colors').toEqual(['none', 'none', '2px']);
     await page.emulateMedia({ forcedColors: null });
-    // The table takes the room beside the panel: whole at 1920, under the cue at 1440.
+    // Cut at 1280 beside the open sidebar, whole from 1440 (the filter in the dropdown).
     await box.evaluate((e) => e.scrollTo(0, 0));
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await expect.poll(cues, 'at 1440').toEqual({ start: null, end: END, lines: true });
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await expect.poll(cues, 'a table that fits').toEqual({ start: null, end: null, lines: true });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect.poll(cues, 'at 1280').toEqual({ start: null, end: END, lines: true });
+    for (const width of [1440, 1920]) {
+      await page.setViewportSize({ width, height: 1080 });
+      await expect
+        .poll(cues, `a table that fits, ${width}`)
+        .toEqual({ start: null, end: null, lines: true });
+      expect(await box.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+      expect(await page.locator('.mys-main').evaluate((e) => e.clientWidth)).toBe(1088);
+    }
     const column = () =>
       page.locator('.mys-body').evaluate((body) => {
         const [main, side] = [...body.children].map((each) => each.getBoundingClientRect());

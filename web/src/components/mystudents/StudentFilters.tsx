@@ -76,9 +76,10 @@ const CLASSES: readonly { value: Student['role']; en: string; ko: string }[] = [
   { value: 'striker', en: 'STRIKER', ko: '스트라이커' },
   { value: 'special', en: 'SPECIAL', ko: '스페셜' },
 ];
-const VIEWS: readonly { value: ViewMode; label: string }[] = [
-  { value: 'cards', label: '간략히' },
-  { value: 'table', label: '자세히' },
+/** The class is for the page's focus when the plate changes its place (67.1). */
+const VIEWS: readonly { value: ViewMode; label: string; className: string }[] = [
+  { value: 'cards', label: '간략히', className: 'mys-view-part' },
+  { value: 'table', label: '자세히', className: 'mys-view-part' },
 ];
 
 /** The funnel line icon (67.1b): 16px grid, 1.5px stroke, currentColor. */
@@ -262,19 +263,18 @@ export function ViewPlate({
 
 const countOf = ({ filter, view }: FilterState) => filterCount(filter, view === 'table');
 
-/** "초기화" (40 reset mark), shown only while a filter is set. */
-function ResetAction({ state }: { state: FilterState }) {
+/**
+ * "초기화" (40 reset mark), shown only while a filter is set. It leaves with the press: the focus
+ * goes to [focusNext].
+ */
+function ResetAction({ state, focusNext }: { state: FilterState; focusNext: () => void }) {
   if (countOf(state) === 0) return null;
   return (
     <button
       type="button"
       className="text-action mys-reset"
-      onClick={(event) => {
-        // It leaves with the press: the focus goes to the filter's first toggle.
-        event.currentTarget
-          .closest('.mys-panel, .mys-dropdown')
-          ?.querySelector<HTMLElement>('.segment')
-          ?.focus();
+      onClick={() => {
+        focusNext();
         state.setFilter(EMPTY_FILTER);
       }}
     >
@@ -286,14 +286,18 @@ function ResetAction({ state }: { state: FilterState }) {
 /** The side panel (67.1a): a surface titled 필터 및 정렬, sticky beside the grid. */
 export function SidePanel({ state }: { state: FilterState }) {
   const titleId = useId();
+  const panel = useRef<HTMLElement>(null);
   return (
-    <section className="mys-panel" aria-labelledby={titleId}>
+    <section ref={panel} className="mys-panel" aria-labelledby={titleId}>
       <div className="mys-panel-head">
         <h2 id={titleId} className="mys-panel-title">
           <FunnelIcon />
           필터 및 정렬
         </h2>
-        <ResetAction state={state} />
+        <ResetAction
+          state={state}
+          focusNext={() => panel.current?.querySelector<HTMLElement>('.segment')?.focus()}
+        />
       </div>
       <FilterGroups state={state} withView />
     </section>
@@ -319,7 +323,7 @@ function ButtonWords({ count }: { count: number }) {
 /**
  * Step 2 (67.1): 보기 방식 and the 필터 및 정렬 button above the count; the button opens a
  * non-modal dropdown panel. Esc, the button or a press outside closes it, the focus back on the
- * button.
+ * button. 초기화 stands after the button, in its box, so that a press on it closes nothing.
  */
 export function DropdownFilters({ state }: { state: FilterState }) {
   const [open, setOpen] = useState(false);
@@ -362,10 +366,8 @@ export function DropdownFilters({ state }: { state: FilterState }) {
         >
           <ButtonWords count={countOf(state)} />
         </button>
+        <ResetAction state={state} focusNext={() => button.current?.focus()} />
         <div id={panelId} className="mys-dropdown" hidden={!open}>
-          <div className="mys-panel-head">
-            <ResetAction state={state} />
-          </div>
           <FilterGroups state={state} withView={false} />
         </div>
       </div>

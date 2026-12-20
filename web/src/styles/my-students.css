@@ -2,9 +2,10 @@
 
 /*
  * The page: h1, the lead line, then the grid (or the table) with the 필터 및 정렬 panel at its right
- * while the main column has 52.5rem (the page measures it, MyStudentsPage.tsx). The grid grows by
- * whole 5rem cards with 6px between, at most 12 (1026px); past that the grid and the panel stay
- * together at the left and the extra width stays empty on the right (67.1).
+ * while the main column has 52.5rem, or 94rem for the table (the page measures it,
+ * MyStudentsPage.tsx). The grid grows by whole 5rem cards with 6px between, at most 12 (1026px);
+ * past that the grid and the panel stay together at the left and the extra width stays empty on the
+ * right (67.1).
  */
 .page > .mys {
   max-width: none;
@@ -34,7 +35,7 @@
   grid-template-columns: minmax(0, 68rem) 24.5rem;
 }
 
-.mys-body.is-side.is-table > .mys-main {
+.mys-body.is-table > .mys-main {
   max-width: 68rem;
 }
 
@@ -243,6 +244,9 @@
 
 .mys-dropdown-box {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .mys-badge {
@@ -538,15 +542,18 @@
   white-space: nowrap;
 }
 
-/* Beside the panel, narrower than in the editor, so the table fits on a wide screen (67.2). */
-.is-side .mys-table thead tr + tr th {
-  padding-inline: var(--space-1);
-}
+/* Narrower than in the editor, so the table fits on a wide screen; under 64rem it scrolls anyway and
+   a finger needs the room (67.2). */
+@media (width >= 64rem) {
+  .mys-table thead tr + tr th {
+    padding-inline: var(--space-1);
+  }
 
-.is-side .mys-table .growth-input:not(.mys-table-date) {
-  width: 2.25rem;
-  margin-inline: 3px;
-  padding: 0;
+  .mys-table .growth-input:not(.mys-table-date) {
+    width: 2.25rem;
+    margin-inline: 3px;
+    padding: 0;
+  }
 }
 
 .mys-table-date {

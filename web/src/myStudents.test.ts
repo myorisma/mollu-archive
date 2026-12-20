@@ -248,9 +248,15 @@ describe('layout by the main column (direction.md 67.1)', () => {
   });
 
   it('puts the filters beside from 52.5rem, in a dropdown under it, in a sheet on a phone', () => {
-    expect(filterPlace(840, 16, false)).toBe('side');
-    expect(filterPlace(839, 16, false)).toBe('dropdown');
-    expect(filterPlace(2000, 16, true)).toBe('sheet');
+    expect(filterPlace(840, 16, false, false)).toBe('side');
+    expect(filterPlace(839, 16, false, false)).toBe('dropdown');
+    expect(filterPlace(2000, 16, true, false)).toBe('sheet');
+  });
+
+  it('puts them beside the table only where both fit whole, from 94rem', () => {
+    expect(filterPlace(1504, 16, false, true)).toBe('side');
+    expect(filterPlace(1503, 16, false, true)).toBe('dropdown');
+    expect(filterPlace(2000, 16, true, true)).toBe('sheet');
   });
 
   it('collapses the sidebar on 내 학생 only, measured as if it were open, and a choice wins', () => {

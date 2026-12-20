@@ -241,14 +241,20 @@ export function cardLabel(name: string, mine: MyStudent | undefined): string {
 }
 
 /**
- * The 필터 및 정렬 place by the main column's content width (67.1): the side panel from 52.5rem,
- * the dropdown under it, the sheet under 40rem of window.
+ * The 필터 및 정렬 place by the main column's content width (67.1): the side panel from 52.5rem
+ * beside the cards and from 94rem beside the table, where both fit whole; the dropdown under it,
+ * the sheet under 40rem of window.
  */
 export type FilterPlace = 'side' | 'dropdown' | 'sheet';
 
-export function filterPlace(contentWidth: number, rem: number, phone: boolean): FilterPlace {
+export function filterPlace(
+  contentWidth: number,
+  rem: number,
+  phone: boolean,
+  table: boolean,
+): FilterPlace {
   if (phone) return 'sheet';
-  return contentWidth >= 52.5 * rem ? 'side' : 'dropdown';
+  return contentWidth >= (table ? 94 : 52.5) * rem ? 'side' : 'dropdown';
 }
 
 /**
