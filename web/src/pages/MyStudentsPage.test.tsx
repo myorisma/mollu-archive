@@ -707,6 +707,96 @@ describe('내 학생 (direction.md 67)', () => {
     expect(server.requests()).not.toContain('POST /logout');
   });
 
+  it('says in the menu drawer that a logout was stopped, once, until the value is saved', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    let answer = () => new Response(null, { status: 500 });
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': () => answer(),
+    });
+    await open();
+    const text = '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.';
+    const drawer = document.querySelector('.frame-drawer-dialog') as HTMLElement;
+    const band = () => drawer.querySelector('.frame-alert')?.textContent;
+    const type = (value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨', hidden: true }), {
+        target: { value },
+      });
+    await click(screen.getByRole('button', { name: '메뉴' }));
+    for (const value of ['999', '90']) {
+      type(value);
+      await click(within(drawer).getByRole('button', { name: '로그아웃' }));
+      expect(band()).toBe(text);
+      expect(drawer.hasAttribute('open')).toBe(true);
+      expect([...document.querySelectorAll('.toast-text')].map((e) => e.textContent)).not.toContain(
+        text,
+      );
+    }
+    expect(server.requests()).not.toContain('POST /logout');
+    // Saved from the table: the band no longer holds.
+    answer = () => Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] });
+    vi.useFakeTimers();
+    fireEvent.blur(screen.getByRole('textbox', { name: '아루 레벨', hidden: true }));
+    await tick(ROW_SAVE_DELAY_MS);
+    expect(band()).toBeUndefined();
+  });
+
+  it('does not say a stopped logout once the person has left the table', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const put = deferred();
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': () => put.promise,
+    });
+    const router = await open();
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '90' },
+    });
+    const drawer = document.querySelector('.frame-drawer-dialog') as HTMLElement;
+    await click(screen.getByRole('button', { name: '메뉴' }));
+    await click(within(drawer).getByRole('button', { name: '로그아웃' }));
+    await act(async () => {
+      await router.navigate('/me');
+      await settle();
+    });
+    await act(async () => {
+      put.resolve(new Response(null, { status: 500 }));
+      await settle();
+    });
+    expect(document.querySelector('.frame-alert')).toBeNull();
+    // The failed save itself is told, once, and the person stays logged in.
+    expect([...document.querySelectorAll('.toast-text')].map((e) => e.textContent)).toEqual([
+      '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    ]);
+    expect(server.requests()).not.toContain('POST /logout');
+  });
+
+  it('still says a stopped logout, and takes it back, when the value changed during the save', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const put = deferred();
+    serve([owned(10, { spec: { star: 5 } })], { 'PUT /api/v1/me/students': () => put.promise });
+    await open();
+    const type = (value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨', hidden: true }), {
+        target: { value },
+      });
+    type('90');
+    const drawer = document.querySelector('.frame-drawer-dialog') as HTMLElement;
+    const band = () => drawer.querySelector('.frame-alert')?.textContent;
+    await click(screen.getByRole('button', { name: '메뉴' }));
+    await click(within(drawer).getByRole('button', { name: '로그아웃' }));
+    // Back to what is saved, and off it again: the screen's question was set anew.
+    type('');
+    type('95');
+    await act(async () => {
+      put.resolve(new Response(null, { status: 500 }));
+      await settle();
+    });
+    expect(band()).toBe(
+      '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.',
+    );
+    type('');
+    expect(band()).toBeUndefined();
+  });
+
   it('asks for the list only after the save that left with the screen', async () => {
     localStorage.setItem(VIEW_STORAGE_KEY, 'table');
     const put = deferred();

@@ -41,12 +41,16 @@ type AccountValue = {
   /**
    * Whether 로그아웃 may go on: the screen's question when it set one (the editor with edits not
    * saved asks whether to leave them), else true at once, so that a logout with no question
-   * starts in the same task as the press.
+   * starts in the same task as the press. [say] shows why not where the press was, for a press in
+   * the menu drawer, whose modal covers the page's toasts; null takes the words back.
    */
-  mayLogOut: () => true | Promise<boolean>;
+  mayLogOut: (say?: Say) => true | Promise<boolean>;
   /** The screen's question for [mayLogOut], or null to take it back. */
-  setLogoutQuestion: (ask: (() => Promise<boolean>) | null) => void;
+  setLogoutQuestion: (ask: LogoutQuestion | null) => void;
 };
+
+type Say = (message: string | null) => void;
+type LogoutQuestion = (say?: Say) => Promise<boolean>;
 
 const AccountContext = createContext<AccountValue | null>(null);
 
@@ -95,9 +99,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // A ref, not state: setting the question draws nothing.
-  const question = useRef<(() => Promise<boolean>) | null>(null);
-  const mayLogOut = useCallback(() => question.current?.() ?? true, []);
-  const setLogoutQuestion = useCallback((ask: (() => Promise<boolean>) | null) => {
+  const question = useRef<LogoutQuestion | null>(null);
+  const mayLogOut = useCallback((say?: Say) => question.current?.(say) ?? true, []);
+  const setLogoutQuestion = useCallback((ask: LogoutQuestion | null) => {
     question.current = ask;
   }, []);
 
