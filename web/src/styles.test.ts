@@ -1204,7 +1204,7 @@ describe('the sidebar account place and the menu list cue', () => {
 
   it("keeps the plate's height, two rows' when remembered, an icon's in the rail", () => {
     expect(onlyRule('.frame-account-place').get('min-height')).toBe('2.9375rem');
-    expect(onlyRule('.frame-account-place[data-rows="2"]').get('min-height')).toBe('4.3125rem');
+    expect(onlyRule('.frame-account-place[data-rows="2"]').get('min-height')).toBe('4.375rem');
     expect(
       onlyRule('.frame-side[data-collapsed] .frame-account-place', wide).get('min-height'),
     ).toBe('2.75rem');
@@ -1223,8 +1223,19 @@ describe('the sidebar account place and the menu list cue', () => {
     expect([...onlyRule(both, forced)]).toEqual([['background', 'none']]);
   });
 
-  it('keeps the cue under the foot, which covers the end of the list in a low window', () => {
-    expect(onlyRule(scroll, wide).get('isolation')).toBe('isolate');
+  it('scrolls the whole open sidebar, its foot at the end, where its parts do not fit', () => {
+    expect(onlyRule('.site-frame > .frame-side', wide).get('overflow-y')).toBe('auto');
+    expect(onlyRule('.frame-side .frame-foot', wide).has('position')).toBe(false);
+    // In px: a percentage basis would count the whole list into the menu's height.
+    expect(onlyRule(scroll, wide).get('flex')).toBe('1 1 0px');
+    expect(onlyRule(scroll, wide).get('min-height')).toBe('calc(6rem + 8px)');
+    // The rail keeps its own: nothing clips its flyouts, and its foot sticks.
+    expect(onlyRule('.site-frame > .frame-side[data-collapsed]', wide).get('overflow')).toBe(
+      'visible',
+    );
+    expect(onlyRule('.frame-side[data-collapsed] .frame-foot', wide).get('position')).toBe(
+      'sticky',
+    );
   });
 
   it('keeps a row the focus scrolls to clear of the cue', () => {
