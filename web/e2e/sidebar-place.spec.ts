@@ -52,11 +52,16 @@ async function inquiryTop(page: Page): Promise<number> {
     .evaluate((link) => link.getBoundingClientRect().top);
 }
 
-for (const { who, name, rows } of [
-  { who: 'a guest', name: null, rows: null },
-  { who: 'a name of 2 letters', name: '하나', rows: null },
-  { who: 'a name of 6 letters, remembered', name: '가나다라마바', rows: '2' },
-  { who: 'a name of 16 letters, remembered', name: '가나다라마바사아자차카타파하가나', rows: '2' },
+for (const { who, name, rows, plate } of [
+  { who: 'a guest', name: null, rows: null, plate: null },
+  { who: 'a name of 2 letters', name: '하나', rows: null, plate: 47 },
+  { who: 'a name of 8 letters, remembered', name: '가나다라마바사아', rows: '2', plate: 69 },
+  {
+    who: 'a name of 16 letters, remembered',
+    name: '가나다라마바사아자차카타파하가나',
+    rows: '2',
+    plate: 66,
+  },
 ]) {
   test(`the account's answer does not move 제안/문의: ${who}`, async ({ page }) => {
     if (name) await signUp(page, MEMBER_SUBJECT, name);
@@ -73,8 +78,15 @@ for (const { who, name, rows } of [
     await expect(
       placeOf(page).getByRole('button', { name: name ? '로그아웃' : '로그인' }),
     ).toBeVisible();
-    expect(await inquiryTop(page)).toBeCloseTo(before, 1);
+    // Within half a pixel: the two-row plate is 69.4px in its 69px place.
+    expect(Math.abs((await inquiryTop(page)) - before)).toBeLessThan(0.5);
     expect(await storedRows(page)).toBe(rows);
+    if (plate) {
+      const drawn = placeOf(page).locator('.frame-account');
+      expect(await drawn.evaluate((each) => Math.round(each.getBoundingClientRect().height))).toBe(
+        plate,
+      );
+    }
   });
 }
 
@@ -203,7 +215,21 @@ test('the list says at each edge that rows are hidden, in forced colours too', a
   await page.setViewportSize({ width: 1280, height: 450 });
   await expect.poll(cues).toEqual({ above: null, below: null });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect.poll(async () => (await cues()).below).toEqual(cue);
+  // Scrolling by itself again, the cue follows wherever the browser left the list.
+  await expect
+    .poll(async () => {
+      const { above, below } = await cues();
+      const hidden = await listOf(page).evaluate((list) => ({
+        above: list.scrollTop > 1,
+        below: list.scrollHeight - list.clientHeight - list.scrollTop > 1,
+      }));
+      return (
+        (hidden.above || hidden.below) &&
+        (above !== null) === hidden.above &&
+        (below !== null) === hidden.below
+      );
+    })
+    .toBe(true);
   await page.locator('.frame-side').getByRole('button', { name: '사이드 메뉴 접기' }).click();
   await expect.poll(cues).toEqual({ above: null, below: null });
 });

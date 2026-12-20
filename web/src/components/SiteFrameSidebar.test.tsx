@@ -367,7 +367,7 @@ describe("the current page's row", () => {
   it('comes into view when the open sidebar comes back', async () => {
     const frame = frameAt('/me/students');
     await frame.answer(Response.json(member()));
-    // The browser drops the scroll of a list that does not scroll.
+    // As if the scroll were lost meanwhile.
     frame.press('사이드 메뉴 접기');
     frame.list.scrollTop = 0;
     frame.press('사이드 메뉴 펼치기');
