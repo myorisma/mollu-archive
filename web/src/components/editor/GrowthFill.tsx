@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Member } from '../../api';
 import { errorMessage } from '../../errorMessages';
 import { fillLine, fillParty } from '../../myStudents';
@@ -8,6 +8,8 @@ import { focusPressed, useEditor } from './EditorContext';
 import type { Owned } from './useOwned';
 
 const FILL = '내 학생으로 채우기';
+/** How long the read may take before the button says so: the same wait as the list's bar (39). */
+const WAIT_MS = 150;
 const fillFocus = (party: number) => `fill-${party}`;
 
 /**
@@ -39,16 +41,31 @@ export function GrowthFill({ index, onFill }: { index: number; onFill: (from: Ow
   }, [index]);
   useEffect(() => () => shown.current?.dismiss(), []);
 
+  /** A press of this button is reading, and for long enough to say so. */
+  const [reading, setReading] = useState(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!reading) return;
+    const timer = setTimeout(() => setSlow(true), WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [reading]);
+
   if (members === undefined || owned.size === 0) return null;
 
   async function fill() {
     let from: Owned | null;
+    setReading(true);
     try {
       from = await askOwned();
     } catch (error) {
       if (at.current !== null)
         toast('error', errorMessage(error, '내 학생을 불러오지 못했습니다.'));
       return;
+    } finally {
+      setReading(false);
     }
     const party = at.current;
     if (from === null || party === null) return;
@@ -91,13 +108,18 @@ export function GrowthFill({ index, onFill }: { index: number; onFill: (from: Ow
       className="text-action growth-fill"
       data-focus={fillFocus(index)}
       inert={locked || undefined}
+      aria-disabled={slow || undefined}
       onClick={(event) => {
         // Safari leaves the focus on the page: the toast gives it back to this button.
         focusPressed(event);
-        void fill();
+        if (!reading) void fill();
       }}
     >
-      {FILL}
+      {/* Its own words stay under the others, so the button keeps their width (67.5). */}
+      <span className={slow ? 'growth-fill-under' : undefined} aria-hidden={slow || undefined}>
+        {FILL}
+      </span>
+      {slow && <span>불러오는 중…</span>}
     </button>
   );
 }
