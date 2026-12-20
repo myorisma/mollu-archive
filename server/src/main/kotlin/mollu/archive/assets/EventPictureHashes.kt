@@ -71,9 +71,9 @@ object EventPictureHashes {
             859 to "91d1ef029b411c19ea16ea102b518c2c36ce72dea4eac5662fbe6c8c2cd0b168",
             860 to "ff232e55cd3e8285839ca1c0c8ab841ca821922cefab8a9f171751828c1b425c",
             861 to "f4c99e1ce64d2f94f44f4a5443633ec8db5ab468ce82a768f033b7c01f59161d",
-            862 to "9ed047bef9b4682b5f488aa2d5c407808e033f2cd940c230e8e8acbc8e4ab6c4",
-            864 to "3359f244e65e695b1110b9cf8ac4338cb745bf9daba9d4b1ae0f57b4fdd4069f",
-            865 to "79c5d39246d7dfa301fecac19009da5a7c55710983eb572a14243b6cd36e1db0",
+            862 to "52fba60125031ea76ffd609909fd7ce1351490a8a3a1ee667cfa992bb432d7b5",
+            864 to "bb17a698ddb22a070782ef576ddf8ac8fb3f6b13d1fac7cd0c40784cffded6f7",
+            865 to "4414e2a25fbf83d83c40f0d6902286e1503dc7bc7f12a869b7fa9b596988e441",
         )
 
     /** The round event pictures. */
@@ -138,9 +138,9 @@ object EventPictureHashes {
             859 to "9af2c29c5e881c1c03aa0c97bab9541511ada3afc038e9eb45cc809817004a87",
             860 to "aa0833afb4bb6fb4a3849707efac93d47f3412e046be6cf7f7dc9ee427762f40",
             861 to "6265f872546b236de1b6152e1b51b70b2982cc2ac27972d0746b117665a66691",
-            862 to "07aada7f326c0da45107bb1804435c4cdbc2647c80304a77977d73097eb4ea40",
-            864 to "c572e0b248d474d26d14f923e5d2d294c872da837cf807afed3634fb7ccab7b0",
-            865 to "a08922a6814e5e40fbbc86e0371fc1c2776f04fc033827312dcfae565de578cf",
+            862 to "02de732b4c3173ba7984b6d348b32bdaf3324628c95510174613a19342a19605",
+            864 to "8f30c5ed6b593539fff2344433e03dd167694135b2c9d917d94d8090f3a95f6c",
+            865 to "e9393014dced3f0ad5143afa0364810297abd8e2957a73ee48f4fabdddfb7031",
         )
 
     /**
