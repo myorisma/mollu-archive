@@ -9,11 +9,14 @@ import mollu.archive.assets.AssetsProperties
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
+import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
+import mollu.archive.schedule.KST
 import mollu.archive.schedule.openEnd
 import mollu.archive.tactic.PortraitFace
 import org.jooq.Condition
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import java.time.LocalDate
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
@@ -46,8 +50,8 @@ class BaseDataController(
         description = "Every student.",
         content = [MediaContent(schema = Schema(implementation = StudentListResponse::class))],
     )
-    // Three statements (aliases, EX step tags, then students): one snapshot, as for the bosses
-    // below.
+    // Four statements (aliases, EX step tags, the pickup banners, then students): one snapshot, as for
+    // the bosses below.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun students(): StudentListResponse {
         val aliases =
@@ -59,6 +63,22 @@ class BaseDataController(
                 .fetch()
                 .groupBy({ it.value1()!! }, { it.value2()!! })
         val exTags = dsl.exTags(STUDENT_EX_TAGS.ENABLED.isTrue).groupBy({ it.studentId }, { it.tag })
+        val releasedOn = mutableMapOf<Int, LocalDate>()
+        dsl
+            .select(
+                RECRUITMENT_BANNERS.PICKUP_STUDENT_ID,
+                RECRUITMENT_BANNERS.SECOND_PICKUP_STUDENT_ID,
+                RECRUITMENT_PERIODS.STARTS_AT,
+            ).from(RECRUITMENT_BANNERS)
+            .join(RECRUITMENT_PERIODS)
+            .on(RECRUITMENT_PERIODS.ID.eq(RECRUITMENT_BANNERS.PERIOD_ID))
+            // A pickup that has happened: a 미래시 banner is no release yet.
+            .where(RECRUITMENT_PERIODS.STARTS_AT.le(DSL.currentOffsetDateTime()))
+            .fetch()
+            .forEach { r ->
+                val day = r.value3()!!.atZoneSameInstant(KST).toLocalDate()
+                listOfNotNull(r.value1(), r.value2()).forEach { releasedOn.merge(it, day, ::minOf) }
+            }
         return StudentListResponse(
             dsl.selectFrom(STUDENTS).orderBy(STUDENTS.ID.asc()).fetch().map { r ->
                 StudentResponse(
@@ -76,8 +96,11 @@ class BaseDataController(
                     linkedStudentId = r.linkedStudentId,
                     aliases = aliases[r.id].orEmpty(),
                     exTags = exTags[r.id].orEmpty(),
+                    position = r.position?.let { code<Position>(it) },
+                    releasedOn = releasedOn[r.id],
                 )
             },
+            anyReleasedOn = releasedOn.isNotEmpty(),
         )
     }
 

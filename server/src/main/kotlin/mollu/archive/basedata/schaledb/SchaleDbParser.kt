@@ -5,6 +5,7 @@ import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Position
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
@@ -178,6 +179,11 @@ class SchaleDbParser(
                         ?.takeIf(::isInt)
                         ?.intValue()
                         ?.takeIf { it in 1..3 },
+                position =
+                    node
+                        .field("Position")
+                        ?.takeIf { it.isString }
+                        ?.let { Position.fromSchaleDb(it.stringValue()) },
                 officialLine = node.officialLine(),
                 birthday = node.birthday(),
             )

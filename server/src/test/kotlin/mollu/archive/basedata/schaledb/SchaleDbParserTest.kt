@@ -5,6 +5,7 @@ import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Position
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
@@ -122,6 +123,17 @@ class SchaleDbParserTest {
                     .single { it.id == id }
                     .starGrade
             },
+        )
+    }
+
+    /** The position (spec 6.2 `position`): `Position` Front, Middle or Back; another value or none is none. */
+    @Test
+    fun `the position is Position, and an unknown value is none`() {
+        val students = parser.parse(SchaleDbFixtures.files(students = "students-kind.min.json")).students
+        assertEquals(emptyMap(), students.failedKeys)
+        assertEquals(
+            listOf(Position.FRONT, Position.BACK, Position.MIDDLE, null, null),
+            (91001..91005).map { id -> students.items.single { it.id == id }.position },
         )
     }
 
