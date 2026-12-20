@@ -19,6 +19,7 @@ import {
   removeStep,
   renameParty,
   restoreMember,
+  restoreMembers,
   sameContent,
   setAssist,
   setBlockStudent,
@@ -716,6 +717,20 @@ describe('a whole spec', () => {
     expect(special(setMemberSpec(before, 0, 'special1', { level: 1 })).spec).toEqual({ level: 1 });
     expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', {})).members[0]).toBe(false);
     expect('spec' in firstParty(setMemberSpec(before, 0, 'striker1', null)).members[0]).toBe(false);
+  });
+});
+
+describe('restoreMembers', () => {
+  it('finds the party wherever it is now, and changes nothing once its members changed', () => {
+    const before = addParty(content());
+    const old = firstParty(before).members;
+    const filled = setSpec(before, 0, 'striker1', 'level', 50);
+    const from = firstParty(filled).members;
+    const back = restoreMembers(moveParty(filled, 0, 1), from, old);
+    expect(back.document.parties[1].members).toEqual(old);
+    expect(back.document.parties[0].members).toEqual([]);
+    const later = setSpec(filled, 0, 'striker1', 'level', 51);
+    expect(restoreMembers(later, from, old)).toBe(later);
   });
 });
 

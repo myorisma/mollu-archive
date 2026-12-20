@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { MyStudent } from '../api';
 import { editResponse, editServer } from '../testing/editorFixtures';
-import { problem, settle } from '../testing/fakeServer';
+import { heldAnswer, problem, settle } from '../testing/fakeServer';
 import { EXAMPLE } from '../testing/tacticFixtures';
 import { doneToast } from '../testing/toasts';
 
@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openEditor(mine: () => Response) {
+async function openEditor(mine: () => Response | Promise<Response>) {
   const server = editServer({ [MINE]: mine }, editResponse(EXAMPLE));
   const router = createMemoryRouter(routes, { initialEntries: ['/tactics/T1/edit'] });
   render(<App router={router} />);
@@ -38,6 +38,12 @@ async function openEditor(mine: () => Response) {
 const growth = () => within(screen.getByRole('group', { name: '학생 상세 스펙' }));
 const level = (name: string) =>
   growth().getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${name} 레벨`) });
+const tab = (name: string) => screen.getByRole('tab', { name: new RegExp(`^${name}`) });
+/** Presses the button, which reads 내 학생 before it fills. */
+async function pressFill() {
+  fireEvent.click(fillButton());
+  await act(() => settle());
+}
 const fillButton = () => screen.getByRole('button', { name: FILL });
 const undo = () => screen.queryByRole('button', { name: '되돌리기' });
 const pressUndoKey = () => fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
@@ -55,9 +61,9 @@ describe('내 학생으로 채우기', () => {
     await openEditor(
       answer([owned(10001, { star: 4, level: 77, bondRank: 12, skills: { ex: 3 } })]),
     );
-    fireEvent.click(fillButton());
+    await pressFill();
     expect(level('시험학생일').value).toBe('77');
-    expect(doneToast()).toBe('1명을 채웠습니다. 1명은 내 학생에 없습니다.');
+    expect(doneToast()).toBe('1명을 채웠습니다.');
     expect(undo()).not.toBeNull();
 
     // One step back takes every value, and the toast goes with what it would undo.
@@ -68,7 +74,7 @@ describe('내 학생으로 채우기', () => {
 
   it('되돌리기 takes back the fill alone, as a step of its own', async () => {
     await openEditor(answer([owned(10001, { level: 77 })]));
-    fireEvent.click(fillButton());
+    await pressFill();
     const title = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
     fireEvent.change(title, { target: { value: '그 뒤의 제목' } });
     fireEvent.click(undo() as HTMLElement);
@@ -82,12 +88,12 @@ describe('내 학생으로 채우기', () => {
 
   it('the toast goes at the next change in the party, and when the editor is left', async () => {
     await openEditor(answer([owned(10001, { level: 77 })]));
-    fireEvent.click(fillButton());
+    await pressFill();
     fireEvent.change(level('시험학생일'), { target: { value: '78' } });
     await waitFor(() => expect(undo()).toBeNull());
     expect(level('시험학생일').value).toBe('78');
 
-    fireEvent.click(fillButton());
+    await pressFill();
     expect(undo()).not.toBeNull();
     fireEvent.click(screen.getByRole('link', { name: /택틱 페이지로 가기/ }));
     const leave = screen.queryByRole('button', { name: '나가기' });
@@ -97,18 +103,122 @@ describe('내 학생으로 채우기', () => {
 
   it('has nothing to take back when nothing changed', async () => {
     await openEditor(answer([owned(10005, { level: 77 })]));
-    fireEvent.click(fillButton());
-    expect(doneToast()).toBe('2명은 내 학생에 없습니다.');
+    await pressFill();
+    expect(doneToast()).toBe('1명은 내 학생에 없습니다.');
     expect(undo()).toBeNull();
   });
 
   it('reads 내 학생 again when the window is looked at again', async () => {
     let list: MyStudent[] = [];
-    await openEditor(() => Response.json({ students: list }));
+    const server = await openEditor(() => Response.json({ students: list }));
     list = [owned(10001, { level: 60 })];
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await act(() => settle());
+    expect(server.requests().filter((each) => each === MINE)).toHaveLength(1);
+    hidden.mockRestore();
     act(() => void document.dispatchEvent(new Event('visibilitychange')));
     await waitFor(() => fillButton());
-    fireEvent.click(fillButton());
+    await pressFill();
     expect(level('시험학생일').value).toBe('60');
+  });
+
+  it('keeps 되돌리기 when a second press finds nothing to change, with no step of its own', async () => {
+    await openEditor(answer([owned(10001, { level: 77 })]));
+    await pressFill();
+    await pressFill();
+    expect(doneToast()).toBe('바꿀 값이 없습니다.');
+    expect(undo()).not.toBeNull();
+    pressUndoKey();
+    expect(level('시험학생일').value).toBe('');
+  });
+
+  it('fills from 내 학생 as it is at the press, not as the editor read it before', async () => {
+    let now = 60;
+    await openEditor(() => Response.json({ students: [owned(10001, { level: now })] }));
+    now = 61;
+    await pressFill();
+    expect(level('시험학생일').value).toBe('61');
+  });
+
+  /** 내 학생 read at once as the editor opens, and held from then on. */
+  async function openHeld() {
+    const held = heldAnswer();
+    const mine = () => Response.json({ students: [owned(10001, { level: 77 })] });
+    let first = true;
+    const server = await openEditor(() => {
+      if (!first) return held.answer();
+      first = false;
+      return mine();
+    });
+    const release = async () => {
+      held.release(mine());
+      await act(() => settle());
+    };
+    return { server, release };
+  }
+
+  it('reads once for two quick presses, and fills what is there when the answer comes', async () => {
+    const { server, release } = await openHeld();
+    await pressFill();
+    await pressFill();
+    expect(server.requests().filter((each) => each === MINE)).toHaveLength(2);
+    expect(undo()).toBeNull();
+    // Typing goes on meanwhile: it stays, and the fill is no part of its undo step.
+    const title = screen.getByRole<HTMLInputElement>('textbox', { name: '택틱 제목' });
+    act(() => title.focus());
+    fireEvent.change(title, { target: { value: '읽는 사이의 제목' } });
+    await release();
+    expect(level('시험학생일').value).toBe('77');
+    expect(title.value).toBe('읽는 사이의 제목');
+    act(() => title.blur());
+    pressUndoKey();
+    expect(level('시험학생일').value).toBe('');
+    expect(title.value).toBe('읽는 사이의 제목');
+  });
+
+  it('says nothing when the editor was left while it read', async () => {
+    const { release } = await openHeld();
+    await pressFill();
+    fireEvent.click(screen.getByRole('link', { name: /택틱 페이지로 가기/ }));
+    await act(() => settle());
+    await release();
+    expect(document.querySelectorAll('.toast')).toHaveLength(0);
+  });
+
+  it('changes nothing and says so when 내 학생 cannot be read at the press', async () => {
+    let fails = false;
+    const mine = [owned(10001, { level: 77 })];
+    await openEditor(() => (fails ? problem(500) : Response.json({ students: mine })));
+    fails = true;
+    await pressFill();
+    expect(level('시험학생일').value).toBe('');
+    expect(screen.getByRole('alert').textContent).toMatch(/^내 학생을 불러오지 못했습니다\./);
+    fails = false;
+    await pressFill();
+    expect(level('시험학생일').value).toBe('77');
+  });
+
+  it('되돌리기 goes to the party it changes, as 실행 취소 does', async () => {
+    await openEditor(answer([owned(10001, { level: 77 })]));
+    await pressFill();
+    fireEvent.click(screen.getByRole('button', { name: '+ 파티 추가' }));
+    expect(tab('1파티').getAttribute('aria-selected')).toBe('false');
+    const button = undo() as HTMLElement;
+    act(() => button.focus());
+    fireEvent.click(button);
+    await act(() => settle());
+    expect(tab('1파티').getAttribute('aria-selected')).toBe('true');
+    expect(level('시험학생일').value).toBe('');
+    expect(document.activeElement).toBe(fillButton());
+  });
+
+  it('puts the value over a wrong text typed on the same one', async () => {
+    await openEditor(answer([owned(10001, { level: 77 })]));
+    await pressFill();
+    fireEvent.change(level('시험학생일'), { target: { value: '7a' } });
+    expect(level('시험학생일').value).toBe('7a');
+    await pressFill();
+    expect(level('시험학생일').value).toBe('77');
   });
 });

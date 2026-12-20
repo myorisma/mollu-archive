@@ -205,7 +205,7 @@ export function starChoice(spec: MemberSpec | null | undefined): string {
 
 /**
  * 내 학생으로 채우기 (67.5, plan 7): [content] with the values of the party's owned students in their
- * rows. A value 내 학생 leaves empty keeps the row's; the star and the weapon's star are one value,
+ * rows, but for a 조력자, who is another player's student. A value 내 학생 leaves empty keeps the row's; the star and the weapon's star are one value,
  * and a star under 5 takes out the values that open at 5, as when it is picked.
  */
 export function fillParty(
@@ -216,7 +216,7 @@ export function fillParty(
   const members = content.document.parties[index]?.members ?? [];
   return members.reduce((now, member) => {
     const mine = owned.get(member.studentId)?.spec;
-    if (!hasSpec(mine)) return now;
+    if (member.assist || !hasSpec(mine)) return now;
     let next: MemberSpec = member.spec ?? {};
     for (const path of SPEC_PATHS) {
       const value = readSpec(mine, path);
@@ -227,20 +227,27 @@ export function fillParty(
   }, content);
 }
 
-/** What 내 학생으로 채우기 did, for its toast: "3명을 채웠습니다. 1명은 내 학생에 없습니다." (67.5). */
+/**
+ * What 내 학생으로 채우기 did to [before], for its toast (67.5): "3명을 채웠습니다. 1명은 내 학생에
+ * 없습니다.", the rows that changed and the students not owned, or why nothing changed. A 조력자 is in
+ * neither number.
+ */
 export function fillLine(
-  members: readonly Member[],
+  before: readonly Member[],
+  after: readonly Member[],
   owned: ReadonlyMap<number, MyStudent>,
 ): string {
-  const filled = members.filter(({ studentId }) => hasSpec(owned.get(studentId)?.spec)).length;
-  const missing = members.filter(({ studentId }) => !owned.has(studentId)).length;
-  if (filled === 0 && missing === 0) return '내 학생에 적은 값이 없습니다.';
-  return [
-    filled > 0 && `${filled}명을 채웠습니다.`,
-    missing > 0 && `${missing}명은 내 학생에 없습니다.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const own = before.filter((member) => !member.assist);
+  if (own.length === 0) return '채울 학생이 없습니다.';
+  const changed = before.filter((member, at) => member !== after[at]).length;
+  const missing = own.filter(({ studentId }) => !owned.has(studentId)).length;
+  const written = own.some(({ studentId }) => hasSpec(owned.get(studentId)?.spec));
+  const said: string[] = [];
+  if (changed > 0) said.push(`${changed}명을 채웠습니다.`);
+  else if (written) said.push('바꿀 값이 없습니다.');
+  else if (missing < own.length) said.push('내 학생에 적은 값이 없습니다.');
+  if (missing > 0) said.push(`${missing}명은 내 학생에 없습니다.`);
+  return said.join(' ');
 }
 
 export const DATE_PROBLEM = '날짜를 YYYY-MM-DD로 입력해 주세요.';

@@ -1,6 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, expectFits, openEditor, seriousViolations } from './editor';
+import { createTactic, expectFits, openEditor, SMALL_DOCUMENT, seriousViolations } from './editor';
 
 // 내 학생으로 채우기 on a party's 성장 표 (direction.md 67.5), with the action toast that takes it back
 // (65.4), against the built JAR: by keyboard, at every width, in both themes.
@@ -15,7 +15,7 @@ test.afterEach(async () => {
   await resetAccounts();
 });
 
-const SAID = '1명을 채웠습니다. 2명은 내 학생에 없습니다.';
+const SAID = '1명을 채웠습니다. 1명은 내 학생에 없습니다.';
 
 const fill = (page: Page) => page.getByRole('button', { name: '내 학생으로 채우기' });
 const takeBack = (page: Page) => page.locator('.toast').getByRole('button', { name: '되돌리기' });
@@ -23,13 +23,14 @@ const cell = (page: Page, name: string) =>
   page.getByRole('group', { name: '학생 상세 스펙' }).getByRole('textbox', { name });
 const level = (page: Page) => cell(page, '학생10001 레벨');
 
-test('a party is filled from 내 학생 and taken back by keyboard, in one step each', async ({
-  page,
-  context,
-}, testInfo) => {
-  test.setTimeout(120_000);
+/** The editor on a party of 학생10001, 학생9001 and the 조력자 학생20001, the first and last owned. */
+async function openFilled(page: Page, context: BrowserContext): Promise<void> {
   await signUp(page, MEMBER_SUBJECT, '작성자');
-  const publicId = await createTactic(context, page);
+  const [party] = SMALL_DOCUMENT.parties;
+  const members = party.members.map((each) => ({ ...each, assist: each.studentId === 20001 }));
+  const publicId = await createTactic(context, page, {
+    document: { ...SMALL_DOCUMENT, parties: [{ ...party, members }] },
+  });
   await openEditor(page, publicId);
   await expect(level(page)).toBeVisible();
   await expect(fill(page)).toHaveCount(0);
@@ -51,11 +52,20 @@ test('a party is filled from 내 학생 and taken back by keyboard, in one step 
             potential: { maxHp: 5, attack: 25, healing: 1 },
           },
         },
+        { studentId: 20001, spec: { level: 33 } },
       ],
     },
   });
   expect(saved.status(), await saved.text()).toBe(200);
   await openEditor(page, publicId);
+}
+
+test('a party is filled from 내 학생 and taken back by keyboard, in one step each', async ({
+  page,
+  context,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await openFilled(page, context);
 
   await fill(page).focus();
   await page.keyboard.press('Enter');
@@ -63,6 +73,8 @@ test('a party is filled from 내 학생 and taken back by keyboard, in one step 
   await expect(cell(page, '학생10001 서브 스킬')).toHaveValue('7');
   await expect(page.locator('.toast-live')).toHaveText(SAID);
   await expect(fill(page)).toBeFocused();
+  // The 조력자 is another player's student.
+  await expect(cell(page, '학생20001 레벨')).toHaveValue('');
 
   for (const dark of [false, true]) {
     if (dark)
@@ -93,6 +105,13 @@ test('a party is filled from 내 학생 and taken back by keyboard, in one step 
     }
   }
 
+  // Nothing to change: said in a plain toast, and the one with 되돌리기 stays.
+  await fill(page).press('Enter');
+  await expect(page.locator('.toast-live')).toHaveText(
+    '바꿀 값이 없습니다. 1명은 내 학생에 없습니다.',
+  );
+  await expect(takeBack(page)).toBeVisible();
+
   // The toasts are the content's first stops: back from the content's first link.
   await page.getByRole('link', { name: /택틱 페이지로 가기/ }).focus();
   await page.keyboard.press('Shift+Tab');
@@ -111,4 +130,46 @@ test('a party is filled from 내 학생 and taken back by keyboard, in one step 
   await page.keyboard.press('Control+z');
   await expect(level(page)).toHaveValue('');
   await expect(cell(page, '학생10001 서브 스킬')).toHaveValue('');
+});
+
+test('되돌리기 and 닫기 never lose the focus with the filled table out of sight', async ({
+  page,
+  context,
+}) => {
+  await openFilled(page, context);
+  const heading = page.getByRole('main').getByRole('heading', { level: 1 });
+  const close = page.locator('.toast').getByRole('button', { name: '닫기' });
+
+  // Another party is shown: 되돌리기 goes back to the one it changes.
+  await fill(page).press('Enter');
+  await expect(takeBack(page)).toBeVisible();
+  await page.getByRole('button', { name: '+ 파티 추가' }).click();
+  await expect(level(page)).toBeHidden();
+  await takeBack(page).press('Enter');
+  await expect(page.getByRole('tab', { name: /^1파티/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(level(page)).toHaveValue('');
+  await expect(fill(page)).toBeFocused();
+
+  // 닫기 there changes no party: the page's heading.
+  await fill(page).press('Enter');
+  await expect(takeBack(page)).toBeVisible();
+  await page.getByRole('tab', { name: /^2파티/ }).click();
+  await close.press('Enter');
+  await expect(heading).toBeFocused();
+  await expect(takeBack(page)).toHaveCount(0);
+
+  // The table folded.
+  await page.getByRole('tab', { name: /^1파티/ }).click();
+  const fold = page.locator('.party-panel:not([hidden]) .growth > summary');
+  for (const button of [close, takeBack(page)]) {
+    await level(page).fill('1');
+    await fill(page).press('Enter');
+    await expect(takeBack(page)).toBeVisible();
+    await fold.click();
+    await expect(fill(page)).toBeHidden();
+    await button.press('Enter');
+    await expect(heading).toBeFocused();
+    await fold.click();
+  }
+  await expect(level(page)).toHaveValue('1');
 });

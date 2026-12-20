@@ -11,6 +11,7 @@ import { useEditor } from './EditorContext';
 import { GrowthFill } from './GrowthFill';
 import { GrowthName } from './GrowthName';
 import { StarPicker } from './StarPicker';
+import type { Owned } from './useOwned';
 
 /**
  * The data-focus key of a spec value's cell in the growth table: where "고칠 곳" and a refused
@@ -159,6 +160,8 @@ export function GrowthTable({ index }: { index: number }) {
   const party = content.document.parties[index];
   const headId = useId();
   const reasonIds = useId();
+  /** What 내 학생으로 채우기 last filled from. */
+  const [filled, setFilled] = useState<Owned | null>(null);
   const items = useMemo(
     () => new Map(students.map((student) => [student.id, student.hasUniqueItem])),
     [students],
@@ -198,7 +201,7 @@ export function GrowthTable({ index }: { index: number }) {
           </span>
         </summary>
         <div className="growth-body">
-          <GrowthFill index={index} />
+          <GrowthFill index={index} onFill={setFilled} />
           {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
           <div className="growth-guides">
             <p className="growth-hint">
@@ -265,6 +268,7 @@ export function GrowthTable({ index }: { index: number }) {
                     member={member}
                     hasItem={hasItem(member.studentId)}
                     reasons={reasons}
+                    filled={filled}
                     onPerfect={(on) => switchPerfect(member, on)}
                   />
                 ))}
@@ -304,12 +308,14 @@ function GrowthRow({
   member,
   hasItem,
   reasons,
+  filled,
   onPerfect,
 }: {
   party: number;
   member: Member;
   hasItem: boolean;
   reasons: Reasons;
+  filled: Owned | null;
   onPerfect: (on: boolean) => void;
 }) {
   const { edit, names, errors } = useEditor();
@@ -317,9 +323,10 @@ function GrowthRow({
   const face = useFace(student.imageUrl);
   const ids = useId();
   // The texts typed that are not the value held (an emptied cell or one that is no number), each
-  // with the value held then (of): once an undo changes the value, the cell shows it again.
+  // with the value held then (of): once an undo changes the value, the cell shows it again. So it
+  // does once a fill after it (since) wrote the cell, though with the same value.
   const [held, setDrafts] = useState<
-    Partial<Record<SpecPath, { text: string; of: number | undefined }>>
+    Partial<Record<SpecPath, { text: string; of: number | undefined; since: Owned | null }>>
   >({});
   const { slot } = member;
   const spec = shownSpec(member, hasItem);
@@ -327,9 +334,13 @@ function GrowthRow({
   const locked = (path: SpecPath) => lockedBy(member, path, hasItem);
 
   const value = (path: SpecPath) => readSpec(spec, path);
+  const written = member.assist ? undefined : filled?.get(member.studentId)?.spec;
   const drafts = Object.fromEntries(
     Object.entries(held).flatMap(([path, draft]) =>
-      draft.of === value(path as SpecPath) ? [[path, draft.text]] : [],
+      draft.of === value(path as SpecPath) &&
+      (draft.since === filled || readSpec(written, path as SpecPath) === undefined)
+        ? [[path, draft.text]]
+        : [],
     ),
   ) as Partial<Record<SpecPath, string>>;
   const text = (path: SpecPath) => drafts[path] ?? String(value(path) ?? '');
@@ -367,11 +378,12 @@ function GrowthRow({
       if (behind(path).length === 0) {
         store(path, null);
         forget([path]);
-      } else setDrafts((now) => ({ ...now, [path]: { text: '', of: value(path) } }));
+      } else setDrafts((now) => ({ ...now, [path]: { text: '', of: value(path), since: filled } }));
     } else if (isNumber(typed)) {
       store(path, Number(typed));
       forget([path]);
-    } else setDrafts((now) => ({ ...now, [path]: { text: typed, of: value(path) } }));
+    } else
+      setDrafts((now) => ({ ...now, [path]: { text: typed, of: value(path), since: filled } }));
   }
 
   /** Takes out an emptied equipment slot, and those behind it with it. */

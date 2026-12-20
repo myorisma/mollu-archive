@@ -355,13 +355,44 @@ describe('내 학생으로 채우기 (67.5, my students plan 7)', () => {
     expect(fillParty(before, 0, owned)).toBe(before);
   });
 
-  it('says how many were filled and how many are not in 내 학생', () => {
-    const owned = ownedMap([mine(1, { level: 50 }), mine(2, {})]);
-    expect(fillLine([row(1), row(3), row(4)], owned)).toBe(
+  it('leaves a 조력자 alone, though the author owns the student', () => {
+    const before = content([row(1, { assist: true, spec: { level: 80 } })]);
+    const owned = ownedMap([mine(1, { level: 50 })]);
+    expect(fillParty(before, 0, owned)).toBe(before);
+  });
+
+  /** The toast's sentence for a party of [members] filled from [owned]. */
+  const said = (members: Member[], owned: MyStudent[]) => {
+    const map = ownedMap(owned);
+    const slots = ['striker1', 'striker2', 'striker3', 'special1'] as const;
+    members = members.map((member, at) => ({ ...member, slot: slots[at] }));
+    const after = fillParty(content(members), 0, map).document.parties[0].members;
+    return fillLine(members, after, map);
+  };
+  const helper = row(9, { slot: 'special1', assist: true });
+
+  it('says how many rows changed and how many students are not in 내 학생', () => {
+    const owned = [mine(1, { level: 50 }), mine(2, { level: 60 }), mine(9, { level: 1 })];
+    expect(said([row(1), row(3), row(4), helper], owned)).toBe(
       '1명을 채웠습니다. 2명은 내 학생에 없습니다.',
     );
-    expect(fillLine([row(1), row(2)], owned)).toBe('1명을 채웠습니다.');
-    expect(fillLine([row(3)], owned)).toBe('1명은 내 학생에 없습니다.');
-    expect(fillLine([row(2)], owned)).toBe('내 학생에 적은 값이 없습니다.');
+    expect(said([row(1), row(2), helper], owned)).toBe('2명을 채웠습니다.');
+    // Filled again after one value was typed over: the other row is as it was.
+    expect(said([row(1, { spec: { level: 50 } }), row(2, { spec: { level: 9 } })], owned)).toBe(
+      '1명을 채웠습니다.',
+    );
+  });
+
+  it('says why nothing changed', () => {
+    const owned = [mine(1, { level: 50 }), mine(2, {})];
+    const same = row(1, { spec: { level: 50 } });
+    expect(said([same, row(2)], owned)).toBe('바꿀 값이 없습니다.');
+    expect(said([same, row(3)], owned)).toBe('바꿀 값이 없습니다. 1명은 내 학생에 없습니다.');
+    expect(said([row(3), row(4), helper], owned)).toBe('2명은 내 학생에 없습니다.');
+    expect(said([row(2)], owned)).toBe('내 학생에 적은 값이 없습니다.');
+    expect(said([row(2), row(3)], owned)).toBe(
+      '내 학생에 적은 값이 없습니다. 1명은 내 학생에 없습니다.',
+    );
+    expect(said([helper], owned)).toBe('채울 학생이 없습니다.');
   });
 });

@@ -101,16 +101,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const stack = useRef<HTMLDivElement>(null);
 
-  // 닫기 with the focus in the stack gives it back to what raised the toast (59.1), or to the
-  // page's heading when that is gone or was nothing; never the body.
+  // 닫기 with the focus in that toast gives it back to what raised the toast (59.1), or to the
+  // page's heading when that is gone, hidden or was nothing; never the body.
   const close = useCallback((id: number, trigger?: HTMLElement | null) => {
-    if (stack.current?.contains(document.activeElement)) {
-      let back = trigger?.isConnected ? trigger : null;
-      if (back === null) {
-        back = document.querySelector<HTMLElement>('main h1');
-        if (back !== null && !back.hasAttribute('tabindex')) back.tabIndex = -1;
+    const pill = stack.current?.querySelector(`#toast-${id}`);
+    if (pill?.contains(document.activeElement)) {
+      trigger?.focus();
+      if (pill.contains(document.activeElement)) {
+        const heading = document.querySelector<HTMLElement>('main h1');
+        if (heading !== null && !heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+        heading?.focus();
       }
-      back?.focus();
     }
     setLeaving((ids) => new Set(ids).add(id));
     // The fade out (160ms, 120ms with reduced motion) before it leaves the page.
@@ -183,6 +184,7 @@ function ToastPill({
 
   const className = `toast is-${toast.kind}${leaving ? ' is-leaving' : ''}`;
   const { action } = toast;
+  const textId = `toast-${toast.id}-text`;
   if (!stays(toast)) {
     // Read through the live region; the pill is for the eye.
     return (
@@ -200,14 +202,14 @@ function ToastPill({
   return (
     // An error's sentence is the alert; 닫기 stays out of what is read. A done one's is read through
     // the live region.
-    <div className={className}>
+    <div id={`toast-${toast.id}`} className={className}>
       <span className="toast-mark" />
       {toast.kind === 'error' ? (
-        <span role="alert" className="toast-text">
+        <span id={textId} role="alert" className="toast-text">
           {toast.text}
         </span>
       ) : (
-        <span aria-hidden="true" className="toast-text">
+        <span id={textId} aria-hidden="true" className="toast-text">
           {toast.text}
         </span>
       )}
@@ -215,6 +217,7 @@ function ToastPill({
         <button
           type="button"
           className="toast-close toast-action"
+          aria-describedby={textId}
           onClick={() => {
             if (leaving) return;
             action.run();
@@ -225,7 +228,7 @@ function ToastPill({
           {action.label}
         </button>
       )}
-      <button type="button" className="toast-close" onClick={onClose}>
+      <button type="button" className="toast-close" aria-describedby={textId} onClick={onClose}>
         닫기
       </button>
     </div>

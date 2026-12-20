@@ -251,4 +251,40 @@ describe('the action toast (direction.md 65.4)', () => {
     act(() => vi.advanceTimersByTime(160));
     expect(screen.queryByRole('button', { name: '되돌리기' })).toBeNull();
   });
+
+  it('gives the focus to the heading when what raised it cannot take it', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    const raiser = screen.getByRole<HTMLButtonElement>('button', { name: '메뉴' });
+    raiser.focus();
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));
+    const close = screen.getByRole('button', { name: '닫기' });
+    close.focus();
+    // As a button in a hidden party or a folded table: in the page, but not focusable.
+    raiser.disabled = true;
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('keeps the focus on its button when another toast goes by itself', () => {
+    vi.useFakeTimers();
+    render(<Page />);
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));
+    act(() => void show('done', '저장했습니다.'));
+    const undo = screen.getByRole('button', { name: '되돌리기' });
+    undo.focus();
+    act(() => vi.advanceTimersByTime(4000));
+    act(() => vi.advanceTimersByTime(200));
+    expect(document.querySelectorAll('.toast')).toHaveLength(1);
+    expect(document.activeElement).toBe(undo);
+  });
+
+  it('describes its buttons with its sentence', () => {
+    render(<Page />);
+    act(() => void show('done', '3명을 채웠습니다.', { label: '되돌리기', run: () => {} }));
+    for (const name of ['되돌리기', '닫기']) {
+      const id = screen.getByRole('button', { name }).getAttribute('aria-describedby') ?? '';
+      expect(document.getElementById(id)?.textContent).toBe('3명을 채웠습니다.');
+    }
+  });
 });
