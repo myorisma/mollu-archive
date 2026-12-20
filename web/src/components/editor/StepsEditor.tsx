@@ -30,6 +30,7 @@ import { timingText } from '../../tactic/format';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import type { TacticNames } from '../../tactic/names';
 import { objectOf } from '../../tactic/particles';
+import { useGameButton } from '../GameButton';
 import { UndoIcon } from '../GameIcons';
 import { IgTextArea } from '../IgField';
 import { BlockList } from '../tactic/BlockList';
@@ -133,6 +134,7 @@ export function StepsEditor({
   const hintId = useId();
   const titleId = useId();
   const full = steps.length >= TACTIC_LIMITS.STEPS_PER_PARTY;
+  const adderLook = useGameButton('sub', { className: 'is-compact' });
   const list = useRef<HTMLOListElement>(null);
   /** The block just dropped, which settles in. */
   const [settled, setSettled] = useState<string | null>(null);
@@ -523,7 +525,8 @@ export function StepsEditor({
           <span className="steps-add-buttons">
             <button
               type="button"
-              className="ig-sub is-compact"
+              className={adderLook.className}
+              style={adderLook.style}
               data-focus={ADD_CARD}
               aria-label="맨 끝에 카드 추가"
               onClick={() => add('card', 'end')}
@@ -532,7 +535,8 @@ export function StepsEditor({
             </button>
             <button
               type="button"
-              className="ig-sub is-compact"
+              className={adderLook.className}
+              style={adderLook.style}
               aria-label="맨 끝에 구분선 추가"
               onClick={() => add('divider', 'end')}
             >
