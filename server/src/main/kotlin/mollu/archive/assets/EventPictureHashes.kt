@@ -223,10 +223,17 @@ object EventPictureHashes {
     /**
      * The home's event key art (spec 11.1 v1.207), by the SHA-256 of the WebP the upload makes
      * ([EventMainPicture]), each with the address of the official Korean notice it was taken from (the
-     * row's source). Each file is fetched only after the user's OK, so none is pinned yet: an event
-     * without one shows its main picture, and `mollu event-pictures key_art` fails until pins are added.
+     * row's source). Each file is fetched only after the user's OK; an event without one shows its main
+     * picture.
      */
-    val KEY_ART: Map<Int, KeyArtPin> = emptyMap()
+    val KEY_ART: Map<Int, KeyArtPin> =
+        mapOf(
+            861 to
+                KeyArtPin(
+                    "f82fe42d4456b3f486bef8951f4e78afb0176d861b01f17916072f980e9c0f77",
+                    "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3586314",
+                ),
+        )
 }
 
 /** One key art pin: the stored WebP's SHA-256 and the notice address it came from. */

@@ -206,9 +206,6 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertEquals(1, upload(EventPictureKind.MAIN, emptyList()), lines.toString())
         assertTrue(lines.single().contains("no known picture"), lines.toString())
         assertEquals(emptyList(), store.list(AssetPrefixes.EVENT_MAIN))
-        // No key art is pinned yet: each file comes only after the user's OK (spec 11.1).
-        lines.clear()
-        assertEquals(1, upload(EventPictureKind.KEY_ART, EventPictureKind.KEY_ART.pictures), lines.toString())
     }
 
     @Test
@@ -460,5 +457,17 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertTrue(logos.values.all { it.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(emptyMap(), EventPictureHashes.MAIN)
         assertEquals(logos.size, EventPictureKind.LOGO.pictures.size)
+        // The key art, each with its notice: the picture is not in Git, so its pin is written out here too.
+        assertEquals(
+            listOf(
+                EventPicture(
+                    EventPictureKind.KEY_ART,
+                    861,
+                    "f82fe42d4456b3f486bef8951f4e78afb0176d861b01f17916072f980e9c0f77",
+                    "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3586314",
+                ),
+            ),
+            EventPictureKind.KEY_ART.pictures,
+        )
     }
 }
