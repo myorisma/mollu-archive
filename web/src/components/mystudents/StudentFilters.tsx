@@ -148,7 +148,7 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
   const searchId = useId();
   const set = (part: Partial<StudentFilter>) => setFilter({ ...filter, ...part });
   return (
-    <div className="mys-groups filter-controls">
+    <div className="mys-groups filter-controls is-panel">
       <div className="mys-group">
         <label className="mys-legend" htmlFor={searchId}>
           이름 검색
@@ -208,6 +208,8 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
       />
       <Group
         legend="공격 타입"
+        perRow={3}
+        joinWide
         parts={ATTACK_TYPES.map((value) => ({
           value,
           label: BOSS_ATTACK_LABELS[value],
@@ -219,6 +221,8 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
       />
       <Group
         legend="방어 타입"
+        perRow={3}
+        joinWide
         parts={DEFENSE_TYPES.map((value) => ({
           value,
           label: DEFENSE_SHORT[value],

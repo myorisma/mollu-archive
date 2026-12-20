@@ -37,7 +37,10 @@ const gridColumns = (page: Page) =>
  */
 async function expectControls(place: Locator, where: string, types = '5'): Promise<void> {
   const found = await place.evaluate((root) => {
-    const plates = [...root.querySelectorAll<HTMLElement>('.segments.is-plate, .ig-field')];
+    // The rows joined into one plate have no box of their own.
+    const plates = [...root.querySelectorAll('.segments.is-plate, .ig-field')].filter(
+      (plate) => getComputedStyle(plate).display !== 'contents',
+    );
     const cut = [...root.querySelectorAll<HTMLElement>('.segment')].filter((part) => {
       const words = document.createRange();
       words.selectNodeContents(part);
@@ -46,7 +49,13 @@ async function expectControls(place: Locator, where: string, types = '5'): Promi
       return inner.left < box.left || inner.right > box.right || inner.height > 28;
     });
     return {
-      heights: [...new Set(plates.map((plate) => plate.getBoundingClientRect().height))],
+      heights: [
+        ...new Set(
+          [...root.querySelectorAll('.segment, .ig-field')].map(
+            (e) => e.getBoundingClientRect().height,
+          ),
+        ),
+      ],
       cut: cut.map((part) => part.textContent),
       widths: new Set(
         plates
