@@ -151,7 +151,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], ...chromiumLocalOnly } },
     {
-      // Only the theme checks run twice. The account tests reset the database and must run once.
+      // Only the theme checks run again here, to keep the run short.
       // The site is light unless <html> has data-theme="dark". The OS is left light here, so the
       // attribute alone has to make the page dark. The tests read metadata.theme and add it
       // (e2e/theme-attribute.ts).
