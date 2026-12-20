@@ -215,6 +215,8 @@ class BaseDataImportTest : BaseDataDbTest() {
         assertEquals(RecruitKind.LIMITED, snapshot?.recruitKind)
         // The same made-up file gives StarGrade 3, 2, 7 (none) and "3" (none).
         assertEquals(listOf<Short?>(3, 2, null, null), (91001..91004).map { student(it).starGrade })
+        // And Position Front, Back, Middle, "Rear" (none) and none (my students plan 3).
+        assertEquals(listOf("front", "back", "middle", null, null), (91001..91005).map { student(it).position })
     }
 
     /**

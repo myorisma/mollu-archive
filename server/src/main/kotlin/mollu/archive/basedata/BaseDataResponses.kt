@@ -2,6 +2,7 @@ package mollu.archive.basedata
 
 import mollu.archive.tactic.PortraitFace
 import java.time.Instant
+import java.time.LocalDate
 
 // Response types of the base data API (plan step 3, section 6). Code values are the Kotlin enums;
 // they are written as their lowercase `code` (BaseDataCode).
@@ -9,6 +10,11 @@ import java.time.Instant
 data class StudentListResponse(
     /** By `id`, ascending. The screen sorts by name. */
     val students: List<StudentResponse>,
+    /**
+     * Some student has a [StudentResponse.releasedOn]: 내 학생 sorts 최신순 by default then, else 이름순
+     * (my students plan 3).
+     */
+    val anyReleasedOn: Boolean,
 )
 
 data class StudentResponse(
@@ -42,6 +48,13 @@ data class StudentResponse(
      * Empty when there are none. Switched-off ones come only with the tactics that use them.
      */
     val exTags: List<StudentExTag>,
+    /** SchaleDB `Position`; null until the import has it. */
+    val position: Position?,
+    /**
+     * 출시일 (my students plan 3): the KST date of the start of the earliest started recruitment banner
+     * with the student as a pickup; null without one (the permanent roster, or banners not loaded yet).
+     */
+    val releasedOn: LocalDate?,
 )
 
 data class BossListResponse(
