@@ -223,10 +223,13 @@ test('the filters follow the main column at each width', async ({ page }) => {
     await expect(sidePanel(page)).toHaveCount(0);
     await expect(filterButton(page)).toBeVisible();
     await expect(frame).not.toHaveAttribute('data-rail', /.*/);
-    for (const [edge, collapse] of [
-      [1823, false],
-      [1655, true],
+    // The scroll bar's room, which each engine has its own width for, is part of the window.
+    const bar = await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
+    for (const [inside, collapse] of [
+      [1808, false],
+      [1640, true],
     ] as const) {
+      const edge = inside + bar;
       if (collapse) await page.locator('.frame-collapse').click();
       await page.setViewportSize({ width: edge - 1, height: 900 });
       await expect(sidePanel(page), `at ${edge - 1}`).toHaveCount(0);
@@ -615,6 +618,10 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
     await page.goto('/me/students');
+    // A lazy image: WebKit asks for it, and so finds it missing, only near the window.
+    await main(page)
+      .locator('.mys-table-name', { hasText: /^학생8$/ })
+      .scrollIntoViewIfNeeded();
     await expect(main(page).locator('.mys-table img.spec-face')).toHaveCount(1);
     await expect(main(page).locator('.mys-no-face')).toHaveCount(39);
     const places = await main(page)
