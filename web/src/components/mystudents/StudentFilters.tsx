@@ -1,6 +1,19 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import type { Student } from '../../api';
-import { ARMOR_TYPE_LABELS, BOSS_ATTACK_LABELS, TACTIC_ROLE_LABELS } from '../../labels';
+import {
+  BOSS_ATTACK_COLORS,
+  BOSS_ATTACK_LABELS,
+  TACTIC_ROLE_LABELS,
+  TYPE_COLORS,
+} from '../../labels';
 import {
   EMPTY_FILTER,
   filterCount,
@@ -19,6 +32,7 @@ import { useGameButton } from '../GameButton';
 import { BossArmorIcon, BossAttackIcon, maskStyle, useIcons } from '../GameIcons';
 import { IgField } from '../IgField';
 import { usePicture } from '../StudentFace';
+import { TogglePlate } from '../TogglePlate';
 
 // 내 학생's 필터 및 정렬 (direction.md 67.1a, 67.1b): the same groups in three places, by the width
 // of the main column: the side panel, a dropdown under a top button, or the phone's bottom sheet.
@@ -46,7 +60,7 @@ const DEFENSE_TYPES: readonly Student['defenseType'][] = [
   'elastic',
   'composite',
 ];
-/** The short in-game words, so the five fit one row (67.1a 방어 타입). */
+/** The short in-game words, as the type icon is beside them (67.1a 방어 타입). */
 const DEFENSE_SHORT: Record<Student['defenseType'], string> = {
   light: '경장',
   heavy: '중장',
@@ -63,6 +77,15 @@ const POSITIONS: readonly { value: Position; en: string; ko: string }[] = [
 const OWNERSHIP: readonly { value: Ownership; label: string }[] = [
   { value: 'owned', label: '보유' },
   { value: 'missing', label: '미보유' },
+];
+
+const CLASSES: readonly { value: Student['role']; en: string; ko: string }[] = [
+  { value: 'striker', en: 'STRIKER', ko: '스트라이커' },
+  { value: 'special', en: 'SPECIAL', ko: '스페셜' },
+];
+const VIEWS: readonly { value: ViewMode; label: string }[] = [
+  { value: 'cards', label: '간략히' },
+  { value: 'table', label: '자세히' },
 ];
 
 /** The funnel line icon (67.1b): 16px grid, 1.5px stroke, currentColor. */
@@ -84,35 +107,18 @@ export function FunnelIcon() {
   );
 }
 
-/** One toggle chip of a group (40.6): multi-select within the group, `aria-pressed`. */
-function Chip({
-  on,
-  onPress,
-  className,
-  children,
-}: {
-  on: boolean;
-  onPress: () => void;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className={['mys-chip', className, on && 'is-on'].filter(Boolean).join(' ')}
-      aria-pressed={on}
-      onClick={onPress}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Group({ legend, children }: { legend: string; children: ReactNode }) {
+/** One group: its name over the shared toggle plate, rows of [perRow] when it is too wide (67.1a). */
+function Group<T extends string>({
+  legend,
+  ...plate
+}: { legend: string } & Omit<
+  ComponentProps<typeof TogglePlate<T>>,
+  'role' | 'aria-labelledby' | 'aria-describedby'
+>) {
   return (
     <fieldset className="mys-group">
       <legend className="mys-legend">{legend}</legend>
-      <div className="mys-chips">{children}</div>
+      <TogglePlate {...plate} />
     </fieldset>
   );
 }
@@ -126,29 +132,12 @@ function EnglishWords({ en, ko }: { en: string; ko: string }) {
   );
 }
 
-/** A tactic role's in-game icon as a mask in the chip's text colour, or nothing (67.1a 역할). */
+/** A tactic role's in-game icon as a mask in the part's text colour, or nothing (67.1a 역할). */
 function RoleIcon({ role }: { role: TacticRole }) {
   const url = usePicture(useIcons()?.tacticRole?.[role]);
   if (!url) return null;
-  return (
-    <span className="game-icon is-large mys-role-icon" style={maskStyle(url)} aria-hidden="true" />
-  );
+  return <span className="game-icon is-large" style={maskStyle(url)} aria-hidden="true" />;
 }
-
-const TYPE_OF_ATTACK: Record<Student['attackType'], string> = {
-  explosion: 'red',
-  pierce: 'amber',
-  mystic: 'blue',
-  sonic: 'purple',
-  chemical: 'green',
-};
-const TYPE_OF_DEFENSE: Record<Student['defenseType'], string> = {
-  light: 'red',
-  heavy: 'amber',
-  special: 'blue',
-  elastic: 'purple',
-  composite: 'green',
-};
 
 /**
  * The groups top to bottom (67.1a): 이름 검색, 보기 방식 ([withView]), 정렬, a rule, then 보유
@@ -159,7 +148,7 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
   const searchId = useId();
   const set = (part: Partial<StudentFilter>) => setFilter({ ...filter, ...part });
   return (
-    <div className="mys-groups">
+    <div className="mys-groups filter-controls">
       <div className="mys-group">
         <label className="mys-legend" htmlFor={searchId}>
           이름 검색
@@ -182,104 +171,83 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
           <ViewPlate view={view} setView={setView} />
         </fieldset>
       )}
-      <Group legend="정렬">
-        {SORT_ORDERS.map((each) => (
-          <Chip key={each} on={order === each} onPress={() => setOrder(each)}>
-            {SORT_LABELS[each]}
-            {each === 'star' && (
-              <>
-                {' '}
-                <span className="visually-hidden">성급순</span>
-              </>
-            )}
-          </Chip>
-        ))}
-      </Group>
+      <Group
+        legend="정렬"
+        parts={SORT_ORDERS.map((value) => ({
+          value,
+          label:
+            value === 'star' ? (
+              <span>
+                {SORT_LABELS.star} <span className="visually-hidden">성급순</span>
+              </span>
+            ) : (
+              SORT_LABELS[value]
+            ),
+        }))}
+        isOn={(value) => order === value}
+        onPress={setOrder}
+      />
       <hr className="mys-rule" />
       {view === 'cards' && (
-        <Group legend="보유">
-          {OWNERSHIP.map((each) => (
-            <Chip
-              key={each.value}
-              on={filter.ownership.includes(each.value)}
-              onPress={() => set({ ownership: toggled(filter.ownership, each.value) })}
-            >
-              {each.label}
-            </Chip>
-          ))}
-        </Group>
+        <Group
+          legend="보유"
+          parts={OWNERSHIP}
+          isOn={(value) => filter.ownership.includes(value)}
+          onPress={(value) => set({ ownership: toggled(filter.ownership, value) })}
+        />
       )}
-      <fieldset className="mys-group">
-        <legend className="mys-legend">클래스</legend>
-        <span className="mys-plate">
-          {(['striker', 'special'] as const).map((role) => (
-            <button
-              key={role}
-              type="button"
-              className={`mys-plate-part is-${role}${filter.roles.includes(role) ? ' is-on' : ''}`}
-              aria-pressed={filter.roles.includes(role)}
-              onClick={() => set({ roles: toggled(filter.roles, role) })}
-            >
-              <span className="mys-plate-words">
-                <EnglishWords
-                  en={role === 'striker' ? 'STRIKER' : 'SPECIAL'}
-                  ko={role === 'striker' ? '스트라이커' : '스페셜'}
-                />
-              </span>
-            </button>
-          ))}
-        </span>
-      </fieldset>
-      <Group legend="공격 타입">
-        {ATTACK_TYPES.map((type) => (
-          <Chip
-            key={type}
-            className={`mys-type type-${TYPE_OF_ATTACK[type]}`}
-            on={filter.attackTypes.includes(type)}
-            onPress={() => set({ attackTypes: toggled(filter.attackTypes, type) })}
-          >
-            <BossAttackIcon attackType={type} size={20} />
-            {BOSS_ATTACK_LABELS[type]}
-          </Chip>
-        ))}
-      </Group>
-      <Group legend="방어 타입">
-        {DEFENSE_TYPES.map((type) => (
-          <Chip
-            key={type}
-            className={`mys-type type-${TYPE_OF_DEFENSE[type]}`}
-            on={filter.defenseTypes.includes(type)}
-            onPress={() => set({ defenseTypes: toggled(filter.defenseTypes, type) })}
-          >
-            <BossArmorIcon armorType={type} size={20} />
-            <span aria-hidden="true">{DEFENSE_SHORT[type]}</span>
-            <span className="visually-hidden">{ARMOR_TYPE_LABELS[type]}</span>
-          </Chip>
-        ))}
-      </Group>
-      <Group legend="포지션">
-        {POSITIONS.map((each) => (
-          <Chip
-            key={each.value}
-            on={filter.positions.includes(each.value)}
-            onPress={() => set({ positions: toggled(filter.positions, each.value) })}
-          >
-            <EnglishWords en={each.en} ko={each.ko} />
-          </Chip>
-        ))}
-      </Group>
-      <Group legend="역할">
-        {TACTIC_ROLES.map((role) => (
-          <Chip
-            key={role}
-            on={filter.tacticRoles.includes(role)}
-            onPress={() => set({ tacticRoles: toggled(filter.tacticRoles, role) })}
-          >
-            <RoleIcon role={role} />
-            {TACTIC_ROLE_LABELS[role]}
-          </Chip>
-        ))}
-      </Group>
+      <Group
+        legend="클래스"
+        parts={CLASSES.map(({ value, en, ko }) => ({
+          value,
+          label: <EnglishWords en={en} ko={ko} />,
+          className: `mys-class-${value}`,
+        }))}
+        isOn={(value) => filter.roles.includes(value)}
+        onPress={(value) => set({ roles: toggled(filter.roles, value) })}
+      />
+      <Group
+        legend="공격 타입"
+        parts={ATTACK_TYPES.map((value) => ({
+          value,
+          label: BOSS_ATTACK_LABELS[value],
+          icon: <BossAttackIcon attackType={value} size={20} />,
+          type: BOSS_ATTACK_COLORS[value],
+        }))}
+        isOn={(value) => filter.attackTypes.includes(value)}
+        onPress={(value) => set({ attackTypes: toggled(filter.attackTypes, value) })}
+      />
+      <Group
+        legend="방어 타입"
+        parts={DEFENSE_TYPES.map((value) => ({
+          value,
+          label: DEFENSE_SHORT[value],
+          icon: <BossArmorIcon armorType={value} size={20} />,
+          type: TYPE_COLORS[value],
+        }))}
+        isOn={(value) => filter.defenseTypes.includes(value)}
+        onPress={(value) => set({ defenseTypes: toggled(filter.defenseTypes, value) })}
+      />
+      <Group
+        legend="포지션"
+        parts={POSITIONS.map(({ value, en, ko }) => ({
+          value,
+          label: <EnglishWords en={en} ko={ko} />,
+        }))}
+        isOn={(value) => filter.positions.includes(value)}
+        onPress={(value) => set({ positions: toggled(filter.positions, value) })}
+      />
+      <Group
+        legend="역할"
+        perRow={3}
+        parts={TACTIC_ROLES.map((value) => ({
+          value,
+          label: TACTIC_ROLE_LABELS[value],
+          icon: <RoleIcon role={value} />,
+        }))}
+        isOn={(value) => filter.tacticRoles.includes(value)}
+        onPress={(value) => set({ tacticRoles: toggled(filter.tacticRoles, value) })}
+      />
     </div>
   );
 }
@@ -292,26 +260,7 @@ export function ViewPlate({
   view: ViewMode;
   setView: (view: ViewMode) => void;
 }) {
-  return (
-    <span className="mys-plate is-view">
-      {(
-        [
-          ['cards', '간략히'],
-          ['table', '자세히'],
-        ] as const
-      ).map(([value, words]) => (
-        <button
-          key={value}
-          type="button"
-          className={`mys-plate-part${view === value ? ' is-on' : ''}`}
-          aria-pressed={view === value}
-          onClick={() => setView(value)}
-        >
-          <span className="mys-plate-words">{words}</span>
-        </button>
-      ))}
-    </span>
-  );
+  return <TogglePlate parts={VIEWS} isOn={(value) => view === value} onPress={setView} />;
 }
 
 const countOf = ({ filter, view }: FilterState) => filterCount(filter, view === 'table');
@@ -373,7 +322,6 @@ export function DropdownFilters({ state }: { state: FilterState }) {
   const panelId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const look = useGameButton('sub', { small: true, className: 'mys-filter-button' });
 
   useEffect(() => {
     if (!open) return;
@@ -396,14 +344,13 @@ export function DropdownFilters({ state }: { state: FilterState }) {
   }, [open]);
 
   return (
-    <div className="mys-top">
+    <div className="mys-top filter-controls">
       <ViewPlate view={state.view} setView={state.setView} />
       <div ref={box} className="mys-dropdown-box">
         <button
           ref={button}
           type="button"
-          className={look.className}
-          style={look.style}
+          className="ig-sub is-filter"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen(!open)}
@@ -425,15 +372,13 @@ export function DropdownFilters({ state }: { state: FilterState }) {
 export function SheetFilters({ state, shown }: { state: FilterState; shown: number }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const look = useGameButton('sub', { small: true, className: 'mys-float' });
   const show = useGameButton('sub', { small: true });
   return (
     <>
       <button
         ref={button}
         type="button"
-        className={look.className}
-        style={look.style}
+        className="ig-sub is-filter mys-float"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -480,7 +425,7 @@ function Sheet({
       onClose={onClose}
       className="mys-sheet"
       returnFocus={returnFocus}
-      initialFocus=".mys-chip"
+      initialFocus=".segment"
     >
       <span className="mys-grab" aria-hidden="true" />
       <div className="mys-sheet-body">{children}</div>

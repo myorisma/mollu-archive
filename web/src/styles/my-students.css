@@ -86,8 +86,8 @@
   font-weight: 700;
 }
 
-.mys-search {
-  width: 100%;
+.ig-field.mys-search {
+  max-width: none;
 }
 
 .mys-rule {
@@ -97,144 +97,16 @@
   border-top: 1px solid var(--line);
 }
 
-/* The filter chips (40.6): 8px rounded rectangles, 40px inside a 44px track, on one row per group
-   (역할 two); multi-select, pressed in the toggle segment's look. */
-.mys-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+/* 클래스 (67.1a): STRIKER red, SPECIAL blue, the word at rest and the fill when pressed; fixed, as
+   the plate stays light in dark. */
+.mys-class-striker {
+  --part-word: #b42332;
+  --part-fill: #b42332;
 }
 
-.mys-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  box-sizing: border-box;
-  min-height: 2.5rem;
-  margin-block: 2px;
-  padding: 0 0.625rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.mys-chip:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-.mys-chip.is-on {
-  border-color: var(--ink);
-  background: var(--mist);
-  box-shadow: inset 0 -3px 0 var(--ink);
-}
-
-/* A type chip keeps its type colour when pressed (67.1a): the game colour fill, the word and the
-   icon in --type-*-on, and a 2px --ink edge so it is not colour alone. */
-.mys-chip.mys-type.is-on {
-  border: 2px solid var(--ink);
-  box-shadow: none;
-}
-
-.mys-chip.mys-type.is-on .type-icon {
-  background-color: currentColor;
-}
-
-.mys-chip.type-red.is-on {
-  background: var(--type-red);
-  color: var(--type-red-on);
-}
-
-.mys-chip.type-amber.is-on {
-  background: var(--type-amber);
-  color: var(--type-amber-on);
-}
-
-.mys-chip.type-blue.is-on {
-  background: var(--type-blue);
-  color: var(--type-blue-on);
-}
-
-.mys-chip.type-purple.is-on {
-  background: var(--type-purple);
-  color: var(--type-purple-on);
-}
-
-.mys-chip.type-green.is-on {
-  background: var(--type-green);
-  color: var(--type-green-on);
-}
-
-.mys-role-icon {
-  background-color: currentColor;
-}
-
-/* The joined leaned two-part plate (67.1a 클래스, 보기 방식): the light sub plate leaned -10deg,
-   each part a toggle; a pressed part fills with its colour (STRIKER red, SPECIAL blue, the view
-   navy) and white words. The words stand upright. */
-.mys-plate {
-  display: inline-flex;
-  margin-inline: 6px;
-}
-
-.mys-plate-part {
-  box-sizing: border-box;
-  min-width: 6.5rem;
-  min-height: 2.75rem;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--sub-plate);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  transform: skewX(-10deg);
-  cursor: pointer;
-}
-
-.mys-plate-part + .mys-plate-part {
-  margin-inline-start: -1px;
-}
-
-.mys-plate-words {
-  display: inline-block;
-  transform: skewX(10deg);
-  white-space: nowrap;
-}
-
-.mys-plate-part:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
-
-.mys-plate-part.is-striker {
-  color: #b42332;
-}
-
-.mys-plate-part.is-special {
-  color: #1f5fbf;
-}
-
-.mys-plate-part.is-on {
-  border-color: var(--ink);
-  background: #2d4664;
-  color: #ffffff;
-}
-
-.mys-plate-part.is-striker.is-on {
-  background: #b42332;
-}
-
-.mys-plate-part.is-special.is-on {
-  background: #1f5fbf;
+.mys-class-special {
+  --part-word: #1f5fbf;
+  --part-fill: #1f5fbf;
 }
 
 /* The result count (67.1): the number xl Bold, the split and the order xs Bold muted. */
@@ -355,11 +227,6 @@
 
 .mys-dropdown-box {
   position: relative;
-}
-
-.mys-filter-button,
-.mys-float {
-  gap: var(--space-2);
 }
 
 .mys-badge {
