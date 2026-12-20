@@ -200,7 +200,28 @@ dialog {
   margin-inline-start: -0.125rem;
 }
 
-/* A group too wide for its place: rows of equal columns, each its own plate, 8px apart (67.1a). */
+/* Under 40rem a toggle group is one row of equal columns, so no value sits alone (40.6). */
+@media (width < 40rem) {
+  .toggle-segments {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+
+  .toggle-segments.is-plate > .segment {
+    padding-inline: 4px;
+  }
+}
+
+/* A filter in a panel, a dropdown or a sheet (67.1a): every plate fills the place in equal columns,
+   so all groups share the search field's edges. A bar across the page (the tactic list) does not
+   take is-panel: its plates keep their content's width from 40rem. */
+.filter-controls.is-panel .toggle-segments {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+
+/* A group too wide for its place: rows 8px apart, each its own plate with columns equal within the
+   row (67.1a). */
 .plate-rows {
   display: grid;
   gap: 8px;
@@ -209,6 +230,57 @@ dialog {
 .plate-rows > .segments {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+
+/* In equal columns the column gives the room: 4px sides at least, not 14px (67.1a). */
+:is(.filter-controls.is-panel, .plate-rows) .segments.is-plate > .segment {
+  padding-inline: 4px;
+}
+
+/* Rows that join where the place has 20rem: the outer plate is drawn then, and the rows' own are
+   not. The order of the parts is the same in both. */
+.plate-place {
+  display: block;
+  container-type: inline-size;
+}
+
+.segments.is-plate.is-join {
+  gap: 8px;
+}
+
+.segments.is-plate.is-join::before {
+  content: none;
+}
+
+@container (inline-size >= 20rem) {
+  .segments.is-plate.is-join {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .segments.is-plate.is-join::before {
+    content: "";
+  }
+
+  .is-join > .segments.is-plate {
+    display: contents;
+  }
+
+  .is-join > .segments.is-plate::before {
+    content: none;
+  }
+
+  /* The divider between the joined rows. */
+  .is-join > .segments + .segments > .segment:first-child::after {
+    content: "";
+    position: absolute;
+    inset-block: 10px;
+    left: 0;
+    width: 1px;
+    background: var(--sub-edge);
+    opacity: 0.55;
+    transform: skewX(-10deg);
+  }
 }
 
 /* A filter's opener or picker button (상세 조건, + 학생 선택): the ig-sub at the filter's size, 56px,

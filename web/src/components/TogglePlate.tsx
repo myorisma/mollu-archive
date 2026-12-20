@@ -14,20 +14,23 @@ export type TogglePart<T extends string> = {
 /**
  * The joined toggle plate (direction.md 51.2c): the buttons of one group (`aria-pressed`) as the
  * parts of one leaned plate, 44px high, 56px inside `.filter-controls`. The caller names the group:
- * `role` and `aria-labelledby` here, or a fieldset around it. With [perRow] a group too wide for its
- * place breaks into rows of equal columns, each row a plate of its own (67.1a).
+ * `role` and `aria-labelledby` here, or a fieldset around it. [perRow] breaks a group too wide for its
+ * place into rows of equal columns, each row a plate of its own (67.1a 역할). With [joinWide] those
+ * rows are one row where the plate's own place is 20rem or wider (the five type parts).
  */
 export function TogglePlate<T extends string>({
   parts,
   isOn,
   onPress,
   perRow = parts.length,
+  joinWide = false,
   ...group
 }: {
   parts: readonly TogglePart<T>[];
   isOn: (value: T) => boolean;
   onPress: (value: T) => void;
   perRow?: number;
+  joinWide?: boolean;
 } & Pick<HTMLAttributes<HTMLSpanElement>, 'role' | 'aria-labelledby' | 'aria-describedby'>) {
   const plate = (row: readonly TogglePart<T>[], named: typeof group | null) => (
     <span
@@ -61,9 +64,21 @@ export function TogglePlate<T extends string>({
   const rows = Array.from({ length: Math.ceil(parts.length / perRow) }, (_, index) =>
     parts.slice(index * perRow, (index + 1) * perRow),
   );
+  const broken = rows.map((row) => plate(row, null));
+  if (!joinWide)
+    return (
+      <span {...group} className="plate-rows">
+        {broken}
+      </span>
+    );
   return (
-    <span {...group} className="plate-rows">
-      {rows.map((row) => plate(row, null))}
+    <span {...group} className="plate-place">
+      <span
+        className="segments is-plate plate-rows is-join"
+        style={{ '--columns': parts.length } as CSSProperties}
+      >
+        {broken}
+      </span>
     </span>
   );
 }

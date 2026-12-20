@@ -44,4 +44,15 @@ describe('TogglePlate (direction.md 51.2c, 67.1a)', () => {
     expect(rows.map((row) => row.children.length)).toEqual([3, 2]);
     expect(rows.map((row) => row.style.getPropertyValue('--columns'))).toEqual(['3', '2']);
   });
+
+  it('joinWide keeps the 3 + 2 rows inside one plate that is drawn from 20rem', () => {
+    const { container } = render(
+      <TogglePlate parts={PARTS} perRow={3} joinWide isOn={() => false} onPress={() => {}} />,
+    );
+    const joined = container.querySelector<HTMLElement>(
+      '.plate-place > .segments.is-plate.is-join',
+    );
+    expect(joined?.style.getPropertyValue('--columns')).toBe('5');
+    expect([...(joined?.children ?? [])].map((row) => row.children.length)).toEqual([3, 2]);
+  });
 });
