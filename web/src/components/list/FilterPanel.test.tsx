@@ -101,10 +101,12 @@ describe('FilterPanel', () => {
     expect(container.querySelectorAll('.segments.is-plate')).toHaveLength(6);
     expect(container.querySelector('.is-words')).toBeNull();
     expect(screen.getByRole('button', { name: /^상세 조건/ }).className).toBe(
-      'ig-sub filter-detail-toggle',
+      'ig-sub is-filter filter-detail-toggle',
     );
     for (const name of ['포함 학생 선택', '제외 학생 선택', '조력자 선택']) {
-      expect(screen.getByRole('button', { name, hidden: true }).className, name).toBe('ig-sub');
+      expect(screen.getByRole('button', { name, hidden: true }).className, name).toBe(
+        'ig-sub is-filter',
+      );
     }
     expect(container.querySelector('.tool-button')).toBeNull();
   });

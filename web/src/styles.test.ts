@@ -1115,7 +1115,7 @@ describe('the terrain icons', () => {
   });
 
   it('show the whole picture on the 보스 정보 pick buttons (32px)', () => {
-    const xl = onlyRule('.choice .game-icon.terrain-icon.is-xl');
+    const xl = onlyRule('.segments .game-icon.terrain-icon.is-xl');
     expect([xl.get('width'), xl.get('height'), xl.get('mask-size')]).toEqual([
       '2rem',
       '2rem',
@@ -1283,7 +1283,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
 
   it('lift the bottom-heavy picture 1px inside its box on the card line 3 and the filter segments', () => {
     const lift = onlyRule(
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
   });
@@ -1291,7 +1291,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
     const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
     expect(lifted.map((rule) => rule.selector)).toEqual([
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     ]);
     expect(onlyRule('.game-icon').get('mask-position')).toBe('center');
     for (const rule of RULES.filter((each) =>
@@ -1651,12 +1651,7 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
 });
 
 describe('the list filter: one 56px box height, icons centred by their ink (direction.md 40.1a, 40.8)', () => {
-  const BOXES = [
-    '.filter-boss .boss-picker-box',
-    '.filter .dropdown-box',
-    '.filter .segments.is-plate > .segment',
-    '.filter .ig-sub',
-  ];
+  const BOXES = ['.filter-boss .boss-picker-box', '.ig-sub.is-filter'];
 
   it('makes every condition box 56px at every width', () => {
     for (const selector of BOXES) {
@@ -1669,15 +1664,21 @@ describe('the list filter: one 56px box height, icons centred by their ink (dire
       );
       expect(narrower, selector).toEqual([]);
     }
+    // The shared controls take the height from .filter-controls, 44px outside it (51.2c).
+    expect(onlyRule('.filter-controls').get('--control-height')).toBe('3.5rem');
+    expect(onlyRule('dialog').get('--control-height')).toBe('initial');
+    for (const selector of ['.dropdown-box', '.segments.is-plate > .segment', '.ig-field']) {
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-height, 2.75rem)');
+    }
     // The boss box is that tall and no taller: one name line, no block padding.
     expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('3.5rem');
   });
 
   it('pulls the terrain and type icons back by their empty start, in the filter segments only', () => {
-    expect(onlyRule('.filter .segments .game-icon.terrain-icon').get('margin-inline-start')).toBe(
-      '-0.25rem',
-    );
-    expect(onlyRule('.filter .segments .game-icon.type-icon').get('margin-inline-start')).toBe(
+    expect(
+      onlyRule('.segments.is-plate .game-icon.terrain-icon:not(.is-xl)').get('margin-inline-start'),
+    ).toBe('-0.25rem');
+    expect(onlyRule('.segments.is-plate .game-icon.type-icon').get('margin-inline-start')).toBe(
       '-0.125rem',
     );
     // The 보스 정보 picks (32px) and the 16px meta icons keep their own margins.
@@ -2147,7 +2148,7 @@ describe('the input family (direction.md 51.2)', () => {
     const part = onlyRule('.segments.is-plate > .segment');
     expect([part.get('padding'), part.get('color'), part.get('white-space')]).toEqual([
       '0 14px',
-      'var(--sub-ink)',
+      'var(--part-word, var(--sub-ink))',
       'nowrap',
     ]);
     expect(onlyRule('.segments.is-plate > .segment + .segment::after').get('inset-block')).toBe(
@@ -2156,9 +2157,11 @@ describe('the input family (direction.md 51.2)', () => {
     const pressed = onlyRule('.segments.is-plate > .segment::before');
     expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual(['4px 3px', '4px']);
     expect(onlyRule('.segments.is-plate > .segment.is-on::before').get('background')).toBe(
-      '#2d4664',
+      'var(--part-fill, #2d4664)',
     );
-    expect(onlyRule('.segments.is-plate > .segment.is-on').get('color')).toBe('#fff');
+    expect(onlyRule('.segments.is-plate > .segment.is-on').get('color')).toBe(
+      'var(--part-on, #fff)',
+    );
     // No word track is left (it was 51.2's .segments.is-words).
     expect(RULES.filter((rule) => rule.selector.includes('is-words'))).toEqual([]);
   });

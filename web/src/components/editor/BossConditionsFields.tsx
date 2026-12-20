@@ -1,6 +1,12 @@
 import { useId } from 'react';
 import type { Boss } from '../../api';
-import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CONTENT_LABELS,
+  DIFFICULTY_LABELS,
+  TERRAIN_LABELS,
+  TYPE_COLORS,
+} from '../../labels';
 import {
   ARMOR_TYPES,
   bossHasContent,
@@ -88,7 +94,7 @@ export function BossConditionsFields({
         choices={TERRAINS.map((value) => ({
           value,
           label: TERRAIN_LABELS[value],
-          icon: <TerrainIcon terrain={value} size={20} />,
+          icon: <TerrainIcon terrain={value} size={32} />,
           off: boss !== undefined && !boss.terrains.includes(value),
         }))}
         value={draft.terrain ?? null}
@@ -122,6 +128,7 @@ export function BossConditionsFields({
             value,
             label: ARMOR_TYPE_LABELS[value],
             icon: <BossArmorIcon armorType={value} size={20} />,
+            type: TYPE_COLORS[value],
           }))}
           value={draft.armorType ?? null}
           onChange={(armorType) => change({ armorType })}

@@ -50,7 +50,7 @@
    The pictures have empty space on both sides of the drawing, so a negative inline margin evens out
    the button's sides (about 15px each) and leaves about 8px to the word. The button keeps its 44px
    height. */
-.choice .game-icon.terrain-icon.is-xl {
+.segments .game-icon.terrain-icon.is-xl {
   width: 2rem;
   height: 2rem;
   margin-inline: -0.3rem -0.15rem;
@@ -193,7 +193,7 @@
 }
 
 /* A long name takes two lines and the box grows with it (direction.md 20 "이름 줄"). The box is the
-   plate shell (51.2c, the plate controls in editor-cards.css): the banner inside, the plate's
+   plate shell (51.2c, plate-controls.css): the banner inside, the plate's
    leaned corners not cut. */
 .boss-picker-box {
   overflow: visible;
@@ -228,7 +228,7 @@
 }
 
 /* The caret sits on the banner's faded end with no box of its own (direction.md 20, 27 option B):
-   the banner shows to the box's edge and the ▾ stays --ink in both themes. The box's right padding
+   the banner shows to the box's edge and the chevron stays --sub-ink in both themes. The box's right padding
    keeps the name and "보스 선택" out from under it. */
 .boss-picker-caret {
   position: absolute;

@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from 'react';
+import type { TogglePart } from '../TogglePlate';
 
 export type Choice<T extends string> = {
   value: T;
@@ -7,6 +8,8 @@ export type Choice<T extends string> = {
   icon?: ReactNode;
   /** Why it cannot be picked; it stays in the list, off (direction.md 5.2, plan 4.2). */
   off?: boolean;
+  /** An armor type's part of a plate. */
+  type?: TogglePart<T>['type'];
 };
 
 /**
@@ -45,7 +48,14 @@ export function Choices<T extends string>({
   const items = choices.map((choice) => (
     <label
       key={choice.value}
-      className={`${box}${choice.value === value ? ' is-on' : ''}${choice.off ? ' is-off' : ''}`}
+      className={[
+        box,
+        choice.type && `is-type type-${choice.type}`,
+        choice.value === value && 'is-on',
+        choice.off && 'is-off',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <input
         type="radio"
