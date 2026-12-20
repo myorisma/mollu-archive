@@ -146,20 +146,20 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
   await page.getByRole('button', { name: '+ 파티 추가' }).click();
   await expect(level(page)).toBeHidden();
   await takeBack(page).press('Enter');
-  await expect(page.getByRole('tab', { name: /^1파티/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: /^파티1/ })).toHaveAttribute('aria-selected', 'true');
   await expect(level(page)).toHaveValue('');
   await expect(fill(page)).toBeFocused();
 
   // 닫기 there changes no party: the page's heading.
   await fill(page).press('Enter');
   await expect(takeBack(page)).toBeVisible();
-  await page.getByRole('tab', { name: /^2파티/ }).click();
+  await page.getByRole('tab', { name: /^파티2/ }).click();
   await close.press('Enter');
   await expect(heading).toBeFocused();
   await expect(takeBack(page)).toHaveCount(0);
 
   // The table folded.
-  await page.getByRole('tab', { name: /^1파티/ }).click();
+  await page.getByRole('tab', { name: /^파티1/ }).click();
   const fold = page.locator('.party-panel:not([hidden]) .growth > summary');
   for (const button of [close, takeBack(page)]) {
     await level(page).fill('1');
