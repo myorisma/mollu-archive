@@ -181,6 +181,35 @@ test('a press on an icon cut off by the window opens its flyout', async ({ page 
   expect((await rectOf(admin)).top).toBeCloseTo(top, 0);
   await page.mouse.up();
   await expect(admin).toHaveAttribute('aria-expanded', 'true');
+
+  // Esc from its items: the icon whole, with its label.
+  await page.keyboard.press('Tab');
+  await expect(sideOf(page).getByRole('link', { name: '기초 데이터' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(admin).toBeFocused();
+  await expect(admin).toBeInViewport({ ratio: 1 });
+  await expectLabel(admin, Math.round(top) + 20);
+});
+
+test("the icon after a flyout's last item comes whole into view, with its label", async ({
+  page,
+}) => {
+  await railFor(page, 'admin', 500);
+  const admin = sideOf(page).getByRole('button', { name: '관리', exact: true });
+  const inquiry = sideOf(page).getByRole('link', { name: '제안/문의' });
+  expect((await rectOf(inquiry)).bottom).toBeGreaterThan(500);
+  await admin.focus();
+  await page.keyboard.press('Enter');
+  const items = sideOf(page).locator('[data-group="admin"] ul a');
+  for (const item of await items.all()) {
+    await page.keyboard.press('Tab');
+    await expect(item).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  await expect(inquiry).toBeFocused();
+  await expect(admin).toHaveAttribute('aria-expanded', 'false');
+  await expect(inquiry).toBeInViewport({ ratio: 1 });
+  await expectLabel(inquiry, 500);
 });
 
 test('a flyout closes when the rail scrolls, and its keys work inside it', async ({ page }) => {

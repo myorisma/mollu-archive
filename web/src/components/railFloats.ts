@@ -96,10 +96,11 @@ export function useRailLabels(
     const onFocusIn = (event: FocusEvent) => {
       const control = controlOf(event.target);
       if (!control || control.closest(FLYOUTS)) return;
-      // Not under a mouse press, whose click would miss the icon. Not for the focus a closing flyout
-      // gives back: the person is scrolling then.
-      const fromFlyout = (event.relatedTarget as Element | null)?.closest(FLYOUTS);
-      if (control.matches(':focus-visible') && !fromFlyout) scrollRowIntoBox(box, control);
+      // Not under a mouse press, whose click would miss the icon. Not for the focus that the rail's
+      // scroll gives back from a flyout to its own icon: the person's scroll stays.
+      const owner = (event.relatedTarget as Element | null)?.closest('[data-flyout]');
+      const scrolledAway = owner?.contains(control) && box.scrollTop !== shownAt;
+      if (control.matches(':focus-visible') && !scrolledAway) scrollRowIntoBox(box, control);
       if (inView(control)) show(control);
     };
     const onScroll = () => {

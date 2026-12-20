@@ -509,7 +509,9 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     act(() => void fireEvent.scroll(side));
     expect(icon('스토리').getAttribute('aria-expanded')).toBe('true');
     within(side).getByRole('link', { name: '메인 스토리' }).focus();
-    scrollTo(60);
+    // 스토리, at 250px, is cut off by 20px now: the person's scroll stays.
+    scrollTo(270);
+    expect(side.scrollTop).toBe(270);
     expect(icon('스토리').getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(icon('스토리'));
   });
@@ -539,6 +541,33 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     expect(last.dataset.tip).toBe('');
     scrollTo(30);
     expect(last.dataset.tip).toBeUndefined();
+  });
+
+  it("brings the next icon whole into view after a flyout's last item", async () => {
+    windowHeight = 380;
+    const { side, icon, scrollTo } = await railAt('/future');
+    scrollTo(0);
+    fireEvent.click(icon('나의 집무실'));
+    act(() => within(side).getByRole('link', { name: '내 정보' }).focus());
+    // 제안/문의, at 350px, is cut off by 14px.
+    const inquiry = within(side).getByRole('link', { name: '제안/문의' });
+    act(() => inquiry.focus());
+    expect(side.scrollTop).toBe(14);
+    expect(inquiry.dataset.tip).toBe('');
+  });
+
+  it("brings a flyout's own icon whole into view as Esc gives the focus back", async () => {
+    windowHeight = 330;
+    const { side, icon, scrollTo } = await railAt('/future');
+    scrollTo(0);
+    const office = icon('나의 집무실');
+    fireEvent.pointerOver(office);
+    fireEvent.click(office);
+    act(() => within(side).getByRole('link', { name: '내 정보' }).focus());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(office);
+    expect(side.scrollTop).toBe(14);
+    expect(office.dataset.tip).toBe('');
   });
 
   it('leaves no label behind where an icon is pointed at before the scroll event', async () => {
