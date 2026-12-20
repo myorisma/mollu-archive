@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { inkRows, onWholePixel, settledBox } from './ink';
 
 // 내 학생's 표 view saves what is typed into it, and keeps a focused cell in sight (direction.md 67.2). In WebKit too: a pressed star
 // takes the focus there only because it has a tabindex, and the row is saved as the focus leaves.
@@ -21,6 +22,12 @@ const STOPPED = '저장하지 못한 값이 있어 로그아웃하지 않았습�
 async function serveTable(
   page: Page,
   names = ['학생0', '학생1', '세리나(크리스마스)'],
+  specs: object[] = names.map(() => ({
+    star: 5,
+    weaponStar: 3,
+    level: 90,
+    equipmentTiers: [10, 10, 10],
+  })),
 ): Promise<void> {
   const students = names.map((name, i) => ({
     id: 91_000 + i,
@@ -35,9 +42,9 @@ async function serveTable(
     role: 'striker',
     tacticRole: 'dealer',
   }));
-  const owned = students.map(({ id }) => ({
+  const owned = students.map(({ id }, i) => ({
     studentId: id,
-    spec: { star: 5, weaponStar: 3, level: 90, equipmentTiers: [10, 10, 10] },
+    spec: specs[i],
     recruitedOn: '2025-03-01',
     updatedAt: '2026-12-20T00:00:00Z',
   }));
@@ -266,3 +273,70 @@ test('the dropdown closes when the focus leaves it, and only then', async ({ pag
   await expanded(false);
   await expect(part('자세히')).toBeFocused();
 });
+
+for (const deviceScaleFactor of [1, 2]) {
+  test.describe(`at ${deviceScaleFactor}x`, () => {
+    test.use({ deviceScaleFactor });
+
+    test('the stars of a card sit on the middle of their band, drawn or pictures', async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await signUp(page, MEMBER_SUBJECT, '학생회원');
+      // ★1 to ★5, then 전무 1 to 4.
+      const specs = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
+        n > 5 ? { star: 5, weaponStar: n - 5 } : { star: n },
+      );
+      await serveTable(
+        page,
+        specs.map((_, i) => `학생${i}`),
+        specs,
+      );
+      await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+      let pictures = false;
+      await page.route('**/api/v1/icons', async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const star = pictures ? '/images/ui/sprite/star-0123456789ab.png' : null;
+        body.spec = { star, weaponStar: star };
+        await route.fulfill({ response, json: body });
+      });
+      await page.route('**/images/ui/sprite/star-*', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><path d="M11 0l11 22H0z" fill="#fd3"/></svg>',
+        }),
+      );
+      for (pictures of [false, true]) {
+        await page.goto('/me/students');
+        const bands = page.locator('.mys-stars');
+        await expect(bands).toHaveCount(specs.length);
+        await expect(page.locator('.mys-star.is-sprite')).toHaveCount(pictures ? 25 : 0);
+        for (let i = 0; i < specs.length; i++) {
+          const band = bands.nth(i);
+          await band.scrollIntoViewIfNeeded();
+          await onWholePixel(page.locator('.mys-card').filter({ has: band }), band);
+          const box = await settledBox(band);
+          const ink = await inkRows(page, band, band, (element) => {
+            for (const star of element.children)
+              (star as HTMLElement).style.setProperty('visibility', 'hidden');
+          });
+          if (!ink) throw new Error('the band drew no star');
+          const what = `${pictures ? 'pictures' : 'drawn'}, ${JSON.stringify(specs[i])}`;
+          // The slant cuts more off the right: the band as seen has its middle 2.8px left of its
+          // box's. 0.8 as for the portrait band's word (font-metrics.spec.ts).
+          const across = (ink.left + ink.right) / 2 - (box.width / 2 - 2.8);
+          expect(Math.abs(across), `${what}: ${across}px right of the middle`).toBeLessThan(0.8);
+          // Inside the band's slanted ends, at their closest.
+          expect(ink.left, what).toBeGreaterThan(1.4);
+          expect(ink.right, what).toBeLessThan(box.width - 7);
+          // Shown again for the next round; inkRows puts back only the band's own style.
+          await band.evaluate((element) => {
+            for (const star of element.children)
+              (star as HTMLElement).style.removeProperty('visibility');
+          });
+        }
+      }
+    });
+  });
+}
