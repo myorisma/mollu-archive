@@ -269,6 +269,25 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertTrue(students.getValue(91003).get("releasedOn").isNull)
     }
 
+    /** 내 모집 기록's ★3 picker lists the students whose initial grade is ★3 (spec 6.2 `star_grade`). */
+    @Test
+    fun `students carry their initial star grade, none until the import has it`() {
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.STAR_GRADE, 3.toShort())
+            .where(STUDENTS.ID.eq(91001))
+            .execute()
+        dsl
+            .update(STUDENTS)
+            .setNull(STUDENTS.STAR_GRADE)
+            .where(STUDENTS.ID.eq(91002))
+            .execute()
+
+        val students = getJson("/api/v1/students").get("students").values().associateBy { it.get("id").asInt() }
+        assertEquals(3, students.getValue(91001).get("starGrade").asInt())
+        assertTrue(students.getValue(91002).get("starGrade").isNull)
+    }
+
     @Test
     fun `a pickup banner gives the release date from its start on`() {
         dsl.execute("truncate recruitment_periods restart identity cascade")

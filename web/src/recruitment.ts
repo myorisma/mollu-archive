@@ -1,0 +1,404 @@
+// 내 모집 기록 (recruitment record plan; direction.md 63): the words and numbers the list and the
+// form show, from what the API gives. The pity rule itself is the server's: nothing here derives
+// a tag or a warning.
+import type {
+  RecruitmentBanner,
+  RecruitmentPeriodRecords,
+  RecruitmentRecord,
+  RecruitmentRecordRequest,
+  RecruitmentWarning,
+  StackPrefill,
+} from './api';
+
+export type BannerType = RecruitmentBanner['type'];
+export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
+export type PityTag = NonNullable<RecruitmentRecordRequest['students'][number]['pityTag']>;
+export type StudentKind = RecruitmentRecord['students'][number]['kind'];
+export type ManualReason = NonNullable<RecruitmentRecord['manualReason']>;
+
+export const TYPE_LABELS: Record<BannerType, string> = {
+  pickup: '픽업',
+  special_pickup: '특별 픽업',
+  fes: '페스',
+  recollect: '리콜렉트',
+  encore: '앙코르',
+};
+
+export const TYPE_ORDER: readonly BannerType[] = [
+  'pickup',
+  'special_pickup',
+  'fes',
+  'recollect',
+  'encore',
+];
+
+export const SCOPE_LABELS: Record<Scope, string> = { regular: '통상 스택', special: '한정 스택' };
+
+/** Which banners a scope holds (63.2), under its gauge. */
+export const SCOPE_BANNERS: Record<Scope, string> = {
+  regular: '픽업 배너',
+  special: '특별 픽업 · 페스',
+};
+
+export const TAG_LABELS: Record<PityTag, string> = {
+  natural: '그냥 나옴',
+  half: '반천장',
+  ceiling: '천장',
+};
+
+/** The stack rule starts at the 2026-11-10 maintenance, 11:00 KST (plan 9 `STACK_START`). */
+const STACK_START = Date.parse('2026-11-10T02:00:00Z');
+
+/** What stacks a banner has (63.6 "Banner states"). */
+export type BannerStack = 'full' | 'endOnly' | 'before' | 'none';
+
+export function bannerStack(banner: RecruitmentBanner): BannerStack {
+  if (Date.parse(banner.endsAt) <= STACK_START) return 'before';
+  if (banner.stackScope === 'none') return 'none';
+  return Date.parse(banner.startsAt) < STACK_START ? 'endOnly' : 'full';
+}
+
+/** The scope a banner counts in, or null for "스택 없음". */
+export function scopeOf(banner: RecruitmentBanner): Scope | null {
+  const stack = bannerStack(banner);
+  if (stack === 'before' || stack === 'none' || banner.stackScope === 'none') return null;
+  return banner.stackScope;
+}
+
+/** The pickup students' names, "가 & 나" for a two-student banner. */
+export function pickupNames(banner: RecruitmentBanner): string {
+  return banner.pickups.map((pickup) => pickup.name).join(' & ');
+}
+
+/** A banner in a sentence: "코토네 픽업". */
+export function bannerLabel(banner: RecruitmentBanner): string {
+  return `${pickupNames(banner)} ${TYPE_LABELS[banner.type]}`;
+}
+
+/** "{event} 픽업" (63.0), or null for a banner with no event. */
+export function eventLine(banner: RecruitmentBanner): string | null {
+  const name = banner.event?.name;
+  return name ? `${name} 픽업` : null;
+}
+
+const KST = 9 * 60 * 60 * 1000;
+
+function dayText(iso: string): string {
+  const at = new Date(Date.parse(iso) + KST);
+  return `${at.getUTCMonth() + 1}월 ${at.getUTCDate()}일`;
+}
+
+/** "12월 8일 ~ 12월 22일", in Korean time. */
+export function periodText(startsAt: string, endsAt: string): string {
+  return `${dayText(startsAt)} ~ ${dayText(endsAt)}`;
+}
+
+/** "12월 16일 기록": the day the record was saved. */
+export function savedText(updatedAt: string): string {
+  return `${dayText(updatedAt)} 기록`;
+}
+
+const count = (value: number) => value.toLocaleString('ko-KR');
+
+/** The period's mileage (plan 4.3), from 2026-11-10 only. */
+export function mileageText(period: RecruitmentPeriodRecords): string | null {
+  if (period.mileageTickets == null) return null;
+  return `기록한 모집 ${count(period.pulls)}회 · 마일리지 티켓 ${period.mileageTickets}장`;
+}
+
+export function totalPulls(
+  record: Pick<RecruitmentRecord, 'gemPulls' | 'ticketPulls' | 'freePulls'>,
+): number {
+  return record.gemPulls + record.ticketPulls + record.freePulls;
+}
+
+/** "청휘석 50 · 티켓 10 · 무료 10", the parts above 0. */
+export function pullSplit(record: RecruitmentRecord): string {
+  return [
+    ['청휘석', record.gemPulls],
+    ['티켓', record.ticketPulls],
+    ['무료', record.freePulls],
+  ]
+    .filter(([, value]) => (value as number) > 0)
+    .map(([label, value]) => `${label} ${value}`)
+    .join(' · ');
+}
+
+/** 120 청휘석 a pull. */
+export function gemsText(gemPulls: number): string {
+  return `청휘석 ${gemsCount(gemPulls)}개`;
+}
+
+export function gemsCount(gemPulls: number): string {
+  return count(gemPulls * 120);
+}
+
+/** The distance to the next mark (63.2). */
+export function stackDistance(value: number): string {
+  return value < 100 ? `반천장까지 ${100 - value}` : `천장까지 ${200 - value}`;
+}
+
+export type ResultTag = {
+  kind: 'half' | 'ceiling' | 'natural' | 'halfFail' | 'noPickup';
+  text: string;
+};
+
+const TAG_TEXT: Record<PityTag, ResultTag> = {
+  half: { kind: 'half', text: '반천장 성공' },
+  ceiling: { kind: 'ceiling', text: '천장' },
+  natural: { kind: 'natural', text: '그냥 나옴' },
+};
+
+/** The result tags of 63.4 row 5, from the record as the server gave it. */
+export function resultTags(record: RecruitmentRecord): ResultTag[] {
+  const pickups = record.students.filter((student) => student.kind === 'pickup');
+  const tags: ResultTag[] = pickups.flatMap((student) =>
+    student.pityTag ? [TAG_TEXT[student.pityTag]] : [],
+  );
+  if (pickups.length === 0 && !record.studentsUnnamed) {
+    tags.push({ kind: 'noPickup', text: '픽업 못 얻음' });
+  }
+  if (record.halfFailures > 0) {
+    tags.push({ kind: 'halfFail', text: `반천장 실패 ${record.halfFailures}` });
+  }
+  return tags;
+}
+
+/** For the search: no spaces, no case. */
+function folded(text: string): string {
+  return text.replace(/\s+/g, '').toLowerCase();
+}
+
+/** Whether the banner's pickup students or its event match [query] (63.0 "Search"). */
+export function bannerMatches(banner: RecruitmentBanner, query: string): boolean {
+  const wanted = folded(query);
+  if (wanted === '') return true;
+  return [...banner.pickups.map((pickup) => pickup.name), banner.event?.name ?? ''].some((name) =>
+    folded(name).includes(wanted),
+  );
+}
+
+/** The periods with only their matching records; a period with none goes. */
+export function filterPeriods(
+  periods: RecruitmentPeriodRecords[],
+  query: string,
+): RecruitmentPeriodRecords[] {
+  if (folded(query) === '') return periods;
+  return periods
+    .map((period) => ({
+      ...period,
+      records: period.records.filter((record) => bannerMatches(record.banner, query)),
+    }))
+    .filter((period) => period.records.length > 0);
+}
+
+/**
+ * A warning as two lines (63.6 "Warnings"): the sentence and what to check, or null. [names]
+ * gives a banner's label by ID, null for a banner the screen does not know.
+ */
+export function warningText(
+  warning: RecruitmentWarning,
+  {
+    scopeLabel,
+    star3Count,
+    names,
+  }: { scopeLabel: string; star3Count: number; names: (bannerId: number) => string | null },
+): [string, string | null] {
+  const value = warning.value ?? 0;
+  const name = warning.bannerId == null ? null : names(warning.bannerId);
+  switch (warning.code) {
+    case 'endStackRange':
+      return [
+        `끝 스택은 0에서 ${value} 사이일 거예요.`,
+        '픽업이 나온 뒤 남은 모집 수보다 클 수 없어요.',
+      ];
+    case 'pastCeiling':
+      return [
+        `픽업은 200번째에 확정이라 ${value}번째일 수 없어요.`,
+        '시작 스택이나 모집 수를 확인해 주세요.',
+      ];
+    case 'endStackNoPickup':
+      return [`픽업이 안 나왔다면 끝 스택은 ${value}이어야 해요.`, null];
+    case 'ceilingMissed':
+      return ['200번째에는 픽업이 확정이에요.', '픽업이 나왔다면 학생을 추가해 주세요.'];
+    case 'halfFailureWithoutOther':
+      return [
+        '반천장 실패가 있으려면 픽업이 아닌 ★3이 하나 이상 있어야 해요.',
+        '같은 픽업이 두 번 나왔나요?',
+      ];
+    case 'star3CountMismatch':
+      return [`★3 수는 ${star3Count}명인데 고른 학생은 ${value}명이에요.`, null];
+    case 'startStackDiffers':
+      return [
+        `시작 스택이 지난 기록 ${name ?? '배너'}의 끝 스택 ${value}과 달라요.`,
+        `이 사이에 ${scopeLabel} 배너에서 기록하지 않은 모집이 있었나요?`,
+      ];
+    case 'missingRecord':
+      return [
+        name ? `${name} 기록이 빠져 있어요.` : '기록하지 않은 배너가 있어요.',
+        '그 배너에서도 모집했나요?',
+      ];
+    case 'sameScopeInPeriod':
+      return [
+        `같은 기간의 ${name ?? '다른 배너'}도 ${scopeLabel}이에요.`,
+        '두 배너를 번갈아 뽑았다면 천장 결과는 직접 골라 주세요.',
+      ];
+    case 'otherScopeEnd': {
+      const other =
+        scopeLabel === SCOPE_LABELS.regular ? SCOPE_LABELS.special : SCOPE_LABELS.regular;
+      return [`끝 스택이 ${other}의 숫자와 같아요.`, '다른 색 숫자를 읽지 않았나요?'];
+    }
+  }
+}
+
+const MANUAL_REASONS: Record<ManualReason, string> = {
+  pickupsBeyondBound: '이 배너에서 픽업이 2번 나와 어느 쪽이 100번째였는지 알 수 없어요.',
+  ownChoice: '직접 고른 천장 결과예요.',
+  noStartStack: '시작 스택을 적지 않아 계산할 수 없어요.',
+  noEndStack: '끝 스택을 적지 않아 계산할 수 없어요.',
+  straddlesRule: '11월 10일에 스택이 생긴 배너예요.',
+  beforeRule: '11월 10일 이전 배너예요.',
+  noScope: '스택이 없는 배너예요.',
+  twoPickups: '픽업 학생이 둘인 배너예요.',
+  studentsUnnamed: '학생을 적지 않아 반천장 실패만 적을 수 있어요.',
+  settingOff: '천장 결과 자동 계산이 꺼져 있어요.',
+};
+
+/** Why a record takes manual tags (63.6 "Manual tags"). */
+export function manualReasonText(reason: ManualReason): string {
+  return MANUAL_REASONS[reason];
+}
+
+// The form (63.5). Number fields are kept as typed text: an empty one counts as 0.
+
+export type FormStudent = { studentId: number; kind: StudentKind; pityTag: PityTag | null };
+
+export type RecordForm = {
+  gemPulls: string;
+  ticketPulls: string;
+  freePulls: string;
+  star3Count: string;
+  studentsUnnamed: boolean;
+  students: FormStudent[];
+  startStack: string;
+  endStack: string;
+  halfFailures: string;
+  memo: string;
+  ownChoice: boolean;
+};
+
+export const MEMO_MAX = 500;
+
+const text = (value: number | null | undefined) => (value == null ? '' : String(value));
+
+/** The form of a saved record, or of a new one with the start stack [prefill]. */
+export function formOf(
+  record: RecruitmentRecord | null | undefined,
+  prefill: StackPrefill,
+): RecordForm {
+  if (!record) {
+    return {
+      gemPulls: '',
+      ticketPulls: '',
+      freePulls: '',
+      star3Count: '',
+      studentsUnnamed: false,
+      students: [],
+      startStack: text(prefill.value),
+      endStack: '',
+      halfFailures: '0',
+      memo: '',
+      ownChoice: false,
+    };
+  }
+  return {
+    gemPulls: text(record.gemPulls),
+    ticketPulls: text(record.ticketPulls),
+    freePulls: text(record.freePulls),
+    star3Count: text(record.star3Count),
+    studentsUnnamed: record.studentsUnnamed,
+    students: record.students.map((student) => ({
+      studentId: student.studentId,
+      kind: student.kind,
+      pityTag: student.pityTag ?? null,
+    })),
+    startStack: text(record.startStack ?? prefill.value),
+    endStack: text(record.endStack),
+    halfFailures: text(record.halfFailures),
+    memo: record.memo ?? '',
+    ownChoice: record.ownChoice,
+  };
+}
+
+/** Number fields take digits only (63.5), so a negative number cannot be typed. */
+export function digitsOnly(value: string): string {
+  return value.replace(/[^0-9]/g, '');
+}
+
+export const numberOf = (value: string) => (value === '' ? 0 : Number(value));
+
+export type FieldName =
+  | 'banner'
+  | 'gemPulls'
+  | 'ticketPulls'
+  | 'freePulls'
+  | 'star3Count'
+  | 'startStack'
+  | 'endStack';
+
+export type FieldError = { field: FieldName; text: string };
+
+const PULLS_ERROR = '0에서 9999 사이로 적어 주세요.';
+const STACK_ERROR = '0에서 199 사이로 적어 주세요.';
+
+/** The errors 저장 shows (63.5 "Validation"), in the form's order; [stack] null: no banner yet. */
+export function validate(form: RecordForm, stack: BannerStack | null): FieldError[] {
+  if (stack === null) return [{ field: 'banner', text: '배너를 골라 주세요.' }];
+  const errors: FieldError[] = [];
+  for (const field of ['gemPulls', 'ticketPulls', 'freePulls'] as const) {
+    if (numberOf(form[field]) > 9999) errors.push({ field, text: PULLS_ERROR });
+  }
+  const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
+  if (numberOf(form.star3Count) > pulls) {
+    errors.push({ field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' });
+  }
+  const stacks: FieldName[] =
+    stack === 'full' ? ['startStack', 'endStack'] : stack === 'endOnly' ? ['endStack'] : [];
+  for (const field of stacks) {
+    if (numberOf(form[field as 'startStack' | 'endStack']) > 199) {
+      errors.push({ field, text: STACK_ERROR });
+    }
+  }
+  return errors;
+}
+
+const optional = (value: string) => (value === '' ? null : Number(value));
+
+/**
+ * The `PUT` body. Tags and the 반천장 실패 count go only when the record shows its manual tags
+ * ([manual]): sent back unchanged they would be the member's own values once the counts change.
+ */
+export function requestOf(
+  form: RecordForm,
+  stack: BannerStack,
+  manual: boolean,
+): RecruitmentRecordRequest {
+  return {
+    gemPulls: numberOf(form.gemPulls),
+    ticketPulls: numberOf(form.ticketPulls),
+    freePulls: numberOf(form.freePulls),
+    star3Count: numberOf(form.star3Count),
+    studentsUnnamed: form.studentsUnnamed,
+    students: form.studentsUnnamed
+      ? []
+      : form.students.map((student) => ({
+          studentId: student.studentId,
+          pityTag: manual ? student.pityTag : null,
+        })),
+    startStack: stack === 'full' ? optional(form.startStack) : null,
+    endStack: stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null,
+    manualHalfFailures: manual ? numberOf(form.halfFailures) : null,
+    memo: form.memo === '' ? null : form.memo,
+    ownChoice: form.ownChoice,
+  };
+}

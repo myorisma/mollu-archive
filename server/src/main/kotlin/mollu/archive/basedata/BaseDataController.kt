@@ -101,6 +101,7 @@ class BaseDataController(
                     exTags = exTags[r.id].orEmpty(),
                     position = r.position?.let { code<Position>(it) },
                     releasedOn = releasedOn[r.id],
+                    starGrade = r.starGrade?.toInt(),
                 )
             },
             anyReleasedOn = releasedOn.isNotEmpty(),

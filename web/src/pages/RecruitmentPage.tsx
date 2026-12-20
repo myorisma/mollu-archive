@@ -1,0 +1,214 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { useAccount } from '../account';
+import {
+  ApiError,
+  fetchRecruitment,
+  fetchStudents,
+  type RecruitmentList,
+  type Student,
+} from '../api';
+import { useGameButton } from '../components/GameButton';
+import { VisitorGuide } from '../components/Guards';
+import { IgField } from '../components/IgField';
+import { RecordCard } from '../components/recruitment/RecordCard';
+import { StackGauge } from '../components/recruitment/StackGauge';
+import { errorMessage } from '../errorMessages';
+import {
+  filterPeriods,
+  mileageText,
+  periodText,
+  SCOPE_BANNERS,
+  type Scope,
+  stackDistance,
+} from '../recruitment';
+import { useArrivalFocus } from '../useArrivalFocus';
+
+const TITLE = '내 모집 기록';
+
+/** What the form hands the list after a save: the card to bring into view. */
+export type SavedState = { savedBanner?: number };
+
+/**
+ * `/me/recruitment` (direction.md 63.1, 63.3): the member's records by period with the stacks
+ * now. Members only and private: a guest goes home with the login notice, as 내 학생.
+ */
+export function RecruitmentPage() {
+  const { account } = useAccount();
+  if (account.status === 'member') return <RecruitmentScreen />;
+  return (
+    <>
+      <title>{`${TITLE} · 몰루 아카이브`}</title>
+      <h1>{TITLE}</h1>
+      {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
+      {account.status === 'failed' && (
+        <p role="alert" className="error">
+          {errorMessage(account.error, '로그인 상태를 확인하지 못했습니다.')}
+        </p>
+      )}
+      {account.status === 'visitor' && <VisitorGuide account={account} />}
+    </>
+  );
+}
+
+type Loaded = { list: RecruitmentList; students: Map<number, Student> };
+
+/** "(HTTP 500)" of the load and save error panels (63.8). */
+export function httpText(error: unknown): string {
+  return error instanceof ApiError ? ` (HTTP ${error.status})` : '';
+}
+
+function RecruitmentScreen() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  const [data, setData] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const record = useGameButton('ok', { small: true });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(null);
+    Promise.all([fetchRecruitment(controller.signal), fetchStudents(controller.signal)])
+      .then(([list, all]) =>
+        setData({ list, students: new Map(all.students.map((student) => [student.id, student])) }),
+      )
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setFailed(error);
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  const empty = data !== null && data.list.periods.length === 0;
+  return (
+    <div className="rr-page">
+      <title>{`${TITLE} · 몰루 아카이브`}</title>
+      <div className="rr-head">
+        <h1 ref={heading} tabIndex={-1}>
+          {TITLE}
+        </h1>
+        {!empty && (
+          <Link className={record.className} style={record.style} to="/me/recruitment/new">
+            기록하기
+          </Link>
+        )}
+      </div>
+      {failed ? (
+        <div role="alert" className="error rr-error">
+          <p>
+            <strong>모집 기록을 불러오지 못했습니다.</strong> 잠시 뒤 다시 시도해 주세요.
+            {httpText(failed)}
+          </p>
+          <button type="button" className="text-action" onClick={() => setAttempt(attempt + 1)}>
+            다시 불러오기
+          </button>
+        </div>
+      ) : data === null ? (
+        <p role="status">불러오는 중</p>
+      ) : (
+        <div className="rr-columns">
+          <aside className="rr-side">
+            <Stacks list={data.list} />
+          </aside>
+          {empty ? <Empty /> : <Records data={data} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The 모집 스택 surface (63.2 "List page"): both scopes from their latest record. */
+function Stacks({ list }: { list: RecruitmentList }) {
+  const id = useId();
+  return (
+    <section className="surface rr-stacks" aria-labelledby={id}>
+      <div className="rr-surface-head">
+        <h2 id={id}>모집 스택</h2>
+        <span className="rr-surface-meta">마지막 기록 기준</span>
+      </div>
+      {(['regular', 'special'] as const).map((scope: Scope) => {
+        const now = list.stacks[scope];
+        const value = now?.endStack ?? 0;
+        return (
+          <StackGauge
+            key={scope}
+            scope={scope}
+            value={value}
+            foot={
+              <>
+                <span>{SCOPE_BANNERS[scope]}</span>
+                <span>{now ? stackDistance(value) : '기록이 없어요'}</span>
+              </>
+            }
+          />
+        );
+      })}
+      <p className="hint">게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.</p>
+    </section>
+  );
+}
+
+function Empty() {
+  const first = useGameButton('ok', { small: true });
+  return (
+    <section className="surface rr-empty" aria-label="기록">
+      <p className="rr-empty-line">아직 모집 기록이 없어요.</p>
+      <p className="hint">
+        배너마다 몇 번 모집했는지, 어떤 ★3이 나왔는지 적으면 스택과 천장 결과를 계산해 드려요.
+      </p>
+      <Link className={first.className} style={first.style} to="/me/recruitment/new">
+        첫 기록하기
+      </Link>
+    </section>
+  );
+}
+
+/** The records by period, newest first, with the search (63.3 "Records"). */
+function Records({ data }: { data: Loaded }) {
+  const [query, setQuery] = useState('');
+  const periods = useMemo(() => filterPeriods(data.list.periods, query), [data, query]);
+  const total = data.list.periods.reduce((sum, period) => sum + period.records.length, 0);
+  const headingId = useId();
+  const saved = (useLocation().state as SavedState | null)?.savedBanner;
+  useEffect(() => {
+    if (saved !== undefined)
+      document.getElementById(`record-${saved}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [saved]);
+
+  return (
+    <section className="rr-records" aria-labelledby={headingId}>
+      <div className="rr-records-head">
+        <h2 id={headingId}>
+          기록 <span className="rr-count">{total}개</span>
+        </h2>
+        <IgField
+          search
+          className="rr-search"
+          aria-label="학생·이벤트 이름 찾기"
+          placeholder="학생·이벤트 이름 찾기"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onClear={() => setQuery('')}
+        />
+      </div>
+      {periods.length === 0 && <p className="hint">찾는 기록이 없어요.</p>}
+      {periods.map((period) => {
+        const mileage = mileageText(period);
+        return (
+          <div key={period.id} className="rr-period">
+            <p className="rr-period-head">
+              <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
+              {mileage && <span className="rr-period-mileage">{mileage}</span>}
+            </p>
+            <div className="rr-cards">
+              {period.records.map((record) => (
+                <RecordCard key={record.banner.id} record={record} students={data.students} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
