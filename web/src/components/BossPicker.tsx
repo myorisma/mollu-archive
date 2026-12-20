@@ -12,8 +12,8 @@ export type BossOff = (boss: Boss) => string | null;
  * is the picked boss's row on the plate with the line chevron at its end (51.2c); the list opens
  * right under it. Each row is the boss's name (Bold) with its contents under it, on a paper-to-mist
  * gradient, and the banner at the right end filling the row's height. A boss without a banner (none
- * uploaded, taken down, or failed to load) keeps the gradient and the name and the same height. The banner is `alt=""`: the name is
- * next to it and is the option's name.
+ * uploaded, taken down, or failed to load) keeps the gradient and the name and the same height. The
+ * banner is `alt=""`: the name is next to it and is the option's name.
  *
  * Keyboard (focus stays on the box, `aria-activedescendant` names the row): ↓ ↑ Enter Space open;
  * then ↓ ↑ Home End move, letters jump to the next name that starts with them, Enter or Space picks
