@@ -12,6 +12,7 @@ import {
   mileageText,
   periodText,
   pullSplit,
+  rekind,
   requestOf,
   resultTags,
   savedText,
@@ -145,6 +146,7 @@ describe('the warnings', () => {
   const ctx = {
     scopeLabel: '통상 스택',
     star3Count: 3,
+    startStack: 45,
     names: (id: number) => (id === 7 ? '코토네 픽업' : null),
   };
 
@@ -154,7 +156,7 @@ describe('the warnings', () => {
       '픽업이 나온 뒤 남은 모집 수보다 클 수 없어요.',
     ]);
     expect(warningText({ code: 'startStackDiffers', bannerId: 7, value: 37 }, ctx)).toEqual([
-      '시작 스택이 지난 기록 코토네 픽업의 끝 스택 37과 달라요.',
+      '시작 스택 45가 지난 기록 코토네 픽업의 끝 스택 37과 달라요.',
       '이 사이에 통상 스택 배너에서 기록하지 않은 모집이 있었나요?',
     ]);
     expect(warningText({ code: 'missingRecord', bannerId: 8 }, ctx)).toEqual([
@@ -249,5 +251,22 @@ describe('the form', () => {
       startStack: null,
       endStack: null,
     });
+  });
+});
+
+describe('a banner change', () => {
+  it('works each chip out again against the new pickups and clears its tag', () => {
+    expect(
+      rekind(
+        [
+          { studentId: 7, kind: 'pickup', pityTag: 'half' },
+          { studentId: 101, kind: 'other', pityTag: null },
+        ],
+        [101],
+      ),
+    ).toEqual([
+      { studentId: 7, kind: 'other', pityTag: null },
+      { studentId: 101, kind: 'pickup', pityTag: null },
+    ]);
   });
 });

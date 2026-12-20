@@ -46,6 +46,7 @@ import {
   periodText,
   pickupNames,
   type RecordForm,
+  rekind,
   requestOf,
   resultTags,
   SCOPE_LABELS,
@@ -115,6 +116,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const [busy, setBusy] = useState(false);
   const [saveFailed, setSaveFailed] = useState<unknown>(null);
   const savePanel = useRef<HTMLDivElement>(null);
+  const picks = useRef(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 불러오기 (attempt) asks again
   useEffect(() => {
@@ -150,10 +152,39 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     if (saveFailed !== null) savePanel.current?.focus();
   }, [saveFailed]);
 
+  // A warning may point at a banner the member never recorded (63.6 "{banner} 기록이 빠져 있어요"):
+  // its name comes from that banner's record page. Without it the line stays general.
+  const warned = page?.record?.warnings ?? [];
+  const unnamed = [
+    ...new Set(
+      warned
+        .map((warning) => warning.bannerId)
+        .filter((id): id is number => id != null && context !== null && !context.banners.has(id)),
+    ),
+  ].join(',');
+  useEffect(() => {
+    if (unnamed === '') return;
+    const controller = new AbortController();
+    for (const id of unnamed.split(',').map(Number)) {
+      fetchRecruitmentRecord(id, controller.signal)
+        .then((found) =>
+          setContext(
+            (before) =>
+              before && { ...before, banners: new Map(before.banners).set(id, found.banner) },
+          ),
+        )
+        // shortcut: a failed lookup keeps the general line; the warning itself still shows.
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, [unnamed]);
+
   const editing = Boolean(page?.record);
   const title = editing ? '모집 기록 고치기' : '모집 기록하기';
 
   async function pick(banner: RecruitmentBanner) {
+    // Only the last pick counts: an older answer that comes back later is dropped.
+    const sequence = ++picks.current;
     // One record per banner: a recorded one opens at its own address (63.5).
     if (banner.recorded) {
       navigate(`${LIST}/${banner.id}`, { replace: true });
@@ -161,14 +192,20 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     }
     try {
       const opened = await fetchRecruitmentRecord(banner.id);
+      if (sequence !== picks.current) return;
       setPage(opened);
       setForm((before) => ({
         ...before,
+        students: rekind(
+          before.students,
+          opened.banner.pickups.map((pickup) => pickup.id),
+        ),
         startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
       }));
       setPicking(false);
       setErrors([]);
     } catch (error) {
+      if (sequence !== picks.current) return;
       toast('error', `배너를 불러오지 못했습니다.${httpText(error)}`);
     }
   }
@@ -188,7 +225,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     setSaveFailed(null);
     try {
       await saveRecruitmentRecord(page.banner.id, requestOf(form, stack, manualShown(page, form)));
-      toast('done', '기록을 저장했어요.');
+      toast('done', '기록을 저장했습니다.');
       navigate(LIST, { state: { savedBanner: page.banner.id } satisfies SavedState });
     } catch (error) {
       setBusy(false);
@@ -236,6 +273,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                   chosen={page?.banner.id ?? null}
                   students={context.students}
                   onPick={pick}
+                  onCancel={page === null ? null : () => setPicking(false)}
                   invalid={errorOf('banner') ? `${fieldId('banner')}-error` : null}
                   error={errorOf('banner')}
                 />
@@ -243,7 +281,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 <ChosenBanner
                   banner={page.banner}
                   faceUrl={context.students.get(page.banner.pickups[0]?.id ?? -1)?.imageUrl}
-                  onChange={() => setPicking(true)}
+                  onChange={bannerId === null ? () => setPicking(true) : null}
                 />
               )}
             </Part>
@@ -264,7 +302,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               context={context}
               busy={busy}
               onDeleted={() => {
-                toast('done', '기록을 삭제했어요.');
+                toast('done', '기록을 삭제했습니다.');
                 navigate(LIST);
               }}
             />
@@ -300,7 +338,8 @@ function ChosenBanner({
 }: {
   banner: RecruitmentBanner;
   faceUrl: string | null | undefined;
-  onChange: () => void;
+  /** Reopens the picker; none on a saved record, whose banner is its address (63.5). */
+  onChange: (() => void) | null;
 }) {
   const name = pickupNames(banner);
   return (
@@ -315,13 +354,16 @@ function ChosenBanner({
         <EventBand banner={banner} />
         <span className="rr-pick-meta">
           <ScopeLabel scope={scopeOf(banner)} />
-          {banner.rerun && ' · 복각'} ·{' '}
-          <span className="rr-nowrap">{periodText(banner.startsAt, banner.endsAt)}</span>
+          {banner.rerun && ' · 복각'}
         </span>
+        {/* The period on its own line, so no "·" is left at a line's end (63.5). */}
+        <span className="rr-pick-meta rr-nowrap">{periodText(banner.startsAt, banner.endsAt)}</span>
       </span>
-      <button type="button" className="text-action" onClick={onChange}>
-        바꾸기
-      </button>
+      {onChange && (
+        <button type="button" className="text-action" onClick={onChange}>
+          바꾸기
+        </button>
+      )}
     </div>
   );
 }
@@ -665,6 +707,7 @@ function StackPart({
             const [line, check] = warningText(warning, {
               scopeLabel,
               star3Count: record?.star3Count ?? 0,
+              startStack: record?.startStack ?? null,
               names: nameOf,
             });
             return (
@@ -818,6 +861,8 @@ function Summary({
   const cancel = useGameButton('sub', { small: true });
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // Set at once, before the next press: a second confirm or a press during a save sends nothing.
+  const deletingNow = useRef(false);
   const deleteOpener = useRef<HTMLButtonElement>(null);
   const toast = useToast();
   const actions = (
@@ -828,7 +873,9 @@ function Summary({
           type="button"
           className="text-action text-action-danger"
           aria-disabled={deleting || undefined}
-          onClick={() => setConfirming(true)}
+          onClick={() => {
+            if (!deletingNow.current) setConfirming(true);
+          }}
         >
           삭제
         </button>
@@ -836,12 +883,7 @@ function Summary({
       <Link className={cancel.className} style={cancel.style} to={LIST}>
         취소
       </Link>
-      <button
-        type="submit"
-        className={save.className}
-        style={save.style}
-        aria-disabled={busy || undefined}
-      >
+      <button type="submit" className={save.className} style={save.style}>
         {busy ? '저장하는 중' : '저장'}
       </button>
     </p>
@@ -934,12 +976,15 @@ function Summary({
           confirm="삭제"
           danger
           onConfirm={async () => {
+            if (deletingNow.current || busy) return;
+            deletingNow.current = true;
             setConfirming(false);
             setDeleting(true);
             try {
               await deleteRecruitmentRecord(banner.id);
               onDeleted();
             } catch (error) {
+              deletingNow.current = false;
               setDeleting(false);
               toast('error', `기록을 삭제하지 못했습니다.${httpText(error)}`);
             }
@@ -947,7 +992,7 @@ function Summary({
           onCancel={() => setConfirming(false)}
           returnFocus={deleteOpener}
         >
-          <p>{bannerLabel(banner)} 기록을 지웁니다. 되돌릴 수 없어요.</p>
+          <p>{bannerLabel(banner)} 기록을 삭제합니다. 되돌릴 수 없습니다.</p>
         </ConfirmDialog>
       )}
     </section>

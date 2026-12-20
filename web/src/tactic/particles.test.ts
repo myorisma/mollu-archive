@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectOf, towards } from './particles';
+import { objectOf, subjectOf, towards } from './particles';
 
 describe('objectOf', () => {
   it('takes 를 after no final consonant and 을 after one, ㄹ too', () => {
@@ -25,5 +25,13 @@ describe('towards', () => {
     expect(towards('호시노(무장)')).toBe('호시노(무장)으로');
     expect(towards('폼 1')).toBe('폼 1로');
     expect(towards('폼 3')).toBe('폼 3으로');
+  });
+});
+
+describe('subjectOf', () => {
+  it('takes 가 after a vowel and 이 after a final consonant, digits as they are read', () => {
+    expect(subjectOf('45')).toBe('45가');
+    expect(subjectOf('37')).toBe('37이');
+    expect(subjectOf('10')).toBe('10이');
   });
 });

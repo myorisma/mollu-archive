@@ -129,7 +129,8 @@ function Stacks({ list }: { list: RecruitmentList }) {
       </div>
       {(['regular', 'special'] as const).map((scope: Scope) => {
         const now = list.stacks[scope];
-        const value = now?.endStack ?? 0;
+        // No record yet starts at 0; a last record without an end stack is not known.
+        const value = now ? (now.endStack ?? null) : 0;
         return (
           <StackGauge
             key={scope}
@@ -138,7 +139,13 @@ function Stacks({ list }: { list: RecruitmentList }) {
             foot={
               <>
                 <span>{SCOPE_BANNERS[scope]}</span>
-                <span>{now ? stackDistance(value) : '기록이 없어요'}</span>
+                <span>
+                  {now === null
+                    ? '기록이 없어요'
+                    : value === null
+                      ? '끝 스택을 적지 않았어요'
+                      : stackDistance(value)}
+                </span>
               </>
             }
           />

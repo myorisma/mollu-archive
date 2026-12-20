@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import {
   fetchRecruitmentBanners,
   type RecruitmentBanner,
@@ -30,17 +30,21 @@ export function BannerPicker({
   chosen,
   students,
   onPick,
+  onCancel,
   invalid,
   error,
 }: {
   chosen: number | null;
   students: ReadonlyMap<number, Student>;
   onPick: (banner: RecruitmentBanner) => void;
+  /** Closes a reopened picker and keeps the banner chosen before; null on a new record. */
+  onCancel: (() => void) | null;
   /** The id of the error line under the list when 저장 found no banner. */
   invalid: string | null;
   error: string | null;
 }) {
   const [query, setQuery] = useState('');
+  const arrowed = useRef(false);
   const [searched, setSearched] = useState('');
   const [type, setType] = useState<BannerType | null>(null);
   const [pages, setPages] = useState<RecruitmentBanners[]>([]);
@@ -121,6 +125,7 @@ export function BannerPicker({
                 checked={banner.id === chosen}
                 faceUrl={students.get(banner.pickups[0]?.id ?? -1)?.imageUrl}
                 onPick={() => onPick(banner)}
+                arrowed={arrowed}
               />
             ))}
           </div>
@@ -140,6 +145,13 @@ export function BannerPicker({
           {errorMessage(failed, '배너를 불러오지 못했습니다.')}
         </p>
       )}
+      {onCancel && (
+        <p className="rr-more">
+          <button type="button" className="text-action" onClick={onCancel}>
+            취소
+          </button>
+        </p>
+      )}
       {!loading && hasMore && (
         <p className="rr-more">
           <button type="button" className="text-action" onClick={() => setPage(pages.length)}>
@@ -156,16 +168,43 @@ function PickRow({
   checked,
   faceUrl,
   onPick,
+  arrowed,
 }: {
   banner: RecruitmentBanner;
   checked: boolean;
   faceUrl: string | null | undefined;
   onPick: () => void;
+  arrowed: RefObject<boolean>;
 }) {
   const name = pickupNames(banner);
   return (
     <label className={`rr-pick-row ${scopeClass(banner)}${checked ? ' is-checked' : ''}`}>
-      <input type="radio" name="banner" checked={checked} onChange={onPick} />
+      <input
+        type="radio"
+        name="banner"
+        checked={checked}
+        // The check follows the chosen banner only; a pick is a click, Space or Enter.
+        onChange={() => {}}
+        onKeyDown={(event) => {
+          if (event.key.startsWith('Arrow')) arrowed.current = true;
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            onPick();
+          }
+        }}
+        // Cleared after the key's click, so a later press of the mouse picks again.
+        onKeyUp={() => {
+          arrowed.current = false;
+        }}
+        onClick={() => {
+          // An arrow key moves the check and clicks the next radio: that only moves along the list.
+          if (arrowed.current) {
+            arrowed.current = false;
+            return;
+          }
+          onPick();
+        }}
+      />
       <span className="rr-pick-face">
         <ChipFace url={faceUrl} size={44} />
       </span>

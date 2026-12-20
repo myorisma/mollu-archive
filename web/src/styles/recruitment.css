@@ -411,6 +411,10 @@
   height: 26px;
 }
 
+.rr-band.is-small .rr-band-tab {
+  line-height: 24px;
+}
+
 .rr-band-art {
   position: absolute;
   inset: 0;
@@ -428,12 +432,13 @@
   background: color-mix(in srgb, var(--surface) 30%, transparent);
 }
 
+/* A block, not a flex box: only a block draws the "…" of a cut name (63.0). */
 .rr-band-tab {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: center;
+  display: block;
   min-width: 0;
+  line-height: 28px;
   padding: 0 18px 0 10px;
   overflow: hidden;
   clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);

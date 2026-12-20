@@ -113,6 +113,19 @@ const click = async (element: HTMLElement) => {
 };
 
 describe('the list', () => {
+  it('says a stack whose last record has no end stack is not known, not 0', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({ stacks: { regular: { bannerId: 1, endStack: null }, special: null } }),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(screen.queryByRole('img', { name: '통상 스택 0/200' })).toBeNull();
+    expect(screen.getByRole('img', { name: '통상 스택 모름' })).toBeTruthy();
+    expect(screen.queryByText('반천장까지 100')).toBeNull();
+  });
+
   it('shows the stacks, the period with its mileage, and a card per record', async () => {
     serve();
     await open('/me/recruitment');
@@ -288,7 +301,7 @@ describe('the form', () => {
       manualHalfFailures: null,
     });
     expect(router.state.location.pathname).toBe('/me/recruitment');
-    expect(doneToast()).toBe('기록을 저장했어요.');
+    expect(doneToast()).toBe('기록을 저장했습니다.');
   });
 
   it('moves the focus to the first field in error and does not save', async () => {
@@ -359,7 +372,7 @@ describe('the form', () => {
     await open('/me/recruitment/1');
     expect(screen.getByText('픽업 학생이 둘인 배너예요.')).toBeTruthy();
     expect(
-      screen.getByText(/시작 스택이 지난 기록 코토네 픽업의 끝 스택 30과 달라요./),
+      screen.getByText(/시작 스택 37이 지난 기록 코토네 픽업의 끝 스택 30과 달라요./),
     ).toBeTruthy();
     await click(screen.getByRole('button', { name: '경고 1개' }));
     expect(document.activeElement?.id).toBe('rr-warning-0');
@@ -384,16 +397,195 @@ describe('the form', () => {
     const router = await open('/me/recruitment/1');
     await click(screen.getByRole('button', { name: '삭제' }));
     const dialog = screen.getByRole('dialog', { name: '기록 삭제' });
-    expect(dialog.textContent).toContain('학생가(수영복) 픽업 기록을 지웁니다.');
+    expect(dialog.textContent).toContain(
+      '학생가(수영복) 픽업 기록을 삭제합니다. 되돌릴 수 없습니다.',
+    );
     await click(within(dialog).getByRole('button', { name: '삭제' }));
     expect(server.requests()).toContain('DELETE /api/v1/me/recruitment/records/1');
     expect(router.state.location.pathname).toBe('/me/recruitment');
-    expect(doneToast()).toBe('기록을 삭제했어요.');
+    expect(doneToast()).toBe('기록을 삭제했습니다.');
   });
 
   it('sends an address that is no banner ID home', async () => {
     serve();
     const router = await open('/me/recruitment/abc');
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+const FRESH = banner({ id: 3, pickups: [{ id: 7, name: '코토네' }] });
+const FRESH_TWO = banner({ id: 4, pickups: [{ id: 101, name: '학생가(수영복)' }] });
+
+/** The picker's one page: the saved banner, then two without a record. */
+const PICKER = {
+  'GET /api/v1/me/recruitment/banners?*': () =>
+    Response.json({
+      hasMore: false,
+      periods: [
+        {
+          id: 10,
+          startsAt: '2026-12-08T02:00:00Z',
+          endsAt: '2026-12-22T01:59:00Z',
+          banners: [SAVED.banner, FRESH, FRESH_TWO],
+        },
+      ],
+    }),
+};
+
+const freshPage = (b: typeof FRESH) =>
+  Response.json(recordPage({ banner: b, record: null, prefill: { value: 7, fromBannerId: 1 } }));
+
+/** An answer that waits for [release]. */
+function held() {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { gate, release: () => act(async () => release()) };
+}
+
+describe('the form, after review', () => {
+  it('offers no 바꾸기 on a saved record: its banner stays its own', async () => {
+    serve({ 'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()) });
+    await open('/me/recruitment/1');
+    expect(screen.getByRole('textbox', { name: '청휘석' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '바꾸기' })).toBeNull();
+  });
+
+  it('works the chips out again when the banner changes', async () => {
+    serve({
+      ...PICKER,
+      'GET /api/v1/me/recruitment/records/3': () => freshPage(FRESH),
+      'GET /api/v1/me/recruitment/records/4': () => freshPage(FRESH_TWO),
+    });
+    await open('/me/recruitment/new');
+    await click(screen.getAllByRole('radio')[1]);
+    await click(screen.getByRole('button', { name: '+ 코토네' }));
+    expect(
+      screen.getByRole('button', { name: '코토네 빼기' }).closest('.rr-chip')?.className,
+    ).toContain('is-pickup');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[2]);
+    expect(
+      screen.getByRole('button', { name: '코토네 빼기' }).closest('.rr-chip')?.className,
+    ).toContain('is-other');
+    expect(screen.getByRole('button', { name: '+ 학생가(수영복)' })).toBeTruthy();
+  });
+
+  it('picks on a click or Enter, not on an arrow key, and 취소 keeps the banner', async () => {
+    const server = serve({
+      ...PICKER,
+      'GET /api/v1/me/recruitment/records/3': () => freshPage(FRESH),
+      'GET /api/v1/me/recruitment/records/4': () => freshPage(FRESH_TWO),
+    });
+    const router = await open('/me/recruitment/new');
+    const rows = screen.getAllByRole('radio');
+    // A browser moves the check with the arrow keys and clicks the next radio: no pick.
+    await act(async () => {
+      fireEvent.keyDown(rows[1], { key: 'ArrowUp' });
+      fireEvent.click(rows[0]);
+    });
+    await act(() => settle());
+    expect(router.state.location.pathname).toBe('/me/recruitment/new');
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    await act(async () => {
+      fireEvent.keyDown(screen.getAllByRole('radio')[1], { key: 'Enter' });
+    });
+    await act(() => settle());
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(server.requests()).toContain('GET /api/v1/me/recruitment/records/3');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(
+      within(screen.getByRole('region', { name: '배너' })).getByText('코토네', {
+        selector: '.rr-pick-name',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('keeps the last pick when an older answer comes back later', async () => {
+    const slow = held();
+    serve({
+      ...PICKER,
+      'GET /api/v1/me/recruitment/records/3': async () => {
+        await slow.gate;
+        return freshPage(FRESH);
+      },
+      'GET /api/v1/me/recruitment/records/4': () => freshPage(FRESH_TWO),
+    });
+    await open('/me/recruitment/new');
+    await click(screen.getAllByRole('radio')[1]);
+    await click(screen.getAllByRole('radio')[2]);
+    await slow.release();
+    await act(() => settle());
+    expect(
+      within(screen.getByRole('region', { name: '배너' })).getByText('학생가(수영복)', {
+        selector: '.rr-pick-name',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('keeps 저장 enabled while the save is on its way', async () => {
+    const slow = held();
+    serve({
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+      'PUT /api/v1/me/recruitment/records/1': async () => {
+        await slow.gate;
+        return Response.json(recordPage());
+      },
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(
+      screen.getByRole('button', { name: '저장하는 중' }).getAttribute('aria-disabled'),
+    ).toBeNull();
+    await slow.release();
+  });
+
+  it('names a banner the warning points at even when it has no record', async () => {
+    const warned = record({
+      banner: SAVED.banner,
+      warnings: [{ code: 'missingRecord', bannerId: 8 }],
+    });
+    serve({
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: warned })),
+      'GET /api/v1/me/recruitment/records/8': () =>
+        Response.json(
+          recordPage({
+            banner: banner({ id: 8, pickups: [{ id: 7, name: '코토네' }] }),
+            record: null,
+          }),
+        ),
+    });
+    await open('/me/recruitment/1');
+    await act(() => settle());
+    expect(screen.getByText('코토네 픽업 기록이 빠져 있어요.')).toBeTruthy();
+  });
+
+  it('sends one DELETE however often 삭제 is pressed', async () => {
+    const slow = held();
+    const server = serve({
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+      'DELETE /api/v1/me/recruitment/records/1': async () => {
+        await slow.gate;
+        return new Response(null, { status: 204 });
+      },
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '삭제' }));
+    const confirm = within(screen.getByRole('dialog', { name: '기록 삭제' })).getByRole('button', {
+      name: '삭제',
+    });
+    await act(async () => {
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: '삭제' })[0]);
+    });
+    await slow.release();
+    await act(() => settle());
+    expect(server.requests().filter((line) => line.startsWith('DELETE'))).toHaveLength(1);
   });
 });

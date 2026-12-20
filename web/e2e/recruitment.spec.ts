@@ -163,6 +163,59 @@ async function serve(page: Page, { empty = false } = {}): Promise<Sent[]> {
   return sent;
 }
 
+/**
+ * A cut event name ends in "…" (63.0): every band and line wider than its box draws the ellipsis,
+ * which only a block box with nowrap, hidden overflow and text-overflow does (a flex box cuts bare).
+ * Returns how many were cut, so a caller can make sure the check saw some.
+ */
+async function expectEllipsis(page: Page, what: string): Promise<number> {
+  const cut = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.rr-band-tab, .rr-event-line')]
+      .filter((element) => element.scrollWidth > element.clientWidth)
+      .map((element) => {
+        const style = getComputedStyle(element);
+        const drawn =
+          ['block', 'inline-block'].includes(style.display) &&
+          style.textOverflow === 'ellipsis' &&
+          style.whiteSpace === 'nowrap' &&
+          style.overflowX === 'hidden';
+        return { text: element.textContent, drawn };
+      }),
+  );
+  expect
+    .soft(
+      cut.filter((each) => !each.drawn),
+      `${what}: cut with …`,
+    )
+    .toEqual([]);
+  return cut.length;
+}
+
+/** No line of the banner's meta ends in a lone "·" (63.5 "chosen banner"). */
+async function expectNoTrailingDot(page: Page, what: string): Promise<void> {
+  const ends = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.rr-pick-meta')].flatMap((meta) => {
+      // The text of each drawn line: the words grouped by their top.
+      const lines = new Map<number, string>();
+      const walk = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (walk.nextNode()) {
+        const text = walk.currentNode.textContent ?? '';
+        for (let at = 0; at < text.length; at++) {
+          range.setStart(walk.currentNode, at);
+          range.setEnd(walk.currentNode, at + 1);
+          const box = range.getClientRects()[0];
+          if (!box) continue;
+          const top = Math.round(box.top);
+          lines.set(top, (lines.get(top) ?? '') + text[at]);
+        }
+      }
+      return [...lines.values()].map((line) => line.trim()).filter((line) => line.endsWith('·'));
+    }),
+  );
+  expect.soft(ends, `${what}: no line ends in ·`).toEqual([]);
+}
+
 /** The names and event lines stay one line, inside their box (direction.md 53, 63.0). */
 async function expectOneLine(page: Page, what: string): Promise<void> {
   const broken = await page.evaluate(() =>
@@ -223,6 +276,7 @@ test('the list shows the stacks and the cards, names on one line from 320 to 192
   expect(await band.evaluate((tab) => tab.scrollWidth <= tab.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await band.evaluate((tab) => tab.scrollWidth > tab.clientWidth)).toBe(true);
+  expect(await expectEllipsis(page, 'list 390')).toBeGreaterThan(0);
   await expect(card.locator('.rr-band')).toHaveAttribute('title', `${LONG_EVENT} 픽업`);
 
   await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('학생둘');
@@ -250,13 +304,22 @@ test('a new record: pick a banner, type the pulls, save, back on the list', asyn
     await expectFits(page, width, `picker ${width}`);
     await expectOneLine(page, `picker ${width}`);
   }
+  await page.setViewportSize({ width: 390, height: 900 });
+  expect(await expectEllipsis(page, 'picker 390')).toBeGreaterThan(0);
+  await expectNoTrailingDot(page, 'picker 390');
+  // The arrow keys move along the list; they pick nothing (63.5).
+  await main.getByRole('radio').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(main.getByRole('radio')).toHaveCount(3);
+  await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
   await main.locator('.rr-pick-row').filter({ hasText: '학생셋' }).click();
   await expect(main.getByRole('textbox', { name: '시작 스택' })).toHaveValue('7');
   await main.getByRole('textbox', { name: '청휘석' }).fill('30');
   await main.getByRole('textbox', { name: /^끝 스택/ }).fill('37');
   await main.getByRole('button', { name: '저장' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment$/);
-  await expect(page.getByText('기록을 저장했어요.').first()).toBeAttached();
+  await expect(page.getByText('기록을 저장했습니다.').first()).toBeAttached();
   expect(sent).toHaveLength(1);
   expect(sent[0].method).toBe('PUT');
   expect(sent[0].url).toMatch(/\/records\/3$/);
@@ -277,6 +340,9 @@ test('an existing record opens from its card, edits at every width, and deletes 
   for (const width of [320, 390, 1280, 1920]) {
     await expectFits(page, width, `form ${width}`);
     await expectOneLine(page, `form ${width}`);
+    await expectNoTrailingDot(page, `form ${width}`);
+    // The chosen row and the summary both cut the long event name at the phone widths.
+    if (width < 1280) expect(await expectEllipsis(page, `form ${width}`)).toBeGreaterThanOrEqual(2);
     // 삭제, 취소 and 저장 share one row (63.5).
     const tops = await page
       .locator('.rr-actions > *')

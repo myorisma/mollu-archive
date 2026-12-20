@@ -41,3 +41,8 @@ export function objectOf(word: string): string {
 export function towards(word: string): string {
   return `${word}${ending(word) === 'final' ? '으로' : '로'}`;
 }
+
+/** [word] with 이 or 가: "45가", "37이" (내 모집 기록's start stack warning). */
+export function subjectOf(word: string): string {
+  return `${word}${ending(word) === 'none' ? '가' : '이'}`;
+}

@@ -9,6 +9,7 @@ import type {
   RecruitmentWarning,
   StackPrefill,
 } from './api';
+import { subjectOf } from './tactic/particles';
 
 export type BannerType = RecruitmentBanner['type'];
 export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
@@ -201,8 +202,14 @@ export function warningText(
   {
     scopeLabel,
     star3Count,
+    startStack,
     names,
-  }: { scopeLabel: string; star3Count: number; names: (bannerId: number) => string | null },
+  }: {
+    scopeLabel: string;
+    star3Count: number;
+    startStack: number | null;
+    names: (bannerId: number) => string | null;
+  },
 ): [string, string | null] {
   const value = warning.value ?? 0;
   const name = warning.bannerId == null ? null : names(warning.bannerId);
@@ -230,7 +237,7 @@ export function warningText(
       return [`★3 수는 ${star3Count}명인데 고른 학생은 ${value}명이에요.`, null];
     case 'startStackDiffers':
       return [
-        `시작 스택이 지난 기록 ${name ?? '배너'}의 끝 스택 ${value}과 달라요.`,
+        `시작 스택 ${subjectOf(String(startStack ?? 0))} 지난 기록 ${name ?? '배너'}의 끝 스택 ${value}과 달라요.`,
         `이 사이에 ${scopeLabel} 배너에서 기록하지 않은 모집이 있었나요?`,
       ];
     case 'missingRecord':
@@ -401,4 +408,16 @@ export function requestOf(
     memo: form.memo === '' ? null : form.memo,
     ownChoice: form.ownChoice,
   };
+}
+
+/**
+ * The chips again after a banner change: each student is a pickup of the new banner or not, and no
+ * tag stays (a tag on a student who is no pickup is refused by the server).
+ */
+export function rekind(students: FormStudent[], pickupIds: number[]): FormStudent[] {
+  return students.map((student) => ({
+    studentId: student.studentId,
+    kind: pickupIds.includes(student.studentId) ? 'pickup' : 'other',
+    pityTag: null,
+  }));
 }
