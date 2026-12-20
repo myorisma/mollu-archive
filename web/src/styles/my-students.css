@@ -459,7 +459,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .mys-dialog-actions > :is(.ig-sub, .ig-final) {
+  .mys-dialog-actions > :is(.ig-sub, .ig-ok, .ig-final) {
     min-width: 0;
     padding-inline: var(--space-2);
   }
@@ -538,9 +538,15 @@
   white-space: pre-wrap;
 }
 
+/* 6px, so the longest name stands clear of the box at 320. */
 @media (width < 40rem) {
   .mys-import-list > li {
     grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 6px;
+  }
+
+  .mys-import-list .check {
+    gap: 6px;
   }
 
   .mys-import-values {

@@ -90,7 +90,7 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
     expect(headers.referer).toBeUndefined();
   }
 
-  const keep = dialog(page).getByRole('checkbox', { name: '유지 학생10002' });
+  const keep = dialog(page).getByRole('checkbox', { name: '유지 동명학생(무장)' });
   await keep.focus();
   await page.keyboard.press('Space');
   await expect(keep).toBeChecked();
@@ -111,9 +111,11 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
   expect(kept).not.toContain(KEY);
 
   await page.reload();
-  const card = (name: string) => page.getByRole('main').getByRole('button', { name });
-  await expect(card('학생10001, ★5')).toBeVisible();
-  await expect(card('학생10002, 미보유')).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('button', { name: /^학생10001 ?, ★5$/ }),
+  ).toBeVisible();
+  // The kept one is not among the owned.
+  await expect(page.locator('.mys-count-detail')).toHaveText(/^보유 1 ·/);
   // Opened again the field is empty, and Escape closes it, the focus back on the link.
   await link.click();
   await expect(keyField(page)).toHaveValue('');

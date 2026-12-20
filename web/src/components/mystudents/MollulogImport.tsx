@@ -159,7 +159,7 @@ function KeyStep({
           {failure.message}
         </p>
       )}
-      <p className="dialog-actions">
+      <p className="dialog-actions mys-dialog-actions">
         <button type="button" className={sub.className} style={sub.style} onClick={onCancel}>
           취소
         </button>
@@ -289,7 +289,7 @@ function PreviewStep({
           {failure}
         </p>
       )}
-      <p className="dialog-actions">
+      <p className={changes.length > 0 ? 'dialog-actions mys-dialog-actions' : 'dialog-actions'}>
         <button type="button" className={sub.className} style={sub.style} onClick={onCancel}>
           {changes.length > 0 ? '취소' : '닫기'}
         </button>
