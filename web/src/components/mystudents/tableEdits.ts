@@ -148,7 +148,10 @@ export function useTableEdits(
       telling.current = true;
       await flush();
       if (now.current.edits.size === 0) return true;
-      now.current.toast('error', '저장하지 못한 값이 있어 로그아웃하지 않았습니다.');
+      now.current.toast(
+        'error',
+        '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.',
+      );
       return false;
     });
     return () => {

@@ -619,7 +619,9 @@ describe('내 학생 (direction.md 67)', () => {
     for (const value of ['999', '90']) {
       fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), { target: { value } });
       await click(screen.getAllByRole('button', { name: '로그아웃' })[0]);
-      const said = screen.getByText('저장하지 못한 값이 있어 로그아웃하지 않았습니다.');
+      const said = screen.getByText(
+        '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.',
+      );
       await click(
         within(said.closest('.toast') as HTMLElement).getByRole('button', { name: '닫기' }),
       );
