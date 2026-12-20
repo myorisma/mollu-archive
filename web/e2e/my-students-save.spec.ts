@@ -66,12 +66,14 @@ test('a pressed star is saved once focus leaves its row, and a reload with edits
     .getByRole('button', { name: '취소', exact: true })
     .click();
   await panel.getByRole('button', { name: '자세히' }).click();
+  // Outside the table, to leave a row.
+  const filters = page.getByRole('main').getByRole('button', { name: /^필터 및 정렬/ });
   const star = page
     .getByRole('main')
     .getByRole('radiogroup', { name: `${STUDENT} 성급` })
     .getByRole('radio', { name: '4성' });
   await star.click();
-  await panel.getByRole('textbox').focus();
+  await filters.focus();
   await expect(page.getByText('저장했습니다.').first()).toBeVisible();
 
   // Three digits are whole in the table's narrow cell, in its thicker error edge too.
@@ -79,7 +81,7 @@ test('a pressed star is saved once focus leaves its row, and a reload with edits
   const hidden = () => level.evaluate((e) => e.scrollWidth - e.clientWidth);
   await level.fill('100');
   expect(await hidden()).toBeLessThanOrEqual(0);
-  await panel.getByRole('textbox').focus();
+  await filters.focus();
   await expect(level).toHaveAttribute('aria-invalid', 'true');
   expect(await hidden()).toBeLessThanOrEqual(0);
 
@@ -123,6 +125,7 @@ test('a logout the wrong value stops says so in the menu drawer', async ({ page 
 });
 
 test('a cell focused by Tab stands clear of the names and of the shade', async ({ page }) => {
+  test.setTimeout(60_000);
   await signUp(page, MEMBER_SUBJECT, '학생회원');
   await serveTable(page);
   for (const width of [800, 390, 320]) {
@@ -135,9 +138,9 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
     for (const key of ['Tab', 'Shift+Tab']) {
       for (let at = 0; at < 14; at++) {
         await page.keyboard.press(key);
-        const found = await page.evaluate(async () => {
-          // After the browser's own scroll and the one that answers it.
-          for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
+        // WebKit scrolls after the key, and the table answers that scroll.
+        await page.waitForTimeout(150);
+        const found = await page.evaluate(() => {
           const cell = document.activeElement as HTMLElement;
           const scroller = cell.closest('.mys-table-scroll') as HTMLElement;
           const box = cell.getBoundingClientRect();
@@ -158,5 +161,42 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
     }
     expect(covered, `cells covered at ${width}`).toEqual([]);
     expect(await page.evaluate(() => window.scrollY), `the page at ${width}`).toBe(top);
+  }
+});
+
+test('the focus stays on the filter when the pressed part goes', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page);
+  await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/students');
+  const main = page.getByRole('main');
+  const panel = page.getByRole('region', { name: '필터 및 정렬' });
+  const part = (name: string) => main.getByRole('button', { name, exact: true });
+  const opener = main.getByRole('button', { name: /^필터 및 정렬/ });
+
+  // 보기 방식 moves between the side panel and the row over the table.
+  await expect(panel).toBeVisible();
+  await part('STRIKER 스트라이커').click();
+  await part('자세히').click();
+  await expect(panel).toHaveCount(0);
+  await expect(part('자세히')).toBeFocused();
+  await part('간략히').press('Enter');
+  await expect(panel).toBeVisible();
+  await expect(part('간략히')).toBeFocused();
+  await expect(part('STRIKER 스트라이커')).toHaveAttribute('aria-pressed', 'true');
+
+  // 초기화 leaves with its press, the dropdown open or not.
+  await part('자세히').click();
+  for (const open of ['true', 'false']) {
+    if (open === 'false') {
+      await part('STRIKER 스트라이커').click();
+      await page.keyboard.press('Escape');
+    } else await opener.click();
+    await expect(opener).toHaveAttribute('aria-expanded', open);
+    await part('초기화').click();
+    await expect(part('초기화')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(opener).toHaveAttribute('aria-expanded', open);
   }
 });

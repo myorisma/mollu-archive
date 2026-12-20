@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { MyStudent, Student } from '../api';
 import { ROW_SAVE_DELAY_MS } from '../components/mystudents/tableEdits';
@@ -569,6 +569,81 @@ describe('내 학생 (direction.md 67)', () => {
     reset.focus();
     await click(reset);
     expect(document.activeElement?.textContent).toBe('간략히');
+  });
+
+  describe('with a main column that holds the panel beside the cards, not the table (67.1)', () => {
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly callback: () => void) {}
+          observe() {
+            this.callback();
+          }
+          disconnect() {}
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1121);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    const panel = () => screen.queryByRole('region', { name: '필터 및 정렬' });
+    const opener = () => screen.getByRole('button', { name: /^필터 및 정렬/ });
+
+    it('moves the filter with the view, the focus on the pressed part, and keeps what is set', async () => {
+      serve([owned(10, { spec: { star: 5 } }), owned(30)]);
+      await open();
+      expect(panel()).not.toBeNull();
+      fireEvent.change(screen.getByRole('textbox', { name: '이름 검색' }), {
+        target: { value: '아루' },
+      });
+      await click(screen.getByRole('button', { name: 'STRIKER 스트라이커' }));
+      await click(screen.getByRole('button', { name: '모집순' }));
+
+      await click(screen.getByRole('button', { name: '자세히' }));
+      expect(panel()).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: '자세히' }));
+      expect(opener().textContent).toContain('필터 2');
+
+      await click(screen.getByRole('button', { name: '간략히' }));
+      expect(panel()).not.toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: '간략히' }));
+      expect(screen.getByRole('textbox', { name: '이름 검색' })).toHaveProperty('value', '아루');
+      for (const name of ['STRIKER 스트라이커', '모집순'])
+        expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('has 초기화 after the button while a filter is set, the dropdown open or not', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+      serve([owned(10, { spec: { star: 5 } })]);
+      await open();
+      const reset = () => screen.queryByRole('button', { name: '초기화' });
+      const dropdown = () => document.getElementById(opener().getAttribute('aria-controls') ?? '');
+      expect(reset()).toBeNull();
+      await click(opener());
+      // No empty row: the groups are all the dropdown has.
+      expect([...(dropdown()?.children ?? [])].map((each) => each.classList[0])).toEqual([
+        'mys-groups',
+      ]);
+
+      await click(screen.getByRole('button', { name: 'STRIKER 스트라이커' }));
+      expect(opener().nextElementSibling).toBe(reset());
+      fireEvent.pointerDown(reset() as HTMLElement);
+      await click(reset() as HTMLElement);
+      expect(reset()).toBeNull();
+      expect(document.activeElement).toBe(opener());
+      expect(opener().getAttribute('aria-expanded')).toBe('true');
+
+      await click(screen.getByRole('button', { name: 'STRIKER 스트라이커' }));
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(opener().getAttribute('aria-expanded')).toBe('false');
+      await click(reset() as HTMLElement);
+      expect(document.activeElement).toBe(opener());
+      expect(opener().getAttribute('aria-expanded')).toBe('false');
+    });
   });
 
   it('clears a wrong cell once it is corrected or turned off', async () => {

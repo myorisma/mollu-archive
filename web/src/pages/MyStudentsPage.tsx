@@ -127,7 +127,7 @@ function MyStudentsScreen() {
 }
 
 /** Where the filters go by the width of the main column (67.1): measured on this page's box. */
-function useFilterPlace(box: RefObject<HTMLElement | null>): FilterPlace {
+function useFilterPlace(box: RefObject<HTMLElement | null>, table: boolean): FilterPlace {
   const phone = useMediaQuery('(width < 40rem)');
   const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
@@ -139,7 +139,7 @@ function useFilterPlace(box: RefObject<HTMLElement | null>): FilterPlace {
   }, [box]);
   const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   // Not measured (jsdom): the side panel.
-  return filterPlace(width ?? Number.POSITIVE_INFINITY, rem, phone);
+  return filterPlace(width ?? Number.POSITIVE_INFINITY, rem, phone, table);
 }
 
 /** What the edit dialog is open on: the student, the card that opened it, and whether it was added. */
@@ -161,12 +161,15 @@ function StudentsView({
   const box = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLParagraphElement>(null);
   const toast = useToast();
-  const place = useFilterPlace(box);
   const table = view === 'table';
+  const place = useFilterPlace(box, table);
+  /** The filter's place when a 보기 방식 part was pressed, until the new view is drawn. */
+  const pressedIn = useRef<FilterPlace | null>(null);
 
   const setView = (next: ViewMode) => {
     // An added student's edit dialog is about to open, over its card.
     if (adding !== null) return;
+    if (next !== view) pressedIn.current = place;
     setViewState(next);
     try {
       storage()?.setItem(VIEW_STORAGE_KEY, next);
@@ -192,6 +195,13 @@ function StudentsView({
   const takeList = (list: MyStudents) =>
     setData((now) => (now ? { ...now, owned: ownedMap(list.students) } : now));
   const tableEdits = useTableEdits(students, owned, takeList);
+
+  // The pressed plate went with its place: the focus goes to the one that replaces it (67.1).
+  useEffect(() => {
+    if (pressedIn.current !== null && pressedIn.current !== place)
+      box.current?.querySelector<HTMLElement>('.mys-view-part.is-on')?.focus();
+    pressedIn.current = null;
+  });
 
   // The card that opened the dialog may be filtered out by what was done in it.
   useEffect(() => {
