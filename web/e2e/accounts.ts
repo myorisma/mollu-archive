@@ -1,4 +1,10 @@
-import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
+import {
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from '@playwright/test';
 import type pg from 'pg';
 import { E2E_ADMIN_SUBJECT, fakeOidcUrl } from './fake-oidc';
 import { connectTestDatabase, e2eSchema, quoted } from './test-database';
@@ -177,9 +183,26 @@ export async function csrfToken(context: BrowserContext, page: Page): Promise<st
 
 /** Logs in as [subject] with the fake provider and signs up on the screen (sign-up is open). */
 export async function signUp(page: Page, subject: string, name: string): Promise<void> {
+  // What the sign-up request did, for the error when the dialog does not come.
+  const asked: string[] = [];
+  const sent = (request: Request) => request.url().endsWith('/api/v1/signup');
+  page.on('request', (request) => sent(request) && asked.push('sent'));
+  page.on('response', (response) => sent(response.request()) && asked.push(`${response.status()}`));
+  page.on(
+    'requestfailed',
+    (request) => sent(request) && asked.push(`failed: ${request.failure()?.errorText}`),
+  );
   await logInWithGoogle(page, subject);
   // Back on the page with ?login=signup, which the popup takes off the address at once.
-  await expect(signupDialog(page)).toBeVisible();
+  try {
+    await expect(signupDialog(page)).toBeVisible();
+  } catch (error) {
+    const open = await page.locator('dialog[open]').allInnerTexts();
+    throw new Error(
+      `no sign-up dialog at ${page.url()}; open dialogs: ${JSON.stringify(open)}; GET /api/v1/signup: ${asked.join(', ') || 'not sent'}`,
+      { cause: error },
+    );
+  }
   await expect(page).toHaveURL('/');
   await signUpOnScreen(page, name);
 }
