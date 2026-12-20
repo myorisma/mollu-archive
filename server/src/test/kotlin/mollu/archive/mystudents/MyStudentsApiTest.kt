@@ -156,6 +156,7 @@ class MyStudentsApiTest : TacticDbTest() {
         // An empty slot would shift the tiers after it, as they are stored by slot: the body is not read.
         put("""{"students": [{"studentId": $STRIKER_9001, "spec": {"equipmentTiers": [null, 7, 7]}}]}""")
             .andExpect { status { isBadRequest() } }
+        mockMvc.get("/api/v1/me/students") { cookie(member) }.andExpect { jsonPath("$.students.length()") { value(0) } }
         // 애용품 only for a student who has one (spec 6.5).
         put("""{"students": [{"studentId": $STRIKER_9001, "spec": {"uniqueItemTier": 1}}]}""").andExpect {
             problem(400, "invalidStudentSpec")
@@ -177,6 +178,8 @@ class MyStudentsApiTest : TacticDbTest() {
             problem(400, "studentNotFound")
             jsonPath("$.field") { value("/studentIds/1") }
         }
+        // A null ID is refused while the body is read, before the service sorts the IDs.
+        add("""{"studentIds": [null]}""").andExpect { status { isBadRequest() } }
         assertEquals(0, dsl.fetchCount(MEMBER_STUDENTS))
     }
 
