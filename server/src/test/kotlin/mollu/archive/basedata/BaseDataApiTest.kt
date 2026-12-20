@@ -244,6 +244,8 @@ class BaseDataApiTest : BaseDataDbTest() {
         recruitmentBanner(late, 91001, null)
         recruitmentBanner(early, 91002, 91001)
         recruitmentBanner(late, 91002, null)
+        // A banner that has not started is no release yet.
+        recruitmentBanner(recruitmentPeriod("2099-01-01T02:00:00Z"), 91003, null)
 
         val after = getJson("/api/v1/students")
         assertEquals(true, after.get("anyReleasedOn").booleanValue())

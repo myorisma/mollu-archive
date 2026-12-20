@@ -153,6 +153,9 @@ class MyStudentsApiTest : TacticDbTest() {
             problem(400, "invalidStudentSpec")
             jsonPath("$.field") { value("/students/0/spec/equipmentTiers") }
         }
+        // An empty slot would shift the tiers after it, as they are stored by slot: the body is not read.
+        put("""{"students": [{"studentId": $STRIKER_9001, "spec": {"equipmentTiers": [null, 7, 7]}}]}""")
+            .andExpect { status { isBadRequest() } }
         // 애용품 only for a student who has one (spec 6.5).
         put("""{"students": [{"studentId": $STRIKER_9001, "spec": {"uniqueItemTier": 1}}]}""").andExpect {
             problem(400, "invalidStudentSpec")
