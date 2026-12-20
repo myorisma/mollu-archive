@@ -132,10 +132,12 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
     await main.getByRole('textbox', { name: '학생0 레벨' }).focus();
     const top = await page.evaluate(() => window.scrollY);
     const covered: string[] = [];
-    for (const key of ['Tab', 'Shift+Tab'])
-      for (let at = 0; at < 13; at++) {
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let at = 0; at < 14; at++) {
         await page.keyboard.press(key);
-        const found = await page.evaluate(() => {
+        const found = await page.evaluate(async () => {
+          // After the browser's own scroll and the one that answers it.
+          for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame);
           const cell = document.activeElement as HTMLElement;
           const scroller = cell.closest('.mys-table-scroll') as HTMLElement;
           const box = cell.getBoundingClientRect();
@@ -150,7 +152,10 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
           return clear ? null : `${cell.ariaLabel}: ${box.left - start}, ${end - box.right}`;
         });
         if (found) covered.push(`${key} ${found}`);
+        if (key === 'Tab' && at === 13)
+          await expect(main.getByRole('textbox', { name: '학생0 모집한 날' })).toBeFocused();
       }
+    }
     expect(covered, `cells covered at ${width}`).toEqual([]);
     expect(await page.evaluate(() => window.scrollY), `the page at ${width}`).toBe(top);
   }

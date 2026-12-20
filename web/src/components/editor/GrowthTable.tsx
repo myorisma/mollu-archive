@@ -312,7 +312,15 @@ export function keepClear(scroller: HTMLElement, target: EventTarget) {
     const room = view.left + scroller.clientLeft + scroller.clientWidth - end - sticky.right;
     if (box.width > room) {
       // Already clear of the columns, it stays: asked again, Chromium nudges it a few pixels.
-      if (box.left < sticky.right) target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+      const toStart = () => {
+        if (target.getBoundingClientRect().left < sticky.right)
+          target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
+      };
+      toStart();
+      // WebKit scrolls after the focus event, to the cell's end, which puts its start under them.
+      requestAnimationFrame(() => {
+        if (document.activeElement === target) toStart();
+      });
       return;
     }
   }
