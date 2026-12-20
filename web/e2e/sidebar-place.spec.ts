@@ -300,6 +300,80 @@ for (const { who, name, least } of [
   });
 }
 
+test('the wheel goes on from the list to the sidebar, and the page stays', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'other engines hold or move the page their own way');
+  await signUp(page, MEMBER_SUBJECT, '가나다라마바사아');
+  await expectAnswered(page, true);
+  const scrolls = () =>
+    page.locator('.frame-side').evaluate((side) => {
+      const list = side.querySelector('.frame-nav-list') as HTMLElement;
+      return {
+        listLeft: Math.round(list.scrollHeight - list.clientHeight - list.scrollTop),
+        sideLeft: Math.round(side.scrollHeight - side.clientHeight - side.scrollTop),
+        page: window.scrollY,
+      };
+    });
+  for (const height of [500, 900]) {
+    await page.setViewportSize({ width: 1280, height });
+    await page.goto('/terms');
+    await expectAnswered(page, true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+    ).toBeGreaterThan(200);
+    const box = await listOf(page).boundingBox();
+    if (!box) throw new Error('no list');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    // Each turn apart, as the engine keeps one gesture on the box it started on.
+    for (let turn = 0; turn < 5; turn += 1) {
+      await page.mouse.wheel(0, 400);
+      await page.waitForTimeout(300);
+    }
+    expect(await scrolls(), `at ${height}`).toEqual({ listLeft: 0, sideLeft: 0, page: 0 });
+  }
+});
+
+for (const height of [600, 720]) {
+  test(`the logout failure band leaves the current page's row in view at ${height}`, async ({
+    page,
+  }) => {
+    await page.route('**/logout', (route) => route.fulfill({ status: 500 }));
+    await signUp(page, MEMBER_SUBJECT, '가나다라마바사아');
+    await expectAnswered(page, true);
+    await page.setViewportSize({ width: 1280, height });
+    const failLogout = async () => {
+      await placeOf(page).getByRole('button', { name: '로그아웃' }).click();
+      await expect(page.locator('.frame-side .frame-alert')).toBeVisible();
+    };
+    const row = () =>
+      listOf(page).evaluate((list) => {
+        const box = list.getBoundingClientRect();
+        const link = list.querySelector('[aria-current="page"]') as HTMLElement;
+        const { top, bottom } = link.getBoundingClientRect();
+        return { above: top - box.top, below: box.bottom - bottom, scroll: list.scrollTop };
+      });
+    await page.goto('/me/students');
+    await expectAnswered(page, true);
+    const before = await row();
+    await failLogout();
+    await expect.poll(async () => (await row()).below).toBeGreaterThanOrEqual(15.5);
+    expect((await row()).above).toBeGreaterThanOrEqual(15.5);
+    expect((await row()).scroll).toBeGreaterThan(before.scroll);
+
+    // Scrolled away by the person, it stays away.
+    await page.goto('/me/students');
+    await expectAnswered(page, true);
+    await listOf(page).evaluate((list) => {
+      list.scrollTop = 0;
+    });
+    expect((await row()).below).toBeLessThan(0);
+    await failLogout();
+    expect((await row()).scroll).toBe(0);
+  });
+}
+
 test("the rail keeps its sticky foot and its flyouts' room in a low window", async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '하나');
   await expectAnswered(page, true);

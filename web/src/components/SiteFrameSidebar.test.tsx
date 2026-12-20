@@ -364,6 +364,21 @@ describe("the current page's row", () => {
     expect(frame.list.scrollTop).toBe(28);
   });
 
+  it('stays in view when the list gets shorter, unless the person scrolled it away', async () => {
+    const frame = frameAt('/me/students');
+    await frame.answer(Response.json(member()));
+    expect(frame.list.scrollTop).toBe(STUDENTS);
+    // The foot takes 80px of the list's room; the fold draws the menu again.
+    room = 220;
+    frame.press('스토리');
+    expect(frame.list.scrollTop).toBe(STUDENTS + 80);
+
+    frame.list.scrollTop = 0;
+    room = 180;
+    frame.press('스토리');
+    expect(frame.list.scrollTop).toBe(0);
+  });
+
   it('comes into view when the open sidebar comes back', async () => {
     const frame = frameAt('/me/students');
     await frame.answer(Response.json(member()));

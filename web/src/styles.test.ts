@@ -1226,6 +1226,16 @@ describe('the sidebar account place and the menu list cue', () => {
   it('scrolls the whole open sidebar, its foot at the end, where its parts do not fit', () => {
     expect(onlyRule('.site-frame > .frame-side', wide).get('overflow-y')).toBe('auto');
     expect(onlyRule('.frame-side .frame-foot', wide).has('position')).toBe(false);
+    expect(onlyRule('.site-frame > .frame-side', wide).get('scrollbar-width')).toBe('thin');
+    // On the sidebar, not its list: the wheel goes on from the list's end to the sidebar.
+    expect(
+      onlyRule('.site-frame > .frame-side:not([data-collapsed])', wide).get('overscroll-behavior'),
+    ).toBe('contain');
+    expect(
+      onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).has(
+        'overscroll-behavior',
+      ),
+    ).toBe(false);
     // In px: a percentage basis would count the whole list into the menu's height.
     expect(onlyRule(scroll, wide).get('flex')).toBe('1 1 0px');
     expect(onlyRule(scroll, wide).get('min-height')).toBe('calc(6rem + 8px)');

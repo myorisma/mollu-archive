@@ -25,8 +25,14 @@
     box-sizing: border-box;
     height: 100dvh;
     overflow-y: auto;
+    scrollbar-width: thin;
     padding: 14px 10px 0 12px;
     background: var(--band);
+  }
+
+  /* Not on the list: at the list's end the wheel goes on to the sidebar, and never to the page. */
+  .site-frame > .frame-side:not([data-collapsed]) {
+    overscroll-behavior: contain;
   }
 
   /* The logo alone, centred over the tiles (31.1 "Logo row"). */
@@ -79,7 +85,6 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
     margin: 0 -4px;
     padding: 4px;
     scroll-padding-block: 1rem;
