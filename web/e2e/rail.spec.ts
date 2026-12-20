@@ -170,6 +170,19 @@ test('collapsing by key in a short window keeps the pressed button in view', asy
   await expect(async () => expectLabel(lastIcon(page), 640)).toPass({ timeout: 5_000 });
 });
 
+test('a press on an icon cut off by the window opens its flyout', async ({ page }) => {
+  await railFor(page, 'admin', 500);
+  const admin = sideOf(page).getByRole('button', { name: '관리', exact: true });
+  const { top } = await rectOf(admin);
+  await page.setViewportSize({ width: 1280, height: Math.round(top) + 20 });
+  // By the mouse itself: click() would scroll the icon in first.
+  await page.mouse.move(36, top + 10);
+  await page.mouse.down();
+  expect((await rectOf(admin)).top).toBeCloseTo(top, 0);
+  await page.mouse.up();
+  await expect(admin).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('a flyout closes when the rail scrolls, and its keys work inside it', async ({ page }) => {
   await railFor(page, 'admin', 500);
   const raids = sideOf(page).getByRole('button', { name: '총력전·대결전' });

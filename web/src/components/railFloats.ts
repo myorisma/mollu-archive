@@ -7,6 +7,9 @@ import { scrollRowIntoBox } from '../scrollRow';
  * and the icons' name labels are `position: fixed` and take their height from here.
  */
 
+/** The flyouts: they stand outside the rail's scroll. */
+const FLYOUTS = '.frame-nav-head + ul, .frame-flyout';
+
 /** The room a flyout keeps from the window's top and bottom (px). */
 const EDGE = 8;
 
@@ -50,8 +53,9 @@ export function onScrollAway(box: HTMLElement, onScroll: () => void): () => void
 /**
  * The icons' name labels while [rail]: an icon the pointer or the focus comes to is marked
  * `data-tip` with its middle in `--tip-top`, and styles show its label while it is hovered or has the
- * keyboard's focus. They go when the rail scrolls, but not by the scroll that brings the icon
- * just focused into view. Another [layout] of the icons, or a resize, places them again.
+ * keyboard's focus. They go when the rail scrolls. An icon the keyboard comes to is scrolled in whole
+ * first: Firefox leaves one that is partly in view as it is. Another [layout] of the icons, or a
+ * resize, places the labels again.
  */
 export function useRailLabels(
   side: RefObject<HTMLElement | null>,
@@ -63,20 +67,13 @@ export function useRailLabels(
     const box = side.current;
     if (!box || !rail) return;
     let shownAt = box.scrollTop;
-    let comingIntoView: HTMLElement | null = null;
     const controlOf = (target: EventTarget | null) =>
       (target as Element | null)?.closest<HTMLElement>('a, button') ?? null;
     const inView = (control: HTMLElement) => {
       const edges = box.getBoundingClientRect();
       const { top, bottom } = control.getBoundingClientRect();
-      // A focus scroll may stop a fraction of a pixel short.
-      return top >= edges.top - 0.5 && bottom <= edges.bottom + 0.5;
-    };
-    const show = (control: HTMLElement) => {
-      const { top, height } = control.getBoundingClientRect();
-      control.style.setProperty('--tip-top', `${top + height / 2}px`);
-      control.dataset.tip = '';
-      shownAt = box.scrollTop;
+      // WebKit drops the fraction of a scroll, so an icon may stop up to 1px short.
+      return top >= edges.top - 1 && bottom <= edges.bottom + 1;
     };
     const hide = () => {
       for (const control of box.querySelectorAll<HTMLElement>('[data-tip]')) {
@@ -84,23 +81,29 @@ export function useRailLabels(
         control.style.removeProperty('--tip-top');
       }
     };
+    const show = (control: HTMLElement) => {
+      // Scrolled, with the event still to come.
+      if (box.scrollTop !== shownAt) hide();
+      const { top, height } = control.getBoundingClientRect();
+      control.style.setProperty('--tip-top', `${top + height / 2}px`);
+      control.dataset.tip = '';
+      shownAt = box.scrollTop;
+    };
     const onPointerOver = (event: PointerEvent) => {
       const control = controlOf(event.target);
       if (control) show(control);
     };
     const onFocusIn = (event: FocusEvent) => {
       const control = controlOf(event.target);
-      if (!control) return;
-      // Out of view, it is about to be scrolled in: the label waits for that.
-      comingIntoView = inView(control) ? null : control;
-      if (!comingIntoView) show(control);
+      if (!control || control.closest(FLYOUTS)) return;
+      // Not under a mouse press, whose click would miss the icon. Not for the focus a closing flyout
+      // gives back: the person is scrolling then.
+      const fromFlyout = (event.relatedTarget as Element | null)?.closest(FLYOUTS);
+      if (control.matches(':focus-visible') && !fromFlyout) scrollRowIntoBox(box, control);
+      if (inView(control)) show(control);
     };
     const onScroll = () => {
-      if (box.scrollTop === shownAt) return;
-      shownAt = box.scrollTop;
-      hide();
-      if (comingIntoView && inView(comingIntoView)) show(comingIntoView);
-      comingIntoView = null;
+      if (box.scrollTop !== shownAt) hide();
     };
     const placeAgain = () => {
       hide();
@@ -145,8 +148,7 @@ export function useRailCurrentInView(
     );
     if (icon) scrollRowIntoBox(box, icon);
     const focused = document.activeElement;
-    // Not an item of a flyout: that stands outside the rail's scroll.
-    if (focused && box.contains(focused) && !focused.closest('.frame-nav-head + ul, .frame-flyout'))
+    if (focused && box.contains(focused) && !focused.closest(FLYOUTS))
       scrollRowIntoBox(box, focused);
   }, [side, rail, path, layout]);
 }

@@ -463,8 +463,8 @@ describe('the rail in a short window (direction.md 31.2)', () => {
         windowHeight = height;
         window.dispatchEvent(new Event('resize'));
       });
-    // It ends at 544px; a focus scroll may stop a fraction short of it.
-    resizeTo(543.6);
+    // It ends at 544px; a scroll may stop up to 1px short of it.
+    resizeTo(543.1);
     expect(last.dataset.tip).toBe('');
     resizeTo(400);
     expect(last.dataset.tip).toBeUndefined();
@@ -524,19 +524,32 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     expect(story.dataset.tip).toBeUndefined();
   });
 
-  it('shows the label of a focused icon once the focus has scrolled it in', async () => {
-    const { icon, scrollTo } = await railAt('/future');
+  it('brings an icon the keyboard came to whole into view, with its label', async () => {
+    const { side, icon, scrollTo } = await railAt('/future');
     const last = icon('사이드 메뉴 펼치기');
-    // The last of the icons: above the edge now.
-    scrollTo(540);
+    // The last of the icons, at 500px. Firefox leaves one that is partly in view as it is, and
+    // sends no scroll event.
+    scrollTo(10);
     act(() => last.focus());
-    expect(last.dataset.tip).toBeUndefined();
-    scrollTo(100);
+    expect(side.scrollTop).toBe(44);
     expect(last.dataset.tip).toBe('');
-    expect(last.style.getPropertyValue('--tip-top')).toBe('422px');
-    // The person's own scroll after that.
-    scrollTo(90);
+    expect(last.style.getPropertyValue('--tip-top')).toBe('478px');
+    // The event of that scroll, then the person's own.
+    scrollTo(44);
+    expect(last.dataset.tip).toBe('');
+    scrollTo(30);
     expect(last.dataset.tip).toBeUndefined();
+  });
+
+  it('leaves no label behind where an icon is pointed at before the scroll event', async () => {
+    const { side, icon } = await railAt('/future');
+    act(() => icon('스토리').focus());
+    expect(icon('스토리').dataset.tip).toBe('');
+    side.scrollTop = 30;
+    fireEvent.pointerOver(icon('나의 집무실'));
+    act(() => void fireEvent.scroll(side));
+    expect(icon('나의 집무실').dataset.tip).toBe('');
+    expect(icon('스토리').dataset.tip).toBeUndefined();
   });
 
   it("brings the current page's icon into view on another page", async () => {
