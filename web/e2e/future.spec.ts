@@ -1215,6 +1215,8 @@ for (const [width, column] of [
       expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
       // Scrolled down, it stays in view: by its top when it fits the window, by its bottom 32px
       // above the window's foot when it is taller (52.5; WebKit's column is 835px at 1920).
+      // The pointer over the page: over the sidebar the page is held on purpose (overscroll-behavior).
+      await page.locator('main').hover();
       await page.mouse.wheel(0, 600);
       await expect
         .poll(async () => {
