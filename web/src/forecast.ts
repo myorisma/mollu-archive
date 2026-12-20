@@ -288,7 +288,7 @@ export function studentName(student: { id: number; name?: string | null }): stri
 /**
  * A raid row's card (direction.md 52.1): its look (`boss` with the band's boss pictures, `drill`
  * with the drill ground and enemy art, `arena` on the season's map), line 1's name and season,
- * line 2's types and terrain, the band's pictures and the gradient's terrain (`ground`), and a
+ * line 2's terrain and types, the band's pictures and the gradient's terrain (`ground`), and a
  * drill's rule icons. Null for the other kinds, a row that shows its kind alone, and a drill
  * fallback line.
  */

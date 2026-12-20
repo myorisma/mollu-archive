@@ -932,8 +932,8 @@ for (const width of [1280, 390, 320]) {
 }
 
 /**
- * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with three
- * types and the terrain, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
+ * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with its
+ * terrain and three types, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
  * 전술대항전 on its map. The names are made up but as long as the real ones.
  */
 function raidForecast(mapKey: string | null = 'Indoor_02') {
@@ -1241,7 +1241,7 @@ for (const width of [1920, 1280, 390, 320]) {
       expect(
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
       ).toBe('auto');
-    // Line 2 is one line: the types, then the terrain.
+    // Line 2 is one line: the terrain, then the types.
     await expect(card.locator('.ig-meta')).toHaveText('시가지 방어 타입 특수부 방어 타입 경장');
     await expectFits(page, width, `the boss row at ${width}`);
   });
