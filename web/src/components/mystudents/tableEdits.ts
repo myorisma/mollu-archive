@@ -61,6 +61,9 @@ export function useTableEdits(
   const run = useRef<Promise<void> | null>(null);
   const again = useRef(false);
   const telling = useRef(false);
+  /** Where a stopped logout was said, to take the words back; and whether the page is gone. */
+  const said = useRef<((message: null) => void) | undefined>(undefined);
+  const left = useRef(false);
 
   const put = useCallback((next: ReadonlyMap<number, SpecForm>) => {
     now.current.edits = next;
@@ -144,24 +147,37 @@ export function useTableEdits(
     };
     window.addEventListener('beforeunload', hold);
     // After a logout nothing can be saved: it waits, and stays in when something is left.
-    let said: ((message: null) => void) | undefined;
     setLogoutQuestion(async (say) => {
       telling.current = true;
       await flush();
       if (now.current.edits.size === 0) return true;
+      // On another screen by now: the save's own toast has told it, and there is no table to check.
+      if (left.current) return false;
       const stopped = '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.';
       // In the menu drawer its band says it: the toasts are behind it.
       if (say) say(stopped);
       else now.current.toast('error', stopped);
-      said = say;
+      said.current = say;
       return false;
     });
     return () => {
       window.removeEventListener('beforeunload', hold);
       setLogoutQuestion(null);
-      said?.(null);
     };
   }, [dirty, flush, leaveTable, setLogoutQuestion]);
+  // The words go once nothing is left to save, and with the page.
+  useEffect(() => {
+    if (dirty) return;
+    said.current?.(null);
+    said.current = undefined;
+  }, [dirty]);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      said.current?.(null);
+    };
+  }, []);
 
   return {
     edits,
