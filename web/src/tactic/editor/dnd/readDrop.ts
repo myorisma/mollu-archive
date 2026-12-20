@@ -74,6 +74,18 @@ export function movePoint(event: DragMoveEvent): Point {
   return event.to ?? event.operation.position.current;
 }
 
+/**
+ * Where the mouse or the finger was let go to end a drag, in the window; null for the keys. The
+ * library handles a pointer's move on the next frame and drops one still waiting at the release, so
+ * the place of a drop is read here, not from the last move.
+ */
+export function releasePoint(event: { nativeEvent?: Event }): Point | null {
+  const native = event.nativeEvent;
+  return native?.type === 'pointerup' && 'clientX' in native && 'clientY' in native
+    ? { x: Number(native.clientX), y: Number(native.clientY) }
+    : null;
+}
+
 /** The size of what was picked up, for the empty place drawn where it would land. */
 export function sourceSize(operation: { source: Operation['source'] }): {
   width: number;
