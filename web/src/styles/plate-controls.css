@@ -7,19 +7,10 @@
  * an open list.
  *
  * Used on any page: Dropdown, BossPicker, TogglePlate (or `segments is-plate` on a radio row),
- * IgField, and `ig-sub is-filter` for a filter's openers. Inside `.filter-controls` each of them is
- * 56px ("One height"); elsewhere the plates, the Dropdown and IgField are 44px, and the boss box
- * keeps its own height (64px, 52px on a phone; game-icons.css).
+ * IgField, and `ig-sub is-filter` for a filter's openers. Each of them is 44px (40.1b); the boss box
+ * is 44px in a filter only and keeps its own height elsewhere (64px, 52px on a phone;
+ * game-icons.css).
  */
-.filter-controls {
-  --control-height: 3.5rem;
-}
-
-/* A dialog opened from a filter (the student picker) is not part of it. A filter inside a dialog
-   has .filter-controls of its own. */
-dialog {
-  --control-height: initial;
-}
 
 /* :where() keeps the rest and the hover edge below a set value, an error, the focus and an open
    list. */
@@ -80,8 +71,7 @@ dialog {
 }
 
 /* The joined toggle plate (51.2c): one plate for the group, the parts split by a leaned 1px line
-   10px short of the top and the bottom; a pressed part is a leaned #2d4664 inset with a white word.
-   56px in a filter, 44px elsewhere. */
+   10px short of the top and the bottom; a pressed part is a leaned #2d4664 inset with a white word. */
 .segments.is-plate {
   flex-wrap: nowrap;
   gap: 0;
@@ -91,7 +81,7 @@ dialog {
 
 .segments.is-plate > .segment {
   position: relative;
-  min-height: var(--control-height, 2.75rem);
+  min-height: 2.75rem;
   padding: 0 14px;
   border: 0;
   border-radius: 0;
@@ -303,12 +293,12 @@ dialog {
   }
 }
 
-/* A filter's opener or picker button (상세 조건, + 학생 선택): the ig-sub at the filter's size, 56px,
+/* A filter's opener or picker button (상세 조건, + 학생 선택): the ig-sub at the filter's size, 44px,
    xs Bold, 16px sides, as wide as its words; open, the 2px --sub-ink edge. */
 .ig-sub.is-filter {
   gap: 6px;
   min-width: 0;
-  min-height: 3.5rem;
+  min-height: 2.75rem;
   padding: 0 16px;
   font-size: var(--size-xs);
 }

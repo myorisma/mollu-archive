@@ -560,9 +560,9 @@ test('the cards stay put when the filter panel finishes loading, at 1280 and 390
   }
 });
 
-// Every control of the filter is 56px at every width and in both themes, the top row and the
-// 상세 조건 fold alike (direction.md 40.1a, 51.2c "One height"); "↺ 초기화" stays a text action.
-test('every filter control is 56px, and each toggle group is one row on a phone', async ({
+// Every control of the filter is 44px at every width and in both themes, the top row and the
+// 상세 조건 fold alike (direction.md 40.1b, 51.2c "One height"); "↺ 초기화" stays a text action.
+test('every filter control is 44px, and each toggle group is one row on a phone', async ({
   page,
 }) => {
   for (const width of [320, 390, 1280, 1440, 1920]) {
@@ -598,7 +598,7 @@ test('every filter control is 56px, and each toggle group is one row on a phone'
         expect(
           (await control.boundingBox())?.height,
           `${width} ${theme} ${await control.textContent()}`,
-        ).toBeCloseTo(56, 2);
+        ).toBeCloseTo(44, 2);
       }
     }
     // The reset is not a control of the row: a 44px text action (49).
@@ -943,6 +943,7 @@ for (const width of [320, 390]) {
 
     await page.goto('/tactics/new');
     await expect(page.getByRole('group', { name: '콘텐츠' })).toBeVisible();
+    await hideAriaReflection(page);
     await expectArmorRow(page);
     expect(await pills('새 택틱')).toEqual(expect.arrayContaining(['총력전', '대결전', '야외']));
     await expectFits(page, width, '새 택틱', { axe: false });
@@ -954,6 +955,7 @@ for (const width of [320, 390]) {
       await route.fulfill({ response, json: { bosses } });
     });
     await openEditor(page, await createTactic(context, page));
+    await hideAriaReflection(page);
     await page.getByRole('button', { name: '보스 조건 바꾸기' }).click();
     const dialog = page.getByRole('dialog', { name: '보스 조건 바꾸기' });
     await expectArmorRow(dialog);
@@ -1004,7 +1006,16 @@ test('a plate shows the pointer and the keyboard focus on its edge', async ({ pa
   // An unpicked boss is marked invalid and takes the focus: the blue edge, not the red one.
   await page.goto('/tactics/new');
   await page.getByRole('group', { name: '콘텐츠' }).getByText('총력전', { exact: true }).click();
-  await pressByKeyboard(page, page.getByRole('button', { name: '파티 편성으로' }));
+  // By Tab, not by script: Firefox gives a script's focus no :focus-visible after a mouse click.
+  const next = page.getByRole('button', { name: '파티 편성으로' });
+  for (
+    let tabs = 0;
+    tabs < 40 && !(await next.evaluate((el) => el === document.activeElement));
+    tabs++
+  )
+    await page.keyboard.press('Tab');
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
   const boss = page.getByRole('combobox', { name: '보스' });
   await expect(boss).toHaveAttribute('aria-invalid', 'true');
   await expect(boss).toBeFocused();

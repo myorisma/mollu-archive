@@ -118,6 +118,15 @@ describe('FilterPanel', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
+  // direction.md 40.1b: the two dropdowns stand together, in the Tab order too.
+  it('puts 난이도 right after 보스', () => {
+    const { container } = render(<Panel start={EMPTY_FILTER} />);
+    const fields = [...container.querySelectorAll('.filter-row > *')];
+    expect(
+      fields.slice(0, 5).map((field) => field.firstElementChild?.firstChild?.textContent),
+    ).toEqual(['보스', '난이도', '콘텐츠', '지형', '방어 타입']);
+  });
+
   // direction.md 51.2c: every toggle row, words or icons, is the joined toggle plate, and the filter
   // actions are ig-sub; the empty-result reset is the quiet danger text action.
   it('puts every toggle row on the joined plate and the actions on ig-sub', () => {
