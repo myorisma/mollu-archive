@@ -203,19 +203,6 @@ export function starChoice(spec: MemberSpec | null | undefined): string {
   return star === undefined ? '' : String(star);
 }
 
-/** The first value of [spec] out of its range, or null when the server takes them all. */
-export function specRangeProblem(
-  spec: MemberSpec | null | undefined,
-): { path: SpecPath; text: string } | null {
-  for (const path of SPEC_PATHS) {
-    const value = readSpec(spec, path);
-    if (value === undefined) continue;
-    const text = specProblem(path, value);
-    if (text !== null) return { path, text };
-  }
-  return null;
-}
-
 export const DATE_PROBLEM = '날짜를 YYYY-MM-DD로 입력해 주세요.';
 
 /**
@@ -309,6 +296,9 @@ export const SPEC_GROUPS: readonly { head: string; columns: readonly SpecColumn[
 
 export const SPEC_COLUMNS: readonly SpecColumn[] = SPEC_GROUPS.flatMap((group) => group.columns);
 
+/** What is wrong in a form, by the value (or 모집한 날, 'date') it is at. */
+export type FormProblems = Partial<Record<SpecPath | 'date', string>>;
+
 /** One student's values as typed: the star cell's choice, each value's text, 모집한 날's text. */
 export type SpecForm = { star: string; texts: Partial<Record<SpecPath, string>>; date: string };
 
@@ -331,9 +321,45 @@ export function withStar(form: SpecForm, star: string): SpecForm {
   return { ...form, star, texts };
 }
 
+/** The first equipment slot with nothing typed in it. */
+function emptySlot(form: SpecForm): number {
+  const at = EQUIPMENT_PATHS.findIndex((path) => (form.texts[path] ?? '').trim() === '');
+  return at < 0 ? EQUIPMENT_PATHS.length : at;
+}
+
+/**
+ * [form] once an equipment cell is left: an emptied slot takes out those behind it, as the editor's
+ * 성장 표 does. Until then they come back with a new number typed over the old one.
+ */
+export function withoutGaps(form: SpecForm): SpecForm {
+  const behind = EQUIPMENT_PATHS.slice(emptySlot(form) + 1).filter((path) => form.texts[path]);
+  if (behind.length === 0) return form;
+  const texts = { ...form.texts };
+  for (const path of behind) texts[path] = '';
+  return { ...form, texts };
+}
+
+/** The [problems] of [before] that [after] still has: not at a value changed or turned off. */
+export function keptProblems(
+  problems: FormProblems,
+  before: SpecForm,
+  after: SpecForm,
+  hasUniqueItem: boolean,
+): FormProblems {
+  return Object.fromEntries(
+    Object.entries(problems).filter(([at]) => {
+      if (at === 'date') return after.date === before.date;
+      const path = at as SpecPath;
+      return (
+        after.texts[path] === before.texts[path] && offReason(after, path, hasUniqueItem) === null
+      );
+    }),
+  );
+}
+
 /**
  * Why a value cannot be typed now, or null (the editor's 성장 표 rules): under ★5 the values that
- * open at 5, a student without a 애용품, an equipment slot before the one in front.
+ * open at 5, a student without a 애용품, an equipment slot behind an empty one.
  */
 export function offReason(form: SpecForm, path: SpecPath, hasUniqueItem: boolean): string | null {
   const low = form.star !== '' && !form.star.startsWith('w');
@@ -341,8 +367,7 @@ export function offReason(form: SpecForm, path: SpecPath, hasUniqueItem: boolean
     return '5성부터 입력할 수 있습니다.';
   if (path === 'uniqueItemTier' && !hasUniqueItem) return '애용품이 없는 학생입니다.';
   const at = EQUIPMENT_PATHS.indexOf(path as (typeof EQUIPMENT_PATHS)[number]);
-  if (at > 0 && (form.texts[EQUIPMENT_PATHS[at - 1]] ?? '').trim() === '')
-    return `${at}칸을 먼저 입력하세요.`;
+  if (at > 0 && emptySlot(form) < at) return `${at}칸을 먼저 입력하세요.`;
   return null;
 }
 
@@ -355,8 +380,8 @@ export function readForm(
   hasUniqueItem: boolean,
 ):
   | { ok: true; spec: MemberSpec; recruitedOn: string | null }
-  | { ok: false; problems: Partial<Record<SpecPath | 'date', string>> } {
-  const problems: Partial<Record<SpecPath | 'date', string>> = {};
+  | { ok: false; problems: FormProblems } {
+  const problems: FormProblems = {};
   let spec = withStarChoice({}, form.star);
   for (const { path } of SPEC_COLUMNS) {
     const text = (form.texts[path] ?? '').trim();

@@ -3,7 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { MyStudent, Student } from '../api';
-import { ROW_SAVE_DELAY_MS } from '../components/mystudents/StudentsTable';
+import { ROW_SAVE_DELAY_MS } from '../components/mystudents/tableEdits';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -349,5 +349,243 @@ describe('내 학생 (direction.md 67)', () => {
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
     expect(within(dialog).getByRole('textbox', { name: 'Lv 레벨' })).toHaveProperty('value', '90');
+  });
+
+  it('keeps the typed values when the table comes back while its leaving save is out', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const first = deferred();
+    let calls = 0;
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': (request) => {
+        calls += 1;
+        return calls === 1
+          ? first.promise
+          : Response.json({ students: (request.body as { students: MyStudent[] }).students });
+      },
+    });
+    await open();
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '90' },
+    });
+    await click(screen.getByRole('button', { name: '간략히' }));
+    await click(screen.getByRole('button', { name: '자세히' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 인연 랭크' }), {
+      target: { value: '20' },
+    });
+    await act(async () => {
+      first.resolve(Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] }));
+      await settle();
+    });
+    await click(screen.getByRole('button', { name: '간략히' }));
+    expect(puts(server).at(-1)?.[0].spec).toEqual({ star: 5, level: 90, bondRank: 20 });
+  });
+
+  it('holds a reload while a typed value waits, and lets it go once saved', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    const held = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    expect(held()).toBe(false);
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '90' },
+    });
+    expect(held()).toBe(true);
+    // Asked, it saves at once.
+    await act(() => settle());
+    expect(held()).toBe(false);
+  });
+
+  it('saves what waits before a logout, and on a move to another screen', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const answers = {
+      'PUT /api/v1/me/students': (request: Sent) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    };
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      ...answers,
+      'POST /logout': () => new Response(null, { status: 204 }),
+    });
+    const router = await open();
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '90' },
+    });
+    await click(screen.getAllByRole('button', { name: '로그아웃' })[0]);
+    const order = server.requests().filter((each) => /^(PUT|POST)/.test(each));
+    expect(order).toEqual(['PUT /api/v1/me/students', 'POST /logout']);
+    cleanup();
+
+    const moved = serve([owned(10, { spec: { star: 5 } })], answers);
+    const next = await open();
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '80' },
+    });
+    await act(async () => {
+      await next.navigate('/me');
+      await settle();
+    });
+    expect(puts(moved).map((rows) => rows[0].spec.level)).toEqual([80]);
+    expect(router).not.toBe(next);
+  });
+
+  it('saves a star picked by a press that takes no focus (WebKit)', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const server = serve([owned(10, { spec: { star: 3 } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    vi.useFakeTimers();
+    const stars = screen.getByRole('radiogroup', { name: '아루 성급' });
+    // jsdom's click does not move the focus either.
+    fireEvent.click(within(stars).getByRole('radio', { name: '4성' }));
+    expect(stars.contains(document.activeElement)).toBe(false);
+    await tick(ROW_SAVE_DELAY_MS);
+    expect(puts(server).map((rows) => rows[0].spec)).toEqual([{ star: 4 }]);
+  });
+
+  it('puts the first focus of the dialog on the star as it is', async () => {
+    serve([owned(10, { spec: { star: 4 } })]);
+    await open();
+    await click(screen.getByRole('button', { name: '아루, ★4' }));
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('4성');
+  });
+
+  it('empties the equipment slots behind an emptied one, in the dialog and the table', async () => {
+    const server = serve([owned(10, { spec: { star: 5, equipmentTiers: [8, 7, 6] } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    const tiers = (place: HTMLElement) =>
+      [1, 2, 3].map((at) =>
+        within(place).getByRole<HTMLInputElement>('textbox', {
+          name: new RegExp(`장비 ${at}칸 티어$`),
+        }),
+      );
+    const empties = (place: HTMLElement) => {
+      const [first] = tiers(place);
+      fireEvent.change(first, { target: { value: '' } });
+      expect(tiers(place).map((input) => input.value)).toEqual(['', '', '']);
+      // A number typed over the old one before the cell is left keeps the rest, as in the editor.
+      fireEvent.change(first, { target: { value: '9' } });
+      expect(tiers(place).map((input) => input.value)).toEqual(['9', '7', '6']);
+      fireEvent.change(first, { target: { value: '' } });
+      fireEvent.blur(first);
+      fireEvent.change(first, { target: { value: '5' } });
+      expect(tiers(place).map((input) => input.value)).toEqual(['5', '', '']);
+    };
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    empties(dialog);
+    await click(within(dialog).getByRole('button', { name: '취소' }));
+    await click(screen.getByRole('button', { name: '자세히' }));
+    empties(screen.getByRole('table'));
+    await click(screen.getByRole('button', { name: '간략히' }));
+    expect(puts(server)[0][0].spec).toEqual({ star: 5, equipmentTiers: [5] });
+  });
+
+  it('says a failed add in an error toast', async () => {
+    serve([], { 'POST /api/v1/me/students/add': () => new Response(null, { status: 500 }) });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, 미보유, 눌러서 보유로 추가' }));
+    expect(screen.getByRole('alert').closest('.toast')).toBeTruthy();
+  });
+
+  it('keeps the dialog when the browser closes it while a save is out', async () => {
+    const put = deferred();
+    serve([owned(10, { spec: { star: 5 } })], { 'PUT /api/v1/me/students': () => put.promise });
+    const showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    Object.assign(HTMLDialogElement.prototype, { showModal });
+    try {
+      await open();
+      await click(screen.getByRole('button', { name: '아루, ★5' }));
+      const dialog = screen.getByRole('dialog', { name: '아루' });
+      // The second Esc in a row closes it without asking (Chromium, WebKit).
+      const closeNatively = () =>
+        act(async () => {
+          dialog.removeAttribute('open');
+          dialog.dispatchEvent(new Event('close'));
+          await settle();
+        });
+      await click(within(dialog).getByRole('button', { name: '저장' }));
+      await closeNatively();
+      expect(dialog.hasAttribute('open')).toBe(true);
+      await act(async () => {
+        put.resolve(new Response(null, { status: 500 }));
+        await settle();
+      });
+      await closeNatively();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    }
+  });
+
+  it('stays on the cards while a student is being added', async () => {
+    const add = deferred();
+    serve([owned(30, { spec: { star: 3 } })], {
+      'POST /api/v1/me/students/add': () => add.promise,
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, 미보유, 눌러서 보유로 추가' }));
+    await click(screen.getByRole('button', { name: '자세히' }));
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('takes a student removed in another tab as removed', async () => {
+    const remove = deferred();
+    serve([owned(10, { spec: { star: 5 } })], {
+      'DELETE /api/v1/me/students/10': () => remove.promise,
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    await click(within(dialog).getByRole('button', { name: '내 학생에서 빼기' }));
+    // Only a save reads "저장하는 중".
+    expect(within(dialog).getByRole('button', { name: '저장' })).toBeTruthy();
+    await act(async () => {
+      remove.resolve(Response.json({ code: 'myStudentNotFound' }, { status: 404 }));
+      await settle();
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: '아루, 미보유, 눌러서 보유로 추가' })).toBeTruthy();
+  });
+
+  it('keeps the focus on the page when the pressed control goes', async () => {
+    serve([owned(10, { spec: { star: 5 } }), owned(30)], {
+      'DELETE /api/v1/me/students/10': () => new Response(null, { status: 204 }),
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '보유' }));
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    await click(screen.getByRole('button', { name: '내 학생에서 빼기' }));
+    expect(document.activeElement?.textContent).toContain('1명');
+    const reset = screen.getByRole('button', { name: '초기화' });
+    reset.focus();
+    await click(reset);
+    expect(document.activeElement?.textContent).toBe('간략히');
+  });
+
+  it('clears a wrong cell once it is corrected or turned off', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    serve([owned(10, { spec: { star: 5 } })]);
+    await open();
+    const cell = (name: string) => screen.getByRole('textbox', { name: `아루 ${name}` });
+    const wrong = (name: string) => cell(name).getAttribute('aria-invalid') === 'true';
+    fireEvent.change(cell('레벨'), { target: { value: '999' } });
+    fireEvent.change(cell('전용무기 레벨'), { target: { value: '999' } });
+    vi.useFakeTimers();
+    fireEvent.focusOut(cell('레벨'), { relatedTarget: document.body });
+    await tick(ROW_SAVE_DELAY_MS);
+    expect([wrong('레벨'), wrong('전용무기 레벨')]).toEqual([true, true]);
+    fireEvent.change(cell('레벨'), { target: { value: '90' } });
+    expect([wrong('레벨'), wrong('전용무기 레벨')]).toEqual([false, true]);
+    fireEvent.click(screen.getByRole('radio', { name: '3성' }));
+    expect(wrong('전용무기 레벨')).toBe(false);
   });
 });

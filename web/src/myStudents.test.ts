@@ -204,6 +204,10 @@ describe('the values (direction.md 67.3, the editor 성장 표 rules)', () => {
     expect(offReason(form, 'uniqueItemTier', false)).toBe('애용품이 없는 학생입니다.');
     expect(offReason(form, 'equipmentTiers.1', true)).toBe('1칸을 먼저 입력하세요.');
     expect(offReason(form, 'equipmentTiers.0', true)).toBeNull();
+    // Every slot behind an empty one, not the next alone.
+    const gap = specForm(mine(1, { spec: { equipmentTiers: [8, 7, 6] } }));
+    gap.texts['equipmentTiers.0'] = '';
+    expect(offReason(gap, 'equipmentTiers.2', true)).toBe('2칸을 먼저 입력하세요.');
   });
 
   it('tells a changed form from a saved one', () => {

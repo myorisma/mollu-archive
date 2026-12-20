@@ -344,6 +344,8 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     for (const [width, height] of [
       [1440, 900],
       [1280, 720],
+      // Under 64rem the top bar is over the page.
+      [960, 800],
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.goto('/me/students');

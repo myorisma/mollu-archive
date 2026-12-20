@@ -1,140 +1,40 @@
-import { type FocusEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { type MyStudent, type MyStudents, type Student, saveMyStudents } from '../../api';
-import { errorMessage } from '../../errorMessages';
+import { type FocusEvent, useEffect, useId, useRef } from 'react';
+import type { MyStudent, Student } from '../../api';
 import {
-  formChanged,
+  type FormProblems,
   offReason,
-  ownedMap,
-  readForm,
   SPEC_GROUPS,
   type SpecForm,
   specForm,
+  withoutGaps,
   withStar,
 } from '../../myStudents';
 import type { SpecPath } from '../../tactic/spec';
 import { StarPicker } from '../editor/StarPicker';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
-import { useToast } from '../Toast';
-
-/** How long after focus leaves a changed row the changed rows are saved (67.2). */
-export const ROW_SAVE_DELAY_MS = 1500;
-
-type Problems = Partial<Record<SpecPath | 'date', string>>;
+import type { TableEdits } from './tableEdits';
 
 /**
  * The 표 view (direction.md 67.2): the editor's 성장 표 as one long table of the owned students
  * that match, plus 모집한 날. The changed rows are saved together in one `PUT /me/students` when
  * the focus leaves a row, 1.5 s after the last leave; a row with a value out of range waits with
- * its message at the cell. "저장했습니다." only after a save with no error. Leaving the view saves
- * what waits at once.
+ * its message at the cell. "저장했습니다." only after a save with no error. Leaving the view saves what
+ * waits at once (tableEdits.ts).
  */
 export function StudentsTable({
   students,
-  every,
   owned,
-  onSaved,
-  onSaving,
+  table,
 }: {
   /** The rows shown, filtered and sorted. */
   students: readonly Student[];
-  /** Every student: a row typed into and then filtered away is still saved. */
-  every: readonly Student[];
   owned: ReadonlyMap<number, MyStudent>;
-  onSaved: (list: MyStudents) => void;
-  /** Each save as it goes out: the page holds card presses until it ends. */
-  onSaving: (request: Promise<unknown>) => void;
+  table: TableEdits;
 }) {
-  const toast = useToast();
   const headId = useId();
-  // The rows typed into and not saved yet, by student ID.
-  const [edits, setEdits] = useState<ReadonlyMap<number, SpecForm>>(new Map());
-  const [problems, setProblems] = useState<ReadonlyMap<number, Problems>>(new Map());
-  const latest = useRef({ edits, owned, every, onSaved, onSaving, toast });
-  latest.current = { edits, owned, every, onSaved, onSaving, toast };
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const saving = useRef(false);
-  // A flush came while a save was out: it runs again once that save ends.
-  const pending = useRef(false);
-  // The view is going: what cannot be saved is said in a toast, the cells are gone.
-  const leaving = useRef(false);
-
-  const flush = useCallback(async () => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-    if (saving.current) {
-      pending.current = true;
-      return;
-    }
-    pending.current = false;
-    const now = latest.current;
-    const byId = new Map(now.every.map((student) => [student.id, student]));
-    const sent: { id: number; form: SpecForm }[] = [];
-    const body = [];
-    const found = new Map<number, Problems>();
-    for (const [id, form] of now.edits) {
-      const mine = now.owned.get(id);
-      const student = byId.get(id);
-      if (mine === undefined || student === undefined) continue;
-      const read = readForm(form, student.hasUniqueItem);
-      if (!read.ok) {
-        found.set(id, read.problems);
-        continue;
-      }
-      if (!formChanged(form, mine, student.hasUniqueItem)) continue;
-      sent.push({ id, form });
-      body.push({ studentId: id, spec: read.spec, recruitedOn: read.recruitedOn });
-    }
-    setProblems(found);
-    if (leaving.current && found.size > 0)
-      now.toast('error', `값을 고칠 학생 ${found.size}명은 저장하지 못했습니다.`);
-    if (body.length === 0) return;
-    saving.current = true;
-    try {
-      const request = saveMyStudents(body);
-      now.onSaving(request);
-      const list = await request;
-      now.onSaved(list);
-      // A row typed into again while it was on its way stays to be saved.
-      const unsent = (current: ReadonlyMap<number, SpecForm>) => {
-        const next = new Map(current);
-        for (const { id, form } of sent) if (next.get(id) === form) next.delete(id);
-        return next;
-      };
-      setEdits(unsent);
-      // Gone from the screen, nothing renders to bring these up to date for the next flush.
-      if (leaving.current) {
-        const last = latest.current;
-        latest.current = { ...last, edits: unsent(last.edits), owned: ownedMap(list.students) };
-      }
-      now.toast('done', '저장했습니다.');
-    } catch (error) {
-      now.toast('error', errorMessage(error, '저장하지 못했습니다.'));
-    } finally {
-      saving.current = false;
-    }
-    // A row left (or typed into again) while this save was out is saved in turn.
-    if (pending.current && leaving.current) void flush();
-    else if (pending.current && timer.current === null)
-      timer.current = setTimeout(() => void flush(), ROW_SAVE_DELAY_MS);
-  }, []);
-
-  // Leaving the view (or the page) sends what waits at once.
-  useEffect(() => {
-    leaving.current = false;
-    return () => {
-      leaving.current = true;
-      if (latest.current.edits.size > 0) void flush();
-    };
-  }, [flush]);
-
-  const schedule = () => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), ROW_SAVE_DELAY_MS);
-  };
-
-  const change = (id: number, next: SpecForm) =>
-    setEdits((current) => new Map(current).set(id, next));
+  const { edits, problems, leaveTable } = table;
+  useEffect(() => leaveTable, [leaveTable]);
 
   return (
     <>
@@ -196,8 +96,8 @@ export function StudentsTable({
                   student={student}
                   form={edits.get(student.id) ?? specForm(mine)}
                   problems={problems.get(student.id) ?? {}}
-                  onChange={(next) => change(student.id, next)}
-                  onLeave={schedule}
+                  onChange={(next) => table.change(student.id, next)}
+                  onLeave={table.leaveRow}
                 />
               );
             })}
@@ -217,12 +117,13 @@ function Row({
 }: {
   student: Student;
   form: SpecForm;
-  problems: Problems;
+  problems: FormProblems;
   onChange: (form: SpecForm) => void;
   onLeave: () => void;
 }) {
   const face = useFace(student.imageUrl);
   const ids = useId();
+  const row = useRef<HTMLTableRowElement>(null);
   const name = student.name;
 
   // The focus left the row (not to another cell of it): the changed rows go after the delay.
@@ -238,7 +139,7 @@ function Row({
     ) : null;
 
   return (
-    <tr onBlur={blur}>
+    <tr ref={row} onBlur={blur}>
       <th scope="row" className="growth-who">
         <span className="growth-who-in">
           <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
@@ -254,7 +155,11 @@ function Row({
           shut={false}
           invalid={false}
           focusKey={`mys-table-star-${student.id}`}
-          onPick={(choice) => onChange(withStar(form, choice))}
+          onPick={(choice) => {
+            onChange(withStar(form, choice));
+            // WebKit does not focus a pressed button, so no focus will leave the row.
+            if (!row.current?.contains(document.activeElement)) onLeave();
+          }}
         />
       </td>
       {SPEC_GROUPS.flatMap((group) =>
@@ -287,6 +192,10 @@ function Row({
                 onChange={(event) =>
                   onChange({ ...form, texts: { ...form.texts, [column.path]: event.target.value } })
                 }
+                onBlur={() => {
+                  const closed = withoutGaps(form);
+                  if (closed !== form) onChange(closed);
+                }}
               />
               {error(column.path)}
             </td>

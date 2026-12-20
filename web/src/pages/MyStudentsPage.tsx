@@ -18,6 +18,8 @@ import {
   SidePanel,
 } from '../components/mystudents/StudentFilters';
 import { StudentsTable } from '../components/mystudents/StudentsTable';
+import { useTableEdits } from '../components/mystudents/tableEdits';
+import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import {
   countLine,
@@ -152,15 +154,16 @@ function StudentsView({
   const [view, setViewState] = useState<ViewMode>(readView);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [adding, setAdding] = useState<number | null>(null);
-  const [addError, setAddError] = useState<string | null>(null);
-  // The table's saves still out: a card opened meanwhile would start from the old values.
-  const [tableSaves, setTableSaves] = useState(0);
   const returnFocus = useRef<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const count = useRef<HTMLParagraphElement>(null);
+  const toast = useToast();
   const place = useFilterPlace(box);
   const table = view === 'table';
 
   const setView = (next: ViewMode) => {
+    // An added student's edit dialog is about to open, over its card.
+    if (adding !== null) return;
     setViewState(next);
     try {
       storage()?.setItem(VIEW_STORAGE_KEY, next);
@@ -185,12 +188,20 @@ function StudentsView({
 
   const takeList = (list: MyStudents) =>
     setData((now) => (now ? { ...now, owned: ownedMap(list.students) } : now));
+  const tableEdits = useTableEdits(students, owned, takeList);
+
+  // The card that opened the dialog may be filtered out by what was done in it.
+  useEffect(() => {
+    if (editing === null && returnFocus.current?.isConnected === false) {
+      returnFocus.current = null;
+      count.current?.focus();
+    }
+  }, [editing]);
 
   async function press(student: Student, button: HTMLButtonElement) {
     // One card at a time: not while an add or a table save is out, nor over an open dialog.
-    if (adding !== null || editing !== null || tableSaves > 0) return;
+    if (adding !== null || editing !== null || tableEdits.saving) return;
     returnFocus.current = button;
-    setAddError(null);
     if (owned.has(student.id)) {
       setEditing({ student, button, added: false });
       return;
@@ -200,7 +211,7 @@ function StudentsView({
       takeList(await addMyStudents([student.id]));
       setEditing({ student, button, added: true });
     } catch (error) {
-      setAddError(errorMessage(error, '학생을 추가하지 못했습니다.'));
+      toast('error', errorMessage(error, '학생을 추가하지 못했습니다.'));
     } finally {
       setAdding(null);
     }
@@ -213,15 +224,10 @@ function StudentsView({
     <div ref={box} className={`mys-body is-${place}`}>
       <div className="mys-main">
         {place === 'dropdown' && <DropdownFilters state={state} />}
-        <p className="mys-count" aria-live="polite">
+        <p ref={count} className="mys-count" aria-live="polite" tabIndex={-1}>
           <span className="mys-count-n">{line.count}</span>{' '}
           <span className="mys-count-detail">{line.detail}</span>
         </p>
-        {addError && (
-          <p role="alert" className="error">
-            {addError}
-          </p>
-        )}
         {nothingOwned && !table && (
           <p className="mys-empty-line">
             아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가할 수 있습니다.
@@ -239,7 +245,10 @@ function StudentsView({
                 <button
                   type="button"
                   className="text-action"
-                  onClick={() => setFilter(EMPTY_FILTER)}
+                  onClick={() => {
+                    count.current?.focus();
+                    setFilter(EMPTY_FILTER);
+                  }}
                 >
                   필터 초기화
                 </button>
@@ -247,21 +256,12 @@ function StudentsView({
             )}
           </div>
         ) : table ? (
-          <StudentsTable
-            students={shown}
-            every={students}
-            owned={owned}
-            onSaved={takeList}
-            onSaving={(request) => {
-              setTableSaves((n) => n + 1);
-              void request.finally(() => setTableSaves((n) => n - 1)).catch(() => {});
-            }}
-          />
+          <StudentsTable students={shown} owned={owned} table={tableEdits} />
         ) : (
           <ul
             className="mys-grid"
             aria-label="학생 목록"
-            aria-busy={adding !== null || tableSaves > 0 || undefined}
+            aria-busy={adding !== null || tableEdits.saving || undefined}
           >
             {shown.map((student) => (
               <StudentCard
@@ -287,15 +287,19 @@ function StudentsView({
           mine={editingMine}
           added={editing.added}
           returnFocus={returnFocus}
-          onSaved={takeList}
-          onRemoved={(id) =>
+          onSaved={(list) => {
+            tableEdits.discard(editing.student.id);
+            takeList(list);
+          }}
+          onRemoved={(id) => {
+            tableEdits.discard(id);
             setData((now) => {
               if (!now) return now;
               const next = new Map(now.owned);
               next.delete(id);
               return { ...now, owned: next };
-            })
-          }
+            });
+          }}
           onClose={() => setEditing(null)}
         />
       )}

@@ -276,7 +276,14 @@ function ResetAction({ state }: { state: FilterState }) {
     <button
       type="button"
       className="text-action mys-reset"
-      onClick={() => state.setFilter(EMPTY_FILTER)}
+      onClick={(event) => {
+        // It leaves with the press: the focus goes to the filter's first toggle.
+        event.currentTarget
+          .closest('.mys-panel, .mys-dropdown')
+          ?.querySelector<HTMLElement>('.segment')
+          ?.focus();
+        state.setFilter(EMPTY_FILTER);
+      }}
     >
       초기화
     </button>

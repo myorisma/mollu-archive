@@ -1,5 +1,6 @@
 import { type FormEvent, type RefObject, useId, useState } from 'react';
 import {
+  ApiError,
   type MyStudent,
   type MyStudents,
   removeMyStudent,
@@ -9,14 +10,16 @@ import {
 import { errorMessage } from '../../errorMessages';
 import {
   DATE_PROBLEM,
+  type FormProblems,
+  keptProblems,
   offReason,
   readForm,
   SPEC_GROUPS,
   type SpecForm,
   specForm,
+  withoutGaps,
   withStar,
 } from '../../myStudents';
-import type { SpecPath } from '../../tactic/spec';
 import { Dialog } from '../Dialog';
 import { StarPicker } from '../editor/StarPicker';
 import { useGameButton } from '../GameButton';
@@ -46,15 +49,16 @@ export function StudentEditDialog({
 }) {
   const ids = useId();
   const [form, setForm] = useState<SpecForm>(() => specForm(mine));
-  const [problems, setProblems] = useState<Partial<Record<SpecPath | 'date', string>>>({});
+  const [problems, setProblems] = useState<FormProblems>({});
   const [failure, setFailure] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'save' | 'remove' | null>(null);
   const final = useGameButton('final', { small: true });
   const sub = useGameButton('sub', { small: true });
   const label = student.name;
 
   const close = () => {
-    if (!busy) onClose();
+    if (busy) return false;
+    onClose();
   };
 
   async function save(event: FormEvent) {
@@ -66,7 +70,7 @@ export function StudentEditDialog({
       setFailure('수정할 곳이 있어 저장하지 못했습니다.');
       return;
     }
-    setBusy(true);
+    setBusy('save');
     setFailure(null);
     try {
       const list = await saveMyStudents([
@@ -76,27 +80,30 @@ export function StudentEditDialog({
       onClose();
     } catch (error) {
       setFailure(errorMessage(error, '저장하지 못했습니다.'));
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   async function remove() {
     if (busy) return;
-    setBusy(true);
+    setBusy('remove');
     setFailure(null);
     try {
-      await removeMyStudent(student.id);
+      await removeMyStudent(student.id).catch((error: unknown) => {
+        // Taken out already, in another tab.
+        if (!(error instanceof ApiError && error.code === 'myStudentNotFound')) throw error;
+      });
       onRemoved(student.id);
       onClose();
     } catch (error) {
       setFailure(errorMessage(error, added ? '추가를 취소하지 못했습니다.' : '빼지 못했습니다.'));
-      setBusy(false);
+      setBusy(null);
     }
   }
 
-  const type = (path: SpecPath, text: string) => {
-    setForm((now) => ({ ...now, texts: { ...now.texts, [path]: text } }));
-    setProblems(({ [path]: _, ...rest }) => rest);
+  const change = (next: SpecForm) => {
+    setForm(next);
+    setProblems(keptProblems(problems, form, next, student.hasUniqueItem));
   };
 
   return (
@@ -104,6 +111,8 @@ export function StudentEditDialog({
       title={label}
       onClose={close}
       className="mys-dialog"
+      // The star as it is, not the first radio: Enter there would pick 1성.
+      initialFocus='.star-chip, [role="radio"][tabindex="0"]'
       returnFocus={returnFocus}
       backdropClose={false}
     >
@@ -119,7 +128,7 @@ export function StudentEditDialog({
               shut={false}
               invalid={false}
               focusKey={`mys-star-${student.id}`}
-              onPick={(choice) => setForm((now) => withStar(now, choice))}
+              onPick={(choice) => change(withStar(form, choice))}
             />
           </div>
           {SPEC_GROUPS.map((group) => (
@@ -143,7 +152,7 @@ export function StudentEditDialog({
                         maxLength={3}
                         placeholder="–"
                         value={why === null ? (form.texts[column.path] ?? '') : ''}
-                        readOnly={why !== null || busy}
+                        readOnly={why !== null || busy !== null}
                         aria-disabled={why !== null || undefined}
                         aria-invalid={problem ? true : undefined}
                         aria-describedby={
@@ -151,7 +160,13 @@ export function StudentEditDialog({
                             .filter(Boolean)
                             .join(' ') || undefined
                         }
-                        onChange={(event) => type(column.path, event.target.value)}
+                        onChange={(event) =>
+                          change({
+                            ...form,
+                            texts: { ...form.texts, [column.path]: event.target.value },
+                          })
+                        }
+                        onBlur={() => change(withoutGaps(form))}
                       />
                       {why && (
                         <span id={`${id}-why`} hidden>
@@ -181,16 +196,12 @@ export function StudentEditDialog({
               inputMode="numeric"
               placeholder="YYYY-MM-DD"
               value={form.date}
-              readOnly={busy}
+              readOnly={busy !== null}
               aria-invalid={problems.date ? true : undefined}
               aria-describedby={
                 problems.date ? `${ids}-date-error ${ids}-date-hint` : `${ids}-date-hint`
               }
-              onChange={(event) => {
-                const date = event.target.value;
-                setForm((now) => ({ ...now, date }));
-                setProblems(({ date: _, ...rest }) => rest);
-              }}
+              onChange={(event) => change({ ...form, date: event.target.value })}
             />
             {problems.date && (
               <p id={`${ids}-date-error`} className="hint error">
@@ -211,7 +222,7 @@ export function StudentEditDialog({
           <button
             type="button"
             className="text-action text-action-danger mys-remove"
-            aria-disabled={busy || undefined}
+            aria-disabled={busy !== null || undefined}
             onClick={remove}
           >
             {added ? '추가 취소' : '내 학생에서 빼기'}
@@ -220,7 +231,7 @@ export function StudentEditDialog({
             취소
           </button>
           <button type="submit" className={final.className} style={final.style}>
-            {busy ? '저장하는 중' : '저장'}
+            {busy === 'save' ? '저장하는 중' : '저장'}
           </button>
         </p>
       </form>
