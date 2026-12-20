@@ -126,7 +126,7 @@ export function FilterPanel({
   const toggleLook = useGameButton('sub', { className: 'is-filter filter-detail-toggle' });
   const count = detailCount(filter);
   return (
-    <section className="filter filter-controls surface" aria-labelledby={headingId ?? ownHeadingId}>
+    <section className="filter surface" aria-labelledby={headingId ?? ownHeadingId}>
       {!headingId && (
         <h2 id={ownHeadingId} className="visually-hidden">
           택틱 조건
@@ -380,18 +380,18 @@ function BossConditions({
         emptyOption
         disabled={loading}
       />
-      <Toggles
-        label="콘텐츠"
-        value={filter.content}
-        options={entries(CONTENT_LABELS)}
-        onChange={(content) => set({ content })}
-      />
       <Dropdown
         label="난이도"
         value={filter.difficulty}
         empty="전체"
         options={entries(DIFFICULTY_LABELS)}
         onChange={(difficulty) => set({ difficulty })}
+      />
+      <Toggles
+        label="콘텐츠"
+        value={filter.content}
+        options={entries(CONTENT_LABELS)}
+        onChange={(content) => set({ content })}
       />
       <Toggles
         label="지형"

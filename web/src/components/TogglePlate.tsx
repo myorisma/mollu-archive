@@ -13,7 +13,7 @@ export type TogglePart<T extends string> = {
 
 /**
  * The joined toggle plate (direction.md 51.2c): the buttons of one group (`aria-pressed`) as the
- * parts of one leaned plate, 44px high, 56px inside `.filter-controls`. The caller names the group:
+ * parts of one leaned plate, 44px high. The caller names the group:
  * `role` and `aria-labelledby` here, or a fieldset around it. [perRow] breaks a group too wide for its
  * place into rows of equal columns, each row a plate of its own (67.1a 역할). With [joinWide] those
  * rows are one row where the plate's own place is 20rem or wider (the five type parts).

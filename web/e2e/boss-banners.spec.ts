@@ -59,23 +59,101 @@ test('the list filter picks a boss from banner rows with the keys', async ({ pag
   await expect(list).toBeHidden();
   await expect(box(page)).toContainText(READ_BOSS.name);
   await expect(box(page).locator('img')).toHaveAttribute('alt', '');
-  // 56px in a filter, like the other condition boxes (direction.md 40.1a).
-  expect((await box(page).boundingBox())?.height).toBe(56);
+  // 44px and 240px in a filter; its open list keeps 384px (direction.md 40.1b).
+  const closed = await box(page).boundingBox();
+  expect(closed?.width).toBeCloseTo(240, 2);
+  expect(closed?.height).toBeCloseTo(44, 2);
+  await box(page).click();
+  expect((await list.boundingBox())?.width).toBeCloseTo(384, 2);
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(new RegExp(`[?&]boss=${READ_BOSS.key}(&|$)`));
 });
 
-test('a phone draws the rows 56px and the filter box 56px', async ({ page }) => {
+test('a phone draws the rows 56px and the filter box 44px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/tactics?boss=${READ_BOSS.key}`);
   await waitFilterReady(page);
   await page.locator('details.filter-fold > summary').click();
   await expect(box(page)).toContainText(READ_BOSS.name);
-  expect((await box(page).boundingBox())?.height).toBe(56);
+  expect((await box(page).boundingBox())?.height).toBeCloseTo(44, 2);
   await box(page).click();
   const row = page.getByRole('option', { name: READ_BOSS.name, exact: true });
   await expect(row).toHaveAttribute('aria-selected', 'true');
   expect((await row.boundingBox())?.height).toBe(56);
   await expectFits(page, 375, 'the open boss list on a phone');
+});
+
+// The filter's box gives the name its room first and the picture the rest (direction.md 40.1b). The
+// run's banner is 1×1, so the boss gets one of the real shape here.
+test('the picked boss name ends where its picture starts, and stands alone without one', async ({
+  page,
+}) => {
+  const name = '와카모 & 호버크래프트';
+  let picture = true;
+  await page.route('**/api/v1/bosses', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { bosses: object[] };
+    const [boss] = body.bosses;
+    await route.fulfill({
+      json: { ...body, bosses: [{ ...boss, name, bannerUrl: '/images/e2e-wide-banner.svg' }] },
+    });
+  });
+  await page.route('**/images/e2e-wide-banner.svg', (route) =>
+    picture
+      ? route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="468" height="144"><rect width="468" height="144" fill="#4a90d9"/></svg>',
+        })
+      : route.fulfill({ status: 404 }),
+  );
+  for (const width of [1280, 320]) {
+    const open = async (query: string) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/tactics${query}`);
+      await waitFilterReady(page);
+      if (width < 768) await page.locator('details.filter-fold > summary').click();
+    };
+    const places = () =>
+      box(page).evaluate((element) => {
+        const words = document.createRange();
+        words.selectNodeContents(element.querySelector('.boss-row-name') as Element);
+        const outer = element.getBoundingClientRect();
+        const caret = element.querySelector('.boss-picker-caret')?.getBoundingClientRect();
+        return {
+          start: words.getBoundingClientRect().left - outer.left,
+          end: words.getBoundingClientRect().right,
+          caretEnd: outer.right - (caret?.right ?? 0),
+          caretWidth: caret?.width,
+        };
+      });
+
+    picture = true;
+    await open(`?boss=${READ_BOSS.key}`);
+    await expect(box(page)).toContainText(name);
+    const image = box(page).locator('img');
+    await expect
+      .poll(() => image.evaluate((each: HTMLImageElement) => each.naturalWidth))
+      .toBe(468);
+    const start = (await image.boundingBox())?.x ?? 0;
+    const picked = await places();
+    expect(picked.end, `${width}: the name is clear of the picture`).toBeLessThanOrEqual(
+      start + 0.1,
+    );
+
+    // A picture that fails to load, and "전체": the name at the left, the chevron in its place.
+    picture = false;
+    await open(`?boss=${READ_BOSS.key}`);
+    await expect(box(page)).toContainText(name);
+    await expect(image).toHaveCount(0);
+    const failed = await places();
+    await open('');
+    await expect(box(page)).toContainText('전체');
+    for (const each of [picked, failed, await places()]) {
+      expect(each.start, `${width}: name start`).toBeCloseTo(16, 0);
+      expect(each.caretEnd, `${width}: chevron end`).toBeCloseTo(0, 0);
+      expect(each.caretWidth, `${width}: chevron column`).toBeCloseTo(32, 0);
+    }
+  }
 });
 
 // A long name is not cut to one line (direction.md 20 "이름 줄"):
@@ -129,9 +207,9 @@ async function longBossTest(
     await expectGapFromBanner(row, width < 768 ? 0.5 : 0.4);
     await expectFits(page, width, 'the open boss list with a long name');
 
-    // The filter's closed box stays 56px with the name on one line, cut with "…" (40.1a).
+    // The filter's closed box stays 44px with the name on one line (40.1b).
     await row.click();
-    expect((await box(page).boundingBox())?.height).toBe(56);
+    expect((await box(page).boundingBox())?.height).toBeCloseTo(44, 2);
     await expect(box(page).locator('.boss-row-name')).toHaveCSS('white-space', 'nowrap');
   } finally {
     await withDatabase((db) =>
