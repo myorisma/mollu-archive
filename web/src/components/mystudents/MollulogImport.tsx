@@ -249,12 +249,14 @@ function PreviewStep({
         </p>
         {changes.length > 0 && (
           <ul className="mys-import-list" aria-label="바뀌는 학생">
-            {changes.map(({ student, isNew, values }) => (
+            {changes.map(({ student, values }) => (
               <li key={student.id}>
                 <FaceAndName student={student} />
                 <p className="mys-import-values">
-                  {(isNew ? ['새로 추가'] : values).map((value) => (
-                    <span key={value}>{value} </span>
+                  {values.map(({ text, cleared }) => (
+                    <span key={text} className={cleared ? 'is-cleared' : undefined}>
+                      {text}{' '}
+                    </span>
                   ))}
                 </p>
                 <label className="check">

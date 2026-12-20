@@ -126,6 +126,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     await read();
     expect(document.activeElement?.textContent).toBe('바뀌는 학생 2명');
     expect(rows()).toEqual(['아루레벨 80 → 90 유지 아루', '히나새로 추가 유지 히나']);
+    expect(dialog().querySelector('.is-cleared')).toBeNull();
     // Their text is text, not markup.
     expect(dialog().textContent).toContain('우리 사이트에 아직 없는 학생 1명: <b>새 학생</b>');
     expect(server.requests().some((each) => each.startsWith('PUT'))).toBe(false);
@@ -232,6 +233,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     });
     await read();
     expect(rows()).toEqual(['아루레벨 80 → 없음 유지 아루']);
+    expect(dialog().querySelector('.is-cleared')?.textContent?.trim()).toBe('레벨 80 → 없음');
     expect(within(dialog()).getByText('범위를 벗어나 비운 값 2개')).toBeTruthy();
     const line = () => dialog().querySelector('.mys-import-unknown')?.textContent;
     const start = '우리 사이트에 아직 없는 학생 4명: 새 학생91, 새 학생92, 새 학생93';

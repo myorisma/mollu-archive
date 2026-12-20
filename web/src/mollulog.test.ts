@@ -325,11 +325,33 @@ describe('the import preview (my students plan 5)', () => {
         { studentId: 40, spec: { level: 1 } },
       ],
     );
-    expect(changes.map((each) => [each.student.name, each.isNew])).toEqual([
-      ['세리카', false],
-      ['히나', true],
+    expect(changes.map((each) => [each.student.name, each.values])).toEqual([
+      [
+        '세리카',
+        [
+          { text: '레벨 80 → 90', cleared: false },
+          { text: 'EX 없음 → 5', cleared: false },
+        ],
+      ],
+      ['히나', [{ text: '새로 추가', cleared: false }]],
     ]);
-    expect(changes[0].values).toEqual(['레벨 80 → 90', 'EX 없음 → 5']);
+  });
+
+  it('says only 값 새로 추가 for an owned student with no value written (67.4)', () => {
+    const [aru, hina] = [student(10, '아루'), student(20, '히나')];
+    const { changes } = preview(
+      [row('10', FULL), row('20', { tier: null })],
+      [aru, hina],
+      [
+        { studentId: 10, spec: {} },
+        { studentId: 20, spec: {} },
+      ],
+    );
+    // 히나 gets no value either: nothing changes.
+    expect(changes.map((each) => [each.student, each.values])).toEqual([
+      [aru, [{ text: '값 새로 추가', cleared: false }]],
+    ]);
+    expect(changes[0].spec).toEqual(FULL_SPEC);
   });
 
   it('gives the students we do not have, and does not count their values', () => {

@@ -1,4 +1,11 @@
-import { expect, type Page, type Request, type TestInfo, test } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  type TestInfo,
+  test,
+} from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits, seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
@@ -149,7 +156,7 @@ const FULL = {
   bond: 100,
 };
 
-/** 30 made-up students, every other one owned, the longest names first. */
+/** 30 made-up students, every other one owned (91004 with no value), the longest names first. */
 async function serveStudents(page: Page): Promise<void> {
   const students = Array.from({ length: 30 }, (_, i) => ({
     id: 91_000 + i,
@@ -168,7 +175,7 @@ async function serveStudents(page: Page): Promise<void> {
     .filter((_, i) => i % 2 === 0)
     .map(({ id }) => ({
       studentId: id,
-      spec: { star: 3, level: 80, skills: { ex: 4 } },
+      spec: id === 91_004 ? {} : { star: 3, level: 80, skills: { ex: 4 } },
       recruitedOn: '2025-03-01',
       updatedAt: '2026-12-20T00:00:00Z',
     }));
@@ -268,7 +275,8 @@ for (const theme of ['light', 'dark'] as const) {
               students: [
                 theirs('91000', FULL),
                 ...Array.from({ length: 29 }, (_, i) =>
-                  theirs(`${91_001 + i}`, { level: 90, skillEx: 5, bond: i === 0 ? 101 : 20 }),
+                  // 91002's level does not fit, so ours is cleared.
+                  theirs(`${91_001 + i}`, { level: i === 1 ? 95 : 90, skillEx: 5, bond: 20 }),
                 ),
                 ...LONG_NAMES.map((_, i) => theirs(`${92_000 + i}`)),
               ],
@@ -276,6 +284,15 @@ for (const theme of ['light', 'dark'] as const) {
       await read();
       await expect(dialog(page).getByText('바뀌는 학생 30명')).toBeFocused();
       await check('preview');
+      const cleared = dialog(page).getByText('레벨 80 → 없음');
+      await cleared.scrollIntoViewIfNeeded();
+      const color = (of: Locator) => of.evaluate((line) => getComputedStyle(line).color);
+      expect(await color(cleared)).not.toBe(
+        await color(dialog(page).getByText('새로 추가', { exact: true }).first()),
+      );
+      await check('cleared');
+      await dialog(page).getByText('값 새로 추가').scrollIntoViewIfNeeded();
+      await check('blank');
       await dialog(page).getByRole('checkbox').nth(1).check();
       await dialog(page).getByRole('button', { name: '더 보기' }).click();
       await dialog(page).getByText('범위를 벗어나 비운 값 1개').scrollIntoViewIfNeeded();

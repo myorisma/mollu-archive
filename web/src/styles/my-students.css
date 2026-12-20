@@ -530,6 +530,11 @@
   white-space: nowrap;
 }
 
+/* A value of ours that goes ("레벨 90 → 없음"); the word says it without the colour. */
+.mys-import-values > .is-cleared {
+  color: var(--error);
+}
+
 /* A name whole on one line; one longer than the line itself breaks. */
 .mys-import-unknown > span {
   display: inline-block;

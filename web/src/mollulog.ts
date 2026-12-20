@@ -3,7 +3,7 @@ import { errorMessage } from './errorMessages';
 import { FROM_FIVE, withValue } from './myStudents';
 import { specProblem } from './tactic/editor/specRules';
 import { TACTIC_LIMITS } from './tactic/limits';
-import { readSpec, SPEC_PATHS, type SpecPath } from './tactic/spec';
+import { hasSpec, readSpec, SPEC_PATHS, type SpecPath } from './tactic/spec';
 
 // 몰루로그에서 가져오기 (my students plan 5, design standard 67.4): the member's own list read from
 // Mollulog by this browser, with the key pasted for this one import. The key goes into the
@@ -178,14 +178,14 @@ function importedSpec(
 }
 
 /**
- * A student the import would change: the new values, each changed one as "레벨 80 → 90", and how
- * many of Mollulog's did not fit and were left empty.
+ * A student the import would change: the new values, what the preview says of them ("레벨 80 → 90",
+ * [cleared] when ours goes and none comes), and how many of Mollulog's did not fit and were left
+ * empty.
  */
 export type ImportChange = {
   student: Student;
-  isNew: boolean;
   spec: MemberSpec;
-  values: string[];
+  values: { text: string; cleared: boolean }[];
   emptied: number;
 };
 
@@ -212,11 +212,22 @@ export function importPreview(
     const { spec, emptied } = importedSpec(ours?.spec, row, student.hasUniqueItem);
     const values = SPEC_PATHS.flatMap((path) => {
       const [from, to] = [readSpec(ours?.spec, path), readSpec(spec, path)];
-      return from === to ? [] : [`${FIELDS[path].label} ${from ?? '없음'} → ${to ?? '없음'}`];
+      const text = `${FIELDS[path].label} ${from ?? '없음'} → ${to ?? '없음'}`;
+      return from === to ? [] : [{ text, cleared: to === undefined }];
     });
     if (ours !== undefined && values.length === 0) continue;
-    if (unsaved.has(student.id)) leftOut++;
-    else changes.push({ student, isNew: ours === undefined, spec, values, emptied });
+    if (unsaved.has(student.id)) {
+      leftOut++;
+      continue;
+    }
+    // With nothing of ours to compare, one word says it (67.4).
+    const added = ours === undefined ? '새로 추가' : hasSpec(ours.spec) ? null : '값 새로 추가';
+    changes.push({
+      student,
+      spec,
+      values: added === null ? values : [{ text: added, cleared: false }],
+      emptied,
+    });
   }
   return { changes, unknown: [...unknown], unsaved: leftOut };
 }
