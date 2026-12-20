@@ -452,9 +452,9 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     expect(expand.style.getPropertyValue('--tip-top')).toBe('278px');
   });
 
-  it('places the label again as the window resizes, and none for an icon out of view', async () => {
+  it('keeps the labelled icon in view as the window resizes, not one the person scrolled away', async () => {
     windowHeight = 550;
-    const { icon } = await railAt('/future');
+    const { side, icon, scrollTo } = await railAt('/future');
     const last = icon('사이드 메뉴 펼치기');
     act(() => last.focus());
     expect(last.dataset.tip).toBe('');
@@ -467,9 +467,25 @@ describe('the rail in a short window (direction.md 31.2)', () => {
     resizeTo(543.1);
     expect(last.dataset.tip).toBe('');
     resizeTo(400);
+    expect(side.scrollTop).toBe(144);
+    expect(last.dataset.tip).toBe('');
+    scrollTo(0);
+    resizeTo(390);
+    expect(side.scrollTop).toBe(0);
     expect(last.dataset.tip).toBeUndefined();
     resizeTo(550);
     expect(last.dataset.tip).toBe('');
+  });
+
+  it('gives the button that collapses the sidebar the focus, which a press in WebKit does not', () => {
+    const frame = frameAt('/future');
+    const button = within(frame.side).getByRole('button', { name: '사이드 메뉴 접기' });
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(button);
+    // Expanding leaves the focus as the press left it.
+    act(() => button.blur());
+    fireEvent.click(button);
+    expect(document.activeElement).not.toBe(button);
   });
 
   it("brings the inquiry page's icon back as the account's groups come above it", async () => {
