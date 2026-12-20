@@ -2177,12 +2177,18 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
         (name) => field.get(name),
       ),
     ).toEqual([
-      '2.75rem',
+      'var(--control-height, 2.75rem)',
       '16px 14px',
       '24rem',
       'var(--sub-plate)',
       'inset 0 0 0 1px var(--sub-edge)',
     ]);
+    // 44px is the default: only a filter sets another height, and a dialog takes it back.
+    expect(
+      RULES.filter((rule) => rule.declarations.has('--control-height')).map(
+        (rule) => rule.selector,
+      ),
+    ).toEqual(['.filter-controls', 'dialog']);
     const plate = onlyRule('.ig-field::before');
     expect(
       ['border-radius', 'background', 'box-shadow', 'transform'].map((name) => plate.get(name)),
