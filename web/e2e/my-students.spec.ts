@@ -392,6 +392,22 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
         .poll(cues, `at the end, ${width}`)
         .toEqual({ start: START, end: null, lines: true });
     }
+    // Forced colors keep the end line and drop both shades.
+    const shades = () =>
+      main(page)
+        .locator('.mys-table-cue')
+        .evaluate((frame) => {
+          const [start, end] = ['::before', '::after'].map((which) =>
+            getComputedStyle(frame, which),
+          );
+          return [start.backgroundImage, end.backgroundImage, end.borderRightWidth];
+        });
+    await box.evaluate((e) => e.scrollTo(150, 0));
+    await expect.poll(cues, 'both sides').toEqual({ start: START, end: END, lines: true });
+    expect((await shades()).slice(0, 2).every((shade) => shade.includes('gradient'))).toBe(true);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect.poll(shades, 'forced colors').toEqual(['none', 'none', '2px']);
+    await page.emulateMedia({ forcedColors: null });
     // The main column is 1026px at most and the table is wider, so it is let out here to fit.
     await page.setViewportSize({ width: 2400, height: 900 });
     await page.addStyleTag({

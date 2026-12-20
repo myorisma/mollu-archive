@@ -431,8 +431,8 @@
 }
 
 @media (forced-colors: active) {
-  .mys-table-cue::before,
-  .mys-table-cue::after {
+  .mys-table-cue.has-start::before,
+  .mys-table-cue.has-end::after {
     background: none;
   }
 }
