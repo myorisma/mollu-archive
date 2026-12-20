@@ -4,6 +4,7 @@ import { errorMessage } from '../../errorMessages';
 import {
   formChanged,
   offReason,
+  ownedMap,
   readForm,
   SPEC_GROUPS,
   type SpecForm,
@@ -95,11 +96,17 @@ export function StudentsTable({
       const list = await request;
       now.onSaved(list);
       // A row typed into again while it was on its way stays to be saved.
-      setEdits((current) => {
+      const unsent = (current: ReadonlyMap<number, SpecForm>) => {
         const next = new Map(current);
         for (const { id, form } of sent) if (next.get(id) === form) next.delete(id);
         return next;
-      });
+      };
+      setEdits(unsent);
+      // Gone from the screen, nothing renders to bring these up to date for the next flush.
+      if (leaving.current) {
+        const last = latest.current;
+        latest.current = { ...last, edits: unsent(last.edits), owned: ownedMap(list.students) };
+      }
       now.toast('done', '저장했습니다.');
     } catch (error) {
       now.toast('error', errorMessage(error, '저장하지 못했습니다.'));
@@ -107,20 +114,19 @@ export function StudentsTable({
       saving.current = false;
     }
     // A row left (or typed into again) while this save was out is saved in turn.
-    if (pending.current && timer.current === null) {
-      pending.current = false;
+    if (pending.current && leaving.current) void flush();
+    else if (pending.current && timer.current === null)
       timer.current = setTimeout(() => void flush(), ROW_SAVE_DELAY_MS);
-    }
   }, []);
 
   // Leaving the view (or the page) sends what waits at once.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    leaving.current = false;
+    return () => {
       leaving.current = true;
       if (latest.current.edits.size > 0) void flush();
-    },
-    [flush],
-  );
+    };
+  }, [flush]);
 
   const schedule = () => {
     if (timer.current !== null) clearTimeout(timer.current);

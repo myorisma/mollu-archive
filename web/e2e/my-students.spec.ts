@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
 
@@ -29,6 +29,35 @@ const gridColumns = (page: Page) =>
   page
     .locator('.mys-grid')
     .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+
+/**
+ * Every control of the filter in [place] is 56px and holds its words with 14px at each side
+ * (direction.md 51.2c, 67.1a).
+ */
+async function expectPlates(place: Locator, where: string): Promise<void> {
+  const found = await place.evaluate((root) => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    return {
+      heights: [...root.querySelectorAll('.mys-plate, .mys-part, .mys-search')].map(
+        (e) => box(e).height,
+      ),
+      tight: [...root.querySelectorAll('.mys-part')]
+        .filter((e) => box(e.firstElementChild as Element).width + 28 > box(e).width + 0.5)
+        .map((e) => e.textContent),
+      rows: Object.fromEntries(
+        [...root.querySelectorAll('fieldset')].map((group) => [
+          group.querySelector('legend')?.textContent ?? '',
+          [...group.querySelectorAll('.mys-plate')].map((plate) => plate.children.length),
+        ]),
+      ),
+    };
+  });
+  expect(new Set(found.heights), `control heights ${where}`).toEqual(new Set([56]));
+  expect(found.tight, `parts too narrow for their words ${where}`).toEqual([]);
+  expect(found.rows.역할, `역할 rows ${where}`).toEqual([3, 2]);
+}
+
+const height = (control: Locator) => control.evaluate((e) => e.getBoundingClientRect().height);
 
 test('a member adds a student, writes its values, and the table saves a row', async ({ page }) => {
   test.setTimeout(120_000);
@@ -92,6 +121,7 @@ test('the filters follow the main column at each width', async ({ page }) => {
       await expect(sidePanel(page)).toBeVisible();
       await expect(frame).not.toHaveAttribute('data-rail', /.*/);
       expect(await gridColumns(page), `cards a row at ${width}`).toBe(columns);
+      await expectPlates(sidePanel(page), `panel at ${width}`);
     }
   });
 
@@ -113,6 +143,8 @@ test('the filters follow the main column at each width', async ({ page }) => {
     const button = filterButton(page);
     await button.click();
     await expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(await height(button)).toBe(56);
+    await expectPlates(main(page).locator('.mys-dropdown'), 'dropdown');
     await main(page).getByRole('button', { name: 'STRIKER 스트라이커' }).click();
     await expect(button).toHaveAccessibleName(/필터 1/);
     await page.keyboard.press('Escape');
@@ -127,10 +159,12 @@ test('the filters follow the main column at each width', async ({ page }) => {
     ] as const) {
       await expectFits(page, width, '내 학생');
       expect(await gridColumns(page), `cards a row at ${width}`).toBe(columns);
+      expect(await height(filterButton(page))).toBe(56);
       await filterButton(page).click();
       const sheet = page.getByRole('dialog', { name: '필터 및 정렬' });
       await expect(sheet).toBeVisible();
       await expectFits(page, width, '내 학생 sheet');
+      await expectPlates(sheet, `sheet at ${width}`);
       await sheet.getByRole('button', { name: '초기화' }).click();
       await sheet.getByRole('button', { name: /명 보기$/ }).click();
       await expect(sheet).toBeHidden();

@@ -258,7 +258,11 @@ function StudentsView({
             }}
           />
         ) : (
-          <ul className="mys-grid" aria-label="학생 목록" aria-busy={adding !== null || tableSaves > 0 || undefined}>
+          <ul
+            className="mys-grid"
+            aria-label="학생 목록"
+            aria-busy={adding !== null || tableSaves > 0 || undefined}
+          >
             {shown.map((student) => (
               <StudentCard
                 key={student.id}

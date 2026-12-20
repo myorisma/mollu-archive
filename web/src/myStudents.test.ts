@@ -12,6 +12,7 @@ import {
   offReason,
   ownedMap,
   parseRecruitedOn,
+  plateRows,
   readForm,
   sortStudents,
   specForm,
@@ -95,6 +96,16 @@ describe('filters (direction.md 67.1a)', () => {
     expect(names(filterStudents(ALL, owned, { ...EMPTY_FILTER, query: '설날' }))).toEqual([
       '아루(새해)',
     ]);
+  });
+
+  it('breaks a plate into the fewest rows of equal columns that fit', () => {
+    expect(plateRows([80, 80, 80], 0)).toEqual([3]);
+    expect(plateRows([80, 80, 80, 80, 80], 400)).toEqual([5]);
+    expect(plateRows([80, 80, 80, 80, 80], 399)).toEqual([3, 2]);
+    // The widest part sets its own row's columns only (역할: 택티컬 서포트 in the second row).
+    expect(plateRows([80, 80, 80, 95, 140], 288)).toEqual([3, 2]);
+    expect(plateRows([80, 80, 80, 95, 140], 239)).toEqual([2, 2, 1]);
+    expect(plateRows([300, 300], 200)).toEqual([1, 1]);
   });
 
   it('counts the set groups and toggles values', () => {

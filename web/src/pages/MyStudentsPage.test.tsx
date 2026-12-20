@@ -183,6 +183,7 @@ describe('내 학생 (direction.md 67)', () => {
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
     expect(within(dialog).getByRole('button', { name: '내 학생에서 빼기' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '저장' }).className).toContain('ig-final');
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Lv 레벨' }), {
       target: { value: '90' },
     });
@@ -283,11 +284,34 @@ describe('내 학생 (direction.md 67)', () => {
     fireEvent.change(level, { target: { value: '85' } });
     fireEvent.focusOut(level, { relatedTarget: document.body });
     await tick(ROW_SAVE_DELAY_MS);
-    first.resolve(
-      Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] }),
-    );
+    first.resolve(Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] }));
     await tick();
     await tick(ROW_SAVE_DELAY_MS);
+    expect(puts(server).map((rows) => rows[0].spec.level)).toEqual([90, 85]);
+  });
+
+  it('sends a row typed into again at once when the view changes while its first save is out', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const first = deferred();
+    let calls = 0;
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': (request) => {
+        calls += 1;
+        return calls === 1
+          ? first.promise
+          : Response.json({ students: (request.body as { students: MyStudent[] }).students });
+      },
+    });
+    await open();
+    vi.useFakeTimers();
+    const level = screen.getByRole('textbox', { name: '아루 레벨' });
+    fireEvent.change(level, { target: { value: '90' } });
+    fireEvent.focusOut(level, { relatedTarget: document.body });
+    await tick(ROW_SAVE_DELAY_MS);
+    fireEvent.change(level, { target: { value: '85' } });
+    fireEvent.click(screen.getByRole('button', { name: '간략히' }));
+    first.resolve(Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] }));
+    await tick();
     expect(puts(server).map((rows) => rows[0].spec.level)).toEqual([90, 85]);
   });
 

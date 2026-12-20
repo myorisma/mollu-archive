@@ -49,7 +49,7 @@ export function StudentEditDialog({
   const [problems, setProblems] = useState<Partial<Record<SpecPath | 'date', string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ok = useGameButton('ok', { small: true });
+  const final = useGameButton('final', { small: true });
   const sub = useGameButton('sub', { small: true });
   const label = student.name;
 
@@ -219,7 +219,7 @@ export function StudentEditDialog({
           <button type="button" className={sub.className} style={sub.style} onClick={close}>
             취소
           </button>
-          <button type="submit" className={ok.className} style={ok.style}>
+          <button type="submit" className={final.className} style={final.style}>
             {busy ? '저장하는 중' : '저장'}
           </button>
         </p>

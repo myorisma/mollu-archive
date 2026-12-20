@@ -85,8 +85,9 @@
   font-weight: 700;
 }
 
-.mys-search {
-  width: 100%;
+.ig-field.mys-search {
+  max-width: none;
+  min-height: 3.5rem;
 }
 
 .mys-rule {
@@ -96,144 +97,192 @@
   border-top: 1px solid var(--line);
 }
 
-/* The filter chips (40.6): 8px rounded rectangles, 40px inside a 44px track, on one row per group
-   (역할 two); multi-select, pressed in the toggle segment's look. */
-.mys-chips {
+/* The joined toggle plates (51.2c, 67.1a): every control of the filter is 3.5rem tall. One light
+   leaned plate a row, the same light in both themes, so the words and fills on it are fixed colours;
+   a group too wide for its place breaks into rows 8px apart (Plate in StudentFilters.tsx). */
+.mys-plates {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+  flex-direction: column;
+  gap: 8px;
 }
 
-.mys-chip {
-  display: inline-flex;
+.mys-plates.is-top {
+  width: 13rem;
+}
+
+.mys-plate {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: 3.5rem;
+}
+
+.mys-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--sub-plate);
+  box-shadow:
+    inset 0 0 0 1px var(--sub-edge),
+    0 3px 0 var(--sub-drop);
+  transform: skewX(-10deg);
+}
+
+.mys-plate:hover::before {
+  box-shadow:
+    inset 0 0 0 1px var(--sub-ink),
+    0 3px 0 var(--sub-drop);
+}
+
+.mys-part {
+  --part-fill: #2d4664;
+  --part-on: #ffffff;
+  position: relative;
+  isolation: isolate;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  box-sizing: border-box;
-  min-height: 2.5rem;
-  margin-block: 2px;
-  padding: 0 0.625rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--paper);
-  color: var(--ink);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sub-ink);
   font: inherit;
   font-size: var(--size-xs);
   font-weight: 700;
-  white-space: nowrap;
   cursor: pointer;
 }
 
-.mys-chip:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+.mys-part-words {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
-.mys-chip.is-on {
-  border-color: var(--ink);
-  background: var(--mist);
-  box-shadow: inset 0 -3px 0 var(--ink);
+/* The line between two parts, short of the top and the bottom. */
+.mys-part + .mys-part::after {
+  content: "";
+  position: absolute;
+  inset: 10px auto 10px 0;
+  width: 1px;
+  background: var(--sub-edge);
+  opacity: 0.55;
+  transform: skewX(-10deg);
 }
 
-/* A type chip keeps its type colour when pressed (67.1a): the game colour fill, the word and the
-   icon in --type-*-on, and a 2px --ink edge so it is not colour alone. */
-.mys-chip.mys-type.is-on {
-  border: 2px solid var(--ink);
-  box-shadow: none;
+/* The pressed part's inset fill; the focus edge is drawn on the same shape. */
+.mys-part::before {
+  content: "";
+  position: absolute;
+  inset: 4px 3px;
+  z-index: -1;
+  border-radius: 4px;
+  transform: skewX(-10deg);
 }
 
-.mys-chip.mys-type.is-on .type-icon {
-  background-color: currentColor;
+.mys-part.is-on {
+  color: var(--part-on);
 }
 
-.mys-chip.type-red.is-on {
-  background: var(--type-red);
-  color: var(--type-red-on);
+.mys-part.is-on::before {
+  background: var(--part-fill);
 }
 
-.mys-chip.type-amber.is-on {
-  background: var(--type-amber);
-  color: var(--type-amber-on);
+.mys-part:focus-visible {
+  outline: none;
 }
 
-.mys-chip.type-blue.is-on {
-  background: var(--type-blue);
-  color: var(--type-blue-on);
+.mys-part:focus-visible::before {
+  box-shadow: 0 0 0 2px #0b6fd6;
 }
 
-.mys-chip.type-purple.is-on {
-  background: var(--type-purple);
-  color: var(--type-purple-on);
+.mys-part.is-striker {
+  --part-fill: #b42332;
 }
 
-.mys-chip.type-green.is-on {
-  background: var(--type-green);
-  color: var(--type-green-on);
+.mys-part.is-special {
+  --part-fill: #1f5fbf;
+}
+
+.mys-part:is(.is-striker, .is-special):not(.is-on) {
+  color: var(--part-fill);
+}
+
+/* The type parts: the type's game colour, on the icon at rest and as the fill when pressed, with a
+   navy edge so a pressed one is not colour alone. */
+.mys-part.type-red {
+  --part-fill: var(--type-red);
+  --part-on: var(--type-red-on);
+}
+
+.mys-part.type-amber {
+  --part-fill: var(--type-amber);
+  --part-on: var(--type-amber-on);
+}
+
+.mys-part.type-blue {
+  --part-fill: var(--type-blue);
+  --part-on: var(--type-blue-on);
+}
+
+.mys-part.type-purple {
+  --part-fill: var(--type-purple);
+  --part-on: var(--type-purple-on);
+}
+
+.mys-part.type-green {
+  --part-fill: var(--type-green);
+  --part-on: var(--type-green-on);
+}
+
+.mys-part.is-type.is-on::before {
+  border: 2px solid #2d4664;
+}
+
+.mys-plate .mys-part .type-icon {
+  background-color: var(--part-fill);
+}
+
+.mys-plate .mys-part.is-on .type-icon {
+  background-color: var(--part-on);
 }
 
 .mys-role-icon {
   background-color: currentColor;
 }
 
-/* The joined leaned two-part plate (67.1a 클래스, 보기 방식): the light sub plate leaned -10deg,
-   each part a toggle; a pressed part fills with its colour (STRIKER red, SPECIAL blue, the view
-   navy) and white words. The words stand upright. */
-.mys-plate {
-  display: inline-flex;
-  margin-inline: 6px;
-}
+@media (forced-colors: active) {
+  .mys-plate::before {
+    border: 1px solid CanvasText;
+  }
 
-.mys-plate-part {
-  box-sizing: border-box;
-  min-width: 6.5rem;
-  min-height: 2.75rem;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--sub-plate);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  transform: skewX(-10deg);
-  cursor: pointer;
-}
+  .mys-part.is-on {
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
 
-.mys-plate-part + .mys-plate-part {
-  margin-inline-start: -1px;
-}
+  .mys-part.is-on::before {
+    background: Highlight;
+  }
 
-.mys-plate-words {
-  display: inline-block;
-  transform: skewX(10deg);
-  white-space: nowrap;
-}
+  .mys-part:focus-visible::before {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
 
-.mys-plate-part:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-}
+  .mys-plate .mys-part .type-icon {
+    background-color: CanvasText;
+  }
 
-.mys-plate-part.is-striker {
-  color: #b42332;
-}
-
-.mys-plate-part.is-special {
-  color: #1f5fbf;
-}
-
-.mys-plate-part.is-on {
-  border-color: var(--ink);
-  background: #2d4664;
-  color: #ffffff;
-}
-
-.mys-plate-part.is-striker.is-on {
-  background: #b42332;
-}
-
-.mys-plate-part.is-special.is-on {
-  background: #1f5fbf;
+  .mys-plate .mys-part.is-on .type-icon {
+    background-color: HighlightText;
+  }
 }
 
 /* The result count (67.1): the number xl Bold, the split and the order xs Bold muted. */
@@ -356,9 +405,9 @@
   position: relative;
 }
 
-.mys-filter-button,
-.mys-float {
+:is(.mys-filter-button, .mys-float).is-small {
   gap: var(--space-2);
+  min-height: 3.5rem;
 }
 
 .mys-badge {

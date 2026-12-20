@@ -553,13 +553,6 @@ export async function deleteTactic(publicId: string): Promise<void> {
   await send('DELETE', `/api/v1/tactics/${encodeURIComponent(publicId)}`);
 }
 
-/**
- * One page of 10 of the member's tactics. [query] is the screen's query string without "?": the
- * tactic list's conditions, `visibility` and `sort` (`created` or `likes`), page among them
- * (direction.md 41). A page past the end has no items.
- *
- * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 `unauthenticated`.
- */
 // 내 학생 (spec 8 "내 학생", my students plan 4). Each write answers the whole list.
 
 /** The member's owned students with their values, by student ID. */
@@ -591,6 +584,13 @@ export async function removeMyStudent(studentId: number): Promise<void> {
   await send('DELETE', `/api/v1/me/students/${studentId}`);
 }
 
+/**
+ * One page of 10 of the member's tactics. [query] is the screen's query string without "?": the
+ * tactic list's conditions, `visibility` and `sort` (`created` or `likes`), page among them
+ * (direction.md 41). A page past the end has no items.
+ *
+ * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 `unauthenticated`.
+ */
 export function fetchMyTactics(query: string, signal?: AbortSignal): Promise<MyTacticList> {
   return getJson<MyTacticList>(`/api/v1/me/tactics${query ? `?${query}` : ''}`, signal);
 }
