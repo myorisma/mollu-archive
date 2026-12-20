@@ -9,8 +9,8 @@ export type BossOff = (boss: Boss) => string | null;
 /**
  * The boss picker (step 11e, direction.md 20): a select-only combobox (WAI-ARIA, a box and a
  * `listbox`) whose rows are boss banners. A native `<select>` cannot hold a picture. The closed box
- * is the picked boss's row with ▾ at its end; the list opens right under it. Each row is the boss's
- * name (Bold) with its contents under it, on a paper-to-mist gradient, and the banner at the right
+ * is the picked boss's row on the plate with the line chevron at its end (51.2c); the list opens
+ * right under it. Each row is the boss's name (Bold) with its contents under it, on a paper-to-mist gradient, and the banner at the right
  * end filling the row's height. A boss without a banner (none uploaded, taken down, or failed to
  * load) keeps the gradient and the name and the same height. The banner is `alt=""`: the name is
  * next to it and is the option's name.

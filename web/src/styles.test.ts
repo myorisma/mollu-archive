@@ -2130,7 +2130,11 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--plate-edge), 0 3px 0 var(--sub-drop)',
     ]);
     expect(onlyRule(SHELL).get('--plate-edge')).toBe('inset 0 0 0 1px var(--sub-edge)');
-    expect(onlyRule(`${SHELL}:hover`).get('--plate-edge')).toBe('inset 0 0 0 1px var(--sub-ink)');
+    expect(
+      onlyRule(':where(.segments.is-plate, .dropdown-box, .boss-picker-box):hover').get(
+        '--plate-edge',
+      ),
+    ).toBe('inset 0 0 0 1px var(--sub-ink)');
     expect(onlyRule(':is(.dropdown-box, .boss-picker-box).is-set').get('--plate-edge')).toBe(
       'inset 0 0 0 2px var(--sub-ink)',
     );

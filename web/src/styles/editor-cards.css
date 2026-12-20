@@ -385,7 +385,8 @@
   transform: skewX(-10deg);
 }
 
-:is(.segments.is-plate, .dropdown-box, .boss-picker-box):hover {
+/* :where() keeps the hover below a set value, the focus, an open list and an error. */
+:where(.segments.is-plate, .dropdown-box, .boss-picker-box):hover {
   --plate-edge: inset 0 0 0 1px var(--sub-ink);
 }
 
