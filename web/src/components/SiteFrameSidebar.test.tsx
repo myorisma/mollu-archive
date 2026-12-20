@@ -364,6 +364,21 @@ describe("the current page's row", () => {
     expect(frame.list.scrollTop).toBe(28);
   });
 
+  it('stays in view when the list gets shorter, unless the person scrolled it away', async () => {
+    const frame = frameAt('/me/students');
+    await frame.answer(Response.json(member()));
+    expect(frame.list.scrollTop).toBe(STUDENTS);
+    // The foot takes 80px of the list's room; the fold draws the menu again.
+    room = 220;
+    frame.press('스토리');
+    expect(frame.list.scrollTop).toBe(STUDENTS + 80);
+
+    frame.list.scrollTop = 0;
+    room = 180;
+    frame.press('스토리');
+    expect(frame.list.scrollTop).toBe(0);
+  });
+
   it('comes into view when the open sidebar comes back', async () => {
     const frame = frameAt('/me/students');
     await frame.answer(Response.json(member()));
@@ -376,5 +391,204 @@ describe("the current page's row", () => {
     frame.list.scrollTop = 0;
     resize(1280);
     await waitFor(() => expect(frame.list.scrollTop).toBe(STUDENTS));
+  });
+});
+
+describe('the rail in a short window (direction.md 31.2)', () => {
+  let windowHeight = 500;
+  beforeEach(() => {
+    windowHeight = 500;
+  });
+
+  /** The rail, its icons 50px apart from the top, 44px each, and 300px flyouts. */
+  function collapsedAt(path: string) {
+    const frame = frameAt(path);
+    const { side } = frame;
+    const icons = () => [
+      ...side.querySelectorAll(
+        '[data-group="top"] a, .frame-nav-head, .frame-inquiry a, .frame-foot button:not(.frame-flyout *)',
+      ),
+    ];
+    vi.stubGlobal('innerHeight', windowHeight);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      if (this === side) return new DOMRect(0, 0, 72, windowHeight);
+      return new DOMRect(14, icons().indexOf(this) * 50 - side.scrollTop, 44, 44);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    const icon = (name: string) => within(side).getByRole('button', { name });
+    const scrollTo = (top: number) =>
+      act(() => {
+        side.scrollTop = top;
+        fireEvent.scroll(side);
+      });
+    const collapse = icon('사이드 메뉴 접기');
+    act(() => collapse.focus());
+    fireEvent.click(collapse);
+    return { ...frame, icon, scrollTo };
+  }
+
+  /** The same with a member's groups, the focus nowhere. */
+  async function railAt(path: string) {
+    const frame = collapsedAt(path);
+    act(() => (document.activeElement as HTMLElement).blur());
+    await frame.answer(Response.json(member()));
+    return frame;
+  }
+
+  it('keeps the button that collapsed the sidebar in view, before the current icon', async () => {
+    windowHeight = 300;
+    // A guest's icons while the account loads: the expand button is the 9th, at 400px.
+    const { side, icon, answer } = collapsedAt('/future');
+    const expand = icon('사이드 메뉴 펼치기');
+    expect(document.activeElement).toBe(expand);
+    expect(side.scrollTop).toBe(144);
+    expect(expand.style.getPropertyValue('--tip-top')).toBe('278px');
+    // 나의 집무실 and the account's icon come above it: it stays in view, its label beside it.
+    await answer(Response.json(member()));
+    expect(side.scrollTop).toBe(244);
+    expect(expand.dataset.tip).toBe('');
+    expect(expand.style.getPropertyValue('--tip-top')).toBe('278px');
+  });
+
+  it('places the label again as the window resizes, and none for an icon out of view', async () => {
+    windowHeight = 550;
+    const { icon } = await railAt('/future');
+    const last = icon('사이드 메뉴 펼치기');
+    act(() => last.focus());
+    expect(last.dataset.tip).toBe('');
+    const resizeTo = (height: number) =>
+      act(() => {
+        windowHeight = height;
+        window.dispatchEvent(new Event('resize'));
+      });
+    // It ends at 544px; a scroll may stop up to 1px short of it.
+    resizeTo(543.1);
+    expect(last.dataset.tip).toBe('');
+    resizeTo(400);
+    expect(last.dataset.tip).toBeUndefined();
+    resizeTo(550);
+    expect(last.dataset.tip).toBe('');
+  });
+
+  it("brings the inquiry page's icon back as the account's groups come above it", async () => {
+    windowHeight = 300;
+    const frame = collapsedAt('/inquiry');
+    act(() => (document.activeElement as HTMLElement).blur());
+    frame.side.scrollTop = 0;
+    await frame.answer(Response.json(member()));
+    // The 8th of a member's icons, at 350px.
+    expect(frame.side.scrollTop).toBe(94);
+  });
+
+  it('puts a flyout level with its icon, moved up to end 8px inside the window', async () => {
+    const { side, icon } = await railAt('/future');
+    const panelOf = (name: string) =>
+      document.getElementById(icon(name).getAttribute('aria-controls') ?? '') as HTMLElement;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+    // The 5th icon, at 200px.
+    fireEvent.click(icon('총력전·대결전'));
+    expect(panelOf('총력전·대결전').style.top).toBe('200px');
+    // The 7th, at 300px: 200px more would pass 492px.
+    fireEvent.click(icon('나의 집무실'));
+    expect(panelOf('나의 집무실').style.top).toBe('292px');
+    expect(panelOf('총력전·대결전').style.top).toBe('');
+    // Never above 8px, and again on a resize.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(490);
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(panelOf('나의 집무실').style.top).toBe('8px');
+    expect(side.querySelectorAll('[data-open]')).toHaveLength(1);
+  });
+
+  it('closes a flyout when the rail scrolls, the focus in it going to its icon', async () => {
+    const { side, icon, scrollTo } = await railAt('/future');
+    scrollTo(20);
+    fireEvent.click(icon('스토리'));
+    // The event of the scroll before the press comes late: nothing moved since.
+    act(() => void fireEvent.scroll(side));
+    expect(icon('스토리').getAttribute('aria-expanded')).toBe('true');
+    within(side).getByRole('link', { name: '메인 스토리' }).focus();
+    // 스토리, at 250px, is cut off by 20px now: the person's scroll stays.
+    scrollTo(270);
+    expect(side.scrollTop).toBe(270);
+    expect(icon('스토리').getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(icon('스토리'));
+  });
+
+  it("shows a label at its icon's middle until the rail scrolls", async () => {
+    const { icon, scrollTo } = await railAt('/future');
+    const story = icon('스토리');
+    fireEvent.pointerOver(story.firstElementChild as Element);
+    expect(story.dataset.tip).toBe('');
+    expect(story.style.getPropertyValue('--tip-top')).toBe('272px');
+    scrollTo(30);
+    expect(story.dataset.tip).toBeUndefined();
+  });
+
+  it('brings an icon the keyboard came to whole into view, with its label', async () => {
+    const { side, icon, scrollTo } = await railAt('/future');
+    const last = icon('사이드 메뉴 펼치기');
+    // The last of the icons, at 500px. Firefox leaves one that is partly in view as it is, and
+    // sends no scroll event.
+    scrollTo(10);
+    act(() => last.focus());
+    expect(side.scrollTop).toBe(44);
+    expect(last.dataset.tip).toBe('');
+    expect(last.style.getPropertyValue('--tip-top')).toBe('478px');
+    // The event of that scroll, then the person's own.
+    scrollTo(44);
+    expect(last.dataset.tip).toBe('');
+    scrollTo(30);
+    expect(last.dataset.tip).toBeUndefined();
+  });
+
+  it("brings the next icon whole into view after a flyout's last item", async () => {
+    windowHeight = 380;
+    const { side, icon, scrollTo } = await railAt('/future');
+    scrollTo(0);
+    fireEvent.click(icon('나의 집무실'));
+    act(() => within(side).getByRole('link', { name: '내 정보' }).focus());
+    // 제안/문의, at 350px, is cut off by 14px.
+    const inquiry = within(side).getByRole('link', { name: '제안/문의' });
+    act(() => inquiry.focus());
+    expect(side.scrollTop).toBe(14);
+    expect(inquiry.dataset.tip).toBe('');
+  });
+
+  it("brings a flyout's own icon whole into view as Esc gives the focus back", async () => {
+    windowHeight = 330;
+    const { side, icon, scrollTo } = await railAt('/future');
+    scrollTo(0);
+    const office = icon('나의 집무실');
+    fireEvent.pointerOver(office);
+    fireEvent.click(office);
+    act(() => within(side).getByRole('link', { name: '내 정보' }).focus());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(office);
+    expect(side.scrollTop).toBe(14);
+    expect(office.dataset.tip).toBe('');
+  });
+
+  it('leaves no label behind where an icon is pointed at before the scroll event', async () => {
+    const { side, icon } = await railAt('/future');
+    act(() => icon('스토리').focus());
+    expect(icon('스토리').dataset.tip).toBe('');
+    side.scrollTop = 30;
+    fireEvent.pointerOver(icon('나의 집무실'));
+    act(() => void fireEvent.scroll(side));
+    expect(icon('나의 집무실').dataset.tip).toBe('');
+    expect(icon('스토리').dataset.tip).toBeUndefined();
+  });
+
+  it("brings the current page's icon into view on another page", async () => {
+    const { side, moveTo, scrollTo } = await railAt('/future');
+    scrollTo(320);
+    // 나의 집무실 is the 7th icon, at 300px: 20px above the edge.
+    moveTo('/me/students');
+    expect(side.scrollTop).toBe(300);
+    scrollTo(0);
+    moveTo('/me/students');
+    expect(side.scrollTop).toBe(0);
   });
 });
