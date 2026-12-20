@@ -18,6 +18,7 @@ import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
 import mollu.archive.schedule.KST
 import mollu.archive.schedule.openEnd
+import mollu.archive.security.AuthClock
 import mollu.archive.tactic.PortraitFace
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDate
+import java.time.ZoneOffset
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
 
 /**
@@ -43,6 +45,7 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 class BaseDataController(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
+    private val clock: AuthClock,
 ) {
     @GetMapping("/students")
     @ApiResponse(
@@ -73,7 +76,7 @@ class BaseDataController(
             .join(RECRUITMENT_PERIODS)
             .on(RECRUITMENT_PERIODS.ID.eq(RECRUITMENT_BANNERS.PERIOD_ID))
             // A pickup that has happened: a 미래시 banner is no release yet.
-            .where(RECRUITMENT_PERIODS.STARTS_AT.le(DSL.currentOffsetDateTime()))
+            .where(RECRUITMENT_PERIODS.STARTS_AT.le(clock.now().atOffset(ZoneOffset.UTC)))
             .fetch()
             .forEach { r ->
                 val day = r.value3()!!.atZoneSameInstant(KST).toLocalDate()
