@@ -18,8 +18,11 @@ const STUDENT = '학생10001';
 const STOPPED = '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.';
 
 /** Owned students, the longest real name among them, with every column open, in the 표 view; a save fails. */
-async function serveTable(page: Page): Promise<void> {
-  const students = ['학생0', '학생1', '세리나(크리스마스)'].map((name, i) => ({
+async function serveTable(
+  page: Page,
+  names = ['학생0', '학생1', '세리나(크리스마스)'],
+): Promise<void> {
+  const students = names.map((name, i) => ({
     id: 91_000 + i,
     name,
     aliases: [],
@@ -142,7 +145,7 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
         await page.waitForTimeout(150);
         const found = await page.evaluate(() => {
           const cell = document.activeElement as HTMLElement;
-          const scroller = cell.closest('.mys-table-scroll') as HTMLElement;
+          const scroller = cell.closest('.growth-scroll') as HTMLElement;
           const box = cell.getBoundingClientRect();
           const frame = scroller.getBoundingClientRect();
           const names = cell.closest('tr')?.querySelector('.growth-who') as HTMLElement;
@@ -162,6 +165,30 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
     expect(covered, `cells covered at ${width}`).toEqual([]);
     expect(await page.evaluate(() => window.scrollY), `the page at ${width}`).toBe(top);
   }
+});
+
+test('with short names only, the last cell focused at 320 is whole and no columns are left', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page, ['아루', '히나']);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/me/students');
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: '아루 능력 개방 치유력' }).focus();
+  await page.keyboard.press('Tab');
+  const date = main.getByRole('textbox', { name: '아루 모집한 날' });
+  await expect(date).toBeFocused();
+  await page.waitForTimeout(150);
+  expect(
+    await date.evaluate((cell) => {
+      const box = cell.closest('.growth-scroll') as HTMLElement;
+      return {
+        inside: cell.getBoundingClientRect().right <= box.getBoundingClientRect().right,
+        shade: box.parentElement?.classList.contains('has-end'),
+      };
+    }),
+  ).toEqual({ inside: true, shade: false });
 });
 
 test('the focus stays on the filter when the pressed part goes', async ({ page }) => {

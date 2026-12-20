@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { keepClear } from './GrowthTable';
+import { keepClear } from './TableScroll';
 
 const rect = (left: number, width: number) => ({ left, right: left + width, width }) as DOMRect;
 

@@ -421,7 +421,9 @@
 }
 
 .spec-table {
-  border-collapse: collapse;
+  /* Not collapsed: a sticky cell leaves a collapsed line behind. */
+  border-collapse: separate;
+  border-spacing: 0;
   color: var(--ink);
   font-size: var(--size-xs);
   font-variant-numeric: tabular-nums;
@@ -445,6 +447,19 @@
 .spec-table thead th {
   color: var(--ink-muted);
   vertical-align: bottom;
+}
+
+/* The student column stays at the left while the table scrolls (direction.md 67.2), opaque, its end
+   line outside the cell and only while the table does not fit. */
+.spec-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--ground);
+}
+
+.table-cue:is(.has-start, .has-end) .spec-table tr > :first-child {
+  box-shadow: 2px 0 0 var(--line-strong);
 }
 
 .spec-order {

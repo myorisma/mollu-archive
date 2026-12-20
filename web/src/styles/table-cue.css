@@ -1,0 +1,46 @@
+/*
+ * The scroll cue of the wide tables (direction.md 67.2 "Three tables, one look"): 내 학생's table,
+ * the editor's 성장 표 and the read screen's 학생 상세 스펙. A shade over the table at each side with
+ * hidden columns; at the end a 2px line too, a real border, which forced colors keep.
+ * TableScroll.tsx gives the sides, the sticky columns' end (--edge) and the scroll bar's height.
+ */
+.table-cue {
+  position: relative;
+  isolation: isolate;
+}
+
+/* A cell the focus scrolls to stops clear of the sticky columns and of the end's shade. */
+.table-cue > [role="group"] {
+  scroll-padding-inline: var(--edge) 1rem;
+}
+
+.table-cue.has-start::before,
+.table-cue.has-end::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: var(--bar);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.table-cue.has-start::before {
+  left: var(--edge);
+  width: 0.75rem;
+  background: linear-gradient(to right, var(--scroll-cue), transparent);
+}
+
+.table-cue.has-end::after {
+  right: 0;
+  width: 1rem;
+  border-right: 2px solid var(--line-strong);
+  background: linear-gradient(to left, var(--scroll-cue), transparent);
+}
+
+@media (forced-colors: active) {
+  .table-cue.has-start::before,
+  .table-cue.has-end::after {
+    background: none;
+  }
+}

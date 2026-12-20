@@ -3,6 +3,7 @@ import type { TacticNames } from '../../tactic/names';
 import { type SpecRow, shownSpec, specRow } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentName } from '../StudentName';
+import { TableScroll } from '../TableScroll';
 import { CardStar, shownStar } from './FormationCard';
 
 /** The columns after the student's, in order; [order] names the parts of a joined one. */
@@ -20,8 +21,8 @@ const COLUMNS: readonly { key: keyof SpecRow; head: string; order?: string }[] =
 /**
  * "구성원 스펙 자세히" (direction.md 5.7): every member of a party with all their spec values, folded
  * at first. A member with 퍼펙트 적용 has the tag "퍼펙트" after the name (direction.md 27). The
- * caller draws it only for a party with something written. The table scrolls sideways on a narrow
- * screen, so its box takes the focus for the arrow keys.
+ * caller draws it only for a party with something written. The table scrolls sideways where it
+ * does not fit, beside the student column, so its box takes the focus for the arrow keys.
  */
 export function SpecDetails({
   members,
@@ -33,14 +34,7 @@ export function SpecDetails({
   return (
     <details className="spec-details">
       <summary>학생 상세 스펙</summary>
-      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls */}
-      <div
-        className="spec-table-wrap"
-        role="group"
-        aria-label="학생 상세 스펙 표"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
-        tabIndex={0}
-      >
+      <TableScroll className="spec-table-wrap" label="학생 상세 스펙 표" sticky="thead th" line={2}>
         <table className="spec-table">
           <thead>
             <tr>
@@ -112,7 +106,7 @@ export function SpecDetails({
             })}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </details>
   );
 }

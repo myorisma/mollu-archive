@@ -13,7 +13,7 @@ import type { SpecPath } from '../../tactic/spec';
 import { StarPicker } from '../editor/StarPicker';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
-import { TableScroll } from './TableScroll';
+import { TableScroll } from '../TableScroll';
 import type { TableEdits } from './tableEdits';
 
 /**
@@ -42,7 +42,7 @@ export function StudentsTable({
       <h2 id={headId} className="visually-hidden">
         보유 학생 성장 표
       </h2>
-      <TableScroll labelledBy={headId}>
+      <TableScroll className="growth-scroll" labelledBy={headId} sticky="thead .growth-who">
         <table className="growth-table mys-table">
           <thead>
             <tr>

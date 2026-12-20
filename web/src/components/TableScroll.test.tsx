@@ -21,8 +21,9 @@ beforeEach(() => {
   );
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.room);
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => size.table);
+  // The box stands 16px from the window's edge, its sticky names at its start.
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-    () => ({ width: size.names }) as DOMRect,
+    () => ({ left: 16, right: 16 + size.names, width: size.names }) as DOMRect,
   );
 });
 
@@ -34,7 +35,7 @@ afterEach(() => {
 
 it('shows a cue on each side with hidden columns, on scroll and when the table changes', () => {
   render(
-    <TableScroll labelledBy="head">
+    <TableScroll className="growth-scroll" labelledBy="head" sticky="thead .growth-who">
       <table>
         <thead>
           <tr>
@@ -46,13 +47,13 @@ it('shows a cue on each side with hidden columns, on scroll and when the table c
   );
   const box = screen.getByRole('group');
   const frame = box.parentElement as HTMLElement;
-  const cue = () => frame.className.replace('mys-table-cue', '').trim();
+  const cue = () => frame.className.replace('table-cue', '').trim();
   const scrollTo = (left: number) => {
     box.scrollLeft = left;
     fireEvent.scroll(box);
   };
   expect(cue()).toBe('has-end');
-  expect(frame.style.getPropertyValue('--names')).toBe('175.6px');
+  expect(frame.style.getPropertyValue('--edge')).toBe('175.6px');
   scrollTo(400);
   expect(cue()).toBe('has-start has-end');
   scrollTo(830);
@@ -64,13 +65,13 @@ it('shows a cue on each side with hidden columns, on scroll and when the table c
     for (const callback of resized) callback();
   });
   expect(cue()).toBe('');
-  expect(frame.style.getPropertyValue('--names')).toBe('136px');
+  expect(frame.style.getPropertyValue('--edge')).toBe('136px');
 });
 
 it('brings a focused cell out of the shade (WebKit ignores the scroll padding on Tab)', () => {
   const rect = (left: number, width: number) => ({ left, right: left + width, width }) as DOMRect;
   render(
-    <TableScroll labelledBy="head">
+    <TableScroll className="growth-scroll" labelledBy="head" sticky="thead .growth-who">
       <table>
         <tbody>
           <tr>
@@ -92,4 +93,20 @@ it('brings a focused cell out of the shade (WebKit ignores the scroll padding on
   cell.scrollIntoView = vi.fn();
   fireEvent.focus(cell);
   expect(cell.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+});
+
+it('starts the shade after the line drawn outside the last sticky column', () => {
+  render(
+    <TableScroll className="spec-table-wrap" label="표" sticky="thead th" line={2}>
+      <table>
+        <thead>
+          <tr>
+            <th>학생</th>
+          </tr>
+        </thead>
+      </table>
+    </TableScroll>,
+  );
+  const frame = screen.getByRole('group', { name: '표' }).parentElement as HTMLElement;
+  expect(Number.parseFloat(frame.style.getPropertyValue('--edge'))).toBeCloseTo(177.6);
 });

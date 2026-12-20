@@ -12,6 +12,7 @@
 @import "./styles/base.css";
 @import "./styles/components.css";
 @import "./styles/formation.css";
+@import "./styles/table-cue.css";
 @import "./styles/party.css";
 @import "./styles/tactic-cards.css";
 @import "./styles/controls.css";

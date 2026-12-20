@@ -1014,11 +1014,12 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
     expect([...focused]).toEqual([['color', 'transparent']]);
   });
 
-  it('scroll a focused cell clear of the sticky student and 퍼펙트 적용 columns, by their widths', () => {
-    const scroller = onlyRule('.growth-scroll');
-    expect(scroller.get('scroll-padding-inline-start')).toBe(
-      'calc(var(--growth-who) + var(--growth-perfect) + 2px)',
+  it('scroll a focused cell clear of the sticky columns, as wide as measured, and of the shade', () => {
+    expect(onlyRule('.table-cue > [role="group"]').get('scroll-padding-inline')).toBe(
+      'var(--edge) 1rem',
     );
+    expect(onlyRule('.table-cue.has-start::before').get('left')).toBe('var(--edge)');
+    const scroller = onlyRule('.growth-scroll');
     expect(scroller.get('--growth-perfect')).toBe(
       'calc(var(--growth-switch) + 2 * var(--space-2) + 1px)',
     );
@@ -2040,8 +2041,13 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       onlyRule('.party-setup .growth-guides', ['@media (width < 40rem)']).get('padding-inline'),
     ).toBe('var(--surface-pad-x)');
     expect(onlyRule('.growth-body').get('border-top')).toBe('2px dotted var(--line)');
+    // The scroll cue's frame carries the table out, square as the box.
+    const frame = onlyRule('.party-setup .table-cue', ['@media (width < 40rem)']);
+    expect(frame.get('margin-inline')).toBe('calc(-1 * var(--space-2))');
+    expect(
+      onlyRule('.party-setup .table-cue::after', ['@media (width < 40rem)']).get('border-radius'),
+    ).toBe('0');
     const bleed = onlyRule('.party-setup .growth-scroll', ['@media (width < 40rem)']);
-    expect(bleed.get('margin-inline')).toBe('calc(-1 * var(--space-2))');
     expect(bleed.get('border-inline')).toBe('0');
     expect(bleed.get('border-radius')).toBe('0');
     expect(
