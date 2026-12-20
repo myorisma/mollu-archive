@@ -815,12 +815,11 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
       '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
       // The home's hero and volume banner, shares of the home's content width (direction.md 62.2,
-      // 62.8), and the home card's boss picture, at least as wide as its strip (62.5).
+      // 62.8).
       '.home-hero-name font-size: clamp(1.25rem, 2.2cqi, 2rem)',
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
-      '.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25))',
       '.home-story-art height: clamp(72px, 7cqi, 96px)',
       // The narrow 미래시 raid card's banner, placed in its art box by the face point (52.1).
       '.future-card:not(.is-square-art) .ig-boss translate: clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)',
@@ -840,6 +839,22 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
     expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
     expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
+  });
+});
+
+describe('the pictures of the home raid cards (direction.md 62.5, 2026-12-21)', () => {
+  it('gives the square art its height and place, as the home has no card-column container', () => {
+    const card = onlyRule('.home-slot .future-card.is-square-art');
+    expect([card.get('--sq-h'), card.get('--sq-tx')]).toEqual(['var(--card-h)', '82%']);
+    expect(onlyRule('.home-slot .future-card.is-square-art .ig-boss').get('--sq-s')).toBe(
+      'calc(1.05 * var(--sq-k, 1) * var(--sq-h))',
+    );
+  });
+
+  it('puts the boss face at 75%, held at the right edge only', () => {
+    const boss = onlyRule('.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss');
+    expect(boss.get('--h')).toBe('calc(var(--art-h) * var(--s, 1))');
+    expect(boss.get('left')).toBe('max(100% - var(--w), 75% - var(--fx) * var(--w) / 100)');
   });
 });
 
