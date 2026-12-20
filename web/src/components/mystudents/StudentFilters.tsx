@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { Student } from '../../api';
 import {
+  ARMOR_TYPE_LABELS,
   BOSS_ATTACK_COLORS,
   BOSS_ATTACK_LABELS,
   TACTIC_ROLE_LABELS,
@@ -60,14 +61,6 @@ const DEFENSE_TYPES: readonly Student['defenseType'][] = [
   'elastic',
   'composite',
 ];
-/** The short in-game words, as the type icon is beside them (67.1a 방어 타입). */
-const DEFENSE_SHORT: Record<Student['defenseType'], string> = {
-  light: '경장',
-  heavy: '중장',
-  special: '특수',
-  elastic: '탄력',
-  composite: '복합',
-};
 const TACTIC_ROLES: readonly TacticRole[] = ['dealer', 'tanker', 'healer', 'supporter', 'vehicle'];
 const POSITIONS: readonly { value: Position; en: string; ko: string }[] = [
   { value: 'front', en: 'FRONT', ko: '앞' },
@@ -225,7 +218,7 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
         joinWide
         parts={DEFENSE_TYPES.map((value) => ({
           value,
-          label: DEFENSE_SHORT[value],
+          label: ARMOR_TYPE_LABELS[value],
           icon: <BossArmorIcon armorType={value} size={20} />,
           type: TYPE_COLORS[value],
         }))}
