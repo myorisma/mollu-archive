@@ -29,7 +29,10 @@ test('a pressed star is saved with no other press, and a reload with edits waiti
     .getByRole('main')
     .getByRole('button', { name: new RegExp(`^${STUDENT} ?, 미보유`) })
     .click();
-  await page.getByRole('dialog', { name: STUDENT }).getByRole('button', { name: '취소' }).click();
+  await page
+    .getByRole('dialog', { name: STUDENT })
+    .getByRole('button', { name: '취소', exact: true })
+    .click();
   await panel.getByRole('button', { name: '자세히' }).click();
   const star = page
     .getByRole('main')

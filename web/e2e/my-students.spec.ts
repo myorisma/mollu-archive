@@ -42,11 +42,19 @@ async function expectControls(place: Locator, where: string, types = '5'): Promi
       (plate) => getComputedStyle(plate).display !== 'contents',
     );
     const cut = [...root.querySelectorAll<HTMLElement>('.segment')].filter((part) => {
+      // The words on screen: the hidden ones (스트라이커) have no place of their own.
+      const texts: Node[] = [];
+      const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode())
+        if (!walk.currentNode.parentElement?.closest('.visually-hidden'))
+          texts.push(walk.currentNode);
       const words = document.createRange();
-      words.selectNodeContents(part);
-      const inner = words.getBoundingClientRect();
       const box = part.getBoundingClientRect();
-      return inner.left < box.left || inner.right > box.right || inner.height > 28;
+      return texts.some((node) => {
+        words.selectNodeContents(node);
+        const inner = words.getBoundingClientRect();
+        return inner.left < box.left || inner.right > box.right || inner.height > 28;
+      });
     });
     return {
       heights: [
@@ -120,7 +128,7 @@ test('a member adds a student, writes its values, and the table saves a row', as
     await level.fill('85');
     // Focus leaves the row: the name search is outside the table.
     await sidePanel(page).getByRole('textbox', { name: '이름 검색' }).focus();
-    await expect(page.getByText('저장했습니다.')).toBeVisible();
+    await expect(page.locator('.toast-text', { hasText: '저장했습니다.' })).toBeVisible();
     await page.reload();
     await expect(main(page).getByRole('textbox', { name: `${STUDENT} 레벨` })).toHaveValue('85');
     await expect(

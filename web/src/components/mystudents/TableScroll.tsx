@@ -17,7 +17,7 @@ export function TableScroll({ labelledBy, children }: { labelledBy: string; chil
     const measure = () => {
       const next = {
         ...scrollCue(element.scrollLeft, element.clientWidth, element.scrollWidth),
-        names: names.offsetWidth,
+        names: names.getBoundingClientRect().width,
         // The scroll bar under the table, where it takes room.
         bar: element.offsetHeight - 2 * element.clientTop - element.clientHeight,
       };

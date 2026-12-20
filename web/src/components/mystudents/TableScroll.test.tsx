@@ -3,11 +3,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TableScroll } from './TableScroll';
 
 // The box's sizes, which jsdom does not lay out: 341px of room for a 1171px table (390px phone).
-const size = { room: 341, table: 1171, names: 175 };
+const size = { room: 341, table: 1171, names: 175.6 };
 const resized: (() => void)[] = [];
 
 beforeEach(() => {
-  Object.assign(size, { room: 341, table: 1171, names: 175 });
+  Object.assign(size, { room: 341, table: 1171, names: 175.6 });
   resized.length = 0;
   vi.stubGlobal(
     'ResizeObserver',
@@ -21,7 +21,9 @@ beforeEach(() => {
   );
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.room);
   vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => size.table);
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => size.names);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () => ({ width: size.names }) as DOMRect,
+  );
 });
 
 afterEach(() => {
@@ -50,7 +52,7 @@ it('shows a cue on each side with hidden columns, on scroll and when the table c
     fireEvent.scroll(box);
   };
   expect(cue()).toBe('has-end');
-  expect(frame.style.getPropertyValue('--names')).toBe('175px');
+  expect(frame.style.getPropertyValue('--names')).toBe('175.6px');
   scrollTo(400);
   expect(cue()).toBe('has-start has-end');
   scrollTo(830);
