@@ -29,7 +29,7 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   contentNotForBoss: '이 보스에는 그 콘텐츠가 없습니다.',
   unknownEvent: '이벤트 일정에 없는 이벤트 번호입니다.',
   rerunIdNotRerun: '10001~19999의 이벤트 번호(복각의 번호)는 runType이 rerun이어야 합니다.',
-  detailsMismatch: '기록에 있는 같은 번호와 종류·지형·장갑이 다릅니다.',
+  detailsMismatch: '기록에 있는 같은 번호와 종류·지형·방어 타입이 다릅니다.',
   noEventToBind: '같은 시각에 시작하는 이벤트 항목이 꼭 하나 있어야 합니다.',
   noRecords: '아직 일본 기록이 없어 기준일을 정할 수 없습니다.',
   notBeforeFirstRecordedDay: '기록 시작일보다 이른 날이어야 합니다.',

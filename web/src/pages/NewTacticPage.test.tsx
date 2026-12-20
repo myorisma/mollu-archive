@@ -163,7 +163,7 @@ describe('NewTacticPage', () => {
 
     pick('난이도', '인세인');
     // A total assault takes the boss's own 방어 타입, its armor's name (direction.md 64.1).
-    expect(screen.getByTitle('방어 타입 중장갑')).toBeTruthy();
+    expect(screen.getByTitle('방어 타입 중장')).toBeTruthy();
 
     // A wrong video: the press focuses the video field, its error its description.
     const video = screen.getByLabelText(/참고 영상/);
@@ -204,7 +204,7 @@ describe('NewTacticPage', () => {
     expect(create().getAttribute('aria-describedby')?.split(' ')).toContain(note.id);
   });
 
-  it('offers the four attack types and no 복합장갑', async () => {
+  it('offers the four attack types and no 복합', async () => {
     fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
       'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
@@ -216,8 +216,8 @@ describe('NewTacticPage', () => {
     const types = within(screen.getByRole('group', { name: '방어 타입' }))
       .getAllByRole('radio')
       .map((each) => (each.closest('label') as HTMLElement).textContent);
-    expect(types).toEqual(['경장갑', '중장갑', '특수장갑', '탄력장갑']);
-    expect(screen.queryByText('복합장갑')).toBeNull();
+    expect(types).toEqual(['경장', '중장', '특수', '탄력']);
+    expect(screen.queryByText('복합')).toBeNull();
   });
 
   it('sends the typed name as the title, and says what an empty name becomes', async () => {
@@ -298,11 +298,11 @@ describe('NewTacticPage', () => {
     pick('난이도', '익스트림');
     fireEvent.click(create());
     await act(() => settle());
-    expect(document.activeElement).toBe(radio('방어 타입', '경장갑'));
+    expect(document.activeElement).toBe(radio('방어 타입', '경장'));
     expect(described(screen.getByRole('group', { name: '방어 타입' }))).toContain(
       '방어 타입을 골라 주세요.',
     );
-    pick('방어 타입', '탄력장갑');
+    pick('방어 타입', '탄력');
     expect(screen.queryByText('방어 타입을 골라 주세요.')).toBeNull();
   });
 

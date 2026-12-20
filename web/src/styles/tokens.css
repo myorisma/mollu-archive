@@ -145,7 +145,7 @@
   --type-purple: #9a45a7;
   --type-purple-on: #ffffff;
   --type-purple-ink: light-dark(#9a45a7, #b475be);
-  /* 분해 and 복합장갑: the game's composite armor fill, a word on it, and the ink of marks and words on
+  /* 분해 and 복합: the game's composite armor fill, a word on it, and the ink of marks and words on
      the page (direction.md 2.5). */
   --type-green: #137974;
   --type-green-on: #ffffff;
