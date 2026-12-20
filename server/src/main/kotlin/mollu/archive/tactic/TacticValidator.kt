@@ -239,43 +239,7 @@ class TacticValidator(
             // Whether the student has a unique item is known after resolveReferences.
             if (spec.uniqueItemTier != null) uniqueItemRefs += studentId to "$path/uniqueItemTier"
 
-            fun range(
-                value: Int?,
-                min: Int,
-                max: Int,
-                name: String,
-            ) {
-                if (value != null && value !in min..max) errors.add(TacticReason.NUMBER_OUT_OF_RANGE, "$path/$name")
-            }
-            // The game ranges (plan step 9, section 3.1).
-            range(spec.level, TacticLimits.LEVEL_MIN, TacticLimits.LEVEL_MAX, "level")
-            range(spec.star, TacticLimits.STAR_MIN, TacticLimits.STAR_MAX, "star")
-            range(spec.weaponStar, TacticLimits.WEAPON_STAR_MIN, TacticLimits.WEAPON_STAR_MAX, "weaponStar")
-            range(spec.weaponLevel, TacticLimits.WEAPON_LEVEL_MIN, TacticLimits.WEAPON_LEVEL_MAX, "weaponLevel")
-            range(
-                spec.uniqueItemTier,
-                TacticLimits.UNIQUE_ITEM_TIER_MIN,
-                TacticLimits.UNIQUE_ITEM_TIER_MAX,
-                "uniqueItemTier",
-            )
-            range(spec.bondRank, TacticLimits.BOND_RANK_MIN, TacticLimits.BOND_RANK_MAX, "bondRank")
-            spec.skills?.let {
-                range(it.ex, TacticLimits.EX_SKILL_MIN, TacticLimits.EX_SKILL_MAX, "skills/ex")
-                range(it.basic, TacticLimits.SKILL_MIN, TacticLimits.SKILL_MAX, "skills/basic")
-                range(it.enhanced, TacticLimits.SKILL_MIN, TacticLimits.SKILL_MAX, "skills/enhanced")
-                range(it.sub, TacticLimits.SKILL_MIN, TacticLimits.SKILL_MAX, "skills/sub")
-            }
-            spec.potential?.let {
-                range(it.maxHp, TacticLimits.POTENTIAL_MIN, TacticLimits.POTENTIAL_MAX, "potential/maxHp")
-                range(it.attack, TacticLimits.POTENTIAL_MIN, TacticLimits.POTENTIAL_MAX, "potential/attack")
-                range(it.healing, TacticLimits.POTENTIAL_MIN, TacticLimits.POTENTIAL_MAX, "potential/healing")
-            }
-            spec.equipmentTiers?.let { tiers ->
-                count(tiers.size, TacticLimits.EQUIPMENT_TIERS, "$path/equipmentTiers")
-                tiers.forEachIndexed { t, tier ->
-                    range(tier, TacticLimits.EQUIPMENT_TIER_MIN, TacticLimits.EQUIPMENT_TIER_MAX, "equipmentTiers/$t")
-                }
-            }
+            memberSpecErrors(spec, path).forEach { errors.add(it.reason, it.path) }
         }
 
         private fun step(
@@ -588,3 +552,52 @@ private data class GimmickTargetRef(
     val members: Set<Int>,
     val path: String,
 )
+
+/**
+ * The member spec ranges of spec 6.5 (plan step 9, section 3.1), each error at [path] plus its field.
+ * 내 학생 checks its values with the same (my students plan 2). Whether the student has a unique
+ * item is the caller's.
+ */
+fun memberSpecErrors(
+    spec: MemberSpec,
+    path: String,
+): List<TacticError> {
+    val errors = mutableListOf<TacticError>()
+
+    fun range(
+        value: Int?,
+        min: Int,
+        max: Int,
+        name: String,
+    ) {
+        if (value != null && value !in min..max) errors += TacticError(TacticReason.NUMBER_OUT_OF_RANGE, "$path/$name")
+    }
+    range(spec.level, TacticLimits.LEVEL_MIN, TacticLimits.LEVEL_MAX, "level")
+    range(spec.star, TacticLimits.STAR_MIN, TacticLimits.STAR_MAX, "star")
+    range(spec.weaponStar, TacticLimits.WEAPON_STAR_MIN, TacticLimits.WEAPON_STAR_MAX, "weaponStar")
+    range(spec.weaponLevel, TacticLimits.WEAPON_LEVEL_MIN, TacticLimits.WEAPON_LEVEL_MAX, "weaponLevel")
+    range(spec.uniqueItemTier, TacticLimits.UNIQUE_ITEM_TIER_MIN, TacticLimits.UNIQUE_ITEM_TIER_MAX, "uniqueItemTier")
+    range(spec.bondRank, TacticLimits.BOND_RANK_MIN, TacticLimits.BOND_RANK_MAX, "bondRank")
+    spec.skills?.let {
+        range(it.ex, TacticLimits.EX_SKILL_MIN, TacticLimits.EX_SKILL_MAX, "skills/ex")
+        range(it.basic, TacticLimits.SKILL_MIN, TacticLimits.SKILL_MAX, "skills/basic")
+        range(it.enhanced, TacticLimits.SKILL_MIN, TacticLimits.SKILL_MAX, "skills/enhanced")
+        range(it.sub, TacticLimits.SKILL_MIN, TacticLimits.SKILL_MAX, "skills/sub")
+    }
+    spec.potential?.let {
+        range(it.maxHp, TacticLimits.POTENTIAL_MIN, TacticLimits.POTENTIAL_MAX, "potential/maxHp")
+        range(it.attack, TacticLimits.POTENTIAL_MIN, TacticLimits.POTENTIAL_MAX, "potential/attack")
+        range(it.healing, TacticLimits.POTENTIAL_MIN, TacticLimits.POTENTIAL_MAX, "potential/healing")
+    }
+    spec.equipmentTiers?.let { tiers ->
+        if (tiers.size >
+            TacticLimits.EQUIPMENT_TIERS
+        ) {
+            errors += TacticError(TacticReason.TOO_MANY, "$path/equipmentTiers")
+        }
+        tiers.forEachIndexed { t, tier ->
+            range(tier, TacticLimits.EQUIPMENT_TIER_MIN, TacticLimits.EQUIPMENT_TIER_MAX, "equipmentTiers/$t")
+        }
+    }
+    return errors
+}

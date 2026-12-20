@@ -17,6 +17,7 @@ class BaseDataCodesTest {
             Content.entries,
             Difficulty.entries,
             RecruitKind.entries,
+            Position.entries,
         )
 
     @Test

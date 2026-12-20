@@ -7,6 +7,8 @@ import mollu.archive.account.Provider
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.recruitment.BannerType
@@ -217,6 +219,73 @@ class BaseDataApiTest : BaseDataDbTest() {
         val manual = students.first()
         assertEquals("수동학생", manual.get("name").stringValue())
         assertTrue(manual.get("tacticRole").isNull)
+    }
+
+    /**
+     * 내 학생's filters and sorts (my students plan 3): the position as stored, and 출시일 as the KST
+     * date of the earliest banner that has the student as a pickup, the second pickup too; with no
+     * banner, none, and the list says whether any student has one.
+     */
+    @Test
+    fun `students carry the position and the date of their first pickup banner`() {
+        dsl.execute("truncate recruitment_periods restart identity cascade")
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.POSITION, "back")
+            .where(STUDENTS.ID.eq(91001))
+            .execute()
+        val before = getJson("/api/v1/students")
+        assertEquals(false, before.get("anyReleasedOn").booleanValue())
+        assertTrue(before.get("students").values().all { it.has("releasedOn") && it.get("releasedOn").isNull })
+
+        // 16:00 UTC is 01:00 KST the next day.
+        val early = recruitmentPeriod("2025-12-31T16:00:00Z")
+        val late = recruitmentPeriod("2026-11-18T02:00:00Z")
+        recruitmentBanner(late, 91001, null)
+        recruitmentBanner(early, 91002, 91001)
+        recruitmentBanner(late, 91002, null)
+        // A banner that has not started is no release yet.
+        recruitmentBanner(recruitmentPeriod("2099-01-01T02:00:00Z"), 91003, null)
+
+        val after = getJson("/api/v1/students")
+        assertEquals(true, after.get("anyReleasedOn").booleanValue())
+        val students = after.get("students").values().associateBy { it.get("id").asInt() }
+        assertEquals("back", students.getValue(91001).get("position").stringValue())
+        assertTrue(students.getValue(91002).get("position").isNull)
+        assertEquals("2026-01-01", students.getValue(91001).get("releasedOn").stringValue())
+        assertEquals("2026-01-01", students.getValue(91002).get("releasedOn").stringValue())
+        assertTrue(students.getValue(91003).get("releasedOn").isNull)
+    }
+
+    private fun recruitmentPeriod(start: String): Long {
+        val startsAt = OffsetDateTime.parse(start)
+        return dsl
+            .insertInto(RECRUITMENT_PERIODS)
+            .set(RECRUITMENT_PERIODS.STARTS_AT, startsAt)
+            .set(RECRUITMENT_PERIODS.ENDS_AT, startsAt.plusDays(14))
+            .returningResult(RECRUITMENT_PERIODS.ID)
+            .fetchSingle()
+            .value1()!!
+    }
+
+    private fun recruitmentBanner(
+        period: Long,
+        pickup: Int,
+        second: Int?,
+    ) {
+        val at = OffsetDateTime.parse("2026-11-01T00:00:00Z")
+        dsl
+            .insertInto(RECRUITMENT_BANNERS)
+            .set(RECRUITMENT_BANNERS.PERIOD_ID, period)
+            .set(RECRUITMENT_BANNERS.TYPE, "pickup")
+            .set(RECRUITMENT_BANNERS.RERUN, false)
+            .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, pickup)
+            .set(RECRUITMENT_BANNERS.SECOND_PICKUP_STUDENT_ID, second)
+            .set(RECRUITMENT_BANNERS.STACK_SCOPE, "regular")
+            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice/$period/$pickup")
+            .set(RECRUITMENT_BANNERS.CREATED_AT, at)
+            .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
+            .execute()
     }
 
     // -----------------------------------------------------------------------------------------
@@ -565,7 +634,9 @@ class BaseDataApiTest : BaseDataDbTest() {
                     // 제안/문의 (spec 8, Step 11k).
                     InquiryKind.entries,
                     InquiryStatus.entries,
-                ).map { entries -> entries.map { it.code } }
+                ).map { entries -> entries.map { it.code } } +
+                // 내 학생's position (my students plan 3).
+                listOf(Position.entries.map { it.code })
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }
@@ -574,6 +645,7 @@ class BaseDataApiTest : BaseDataDbTest() {
         val schemas = document.at("/components/schemas")
         listOf(
             "StudentResponse" to "tacticRole",
+            "StudentResponse" to "position",
             "BossResponse" to "subArmorType",
             "BossResponse" to "maxDifficultyJp",
             "BossResponse" to "maxDifficultyGlobal",
