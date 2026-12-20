@@ -52,15 +52,15 @@ async function inquiryTop(page: Page): Promise<number> {
     .evaluate((link) => link.getBoundingClientRect().top);
 }
 
-for (const { who, name, rows, plate } of [
-  { who: 'a guest', name: null, rows: null, plate: null },
-  { who: 'a name of 2 letters', name: '하나', rows: null, plate: 47 },
-  { who: 'a name of 8 letters, remembered', name: '가나다라마바사아', rows: '2', plate: 69 },
+for (const { who, name, rows, height } of [
+  { who: 'a guest', name: null, rows: null, height: 47 },
+  { who: 'a name of 2 letters', name: '하나', rows: null, height: 47 },
+  { who: 'a name of 8 letters, remembered', name: '가나다라마바사아', rows: '2', height: 70 },
   {
     who: 'a name of 16 letters, remembered',
     name: '가나다라마바사아자차카타파하가나',
     rows: '2',
-    plate: 66,
+    height: 70,
   },
 ]) {
   test(`the account's answer does not move 제안/문의: ${who}`, async ({ page }) => {
@@ -78,15 +78,11 @@ for (const { who, name, rows, plate } of [
     await expect(
       placeOf(page).getByRole('button', { name: name ? '로그아웃' : '로그인' }),
     ).toBeVisible();
-    // Within half a pixel: the two-row plate is 69.4px in its 69px place.
-    expect(Math.abs((await inquiryTop(page)) - before)).toBeLessThan(0.5);
+    expect(await inquiryTop(page)).toBeCloseTo(before, 1);
     expect(await storedRows(page)).toBe(rows);
-    if (plate) {
-      const drawn = placeOf(page).locator('.frame-account');
-      expect(await drawn.evaluate((each) => Math.round(each.getBoundingClientRect().height))).toBe(
-        plate,
-      );
-    }
+    expect(
+      await placeOf(page).evaluate((place) => place.getBoundingClientRect().height),
+    ).toBeCloseTo(height, 1);
   });
 }
 
@@ -232,4 +228,91 @@ test('the list says at each edge that rows are hidden, in forced colours too', a
     .toBe(true);
   await page.locator('.frame-side').getByRole('button', { name: '사이드 메뉴 접기' }).click();
   await expect.poll(cues).toEqual({ above: null, below: null });
+});
+
+/** How the open sidebar stands: its own scroll, the list's, and what the foot covers. */
+const standing = (page: Page) =>
+  page.locator('.frame-side').evaluate((side) => {
+    const part = (selector: string) => side.querySelector(selector) as HTMLElement;
+    const list = part('.frame-nav-list');
+    const listBox = list.getBoundingClientRect();
+    const inquiry = part('.frame-inquiry-link').getBoundingClientRect();
+    const foot = part('.frame-foot').getBoundingClientRect();
+    const row = list.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+    return {
+      scrolled: side.scrollTop,
+      over: side.scrollHeight - side.clientHeight,
+      sideways: side.scrollWidth - side.clientWidth,
+      listScrolled: list.scrollTop,
+      // The list's end is where its bottom cue is drawn.
+      covered: Math.max(inquiry.bottom, listBox.bottom) > foot.top + 0.5,
+      endShown: inquiry.top >= 0 && foot.bottom <= window.innerHeight + 0.5,
+      rowShown:
+        row !== undefined &&
+        row.top >= listBox.top - 0.5 &&
+        row.bottom <= Math.min(listBox.bottom, window.innerHeight) + 0.5,
+    };
+  });
+
+for (const { who, name, least } of [
+  { who: 'a one-row name', name: '하나', least: 518 },
+  { who: 'a two-row name', name: '가나다라마바사아', least: 541 },
+]) {
+  test(`in a low window the foot covers nothing, the whole sidebar scrolls: ${who}`, async ({
+    page,
+  }) => {
+    await page.route('**/logout', (route) => route.fulfill({ status: 500 }));
+    await signUp(page, MEMBER_SUBJECT, name);
+    await expectAnswered(page, true);
+    const toEnd = () =>
+      page.locator('.frame-side').evaluate((side) => side.scrollTo(0, side.scrollHeight));
+    for (const height of [466, 480, 500, 540]) {
+      await page.setViewportSize({ width: 1280, height });
+      await page.goto('/me/students');
+      await expectAnswered(page, true);
+      // As it opens: the list alone was scrolled, to the current page's row.
+      const opened = await standing(page);
+      expect(opened, `at ${height}`).toMatchObject({
+        scrolled: 0,
+        sideways: 0,
+        covered: false,
+        rowShown: true,
+      });
+      expect(opened.listScrolled, `at ${height}`).toBeGreaterThan(0);
+      expect(opened.over > 0, `the sidebar scrolls at ${height}`).toBe(height < least);
+      await toEnd();
+      expect(await standing(page), `the end at ${height}`).toMatchObject({
+        covered: false,
+        endShown: true,
+      });
+    }
+
+    // At 600 everything fits and the list alone scrolls, until the logout failure band comes.
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.goto('/me/students');
+    await expectAnswered(page, true);
+    expect(await standing(page)).toMatchObject({ over: 0, covered: false, endShown: true });
+    expect((await standing(page)).listScrolled).toBeGreaterThan(0);
+    await placeOf(page).getByRole('button', { name: '로그아웃' }).click();
+    await expect(page.locator('.frame-side .frame-alert')).toBeVisible();
+    await toEnd();
+    expect(await standing(page)).toMatchObject({ covered: false, endShown: true });
+  });
+}
+
+test("the rail keeps its sticky foot and its flyouts' room in a low window", async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '하나');
+  await expectAnswered(page, true);
+  const side = page.locator('.frame-side');
+  await side.getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect(side).toHaveCSS('overflow-y', 'visible');
+  await expect(side.locator('.frame-foot')).toHaveCSS('position', 'sticky');
+  const foot = await side.locator('.frame-foot').boundingBox();
+  expect((foot?.y ?? 0) + (foot?.height ?? 0)).toBeCloseTo(500, 0);
+  await side.getByRole('button', { name: '총력전·대결전' }).click();
+  // Beside the 72px rail, not clipped by it.
+  const item = side.getByRole('link', { name: '택틱' });
+  await expect(item).toBeInViewport({ ratio: 1 });
+  expect((await item.boundingBox())?.x).toBeGreaterThan(72);
 });
