@@ -29,7 +29,8 @@ export function Dialog({
    */
   closeButton?: boolean;
   title: ReactNode;
-  onClose: () => void;
+  /** May answer false, "not now" (a save is out): the window stays. */
+  onClose: () => unknown;
   children: ReactNode;
   className?: string;
   /** A selector inside the dialog for the element that takes the focus first. */
@@ -65,9 +66,15 @@ export function Dialog({
       event.preventDefault();
       close.current();
     };
+    // A second Esc with no press between closes it whatever cancel says (Chromium and WebKit).
+    const onNativeClose = () => {
+      if (close.current() === false) dialog.showModal();
+    };
     dialog.addEventListener('cancel', onCancel);
+    dialog.addEventListener('close', onNativeClose);
     return () => {
       dialog.removeEventListener('cancel', onCancel);
+      dialog.removeEventListener('close', onNativeClose);
       if (typeof dialog.close === 'function' && dialog.open) dialog.close();
       // The opener may be gone (a slot that got its student): the caller moves the focus then.
       const named = back.current?.current;

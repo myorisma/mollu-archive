@@ -43,6 +43,10 @@ const MESSAGES: Record<ErrorCode, string> = {
   invalidNamecardLine:
     '쓸 수 없는 대사입니다. 보이지 않는 글자나 줄바꿈 없이 1~40자로 입력해 주세요.',
   studentNotFound: '없는 학생입니다. 다시 골라 주세요.',
+  // 내 학생 (spec 8); the screen checks the ranges first, so these mean the data moved meanwhile.
+  invalidStudentSpec: '범위를 벗어난 값이 있어 저장하지 못했습니다.',
+  invalidStudents: '한 번에 저장할 수 있는 학생 수를 넘었습니다.',
+  myStudentNotFound: '이미 내 학생에서 뺀 학생입니다.',
   // The account settings' (direction.md 5.10b "Codes"): none of them names a provider.
   lastSocialAccount: 'Google이나 Discord 가운데 하나는 남아 있어야 해서 끊을 수 없습니다.',
   identityNotFound: '이미 끊은 연결입니다.',

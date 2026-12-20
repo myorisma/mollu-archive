@@ -4,6 +4,7 @@ import { useAccount, viewerOf } from '../account';
 import { teacherName } from '../displayName';
 import { INQUIRY_PATH, type InquiryArrival } from '../inquiry';
 import { useInquiryCount } from '../inquiryCount';
+import { MY_STUDENTS_PATH } from '../myStudents';
 import { toggleFold, useFoldedGroups } from '../navFold';
 import {
   chooseRail,
@@ -12,6 +13,7 @@ import {
   railFor,
   useChosenRail,
   useMediaQuery,
+  usePanelNarrow,
 } from '../navRail';
 import { type FrameNavGroup, frameNavFor, navRootProps } from '../siteFrameNav';
 import { isCurrentItem, LOGIN_ICON } from '../siteNav';
@@ -73,7 +75,15 @@ export function SiteFrame({ path, children }: Props) {
   const chosenRail = useChosenRail();
   const besidePage = useMediaQuery(RAIL_SCREEN_QUERY);
   const narrowForEditor = useMediaQuery(EDITOR_RAIL_QUERY);
-  const rail = railFor(chosenRail, path, { besidePage, narrowForEditor });
+  // 내 학생 collapses the sidebar while its filter panel would not fit beside it (67.1).
+  const railNow = useRef(false);
+  const narrowForPanel = usePanelNarrow(
+    mainRef,
+    path === MY_STUDENTS_PATH && besidePage && chosenRail === null,
+    railNow,
+  );
+  const rail = railFor(chosenRail, path, { besidePage, narrowForEditor, narrowForPanel });
+  railNow.current = rail;
   const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
   // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").

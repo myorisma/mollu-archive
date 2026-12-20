@@ -1,0 +1,478 @@
+/* 내 학생 (direction.md 67) ---------------------------------------------------------------------- */
+
+/*
+ * The page: h1, the lead line, then the grid (or the table) with the 필터 및 정렬 panel at its right
+ * while the main column has 52.5rem (the page measures it, MyStudentsPage.tsx). The grid grows by
+ * whole 5rem cards with 6px between, at most 12 (1026px); past that the grid and the panel stay
+ * together at the left and the extra width stays empty on the right (67.1).
+ */
+.page > .mys {
+  max-width: none;
+}
+
+.mys-lead {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.mys-main {
+  min-width: 0;
+  max-width: 64.125rem;
+}
+
+.mys-body.is-side {
+  display: grid;
+  grid-template-columns: minmax(0, 64.125rem) 24.5rem;
+  column-gap: var(--space-5);
+  align-items: start;
+  justify-content: start;
+}
+
+/* The 표 view's column is wider: its table with the longest name (67.2). */
+.mys-body.is-side.is-table {
+  grid-template-columns: minmax(0, 68rem) 24.5rem;
+}
+
+.mys-body.is-side.is-table > .mys-main {
+  max-width: 68rem;
+}
+
+/* The panel's column sticks 16px from the top and scrolls inside when taller than the screen: the
+   screen less the 7.75rem the head of the page takes above it, so its end shows before any scroll. */
+.mys-side {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(100dvh - 7.75rem - var(--space-4));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* The top bar (60px) is over the page there (site-frame.css). */
+@media (width < 64rem) {
+  .mys-side {
+    max-height: calc(100dvh - 11.5rem - var(--space-4));
+  }
+}
+
+.mys-panel {
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.mys-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+}
+
+/* (0,2,0) beats .page h2's top margin. */
+.mys-panel .mys-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.mys-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.mys-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mys-legend {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ig-field.mys-search {
+  max-width: none;
+}
+
+.mys-rule {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* 클래스 (67.1a): STRIKER red, SPECIAL blue, the word at rest and the fill when pressed; fixed, as
+   the plate stays light in dark. */
+.mys-class-striker {
+  --part-word: #b42332;
+  --part-fill: #b42332;
+}
+
+.mys-class-special {
+  --part-word: #1f5fbf;
+  --part-fill: #1f5fbf;
+}
+
+/* The result count (67.1): the number xl Bold, the split and the order xs Bold muted. */
+.mys-count {
+  margin: 0 0 var(--space-3);
+}
+
+.mys-count-n {
+  font-size: var(--size-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mys-count-detail {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.mys-empty-line {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+}
+
+/* The card grid (67.2): 5rem cards, 6px across and 10px down, packed from the left; spread across
+   a phone (4 at 390, 3 at 320). */
+.mys-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 5rem);
+  gap: 10px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (width < 40rem) {
+  .mys-grid {
+    justify-content: space-between;
+  }
+}
+
+.mys-card-button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mys-card-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* 미보유: the picture in greyscale, the name muted; no opacity on text (rules.md 3). */
+.mys-card.is-missing :is(.portrait-face, .portrait-image) {
+  filter: grayscale(1) contrast(0.85);
+}
+
+.mys-card.is-missing .portrait-name {
+  color: var(--ink-muted);
+}
+
+/* The star row on the pickup band (67.2): 11px stars, centered. */
+.mys-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 16px;
+  padding: 2px 0;
+}
+
+.mys-star {
+  --star-shape: polygon(
+    50% 0,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+
+  display: block;
+  width: 11px;
+  height: 11px;
+  background: var(--sun);
+  clip-path: var(--star-shape);
+}
+
+.mys-star.is-weapon {
+  background: var(--sky);
+}
+
+.mys-star.is-sprite {
+  background: var(--mys-star) center / contain no-repeat;
+  clip-path: none;
+}
+
+/* Step 2 (67.1): 보기 방식 and the 필터 및 정렬 button above the count, the dropdown under it. */
+.mys-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.mys-dropdown-box {
+  position: relative;
+}
+
+.mys-badge {
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  background: var(--sky);
+  color: #0b1a2e;
+  font-variant-numeric: tabular-nums;
+}
+
+.mys-dropdown {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  box-sizing: border-box;
+  /* Only from 40rem of window (the sheet is under it), where 24rem always fits. */
+  width: 24rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.mys-dropdown[hidden] {
+  display: none;
+}
+
+/* Under 40rem (67.1b): the floating button bottom right, and the sheet from the bottom. */
+.mys-float {
+  position: fixed;
+  z-index: 15;
+  right: var(--space-4);
+  bottom: var(--space-4);
+}
+
+.dialog.mys-sheet {
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  margin: auto 0 0;
+  padding: var(--space-5) var(--space-4) 0;
+  border-radius: 16px 16px 0 0;
+  overflow-y: auto;
+}
+
+/* First in the sheet, over the title the window draws before it. */
+.mys-grab {
+  position: absolute;
+  top: var(--space-2);
+  left: calc(50% - 1.25rem);
+  width: 2.5rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.mys-sheet-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: var(--space-3) calc(-1 * var(--space-4)) 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+/* The window's own ground in dark (.dialog). */
+:root[data-theme="dark"] .mys-sheet-foot {
+  background: var(--mist);
+}
+
+/* The edit dialog (67.3): the values in their groups, then 모집한 날. Only the values scroll; the
+   title and the actions stay in view. */
+.dialog.mys-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mys-dialog > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Reaches the window's edges, so the leaned plates and the focus edges are not cut. */
+.mys-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  margin-inline: calc(-1 * var(--space-5));
+  padding-inline: var(--space-5);
+  overflow-y: auto;
+}
+
+.mys-dialog-body > * {
+  flex: none;
+}
+
+.mys-dialog-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mys-field-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.mys-dialog-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.mys-dialog-field {
+  display: flex;
+  flex-direction: column;
+  width: 5.5rem;
+}
+
+.mys-field-name {
+  font-size: var(--size-xs);
+  white-space: nowrap;
+}
+
+.mys-number {
+  width: 100%;
+}
+
+.mys-date {
+  width: 12rem;
+}
+
+.mys-dialog-actions {
+  flex-wrap: wrap;
+}
+
+.mys-remove {
+  margin-inline-end: auto;
+}
+
+/* The 표 view (67.2): the editor's table, scrolling sideways inside its surface; the name sticky. Its
+   column is as wide as the longest name listed, each whole on one line. A cell the focus scrolls to
+   stops right of 11rem, the longest real name's column. */
+.mys-table-scroll {
+  scroll-padding-inline-start: calc(11rem + 2px);
+  scroll-padding-inline-end: 1rem;
+}
+
+/* The scroll cue (67.2): a shade over the table at each side with hidden columns; at the end a 2px
+   line too, a real border, which forced colors keep. TableScroll.tsx gives the sides, the name
+   column's width and the scroll bar's height. */
+.mys-table-cue {
+  position: relative;
+}
+
+.mys-table-cue.has-start::before,
+.mys-table-cue.has-end::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: var(--bar);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* Past the box's 1px border and the names. */
+.mys-table-cue.has-start::before {
+  left: calc(1px + var(--names));
+  width: 0.75rem;
+  background: linear-gradient(to right, var(--scroll-cue), transparent);
+}
+
+.mys-table-cue.has-end::after {
+  right: 0;
+  width: 1rem;
+  border-right: 2px solid var(--line-strong);
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
+  background: linear-gradient(to left, var(--scroll-cue), transparent);
+}
+
+@media (forced-colors: active) {
+  .mys-table-cue.has-start::before,
+  .mys-table-cue.has-end::after {
+    background: none;
+  }
+}
+
+.mys-table .growth-who {
+  width: auto;
+  min-width: 8.5rem;
+  max-width: none;
+  border-right: 2px solid var(--line-strong);
+}
+
+/* The line between the names and 성급 is the names' own, so it stays while the table scrolls. */
+.mys-table .growth-who + .growth-group {
+  border-left: 0;
+}
+
+.mys-table-name {
+  white-space: nowrap;
+}
+
+/* Beside the panel, narrower than in the editor, so the table fits on a wide screen (67.2). */
+.is-side .mys-table thead tr + tr th {
+  padding-inline: var(--space-1);
+}
+
+.is-side .mys-table .growth-input:not(.mys-table-date) {
+  width: 2.25rem;
+  margin-inline: 3px;
+  padding: 0;
+}
+
+.mys-table-date {
+  width: 7.5rem;
+}

@@ -124,6 +124,9 @@
     0 1px 0 light-dark(rgb(19 41 75 / 0.08), transparent),
     0 8px 20px -8px light-dark(rgb(19 41 75 / 0.32), rgb(2 8 18 / 0.7));
   --scrim: light-dark(rgb(19 41 75 / 0.5), rgb(2 8 18 / 0.7));
+  /* A table's edge with hidden columns (direction.md 67.2 "Scroll cue"): a shadow in light, a pale
+     band in dark, where a shadow cannot show. */
+  --scroll-cue: light-dark(rgb(12 30 47 / 0.22), rgb(140 190 240 / 0.24));
 
   /* Data colors (direction.md 2.5): the types, and the class lettering (step 11d). The class colors
      are a red and a blue, made dark enough for paper: 5.20:1 and 5.04:1 on paper, 4.87:1 and
@@ -364,6 +367,7 @@
     --error-edge: #e0475b;
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);
     --scrim: rgb(19 41 75 / 0.5);
+    --scroll-cue: rgb(12 30 47 / 0.22);
     --type-red-ink: #a50c18;
     --type-amber-ink: #975d1b;
     --type-blue-ink: #216f9c;
