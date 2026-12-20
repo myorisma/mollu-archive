@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import {
   csrfToken,
@@ -10,7 +9,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
-import { expectFits, hideAriaReflection } from './editor';
+import { expectFits, seriousViolations } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import {
   EXAMPLE_DOCUMENT,
@@ -459,18 +458,10 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
 
   // axe with a card pressed: the sun band and its number (plan section 8), in both themes. This
   // file runs only in the light project, so the dark one opens here by the attribute.
-  const seriousViolations = async () => {
-    await hideAriaReflection(page);
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    return results.violations
-      .filter((rule) => rule.impact === 'serious' || rule.impact === 'critical')
-      .flatMap((rule) => rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')}`));
-  };
-  expect(await seriousViolations(), 'serious and critical violations with a card pressed').toEqual(
-    [],
-  );
+  expect(
+    await seriousViolations(page),
+    'serious and critical violations with a card pressed',
+  ).toEqual([]);
 
   await applyDarkTheme(page);
   await page.reload();
@@ -478,7 +469,7 @@ test('pressing anywhere on a card marks it alone', async ({ page }) => {
   await secondButton.click();
   await expect(secondButton).toHaveAttribute('aria-pressed', 'true');
   expect(
-    await seriousViolations(),
+    await seriousViolations(page),
     'serious and critical violations with a card pressed, dark',
   ).toEqual([]);
 });
