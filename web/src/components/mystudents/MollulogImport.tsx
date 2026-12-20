@@ -277,7 +277,7 @@ function PreviewStep({
           </ul>
         )}
         {unsaved > 0 && !table.saving && (
-          <p className="hint">{`저장하지 못한 값이 있는 학생 ${unsaved}명은 가져오지 않습니다.`}</p>
+          <p className="hint">{`표에 저장하지 못한 값이 남은 학생 ${unsaved}명은 가져오지 않습니다.`}</p>
         )}
         {unknown.length > 0 && (
           <UnknownStudents names={unknown.map((uid) => read.names.get(uid) ?? `번호 ${uid}`)} />

@@ -249,7 +249,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
   describe('with values typed into the table', () => {
     const type = (name: string, value: string) =>
       fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
-    const unsavedLine = '저장하지 못한 값이 있는 학생 1명은 가져오지 않습니다.';
+    const unsavedLine = '표에 저장하지 못한 값이 남은 학생 1명은 가져오지 않습니다.';
 
     it('leaves out a student whose row holds a wrong value, and keeps what was typed', async () => {
       localStorage.setItem(VIEW_STORAGE_KEY, 'table');
