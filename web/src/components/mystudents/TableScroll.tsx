@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { scrollCue } from '../../myStudents';
+import { keepClear } from '../editor/GrowthTable';
 
 /**
  * The 표 view's scroll box and its cue (direction.md 67.2 "Scroll cue"): an edge mark at each side
@@ -57,6 +58,7 @@ export function TableScroll({ labelledBy, children }: { labelledBy: string; chil
         aria-labelledby={labelledBy}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
         tabIndex={0}
+        onFocus={(event) => keepClear(event.currentTarget, event.target)}
       >
         {children}
       </div>

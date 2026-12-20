@@ -295,23 +295,28 @@ export function GrowthTable({ index }: { index: number }) {
  * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
  * script, so the scroll is asked here, where the padding is kept. A control wider than the room
  * right of the columns (the 성급 chip on a phone) is centred by the browser, half under them, so
- * its start edge is put at them instead and the screen edge cuts its tail.
+ * its start edge is put at them instead and the screen edge cuts its tail. 내 학생's table, whose only
+ * sticky column is the names, has an end padding too: the shade over its end (67.2).
  */
 export function keepClear(scroller: HTMLElement, target: EventTarget) {
   if (!(target instanceof HTMLElement) || target === scroller) return;
   if (target.closest('.growth-who, .growth-perfect-cell')) return;
-  const sticky = scroller.querySelector('tbody .growth-perfect-cell')?.getBoundingClientRect();
+  const sticky = (
+    scroller.querySelector('tbody .growth-perfect-cell') ??
+    scroller.querySelector('tbody .growth-who')
+  )?.getBoundingClientRect();
+  const end = Number.parseFloat(getComputedStyle(scroller).scrollPaddingInlineEnd) || 0;
   const box = target.getBoundingClientRect();
   const view = scroller.getBoundingClientRect();
   if (sticky !== undefined) {
-    const room = view.left + scroller.clientLeft + scroller.clientWidth - sticky.right;
+    const room = view.left + scroller.clientLeft + scroller.clientWidth - end - sticky.right;
     if (box.width > room) {
       // Already clear of the columns, it stays: asked again, Chromium nudges it a few pixels.
       if (box.left < sticky.right) target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
       return;
     }
   }
-  if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right) {
+  if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right - end) {
     target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 }
