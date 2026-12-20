@@ -108,7 +108,7 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
     audience: 'member',
     items: [
       { href: '/me/tactics', label: '내 택틱' },
-      { href: '/me/students', label: '내 학생', comingSoon: true },
+      { href: '/me/students', label: '내 학생' },
       { href: '/me/recruitment', label: '내 모집 기록', comingSoon: true },
       { href: '/me/raids', label: '내 총력전/대결전 기록', comingSoon: true },
       { href: '/me', label: '내 정보' },

@@ -25,6 +25,7 @@ import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { InquiryPage } from './pages/InquiryPage';
 import { MePage } from './pages/MePage';
+import { MyStudentsPage } from './pages/MyStudentsPage';
 import { MyTacticsPage } from './pages/MyTacticsPage';
 import { NewsPage } from './pages/NewsPage';
 import { NewTacticPage } from './pages/NewTacticPage';
@@ -110,6 +111,7 @@ export const routes: RouteObject[] = [
       { path: 'future', caseSensitive: true, element: <FuturePage /> },
       { path: 'me', caseSensitive: true, element: <MePage /> },
       { path: 'me/tactics', caseSensitive: true, element: <MyTacticsPage /> },
+      { path: 'me/students', caseSensitive: true, element: <MyStudentsPage /> },
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
       { path: 'inquiry', caseSensitive: true, element: <InquiryPage /> },

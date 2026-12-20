@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { type RefObject, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { MY_STUDENTS_PATH } from './myStudents';
 import { isEditorPath } from './siteNav';
 import { storage } from './theme';
 
@@ -85,13 +86,64 @@ export function useMediaQuery(query: string): boolean {
 
 /**
  * Whether the sidebar is the rail on [path]: never below 64rem, where it is the drawer; else the
- * person's choice, else the editor's start below 80rem.
+ * person's choice, else the editor's start below 80rem, else 내 학생's collapse when its filter
+ * panel would not fit beside the open sidebar (direction.md 67.1 "Step 1"). Neither is stored.
  */
 export function railFor(
   chosenRail: boolean | null,
   path: string,
-  screen: { besidePage: boolean; narrowForEditor: boolean },
+  screen: { besidePage: boolean; narrowForEditor: boolean; narrowForPanel?: boolean },
 ): boolean {
   if (!screen.besidePage) return false;
-  return chosenRail ?? (isEditorScreen(path) && screen.narrowForEditor);
+  return (
+    chosenRail ??
+    ((isEditorScreen(path) && screen.narrowForEditor) ||
+      (path === MY_STUDENTS_PATH && screen.narrowForPanel === true))
+  );
+}
+
+/** The main column 내 학생's side panel needs: 5 cards, the gap and the panel (67.1). */
+export const PANEL_PAGE_REM = 52.5;
+/** What the open sidebar takes more than the rail: 15rem less 4.5rem. */
+const SIDEBAR_OVER_RAIL_REM = 10.5;
+
+/**
+ * Whether the main column is under [PANEL_PAGE_REM], measured as if the sidebar were open (67.1
+ * "The thresholds"): with the rail up, its width less the open sidebar's extra. Measuring the
+ * collapsed width would say "fits", open the sidebar and flip back and forth.
+ */
+export function narrowForPanel(contentWidth: number, rem: number, railNow: boolean): boolean {
+  const open = railNow ? contentWidth - SIDEBAR_OVER_RAIL_REM * rem : contentWidth;
+  return open < PANEL_PAGE_REM * rem;
+}
+
+/**
+ * [narrowForPanel] of [main]'s content box while [active], kept up with as it resizes; false
+ * otherwise and where ResizeObserver is missing. [railNow] is the rail as last drawn.
+ */
+export function usePanelNarrow(
+  main: RefObject<HTMLElement | null>,
+  active: boolean,
+  railNow: RefObject<boolean>,
+): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const element = main.current;
+    if (!active || element === null || typeof ResizeObserver !== 'function') {
+      setNarrow(false);
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(element);
+      const width =
+        element.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight);
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setNarrow(narrowForPanel(width, rem, railNow.current));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [main, active, railNow]);
+  return narrow;
 }

@@ -71,6 +71,10 @@ export type TacticListItem = components['schemas']['TacticListItem'];
 export type MyTacticList = components['schemas']['MyTacticListResponse'];
 export type MyTacticItem = components['schemas']['MyTacticItem'];
 export type MyTacticPreview = components['schemas']['MyTacticPreview'];
+/** One owned student of 내 학생 with its values (spec 8 "내 학생"). */
+export type MyStudent = components['schemas']['MyStudent'];
+export type MyStudentInput = components['schemas']['MyStudentInput'];
+export type MyStudents = components['schemas']['MyStudentsResponse'];
 export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];
@@ -157,6 +161,10 @@ export type ErrorCode =
   | 'invalidMemberCode'
   | 'invalidNamecardLine'
   | 'studentNotFound'
+  // 내 학생 (spec 8): a value out of its range, a student twice or over 500, a student not owned.
+  | 'invalidStudentSpec'
+  | 'invalidStudents'
+  | 'myStudentNotFound'
   | 'lastSocialAccount'
   | 'identityNotFound'
   | 'providerAlreadyLinked'
@@ -552,6 +560,37 @@ export async function deleteTactic(publicId: string): Promise<void> {
  *
  * @throws ApiError 400 `invalidPage` or `invalidFilter`, 401 `unauthenticated`.
  */
+// 내 학생 (spec 8 "내 학생", my students plan 4). Each write answers the whole list.
+
+/** The member's owned students with their values, by student ID. */
+export function fetchMyStudents(signal?: AbortSignal): Promise<MyStudents> {
+  return getJson<MyStudents>('/api/v1/me/students', signal);
+}
+
+/**
+ * Writes the listed students' values (the table's changed rows, the edit dialog). `recruitedOn`
+ * left out is unchanged, null clears it.
+ *
+ * @throws ApiError 400 `invalidStudentSpec`, `studentNotFound` or `invalidStudents`.
+ */
+export function saveMyStudents(students: readonly MyStudentInput[]): Promise<MyStudents> {
+  return sendJson<MyStudents>('PUT', '/api/v1/me/students', { students });
+}
+
+/** Adds students not owned yet at their initial grade, 모집한 날 today (a grey card's press). */
+export function addMyStudents(studentIds: readonly number[]): Promise<MyStudents> {
+  return sendJson<MyStudents>('POST', '/api/v1/me/students/add', { studentIds });
+}
+
+/**
+ * Takes one student out of 내 학생.
+ *
+ * @throws ApiError 404 `myStudentNotFound`.
+ */
+export async function removeMyStudent(studentId: number): Promise<void> {
+  await send('DELETE', `/api/v1/me/students/${studentId}`);
+}
+
 export function fetchMyTactics(query: string, signal?: AbortSignal): Promise<MyTacticList> {
   return getJson<MyTacticList>(`/api/v1/me/tactics${query ? `?${query}` : ''}`, signal);
 }

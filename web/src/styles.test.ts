@@ -677,10 +677,12 @@ describe('the student faces', () => {
   it('are never drawn in gray', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
-    // holds no face (5.8 "Locked editor"); nothing else, and no face.
+    // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
+    // user's decision (67.2). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
+      '.mys-card.is-missing :is(.portrait-face, .portrait-image): grayscale(1) contrast(0.85)',
     ]);
   });
 });
