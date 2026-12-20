@@ -107,7 +107,10 @@ export function useRailLabels(
       if (box.scrollTop !== shownAt) hide();
     };
     const placeAgain = () => {
+      // The focused icon had its label, so it was in view: a lower window may have cut it off.
+      const seen = box.querySelector<HTMLElement>('[data-tip]:focus-visible');
       hide();
+      if (seen && !seen.closest(FLYOUTS)) scrollRowIntoBox(box, seen);
       for (const control of box.querySelectorAll<HTMLElement>(
         ':is(a, button):is(:hover, :focus-visible)',
       ))

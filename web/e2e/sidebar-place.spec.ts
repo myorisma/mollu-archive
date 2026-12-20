@@ -420,3 +420,26 @@ test("the rail's flyouts and labels stand whole beside its scroll box in a low w
   expect(tip?.x).toBeCloseTo(68, 0);
   expect(tip?.width).toBeGreaterThan(20);
 });
+
+test('collapsing by mouse in a short window keeps the pressed button in view, without a ring', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '하나');
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto('/future');
+  await expect(page.locator('.frame-side').getByRole('button', { name: '로그아웃' })).toBeVisible();
+  const button = page.locator('.frame-side .frame-collapse');
+  await button.click();
+  await expect(page.locator('.site-frame')).toHaveAttribute('data-rail');
+  await page.mouse.move(700, 250);
+  await expect(button).toBeFocused();
+  await expect(button).toBeInViewport({ ratio: 1 });
+  expect(await button.evaluate((each) => each.matches(':focus-visible'))).toBe(false);
+  const label = button.locator('.rail-tip');
+  expect(await label.evaluate((each) => each.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+
+  // And back, with no ring either.
+  await button.click();
+  await expect(page.locator('.site-frame')).not.toHaveAttribute('data-rail');
+  expect(await button.evaluate((each) => each.matches(':focus-visible'))).toBe(false);
+});

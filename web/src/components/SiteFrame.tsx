@@ -196,7 +196,15 @@ export function SiteFrame({ path, children }: Props) {
         >
           {/* The collapse and expand button ends the foot, the sidebar's last stop: one element in
               both states, so the focus stays on it (31.1 "Focus order", 31.2). */}
-          <button type="button" className="frame-collapse" onClick={() => chooseRail(!rail)}>
+          <button
+            type="button"
+            className="frame-collapse"
+            onClick={(event) => {
+              // WebKit gives a pressed button no focus, and the rail keeps the focused one in view.
+              if (!rail) event.currentTarget.focus();
+              chooseRail(!rail);
+            }}
+          >
             <NavIcon d={PANEL} />
             <span className="rail-tip">{rail ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}</span>
           </button>
