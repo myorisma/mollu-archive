@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Icons } from '../../api';
 import { EMPTY_FILTER, type ListFilter } from '../../tactic/listFilter';
 import { TacticNames } from '../../tactic/names';
+import { IconsGiven } from '../GameIcons';
 import { ClearButton, FilterPanel, FoldedPanel } from './FilterPanel';
 
 afterEach(cleanup);
@@ -63,6 +65,24 @@ describe('FilterPanel', () => {
     const box = screen.getByRole('combobox', { name: '보스' });
     expect(box.textContent).toContain('불러오는 중');
     expect(box.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('lays the game pattern over 상세 조건 and the pickers, as on every ig-sub (51.2c, 5.2)', () => {
+    const icons = {
+      terrain: {},
+      type: {},
+      button: { subPattern: '/images/ui/button/sub.png', okPattern: null, finalPattern: null },
+    } as Icons;
+    render(
+      <IconsGiven icons={icons}>
+        <Panel start={EMPTY_FILTER} />
+      </IconsGiven>,
+    );
+    for (const name of [/^상세 조건/, '포함 학생 선택', '제외 학생 선택', '조력자 선택']) {
+      const button = screen.getByRole('button', { name, hidden: true });
+      expect(button.classList.contains('has-art'), String(name)).toBe(true);
+      expect(button.style.getPropertyValue('--icon')).toBe('url("/images/ui/button/sub.png")');
+    }
   });
 
   it('has no reset while nothing is picked', () => {

@@ -34,6 +34,7 @@ import { BossPicker } from '../BossPicker';
 import { Dropdown } from '../Dropdown';
 import { StarGroup } from '../editor/StarPicker';
 import { StudentPicker } from '../editor/StudentPicker';
+import { useGameButton } from '../GameButton';
 import { BossArmorIcon, TerrainIcon } from '../GameIcons';
 import { HeartIcon } from '../icons';
 import { StudentChip } from '../StudentChip';
@@ -122,6 +123,7 @@ export function FilterPanel({
   const ownHeadingId = useId();
   const detailId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const toggleLook = useGameButton('sub', { className: 'is-filter filter-detail-toggle' });
   const count = detailCount(filter);
   return (
     <section className="filter filter-controls surface" aria-labelledby={headingId ?? ownHeadingId}>
@@ -145,7 +147,7 @@ export function FilterPanel({
         <button
           ref={toggleRef}
           type="button"
-          className="ig-sub is-filter filter-detail-toggle"
+          {...toggleLook}
           aria-expanded={detail.open}
           aria-controls={detailId}
           onClick={() => detail.setOpen(!detail.open)}
@@ -491,6 +493,7 @@ function StudentRow({
   const noteId = useId();
   const gradeHintId = useId();
   const addRef = useRef<HTMLButtonElement>(null);
+  const addLook = useGameButton('sub', { className: 'is-filter' });
   const [picking, setPicking] = useState(false);
   const picks =
     kind === 'include'
@@ -554,7 +557,7 @@ function StudentRow({
             <button
               ref={addRef}
               type="button"
-              className="ig-sub is-filter"
+              {...addLook}
               aria-haspopup="dialog"
               aria-label={row.title}
               aria-describedby={noteId}

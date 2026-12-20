@@ -929,6 +929,17 @@ for (const width of [320, 390]) {
       expect.arrayContaining(['최신 공개순', '좋아요한 택틱', '정확히']),
     );
     await expectFits(page, width, 'list', { axe: false });
+    // The two rows as wide as their words (14px sides) stay inside the panel and the list's bar.
+    for (const [name, around] of [
+      ['등급 기준', 'section.filter'],
+      ['정렬', '.list-bar'],
+    ]) {
+      const row = await page.getByRole('radiogroup', { name }).boundingBox();
+      const room = await page.locator(`main ${around}`).boundingBox();
+      if (!row || !room) throw new Error(`${name} is not drawn`);
+      expect(row.x, name).toBeGreaterThanOrEqual(room.x);
+      expect(row.x + row.width, name).toBeLessThanOrEqual(room.x + room.width + 0.5);
+    }
 
     await page.goto('/tactics/new');
     await expect(page.getByRole('group', { name: '콘텐츠' })).toBeVisible();
