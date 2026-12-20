@@ -17,11 +17,11 @@ test.afterEach(async () => {
 const STUDENT = '학생10001';
 const STOPPED = '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.';
 
-/** Two owned students with every column open, in the 표 view; a save fails. */
+/** Owned students, the longest real name among them, with every column open, in the 표 view; a save fails. */
 async function serveTable(page: Page): Promise<void> {
-  const students = [0, 1].map((i) => ({
+  const students = ['학생0', '학생1', '세리나(크리스마스)'].map((name, i) => ({
     id: 91_000 + i,
-    name: `학생${i}`,
+    name,
     aliases: [],
     attackType: 'explosion',
     defenseType: 'light',
@@ -146,7 +146,7 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
           const start = names.getBoundingClientRect().right;
           const more = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1;
           const end = frame.right - (more ? 16 : 1);
-          // 모집한 날 is wider than the room at 320: only its start is clear there.
+          // 모집한 날 is wider than the room at 320 beside the longest name: only its start is clear.
           const fits = box.width <= end - start;
           const clear = box.left >= start - 0.5 && (!fits || box.right <= end + 0.5);
           return clear ? null : `${cell.ariaLabel}: ${box.left - start}, ${end - box.right}`;
