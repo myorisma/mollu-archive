@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from 'react';
+import type { TogglePart } from '../TogglePlate';
 
 export type Choice<T extends string> = {
   value: T;
@@ -7,14 +8,16 @@ export type Choice<T extends string> = {
   icon?: ReactNode;
   /** Why it cannot be picked; it stays in the list, off (direction.md 5.2, plan 4.2). */
   off?: boolean;
+  /** An armor type's part of a plate. */
+  type?: TogglePart<T>['type'];
 };
 
 /**
  * A row of choice boxes for one value (direction.md 5.8, the "보스 정보" screen): radio buttons
  * drawn as 44px boxes, the picked one in the picked chip's look. One that cannot be picked is not
  * left out: it is off (`aria-disabled`, dashed), a press does nothing, and [why] under the row says
- * why. With [words] the row is a word toggle in the field look (direction.md 51.2): the same radios
- * as pills on a field track.
+ * why. With [plate] the row is the joined toggle plate (direction.md 51.2c): the same radios as
+ * the parts of one leaned plate.
  */
 export function Choices<T extends string>({
   legend,
@@ -24,7 +27,7 @@ export function Choices<T extends string>({
   onChange,
   why,
   className,
-  words = false,
+  plate = false,
   error = null,
 }: {
   legend: ReactNode;
@@ -34,18 +37,25 @@ export function Choices<T extends string>({
   onChange: (value: T) => void;
   why?: string | null;
   className?: string;
-  words?: boolean;
+  plate?: boolean;
   /** What is wrong with the row (nothing picked where a pick is needed), under it (51.4). */
   error?: string | null;
 }) {
   const whyId = useId();
   const errorId = useId();
   const describedBy = [why ? whyId : null, error ? errorId : null].filter(Boolean).join(' ');
-  const box = words ? 'segment' : 'choice';
+  const box = plate ? 'segment' : 'choice';
   const items = choices.map((choice) => (
     <label
       key={choice.value}
-      className={`${box}${choice.value === value ? ' is-on' : ''}${choice.off ? ' is-off' : ''}`}
+      className={[
+        box,
+        choice.type && `is-type type-${choice.type}`,
+        choice.value === value && 'is-on',
+        choice.off && 'is-off',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       <input
         type="radio"
@@ -68,7 +78,7 @@ export function Choices<T extends string>({
     <div className={className}>
       <fieldset className="choices" aria-describedby={describedBy || undefined}>
         <legend>{legend}</legend>
-        {words ? <span className="segments is-words">{items}</span> : items}
+        {plate ? <span className="segments is-plate">{items}</span> : items}
       </fieldset>
       {why && (
         <p id={whyId} className="choice-why">

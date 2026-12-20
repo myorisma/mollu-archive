@@ -1,6 +1,12 @@
-import { type CSSProperties, type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import type { ArmorType, Boss, Student } from '../../api';
-import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CONTENT_LABELS,
+  DIFFICULTY_LABELS,
+  TERRAIN_LABELS,
+  TYPE_COLORS,
+} from '../../labels';
 import {
   type ConditionNames,
   clearConditions,
@@ -31,6 +37,7 @@ import { StudentPicker } from '../editor/StudentPicker';
 import { BossArmorIcon, TerrainIcon } from '../GameIcons';
 import { HeartIcon } from '../icons';
 import { StudentChip } from '../StudentChip';
+import { type TogglePart, TogglePlate } from '../TogglePlate';
 
 /** What the panel picks from: the base data, the students sorted by name. */
 export type FilterData = {
@@ -55,13 +62,13 @@ export function conditionNames(data: FilterData): ConditionNames {
   };
 }
 
-/** "× 조건 모두 지우기": off while nothing is picked (direction.md 5.9). */
+/** "× 조건 초기화", the quiet danger text action (51.2c, 51.3): off while nothing is picked. */
 export function ClearButton({ filter, change }: { filter: ListFilter; change: FilterChange }) {
   const on = hasConditions(filter);
   return (
     <button
       type="button"
-      className="tool-button danger"
+      className="text-action text-action-danger"
       aria-disabled={on ? undefined : true}
       onClick={() => {
         if (on) change(clearConditions(filter));
@@ -117,7 +124,7 @@ export function FilterPanel({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const count = detailCount(filter);
   return (
-    <section className="filter surface" aria-labelledby={headingId ?? ownHeadingId}>
+    <section className="filter filter-controls surface" aria-labelledby={headingId ?? ownHeadingId}>
       {!headingId && (
         <h2 id={ownHeadingId} className="visually-hidden">
           택틱 조건
@@ -138,7 +145,7 @@ export function FilterPanel({
         <button
           ref={toggleRef}
           type="button"
-          className="tool-button filter-detail-toggle"
+          className="ig-sub is-filter filter-detail-toggle"
           aria-expanded={detail.open}
           aria-controls={detailId}
           onClick={() => detail.setOpen(!detail.open)}
@@ -182,7 +189,7 @@ const entries = <T extends string>(labels: Record<T, string>) =>
 /** The armor types a boss has (spec 5): the filter offers these four as types. */
 const BOSS_ARMOR_TYPES: readonly ArmorType[] = ['light', 'heavy', 'special', 'elastic'];
 
-/** A segmented choice (direction.md 5.8, 5.9): radio buttons drawn as one row of boxes. */
+/** A segmented choice (direction.md 5.8, 5.9): radio buttons on the joined toggle plate (51.2c). */
 export function Segments<T extends string>({
   label,
   labelHidden = false,
@@ -209,7 +216,7 @@ export function Segments<T extends string>({
         {label}
       </span>
       <span
-        className={wordsOnly(options) ? 'segments is-words' : 'segments'}
+        className="segments is-plate"
         role="radiogroup"
         aria-labelledby={labelId}
         aria-describedby={describedBy}
@@ -241,14 +248,7 @@ export function Segments<T extends string>({
   );
 }
 
-/** A row with no pictures takes the field look; the picture rows keep theirs (direction.md 51.2). */
-function wordsOnly(options: readonly { icon?: ReactNode }[]): boolean {
-  return options.every((option) => option.icon === undefined);
-}
-
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
-
-type ToggleOption<T> = { value: T; label: string; icon?: ReactNode };
 
 /** One pressed at most (40.6): pressing another moves the press, the pressed one lets it go. */
 function Toggles<T extends string>({
@@ -259,7 +259,7 @@ function Toggles<T extends string>({
 }: {
   label: string;
   value: T | null;
-  options: readonly ToggleOption<T>[];
+  options: readonly TogglePart<T>[];
   onChange: (value: T | null) => void;
 }) {
   return (
@@ -281,7 +281,7 @@ function SeveralToggles<T extends string>({
 }: {
   label: string;
   values: readonly T[];
-  options: readonly ToggleOption<T>[];
+  options: readonly TogglePart<T>[];
   onChange: (values: T[]) => void;
 }) {
   return (
@@ -315,7 +315,7 @@ function ToggleGroup<T extends string>({
 }: {
   label: string;
   several?: boolean;
-  options: readonly ToggleOption<T>[];
+  options: readonly TogglePart<T>[];
   isOn: (value: T) => boolean;
   onPress: (value: T) => void;
 }) {
@@ -334,30 +334,14 @@ function ToggleGroup<T extends string>({
       <span id={`${id}-hint`} className="visually-hidden">
         {several ? '여러 개 고를 수 있고, 고르지 않으면 모두' : '고르지 않으면 모두'}
       </span>
-      {/* biome-ignore lint/a11y/useSemanticElements: the segmented row; a fieldset's legend is no flex item */}
-      <span
-        className={
-          wordsOnly(options) ? 'segments toggle-segments is-words' : 'segments toggle-segments'
-        }
+      <TogglePlate
         role="group"
         aria-labelledby={`${id}-label`}
         aria-describedby={`${id}-hint`}
-        // Under 40rem one row of equal columns (40.6).
-        style={{ '--columns': options.length } as CSSProperties}
-      >
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            className={isOn(option.value) ? 'segment is-on' : 'segment'}
-            aria-pressed={isOn(option.value)}
-            onClick={() => onPress(option.value)}
-          >
-            {option.icon}
-            {option.label}
-          </button>
-        ))}
-      </span>
+        parts={options}
+        isOn={isOn}
+        onPress={onPress}
+      />
     </span>
   );
 }
@@ -422,6 +406,7 @@ function BossConditions({
           value,
           label: ARMOR_TYPE_LABELS[value],
           icon: <BossArmorIcon armorType={value} size={20} />,
+          type: TYPE_COLORS[value],
         }))}
         onChange={(armorTypes) => set({ armorTypes })}
       />
@@ -434,11 +419,11 @@ function BossConditions({
         />
       )}
       {liked && (
-        // One cell of the segmented look that turns on and off (aria-pressed, AI proposal). It
-        // applies at once as the segmented choices do (39.1).
+        // The joined toggle plate with one part (51.2c), on and off (aria-pressed). It applies at
+        // once as the segmented choices do (39.1).
         <span className="segment-field">
           <span className="filter-label">좋아요</span>
-          <span className="segments is-words">
+          <span className="segments is-plate">
             <button
               type="button"
               className={filter.liked ? 'segment liked-toggle is-on' : 'segment liked-toggle'}
@@ -568,7 +553,7 @@ function StudentRow({
             <button
               ref={addRef}
               type="button"
-              className="tool-button"
+              className="ig-sub is-filter"
               aria-haspopup="dialog"
               aria-label={row.title}
               aria-describedby={noteId}

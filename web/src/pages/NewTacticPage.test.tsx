@@ -57,9 +57,9 @@ describe('NewTacticPage', () => {
     expect(screen.queryByRole('button', { name: '파티 편성으로' })).toBeNull();
   });
 
-  // direction.md 51.2 (docs PR 335): the 콘텐츠 row is a word toggle in the field look; 지형 and
-  // 난이도 beside it keep their boxes (51.0).
-  it('draws the 콘텐츠 row as a word toggle and keeps the 지형 and 난이도 boxes', async () => {
+  // direction.md 51.2c: the 콘텐츠 and 지형 rows are joined toggle plates; 난이도 keeps its boxes (the
+  // game-font cells, 51.0).
+  it('draws the 콘텐츠 and 지형 rows as joined plates and keeps the 난이도 boxes', async () => {
     fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
       'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
@@ -67,18 +67,19 @@ describe('NewTacticPage', () => {
     openNew();
 
     const content = await screen.findByRole('group', { name: '콘텐츠' });
-    expect(content.querySelector('.segments.is-words')).toBeTruthy();
+    expect(content.querySelector('.segments.is-plate')).toBeTruthy();
     expect(content.querySelectorAll('.segment')).toHaveLength(2);
     expect(content.querySelector('.choice')).toBeNull();
     pick('콘텐츠', '대결전');
     expect(
       within(content).getByText('대결전').closest('.segment')?.classList.contains('is-on'),
     ).toBe(true);
-    for (const name of ['지형', '난이도']) {
-      const row = screen.getByRole('group', { name });
-      expect(row.querySelector('.segments'), name).toBeNull();
-      expect(row.querySelector('.choice'), name).toBeTruthy();
-    }
+    const terrain = screen.getByRole('group', { name: '지형' });
+    expect(terrain.querySelector('.segments.is-plate')).toBeTruthy();
+    expect(terrain.querySelector('.choice')).toBeNull();
+    const difficulty = screen.getByRole('group', { name: '난이도' });
+    expect(difficulty.querySelector('.segments')).toBeNull();
+    expect(difficulty.querySelector('.choice')).toBeTruthy();
   });
 
   it('joins the hint particle to the last condition as it is read', async () => {

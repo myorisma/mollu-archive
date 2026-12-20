@@ -145,9 +145,6 @@
 
 .filter-detail-toggle {
   flex: none;
-  /* 1px from the start to the end: the chevron and the words drew 1 to 1.3px right of the middle
-     (measured 2026-12-14). */
-  padding-inline: calc(0.625rem - 1px) calc(0.625rem + 1px);
 }
 
 /* The fold's drawn chevron (direction.md 29.2), kept at the start of this inline toggle: it points
@@ -225,8 +222,9 @@
   }
 }
 
+/* On the light plate, so a fixed colour: --ink-muted is pale in dark. */
 .filter-detail-count {
-  color: var(--ink-muted);
+  color: #5f7189;
   font-weight: 500;
   white-space: pre;
 }
@@ -270,8 +268,9 @@
 
 /*
  * The site dropdown (direction.md 40.2): a closed box at least 8rem wide with a 12px line chevron
- * at its end, and the list right under it, rows 44px. A box with a value has the picked chip's
- * grammar, 2px --ink on --mist (5.5).
+ * at its end, and the list right under it, rows 44px. The closed box is the plate dropdown
+ * (51.2c, the plate itself in plate-controls.css): xs Bold --sub-ink, 16px
+ * start padding; a value other than the empty row has the 2px --sub-ink edge.
  */
 .dropdown-anchor {
   position: relative;
@@ -284,21 +283,12 @@
   box-sizing: border-box;
   min-width: 8rem;
   max-width: 100%;
-  min-height: 2.75rem;
-  padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
+  min-height: var(--control-height, 2.75rem);
+  padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 16px;
   font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.dropdown-box.is-set {
-  border: 2px solid var(--ink);
-  background: var(--mist);
 }
 
 .dropdown-box::after {
@@ -381,6 +371,11 @@
 }
 
 @media (forced-colors: active) {
+  .dropdown-box::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
   .dropdown-option[aria-selected="true"],
   .dropdown-option.is-active {
     outline: 2px solid Highlight;
@@ -391,40 +386,12 @@
   }
 }
 
-/* One height for every condition box on the filter: 56px at every width (direction.md 40.1a). */
-.filter .dropdown-box {
-  min-height: 3.5rem;
-}
-
-.filter .filter-row .segment {
-  min-height: 3.5rem;
-}
-
-/* A word row keeps the filter row's 56px (40.1a): the pills fill the track inside its 3px. */
-.filter .filter-row .segments.is-words > .segment {
-  min-height: calc(3.5rem - 6px);
-}
-
-.filter .filter-picks > li > .tool-button {
-  min-height: 3.5rem;
-}
-
 /* Under 40rem a toggle group is one row of equal columns, so no value sits alone (40.6). */
 @media (width < 40rem) {
   .toggle-segments {
     display: grid;
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   }
-}
-
-/* The ink of the terrain and type pictures starts inside their box: pulled back by that much, so
-   the ink, not the box, is centred in the cell (direction.md 40.8). The filter's segments only. */
-.filter .segments .game-icon.terrain-icon {
-  margin-inline-start: -0.25rem;
-}
-
-.filter .segments .game-icon.type-icon {
-  margin-inline-start: -0.125rem;
 }
 
 /* A row of students: the 6.5rem name, then the chips and the note. */

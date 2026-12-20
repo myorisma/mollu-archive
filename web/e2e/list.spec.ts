@@ -559,40 +559,50 @@ test('the cards stay put when the filter panel finishes loading, at 1280 and 390
   }
 });
 
-test('every filter condition box is 56px, and each toggle group is one row on a phone', async ({
+// Every control of the filter is 56px at every width and in both themes, the top row and the
+// 상세 조건 fold alike (direction.md 40.1a, 51.2c "One height"); "↺ 초기화" stays a text action.
+test('every filter control is 56px, and each toggle group is one row on a phone', async ({
   page,
 }) => {
-  for (const width of [1280, 390]) {
+  for (const width of [320, 390, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/tactics');
+    await page.goto('/tactics?minParties=2');
     await waitFilterReady(page);
     await hideAriaReflection(page);
     if (width < 768) await page.locator('details.filter-fold > summary').click();
-    await page.getByRole('button', { name: /^상세 조건/ }).click();
-    const boxes = [
+    const detail = page.getByRole('button', { name: /^상세 조건/ });
+    if ((await detail.getAttribute('aria-expanded')) !== 'true') await detail.click();
+    const controls = [
       page.getByRole('combobox', { name: '보스' }),
       page.getByRole('combobox', { name: '난이도' }),
       page.getByRole('combobox', { name: '파티 수 최소' }),
+      page.getByRole('combobox', { name: '파티 수 최대' }),
       page.getByRole('button', { name: '포함 학생 선택' }),
-      ...['지형', '방어 타입'].map((name) =>
+      page.getByRole('button', { name: '제외 학생 선택' }),
+      page.getByRole('button', { name: '조력자 선택' }),
+      detail,
+      ...['콘텐츠', '지형', '방어 타입'].flatMap((name) => [
+        page.getByRole('group', { name }),
         page.getByRole('group', { name }).getByRole('button').first(),
-      ),
-      // A word row is a field track (51.2): the track is the 56px box, its pills 3px inside.
-      page.getByRole('group', { name: '콘텐츠' }),
+      ]),
+      page.getByRole('radiogroup', { name: '등급 기준' }),
+      page.locator('.filter-section label.segment', { hasText: '이하' }),
     ];
-    for (const box of boxes) {
-      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBeCloseTo(
-        56,
-        2,
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(
+        (theme) => document.documentElement.setAttribute('data-theme', theme),
+        theme,
       );
+      for (const control of controls) {
+        expect(
+          (await control.boundingBox())?.height,
+          `${width} ${theme} ${await control.textContent()}`,
+        ).toBeCloseTo(56, 2);
+      }
     }
+    // The reset is not a control of the row: a 44px text action (49).
     expect(
-      (await page.getByRole('group', { name: '콘텐츠' }).getByRole('button').first().boundingBox())
-        ?.height,
-    ).toBeCloseTo(50, 2);
-    // The actions stay 44px (40.1a).
-    expect(
-      (await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height,
+      (await page.getByRole('button', { name: '조건 초기화' }).boundingBox())?.height,
     ).toBeCloseTo(44, 2);
     // No value sits alone on a row (40.6).
     for (const name of ['콘텐츠', '지형', '방어 타입']) {
@@ -855,19 +865,19 @@ test('the empty party 1 box sits in the middle of its plate', async ({ page, con
   }
 });
 
-// The word toggles are field tracks with pills (direction.md 51.2): at 320 every pill keeps its
+// The word toggles are parts of a joined plate (direction.md 51.2c): at 320 every part keeps its
 // words on one line inside itself (링크 공유, 최근 작성순, 대결전), on My tactics, the list and 새 택틱.
-test('every word pill holds its words on one line at 320', async ({ page }) => {
+test('every word part holds its words on one line at 320', async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '작성자');
   await page.setViewportSize({ width: 320, height: 900 });
   const pills = async (where: string) => {
     const found = await page
-      .locator('main .segments.is-words > .segment:visible')
+      .locator('main .segments.is-plate > .segment:visible')
       .evaluateAll((all) =>
         all.map((pill) => ({
           text: pill.textContent ?? '',
           fits: pill.scrollWidth <= pill.clientWidth,
-          // 3px under the track's top: every pill in the track's one row.
+          // At the plate's top: every part in the plate's one row.
           inset: Math.round(
             pill.getBoundingClientRect().top -
               (pill.parentElement as HTMLElement).getBoundingClientRect().top,
@@ -880,7 +890,7 @@ test('every word pill holds its words on one line at 320', async ({ page }) => {
     for (const pill of found) {
       expect(pill.fits, `${where} ${pill.text}`).toBe(true);
       expect(pill.right, `${where} ${pill.text}`).toBeLessThanOrEqual(pill.track);
-      expect(pill.inset, `${where} ${pill.text}`).toBe(3);
+      expect(pill.inset, `${where} ${pill.text}`).toBe(0);
     }
     return found.map((pill) => pill.text);
   };
@@ -901,7 +911,7 @@ test('every word pill holds its words on one line at 320', async ({ page }) => {
 
   await page.goto('/tactics/new');
   await expect(page.getByRole('group', { name: '콘텐츠' })).toBeVisible();
-  expect(await pills('새 택틱')).toEqual(['총력전', '대결전']);
+  expect(await pills('새 택틱')).toEqual(expect.arrayContaining(['총력전', '대결전']));
 });
 
 // My tactics with the list's filter (direction.md 41): 공개 범위 narrows, the sort is its own, the
