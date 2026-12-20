@@ -323,7 +323,8 @@ function ButtonWords({ count }: { count: number }) {
 /**
  * Step 2 (67.1): 보기 방식 and the 필터 및 정렬 button above the count; the button opens a
  * non-modal dropdown panel. Esc, the button or a press outside closes it, the focus back on the
- * button. 초기화 stands after the button, in its box, so that a press on it closes nothing.
+ * button; so does the focus leaving it, which stays where it went. 초기화 stands after the button,
+ * in its box, so that a press on it closes nothing.
  */
 export function DropdownFilters({ state }: { state: FilterState }) {
   const [open, setOpen] = useState(false);
@@ -344,11 +345,19 @@ export function DropdownFilters({ state }: { state: FilterState }) {
     const onPress = (event: PointerEvent) => {
       if (!box.current?.contains(event.target as Node)) close(false);
     };
+    // With no new place (a press on a part in WebKit), the press decides.
+    const onFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget as Node | null;
+      if (next && !box.current?.contains(next)) close(false);
+    };
+    const owner = box.current;
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPress);
+    owner?.addEventListener('focusout', onFocusOut);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPress);
+      owner?.removeEventListener('focusout', onFocusOut);
     };
   }, [open]);
 

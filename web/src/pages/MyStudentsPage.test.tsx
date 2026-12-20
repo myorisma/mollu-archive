@@ -616,6 +616,27 @@ describe('내 학생 (direction.md 67)', () => {
         expect(screen.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('closes the dropdown when the focus leaves it, which stays where it went', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+      serve([owned(10, { spec: { star: 5 } })]);
+      await open();
+      const isOpen = () => opener().getAttribute('aria-expanded') === 'true';
+      const focus = (element: HTMLElement) => act(() => element.focus());
+      focus(opener());
+      await click(opener());
+      // Inside the box, or to no new place (a press in WebKit), it stays open.
+      focus(screen.getByRole('textbox', { name: '이름 검색' }));
+      expect(isOpen()).toBe(true);
+      act(() => (document.activeElement as HTMLElement).blur());
+      expect(isOpen()).toBe(true);
+
+      focus(opener());
+      const view = screen.getByRole('button', { name: '자세히' });
+      focus(view);
+      expect(isOpen()).toBe(false);
+      expect(document.activeElement).toBe(view);
+    });
+
     it('has 초기화 after the button while a filter is set, the dropdown open or not', async () => {
       localStorage.setItem(VIEW_STORAGE_KEY, 'table');
       serve([owned(10, { spec: { star: 5 } })]);
