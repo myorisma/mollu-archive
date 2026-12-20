@@ -362,7 +362,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
   }, [open]);
 
   return (
-    <div className="mys-top filter-controls">
+    <div className="mys-top">
       <ViewPlate view={state.view} setView={state.setView} />
       <div ref={box} className="mys-dropdown-box">
         <button

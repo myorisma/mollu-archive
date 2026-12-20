@@ -560,9 +560,9 @@ test('the cards stay put when the filter panel finishes loading, at 1280 and 390
   }
 });
 
-// Every control of the filter is 56px at every width and in both themes, the top row and the
-// 상세 조건 fold alike (direction.md 40.1a, 51.2c "One height"); "↺ 초기화" stays a text action.
-test('every filter control is 56px, and each toggle group is one row on a phone', async ({
+// Every control of the filter is 44px at every width and in both themes, the top row and the
+// 상세 조건 fold alike (direction.md 40.1b, 51.2c "One height"); "↺ 초기화" stays a text action.
+test('every filter control is 44px, and each toggle group is one row on a phone', async ({
   page,
 }) => {
   for (const width of [320, 390, 1280, 1440, 1920]) {
@@ -598,7 +598,7 @@ test('every filter control is 56px, and each toggle group is one row on a phone'
         expect(
           (await control.boundingBox())?.height,
           `${width} ${theme} ${await control.textContent()}`,
-        ).toBeCloseTo(56, 2);
+        ).toBeCloseTo(44, 2);
       }
     }
     // The reset is not a control of the row: a 44px text action (49).

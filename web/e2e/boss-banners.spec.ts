@@ -59,18 +59,23 @@ test('the list filter picks a boss from banner rows with the keys', async ({ pag
   await expect(list).toBeHidden();
   await expect(box(page)).toContainText(READ_BOSS.name);
   await expect(box(page).locator('img')).toHaveAttribute('alt', '');
-  // 56px in a filter, like the other condition boxes (direction.md 40.1a).
-  expect((await box(page).boundingBox())?.height).toBe(56);
+  // 44px and 240px in a filter; its open list keeps 384px (direction.md 40.1b).
+  const closed = await box(page).boundingBox();
+  expect(closed?.width).toBeCloseTo(240, 2);
+  expect(closed?.height).toBeCloseTo(44, 2);
+  await box(page).click();
+  expect((await list.boundingBox())?.width).toBeCloseTo(384, 2);
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(new RegExp(`[?&]boss=${READ_BOSS.key}(&|$)`));
 });
 
-test('a phone draws the rows 56px and the filter box 56px', async ({ page }) => {
+test('a phone draws the rows 56px and the filter box 44px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto(`/tactics?boss=${READ_BOSS.key}`);
   await waitFilterReady(page);
   await page.locator('details.filter-fold > summary').click();
   await expect(box(page)).toContainText(READ_BOSS.name);
-  expect((await box(page).boundingBox())?.height).toBe(56);
+  expect((await box(page).boundingBox())?.height).toBeCloseTo(44, 2);
   await box(page).click();
   const row = page.getByRole('option', { name: READ_BOSS.name, exact: true });
   await expect(row).toHaveAttribute('aria-selected', 'true');
@@ -129,9 +134,9 @@ async function longBossTest(
     await expectGapFromBanner(row, width < 768 ? 0.5 : 0.4);
     await expectFits(page, width, 'the open boss list with a long name');
 
-    // The filter's closed box stays 56px with the name on one line, cut with "…" (40.1a).
+    // The filter's closed box stays 44px with the name on one line (40.1b).
     await row.click();
-    expect((await box(page).boundingBox())?.height).toBe(56);
+    expect((await box(page).boundingBox())?.height).toBeCloseTo(44, 2);
     await expect(box(page).locator('.boss-row-name')).toHaveCSS('white-space', 'nowrap');
   } finally {
     await withDatabase((db) =>
