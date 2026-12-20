@@ -9,11 +9,13 @@ import {
   type Student,
 } from '../api';
 import { VisitorGuide } from '../components/Guards';
+import { MollulogImport } from '../components/mystudents/MollulogImport';
 import { StudentCard } from '../components/mystudents/StudentCard';
 import { StudentEditDialog } from '../components/mystudents/StudentEditDialog';
 import {
   DropdownFilters,
   type FilterState,
+  ImportLink,
   SheetFilters,
   SidePanel,
 } from '../components/mystudents/StudentFilters';
@@ -156,6 +158,7 @@ function StudentsView({
   const [order, setOrder] = useState<SortOrder>(() => defaultSort(data.anyReleasedOn));
   const [view, setViewState] = useState<ViewMode>(readView);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState<number | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -190,7 +193,12 @@ function StudentsView({
     [students, owned, filter, order, table],
   );
   const line = countLine(shown, owned, order, table);
-  const state: FilterState = { filter, setFilter, order, setOrder, view, setView };
+  const openImport = (opener: HTMLButtonElement | null) => {
+    if (adding !== null) return;
+    returnFocus.current = opener;
+    setImporting(true);
+  };
+  const state: FilterState = { filter, setFilter, order, setOrder, view, setView, openImport };
 
   const takeList = (list: MyStudents) =>
     setData((now) => (now ? { ...now, owned: ownedMap(list.students) } : now));
@@ -205,11 +213,11 @@ function StudentsView({
 
   // The card that opened the dialog may be filtered out by what was done in it.
   useEffect(() => {
-    if (editing === null && returnFocus.current?.isConnected === false) {
+    if (editing === null && !importing && returnFocus.current?.isConnected === false) {
       returnFocus.current = null;
       count.current?.focus();
     }
-  }, [editing]);
+  }, [editing, importing]);
 
   async function press(student: Student, button: HTMLButtonElement) {
     // One card at a time: not while an add or a table save is out, nor over an open dialog.
@@ -290,9 +298,22 @@ function StudentsView({
       {place === 'side' && (
         <div className="mys-side">
           <SidePanel state={state} />
+          <ImportLink onPress={openImport} />
         </div>
       )}
       {place === 'sheet' && <SheetFilters state={state} shown={shown.length} />}
+      {importing && (
+        <MollulogImport
+          students={students}
+          owned={owned}
+          returnFocus={returnFocus}
+          onSaved={(list, ids) => {
+            for (const id of ids) tableEdits.discard(id);
+            takeList(list);
+          }}
+          onClose={() => setImporting(false)}
+        />
+      )}
       {editing && editingMine && (
         <StudentEditDialog
           key={editing.student.id}

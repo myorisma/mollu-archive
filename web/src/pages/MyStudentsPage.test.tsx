@@ -645,9 +645,10 @@ describe('내 학생 (direction.md 67)', () => {
       const dropdown = () => document.getElementById(opener().getAttribute('aria-controls') ?? '');
       expect(reset()).toBeNull();
       await click(opener());
-      // No empty row: the groups are all the dropdown has.
+      // No empty row: the groups and the import link are all the dropdown has.
       expect([...(dropdown()?.children ?? [])].map((each) => each.classList[0])).toEqual([
         'mys-groups',
+        'text-action',
       ]);
 
       await click(screen.getByRole('button', { name: 'STRIKER 스트라이커' }));

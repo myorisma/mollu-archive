@@ -102,6 +102,28 @@ export function StudentsTable({
   );
 }
 
+/** A student's 28px face and whole name on one line. */
+export function FaceAndName({ student }: { student: Student }) {
+  const face = useFace(student.imageUrl);
+  return (
+    <span className="growth-who-in">
+      {face.src === null ? (
+        // No picture: the card's stand-in keeps its place, so the names start on one line.
+        <span className="spec-face mys-no-face" aria-hidden="true">
+          <span className="portrait-shape">
+            <span />
+          </span>
+        </span>
+      ) : (
+        <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
+      )}
+      <span className="mys-table-name" title={student.name}>
+        {student.name}
+      </span>
+    </span>
+  );
+}
+
 function Row({
   student,
   form,
@@ -115,7 +137,6 @@ function Row({
   onChange: (form: SpecForm) => void;
   onLeave: () => void;
 }) {
-  const face = useFace(student.imageUrl);
   const ids = useId();
   const row = useRef<HTMLTableRowElement>(null);
   const name = student.name;
@@ -135,21 +156,7 @@ function Row({
   return (
     <tr ref={row} onBlur={blur}>
       <th scope="row" className="growth-who">
-        <span className="growth-who-in">
-          {face.src === null ? (
-            // No picture: the card's stand-in keeps its place, so the names start on one line.
-            <span className="spec-face mys-no-face" aria-hidden="true">
-              <span className="portrait-shape">
-                <span />
-              </span>
-            </span>
-          ) : (
-            <StudentFace face={face} size={28} className="spec-face" formNo={student.formNo} />
-          )}
-          <span className="mys-table-name" title={name}>
-            {name}
-          </span>
-        </span>
+        <FaceAndName student={student} />
       </th>
       <td className="growth-group">
         <StarPicker
