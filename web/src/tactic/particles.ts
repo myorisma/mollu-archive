@@ -46,3 +46,11 @@ export function towards(word: string): string {
 export function subjectOf(word: string): string {
   return `${word}${ending(word) === 'none' ? '가' : '이'}`;
 }
+
+/**
+ * [word] with 와 or 과: "45와", "37과". A number goes by its last syllable read: a round ten,
+ * hundred or thousand (십, 백, 천) ends in a final consonant, as 영 does, which the trailing 0 gives.
+ */
+export function withOf(word: string): string {
+  return `${word}${ending(word) === 'none' ? '와' : '과'}`;
+}

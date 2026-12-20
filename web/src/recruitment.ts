@@ -9,7 +9,7 @@ import type {
   RecruitmentWarning,
   StackPrefill,
 } from './api';
-import { subjectOf } from './tactic/particles';
+import { subjectOf, withOf } from './tactic/particles';
 
 export type BannerType = RecruitmentBanner['type'];
 export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
@@ -237,7 +237,7 @@ export function warningText(
       return [`★3 수는 ${star3Count}명인데 고른 학생은 ${value}명이에요.`, null];
     case 'startStackDiffers':
       return [
-        `시작 스택 ${subjectOf(String(startStack ?? 0))} 지난 기록 ${name ?? '배너'}의 끝 스택 ${value}과 달라요.`,
+        `시작 스택 ${subjectOf(String(startStack ?? 0))} 지난 기록 ${name ?? '배너'}의 끝 스택 ${withOf(String(value))} 달라요.`,
         `이 사이에 ${scopeLabel} 배너에서 기록하지 않은 모집이 있었나요?`,
       ];
     case 'missingRecord':

@@ -563,6 +563,39 @@ describe('the form, after review', () => {
     expect(screen.getByText('코토네 픽업 기록이 빠져 있어요.')).toBeTruthy();
   });
 
+  it('asks for each warned banner once, however the answers come back', async () => {
+    const slow = held();
+    const warned = record({
+      banner: SAVED.banner,
+      warnings: [
+        { code: 'missingRecord', bannerId: 8 },
+        { code: 'missingRecord', bannerId: 9 },
+      ],
+    });
+    const named = (id: number, name: string) =>
+      Response.json(
+        recordPage({ banner: banner({ id, pickups: [{ id: 7, name }] }), record: null }),
+      );
+    const server = serve({
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: warned })),
+      'GET /api/v1/me/recruitment/records/8': () => named(8, '코토네'),
+      'GET /api/v1/me/recruitment/records/9': async () => {
+        await slow.gate;
+        return named(9, '별둘');
+      },
+    });
+    await open('/me/recruitment/1');
+    await slow.release();
+    await act(() => settle());
+    expect(screen.getByText('코토네 픽업 기록이 빠져 있어요.')).toBeTruthy();
+    expect(screen.getByText('별둘 픽업 기록이 빠져 있어요.')).toBeTruthy();
+    const asked = server.requests().filter((line) => /records\/(8|9)$/.test(line));
+    expect(asked.sort()).toEqual([
+      'GET /api/v1/me/recruitment/records/8',
+      'GET /api/v1/me/recruitment/records/9',
+    ]);
+  });
+
   it('sends one DELETE however often 삭제 is pressed', async () => {
     const slow = held();
     const server = serve({

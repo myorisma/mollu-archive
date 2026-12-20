@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectOf, subjectOf, towards } from './particles';
+import { objectOf, subjectOf, towards, withOf } from './particles';
 
 describe('objectOf', () => {
   it('takes 를 after no final consonant and 을 after one, ㄹ too', () => {
@@ -33,5 +33,17 @@ describe('subjectOf', () => {
     expect(subjectOf('45')).toBe('45가');
     expect(subjectOf('37')).toBe('37이');
     expect(subjectOf('10')).toBe('10이');
+  });
+});
+
+describe('numbers as they are read', () => {
+  const numbers = ['0', '2', '3', '10', '45', '100', '200'];
+
+  it('take 와 or 과 by the last syllable read: 영, 이, 삼, 십, 오, 백, 백', () => {
+    expect(numbers.map(withOf)).toEqual(['0과', '2와', '3과', '10과', '45와', '100과', '200과']);
+  });
+
+  it('take 이 or 가 the same way', () => {
+    expect(numbers.map(subjectOf)).toEqual(['0이', '2가', '3이', '10이', '45가', '100이', '200이']);
   });
 });

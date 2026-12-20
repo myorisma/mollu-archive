@@ -173,6 +173,15 @@ describe('the warnings', () => {
     ]);
   });
 
+  it('read the stack numbers with the right particle', () => {
+    expect(
+      warningText(
+        { code: 'startStackDiffers', bannerId: 7, value: 45 },
+        { ...ctx, startStack: 2 },
+      )[0],
+    ).toBe('시작 스택 2가 지난 기록 코토네 픽업의 끝 스택 45와 달라요.');
+  });
+
   it('give the reason a record is manual', () => {
     expect(manualReasonText('twoPickups')).toBe('픽업 학생이 둘인 배너예요.');
     expect(manualReasonText('ownChoice')).toBe('직접 고른 천장 결과예요.');

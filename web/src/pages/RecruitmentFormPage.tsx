@@ -162,11 +162,24 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         .filter((id): id is number => id != null && context !== null && !context.banners.has(id)),
     ),
   ].join(',');
+  // Each banner is asked once: an answer shrinks [unnamed] and must not cancel the others.
+  const asked = useRef(new Set<number>());
+  const lookups = useRef<AbortController | null>(null);
+  // Declared before the lookups, so it runs first: a remount (StrictMode) cancels and asks again.
+  useEffect(() => {
+    const controller = new AbortController();
+    lookups.current = controller;
+    return () => {
+      controller.abort();
+      asked.current.clear();
+    };
+  }, []);
   useEffect(() => {
     if (unnamed === '') return;
-    const controller = new AbortController();
     for (const id of unnamed.split(',').map(Number)) {
-      fetchRecruitmentRecord(id, controller.signal)
+      if (asked.current.has(id)) continue;
+      asked.current.add(id);
+      fetchRecruitmentRecord(id, lookups.current?.signal)
         .then((found) =>
           setContext(
             (before) =>
@@ -176,7 +189,6 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         // shortcut: a failed lookup keeps the general line; the warning itself still shows.
         .catch(() => {});
     }
-    return () => controller.abort();
   }, [unnamed]);
 
   const editing = Boolean(page?.record);
