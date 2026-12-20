@@ -15,6 +15,12 @@ import { useToast } from '../Toast';
 /** How long after focus leaves a changed row the changed rows are saved (67.2). */
 export const ROW_SAVE_DELAY_MS = 1500;
 
+// The last run of saves, which may outlive the screen that started it.
+let lastRun: Promise<void> = Promise.resolve();
+
+/** Resolves once no table save is out: the list asked for before that may still hold old values. */
+export const tableSaved = (): Promise<void> => lastRun;
+
 export type TableEdits = {
   /** The rows typed into and not saved yet, by student ID. */
   edits: ReadonlyMap<number, SpecForm>;
@@ -113,6 +119,7 @@ export function useTableEdits(
       run.current = null;
       setSaving(false);
     })();
+    lastRun = run.current;
     return run.current;
   }, [send]);
 
@@ -140,7 +147,9 @@ export function useTableEdits(
     setLogoutQuestion(async () => {
       telling.current = true;
       await flush();
-      return now.current.edits.size === 0;
+      if (now.current.edits.size === 0) return true;
+      now.current.toast('error', '저장하지 못한 값이 있어 로그아웃하지 않았습니다.');
+      return false;
     });
     return () => {
       window.removeEventListener('beforeunload', hold);
@@ -170,6 +179,7 @@ export function useTableEdits(
     discard: (id) => {
       const next = new Map(now.current.edits);
       if (next.delete(id)) put(next);
+      setProblems((current) => new Map([...current].filter(([each]) => each !== id)));
     },
   };
 }

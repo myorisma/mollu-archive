@@ -18,7 +18,7 @@ import {
   SidePanel,
 } from '../components/mystudents/StudentFilters';
 import { StudentsTable } from '../components/mystudents/StudentsTable';
-import { useTableEdits } from '../components/mystudents/tableEdits';
+import { tableSaved, useTableEdits } from '../components/mystudents/tableEdits';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import {
@@ -84,7 +84,10 @@ function MyStudentsScreen() {
   useEffect(() => {
     const controller = new AbortController();
     setFailed(null);
-    Promise.all([fetchStudents(controller.signal), fetchMyStudents(controller.signal)])
+    Promise.all([
+      fetchStudents(controller.signal),
+      tableSaved().then(() => fetchMyStudents(controller.signal)),
+    ])
       .then(([list, mine]) =>
         setData({
           students: list.students,

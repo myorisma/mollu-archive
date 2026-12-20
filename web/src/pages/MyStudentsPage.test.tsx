@@ -588,4 +588,73 @@ describe('내 학생 (direction.md 67)', () => {
     fireEvent.click(screen.getByRole('radio', { name: '3성' }));
     expect(wrong('전용무기 레벨')).toBe(false);
   });
+
+  it('forgets a wrong table cell once the edit dialog has saved the student', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    const level = () => screen.getByRole<HTMLInputElement>('textbox', { name: '아루 레벨' });
+    fireEvent.change(level(), { target: { value: '999' } });
+    await click(screen.getByRole('button', { name: '간략히' }));
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Lv 레벨' }), {
+      target: { value: '90' },
+    });
+    await click(within(dialog).getByRole('button', { name: '저장' }));
+    await click(screen.getByRole('button', { name: '자세히' }));
+    expect(level().value).toBe('90');
+    expect(level().getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('says a logout was stopped by a wrong value or a failed save', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': () => new Response(null, { status: 500 }),
+    });
+    await open();
+    for (const value of ['999', '90']) {
+      fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), { target: { value } });
+      await click(screen.getAllByRole('button', { name: '로그아웃' })[0]);
+      const said = screen.getByText('저장하지 못한 값이 있어 로그아웃하지 않았습니다.');
+      await click(
+        within(said.closest('.toast') as HTMLElement).getByRole('button', { name: '닫기' }),
+      );
+    }
+    expect(server.requests()).not.toContain('POST /logout');
+  });
+
+  it('asks for the list only after the save that left with the screen', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    const put = deferred();
+    let mine = [owned(10, { spec: { star: 5 } })];
+    const server = serve([], {
+      'GET /api/v1/me/students': () => Response.json({ students: mine }),
+      'PUT /api/v1/me/students': () => put.promise,
+    });
+    const router = await open();
+    fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨' }), {
+      target: { value: '90' },
+    });
+    const move = (to: string) =>
+      act(async () => {
+        await router.navigate(to);
+        await settle();
+      });
+    await move('/me');
+    await move('/me/students');
+    const asked = () =>
+      server.requests().filter((each) => each === 'GET /api/v1/me/students').length;
+    expect(asked()).toBe(1);
+    mine = [owned(10, { spec: { star: 5, level: 90 } })];
+    await act(async () => {
+      put.resolve(Response.json({ students: mine }));
+      await settle();
+    });
+    expect(asked()).toBe(2);
+    expect(screen.getByRole('textbox', { name: '아루 레벨' })).toHaveProperty('value', '90');
+  });
 });
