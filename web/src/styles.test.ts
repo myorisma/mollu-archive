@@ -1438,6 +1438,15 @@ describe('the folds and the season box (direction.md 29.2)', () => {
   });
 });
 
+describe('the panel of a save that did not go through', () => {
+  // WebKit scrolls the focused 다시 불러오기 to the very top: without the margin it and the panel's
+  // words are behind the sticky bar, and Enter drops the edits unseen (e2e/editor.spec.ts).
+  it('stops the scroll under the sticky bar, with room for the words above the focused button', () => {
+    expect(onlyRule('.editor-panel').get('scroll-margin-top')).toBe('5.5rem');
+    expect(onlyRule('.editor-panel [data-focus]').get('scroll-margin-top')).toBe('14rem');
+  });
+});
+
 describe('the game button family as the primary (direction.md 5.2, 30)', () => {
   const FAMILY = '.ig-sub, .ig-ok, .ig-final, .ig-danger';
 
@@ -1558,6 +1567,8 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
     // The red word retired (direction.md 5.2 "Four colours by role"): the red is ig-danger.
     expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toEqual([]);
+    // No element has the old .button class either: a rule on it would style nothing.
+    expect(RULES.filter((rule) => /\.button(?![\w-])/.test(rule.selector))).toEqual([]);
   });
 
   it('dashes an off button in forced colors', () => {

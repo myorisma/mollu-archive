@@ -1,56 +1,7 @@
 /*
- * Buttons (direction.md 4.4, 5.2). Off is aria-disabled, not disabled, so the focus stays: drawn
- * with tokens and a dashed edge, never faded with opacity. Motion is only for those who have not
- * asked for less (direction.md 4.7): without it, only the colors change.
+ * Bare-text buttons (direction.md 5.2). Off is aria-disabled, not disabled, so the focus stays. The
+ * game's button family and .tool-button are in editor-controls.css.
  */
-
-/* The secondary button: a straight box on paper. The Google login is a link and my info's logout
-   a button, so it is laid out for both. */
-.button {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: var(--size-md);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-short);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.button:where(:not([aria-disabled="true"])):hover {
-  background: var(--fog);
-}
-
-.button:active {
-  background: var(--mist);
-}
-
-/* After hover and press: an off button keeps no background. */
-.button[aria-disabled="true"] {
-  border-style: dashed;
-  background: none;
-  color: var(--ink-muted);
-  cursor: default;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .button {
-    transition:
-      background-color 120ms,
-      transform 80ms;
-  }
-
-  .button:not([aria-disabled="true"]):active {
-    transform: translateY(1px);
-  }
-}
 
 /* A button drawn as bare text: the logout of the account place, which the sidebar's foot gives its
    own look (.frame-foot .link-button, direction.md 31.1), and the share window's 로그인. */
