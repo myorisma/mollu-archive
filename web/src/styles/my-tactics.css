@@ -149,16 +149,15 @@
 }
 
 /* The gradient ends 1rem into the art box; a soft top-left band keeps line 1 readable where a long
-   boss name reaches over the art. */
+   boss name reaches over the art. The band's width is its background-size: Chromium drops the
+   whole background when an ellipse's own size adds a length to a percentage (the 미래시 card's
+   --info). */
 .ig-scrim {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(
-      ellipse calc(var(--info) + 9rem) 4.5rem at 0 0,
-      var(--mine-scrim-mid) 55%,
-      transparent
-    ),
+    radial-gradient(ellipse 100% 4.5rem at 0 0, var(--mine-scrim-mid) 55%, transparent) 0 0 /
+    calc(var(--info) + 9rem) 100% no-repeat,
     linear-gradient(
       to right,
       var(--mine-scrim-start) 0,
