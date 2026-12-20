@@ -257,7 +257,7 @@ function updateMember(
 }
 
 /** [spec] with [value] at [path], or without it for null; a group left empty goes with it. */
-function changedSpec(spec: MemberSpec, path: SpecPath, value: number | null): MemberSpec {
+export function changedSpec(spec: MemberSpec, path: SpecPath, value: number | null): MemberSpec {
   const [key, sub] = path.split('.') as [keyof MemberSpec, string | undefined];
   const next: Record<string, unknown> = { ...spec };
   if (key === 'equipmentTiers') {

@@ -125,6 +125,9 @@ enum class SpriteImage(
     /** The pattern of the yellow final button (the sign-up's 가입하기), `button.finalPattern`. */
     BUTTON_FINAL_PATTERN("btn-fin-pattern", "c40d5213f1ed5d79d0bc04ea4f9c80e053b600256500a7b677c3800268cc443c"),
 
+    /** The pattern of the red danger button (삭제, 탈퇴, 버리기), `button.dangerPattern`. */
+    BUTTON_DANGER_PATTERN("btn-red-pattern", "4b240bc5b248176021e9784bb936f10554fb42cee1f69ae5ab842b5e376d8d10"),
+
     /** The like heart (the pressed like button and the tactic list card's like mark), `common.heart`. */
     HEART("heart", "91a1e3ac900c9da7b206acb5f928723442c65b5368a2bb4f9b6c548995352624"),
 

@@ -1,6 +1,7 @@
 import { type FormEvent, type RefObject, useId, useRef, useState } from 'react';
 import { textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { IgField } from '../IgField';
 
 /**
@@ -38,6 +39,9 @@ export function TextDialog({
   // 바꾸기 stays on (51.4): a press with nothing to store focuses the field and says why.
   const [missed, setMissed] = useState(false);
   const emptyShown = missed && empty;
+  // The dialog's yes the yellow ig-final, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('final', { small: true });
+  const no = useGameButton('sub', { small: true });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,10 +82,10 @@ export function TextDialog({
           </p>
         </div>
         <p className="dialog-actions">
-          <button type="submit" className="button">
+          <button type="submit" className={yes.className} style={yes.style}>
             바꾸기
           </button>
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className={no.className} style={no.style} onClick={onClose}>
             취소
           </button>
         </p>

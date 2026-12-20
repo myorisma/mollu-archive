@@ -510,7 +510,7 @@
   scroll-margin-top: 5.5rem;
 }
 
-.editor-panel .button {
+.editor-panel [data-focus] {
   scroll-margin-top: 14rem;
 }
 

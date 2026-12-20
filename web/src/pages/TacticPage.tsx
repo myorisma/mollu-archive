@@ -100,7 +100,7 @@ export function TacticPage({ publicId, popup = false }: { publicId: string; popu
           <p className="read-retry">
             <button
               type="button"
-              className="button"
+              className="text-action"
               aria-disabled={state.retrying || undefined}
               onClick={retry}
             >

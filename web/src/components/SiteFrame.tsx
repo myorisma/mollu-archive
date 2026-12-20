@@ -1,9 +1,19 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link, useLocation } from 'react-router';
 import { useAccount, viewerOf } from '../account';
+import { useTwoRowPlace } from '../accountRows';
 import { teacherName } from '../displayName';
 import { INQUIRY_PATH, type InquiryArrival } from '../inquiry';
 import { useInquiryCount } from '../inquiryCount';
+import { MY_STUDENTS_PATH } from '../myStudents';
 import { toggleFold, useFoldedGroups } from '../navFold';
 import {
   chooseRail,
@@ -12,6 +22,7 @@ import {
   railFor,
   useChosenRail,
   useMediaQuery,
+  usePanelNarrow,
 } from '../navRail';
 import { type FrameNavGroup, frameNavFor, navRootProps } from '../siteFrameNav';
 import { isCurrentItem, LOGIN_ICON } from '../siteNav';
@@ -20,6 +31,8 @@ import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
 import { LogoutButton } from './LogoutButton';
 import { MenuToggle } from './MenuToggle';
+import { NavList } from './NavList';
+import { onScrollAway, placeFlyout, useRailCurrentInView, useRailLabels } from './railFloats';
 import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
 import { ThemeToggle } from './ThemeToggle';
 import { ToastProvider } from './Toast';
@@ -73,9 +86,22 @@ export function SiteFrame({ path, children }: Props) {
   const chosenRail = useChosenRail();
   const besidePage = useMediaQuery(RAIL_SCREEN_QUERY);
   const narrowForEditor = useMediaQuery(EDITOR_RAIL_QUERY);
-  const rail = railFor(chosenRail, path, { besidePage, narrowForEditor });
+  // 내 학생 collapses the sidebar while its filter panel would not fit beside it (67.1).
+  const railNow = useRef(false);
+  const narrowForPanel = usePanelNarrow(
+    mainRef,
+    path === MY_STUDENTS_PATH && besidePage && chosenRail === null,
+    railNow,
+  );
+  const rail = railFor(chosenRail, path, { besidePage, narrowForEditor, narrowForPanel });
+  railNow.current = rail;
+  // The sidebar is on screen and open: not the rail, not hidden under 64rem.
+  const sideOpen = besidePage && !rail;
   const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
+  const layout = groups.map((group) => group.id).join();
+  useRailLabels(sideRef, rail, layout);
+  useRailCurrentInView(sideRef, rail, path, layout);
   // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").
   // Widening past 64rem closes it for good, so narrowing again does not open it unasked.
   if (besidePage && menu.open) menu.close();
@@ -159,12 +185,26 @@ export function SiteFrame({ path, children }: Props) {
           fold={fold}
           badges={badges}
           flyout={rail ? flyout : undefined}
+          scrolls={sideOpen}
           onNavigate={flyout.close}
         />
-        <FrameFoot alert={alert} onLogoutError={setLogoutError} flyout={rail ? flyout : undefined}>
+        <FrameFoot
+          alert={alert}
+          onLogoutError={setLogoutError}
+          flyout={rail ? flyout : undefined}
+          remembersRows={sideOpen}
+        >
           {/* The collapse and expand button ends the foot, the sidebar's last stop: one element in
               both states, so the focus stays on it (31.1 "Focus order", 31.2). */}
-          <button type="button" className="frame-collapse" onClick={() => chooseRail(!rail)}>
+          <button
+            type="button"
+            className="frame-collapse"
+            onClick={(event) => {
+              // WebKit gives a pressed button no focus, and the rail keeps the focused one in view.
+              if (!rail) event.currentTarget.focus();
+              chooseRail(!rail);
+            }}
+          >
             <NavIcon d={PANEL} />
             <span className="rail-tip">{rail ? '사이드 메뉴 펼치기' : '사이드 메뉴 접기'}</span>
           </button>
@@ -199,11 +239,30 @@ type Flyout = {
 /**
  * One flyout open at a time, for the screen it was opened on and only in the rail. A press opens
  * it; Esc in it or on its button (the focus back to the button), a press outside it, a press on
- * another icon, or the focus leaving it closes it. Its element is the one marked `data-flyout` with its id.
+ * another icon, the focus leaving it, or the rail's scroll closes it. Its element is the one marked
+ * `data-flyout` with its id.
  */
 function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | null>): Flyout {
   const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);
   const openId = rail && openOn?.path === path ? openOn.id : null;
+
+  // Beside its icon before it is painted, and gone when the rail scrolls the icon away from it.
+  useLayoutEffect(() => {
+    const rail = side.current;
+    const owner = openId && rail?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
+    if (!rail || !owner) return;
+    const stopPlacing = placeFlyout(owner);
+    const stopWatching = onScrollAway(rail, () => {
+      // A focus inside goes to the icon, not to nothing; the person's scroll stays.
+      if (owner.contains(document.activeElement))
+        owner.querySelector('button')?.focus({ preventScroll: true });
+      setOpenOn(null);
+    });
+    return () => {
+      stopPlacing();
+      stopWatching();
+    };
+  }, [openId, side]);
 
   useEffect(() => {
     const owner = openId && side.current?.querySelector<HTMLElement>(`[data-flyout="${openId}"]`);
@@ -281,6 +340,7 @@ function FrameNav({
   fold,
   badges,
   flyout,
+  scrolls = false,
   onNavigate,
 }: {
   className: string;
@@ -291,6 +351,8 @@ function FrameNav({
   badges: Record<string, number | null>;
   /** In the rail: a group's head opens its items in a flyout instead of folding them. */
   flyout?: Flyout;
+  /** In the open sidebar: the list of the named groups scrolls by itself (NavList.tsx). */
+  scrolls?: boolean;
   /** A press on an item: the drawer or the flyout closes, its own item included. */
   onNavigate?: () => void;
 }) {
@@ -377,12 +439,17 @@ function FrameNav({
   };
   // The four tiles, then the named groups in the list, the one part of the sidebar that scrolls
   // (31.1 "Only the menu list scrolls"), then 제안/문의 under it, outside every group (66.1).
+  const named = groups.filter((each) => each.label !== undefined);
   return (
     <nav className={`frame-nav ${className}`} aria-label="사이트">
       {groups.filter((each) => each.label === undefined).map(renderGroup)}
-      <div className="frame-nav-list">
-        {groups.filter((each) => each.label !== undefined).map(renderGroup)}
-      </div>
+      <NavList
+        scrolls={scrolls}
+        path={path}
+        hasCurrent={named.some((each) => each.items.some((item) => isCurrentItem(item, path)))}
+      >
+        {named.map(renderGroup)}
+      </NavList>
       <InquiryItem path={path} onNavigate={onNavigate} />
     </nav>
   );
@@ -415,19 +482,23 @@ function InquiryItem({ path, onNavigate }: { path: string; onNavigate?: () => vo
 /**
  * The sidebar's foot (31.1 "Sidebar foot"), also the drawer's end: a member's "{이름} 선생님"
  * and 로그아웃 with the logout failure band under them, or a guest's blue 로그인, which opens the
- * login popup (5.10a); nothing in that place while the account loads. Then the mode button, and in
+ * login popup (5.10a); while the account loads that place is empty but keeps its height, so the
+ * answer moves nothing (31.1 "Account place, one height"). Then the mode button, and in
  * the sidebar the collapse button at the end of its row.
  */
 function FrameFoot({
   alert,
   onLogoutError,
   flyout,
+  remembersRows = false,
   children,
 }: {
   alert: string | null;
   onLogoutError: (message: string | null) => void;
   /** In the rail: the foot is icons (31.2). */
   flyout?: Flyout;
+  /** In the open sidebar on screen: a plate of two rows is remembered (accountRows.ts). */
+  remembersRows?: boolean;
   /** The sidebar's collapse button, last; the same root keeps it one element in both states. */
   children?: ReactNode;
 }) {
@@ -436,7 +507,7 @@ function FrameFoot({
       {flyout ? (
         <RailFoot alert={alert} onLogoutError={onLogoutError} flyout={flyout} />
       ) : (
-        <OpenFoot alert={alert} onLogoutError={onLogoutError} />
+        <OpenFoot alert={alert} onLogoutError={onLogoutError} remembersRows={remembersRows} />
       )}
       {children}
     </div>
@@ -461,26 +532,32 @@ function AccountName({ me }: { me: Parameters<typeof teacherName>[0] }) {
 function OpenFoot({
   alert,
   onLogoutError,
+  remembersRows,
 }: {
   alert: string | null;
   onLogoutError: (message: string | null) => void;
+  remembersRows: boolean;
 }) {
   const { account } = useAccount();
   const viewer = viewerOf(account);
+  const place = useRef<HTMLDivElement>(null);
+  const twoRows = useTwoRowPlace(place, account, remembersRows);
   return (
     <>
-      {account.status === 'member' && (
-        <div className="frame-account">
-          <AccountName me={account.me} />
-          <LogoutButton className="link-button" onError={onLogoutError} />
-        </div>
-      )}
+      <div ref={place} className="frame-account-place" data-rows={twoRows ? 2 : undefined}>
+        {account.status === 'member' && (
+          <div className="frame-account">
+            <AccountName me={account.me} />
+            <LogoutButton className="link-button" onError={onLogoutError} />
+          </div>
+        )}
+        {viewer === 'guest' && <GuestPlace />}
+      </div>
       {alert && (
         <p role="alert" className="frame-alert">
           {alert}
         </p>
       )}
-      {viewer === 'guest' && <GuestPlace />}
       <ThemeToggle />
     </>
   );
@@ -535,42 +612,44 @@ function RailFoot({
   };
   return (
     <>
-      {account.status === 'member' && (
-        <div className="frame-rail-account" data-flyout="account" data-open={open || undefined}>
+      <div className="frame-account-place">
+        {account.status === 'member' && (
+          <div className="frame-rail-account" data-flyout="account" data-open={open || undefined}>
+            <button
+              type="button"
+              className="frame-rail-button"
+              aria-expanded={open}
+              aria-controls={panelId}
+              onClick={() => flyout.toggle('account')}
+            >
+              <NavIcon d={PERSON} />
+              <span className="rail-tip">{teacherName(account.me)}</span>
+            </button>
+            <div id={panelId} className="frame-flyout" hidden={!open}>
+              <div className="frame-account">
+                <AccountName me={account.me} />
+                <LogoutButton className="link-button" onError={onError} />
+              </div>
+              {alert && <p className="frame-alert">{alert}</p>}
+            </div>
+            <p role="alert" className="visually-hidden">
+              {alert}
+            </p>
+          </div>
+        )}
+        {viewer === 'guest' && (
           <button
+            ref={door}
             type="button"
             className="frame-rail-button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => flyout.toggle('account')}
+            aria-haspopup="dialog"
+            onClick={() => openLogin({ returnFocus: door })}
           >
-            <NavIcon d={PERSON} />
-            <span className="rail-tip">{teacherName(account.me)}</span>
+            <NavIcon d={LOGIN_ICON} />
+            <span className="rail-tip">로그인</span>
           </button>
-          <div id={panelId} className="frame-flyout" hidden={!open}>
-            <div className="frame-account">
-              <AccountName me={account.me} />
-              <LogoutButton className="link-button" onError={onError} />
-            </div>
-            {alert && <p className="frame-alert">{alert}</p>}
-          </div>
-          <p role="alert" className="visually-hidden">
-            {alert}
-          </p>
-        </div>
-      )}
-      {viewer === 'guest' && (
-        <button
-          ref={door}
-          type="button"
-          className="frame-rail-button"
-          aria-haspopup="dialog"
-          onClick={() => openLogin({ returnFocus: door })}
-        >
-          <NavIcon d={LOGIN_ICON} />
-          <span className="rail-tip">로그인</span>
-        </button>
-      )}
+        )}
+      </div>
       <ThemeToggle />
     </>
   );

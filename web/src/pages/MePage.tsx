@@ -26,6 +26,7 @@ import {
   withdraw,
 } from '../api';
 import { Dialog } from '../components/Dialog';
+import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { DiscordMark, GoogleMark } from '../components/LoginMarks';
 import { Namecard } from '../components/Namecard';
@@ -365,6 +366,9 @@ function UnlinkDialog({
   onCancel: () => void;
   returnFocus: RefObject<HTMLElement | null>;
 }) {
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
+  const no = useGameButton('sub', { small: true });
   return (
     <Dialog
       title={`${PROVIDER_NAMES[provider]} 연결 끊기`}
@@ -383,7 +387,8 @@ function UnlinkDialog({
       <p className="dialog-actions">
         <button
           type="button"
-          className="tool-button danger"
+          className={yes.className}
+          style={yes.style}
           aria-disabled={busy || undefined}
           onClick={() => {
             if (!busy) onConfirm();
@@ -391,7 +396,12 @@ function UnlinkDialog({
         >
           {busy ? '끊는 중' : '연결 끊기'}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={onCancel}>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={onCancel}
+        >
           취소
         </button>
       </p>

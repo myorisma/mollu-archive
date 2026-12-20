@@ -30,8 +30,7 @@
   font-size: var(--size-xs);
 }
 
-/* The student and the switch columns are sticky: a cell the focus scrolls to stops right of them,
-   not under them (the scroll padding is their width and the 2px line). */
+/* The student and the switch columns are sticky (the scroll cue and padding: table-cue.css). */
 .growth-scroll {
   --growth-who: 10rem;
   --growth-switch: 4.5rem;
@@ -39,9 +38,13 @@
 
   position: relative;
   overflow-x: auto;
-  scroll-padding-inline-start: calc(var(--growth-who) + var(--growth-perfect) + 2px);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
+}
+
+/* The end's mark follows the box's corners. */
+.table-cue:has(> .growth-scroll)::after {
+  border-radius: 0 var(--radius-m) var(--radius-m) 0;
 }
 
 .growth-table {
@@ -354,10 +357,18 @@
 
 /* On a phone the table bleeds through the fold's 8px inset to the fold's edges, which are the 편성
    surface's inner edges (the fold bleeds too, below), so the room right of the sticky columns holds
-   a number cell at 320 (direction.md 51.1, docs PR 329). Its side borders and corners go with it. */
+   a number cell at 320 (direction.md 51.1, docs PR 329). The scroll cue goes out with it, and its side
+   borders and corners go. */
 @media (width < 40rem) {
-  .party-setup .growth-scroll {
+  .party-setup .table-cue {
     margin-inline: calc(-1 * var(--space-2));
+  }
+
+  .party-setup .table-cue::after {
+    border-radius: 0;
+  }
+
+  .party-setup .growth-scroll {
     border-inline: 0;
     border-radius: 0;
   }
@@ -495,6 +506,7 @@
 
 /* The phone's chip (option S4): the value as stars and digits, "–" when empty. */
 .star-chip {
+  position: relative; /* Holds its hidden name, so that it widens no scroller. */
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);

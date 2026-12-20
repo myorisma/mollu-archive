@@ -214,9 +214,8 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   },
   { foreground: '--sub-ink', backgrounds: ['--sub-plate'], minimum: 4.5 },
   { foreground: '--line-strong', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
-  // A field's words, its placeholder and its bottom edge on its fill; a word toggle's picked pill
-  // (direction.md 51.2).
-  { foreground: '--ink', backgrounds: ['--field', '--field-pick'], minimum: 4.5 },
+  // A field's words, its placeholder and its bottom edge on its fill (direction.md 51.2).
+  { foreground: '--ink', backgrounds: ['--field'], minimum: 4.5 },
   { foreground: '--ink-muted', backgrounds: ['--field'], minimum: 4.5 },
   { foreground: '--line-strong', backgrounds: ['--field'], minimum: 3 },
   { foreground: '--focus', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
@@ -589,6 +588,7 @@ describe('the type', () => {
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
+      '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',
@@ -677,10 +677,12 @@ describe('the student faces', () => {
   it('are never drawn in gray', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
-    // holds no face (5.8 "Locked editor"); nothing else, and no face.
+    // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
+    // user's decision (67.2). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
+      '.mys-card.is-missing :is(.portrait-face, .portrait-image): grayscale(1) contrast(0.85)',
     ]);
   });
 });
@@ -1012,11 +1014,12 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
     expect([...focused]).toEqual([['color', 'transparent']]);
   });
 
-  it('scroll a focused cell clear of the sticky student and 퍼펙트 적용 columns, by their widths', () => {
-    const scroller = onlyRule('.growth-scroll');
-    expect(scroller.get('scroll-padding-inline-start')).toBe(
-      'calc(var(--growth-who) + var(--growth-perfect) + 2px)',
+  it('scroll a focused cell clear of the sticky columns, as wide as measured, and of the shade', () => {
+    expect(onlyRule('.table-cue > [role="group"]').get('scroll-padding-inline')).toBe(
+      'var(--edge) 1rem',
     );
+    expect(onlyRule('.table-cue.has-start::before').get('left')).toBe('var(--edge)');
+    const scroller = onlyRule('.growth-scroll');
     expect(scroller.get('--growth-perfect')).toBe(
       'calc(var(--growth-switch) + 2 * var(--space-2) + 1px)',
     );
@@ -1025,6 +1028,21 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
     expect(perfect.get('width')).toBe('var(--growth-perfect)');
     expect(onlyRule('.growth-table .growth-who').get('width')).toBe('var(--growth-who)');
     expect(onlyRule('.growth-switch').get('width')).toBe('var(--growth-switch)');
+  });
+
+  it('keep the star digits of the read table under its fixed names', () => {
+    expect(onlyRule('.spec-star').get('isolation')).toBe('isolate');
+  });
+
+  it('keep a line at both sides in forced colors, which drop the shades and the shadow lines', () => {
+    const forced = ['@media (forced-colors: active)'];
+    const start = onlyRule('.table-cue:is(.has-start, .has-end)::before', forced);
+    expect(start.get('border-left')).toBe('2px solid var(--line-strong)');
+    expect(start.get('left')).toBe('calc(var(--edge) - 2px)');
+    expect(start.get('background')).toBe('none');
+    expect(onlyRule('.table-cue.has-end::after', forced)).toEqual(
+      new Map([['background', 'none']]),
+    );
   });
 
   // direction.md 32.2: the student's name never wraps and the column keeps its width.
@@ -1115,7 +1133,7 @@ describe('the terrain icons', () => {
   });
 
   it('show the whole picture on the 보스 정보 pick buttons (32px)', () => {
-    const xl = onlyRule('.choice .game-icon.terrain-icon.is-xl');
+    const xl = onlyRule('.segments .game-icon.terrain-icon.is-xl');
     expect([xl.get('width'), xl.get('height'), xl.get('mask-size')]).toEqual([
       '2rem',
       '2rem',
@@ -1191,6 +1209,80 @@ describe('the vertical place of digits and Latin capitals (direction.md 3.4)', (
     for (const property of ['margin', 'padding', 'line-height', 'display', 'transform']) {
       expect(onlyRule('.num').has(property)).toBe(false);
     }
+  });
+});
+
+// direction.md 31.1 "Account place, one height" and "More below, more above".
+describe('the sidebar account place and the menu list cue', () => {
+  const wide = ['@media (width >= 64rem)'];
+  const forced = [...wide, '@media (forced-colors: active)'];
+  const scroll = '.frame-side:not([data-collapsed]) .frame-nav-scroll';
+
+  it("keeps the plate's height, two rows' when remembered, an icon's in the rail", () => {
+    expect(onlyRule('.frame-account-place').get('min-height')).toBe('2.9375rem');
+    expect(onlyRule('.frame-account-place[data-rows="2"]').get('min-height')).toBe('4.375rem');
+    expect(
+      onlyRule('.frame-side[data-collapsed] .frame-account-place', wide).get('min-height'),
+    ).toBe('2.75rem');
+  });
+
+  it('draws the cue over the rows, lets presses through, and keeps the line in forced colors', () => {
+    const both = `${scroll}.has-start::before, ${scroll}.has-end::after`;
+    expect(onlyRule(both, wide).get('pointer-events')).toBe('none');
+    expect(onlyRule(both, wide).get('height')).toBe('1rem');
+    expect(onlyRule(`${scroll}.has-start::before`, wide).get('border-top')).toBe(
+      '2px solid var(--line-strong)',
+    );
+    expect(onlyRule(`${scroll}.has-end::after`, wide).get('border-bottom')).toBe(
+      '2px solid var(--line-strong)',
+    );
+    expect([...onlyRule(both, forced)]).toEqual([['background', 'none']]);
+  });
+
+  it('scrolls the whole open sidebar, its foot at the end, where its parts do not fit', () => {
+    expect(onlyRule('.site-frame > .frame-side', wide).get('overflow-y')).toBe('auto');
+    expect(onlyRule('.frame-side .frame-foot', wide).has('position')).toBe(false);
+    expect(onlyRule('.site-frame > .frame-side', wide).get('scrollbar-width')).toBe('thin');
+    // On the sidebar, not its list: the wheel goes on from the list's end to the sidebar.
+    expect(
+      onlyRule('.site-frame > .frame-side:not([data-collapsed])', wide).get('overscroll-behavior'),
+    ).toBe('contain');
+    expect(
+      onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).has(
+        'overscroll-behavior',
+      ),
+    ).toBe(false);
+    // In px: a percentage basis would count the whole list into the menu's height.
+    expect(onlyRule(scroll, wide).get('flex')).toBe('1 1 0px');
+    expect(onlyRule(scroll, wide).get('min-height')).toBe('calc(6rem + 8px)');
+    // The rail scrolls by the same rule, its foot at the end too (31.2).
+    const rail = onlyRule('.site-frame > .frame-side[data-collapsed]', wide);
+    expect(rail.has('overflow')).toBe(false);
+    expect(rail.has('overflow-y')).toBe(false);
+    expect(onlyRule('.frame-side[data-collapsed] .frame-foot', wide).has('position')).toBe(false);
+  });
+
+  it('keeps a row the focus scrolls to clear of the cue', () => {
+    expect(
+      onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).get(
+        'scroll-padding-block',
+      ),
+    ).toBe('1rem');
+  });
+
+  it('puts the skip link over the rail, under the toasts', () => {
+    const layer = (selector: string, within: string[] = []) =>
+      Number(onlyRule(selector, within).get('z-index'));
+    expect(layer('.skip-link')).toBeGreaterThan(
+      layer('.site-frame > .frame-side[data-collapsed]', wide),
+    );
+    expect(layer('.skip-link')).toBeLessThan(layer('.toasts'));
+  });
+
+  it('gives the list a thin scroll bar, so that it takes less of the rows', () => {
+    expect(
+      onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).get('scrollbar-width'),
+    ).toBe('thin');
   });
 });
 
@@ -1283,7 +1375,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
 
   it('lift the bottom-heavy picture 1px inside its box on the card line 3 and the filter segments', () => {
     const lift = onlyRule(
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
   });
@@ -1291,7 +1383,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
     const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
     expect(lifted.map((rule) => rule.selector)).toEqual([
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments .game-icon.terrain-icon',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     ]);
     expect(onlyRule('.game-icon').get('mask-position')).toBe('center');
     for (const rule of RULES.filter((each) =>
@@ -1311,7 +1403,7 @@ describe('the type colors (direction.md 2.5)', () => {
     ...new Set([...Object.values(TYPE_COLORS), ...Object.values(BOSS_ATTACK_COLORS)]),
   ];
 
-  it('give 분해 and 복합장갑 green in both themes', () => {
+  it('give 분해 and 복합 green in both themes', () => {
     expect(ROOT.get('--type-green')).toBe('#137974');
     expect(ROOT.get('--type-green-on')).toBe('#ffffff');
     expect(ROOT.get('--type-green-ink')).toBe('light-dark(#137873, #499894)');
@@ -1354,9 +1446,9 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
       'var(--line-strong)',
     ]);
     // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
-    expect(onlyRule(':is(.ig-sub, .ig-ok, .ig-final).is-compact').get('min-height')).toBe(
-      '2.75rem',
-    );
+    expect(
+      onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
+    ).toBe('2.75rem');
   });
 
   it("gives 되돌리기 the lock's off look in the locked editor", () => {
@@ -1413,13 +1505,13 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     ).toBe('buttontext');
   });
 
-  it('makes the closed season box a 44px field the width of its cell, on paper', () => {
+  it('makes the closed season box a 44px field the width of its cell, on the plate', () => {
     expect(onlyRule('.season-picker .boss-picker-anchor').get('width')).toBe('100%');
     const box = onlyRule('.season-picker .boss-picker-box');
     expect(['min-height', 'padding', 'background'].map((name) => box.get(name))).toEqual([
       '2.75rem',
       '0 2.5rem 0 0.75rem',
-      'var(--paper)',
+      undefined,
     ]);
     expect(onlyRule('.season-picker .boss-picker-caret').get('width')).toBe('2.5rem');
     expect(onlyRule('.season-picker .boss-picker-box .season-number').get('font-size')).toBe(
@@ -1438,8 +1530,17 @@ describe('the folds and the season box (direction.md 29.2)', () => {
   });
 });
 
+describe('the panel of a save that did not go through', () => {
+  // WebKit scrolls the focused 다시 불러오기 to the very top: without the margin it and the panel's
+  // words are behind the sticky bar, and Enter drops the edits unseen (e2e/editor.spec.ts).
+  it('stops the scroll under the sticky bar, with room for the words above the focused button', () => {
+    expect(onlyRule('.editor-panel').get('scroll-margin-top')).toBe('5.5rem');
+    expect(onlyRule('.editor-panel [data-focus]').get('scroll-margin-top')).toBe('14rem');
+  });
+});
+
 describe('the game button family as the primary (direction.md 5.2, 30)', () => {
-  const FAMILY = '.ig-sub, .ig-ok, .ig-final';
+  const FAMILY = '.ig-sub, .ig-ok, .ig-final, .ig-danger';
 
   it('retires the sky primary button and its hover token', () => {
     expect(RULES.filter((rule) => rule.selector.includes('primary-button'))).toEqual([]);
@@ -1458,6 +1559,22 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     expect(onlyRule(`:is(${FAMILY})::before`).get('box-shadow')).toBe(
       'inset 0 0 0 1px var(--ig-edge), var(--ig-drop)',
     );
+  });
+
+  it('draws the red like the blue: a flat plate, a dark red rim and foot, a red-brown word', () => {
+    // direction.md 5.2 "Four colours by role": the yes that removes something real.
+    const danger = onlyRule('.ig-danger');
+    expect(
+      ['--ig-plate', '--ig-edge', '--ig-drop', '--ig-ink'].map((name) => danger.get(name)),
+    ).toEqual([
+      '#ff6a4a',
+      'rgb(110 22 6 / 0.55)',
+      '0 1.5px 0 rgb(92 18 6 / 0.72), 0 2px 3.5px rgb(47 12 8 / 0.48)',
+      'var(--danger-ink)',
+    ]);
+    expect(tokens('light').get('--danger-ink')).toBe('#4a0b03');
+    expect(tokens('dark').get('--danger-ink')).toBe('#4a0b03');
+    expect(contrast('#4a0b03', '#ff6a4a')).toBeGreaterThanOrEqual(5.5);
   });
 
   it('lays the pattern at .6 on the blue and white, .75 on the yellow', () => {
@@ -1492,16 +1609,31 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     expect(onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`).get('background')).toBe('none');
   });
 
+  // The facet's rgb(r g b / a) over each plate stop, as the browser composites it.
+  const over = (facet: string, plate: string) => {
+    const [r, g, b, alpha] = (facet.match(/[\d.]+/g) ?? []).map(Number);
+    const base = (plate.match(/[0-9a-f]{2}/gi) ?? []).map((part) => Number.parseInt(part, 16));
+    return `#${[r, g, b]
+      .map((value, i) => Math.round(value * alpha + base[i] * (1 - alpha)))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')}`;
+  };
+
+  it.each(['light', 'dark'] as const)(
+    '%s: keeps the count of 상세 조건 readable on the deeper facet',
+    (theme) => {
+      // The facet is a pseudo-element, which axe does not see under the words.
+      const values = tokens(theme);
+      const color = onlyRule('.filter-detail-count').get('color') ?? '';
+      const ink = values.get(color.replace(/^var\((.*)\)$/, '$1')) ?? color;
+      const facet = onlyRule(FAMILY).get('--ig-facet') ?? '';
+      expect(contrast(ink, over(facet, values.get('--sub-plate') ?? ''))).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    },
+  );
+
   it('keeps the word over the left facet at the lowest contrast 5.2 records', () => {
-    // The facet's rgb(r g b / a) over each plate stop, as the browser composites it.
-    const over = (facet: string, plate: string) => {
-      const [r, g, b, alpha] = (facet.match(/[\d.]+/g) ?? []).map(Number);
-      const base = (plate.match(/[0-9a-f]{2}/gi) ?? []).map((part) => Number.parseInt(part, 16));
-      return `#${[r, g, b]
-        .map((value, i) => Math.round(value * alpha + base[i] * (1 - alpha)))
-        .map((value) => value.toString(16).padStart(2, '0'))
-        .join('')}`;
-    };
     const light = tokens('light');
     // The blue's darkest stop under the wedge is 5.47:1, under 5.2's 6.08 (over the pattern) but
     // above 4.5; its light band is 6.31. The white is 8.18 and the yellow 7.97.
@@ -1510,6 +1642,7 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
       { rule: '.ig-ok', plates: ['#6fddff'], ink: '#2d4664', lowest: 5.46 },
       { rule: '.ig-ok', plates: ['#98efff'], ink: '#2d4664', lowest: 6.08 },
       { rule: '.ig-final', plates: ['#fdea4b'], ink: '#662d16', lowest: 7.74 },
+      { rule: '.ig-danger', plates: ['#ff6a4a'], ink: '#4a0b03', lowest: 5.19 },
     ];
     expect(light.get('--sub-ink')).toBe('#2d4664');
     for (const { rule, plates, ink, lowest } of kinds) {
@@ -1522,9 +1655,12 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     }
   });
 
-  it('keeps one compact size and one red-word rule for the family', () => {
+  it('keeps one compact size and no red-word rule for the family', () => {
     expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
-    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toHaveLength(1);
+    // The red word retired (direction.md 5.2 "Four colours by role"): the red is ig-danger.
+    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toEqual([]);
+    // No element has the old .button class either: a rule on it would style nothing.
+    expect(RULES.filter((rule) => /\.button(?![\w-])/.test(rule.selector))).toEqual([]);
   });
 
   it('dashes an off button in forced colors', () => {
@@ -1651,12 +1787,7 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
 });
 
 describe('the list filter: one 56px box height, icons centred by their ink (direction.md 40.1a, 40.8)', () => {
-  const BOXES = [
-    '.filter-boss .boss-picker-box',
-    '.filter .dropdown-box',
-    '.filter .filter-row .segment',
-    '.filter .filter-picks > li > .tool-button',
-  ];
+  const BOXES = ['.filter-boss .boss-picker-box', '.ig-sub.is-filter'];
 
   it('makes every condition box 56px at every width', () => {
     for (const selector of BOXES) {
@@ -1669,15 +1800,21 @@ describe('the list filter: one 56px box height, icons centred by their ink (dire
       );
       expect(narrower, selector).toEqual([]);
     }
+    // The shared controls take the height from .filter-controls, 44px outside it (51.2c).
+    expect(onlyRule('.filter-controls').get('--control-height')).toBe('3.5rem');
+    expect(onlyRule('dialog').get('--control-height')).toBe('initial');
+    for (const selector of ['.dropdown-box', '.segments.is-plate > .segment', '.ig-field']) {
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-height, 2.75rem)');
+    }
     // The boss box is that tall and no taller: one name line, no block padding.
     expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('3.5rem');
   });
 
   it('pulls the terrain and type icons back by their empty start, in the filter segments only', () => {
-    expect(onlyRule('.filter .segments .game-icon.terrain-icon').get('margin-inline-start')).toBe(
-      '-0.25rem',
-    );
-    expect(onlyRule('.filter .segments .game-icon.type-icon').get('margin-inline-start')).toBe(
+    expect(
+      onlyRule('.segments.is-plate .game-icon.terrain-icon:not(.is-xl)').get('margin-inline-start'),
+    ).toBe('-0.25rem');
+    expect(onlyRule('.segments.is-plate .game-icon.type-icon').get('margin-inline-start')).toBe(
       '-0.125rem',
     );
     // The 보스 정보 picks (32px) and the 16px meta icons keep their own margins.
@@ -1953,8 +2090,13 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
       onlyRule('.party-setup .growth-guides', ['@media (width < 40rem)']).get('padding-inline'),
     ).toBe('var(--surface-pad-x)');
     expect(onlyRule('.growth-body').get('border-top')).toBe('2px dotted var(--line)');
+    // The scroll cue's frame carries the table out, square as the box.
+    const frame = onlyRule('.party-setup .table-cue', ['@media (width < 40rem)']);
+    expect(frame.get('margin-inline')).toBe('calc(-1 * var(--space-2))');
+    expect(
+      onlyRule('.party-setup .table-cue::after', ['@media (width < 40rem)']).get('border-radius'),
+    ).toBe('0');
     const bleed = onlyRule('.party-setup .growth-scroll', ['@media (width < 40rem)']);
-    expect(bleed.get('margin-inline')).toBe('calc(-1 * var(--space-2))');
     expect(bleed.get('border-inline')).toBe('0');
     expect(bleed.get('border-radius')).toBe('0');
     expect(
@@ -2014,6 +2156,31 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
   });
 });
 
+describe("the read row's plates (direction.md 5.10c)", () => {
+  it('draws the two plates small enough for one line', () => {
+    const words = onlyRule('.read-utilities :is(.ig-sub.is-compact, .text-action)');
+    expect([words.get('gap'), words.get('font-size')]).toEqual(['6px', 'var(--size-xs)']);
+    const plate = onlyRule('.read-utilities .ig-sub.is-compact');
+    expect([plate.get('min-width'), plate.get('padding')]).toEqual(['0', '0 0.875rem']);
+    // The row's own gap (--space-1) and this: 8px between the two.
+    expect(onlyRule('.read-utilities .ig-sub + .ig-sub').get('margin-left')).toBe('var(--space-1)');
+    const gone = (selector: string, media: string) => onlyRule(selector, [media]).get('display');
+    expect(gone('.read-utilities .popup-button', '@media (width < 32rem)')).toBe('none');
+    expect(gone('.read-utilities .ig-sub .tool-icon', '@media (width < 22.5rem)')).toBe('none');
+  });
+
+  it("draws the player's 영상 닫기 small enough for the bar, smaller in the dock", () => {
+    const close = onlyRule('.video-bar .ig-sub.is-compact');
+    expect(
+      ['gap', 'min-width', 'padding', 'font-size'].map((property) => close.get(property)),
+    ).toEqual(['4px', '0', '0 0.875rem', 'var(--size-xs)']);
+    const docked = onlyRule('.read-player.is-dock .ig-sub.is-compact', ['@media (width < 40rem)']);
+    expect(docked.get('padding')).toBe('0 0.625rem');
+    const mark = onlyRule('.video-bar .ig-sub > span', ['@media (width < 22.5rem)']);
+    expect(mark.get('display')).toBe('none');
+  });
+});
+
 describe('the quiet text action (direction.md 51.3)', () => {
   it('is 44px high, 12px at the sides, sm Bold in --link, no border, on one line', () => {
     const action = onlyRule('.text-action');
@@ -2049,7 +2216,15 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
-    // One that cannot act now keeps its muted words under the pointer, not .text-action's --link.
+    // One that cannot act now reads off, at rest and under the pointer (51.4).
+    const off = onlyRule('.text-action[aria-disabled="true"]');
+    expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
+    const offHover = onlyRule('.text-action[aria-disabled="true"]:hover');
+    expect([offHover.get('color'), offHover.get('background')]).toEqual([
+      'var(--ink-muted)',
+      'none',
+    ]);
+    // The danger one keeps its muted words under the pointer too, not .text-action's --link.
     const kept = onlyRule('.text-action-danger[aria-disabled="true"]:hover');
     expect([kept.get('color'), kept.get('background')]).toEqual(['var(--ink-muted)', 'none']);
     // --error nowhere else on the danger action.
@@ -2065,11 +2240,10 @@ describe('the quiet text action (direction.md 51.3)', () => {
 
 describe('the input family (direction.md 51.2)', () => {
   it.each([
-    ['light', '#eef3f9', '#ffffff'],
-    ['dark', '#0a1829', '#1d3a5c'],
-  ] as const)('%s: the field fill and the picked pill', (theme, field, pick) => {
-    const values = tokens(theme);
-    expect([values.get('--field'), values.get('--field-pick')]).toEqual([field, pick]);
+    ['light', '#eef3f9'],
+    ['dark', '#0a1829'],
+  ] as const)('%s: the field fill', (theme, field) => {
+    expect(tokens(theme).get('--field')).toBe(field);
   });
 
   it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
@@ -2118,41 +2292,77 @@ describe('the input family (direction.md 51.2)', () => {
     expect(onlyRule('.field').get('gap')).toBe('6px');
   });
 
-  it('draws a word toggle row as a field track holding 38px pills', () => {
-    const track = onlyRule('.segments.is-words');
+  it('draws the plate controls on the leaned ig-sub plate (direction.md 51.2c)', () => {
+    const SHELL = ':is(.segments.is-plate, .dropdown-box, .boss-picker-box)';
+    const plate = onlyRule(`${SHELL}::before`);
     expect(
-      ['padding', 'gap', 'border', 'border-radius', 'background', 'box-shadow'].map((name) =>
-        track.get(name),
-      ),
+      ['background', 'border-radius', 'transform', 'box-shadow'].map((name) => plate.get(name)),
     ).toEqual([
-      '3px',
-      '2px',
-      '0',
-      '10px 10px 4px 4px',
-      'var(--field)',
-      'inset 0 -1px 0 var(--line-strong)',
+      'var(--sub-plate)',
+      '6px',
+      'skewx(-10deg)',
+      'var(--plate-edge), 0 3px 0 var(--sub-drop)',
     ]);
-    const pill = onlyRule('.segments.is-words > .segment');
+    // In :where(), as the hover is: in the shell rule it would outrank the hover and hide it.
+    expect(onlyRule(SHELL).has('--plate-edge')).toBe(false);
     expect(
-      ['min-height', 'border-radius', 'background', 'color'].map((name) => pill.get(name)),
-    ).toEqual(['38px', '8px', 'none', 'var(--ink-muted)']);
-    // A pill never breaks its words (the no-wrap rule): 링크 공유, 최신 공개순 at 320.
-    expect(pill.get('white-space')).toBe('nowrap');
-    // An off pill is dashed with its border, inside its 38px: an outline would win over the focus
-    // ring (.segment:has(:focus-visible)) and hide it while the arrows move onto the pill.
-    const off = onlyRule('.segments.is-words > .segment.is-off');
-    expect(off.get('border')).toBe('1.5px dashed var(--line-off)');
-    expect([...off.keys()].filter((name) => name.startsWith('outline'))).toEqual([]);
-    const on = onlyRule('.segments.is-words > .segment.is-on');
-    expect([on.get('background'), on.get('color'), on.get('box-shadow')]).toEqual([
-      'var(--field-pick)',
-      'var(--ink)',
-      'var(--shadow-pick)',
-    ]);
-    // In a filter row the track stays 56px high (40.1a): the pills grow to fill it.
-    expect(onlyRule('.filter .filter-row .segments.is-words > .segment').get('min-height')).toBe(
-      'calc(3.5rem - 6px)',
+      onlyRule(':where(.segments.is-plate, .dropdown-box, .boss-picker-box)').get('--plate-edge'),
+    ).toBe('inset 0 0 0 1px var(--sub-edge)');
+    expect(
+      onlyRule(':where(.segments.is-plate, .dropdown-box, .boss-picker-box):hover').get(
+        '--plate-edge',
+      ),
+    ).toBe('inset 0 0 0 1px var(--sub-ink)');
+    expect(onlyRule(':is(.dropdown-box, .boss-picker-box).is-set').get('--plate-edge')).toBe(
+      'inset 0 0 0 2px var(--sub-ink)',
     );
+    expect(
+      onlyRule(
+        ':is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"])',
+      ).get('--plate-edge'),
+    ).toBe('inset 0 0 0 2px #0b6fd6');
+    // An off or an invalid boss box is still reached by the keyboard: the focus edge comes after
+    // theirs (the same specificity), and the off one's ::before still draws --plate-edge.
+    const at = (selector: string) => RULES.findIndex((rule) => rule.selector === selector);
+    const focusAt = at(
+      ':is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"])',
+    );
+    expect(focusAt).toBeGreaterThan(at('.boss-picker-box[aria-invalid="true"]'));
+    expect(focusAt).toBeGreaterThan(at('.boss-picker-box[aria-disabled="true"]'));
+    expect(onlyRule('.boss-picker-box[aria-disabled="true"]::before').has('box-shadow')).toBe(
+      false,
+    );
+    // Forced colors drop the shadows: the focus is a Highlight border or outline.
+    const forced = ['@media (forced-colors: active)'];
+    expect(
+      onlyRule(':is(.dropdown-box, .boss-picker-box):focus-visible::before', forced).get('border'),
+    ).toBe('2px solid highlight');
+    expect(
+      onlyRule(
+        '.segments.is-plate > .segment:is(:focus-visible, :has(:focus-visible))::before',
+        forced,
+      ).get('outline'),
+    ).toBe('2px solid highlight');
+    // A joined plate's part: 14px sides, the leaned divider, the pressed navy inset with white words.
+    const part = onlyRule('.segments.is-plate > .segment');
+    expect([part.get('padding'), part.get('color'), part.get('white-space')]).toEqual([
+      '0 14px',
+      'var(--part-word, var(--sub-ink))',
+      'nowrap',
+    ]);
+    expect(onlyRule('.segments.is-plate > .segment + .segment::after').get('inset-block')).toBe(
+      '10px',
+    );
+    const pressed = onlyRule('.segments.is-plate > .segment::before');
+    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual(['4px 3px', '4px']);
+    expect(onlyRule('.segments.is-plate > .segment.is-on::before').get('background')).toBe(
+      'var(--part-fill, #2d4664)',
+    );
+    expect(onlyRule('.segments.is-plate > .segment.is-on').get('color')).toBe(
+      'var(--part-on, #fff)',
+    );
+    // No word track is left (it was 51.2's .segments.is-words).
+    expect(RULES.filter((rule) => rule.selector.includes('is-words'))).toEqual([]);
   });
 });
 
@@ -2166,12 +2376,18 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
         (name) => field.get(name),
       ),
     ).toEqual([
-      '2.75rem',
+      'var(--control-height, 2.75rem)',
       '16px 14px',
       '24rem',
       'var(--sub-plate)',
       'inset 0 0 0 1px var(--sub-edge)',
     ]);
+    // 44px is the default: only a filter sets another height, and a dialog takes it back.
+    expect(
+      RULES.filter((rule) => rule.declarations.has('--control-height')).map(
+        (rule) => rule.selector,
+      ),
+    ).toEqual(['.filter-controls', 'dialog']);
     const plate = onlyRule('.ig-field::before');
     expect(
       ['border-radius', 'background', 'box-shadow', 'transform'].map((name) => plate.get(name)),

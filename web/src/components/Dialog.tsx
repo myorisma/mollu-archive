@@ -1,4 +1,5 @@
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
+import { useGameButton } from './GameButton';
 
 /**
  * A modal window (direction.md 5.8 "창"): a `<dialog>` opened with showModal, so the page behind it
@@ -29,7 +30,8 @@ export function Dialog({
    */
   closeButton?: boolean;
   title: ReactNode;
-  onClose: () => void;
+  /** May answer false, "not now" (a save is out): the window stays. */
+  onClose: () => unknown;
   children: ReactNode;
   className?: string;
   /** A selector inside the dialog for the element that takes the focus first. */
@@ -65,9 +67,15 @@ export function Dialog({
       event.preventDefault();
       close.current();
     };
+    // A second Esc with no press between closes it whatever cancel says (Chromium and WebKit).
+    const onNativeClose = () => {
+      if (close.current() === false) dialog.showModal();
+    };
     dialog.addEventListener('cancel', onCancel);
+    dialog.addEventListener('close', onNativeClose);
     return () => {
       dialog.removeEventListener('cancel', onCancel);
+      dialog.removeEventListener('close', onNativeClose);
       if (typeof dialog.close === 'function' && dialog.open) dialog.close();
       // The opener may be gone (a slot that got its student): the caller moves the focus then.
       const named = back.current?.current;
@@ -155,12 +163,16 @@ export function ConfirmDialog({
   children: ReactNode;
   /** The button's words: what pressing it does ("지우기", "나가기"). */
   confirm: string;
+  /** It removes or throws away something real: the red ig-danger, else the yellow ig-final. */
   danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   /** The button that opened it: WebKit does not focus a clicked one (see [Dialog]). */
   returnFocus: RefObject<HTMLElement | null>;
 }) {
+  // The in-game pair with its pattern (direction.md 5.2 "Four colours by role").
+  const yes = useGameButton(danger ? 'danger' : 'final', { small: true });
+  const no = useGameButton('sub', { small: true });
   return (
     <Dialog
       title={title}
@@ -170,14 +182,15 @@ export function ConfirmDialog({
     >
       <div className="dialog-body">{children}</div>
       <p className="dialog-actions">
-        <button
-          type="button"
-          className={danger ? 'tool-button danger' : 'button'}
-          onClick={onConfirm}
-        >
+        <button type="button" className={yes.className} style={yes.style} onClick={onConfirm}>
           {confirm}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={onCancel}>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={onCancel}
+        >
           취소
         </button>
       </p>

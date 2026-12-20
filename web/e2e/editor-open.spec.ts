@@ -385,8 +385,8 @@ for (const theme of ['light', 'dark'] as const) {
       );
       expect(plate, `${name} draws a 34px plate`).toBe('34px');
     }
-    // 버리기's word is the fixed red in both themes (29.1).
-    await expect(noticeButton(page, '버리기')).toHaveCSS('color', 'rgb(180, 35, 50)');
+    // 버리기 is the red ig-danger, its word the same red-brown in both themes (direction.md 5.2).
+    await expect(noticeButton(page, '버리기')).toHaveCSS('color', 'rgb(74, 11, 3)');
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // The hint after a press on the locked area.

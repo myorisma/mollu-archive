@@ -98,11 +98,11 @@ export const TERRAIN_LABELS: Record<TacticContent['terrain'], string> = {
 };
 
 export const ARMOR_TYPE_LABELS: Record<ArmorType, string> = {
-  light: '경장갑',
-  heavy: '중장갑',
-  special: '특수장갑',
-  elastic: '탄력장갑',
-  composite: '복합장갑',
+  light: '경장',
+  heavy: '중장',
+  special: '특수',
+  elastic: '탄력',
+  composite: '복합',
 };
 
 /** A boss's 공격 타입 (spec 5 "공격 타입 (boss)", direction.md 64.2); SchaleDB `Normal` is 일반. */

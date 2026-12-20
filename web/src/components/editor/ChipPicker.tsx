@@ -2,6 +2,7 @@ import { type RefObject, useId } from 'react';
 import type { Student } from '../../api';
 import type { NamedStudent } from '../../tactic/names';
 import { Dialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
 
@@ -78,6 +79,7 @@ export function ChipPicker({
   onClose: () => void;
   returnFocus?: RefObject<HTMLElement | null>;
 }) {
+  const closeLook = useGameButton('sub', { small: true });
   return (
     <Dialog title={title} onClose={onClose} className="picker" returnFocus={returnFocus}>
       {lead && <p className="hint">{lead}</p>}
@@ -94,7 +96,7 @@ export function ChipPicker({
         </ul>
       )}
       <p className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <button type="button" {...closeLook} onClick={onClose}>
           닫기
         </button>
       </p>

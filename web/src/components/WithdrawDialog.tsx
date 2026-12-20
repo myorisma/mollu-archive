@@ -4,6 +4,7 @@ import { WITHDRAW_FAILED } from '../accountLinks';
 import { ApiError } from '../api';
 import { errorMessage, hasCode } from '../errorMessages';
 import { Dialog } from './Dialog';
+import { useGameButton } from './GameButton';
 
 /**
  * The withdrawal confirm (direction.md 5.8 dialog at 32rem, 5.10b): from 내 정보 (`DELETE /me`),
@@ -32,6 +33,9 @@ export function WithdrawDialog({
   const checkRef = useRef<HTMLInputElement>(null);
   // A press without the check moves the focus to it, its hint its error (51.4).
   const [missed, setMissed] = useState(false);
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
+  const no = useGameButton('sub', { small: true });
 
   async function onConfirm() {
     if (busy) return;
@@ -116,14 +120,20 @@ export function WithdrawDialog({
       <p className="dialog-actions">
         <button
           type="button"
-          className="tool-button danger"
+          className={yes.className}
+          style={yes.style}
           aria-disabled={busy || undefined}
           aria-describedby={hintId}
           onClick={onConfirm}
         >
           {busy ? '탈퇴하는 중' : '탈퇴하기'}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={close}>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={close}
+        >
           취소
         </button>
       </p>

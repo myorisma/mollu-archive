@@ -50,7 +50,7 @@
    The pictures have empty space on both sides of the drawing, so a negative inline margin evens out
    the button's sides (about 15px each) and leaves about 8px to the word. The button keeps its 44px
    height. */
-.choice .game-icon.terrain-icon.is-xl {
+.segments .game-icon.terrain-icon.is-xl {
   width: 2rem;
   height: 2rem;
   margin-inline: -0.3rem -0.15rem;
@@ -192,33 +192,17 @@
   cursor: pointer;
 }
 
-/* A long name takes two lines and the box grows with it (direction.md 20 "이름 줄"). */
+/* A long name takes two lines and the box grows with it (direction.md 20 "이름 줄"). The box is the
+   plate shell (51.2c, plate-controls.css): the banner inside, the plate's
+   leaned corners not cut. */
 .boss-picker-box {
+  overflow: visible;
   min-height: 4rem;
   padding: var(--space-1) 2rem var(--space-1) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-}
-
-/* No pick: paper, the words in --ink-muted (direction.md 20). */
-.boss-picker-box:not(.is-set) {
-  background: var(--paper);
 }
 
 .boss-picker-empty {
   color: var(--ink-muted);
-}
-
-/* Off while the list filter's bosses load (5.9 "While waiting"): the tool button's off edge. */
-.boss-picker-box[aria-disabled="true"] {
-  border-style: dashed;
-  border-color: var(--line-off);
-  cursor: default;
-}
-
-/* A filter with a boss: the picked chip's 2px --ink edge (5.9). */
-.filter-boss .boss-picker-box.is-set {
-  border: 2px solid var(--ink);
 }
 
 /* In a filter the box is 56px like the other condition boxes (40.1a): the develop look, the name on
@@ -243,12 +227,8 @@
   line-height: 1.7;
 }
 
-.boss-picker-box:focus-visible {
-  outline-offset: 1px;
-}
-
 /* The caret sits on the banner's faded end with no box of its own (direction.md 20, 27 option B):
-   the banner shows to the box's edge and the ▾ stays --ink in both themes. The box's right padding
+   the banner shows to the box's edge and the chevron stays --sub-ink in both themes. The box's right padding
    keeps the name and "보스 선택" out from under it. */
 .boss-picker-caret {
   position: absolute;
@@ -259,7 +239,16 @@
   place-items: center;
   width: 2rem;
   background: none;
-  color: var(--ink);
+  color: inherit;
+}
+
+/* The 12px line chevron (29.2) in place of the "▾" glyph (51.2c). */
+.boss-picker-caret:empty::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("../assets/fold-chevron.svg") center / contain no-repeat;
 }
 
 .boss-picker-list {
@@ -422,7 +411,6 @@
   gap: var(--space-2);
   min-height: 2.75rem;
   padding: 0 2.5rem 0 0.75rem;
-  background: var(--paper);
 }
 
 .season-picker .boss-picker-caret {
@@ -448,6 +436,26 @@
 .season-picker .boss-picker-box .boss-picker-empty {
   font-size: var(--size-sm);
   font-weight: 500;
+}
+
+/* On the light plate (51.2c) the words are fixed colours, as it stays light in dark: the name and
+   a filter's "전체" --sub-ink, the small line and an empty box's words #5f7189, the season number
+   the light theme's --link. The banner stops inside the plate's edge, 2px at its widest. */
+.boss-picker-box .boss-row-name,
+.filter-boss .boss-picker-box:not([aria-disabled="true"]) .boss-picker-empty {
+  color: var(--sub-ink);
+}
+
+.boss-picker-box :is(.boss-row-tags, .boss-picker-empty, .season-unfit) {
+  color: #5f7189;
+}
+
+.boss-picker-box .season-number {
+  color: #0a5bb5;
+}
+
+.boss-picker-box .boss-row-banner {
+  clip-path: inset(2px 0);
 }
 
 /* A phone's filter puts the box over the whole row. */
@@ -483,6 +491,11 @@
 }
 
 @media (forced-colors: active) {
+  .boss-picker-caret:empty::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
   .boss-option[aria-selected="true"],
   .boss-option.is-active {
     outline: 2px solid Highlight;

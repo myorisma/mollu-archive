@@ -105,7 +105,7 @@ export function StudentPortrait({
  * and leaves the second line empty; the block keeps its height either way. A line wider than the
  * cell ends in "…" and the whole name is the block's title (direction.md 53).
  */
-function PortraitName({ name }: { name: string }) {
+export function PortraitName({ name }: { name: string }) {
   const [base, costume] = splitStudentName(name);
   if (costume === undefined) {
     return (

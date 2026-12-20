@@ -12,6 +12,7 @@
 @import "./styles/base.css";
 @import "./styles/components.css";
 @import "./styles/formation.css";
+@import "./styles/table-cue.css";
 @import "./styles/party.css";
 @import "./styles/tactic-cards.css";
 @import "./styles/controls.css";
@@ -31,12 +32,14 @@
 @import "./styles/home.css";
 @import "./styles/list-filter.css";
 @import "./styles/game-icons.css";
+@import "./styles/plate-controls.css";
 @import "./styles/my-tactics.css";
 @import "./styles/student-portrait.css";
 @import "./styles/future.css";
 @import "./styles/future-timeline.css";
 @import "./styles/admin.css";
 @import "./styles/inquiry.css";
+@import "./styles/my-students.css";
 @import "./styles/read-head.css";
 @import "./styles/site-frame.css";
 @import "./styles/site-frame-wide.css";

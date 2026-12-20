@@ -133,7 +133,7 @@ export function BossAttackIcon({
 /**
  * The boss's 방어 타입 (direction.md 64.1): the armor's icon and name, "방어 타입" in hidden words
  * unless a label stands before it ([labelled]). With the boss's sub armor when the tactic fights the
- * main one: "특수장갑 · 경장갑", the second heard as "부 방어 타입 경장갑".
+ * main one: "특수 · 경장", the second heard as "부 방어 타입 경장".
  */
 export function BossArmor({
   armorType,

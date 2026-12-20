@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import { useAccount } from '../account';
 import { errorMessage } from '../errorMessages';
 
 type Props = {
   className?: string;
   /**
-   * Takes the failure's text instead of showing it next to the button, and `null` when the button
+   * Takes the failure's text, and in the menu drawer why a screen refused the logout, instead of showing it next to the button, and `null` when the button
    * is pressed again. The site frame's foot passes it: the text goes in a band under the account
    * row (SiteFrame), as it does not fit inside it (docs/design/direction.md 31.1).
    */
@@ -25,12 +25,12 @@ export function LogoutButton({ className, onError }: Props) {
   // With onError the text is the caller's to show, and this one stays null.
   const report = onError ?? setError;
 
-  async function onClick() {
+  async function onClick(event: MouseEvent<HTMLButtonElement>) {
     if (sending) return;
-    const may = mayLogOut();
+    report(null);
+    const may = mayLogOut(event.currentTarget.closest('dialog') ? report : undefined);
     if (may !== true && !(await may)) return;
     setSending(true);
-    report(null);
     try {
       // On success the account becomes a visitor's and this button goes away.
       await logOut();

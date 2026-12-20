@@ -9,6 +9,8 @@ import {
 } from './accounts';
 import { createTactic, openEditor } from './editor';
 import { E2E_STUDENT } from './global-setup';
+import { cueOf, scrollBox } from './table-cue';
+import { readPath } from './tactics';
 
 // A student's name in the 학생 상세 스펙 table never wraps (direction.md 32.2): line 1 is the base
 // name with its form number (16px Bold, 14px from 7 characters), line 2 the variant (12px Medium)
@@ -273,5 +275,51 @@ test('the names do not widen the student column or take the scroll room of the t
         sizes.window,
       );
     }
+  }
+});
+
+test("the read screen's fixed names are whole, the 퍼펙트 tag on their line", async ({
+  context,
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [party] = DOCUMENT.parties;
+  const id = await createTactic(context, page, {
+    document: {
+      ...DOCUMENT,
+      parties: [{ ...party, members: party.members.map((each) => ({ ...each, perfect: true })) }],
+    },
+  });
+  await page.goto(readPath(id));
+  const details = page.locator('.party-panel:not([hidden]) .spec-details');
+  await details.locator('summary').click();
+  const box = details.locator('.spec-table-wrap');
+  // The longest names and the tag make it wider than the column of a wide screen too.
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    await scrollBox(box, 'end');
+    await expect
+      .poll(() => cueOf(box, 'thead th'), `at ${width}`)
+      .toEqual({ start: 2, end: null, line: true });
+    const heads = await box.evaluate((element) => {
+      const left = element.getBoundingClientRect().left;
+      return [...element.querySelectorAll('tbody th')].map((head) => {
+        const cell = head.getBoundingClientRect();
+        const tag = head.querySelector('.tag')?.getBoundingClientRect();
+        const name = head.querySelector('.start-skill-name')?.getBoundingClientRect();
+        if (!tag || !name) return 'no tag';
+        const seen = document.elementFromPoint(tag.right - 4, tag.top + tag.height / 2);
+        return (
+          Math.abs(cell.left - left) < 1 &&
+          name.left >= cell.left &&
+          tag.right <= cell.right &&
+          tag.top < name.bottom &&
+          name.top < tag.bottom &&
+          (seen === null || head.contains(seen))
+        );
+      });
+    });
+    expect(heads, `names at ${width}`).toEqual(Array(6).fill(true));
   }
 });

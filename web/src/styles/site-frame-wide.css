@@ -1,6 +1,6 @@
 /*
  * From 64rem (31.1): no header. The sidebar, 15rem, runs the screen's height and sticks, scrolling
- * inside when it is taller, its foot stuck to its bottom; the page starts at the top in the second
+ * inside when it is taller, its foot last; the page starts at the top in the second
  * column (2rem at its top, the frame with a 2rem gutter at least), the footer under it alone.
  */
 @media (width >= 64rem) {
@@ -24,9 +24,15 @@
     align-self: start;
     box-sizing: border-box;
     height: 100dvh;
-    overflow: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
     padding: 14px 10px 0 12px;
     background: var(--band);
+  }
+
+  /* Not on the list: at the list's end the wheel goes on to the sidebar, and never to the page. */
+  .site-frame > .frame-side:not([data-collapsed]) {
+    overscroll-behavior: contain;
   }
 
   /* The logo alone, centred over the tiles (31.1 "Logo row"). */
@@ -44,7 +50,9 @@
   /*
    * Only the menu list scrolls (31.1): the logo row, the tiles and the foot keep their height and
    * stay; the named groups between them scroll in their own box, at least two rows tall. The 4px
-   * inline room keeps the rows' focus rings inside the box that clips them.
+   * inline room keeps the rows' focus rings inside the box that clips them. In a low window, where
+   * the parts do not fit with the list at its least, the whole sidebar scrolls by what is missing,
+   * the foot at its end.
    */
   .frame-side-nav {
     flex: 1 0 auto;
@@ -52,9 +60,7 @@
 
   .frame-side:not([data-collapsed]) .frame-side-nav {
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
-    min-height: 0;
   }
 
   .frame-side:not([data-collapsed]) .frame-side-nav > .frame-nav-group,
@@ -65,42 +71,75 @@
 
   /* 4px of room on every side, so the focus rings of the first and last rows are not clipped;
      the 12px gap under the tiles stays (8px margin and the 4px). */
+  /* A basis of 0px, not 0%, which would count the whole list into the menu's height. */
+  .frame-side:not([data-collapsed]) .frame-nav-scroll {
+    position: relative;
+    display: flex;
+    flex: 1 1 0px;
+    flex-direction: column;
+    min-height: calc(6rem + 8px);
+    margin-block-start: calc(var(--space-3) - 4px);
+  }
+
   .frame-side:not([data-collapsed]) .frame-nav-list {
     flex: 1 1 auto;
-    min-height: 6rem;
+    min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
-    margin: calc(var(--space-3) - 4px) -4px 0;
+    margin: 0 -4px;
     padding: 4px;
+    scroll-padding-block: 1rem;
+    scrollbar-width: thin;
+  }
+
+  /* The scroll cue (31.1 "More below, more above"), the 내 학생 table's upright: a shade and a 2px
+     line over the rows at each edge with hidden ones, as wide as the sidebar. The line is a real
+     border, which forced colors keep. NavList.tsx gives the edges. */
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-start::before,
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-end::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset-inline: -12px -10px;
+    box-sizing: border-box;
+    height: 1rem;
+    pointer-events: none;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-start::before {
+    top: 0;
+    border-top: 2px solid var(--line-strong);
+    background: linear-gradient(to bottom, var(--scroll-cue), transparent);
+  }
+
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-end::after {
+    bottom: 0;
+    border-bottom: 2px solid var(--line-strong);
+    background: linear-gradient(to top, var(--scroll-cue), transparent);
+  }
+
+  @media (forced-colors: active) {
+    .frame-side:not([data-collapsed]) .frame-nav-scroll.has-start::before,
+    .frame-side:not([data-collapsed]) .frame-nav-scroll.has-end::after {
+      background: none;
+    }
   }
 
   .frame-side .frame-foot {
-    position: sticky;
-    bottom: 0;
     margin-inline: -12px -10px;
     padding-inline: 12px 10px;
     background: var(--band);
   }
 
-  /* Below 29rem the head, two rows and the foot no longer fit: the whole sidebar scrolls as one,
-     the foot too, so a focused row is never under it. */
+  /* Below 29rem the list has no scroll of its own: the whole sidebar scrolls as one. */
   @media (max-height: 29rem) {
-    .frame-side:not([data-collapsed]) {
-      overflow-y: auto;
-    }
-
-    .frame-side:not([data-collapsed]) .frame-side-nav {
-      flex: 1 0 auto;
+    .frame-side:not([data-collapsed]) .frame-nav-scroll {
+      flex: none;
+      min-height: 0;
     }
 
     .frame-side:not([data-collapsed]) .frame-nav-list {
       flex: none;
-      min-height: 0;
       overflow: visible;
-    }
-
-    .frame-side:not([data-collapsed]) .frame-foot {
-      position: static;
     }
   }
 
@@ -233,7 +272,8 @@
  * items as 44px icons (leaned white tiles in look C, a leaned plate on hover and for the current
  * page in look A), one icon per named group (the current one on a leaned sky plate), and at the foot
  * the account's icon, the mode button's and the expand button.
- * No scroll box here, which would cut the flyouts off; above the page's docked player.
+ * It scrolls when they are taller than the window, so the flyouts and the labels, which its scroll
+ * box would cut off, are fixed and placed by railFloats.ts; above the page's docked player.
  */
 @media (width >= 64rem) {
   .site-frame[data-rail] {
@@ -242,12 +282,14 @@
 
   .site-frame > .frame-side[data-collapsed] {
     z-index: 35;
-    overflow: visible;
-    padding: 14px 14px 0;
+    overflow-x: hidden;
+    /* No room at the right, so that a scroll bar there does not move the icons. */
+    padding: 14px 0 0 14px;
   }
 
   .frame-side[data-collapsed] .frame-logo-row {
     flex-direction: column;
+    width: 2.75rem;
     margin-block-end: var(--space-3);
   }
 
@@ -258,10 +300,6 @@
   .frame-side[data-collapsed] .frame-mark {
     display: block;
     border-radius: var(--radius-s);
-  }
-
-  .frame-side[data-collapsed] .frame-nav-group {
-    position: relative;
   }
 
   .frame-side[data-collapsed] .frame-nav-list,
@@ -335,10 +373,11 @@
   /* An open flyout stands for its icon's name, which stays hidden then. */
   .frame-side[data-collapsed]
     :not([data-open])
-    > :is(a, button):is(:hover, :focus-visible)
+    > [data-tip]:is(:hover, :focus-visible)
     > :is(.frame-word, .rail-tip, .theme-toggle-label) {
-    inset-block-start: 50%;
-    inset-inline-start: calc(100% + 10px);
+    position: fixed;
+    inset-block-start: clamp(1.25rem, var(--tip-top), calc(100dvh - 1.25rem));
+    inset-inline-start: calc(3.625rem + 10px);
     z-index: 2;
     width: max-content;
     height: auto;
@@ -358,35 +397,33 @@
 
   /*
    * A flyout (31.2): at least 13rem, on paper with a 1px line, 8px round, floating, 12px from the
-   * rail; a 12px title, then the rows on paper (hover --fog). A group's opens at its icon's top,
-   * the account's at the foot's bottom, upward.
+   * rail; a 12px title, then the rows on paper (hover --fog). Level with its icon's top, or as far
+   * up as it must to stay in the window; a taller one scrolls inside, its title staying.
    */
   .frame-side[data-collapsed] .frame-nav-group:not([data-group="top"]) > ul:not([hidden]),
   .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: calc(100% + 26px);
+    position: fixed;
+    inset-inline-start: calc(4.5rem + 12px);
     z-index: 3;
     display: block;
     box-sizing: border-box;
     width: max-content;
     min-width: 13rem;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
     padding: var(--space-1);
+    scroll-padding-block-start: 2rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-m);
     background: var(--paper);
     box-shadow: var(--shadow-float);
   }
 
-  .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
-    inset-block: auto 0;
-  }
-
-  .frame-rail-account {
-    position: relative;
-  }
-
   .frame-flyout-title {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    background: var(--paper);
     padding: var(--space-1) 0.625rem;
     color: var(--ink-muted);
     font-size: var(--size-2xs);
@@ -409,12 +446,16 @@
   }
 
   .frame-side[data-collapsed] .frame-foot {
-    align-items: center;
-    margin-inline: -14px;
-    padding-inline: 14px;
+    align-items: flex-start;
+    margin-inline: -14px 0;
+    padding-inline: 14px 0;
   }
 
   .frame-side[data-collapsed] .frame-foot .frame-flyout {
     align-items: stretch;
+  }
+
+  .frame-side[data-collapsed] .frame-account-place {
+    min-height: 2.75rem;
   }
 }

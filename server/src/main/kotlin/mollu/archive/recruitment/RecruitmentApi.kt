@@ -59,6 +59,8 @@ data class RecruitmentRecordStudent(
     val pityTag: PityTag?,
     /** `manual` when the member chose [pityTag]. */
     val tagSource: PitySource,
+    /** NEW: not in 내 학생 when it first entered this record (my students plan 6); never derived again. */
+    val isNew: Boolean,
 )
 
 data class RecruitmentRecord(

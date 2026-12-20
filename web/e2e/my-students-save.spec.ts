@@ -1,0 +1,268 @@
+import { expect, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+
+// 내 학생's 표 view saves what is typed into it, and keeps a focused cell in sight (direction.md 67.2). In WebKit too: a pressed star
+// takes the focus there only because it has a tabindex, and the row is saved as the focus leaves.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+  await resetAccounts();
+});
+
+const STUDENT = '학생10001';
+const STOPPED = '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.';
+
+/** Owned students, the longest real name among them, with every column open, in the 표 view; a save fails. */
+async function serveTable(
+  page: Page,
+  names = ['학생0', '학생1', '세리나(크리스마스)'],
+): Promise<void> {
+  const students = names.map((name, i) => ({
+    id: 91_000 + i,
+    name,
+    aliases: [],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: true,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+  }));
+  const owned = students.map(({ id }) => ({
+    studentId: id,
+    spec: { star: 5, weaponStar: 3, level: 90, equipmentTiers: [10, 10, 10] },
+    recruitedOn: '2025-03-01',
+    updatedAt: '2026-12-20T00:00:00Z',
+  }));
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: false } }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { students: owned } })
+      : route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }),
+  );
+  await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
+}
+
+test('a pressed star is saved once focus leaves its row, and a reload with edits waiting asks first', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/students');
+  const panel = page.getByRole('region', { name: '필터 및 정렬' });
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: new RegExp(`^${STUDENT} ?, 미보유`) })
+    .click();
+  await page
+    .getByRole('dialog', { name: STUDENT })
+    .getByRole('button', { name: '취소', exact: true })
+    .click();
+  await panel.getByRole('button', { name: '자세히' }).click();
+  // Outside the table, to leave a row.
+  const filters = page.getByRole('main').getByRole('button', { name: /^필터 및 정렬/ });
+  const star = page
+    .getByRole('main')
+    .getByRole('radiogroup', { name: `${STUDENT} 성급` })
+    .getByRole('radio', { name: '4성' });
+  await star.click();
+  await filters.focus();
+  await expect(page.getByText('저장했습니다.').first()).toBeVisible();
+
+  // Three digits are whole in the table's narrow cell, in its thicker error edge too.
+  const level = page.getByRole('main').getByRole('textbox', { name: `${STUDENT} 레벨` });
+  const hidden = () => level.evaluate((e) => e.scrollWidth - e.clientWidth);
+  await level.fill('100');
+  expect(await hidden()).toBeLessThanOrEqual(0);
+  await filters.focus();
+  await expect(level).toHaveAttribute('aria-invalid', 'true');
+  expect(await hidden()).toBeLessThanOrEqual(0);
+
+  await level.fill('77');
+  const asked = page.waitForEvent('dialog');
+  const reload = page.reload().catch(() => null);
+  const question = await asked;
+  expect(question.type()).toBe('beforeunload');
+  await question.accept();
+  await reload;
+  await page.goto('/me/students');
+  await expect(star).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a logout the wrong value stops says so in the menu drawer', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/me/students');
+  const level = page.getByRole('main').getByRole('textbox', { name: '학생0 레벨' });
+  const drawer = page.getByRole('dialog', { name: '메뉴' });
+  const band = drawer.locator('.frame-alert');
+  // A wrong value, then a right one whose save fails.
+  for (const value of ['100', '80']) {
+    await level.fill(value);
+    await page.locator('.frame-bar').getByRole('button', { name: '메뉴' }).click();
+    await drawer.getByRole('button', { name: '로그아웃' }).click();
+    await expect(band).toHaveText(STOPPED);
+    // Seen, not behind anything, and said once.
+    expect(
+      await band.evaluate((e) => {
+        const box = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }),
+    ).toBe(true);
+    await expect(page.getByRole('alert').filter({ hasText: STOPPED })).toHaveCount(1);
+    await expect(page.locator('.toast-text', { hasText: STOPPED })).toHaveCount(0);
+    await drawer.getByRole('button', { name: '메뉴 닫기' }).click();
+    await expect(drawer).toBeHidden();
+  }
+});
+
+test('a cell focused by Tab stands clear of the names and of the shade', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page);
+  for (const width of [800, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/me/students');
+    const main = page.getByRole('main');
+    await main.getByRole('textbox', { name: '학생0 레벨' }).focus();
+    const top = await page.evaluate(() => window.scrollY);
+    const covered: string[] = [];
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let at = 0; at < 14; at++) {
+        await page.keyboard.press(key);
+        // WebKit scrolls after the key, and the table answers that scroll.
+        await page.waitForTimeout(150);
+        const found = await page.evaluate(() => {
+          const cell = document.activeElement as HTMLElement;
+          const scroller = cell.closest('.growth-scroll') as HTMLElement;
+          const box = cell.getBoundingClientRect();
+          const frame = scroller.getBoundingClientRect();
+          const names = cell.closest('tr')?.querySelector('.growth-who') as HTMLElement;
+          const start = names.getBoundingClientRect().right;
+          const more = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1;
+          const end = frame.right - (more ? 16 : 1);
+          // 모집한 날 is wider than the room at 320 beside the longest name: only its start is clear.
+          const fits = box.width <= end - start;
+          const clear = box.left >= start - 0.5 && (!fits || box.right <= end + 0.5);
+          return clear ? null : `${cell.ariaLabel}: ${box.left - start}, ${end - box.right}`;
+        });
+        if (found) covered.push(`${key} ${found}`);
+        if (key === 'Tab' && at === 13)
+          await expect(main.getByRole('textbox', { name: '학생0 모집한 날' })).toBeFocused();
+      }
+    }
+    expect(covered, `cells covered at ${width}`).toEqual([]);
+    expect(await page.evaluate(() => window.scrollY), `the page at ${width}`).toBe(top);
+  }
+});
+
+test('with short names only, the last cell focused at 320 is whole and no columns are left', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page, ['아루', '히나']);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto('/me/students');
+  const main = page.getByRole('main');
+  await main.getByRole('textbox', { name: '아루 능력 개방 치유력' }).focus();
+  await page.keyboard.press('Tab');
+  const date = main.getByRole('textbox', { name: '아루 모집한 날' });
+  await expect(date).toBeFocused();
+  await page.waitForTimeout(150);
+  expect(
+    await date.evaluate((cell) => {
+      const box = cell.closest('.growth-scroll') as HTMLElement;
+      return {
+        inside: cell.getBoundingClientRect().right <= box.getBoundingClientRect().right,
+        shade: box.parentElement?.classList.contains('has-end'),
+      };
+    }),
+  ).toEqual({ inside: true, shade: false });
+});
+
+test('the focus stays on the filter when the pressed part goes', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page);
+  await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/students');
+  const main = page.getByRole('main');
+  const panel = page.getByRole('region', { name: '필터 및 정렬' });
+  const part = (name: string) => main.getByRole('button', { name, exact: true });
+  const opener = main.getByRole('button', { name: /^필터 및 정렬/ });
+
+  // 보기 방식 moves between the side panel and the row over the table.
+  await expect(panel).toBeVisible();
+  await part('STRIKER 스트라이커').click();
+  await part('자세히').click();
+  await expect(panel).toHaveCount(0);
+  await expect(part('자세히')).toBeFocused();
+  await part('간략히').press('Enter');
+  await expect(panel).toBeVisible();
+  await expect(part('간략히')).toBeFocused();
+  await expect(part('STRIKER 스트라이커')).toHaveAttribute('aria-pressed', 'true');
+
+  // 초기화 leaves with its press, the dropdown open or not.
+  await part('자세히').click();
+  for (const open of ['true', 'false']) {
+    if (open === 'false') {
+      await part('STRIKER 스트라이커').click();
+      await page.keyboard.press('Escape');
+    } else await opener.click();
+    await expect(opener).toHaveAttribute('aria-expanded', open);
+    await part('초기화').click();
+    await expect(part('초기화')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(opener).toHaveAttribute('aria-expanded', open);
+  }
+});
+
+test('the dropdown closes when the focus leaves it, and only then', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto('/me/students');
+  const main = page.getByRole('main');
+  const part = (name: string) => main.getByRole('button', { name, exact: true });
+  const opener = main.getByRole('button', { name: /^필터 및 정렬/ });
+  const expanded = (open: boolean) => expect(opener).toHaveAttribute('aria-expanded', String(open));
+
+  // The mouse on the parts, from the search box and from the button: it stays open.
+  await opener.click();
+  await main.getByRole('textbox', { name: '이름 검색' }).click();
+  await part('STRIKER 스트라이커').click();
+  await part('모집순').click();
+  await expanded(true);
+  await part('초기화').click();
+  await expect(opener).toBeFocused();
+  await expanded(true);
+  await part('SPECIAL 스페셜').click();
+  await expanded(true);
+  await part('SPECIAL 스페셜').click();
+
+  // Tab past the last part: the next stop has the focus.
+  await page.locator('.mys-dropdown').locator('a, button, input').last().focus();
+  await expanded(true);
+  await page.keyboard.press('Tab');
+  await expanded(false);
+  await expect(main.getByRole('group', { name: '보유 학생 성장 표' })).toBeFocused();
+
+  // Shift+Tab from the button: 보기 방식 has it.
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expanded(true);
+  await page.keyboard.press('Shift+Tab');
+  await expanded(false);
+  await expect(part('자세히')).toBeFocused();
+});

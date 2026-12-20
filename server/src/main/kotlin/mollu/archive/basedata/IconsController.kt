@@ -96,6 +96,7 @@ class IconsController(
                     subPattern = url(UiIconKind.SPRITE, "btn-sub-pattern"),
                     okPattern = url(UiIconKind.SPRITE, "btn-ok-pattern"),
                     finalPattern = url(UiIconKind.SPRITE, "btn-fin-pattern"),
+                    dangerPattern = url(UiIconKind.SPRITE, "btn-red-pattern"),
                 ),
             comingSoon =
                 ComingSoonIcons(
@@ -130,7 +131,7 @@ data class IconsResponse(
     val common: CommonIcons,
     /** The marks on step blocks and palette pieces: the manual-control hand. */
     val block: BlockIcons,
-    /** The parts of the in-game buttons: the patterns of the white, blue and yellow buttons. */
+    /** The parts of the in-game buttons: the patterns of the white, blue, yellow and red buttons. */
     val button: ButtonIcons,
     /** The 준비 중 page's clip and its still (spec 11.1 "준비 중 animation"). */
     val comingSoon: ComingSoonIcons,
@@ -215,6 +216,8 @@ data class ButtonIcons(
     val okPattern: String?,
     /** The pattern laid over the yellow final button (the sign-up's 가입하기). */
     val finalPattern: String?,
+    /** The pattern laid over the red danger button (삭제, 탈퇴, 버리기). */
+    val dangerPattern: String?,
 )
 
 data class ComingSoonIcons(

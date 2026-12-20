@@ -1,0 +1,660 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { expectFits } from './editor';
+
+// 내 학생 in the browser (direction.md 67; spec Step 11l): a member adds a grey card, writes its
+// values in the edit dialog and the 표 view, and the filters move with the width of the main
+// column: the side panel, the sidebar's collapse that stores nothing, the dropdown, the sheet.
+// The member's rows go with the test account (on delete cascade).
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+  await resetAccounts();
+});
+
+const STUDENT = '학생10001';
+/** A card's name: Chromium puts a space after the name block before the hidden words. */
+const card = (rest: string) => new RegExp(`^${STUDENT} ?${rest}$`);
+const main = (page: Page) => page.getByRole('main');
+const sidePanel = (page: Page) => page.getByRole('region', { name: '필터 및 정렬' });
+const filterButton = (page: Page) => main(page).getByRole('button', { name: /^필터 및 정렬/ });
+
+/** The card grid's columns as laid out now. */
+const gridColumns = (page: Page) =>
+  page
+    .locator('.mys-grid')
+    .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+
+/**
+ * The filter's shared controls in [place]: each 56px high, every word whole on one line inside its
+ * part, the one-row plates and the search field from edge to edge alike, 역할 on rows of three and
+ * two, and the types on one row of five where a plate has 20rem (67.1a).
+ */
+async function expectControls(place: Locator, where: string, types = '5'): Promise<void> {
+  const found = await place.evaluate((root) => {
+    // The rows joined into one plate have no box of their own.
+    const plates = [...root.querySelectorAll('.segments.is-plate, .ig-field')].filter(
+      (plate) => getComputedStyle(plate).display !== 'contents',
+    );
+    const cut = [...root.querySelectorAll<HTMLElement>('.segment')].filter((part) => {
+      // The words on screen: the hidden ones (스트라이커) have no place of their own.
+      const texts: Node[] = [];
+      const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode())
+        if (
+          walk.currentNode.textContent?.trim() &&
+          !walk.currentNode.parentElement?.closest('.visually-hidden')
+        )
+          texts.push(walk.currentNode);
+      const words = document.createRange();
+      const box = part.getBoundingClientRect();
+      return texts.some((node) => {
+        words.selectNodeContents(node);
+        const inner = words.getBoundingClientRect();
+        return inner.left < box.left || inner.right > box.right || inner.height > 28;
+      });
+    });
+    return {
+      heights: [
+        ...new Set(
+          [...root.querySelectorAll('.segment, .ig-field')].map(
+            (e) => e.getBoundingClientRect().height,
+          ),
+        ),
+      ],
+      cut: cut.map((part) => part.textContent),
+      widths: new Set(
+        plates
+          .filter((plate) => !plate.closest('.mys-top') || plate.closest('.mys-dropdown'))
+          .map((plate) => Math.round(plate.getBoundingClientRect().width)),
+      ).size,
+      rows: Object.fromEntries(
+        [...root.querySelectorAll('fieldset')]
+          .map((group) => {
+            const rows = new Map<number, number>();
+            for (const part of group.querySelectorAll('.segment')) {
+              const top = Math.round(part.getBoundingClientRect().top);
+              rows.set(top, (rows.get(top) ?? 0) + 1);
+            }
+            return [group.querySelector('legend')?.textContent, [...rows.values()].join('+')];
+          })
+          .filter(([, rows]) => /^(5|.*[+].*)$/.test(rows as string)),
+      ),
+    };
+  });
+  expect(found, `filter controls ${where}`).toEqual({
+    heights: [56],
+    cut: [],
+    widths: 1,
+    rows: { '공격 타입': types, '방어 타입': types, 역할: '3+2' },
+  });
+}
+
+test('a member adds a student, writes its values, and the table saves a row', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/students');
+  await expect(page.getByRole('heading', { level: 1, name: '내 학생' })).toBeVisible();
+  await expect(
+    main(page).getByText('아직 보유한 학생이 없습니다.', { exact: false }),
+  ).toBeVisible();
+
+  await test.step('a grey card adds the student and opens its edit dialog', async () => {
+    await main(page)
+      .getByRole('button', { name: card(', 미보유, 눌러서 보유로 추가') })
+      .click();
+    const dialog = page.getByRole('dialog', { name: STUDENT });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '추가 취소' })).toBeVisible();
+    // Added today (KST): the date field holds it.
+    await expect(dialog.getByRole('textbox', { name: '모집한 날' })).toHaveValue(
+      /^\d{4}-\d{2}-\d{2}$/,
+    );
+    await dialog.getByRole('radio', { name: '5성' }).click();
+    await dialog.getByRole('textbox', { name: 'Lv 레벨' }).fill('90');
+    await dialog.getByRole('textbox', { name: '모집한 날' }).fill('2025-03-01');
+    await dialog.getByRole('button', { name: '저장' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(main(page).getByRole('button', { name: card(', ★5') })).toBeVisible();
+  });
+
+  await test.step('the table saves a changed row once focus leaves it', async () => {
+    await sidePanel(page).getByRole('button', { name: '자세히' }).click();
+    const level = main(page).getByRole('textbox', { name: `${STUDENT} 레벨` });
+    await expect(level).toHaveValue('90');
+    await level.fill('85');
+    // Focus leaves the row: the filter button is outside the table.
+    await filterButton(page).focus();
+    await expect(page.locator('.toast-text', { hasText: '저장했습니다.' })).toBeVisible();
+    await page.reload();
+    await expect(main(page).getByRole('textbox', { name: `${STUDENT} 레벨` })).toHaveValue('85');
+    await expect(
+      main(page).getByRole('textbox', { name: `${STUDENT} 모집한 날 YYYY-MM-DD` }),
+    ).toHaveValue('2025-03-01');
+  });
+});
+
+test('the filters follow the main column at each width', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await page.goto('/me/students');
+  await expect(page.getByRole('heading', { level: 1, name: '내 학생' })).toBeVisible();
+  const frame = page.locator('.site-frame');
+
+  await test.step('wide: the side panel beside the grid, 12 cards a row at most', async () => {
+    for (const [width, columns] of [
+      [1920, 12],
+      [1440, 8],
+      [1280, 6],
+    ] as const) {
+      await expectFits(page, width, '내 학생');
+      await expect(sidePanel(page)).toBeVisible();
+      await expectControls(sidePanel(page), `at ${width}`);
+      await expect(frame).not.toHaveAttribute('data-rail', /.*/);
+      expect(await gridColumns(page), `cards a row at ${width}`).toBe(columns);
+    }
+  });
+
+  await test.step('step 1: the sidebar collapses and nothing is stored', async () => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(frame).toHaveAttribute('data-rail', 'true');
+    await expect(sidePanel(page)).toBeVisible();
+    expect(await gridColumns(page)).toBeGreaterThanOrEqual(5);
+    expect(await page.evaluate(() => localStorage.getItem('mollu-archive.nav-collapsed'))).toBe(
+      null,
+    );
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await expect(frame).not.toHaveAttribute('data-rail', /.*/);
+  });
+
+  await test.step('step 2: 보기 방식 and the dropdown', async () => {
+    await expectFits(page, 800, '내 학생');
+    await expect(sidePanel(page)).toHaveCount(0);
+    const button = filterButton(page);
+    await button.click();
+    await expectControls(page.locator('.mys-top'), 'at 800');
+    expect((await button.boundingBox())?.height).toBe(56);
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await main(page).getByRole('button', { name: 'STRIKER 스트라이커' }).click();
+    await expect(button).toHaveAccessibleName(/필터 1/);
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+  });
+
+  await test.step('초기화 stands after the button, and leaves the dropdown as it is', async () => {
+    const button = filterButton(page);
+    const reset = main(page).getByRole('button', { name: '초기화' });
+    const place = await page.locator('.mys-dropdown-box').evaluate((box) => {
+      const [opener, action] = [...box.children].map((each) => each.getBoundingClientRect());
+      return { gap: action.left - opener.right, height: action.height };
+    });
+    expect(place).toEqual({ gap: 8, height: 44 });
+    await button.click();
+    await reset.click();
+    await expect(reset).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    // Nothing but the groups in it: 16px of padding and the 1px edge over the first.
+    expect(
+      await page
+        .locator('.mys-dropdown')
+        .evaluate(
+          (e) =>
+            (e.firstElementChild as Element).getBoundingClientRect().top -
+            e.getBoundingClientRect().top,
+        ),
+    ).toBe(17);
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('beside the table only where both fit whole, by the sidebar as it is', async () => {
+    const choose = (view: string) =>
+      main(page).getByRole('button', { name: view, exact: true }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(sidePanel(page)).toBeVisible();
+    await choose('자세히');
+    await expect(sidePanel(page)).toHaveCount(0);
+    await expect(filterButton(page)).toBeVisible();
+    await expect(frame).not.toHaveAttribute('data-rail', /.*/);
+    for (const [edge, collapse] of [
+      [1823, false],
+      [1655, true],
+    ] as const) {
+      if (collapse) await page.locator('.frame-collapse').click();
+      await page.setViewportSize({ width: edge - 1, height: 900 });
+      await expect(sidePanel(page), `at ${edge - 1}`).toHaveCount(0);
+      await page.setViewportSize({ width: edge, height: 900 });
+      await expect(sidePanel(page), `at ${edge}`).toBeVisible();
+    }
+    await page.locator('.frame-collapse').click();
+    await page.evaluate(() => localStorage.removeItem('mollu-archive.nav-collapsed'));
+    await page.reload();
+    await choose('간략히');
+  });
+
+  await test.step('phone: the floating button and the sheet', async () => {
+    for (const [width, columns] of [
+      [390, 4],
+      [320, 3],
+    ] as const) {
+      await expectFits(page, width, '내 학생');
+      expect(await gridColumns(page), `cards a row at ${width}`).toBe(columns);
+      await filterButton(page).click();
+      const sheet = page.getByRole('dialog', { name: '필터 및 정렬' });
+      await expect(sheet).toBeVisible();
+      await expectFits(page, width, '내 학생 sheet');
+      await expectControls(sheet, `at ${width}`, width < 360 ? '3+2' : '5');
+      await sheet.getByRole('button', { name: '초기화' }).click();
+      await sheet.getByRole('button', { name: /명 보기$/ }).click();
+      await expect(sheet).toBeHidden();
+    }
+  });
+});
+
+/** The longest real names (direction.md 43.5, 32.11): whole names and costumes. */
+const LONG_NAMES = [
+  '미사카 미코토',
+  '쇼쿠호 미사키',
+  '시로코*테러',
+  '하나에(크리스마스)',
+  '세리나(크리스마스)',
+  '사쿠라코(아이돌)',
+  '주리(아르바이트)',
+];
+
+/** 40 owned students, the longest names first, with values in every column. */
+async function serveLongNames(page: Page): Promise<void> {
+  const students = Array.from({ length: 40 }, (_, i) => ({
+    id: 91_000 + i,
+    name: LONG_NAMES[i] ?? `학생${i}`,
+    aliases: [],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: true,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+    // One face that draws and one that fails to load; the others have none.
+    imageUrl: { 7: '/images/e2e-face.svg', 8: '/images/e2e-no-face.svg' }[i],
+  }));
+  await page.route('**/images/e2e-face.svg', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"><rect width="28" height="28" fill="#4a90d9"/></svg>',
+    }),
+  );
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: false } }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: students.map(({ id }) => ({
+          studentId: id,
+          spec: { star: 5, weaponStar: 3, level: 90 },
+          recruitedOn: '2025-03-01',
+          updatedAt: '2026-12-20T00:00:00Z',
+        })),
+      },
+    }),
+  );
+}
+
+/** The lines among [lines] that are cut, wrapped or wider than their place. */
+const cutLines = (lines: Locator) =>
+  lines.evaluateAll((all) =>
+    all
+      .filter((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const cell = (e.closest('th') ?? e.parentElement ?? e).getBoundingClientRect();
+        const text = range.getBoundingClientRect();
+        return (
+          range.getClientRects().length > 1 ||
+          e.scrollWidth > e.clientWidth + 1 ||
+          text.left < cell.left - 0.5 ||
+          text.right > cell.right + 0.5
+        );
+      })
+      .map((e) => e.textContent),
+  );
+
+/** Whether a press at the middle of [target] reaches it: in the window and under nothing. */
+const reachable = (target: Locator) =>
+  target.evaluate((e) => {
+    const box = e.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return box.top >= 0 && box.bottom <= window.innerHeight && e.contains(hit);
+  });
+
+/** The plate parts in [place], at rest and pressed, whose word is under 4.5:1 on its ground. */
+const lowContrast = (place: Locator) =>
+  place.evaluate((root) => {
+    const canvas = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+    const light = (color: string) => {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((each) => {
+        const part = each / 255;
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    /** The fill drawn behind [part]: its own when pressed, else the plate's around it. */
+    const ground = (part: Element) => {
+      for (let at: Element | null = part; at && at !== root; at = at.parentElement) {
+        const { content, backgroundColor } = getComputedStyle(at, '::before');
+        if (content !== 'none' && backgroundColor !== 'rgba(0, 0, 0, 0)') return backgroundColor;
+      }
+      return 'no plate';
+    };
+    const faint: string[] = [];
+    for (const part of root.querySelectorAll('.segments.is-plate .segment')) {
+      const pressed = part.classList.contains('is-on');
+      for (const on of [false, true]) {
+        part.classList.toggle('is-on', on);
+        const fill = ground(part);
+        const pair = [light(getComputedStyle(part).color), light(fill)];
+        const ratio = (Math.max(...pair) + 0.05) / (Math.min(...pair) + 0.05);
+        if (fill === 'no plate' || ratio < 4.5)
+          faint.push(
+            `${part.textContent} ${on ? 'pressed' : 'at rest'}: ${ratio.toFixed(2)}, ${fill}`,
+          );
+      }
+      part.classList.toggle('is-on', pressed);
+    }
+    return faint;
+  });
+
+test('names are whole, and panels, sheet and dialog keep their ends in view', async ({ page }) => {
+  test.setTimeout(180_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveLongNames(page);
+
+  await test.step('names on the cards and in the table', async () => {
+    for (const width of [1920, 1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+      await page.goto('/me/students');
+      await expect(main(page).locator('.mys-card')).toHaveCount(40);
+      await page.evaluate(() => document.fonts.ready);
+      const lines = main(page).locator('.mys-card :is(.portrait-base, .portrait-costume)');
+      expect(await cutLines(lines), `cut card names at ${width}`).toEqual([]);
+      await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
+      await page.reload();
+      const names = main(page).locator('.mys-table-name');
+      await expect(names).toHaveCount(40);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await cutLines(names), `cut table names at ${width}`).toEqual([]);
+      const over = await main(page)
+        .locator('.mys-table tbody tr')
+        .evaluateAll(
+          (rows) =>
+            rows.filter((row) => {
+              const [who, stars] = [...row.children].map((cell) => cell.getBoundingClientRect());
+              return who.right > stars.left + 0.5;
+            }).length,
+        );
+      expect(over, `names over the stars at ${width}`).toBe(0);
+    }
+    await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+  });
+
+  await test.step('the table shows on which sides columns are hidden', async () => {
+    await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
+    const box = main(page).locator('.growth-scroll');
+    /** The marks drawn: their distance from the names' and the box's edges, their widths and lines. */
+    const cues = () =>
+      main(page)
+        .locator('.table-cue')
+        .evaluate((frame) => {
+          const names = frame.querySelector('.growth-who') as HTMLElement;
+          const drawn = (which: string) => {
+            const style = getComputedStyle(frame, which);
+            return style.content === 'none' || style.display === 'none' ? null : style;
+          };
+          const [start, end] = [drawn('::before'), drawn('::after')];
+          return {
+            start: start && [
+              Math.round(
+                frame.getBoundingClientRect().left +
+                  Number.parseFloat(start.left) -
+                  names.getBoundingClientRect().right,
+              ),
+              start.width,
+            ],
+            end: end && [end.right, end.width, end.borderRightWidth],
+            lines: [...frame.querySelectorAll('.growth-who')].every(
+              (who) =>
+                getComputedStyle(who).borderRightWidth === '2px' &&
+                getComputedStyle(who.nextElementSibling as Element).borderLeftWidth === '0px',
+            ),
+          };
+        });
+    const [START, END] = [
+      [0, '12px'],
+      ['0px', '16px', '2px'],
+    ];
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/me/students');
+      await expect(main(page).locator('.mys-table-name')).toHaveCount(40);
+      await page.evaluate(() => document.fonts.ready);
+      await expect
+        .poll(cues, `at the start, ${width}`)
+        .toEqual({ start: null, end: END, lines: true });
+      await box.evaluate((e) => e.scrollTo(150, 0));
+      await expect
+        .poll(cues, `in the middle, ${width}`)
+        .toEqual({ start: START, end: END, lines: true });
+      await box.evaluate((e) => e.scrollTo(e.scrollWidth, 0));
+      await expect
+        .poll(cues, `at the end, ${width}`)
+        .toEqual({ start: START, end: null, lines: true });
+    }
+    // Forced colors keep the end line and drop both shades.
+    const shades = () =>
+      main(page)
+        .locator('.table-cue')
+        .evaluate((frame) => {
+          const [start, end] = ['::before', '::after'].map((which) =>
+            getComputedStyle(frame, which),
+          );
+          return [start.backgroundImage, end.backgroundImage, end.borderRightWidth];
+        });
+    await box.evaluate((e) => e.scrollTo(150, 0));
+    await expect.poll(cues, 'both sides').toEqual({ start: START, end: END, lines: true });
+    expect((await shades()).slice(0, 2).every((shade) => shade.includes('gradient'))).toBe(true);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect.poll(shades, 'forced colors').toEqual(['none', 'none', '2px']);
+    await page.emulateMedia({ forcedColors: null });
+    // Cut at 1280 beside the open sidebar, whole from 1440 (the filter in the dropdown).
+    await box.evaluate((e) => e.scrollTo(0, 0));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect.poll(cues, 'at 1280').toEqual({ start: null, end: END, lines: true });
+    for (const width of [1440, 1920]) {
+      await page.setViewportSize({ width, height: 1080 });
+      await expect
+        .poll(cues, `a table that fits, ${width}`)
+        .toEqual({ start: null, end: null, lines: true });
+      expect(await box.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+      expect(await page.locator('.mys-main').evaluate((e) => e.clientWidth)).toBe(1088);
+    }
+    const column = () =>
+      page.locator('.mys-body').evaluate((body) => {
+        const [main, side] = [...body.children].map((each) => each.getBoundingClientRect());
+        return { width: main.width, gap: side.left - main.right };
+      });
+    expect(await column(), 'the column of the table').toEqual({ width: 1088, gap: 24 });
+    await sidePanel(page).getByRole('button', { name: '간략히' }).click();
+    await expect(main(page).locator('.mys-card-button').first()).toBeVisible();
+    expect(await column(), 'the column of the cards').toEqual({ width: 1026, gap: 24 });
+    await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+  });
+
+  await test.step('the side panel ends inside the window, its last group in reach', async () => {
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+      // Under 64rem the top bar is over the page.
+      [960, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/me/students');
+      const last = sidePanel(page).getByRole('button', { name: '택티컬 서포트' });
+      const inPanel = async () => {
+        const side = page.locator('.mys-side');
+        await side.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+        return reachable(last);
+      };
+      await expect(last).toBeAttached();
+      expect(await inPanel(), `last group at ${width}, page at its top`).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, 400));
+      expect(await inPanel(), `last group at ${width}, page scrolled`).toBe(true);
+    }
+  });
+
+  await test.step('the edit dialog scrolls its values, not its actions', async () => {
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 720],
+      [390, 844],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/me/students');
+      await main(page).locator('.mys-card-button').first().click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      for (const name of ['내 학생에서 빼기', '취소', '저장'])
+        expect(
+          await reachable(dialog.getByRole('button', { name, exact: true })),
+          `${name} at ${width}`,
+        ).toBe(true);
+      const date = dialog.getByRole('textbox', { name: '모집한 날' });
+      await date.scrollIntoViewIfNeeded();
+      expect(await reachable(date), `모집한 날 at ${width}`).toBe(true);
+      await expectFits(page, width, '내 학생 edit dialog');
+    }
+  });
+
+  await test.step('on a phone the dialog fills its width, errors under their row', async () => {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/me/students');
+      await main(page).locator('.mys-card-button').first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox', { name: 'EX EX 스킬' }).fill('x');
+      await dialog.getByRole('textbox', { name: '서브 서브 스킬' }).fill('11');
+      await dialog.getByRole('textbox', { name: '랭크 인연 랭크' }).fill('100');
+      await dialog.getByRole('button', { name: '저장', exact: true }).click();
+      const found = await dialog.evaluate((root) => {
+        const body = root.querySelector('.mys-dialog-body') as HTMLElement;
+        const style = getComputedStyle(body);
+        const left = body.getBoundingClientRect().left + Number.parseFloat(style.paddingLeft);
+        const right = left + body.clientWidth - 2 * Number.parseFloat(style.paddingLeft);
+        const edge = (x: number, end: number) => Math.abs(x - end) <= 1;
+        const boxes = (place: Element, what: string) =>
+          [...place.querySelectorAll(what)].map((each) => each.getBoundingClientRect());
+        const rows = [...root.querySelectorAll('.mys-dialog-row')];
+        const halves = boxes(root, '.mys-dialog-actions > :is(.ig-sub, .ig-final)');
+        return {
+          rows: rows.map((row) => {
+            const fields = boxes(row, '.mys-number');
+            return (
+              new Set(fields.map((field) => Math.round(field.top))).size === 1 &&
+              edge(fields[0].left, left) &&
+              edge(fields[fields.length - 1].right, right)
+            );
+          }),
+          cut: [...root.querySelectorAll<HTMLInputElement>('.mys-number > input')].filter(
+            (input) => input.scrollWidth > input.clientWidth,
+          ).length,
+          names: [...root.querySelectorAll<HTMLElement>('.mys-field-name')].filter((name) => {
+            const words = document.createRange();
+            words.selectNode(name.firstChild as Node);
+            return words.getBoundingClientRect().right > name.getBoundingClientRect().right + 1;
+          }).length,
+          errors: [...root.querySelectorAll('.mys-dialog-row > .field-error')].map((error) => {
+            const box = error.getBoundingClientRect();
+            const fields = boxes(error.parentElement as Element, '.mys-number');
+            return [error.textContent, box.top >= fields[0].bottom && edge(box.left, left)];
+          }),
+          halves:
+            halves.length === 2 &&
+            edge(halves[0].left, left) &&
+            edge(halves[1].right, right) &&
+            edge(halves[0].width, halves[1].width) &&
+            edge(halves[0].top, halves[1].top),
+        };
+      });
+      expect(found, `the edit dialog at ${width}`).toEqual({
+        rows: [true, true, true, true],
+        cut: 0,
+        names: 0,
+        errors: [
+          ['스킬 EX: 숫자만 입력해 주세요.', true],
+          ['서브 스킬은 10까지입니다.', true],
+        ],
+        halves: true,
+      });
+    }
+  });
+
+  await test.step('a missing face keeps its place in the table', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
+    await page.goto('/me/students');
+    await expect(main(page).locator('.mys-table img.spec-face')).toHaveCount(1);
+    await expect(main(page).locator('.mys-no-face')).toHaveCount(39);
+    const places = await main(page)
+      .locator('.mys-table tbody .growth-who')
+      .evaluateAll((cells) => [
+        ...new Set(
+          cells.map((cell) => {
+            const face = (cell.querySelector('.spec-face') as Element).getBoundingClientRect();
+            const name = (cell.querySelector('.mys-table-name') as Element).getBoundingClientRect();
+            return [face.width, face.height, Math.round(name.left - face.left)].join(' ');
+          }),
+        ),
+      ]);
+    expect(places).toEqual(['28 28 36']);
+    await page.evaluate(() => localStorage.removeItem('mollu-archive.my-students-view'));
+  });
+
+  await test.step('the sheet foot covers the groups under it, in both themes', async () => {
+    for (const theme of ['light', 'dark']) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/me/students');
+      await page.locator('html').evaluate((e, value) => e.setAttribute('data-theme', value), theme);
+      await filterButton(page).click();
+      const sheet = page.getByRole('dialog', { name: '필터 및 정렬' });
+      await sheet.getByRole('button', { name: 'STRIKER 스트라이커' }).click();
+      for (const name of [/^초기화$/, /명 보기$/])
+        expect(await reachable(sheet.getByRole('button', { name }))).toBe(true);
+      const ground = await sheet
+        .locator('.mys-sheet-foot')
+        .evaluate((e) => [
+          getComputedStyle(e).backgroundColor,
+          getComputedStyle(e.closest('dialog') as Element).backgroundColor,
+        ]);
+      expect(ground[0], `the foot's ground in ${theme}`).toBe(ground[1]);
+      expect(await lowContrast(sheet), `faint words in the sheet, ${theme}`).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await expect(sidePanel(page)).toBeVisible();
+      expect(await lowContrast(sidePanel(page)), `faint words in the panel, ${theme}`).toEqual([]);
+    }
+  });
+});

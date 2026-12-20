@@ -8,6 +8,7 @@ import {
   SMALL_DOCUMENT,
   titleBox,
 } from './editor';
+import { cueOf, forcedCueOf, scrollBox } from './table-cue';
 import { READ_BOSS, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -268,7 +269,9 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   const who = '학생10001';
   await expect(star(page, who)).toHaveCount(0);
   const chip = starChip(page, who);
-  await expect(chip).toHaveText('–');
+  // The digits drawn on it; its name is hidden text beside them.
+  const drawn = chip.locator('.star-chip-value, .star-chip-none');
+  await expect(drawn).toHaveText('–');
   await expect(chip).toHaveAccessibleName(`${who} 성급`);
   await chip.scrollIntoViewIfNeeded();
 
@@ -290,7 +293,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   await radio('전무 2').click();
   await expect(pop).toHaveCount(0);
   await expect(chip).toHaveAccessibleName(`${who} 성급 5성, 전무 2`);
-  await expect(chip).toHaveText('52');
+  await expect(drawn).toHaveText('52');
   await expect(chip).toBeFocused();
 
   // The keys: open, the arrows pick and keep it open, Escape closes it back to the chip.
@@ -311,7 +314,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   await expect(pop).toHaveCount(0);
   await chip.click();
   await radio('전무 1').click();
-  await expect(chip).toHaveText('–');
+  await expect(drawn).toHaveText('–');
 
   // 퍼펙트 적용 shuts the chip: it shows 5 and 4 and opens nothing.
   await perfect(page, who).click();
@@ -325,6 +328,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
 // The student and 퍼펙트 적용 columns are sticky, so the scroller has a scroll padding of their
 // width: a cell the focus goes to stops right of them instead of under them.
 test('a focused cell or star stops right of the sticky columns', async ({ page, context }) => {
+  test.setTimeout(90_000);
   await open(page, context);
   const who = '학생10001';
   const box = page.locator('.party-panel:not([hidden]) .growth-scroll');
@@ -333,12 +337,22 @@ test('a focused cell or star stops right of the sticky columns', async ({ page, 
       element.scrollLeft = element.scrollWidth;
     });
   const clear = async (what: string) => {
-    const [sticky, focused] = await page.evaluate(() => [
-      document
-        .querySelector('.party-panel:not([hidden]) tbody .growth-perfect-cell')
-        ?.getBoundingClientRect().right ?? Number.NaN,
-      document.activeElement?.getBoundingClientRect().left ?? Number.NaN,
-    ]);
+    // WebKit scrolls after the key, and the table answers that scroll.
+    await page.waitForTimeout(150);
+    const [sticky, focused, under] = await page.evaluate(() => {
+      const cell = document.activeElement as HTMLElement;
+      const scroller = cell.closest('.growth-scroll') as HTMLElement;
+      const columns = scroller.querySelector('tbody .growth-perfect-cell') as HTMLElement;
+      const more = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft > 1;
+      // How far a number cell goes past the end of the box.
+      const end = scroller.getBoundingClientRect().right;
+      return [
+        columns.getBoundingClientRect().right,
+        cell.getBoundingClientRect().left,
+        more && cell.matches('.growth-input') ? cell.getBoundingClientRect().right - end : 0,
+      ];
+    });
+    expect(under, `${what}: past the box's end`).toBeLessThanOrEqual(0);
     expect(
       focused,
       `${what}: left edge against the sticky columns' right edge`,
@@ -735,4 +749,134 @@ test('each party keeps its folded table through a removal, its undo and its redo
   await history('실행 취소');
   await tabs.first().click();
   await expect(table(page)).toBeHidden();
+});
+
+const PERFECT_END = 'thead .growth-perfect-cell';
+
+test('the table shows its hidden columns, the start shade after 퍼펙트 적용', async ({
+  page,
+  context,
+}) => {
+  await open(page, context);
+  const box = page.locator('.party-panel:not([hidden]) .growth-scroll');
+  for (const [width, corner] of [
+    [1280, '8px'],
+    [768, '8px'],
+    [390, '0px'],
+    [320, '0px'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    const end = ['16px', '2px', corner];
+    await scrollBox(box, 'start');
+    await expect
+      .poll(() => cueOf(box, PERFECT_END), `at the start, ${width}`)
+      .toEqual({ start: null, end, line: true });
+    await scrollBox(box, 'middle');
+    await expect
+      .poll(() => cueOf(box, PERFECT_END), `in the middle, ${width}`)
+      .toEqual({ start: 2, end, line: true });
+    await scrollBox(box, 'end');
+    await expect
+      .poll(() => cueOf(box, PERFECT_END), `at the end, ${width}`)
+      .toEqual({ start: 2, end: null, line: true });
+  }
+
+  // Folded while the window changes, it is measured again as it opens: the columns are wider.
+  const summary = page.locator('.party-panel:not([hidden]) .growth > summary');
+  await summary.click();
+  await expect(box).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await summary.click();
+  await expect(box).toBeVisible();
+  await scrollBox(box, 'middle');
+  await expect
+    .poll(() => cueOf(box, PERFECT_END), 'opened again')
+    .toEqual({ start: 2, end: ['16px', '2px', '8px'], line: true });
+
+  // Forced colors drop the shades and the shadow line: a real line stands at each side.
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect
+    .poll(() => forcedCueOf(box, PERFECT_END), 'forced colors')
+    .toEqual({ start: ['2px', 0, 'none'], end: ['2px', 'none'] });
+});
+
+test('the read table shows its hidden columns beside the fixed names', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const [party] = SMALL_DOCUMENT.parties;
+  const publicId = await createTactic(context, page, {
+    document: {
+      ...SMALL_DOCUMENT,
+      parties: [
+        {
+          ...party,
+          members: party.members.map((member) => ({ ...member, spec: { level: 90, star: 4 } })),
+        },
+      ],
+    },
+  });
+  const shown = async (where: Page, name: string) => {
+    const details = where.locator('.party-panel:not([hidden]) .spec-details');
+    const box = details.locator('.spec-table-wrap');
+    const cue = () => cueOf(box, 'thead th');
+    const end = ['16px', '2px', '0px'];
+    await details.locator('summary').click();
+    for (const width of [390, 320]) {
+      await where.setViewportSize({ width, height: 844 });
+      await scrollBox(box, 'start');
+      await expect
+        .poll(cue, `${name}, at the start, ${width}`)
+        .toEqual({ start: null, end, line: true });
+      await scrollBox(box, 'middle');
+      await expect
+        .poll(cue, `${name}, in the middle, ${width}`)
+        .toEqual({ start: 2, end, line: true });
+      await scrollBox(box, 'end');
+      await expect
+        .poll(cue, `${name}, at the end, ${width}`)
+        .toEqual({ start: 2, end: null, line: true });
+      // Each name is whole at the box's start.
+      const names = await box.evaluate((element) => {
+        const left = element.getBoundingClientRect().left;
+        return [...element.querySelectorAll('tr > :first-child')].map(
+          (each) => Math.round(each.getBoundingClientRect().left - left) === 0,
+        );
+      });
+      expect(names, `${name}, the names at ${width}`).toEqual([true, true, true, true]);
+    }
+    // The stars go under the names, their digits too.
+    const over = await box.evaluate((element) => {
+      const names = element.querySelector('thead th') as HTMLElement;
+      return [...element.querySelectorAll('.spec-star')].map((each) => {
+        each.scrollIntoView({ block: 'center', inline: 'nearest' });
+        element.scrollLeft +=
+          each.getBoundingClientRect().left - names.getBoundingClientRect().left - 16;
+        const { left, top, width, height } = each.getBoundingClientRect();
+        const seen = document.elementFromPoint(left + width / 2, top + height / 2);
+        return seen?.closest('th') ? 'name' : seen?.className;
+      });
+    });
+    expect(over, `${name}, over the stars`).toEqual(['name', 'name', 'name']);
+    await scrollBox(box, 'middle');
+    await where.emulateMedia({ forcedColors: 'active' });
+    await expect
+      .poll(() => forcedCueOf(box, 'thead th'), `${name}, forced colors`)
+      .toEqual({ start: ['2px', 0, 'none'], end: ['2px', 'none'] });
+    await where.emulateMedia({ forcedColors: null });
+    // It fits: no cue, and no line beside the names.
+    await details.locator('summary').click();
+    await where.setViewportSize({ width: 1280, height: 900 });
+    await details.locator('summary').click();
+    await expect
+      .poll(cue, `${name}, a table that fits`)
+      .toEqual({ start: null, end: null, line: false });
+  };
+  await openEditor(page, publicId);
+  const preview = await openPreview(page);
+  await shown(preview, 'preview');
+  await preview.close();
+  await page.goto(readPath(publicId));
+  await shown(page, 'read');
 });

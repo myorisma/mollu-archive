@@ -91,7 +91,7 @@ export function FuturePage() {
           <p>
             <button
               type="button"
-              className="tool-button"
+              className="text-action"
               onClick={() => {
                 setAnswer(null);
                 setReloads((count) => count + 1);

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Dialog } from './Dialog';
+import { ConfirmDialog, Dialog } from './Dialog';
 
 afterEach(cleanup);
 
@@ -144,4 +144,39 @@ describe('Dialog on the backdrop', () => {
     fireEvent.click(dialog, OUTSIDE);
     expect(dialog.isConnected).toBe(true);
   });
+});
+
+/** A confirm whose yes removes something ([danger]) or commits. */
+function Confirm({ danger }: { danger?: boolean }) {
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <ConfirmDialog
+      title="확인"
+      confirm="삭제"
+      danger={danger}
+      onConfirm={() => {}}
+      onCancel={() => {}}
+      returnFocus={opener}
+    >
+      <p>문장</p>
+    </ConfirmDialog>
+  );
+}
+
+describe('ConfirmDialog (direction.md 5.2 "Four colours by role")', () => {
+  it.each([
+    [true, 'ig-danger is-small'],
+    [false, 'ig-final is-small'],
+  ])(
+    'draws the yes red when it removes (%s), else yellow; 취소 white with the focus',
+    (danger, yes) => {
+      render(<Confirm danger={danger} />);
+      const buttons = screen.getAllByRole('button');
+      expect(buttons.map((each) => [each.textContent, each.className])).toEqual([
+        ['삭제', yes],
+        ['취소', 'ig-sub is-small dialog-cancel'],
+      ]);
+      expect(document.activeElement).toBe(buttons[1]);
+    },
+  );
 });

@@ -68,12 +68,9 @@
   --surface: light-dark(#ffffff, #11233a);
   --surface-edge: light-dark(transparent, #1d3452);
   --shadow-surface: 0 0 0 1px light-dark(rgb(16 40 72 / 0.08), transparent);
-  /* The input family (direction.md 51.2): a field's fill, and a word toggle's picked pill on it.
-     On the fill --ink 8.67:1, --ink-muted 5.44:1 and the --line-strong bottom edge 3.40:1; in dark
-     14.60:1, 9.30:1 and 4.71:1. --ink on the dark pill 9.47:1. */
+  /* The input family (direction.md 51.2): a field's fill. On it --ink 8.67:1,
+     --ink-muted 5.44:1 and the --line-strong bottom edge 3.40:1; in dark 14.60:1, 9.30:1 and 4.71:1. */
   --field: light-dark(#eef3f9, #0a1829);
-  --field-pick: light-dark(#ffffff, #1d3a5c);
-  --shadow-pick: 0 1px 2px rgb(16 40 72 / 0.16);
   --fog: light-dark(#f3f8fd, #10243d);
   --mist: light-dark(#ddeefd, #17304f);
   /* The header is paper with a sky line under it, in both themes (direction.md 2.1, 2.2, 5.1): on
@@ -127,6 +124,9 @@
     0 1px 0 light-dark(rgb(19 41 75 / 0.08), transparent),
     0 8px 20px -8px light-dark(rgb(19 41 75 / 0.32), rgb(2 8 18 / 0.7));
   --scrim: light-dark(rgb(19 41 75 / 0.5), rgb(2 8 18 / 0.7));
+  /* A table's edge with hidden columns (direction.md 67.2 "Scroll cue"): a shadow in light, a pale
+     band in dark, where a shadow cannot show. */
+  --scroll-cue: light-dark(rgb(12 30 47 / 0.22), rgb(140 190 240 / 0.24));
 
   /* Data colors (direction.md 2.5): the types, and the class lettering (step 11d). The class colors
      are a red and a blue, made dark enough for paper: 5.20:1 and 5.04:1 on paper, 4.87:1 and
@@ -145,7 +145,7 @@
   --type-purple: #9a45a7;
   --type-purple-on: #ffffff;
   --type-purple-ink: light-dark(#9a45a7, #b475be);
-  /* 분해 and 복합장갑: the game's composite armor fill, a word on it, and the ink of marks and words on
+  /* 분해 and 복합: the game's composite armor fill, a word on it, and the ink of marks and words on
      the page (direction.md 2.5). */
   --type-green: #137974;
   --type-green-on: #ffffff;
@@ -220,6 +220,9 @@
   /* The yellow final button's word (direction.md 5.2 "Word colour"): the brown of the game's yellow
      button, the same in both themes as the plate is; 8.22:1 or more over the plate and pattern. */
   --final-ink: #662d16;
+  /* The red danger button's word (direction.md 5.2 "Four colours by role"): dark red-brown in both
+     themes, as the plate is; 5.53:1 on the plate, 5.19:1 or more over the pattern. */
+  --danger-ink: #4a0b03;
   /* The edit bar (direction.md 5.8 "Edit bar buttons"): the line between 공유 설정 and 미리보기 on
      their joined plate (3.33:1 or more on the light plate, 3.71:1 on the dark one), a half's hover
      fill and pressed shade, and 저장's yellow edge, 3.15:1 on light paper. */
@@ -339,7 +342,6 @@
     --surface-edge: transparent;
     --shadow-surface: 0 0 0 1px rgb(16 40 72 / 0.08);
     --field: #eef3f9;
-    --field-pick: #ffffff;
     --fog: #f3f8fd;
     --mist: #ddeefd;
     --band: #ffffff;
@@ -368,6 +370,7 @@
     --error-edge: #e0475b;
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);
     --scrim: rgb(19 41 75 / 0.5);
+    --scroll-cue: rgb(12 30 47 / 0.22);
     --type-red-ink: #a50c18;
     --type-amber-ink: #975d1b;
     --type-blue-ink: #216f9c;
