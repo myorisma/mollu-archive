@@ -41,7 +41,7 @@ describe('the address of the conditions', () => {
   it('makes several types one condition, with one chip of their names (40.6)', () => {
     const both = filter({ armorTypes: ['light', 'heavy'] });
     const chips = conditionChips(both, NAMES);
-    expect(chips.map((chip) => chip.text)).toEqual(['경장갑·중장갑']);
+    expect(chips.map((chip) => chip.text)).toEqual(['경장·중장']);
     expect(chips[0].without.armorTypes).toEqual([]);
     expect(conditionCount(both)).toBe(1);
   });

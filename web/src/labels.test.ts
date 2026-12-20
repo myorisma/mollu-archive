@@ -15,7 +15,7 @@ import {
 } from './labels';
 
 describe('the labels', () => {
-  it('name 분해 and draw it green, the color of 복합장갑 it pairs with (design standard 2.5)', () => {
+  it('name 분해 and draw it green, the color of 복합 it pairs with (design standard 2.5)', () => {
     expect(BOSS_ATTACK_LABELS.chemical).toBe('분해');
     expect([BOSS_ATTACK_COLORS.chemical, TYPE_COLORS.composite]).toEqual(['green', 'green']);
   });
@@ -99,12 +99,6 @@ describe('the labels', () => {
   it('name the contents, the terrains and the armor types', () => {
     expect(CONTENT_LABELS).toEqual({ total_assault: '총력전', grand_assault: '대결전' });
     expect(TERRAIN_LABELS).toEqual({ street: '시가지', outdoor: '야외', indoor: '실내' });
-    expect(Object.values(ARMOR_TYPE_LABELS)).toEqual([
-      '경장갑',
-      '중장갑',
-      '특수장갑',
-      '탄력장갑',
-      '복합장갑',
-    ]);
+    expect(Object.values(ARMOR_TYPE_LABELS)).toEqual(['경장', '중장', '특수', '탄력', '복합']);
   });
 });

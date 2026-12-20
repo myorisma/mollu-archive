@@ -50,7 +50,7 @@ test('the read screen draws the terrain, type and class pictures as masks', asyn
   // Line 3 of the head band (direction.md 5.10c).
   const meta = page.locator('.read-band .ig-meta');
   await expect(meta).toContainText('시가지');
-  await expect(meta).toContainText('특수장갑');
+  await expect(meta).toContainText('특수');
 
   const terrain = meta.locator('.terrain-icon');
   await expect(terrain).toHaveCount(1);
@@ -61,7 +61,7 @@ test('the read screen draws the terrain, type and class pictures as masks', asyn
   });
   expect(mask).toContain(uiIconKey('terrain', 'street'));
   // The boss's 방어 타입, the shield, then its 공격 타입 at Insane, the sword, each in its type
-  // color, as on the board card (direction.md 64.1, 64.2): 특수장갑 and 신비 are both blue.
+  // color, as on the board card (direction.md 64.1, 64.2): 특수 and 신비 are both blue.
   const types = meta.locator('.ig-type .type-icon.type-blue');
   await expect(types).toHaveCount(2);
   const masks = await types.evaluateAll((nodes) =>

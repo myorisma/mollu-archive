@@ -1,0 +1,367 @@
+/*
+ * The plate controls (direction.md 51.2c): the dropdown's closed box, the boss box and the joined
+ * toggle plate sit on the leaned ig-sub plate, as the text field does (51.2a). Only the plate
+ * (::before) leans; the words, the icons and the banner stay upright. The plate stays light in dark,
+ * so its words, edges and states are fixed colours. --plate-edge carries the state: 1px --sub-edge
+ * at rest, --sub-ink under the pointer, 2px --sub-ink for a set value, 2px #0b6fd6 for the focus and
+ * an open list.
+ *
+ * Used on any page: Dropdown, BossPicker, TogglePlate (or `segments is-plate` on a radio row),
+ * IgField, and `ig-sub is-filter` for a filter's openers. Inside `.filter-controls` each of them is
+ * 56px ("One height"); elsewhere the plates, the Dropdown and IgField are 44px, and the boss box
+ * keeps its own height (64px, 52px on a phone; game-icons.css).
+ */
+.filter-controls {
+  --control-height: 3.5rem;
+}
+
+/* A dialog opened from a filter (the student picker) is not part of it. A filter inside a dialog
+   has .filter-controls of its own. */
+dialog {
+  --control-height: initial;
+}
+
+/* :where() keeps the rest and the hover edge below a set value, an error, the focus and an open
+   list. */
+:where(.segments.is-plate, .dropdown-box, .boss-picker-box) {
+  --plate-edge: inset 0 0 0 1px var(--sub-edge);
+}
+
+:where(.segments.is-plate, .dropdown-box, .boss-picker-box):hover {
+  --plate-edge: inset 0 0 0 1px var(--sub-ink);
+}
+
+:is(.segments.is-plate, .dropdown-box, .boss-picker-box) {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--sub-ink);
+}
+
+:is(.segments.is-plate, .dropdown-box, .boss-picker-box)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 6px;
+  background: var(--sub-plate);
+  box-shadow:
+    var(--plate-edge),
+    0 3px 0 var(--sub-drop);
+  transform: skewX(-10deg);
+}
+
+:is(.dropdown-box, .boss-picker-box).is-set {
+  --plate-edge: inset 0 0 0 2px var(--sub-ink);
+}
+
+.boss-picker-box[aria-invalid="true"] {
+  --plate-edge: inset 0 0 0 2px #b42332;
+}
+
+/* Off (51.4): a dashed edge, no fill change, the word #5f7189. */
+.boss-picker-box[aria-disabled="true"] {
+  --plate-edge: 0 0 0 0 transparent;
+  color: #5f7189;
+  cursor: default;
+}
+
+.boss-picker-box[aria-disabled="true"]::before {
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+}
+
+/* Last, so an invalid or an off box, which the keyboard still reaches, shows its focus too. */
+:is(.dropdown-box, .boss-picker-box):is(:focus-visible, [aria-expanded="true"]) {
+  --plate-edge: inset 0 0 0 2px #0b6fd6;
+  outline: none;
+}
+
+/* The joined toggle plate (51.2c): one plate for the group, the parts split by a leaned 1px line
+   10px short of the top and the bottom; a pressed part is a leaned #2d4664 inset with a white word.
+   56px in a filter, 44px elsewhere. */
+.segments.is-plate {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.segments.is-plate > .segment {
+  position: relative;
+  min-height: var(--control-height, 2.75rem);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--part-word, var(--sub-ink));
+  white-space: nowrap;
+}
+
+.segments.is-plate > .segment + .segment::after {
+  content: "";
+  position: absolute;
+  inset-block: 10px;
+  left: 0;
+  width: 1px;
+  background: var(--sub-edge);
+  opacity: 0.55;
+  transform: skewX(-10deg);
+}
+
+.segments.is-plate > .segment::before {
+  content: "";
+  position: absolute;
+  inset: 4px 3px;
+  z-index: -1;
+  border-radius: 4px;
+  transform: skewX(-10deg);
+}
+
+.segments.is-plate > .segment.is-on {
+  color: var(--part-on, #fff);
+}
+
+.segments.is-plate > .segment.is-on::before {
+  background: var(--part-fill, #2d4664);
+}
+
+/* The focus rings the part's inset, inside the plate. */
+.segments.is-plate > .segment:is(:focus-visible, :has(:focus-visible)) {
+  outline: none;
+}
+
+.segments.is-plate > .segment:is(:focus-visible, :has(:focus-visible))::before {
+  box-shadow: 0 0 0 2px #0b6fd6;
+}
+
+/* One that cannot be picked (the boss has no such content): a dashed inset, the word #5f7189. */
+.segments.is-plate > .segment.is-off {
+  color: #5f7189;
+  cursor: default;
+}
+
+.segments.is-plate > .segment.is-off::before {
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+}
+
+/* The icons on the light plate take the part colour (terrain --sub-ink, white when pressed); the
+   type icons at rest their fill colour: the dark theme's light --type-*-ink would vanish on it. */
+.segments.is-plate .game-icon {
+  background-color: currentColor;
+}
+
+/* A pressed type part (67.1a): the type's fill with a 2px #2d4664 edge, the word and icon on it. */
+.segments.is-plate > .segment.type-red {
+  --part-fill: var(--type-red);
+  --part-on: var(--type-red-on);
+}
+
+.segments.is-plate > .segment.type-amber {
+  --part-fill: var(--type-amber);
+  --part-on: var(--type-amber-on);
+}
+
+.segments.is-plate > .segment.type-blue {
+  --part-fill: var(--type-blue);
+  --part-on: var(--type-blue-on);
+}
+
+.segments.is-plate > .segment.type-purple {
+  --part-fill: var(--type-purple);
+  --part-on: var(--type-purple-on);
+}
+
+.segments.is-plate > .segment.type-green {
+  --part-fill: var(--type-green);
+  --part-on: var(--type-green-on);
+}
+
+.segments.is-plate > .segment:not(.is-on) .type-icon {
+  background-color: var(--part-fill);
+}
+
+.segments.is-plate > .segment.is-on.is-type::before {
+  box-shadow: inset 0 0 0 2px #2d4664;
+}
+
+.segments.is-plate > .segment.is-on.is-type:is(:focus-visible, :has(:focus-visible))::before {
+  box-shadow:
+    inset 0 0 0 2px #2d4664,
+    0 0 0 2px #0b6fd6;
+}
+
+/* The ink of the terrain and type pictures starts inside their box: pulled back by that much, so
+   the ink, not the box, is centred in the part (direction.md 40.8). The 32px ones have their own. */
+.segments.is-plate .game-icon.terrain-icon:not(.is-xl) {
+  margin-inline-start: -0.25rem;
+}
+
+.segments.is-plate .game-icon.type-icon {
+  margin-inline-start: -0.125rem;
+}
+
+/* Under 40rem a toggle group is one row of equal columns, so no value sits alone (40.6). */
+@media (width < 40rem) {
+  .toggle-segments {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+
+  /* A group that fills its row: the column gives the room. A radio row (등급 기준, 정렬) is as wide
+     as its words, so it keeps the 14px. */
+  .toggle-segments.is-plate:not([role="radiogroup"]) > .segment {
+    padding-inline: 4px;
+  }
+
+  /* A form's radio row takes its whole row, as a filter's group does. */
+  .choices > .toggle-segments {
+    width: 100%;
+  }
+}
+
+/* A 320px phone: in the boss dialog a part is 54 to 74px, and with the full gap a pressed word (시가지)
+   crossed the leaned edge of its fill. */
+@media (width < 22.5rem) {
+  .toggle-segments.is-plate > .segment {
+    gap: 2px;
+  }
+}
+
+/* A filter in a panel, a dropdown or a sheet (67.1a): every plate fills the place in equal columns,
+   so all groups share the search field's edges. A bar across the page (the tactic list) does not
+   take is-panel: its plates keep their content's width from 40rem. */
+.filter-controls.is-panel .toggle-segments {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+
+/* A group too wide for its place: rows 8px apart, each its own plate with columns equal within the
+   row (67.1a). */
+.plate-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.plate-rows > .segments {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+}
+
+/* In equal columns the column gives the room: 4px sides at least, not 14px (67.1a). */
+:is(.filter-controls.is-panel, .plate-rows) .segments.is-plate > .segment {
+  padding-inline: 4px;
+}
+
+/* Rows that join where the place has 20rem: the outer plate is drawn then, and the rows' own are
+   not. The order of the parts is the same in both. */
+.plate-place {
+  display: block;
+  container-type: inline-size;
+}
+
+.segments.is-plate.is-join {
+  gap: 8px;
+}
+
+.segments.is-plate.is-join::before {
+  content: none;
+}
+
+@container (inline-size >= 20rem) {
+  .segments.is-plate.is-join {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .segments.is-plate.is-join::before {
+    content: "";
+  }
+
+  .is-join > .segments.is-plate {
+    display: contents;
+  }
+
+  .is-join > .segments.is-plate::before {
+    content: none;
+  }
+
+  /* The divider between the joined rows. */
+  .is-join > .segments + .segments > .segment:first-child::after {
+    content: "";
+    position: absolute;
+    inset-block: 10px;
+    left: 0;
+    width: 1px;
+    background: var(--sub-edge);
+    opacity: 0.55;
+    transform: skewX(-10deg);
+  }
+}
+
+/* A filter's opener or picker button (상세 조건, + 학생 선택): the ig-sub at the filter's size, 56px,
+   xs Bold, 16px sides, as wide as its words; open, the 2px --sub-ink edge. */
+.ig-sub.is-filter {
+  gap: 6px;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: 0 16px;
+  font-size: var(--size-xs);
+}
+
+.ig-sub.is-filter[aria-expanded="true"]:not(:focus-visible)::before {
+  box-shadow:
+    inset 0 0 0 2px var(--sub-ink),
+    var(--ig-drop);
+}
+
+/* Forced colors: every plate keeps a 1px CanvasText edge; a pressed part is Highlight with
+   HighlightText; the icons are CanvasText masks. The focus, a shadow elsewhere, is Highlight. */
+@media (forced-colors: active) {
+  .segments.is-plate {
+    forced-color-adjust: auto;
+    border: 0;
+    background: none;
+  }
+
+  :is(.segments.is-plate, .dropdown-box, .boss-picker-box)::before {
+    border: 1px solid CanvasText;
+  }
+
+  :is(.dropdown-box, .boss-picker-box):focus-visible::before {
+    border: 2px solid Highlight;
+  }
+
+  .segments.is-plate > .segment {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+
+  .segments.is-plate > .segment.is-on {
+    outline: none;
+    color: HighlightText;
+  }
+
+  .segments.is-plate > .segment.is-on::before {
+    background: Highlight;
+    box-shadow: none;
+  }
+
+  .segments.is-plate > .segment:not(.is-on) .type-icon {
+    background-color: currentColor;
+  }
+
+  .segments.is-plate > .segment.is-off {
+    color: GrayText;
+  }
+
+  /* 1px off the pressed part's own Highlight fill, so it shows there too. */
+  .segments.is-plate > .segment:is(:focus-visible, :has(:focus-visible))::before {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}

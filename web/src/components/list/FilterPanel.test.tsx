@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { Icons } from '../../api';
 import { EMPTY_FILTER, type ListFilter } from '../../tactic/listFilter';
 import { TacticNames } from '../../tactic/names';
-import { FilterPanel, FoldedPanel } from './FilterPanel';
+import { IconsGiven } from '../GameIcons';
+import { ClearButton, FilterPanel, FoldedPanel } from './FilterPanel';
 
 afterEach(cleanup);
 
@@ -65,6 +67,24 @@ describe('FilterPanel', () => {
     expect(box.getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('lays the game pattern over 상세 조건 and the pickers, as on every ig-sub (51.2c, 5.2)', () => {
+    const icons = {
+      terrain: {},
+      type: {},
+      button: { subPattern: '/images/ui/button/sub.png', okPattern: null, finalPattern: null },
+    } as Icons;
+    render(
+      <IconsGiven icons={icons}>
+        <Panel start={EMPTY_FILTER} />
+      </IconsGiven>,
+    );
+    for (const name of [/^상세 조건/, '포함 학생 선택', '제외 학생 선택', '조력자 선택']) {
+      const button = screen.getByRole('button', { name, hidden: true });
+      expect(button.classList.contains('has-art'), String(name)).toBe(true);
+      expect(button.style.getPropertyValue('--icon')).toBe('url("/images/ui/button/sub.png")');
+    }
+  });
+
   it('has no reset while nothing is picked', () => {
     render(<Panel start={EMPTY_FILTER} />);
     expect(screen.queryByRole('button', { name: '조건 초기화' })).toBeNull();
@@ -86,21 +106,39 @@ describe('FilterPanel', () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  // direction.md 51.2: the word-only toggles take the field look; the 지형 and 방어 타입 icon toggles keep
-  // theirs (51.0).
-  it('marks the word-only toggle rows, not the icon ones', () => {
+  // direction.md 51.2c: every toggle row, words or icons, is the joined toggle plate, and the filter
+  // actions are ig-sub; the empty-result reset is the quiet danger text action.
+  it('puts every toggle row on the joined plate and the actions on ig-sub', () => {
     const { container } = render(<Panel start={EMPTY_FILTER} owner />);
     const row = (name: string) =>
       screen
         .getByText(name, { selector: '.filter-label' })
         .parentElement?.querySelector('.segments');
-    for (const name of ['콘텐츠', '공개 범위', '좋아요']) {
-      expect(row(name)?.classList.contains('is-words'), name).toBe(true);
+    for (const name of ['콘텐츠', '지형', '방어 타입', '공개 범위', '좋아요']) {
+      expect(row(name)?.classList.contains('is-plate'), name).toBe(true);
     }
-    for (const name of ['지형', '방어 타입']) {
-      expect(row(name)?.classList.contains('is-words'), name).toBe(false);
+    // With 등급 기준 in the detail rows, and no word track left.
+    expect(container.querySelectorAll('.segments.is-plate')).toHaveLength(6);
+    expect(container.querySelector('.is-words')).toBeNull();
+    // The radio row has the toggle groups' equal columns under 40rem too.
+    const grade = screen.getByRole('radiogroup', { name: '등급 기준', hidden: true });
+    expect(grade.classList.contains('toggle-segments')).toBe(true);
+    expect(grade.style.getPropertyValue('--columns')).toBe(String(grade.children.length));
+    expect(screen.getByRole('button', { name: /^상세 조건/ }).className).toBe(
+      'ig-sub is-filter filter-detail-toggle',
+    );
+    for (const name of ['포함 학생 선택', '제외 학생 선택', '조력자 선택']) {
+      expect(screen.getByRole('button', { name, hidden: true }).className, name).toBe(
+        'ig-sub is-filter',
+      );
     }
-    // With 등급 기준 in the detail rows.
-    expect(container.querySelectorAll('.segments.is-words')).toHaveLength(4);
+    expect(container.querySelector('.tool-button')).toBeNull();
+  });
+
+  it('draws the empty-result reset as the quiet danger text action', () => {
+    render(<ClearButton filter={EMPTY_FILTER} change={() => {}} />);
+    expect(screen.getByRole('button', { name: '조건 초기화' }).className).toBe(
+      'text-action text-action-danger',
+    );
   });
 });

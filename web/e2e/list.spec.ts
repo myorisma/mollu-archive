@@ -7,6 +7,7 @@ import {
   expectPreviewFacesFill,
   findStudent,
   hideAriaReflection,
+  openEditor,
   pickerSearch,
   SMALL_DOCUMENT,
   type TacticFields,
@@ -559,41 +560,49 @@ test('the cards stay put when the filter panel finishes loading, at 1280 and 390
   }
 });
 
-test('every filter condition box is 56px, and each toggle group is one row on a phone', async ({
+// Every control of the filter is 56px at every width and in both themes, the top row and the
+// 상세 조건 fold alike (direction.md 40.1a, 51.2c "One height"); "↺ 초기화" stays a text action.
+test('every filter control is 56px, and each toggle group is one row on a phone', async ({
   page,
 }) => {
-  for (const width of [1280, 390]) {
+  for (const width of [320, 390, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/tactics');
+    await page.goto('/tactics?minParties=2');
     await waitFilterReady(page);
     await hideAriaReflection(page);
     if (width < 768) await page.locator('details.filter-fold > summary').click();
-    await page.getByRole('button', { name: /^상세 조건/ }).click();
-    const boxes = [
+    const detail = page.getByRole('button', { name: /^상세 조건/ });
+    if ((await detail.getAttribute('aria-expanded')) !== 'true') await detail.click();
+    const controls = [
       page.getByRole('combobox', { name: '보스' }),
       page.getByRole('combobox', { name: '난이도' }),
       page.getByRole('combobox', { name: '파티 수 최소' }),
+      page.getByRole('combobox', { name: '파티 수 최대' }),
       page.getByRole('button', { name: '포함 학생 선택' }),
-      ...['지형', '방어 타입'].map((name) =>
+      page.getByRole('button', { name: '제외 학생 선택' }),
+      page.getByRole('button', { name: '조력자 선택' }),
+      detail,
+      ...['콘텐츠', '지형', '방어 타입'].flatMap((name) => [
+        page.getByRole('group', { name }),
         page.getByRole('group', { name }).getByRole('button').first(),
-      ),
-      // A word row is a field track (51.2): the track is the 56px box, its pills 3px inside.
-      page.getByRole('group', { name: '콘텐츠' }),
+      ]),
+      page.getByRole('radiogroup', { name: '등급 기준' }),
+      page.locator('.filter-section label.segment', { hasText: '이하' }),
     ];
-    for (const box of boxes) {
-      expect((await box.boundingBox())?.height, `${width} ${await box.textContent()}`).toBeCloseTo(
-        56,
-        2,
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(
+        (theme) => document.documentElement.setAttribute('data-theme', theme),
+        theme,
       );
+      for (const control of controls) {
+        expect(
+          (await control.boundingBox())?.height,
+          `${width} ${theme} ${await control.textContent()}`,
+        ).toBeCloseTo(56, 2);
+      }
     }
-    expect(
-      (await page.getByRole('group', { name: '콘텐츠' }).getByRole('button').first().boundingBox())
-        ?.height,
-    ).toBeCloseTo(50, 2);
-    // The actions stay 44px (40.1a).
-    expect(
-      (await page.getByRole('button', { name: /^상세 조건/ }).boundingBox())?.height,
-    ).toBeCloseTo(44, 2);
+    // The reset is not a control of the row: a 44px text action (49).
+    expect((await page.locator('.filter-reset').boundingBox())?.height).toBeCloseTo(44, 2);
     // No value sits alone on a row (40.6).
     for (const name of ['콘텐츠', '지형', '방어 타입']) {
       const tops = await page
@@ -855,53 +864,151 @@ test('the empty party 1 box sits in the middle of its plate', async ({ page, con
   }
 });
 
-// The word toggles are field tracks with pills (direction.md 51.2): at 320 every pill keeps its
+// The word toggles are parts of a joined plate (direction.md 51.2c): at 320 every part keeps its
 // words on one line inside itself (링크 공유, 최근 작성순, 대결전), on My tactics, the list and 새 택틱.
-test('every word pill holds its words on one line at 320', async ({ page }) => {
-  await signUp(page, MEMBER_SUBJECT, '작성자');
-  await page.setViewportSize({ width: 320, height: 900 });
-  const pills = async (where: string) => {
-    const found = await page
-      .locator('main .segments.is-words > .segment:visible')
-      .evaluateAll((all) =>
-        all.map((pill) => ({
-          text: pill.textContent ?? '',
-          fits: pill.scrollWidth <= pill.clientWidth,
-          // 3px under the track's top: every pill in the track's one row.
-          inset: Math.round(
-            pill.getBoundingClientRect().top -
-              (pill.parentElement as HTMLElement).getBoundingClientRect().top,
-          ),
-          track: Math.round((pill.parentElement as HTMLElement).getBoundingClientRect().right),
-          right: Math.round(pill.getBoundingClientRect().right),
-        })),
+// So do the parts with icons once their pictures are in, with 대결전's 방어 타입 in 새 택틱 and in the
+// editor's 보스 조건 바꾸기 dialog, at 390 too, and nothing makes the page or the dialog scroll sideways.
+for (const width of [320, 390]) {
+  test(`every plate part holds its words on one line at ${width}`, async ({ page, context }) => {
+    await signUp(page, MEMBER_SUBJECT, '작성자');
+    await page.setViewportSize({ width, height: 900 });
+    const pills = async (where: string) => {
+      const found = await page.locator('.segments.is-plate > .segment:visible').evaluateAll((all) =>
+        all.map((pill) => {
+          // The words and the icon, not scrollWidth: the leaned inset reaches past the part by design.
+          const ink = document.createRange();
+          ink.selectNodeContents(pill);
+          const words = ink.getBoundingClientRect();
+          const part = pill.getBoundingClientRect();
+          // A picture's empty side is pulled out by its negative margin: no ink there (40.8).
+          const icon = pill.querySelector('.game-icon');
+          const pulled = icon ? Number.parseFloat(getComputedStyle(icon).marginInlineStart) : 0;
+          return {
+            text: pill.textContent ?? '',
+            fits:
+              words.left >= part.left + pulled - 0.5 &&
+              words.right <= part.right + 0.5 &&
+              words.height < 40,
+            // At the plate's top: every part in the plate's one row.
+            inset: Math.round(
+              pill.getBoundingClientRect().top -
+                (pill.parentElement as HTMLElement).getBoundingClientRect().top,
+            ),
+            track: Math.round((pill.parentElement as HTMLElement).getBoundingClientRect().right),
+            right: Math.round(pill.getBoundingClientRect().right),
+          };
+        }),
       );
-    expect(found.length, where).toBeGreaterThan(0);
-    for (const pill of found) {
-      expect(pill.fits, `${where} ${pill.text}`).toBe(true);
-      expect(pill.right, `${where} ${pill.text}`).toBeLessThanOrEqual(pill.track);
-      expect(pill.inset, `${where} ${pill.text}`).toBe(3);
+      expect(found.length, where).toBeGreaterThan(0);
+      for (const pill of found) {
+        expect(pill.fits, `${where} ${pill.text}`).toBe(true);
+        expect(pill.right, `${where} ${pill.text}`).toBeLessThanOrEqual(pill.track);
+        expect(pill.inset, `${where} ${pill.text}`).toBe(0);
+      }
+      return found.map((pill) => pill.text);
+    };
+
+    await page.goto('/me/tactics');
+    await waitFilterReady(page);
+    await page.locator('details.filter-fold > summary').click();
+    expect(await pills('My tactics')).toEqual(
+      expect.arrayContaining(['비공개', '링크 공유', '전체 공개', '최근 작성순']),
+    );
+
+    // A set party count opens 상세 조건 with its count: the widest the fold's row gets.
+    await page.goto('/tactics?minParties=2');
+    await waitFilterReady(page);
+    await page.locator('details.filter-fold > summary').click();
+    await expect(page.getByRole('radiogroup', { name: '등급 기준' })).toBeVisible();
+    // The member-only 좋아요한 택틱 comes with the member: wait for it before reading the pills.
+    await expect(page.locator('main .segment', { hasText: '좋아요한 택틱' })).toBeVisible();
+    // The pictures widen the 방어 타입 and 지형 parts.
+    await expect(page.locator('main .segment .type-icon')).toHaveCount(4);
+    await expect(page.locator('main .segment .terrain-icon')).toHaveCount(3);
+    expect(await pills('list')).toEqual(
+      expect.arrayContaining(['최신 공개순', '좋아요한 택틱', '정확히']),
+    );
+    await expectFits(page, width, 'list', { axe: false });
+    // The two rows as wide as their words (14px sides) stay inside the panel and the list's bar.
+    for (const [name, around] of [
+      ['등급 기준', 'section.filter'],
+      ['정렬', '.list-bar'],
+    ]) {
+      const row = await page.getByRole('radiogroup', { name }).boundingBox();
+      const room = await page.locator(`main ${around}`).boundingBox();
+      if (!row || !room) throw new Error(`${name} is not drawn`);
+      expect(row.x, name).toBeGreaterThanOrEqual(room.x);
+      expect(row.x + row.width, name).toBeLessThanOrEqual(room.x + room.width + 0.5);
     }
-    return found.map((pill) => pill.text);
-  };
 
-  await page.goto('/me/tactics');
-  await waitFilterReady(page);
-  await page.locator('details.filter-fold > summary').click();
-  expect(await pills('My tactics')).toEqual(
-    expect.arrayContaining(['비공개', '링크 공유', '전체 공개', '최근 작성순']),
+    await page.goto('/tactics/new');
+    await expect(page.getByRole('group', { name: '콘텐츠' })).toBeVisible();
+    await expectArmorRow(page);
+    expect(await pills('새 택틱')).toEqual(expect.arrayContaining(['총력전', '대결전', '야외']));
+    await expectFits(page, width, '새 택틱', { axe: false });
+
+    await page.route('**/api/v1/bosses', async (route) => {
+      const response = await route.fetch();
+      const { bosses } = (await response.json()) as { bosses: object[] };
+      for (const boss of bosses) Object.assign(boss, { supportsGrandAssault: true });
+      await route.fulfill({ response, json: { bosses } });
+    });
+    await openEditor(page, await createTactic(context, page));
+    await page.getByRole('button', { name: '보스 조건 바꾸기' }).click();
+    const dialog = page.getByRole('dialog', { name: '보스 조건 바꾸기' });
+    await expectArmorRow(dialog);
+    await pills('보스 조건 바꾸기');
+    await expectFits(page, width, '보스 조건 바꾸기', { axe: false });
+  });
+}
+
+/**
+ * Picks 대결전 in [scope], then waits for the 방어 타입 and 지형 pictures, which widen the parts. The
+ * four armor types are one row of equal columns on a phone: 탄력 is never alone on a second row.
+ */
+async function expectArmorRow(scope: Page | Locator): Promise<void> {
+  await scope.getByRole('group', { name: '콘텐츠' }).getByText('대결전', { exact: true }).click();
+  const armor = scope.getByRole('group', { name: '방어 타입' });
+  await expect(armor.locator('.type-icon')).toHaveCount(4);
+  await expect(scope.getByRole('group', { name: '지형' }).locator('.terrain-icon')).toHaveCount(3);
+  const parts = await armor.locator('.segment').evaluateAll((all) =>
+    all.map((part) => {
+      const { top, width } = part.getBoundingClientRect();
+      return { top, width };
+    }),
   );
+  for (const part of parts) {
+    expect(part.top).toBeCloseTo(parts[0].top, 0);
+    expect(part.width).toBeCloseTo(parts[0].width, 0);
+  }
+}
 
+// The plate's edge is the state (51.2c): darker under the pointer, 2px blue at the keyboard's focus.
+test('a plate shows the pointer and the keyboard focus on its edge', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/tactics');
   await waitFilterReady(page);
-  await page.locator('details.filter-fold > summary').click();
-  // The member-only 좋아요한 택틱 comes with the member: wait for it before reading the pills.
-  await expect(page.locator('main .segment', { hasText: '좋아요한 택틱' })).toBeVisible();
-  expect(await pills('list')).toEqual(expect.arrayContaining(['최신 공개순', '좋아요한 택틱']));
+  const edge = (box: Locator) =>
+    box.evaluate((element) => getComputedStyle(element, '::before').boxShadow);
+  for (const box of [
+    page.getByRole('combobox', { name: '난이도' }),
+    page.getByRole('group', { name: '콘텐츠' }),
+  ]) {
+    await page.mouse.move(0, 0);
+    const rest = await edge(box);
+    await box.hover();
+    expect(await edge(box)).not.toBe(rest);
+  }
 
+  // An unpicked boss is marked invalid and takes the focus: the blue edge, not the red one.
   await page.goto('/tactics/new');
-  await expect(page.getByRole('group', { name: '콘텐츠' })).toBeVisible();
-  expect(await pills('새 택틱')).toEqual(['총력전', '대결전']);
+  await page.getByRole('group', { name: '콘텐츠' }).getByText('총력전', { exact: true }).click();
+  await pressByKeyboard(page, page.getByRole('button', { name: '파티 편성으로' }));
+  const boss = page.getByRole('combobox', { name: '보스' });
+  await expect(boss).toHaveAttribute('aria-invalid', 'true');
+  await expect(boss).toBeFocused();
+  expect(await edge(boss)).toContain('rgb(11, 111, 214)');
 });
 
 // My tactics with the list's filter (direction.md 41): 공개 범위 narrows, the sort is its own, the
