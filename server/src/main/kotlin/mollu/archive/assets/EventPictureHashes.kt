@@ -210,7 +210,6 @@ object EventPictureHashes {
             859 to "850a17ad5d87e4d04b75c143928c0fd1cb97cf7f143b42a7e663bb4a4a86b20b",
             860 to "d9e3ddc9297ad4a32c9fbf587f1dabfee3b6fd108d6866e6f497ad6cedbef14e",
             861 to "d9715381bbc44049200abcdb2ea3469c1090733754824aee3c153966baccba48",
-            862 to "75433b49f5369c2a9c6ce1252d3c070eaaff3d5e9e976b59d36dba3ff1fc0bcd",
         )
 
     /**
