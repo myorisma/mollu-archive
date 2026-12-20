@@ -406,8 +406,10 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   expect(await onPage()).toBeCloseTo(placed, 2);
   await page.mouse.up();
   await expect(page.locator('.step-new-slot')).toHaveCount(0);
-  await expect(announced(page, /^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/)).toHaveCount(
-    1,
+  // The editor's own live region (a polite hidden paragraph, not a toast's div): it holds one
+  // string, so a failure prints what it held instead of only a count of 0.
+  await expect(page.locator('p.visually-hidden[aria-live="polite"]')).toHaveText(
+    /^EX .+ 블록을 새 카드에 담아 3번째에 추가했습니다.$/,
   );
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
   await expect(page.locator('.edit-steps > li').nth(2)).toContainText('학생10001');
