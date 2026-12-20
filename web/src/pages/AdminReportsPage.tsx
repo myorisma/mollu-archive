@@ -84,7 +84,7 @@ export function AdminReportsPage() {
         </span>
         {/* biome-ignore lint/a11y/useSemanticElements: the segmented row (40.6); a fieldset's legend is no flex item */}
         <span
-          className="segments toggle-segments is-words"
+          className="segments toggle-segments is-plate"
           role="group"
           aria-labelledby={`${ids}-status`}
           style={{ '--columns': STATUSES.length } as CSSProperties}

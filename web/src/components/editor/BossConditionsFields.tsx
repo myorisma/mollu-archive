@@ -1,6 +1,12 @@
 import { useId } from 'react';
 import type { Boss } from '../../api';
-import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS, TERRAIN_LABELS } from '../../labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CONTENT_LABELS,
+  DIFFICULTY_LABELS,
+  TERRAIN_LABELS,
+  TYPE_COLORS,
+} from '../../labels';
 import {
   ARMOR_TYPES,
   bossHasContent,
@@ -52,7 +58,7 @@ export function BossConditionsFields({
   return (
     <>
       <Choices
-        words
+        plate
         legend="콘텐츠"
         name={`${bossId}-content`}
         choices={CONTENTS.map((value) => ({
@@ -82,6 +88,7 @@ export function BossConditionsFields({
         }
       />
       <Choices
+        plate
         legend="지형"
         name={`${bossId}-terrain`}
         choices={TERRAINS.map((value) => ({
@@ -114,12 +121,14 @@ export function BossConditionsFields({
       />
       {draft.content === 'grand_assault' ? (
         <Choices
+          plate
           legend="방어 타입"
           name={`${bossId}-armor`}
           choices={ARMOR_TYPES.map((value) => ({
             value,
             label: ARMOR_TYPE_LABELS[value],
             icon: <BossArmorIcon armorType={value} size={20} />,
+            type: TYPE_COLORS[value],
           }))}
           value={draft.armorType ?? null}
           onChange={(armorType) => change({ armorType })}

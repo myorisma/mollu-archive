@@ -354,47 +354,6 @@
   outline-offset: -2px;
 }
 
-/* A row of words only (direction.md 51.2: 콘텐츠, 공개 범위, 좋아요, 등급 기준, 정렬) is a field: the
-   track is the field's fill with its bottom edge, the options 38px pills 3px inside it, the picked
-   one a paper pill with a small shadow. The 지형 and 타입 picture rows keep the boxes above (51.0). */
-.segments.is-words {
-  padding: 3px;
-  gap: 2px;
-  border: 0;
-  border-radius: 10px 10px 4px 4px;
-  background: var(--field);
-  box-shadow: inset 0 -1px 0 var(--line-strong);
-}
-
-.segments.is-words > .segment {
-  min-height: 38px;
-  border-radius: 8px;
-  background: none;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-/* One that cannot be picked (the boss has no such content): dashed like an off choice box, and the
-   reason under the row (5.2). A border inside the 38px, not an outline, so the focus ring still shows. */
-.segments.is-words > .segment.is-off {
-  border: 1.5px dashed var(--line-off);
-}
-
-.segments.is-words > .segment.is-on {
-  background: var(--field-pick);
-  color: var(--ink);
-  box-shadow: var(--shadow-pick);
-}
-
-/* Forced colors: the track is the field's edge, not a CanvasText ground; the picked pill keeps
-   its outline (below). */
-@media (forced-colors: active) {
-  .segments.is-words {
-    forced-color-adjust: auto;
-    border: 1px solid CanvasText;
-  }
-}
-
 .timing-value-input {
   box-sizing: border-box;
   width: 7rem;

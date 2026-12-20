@@ -370,7 +370,7 @@ describe('applying and the loader (direction.md 39, 40.5)', () => {
       const steps: [() => void, string][] = [
         [button('대결전'), 'content=grand_assault'],
         [button(/시가지/), 'terrain=street'],
-        [button(/경장갑/), 'armorType=light'],
+        [button(/경장/), 'armorType=light'],
         [() => pick('난이도', '인세인'), 'difficulty=insane'],
         [radio('정확히'), 'gradeMatch=exact'],
         [() => pick('파티 수 최소', '2'), 'minParties=2'],
@@ -466,33 +466,29 @@ describe('the filter controls (direction.md 40)', () => {
     expect(label?.querySelector('.filter-label-note')?.textContent).toBe('여러 개');
     const type = (name: RegExp) => within(group).getByRole('button', { name });
 
-    fireEvent.click(type(/중장갑/));
+    fireEvent.click(type(/중장/));
     await waitFor(() => expect(address(router)).toBe('/tactics?armorType=heavy'));
     await act(() => settle());
-    fireEvent.click(type(/경장갑/));
+    fireEvent.click(type(/경장/));
     await waitFor(() => expect(address(router)).toBe('/tactics?armorType=light&armorType=heavy'));
     await act(() => settle());
-    expect(type(/경장갑/).getAttribute('aria-pressed')).toBe('true');
-    expect(type(/중장갑/).getAttribute('aria-pressed')).toBe('true');
+    expect(type(/경장/).getAttribute('aria-pressed')).toBe('true');
+    expect(type(/중장/).getAttribute('aria-pressed')).toBe('true');
     // Pressing one again lets that one go, the other stays.
-    fireEvent.click(type(/중장갑/));
+    fireEvent.click(type(/중장/));
     await waitFor(() => expect(address(router)).toBe('/tactics?armorType=light'));
   });
 
-  it('keeps the armorType address: an old link presses 경장갑 (direction.md 64.3)', async () => {
+  it('keeps the armorType address: an old link presses 경장 (direction.md 64.3)', async () => {
     await open('/tactics?armorType=light', notLoggedIn, anyList);
     const group = within(main()).getByRole('group', { name: '방어 타입' });
     await act(() => settle());
-    expect(
-      within(group)
-        .getByRole('button', { name: /경장갑/ })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
-    expect(
-      within(group)
-        .getByRole('button', { name: /중장갑/ })
-        .getAttribute('aria-pressed'),
-    ).toBe('false');
+    expect(within(group).getByRole('button', { name: /경장/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(within(group).getByRole('button', { name: /중장/ }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
   });
 
   it('makes 난이도 the site dropdown: 전체 first, arrows on the closed box only open it', async () => {

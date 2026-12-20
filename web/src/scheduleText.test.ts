@@ -34,6 +34,12 @@ describe('errorLine', () => {
       '항목 1 · studentIds[0]: 없는 학생입니다.',
     );
   });
+
+  it('names the armor as 방어 타입', () => {
+    expect(errorLine({ reason: 'detailsMismatch', path: '/entries/0' })).toBe(
+      '항목 1: 기록에 있는 같은 번호와 종류·지형·방어 타입이 다릅니다.',
+    );
+  });
 });
 
 describe('timeText and periodText', () => {
@@ -120,7 +126,7 @@ describe('entryText', () => {
         terrain: 'street',
         armorTypes: ['light', 'heavy'],
       },
-      'unknown · 시가지 · 경장갑, 중장갑',
+      'unknown · 시가지 · 경장, 중장',
     ],
     [
       {
@@ -131,7 +137,7 @@ describe('entryText', () => {
         terrain: 'indoor',
         armorTypes: ['special'],
       },
-      '호위 · 실내 · 특수장갑 · 번호 없음',
+      '호위 · 실내 · 특수 · 번호 없음',
     ],
     [
       {
@@ -142,7 +148,7 @@ describe('entryText', () => {
         terrain: 'outdoor',
         armorTypes: ['heavy'],
       },
-      '층보스 · 야외 · 중장갑 · 번호 3',
+      '층보스 · 야외 · 중장 · 번호 3',
     ],
     [
       {

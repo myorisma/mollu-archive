@@ -57,9 +57,9 @@ describe('NewTacticPage', () => {
     expect(screen.queryByRole('button', { name: '파티 편성으로' })).toBeNull();
   });
 
-  // direction.md 51.2 (docs PR 335): the 콘텐츠 row is a word toggle in the field look; 지형 and
-  // 난이도 beside it keep their boxes (51.0).
-  it('draws the 콘텐츠 row as a word toggle and keeps the 지형 and 난이도 boxes', async () => {
+  // direction.md 51.2c: the 콘텐츠 and 지형 rows are joined toggle plates; 난이도 keeps its boxes (the
+  // game-font cells, 51.0).
+  it('draws the 콘텐츠 and 지형 rows as joined plates and keeps the 난이도 boxes', async () => {
     fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
       'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
@@ -67,18 +67,23 @@ describe('NewTacticPage', () => {
     openNew();
 
     const content = await screen.findByRole('group', { name: '콘텐츠' });
-    expect(content.querySelector('.segments.is-words')).toBeTruthy();
+    expect(content.querySelector('.segments.is-plate')).toBeTruthy();
     expect(content.querySelectorAll('.segment')).toHaveLength(2);
+    // Equal columns under 40rem, so the plate never runs past a phone's form (51.2c).
+    const plate = content.querySelector<HTMLElement>('.segments');
+    expect(plate?.classList.contains('toggle-segments')).toBe(true);
+    expect(plate?.style.getPropertyValue('--columns')).toBe('2');
     expect(content.querySelector('.choice')).toBeNull();
     pick('콘텐츠', '대결전');
     expect(
       within(content).getByText('대결전').closest('.segment')?.classList.contains('is-on'),
     ).toBe(true);
-    for (const name of ['지형', '난이도']) {
-      const row = screen.getByRole('group', { name });
-      expect(row.querySelector('.segments'), name).toBeNull();
-      expect(row.querySelector('.choice'), name).toBeTruthy();
-    }
+    const terrain = screen.getByRole('group', { name: '지형' });
+    expect(terrain.querySelector('.segments.is-plate')).toBeTruthy();
+    expect(terrain.querySelector('.choice')).toBeNull();
+    const difficulty = screen.getByRole('group', { name: '난이도' });
+    expect(difficulty.querySelector('.segments')).toBeNull();
+    expect(difficulty.querySelector('.choice')).toBeTruthy();
   });
 
   it('joins the hint particle to the last condition as it is read', async () => {
@@ -163,7 +168,7 @@ describe('NewTacticPage', () => {
 
     pick('난이도', '인세인');
     // A total assault takes the boss's own 방어 타입, its armor's name (direction.md 64.1).
-    expect(screen.getByTitle('방어 타입 중장갑')).toBeTruthy();
+    expect(screen.getByTitle('방어 타입 중장')).toBeTruthy();
 
     // A wrong video: the press focuses the video field, its error its description.
     const video = screen.getByLabelText(/참고 영상/);
@@ -204,7 +209,7 @@ describe('NewTacticPage', () => {
     expect(create().getAttribute('aria-describedby')?.split(' ')).toContain(note.id);
   });
 
-  it('offers the four attack types and no 복합장갑', async () => {
+  it('offers the four attack types and no 복합', async () => {
     fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
       'GET /api/v1/bosses': () => Response.json({ bosses: [ALPHA] }),
@@ -216,8 +221,8 @@ describe('NewTacticPage', () => {
     const types = within(screen.getByRole('group', { name: '방어 타입' }))
       .getAllByRole('radio')
       .map((each) => (each.closest('label') as HTMLElement).textContent);
-    expect(types).toEqual(['경장갑', '중장갑', '특수장갑', '탄력장갑']);
-    expect(screen.queryByText('복합장갑')).toBeNull();
+    expect(types).toEqual(['경장', '중장', '특수', '탄력']);
+    expect(screen.queryByText('복합')).toBeNull();
   });
 
   it('sends the typed name as the title, and says what an empty name becomes', async () => {
@@ -298,11 +303,11 @@ describe('NewTacticPage', () => {
     pick('난이도', '익스트림');
     fireEvent.click(create());
     await act(() => settle());
-    expect(document.activeElement).toBe(radio('방어 타입', '경장갑'));
+    expect(document.activeElement).toBe(radio('방어 타입', '경장'));
     expect(described(screen.getByRole('group', { name: '방어 타입' }))).toContain(
       '방어 타입을 골라 주세요.',
     );
-    pick('방어 타입', '탄력장갑');
+    pick('방어 타입', '탄력');
     expect(screen.queryByText('방어 타입을 골라 주세요.')).toBeNull();
   });
 
