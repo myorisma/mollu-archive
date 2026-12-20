@@ -200,6 +200,85 @@ class RecruitmentApiTest : TacticDbTest() {
             }.andExpect { problem(404, "recordNotFound") }
     }
 
+    private fun own(vararg studentIds: Int) =
+        mockMvc
+            .put("/api/v1/me/students") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"students": [${studentIds.joinToString { """{"studentId": $it, "spec": {}}""" }}]}"""
+            }.andExpect { status { isOk() } }
+
+    private fun newFlags(bannerId: Long): List<Boolean> =
+        Regex("\"isNew\":(true|false)")
+            .findAll(
+                mockMvc
+                    .get("/api/v1/me/recruitment/records/$bannerId") { cookie(member) }
+                    .andReturn()
+                    .response.contentAsString,
+            ).map { it.groupValues[1].toBoolean() }
+            .toList()
+
+    /**
+     * NEW (my students plan 6): fixed when a student first enters a record, from 내 학생 at that
+     * save; carried by student ID through re-saves, an earlier record's change and the 천장 setting;
+     * a later 내 학생 change never clears it.
+     */
+    @Test
+    fun `NEW is set at the save a student enters the record and carried through every rewrite`() {
+        own(STRIKER_10001)
+        // November is not recorded yet, so December's start is unknown and its pickup has no tag.
+        save(
+            december,
+            """{"gemPulls": 100, "star3Count": 2, "endStack": 0,
+               "students": [{"studentId": $STRIKER_10001}, {"studentId": $STRIKER_9001}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.students[0].pityTag") { value(null) }
+            jsonPath("$.record.students[0].isNew") { value(false) }
+            jsonPath("$.record.students[1].isNew") { value(true) }
+        }
+        own(STRIKER_9001)
+
+        // An earlier record's change: December starts from 0 now and its rows are written again.
+        save(november, """{"gemPulls": 10, "endStack": 0}""").andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment/records/$december") { cookie(member) }.andExpect {
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+        }
+        assertEquals(listOf(false, true), newFlags(december))
+
+        // The 천장 setting, off and on.
+        for (on in listOf(false, true)) {
+            mockMvc
+                .put("/api/v1/me/recruitment/settings") {
+                    cookie(member)
+                    with(mockMvc.withCsrf())
+                    contentType = MediaType.APPLICATION_JSON
+                    content = """{"pityAuto": $on}"""
+                }.andExpect { status { isOk() } }
+            assertEquals(listOf(false, true), newFlags(december))
+        }
+
+        // A re-save: the students already in keep theirs; one new to the record is checked now.
+        save(
+            december,
+            """{"gemPulls": 100, "star3Count": 3, "endStack": 0, "students": [{"studentId": $STRIKER_10001},
+               {"studentId": $STRIKER_9001}, {"studentId": $SPECIAL_20001}]}""",
+        ).andExpect { status { isOk() } }
+        assertEquals(listOf(false, true, true), newFlags(december))
+        assertEquals(
+            listOf(false, true, true),
+            dsl
+                .select(RECRUITMENT_RECORD_STUDENTS.IS_NEW)
+                .from(RECRUITMENT_RECORD_STUDENTS)
+                .join(RECRUITMENT_RECORDS)
+                .on(RECRUITMENT_RECORDS.ID.eq(RECRUITMENT_RECORD_STUDENTS.RECORD_ID))
+                .where(RECRUITMENT_RECORDS.BANNER_ID.eq(december))
+                .orderBy(RECRUITMENT_RECORD_STUDENTS.POSITION)
+                .fetch { it.value1()!! },
+        )
+    }
+
     @Test
     fun `the setting off makes every record manual, with the computed tags carried over`() {
         save(

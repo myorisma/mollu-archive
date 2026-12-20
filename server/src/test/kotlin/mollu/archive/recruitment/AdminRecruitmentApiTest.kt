@@ -182,6 +182,26 @@ class AdminRecruitmentApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `a banner correction keeps each student's NEW`() {
+        val old = idOf(body("$STRIKER_9001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
+        saveRecord(old, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $STRIKER_10001}]}""")
+        assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.IS_NEW))
+
+        // The member owns the student now; the rewrite of the correction carries NEW, never derives it.
+        mockMvc
+            .put("/api/v1/me/students") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"students": [{"studentId": $STRIKER_10001, "spec": {}}]}"""
+            }.andExpect { status { isOk() } }
+        correct(old, body("$STRIKER_10001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
+            .andExpect { status { isOk() } }
+        assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PICKUP))
+        assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.IS_NEW))
+    }
+
+    @Test
     fun `a wrong pickup correction and its revert keep a pinned tag and a member's own tag`() {
         val other = memberSessionCookie(insertMember("recruit-other"), Role.MEMBER)
         val earlier = idOf(body("$STRIKER_9001"))

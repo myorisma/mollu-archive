@@ -8,6 +8,7 @@ import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureKind
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.MEMBER_STUDENTS
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
@@ -54,6 +55,7 @@ class RecruitmentService(
         val derivedHalfFailures: Int?,
         val tags: List<Pair<PityTag?, PitySource>>,
         val pickupFlags: List<Boolean>,
+        val newFlags: List<Boolean>,
     )
 
     /** What the screen needs besides the facts: names, pictures, the member's records. */
@@ -101,12 +103,13 @@ class RecruitmentService(
                 star3Count = facts.star3Count,
                 studentsUnnamed = facts.unnamed,
                 students =
-                    evaluation.entries.map {
+                    evaluation.entries.mapIndexed { i, it ->
                         RecruitmentRecordStudent(
                             it.studentId,
                             it.kind,
                             it.tag,
                             it.source,
+                            stored.newFlags[i],
                         )
                     },
                 startStack = evaluation.startStack,
@@ -361,6 +364,7 @@ class RecruitmentService(
                 EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag ?: it.frozenTag, sourceOf(it.ownTag))
             },
             banner.facts.pickupIds,
+            newFor = memberId,
         )
         recalculate(memberId, banners, pityAuto)
         return page(memberId, bannerId, banners, pityAuto)
@@ -487,18 +491,40 @@ class RecruitmentService(
             .forEach { recalculate(it, banners, lockMember(it)) }
     }
 
-    /** Replaces the record's ★3 rows. */
+    /**
+     * Replaces the record's ★3 rows. NEW is carried by student ID (my students plan 6); only a save,
+     * [newFor] the member, sets it for a student new to the record: not in their 내 학생 now.
+     */
     private fun writeStudents(
         recordId: Long,
         entries: List<EvaluatedEntry>,
         pickupIds: List<Int>,
+        newFor: Long? = null,
     ) {
-        dsl.deleteFrom(RECRUITMENT_RECORD_STUDENTS).where(RECRUITMENT_RECORD_STUDENTS.RECORD_ID.eq(recordId)).execute()
-        if (entries.isEmpty()) return
         val t = RECRUITMENT_RECORD_STUDENTS
+        val carried =
+            dsl
+                .select(t.STUDENT_ID, t.IS_NEW)
+                .from(t)
+                .where(t.RECORD_ID.eq(recordId))
+                .fetch()
+                .associate { it.value1()!! to it.value2()!! }
+        val added = entries.map { it.studentId }.toSet() - carried.keys
+        val owned =
+            if (newFor == null || added.isEmpty()) {
+                emptySet()
+            } else {
+                dsl
+                    .select(MEMBER_STUDENTS.STUDENT_ID)
+                    .from(MEMBER_STUDENTS)
+                    .where(MEMBER_STUDENTS.USER_ID.eq(newFor), MEMBER_STUDENTS.STUDENT_ID.`in`(added))
+                    .fetchSet { it.value1()!! }
+            }
+        dsl.deleteFrom(t).where(t.RECORD_ID.eq(recordId)).execute()
+        if (entries.isEmpty()) return
         entries
             .foldIndexed(
-                dsl.insertInto(t, t.RECORD_ID, t.POSITION, t.STUDENT_ID, t.PICKUP, t.PITY_TAG, t.TAG_SOURCE),
+                dsl.insertInto(t, t.RECORD_ID, t.POSITION, t.STUDENT_ID, t.PICKUP, t.PITY_TAG, t.TAG_SOURCE, t.IS_NEW),
             ) { position, insert, entry ->
                 insert.values(
                     recordId,
@@ -507,6 +533,7 @@ class RecruitmentService(
                     entry.studentId in pickupIds,
                     entry.tag?.code,
                     entry.source.code,
+                    carried[entry.studentId] ?: (newFor != null && entry.studentId !in owned),
                 )
             }.execute()
     }
@@ -656,6 +683,7 @@ class RecruitmentService(
                 derivedHalfFailures = r.derivedHalfFailures?.toInt(),
                 tags = tags,
                 pickupFlags = rows.map { it.pickup!! },
+                newFlags = rows.map { it.isNew!! },
             )
         }
     }

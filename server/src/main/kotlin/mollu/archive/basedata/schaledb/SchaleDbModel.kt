@@ -5,6 +5,7 @@ import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
+import mollu.archive.basedata.Position
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
@@ -106,6 +107,8 @@ data class SchaleDbStudent(
     val recruitKind: RecruitKind? = null,
     /** `StarGrade`, the initial ★ (1–3, spec 6.2 `star_grade`); null when absent or out of range. */
     val starGrade: Int? = null,
+    /** `Position` (spec 6.2 `position`); null when absent or unknown. */
+    val position: Position? = null,
     /**
      * `CharacterSSRNew`, the recruit line, for the 명함 only (spec 11.1 "Exception: the 명함 recruit
      * line"): the one game text kept besides the name. Never in the facts, so never in `source`.
