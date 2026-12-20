@@ -320,8 +320,22 @@ export async function hideAriaReflection(page: Page): Promise<void> {
   }, ARIA_ELEMENT_PROPERTIES);
 }
 
-/** The serious and critical violations of the page as it is. */
+/**
+ * The serious and critical violations of the page as it is, once its running animations and
+ * transitions have ended: axe would read a toast half faded in, or a link still on its way to the
+ * dark theme's colour. An endless animation is not waited for.
+ */
 export async function seriousViolations(page: Page): Promise<string[]> {
+  await page.evaluate(async () => {
+    const ending = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.playState === 'running' &&
+          animation.effect?.getComputedTiming().endTime !== Infinity,
+      );
+    await Promise.allSettled(ending.map((animation) => animation.finished));
+  });
   await hideAriaReflection(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
