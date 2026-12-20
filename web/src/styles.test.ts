@@ -1491,16 +1491,31 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     expect(onlyRule(`:is(${FAMILY})[aria-disabled="true"]::before`).get('background')).toBe('none');
   });
 
+  // The facet's rgb(r g b / a) over each plate stop, as the browser composites it.
+  const over = (facet: string, plate: string) => {
+    const [r, g, b, alpha] = (facet.match(/[\d.]+/g) ?? []).map(Number);
+    const base = (plate.match(/[0-9a-f]{2}/gi) ?? []).map((part) => Number.parseInt(part, 16));
+    return `#${[r, g, b]
+      .map((value, i) => Math.round(value * alpha + base[i] * (1 - alpha)))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')}`;
+  };
+
+  it.each(['light', 'dark'] as const)(
+    '%s: keeps the count of 상세 조건 readable on the deeper facet',
+    (theme) => {
+      // The facet is a pseudo-element, which axe does not see under the words.
+      const values = tokens(theme);
+      const color = onlyRule('.filter-detail-count').get('color') ?? '';
+      const ink = values.get(color.replace(/^var\((.*)\)$/, '$1')) ?? color;
+      const facet = onlyRule(FAMILY).get('--ig-facet') ?? '';
+      expect(contrast(ink, over(facet, values.get('--sub-plate') ?? ''))).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    },
+  );
+
   it('keeps the word over the left facet at the lowest contrast 5.2 records', () => {
-    // The facet's rgb(r g b / a) over each plate stop, as the browser composites it.
-    const over = (facet: string, plate: string) => {
-      const [r, g, b, alpha] = (facet.match(/[\d.]+/g) ?? []).map(Number);
-      const base = (plate.match(/[0-9a-f]{2}/gi) ?? []).map((part) => Number.parseInt(part, 16));
-      return `#${[r, g, b]
-        .map((value, i) => Math.round(value * alpha + base[i] * (1 - alpha)))
-        .map((value) => value.toString(16).padStart(2, '0'))
-        .join('')}`;
-    };
     const light = tokens('light');
     // The blue's darkest stop under the wedge is 5.47:1, under 5.2's 6.08 (over the pattern) but
     // above 4.5; its light band is 6.31. The white is 8.18 and the yellow 7.97.
