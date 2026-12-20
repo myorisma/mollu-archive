@@ -1824,7 +1824,7 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
     );
     const banner = onlyRule('.filter-boss .boss-picker-box .boss-row-banner');
     expect(['max-width', 'object-position', 'mask-image'].map((name) => banner.get(name))).toEqual([
-      '50%',
+      '120px',
       '70% center',
       'linear-gradient(to left, transparent 1.25rem, #000 3rem, #000 70%, transparent)',
     ]);

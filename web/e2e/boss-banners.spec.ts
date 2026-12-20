@@ -83,6 +83,79 @@ test('a phone draws the rows 56px and the filter box 44px', async ({ page }) => 
   await expectFits(page, 375, 'the open boss list on a phone');
 });
 
+// The filter's box gives the name its room first and the picture the rest (direction.md 40.1b). The
+// run's banner is 1×1, so the boss gets one of the real shape here.
+test('the picked boss name ends where its picture starts, and stands alone without one', async ({
+  page,
+}) => {
+  const name = '와카모 & 호버크래프트';
+  let picture = true;
+  await page.route('**/api/v1/bosses', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { bosses: object[] };
+    const [boss] = body.bosses;
+    await route.fulfill({
+      json: { ...body, bosses: [{ ...boss, name, bannerUrl: '/images/e2e-wide-banner.svg' }] },
+    });
+  });
+  await page.route('**/images/e2e-wide-banner.svg', (route) =>
+    picture
+      ? route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="468" height="144"><rect width="468" height="144" fill="#4a90d9"/></svg>',
+        })
+      : route.fulfill({ status: 404 }),
+  );
+  for (const width of [1280, 320]) {
+    const open = async (query: string) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`/tactics${query}`);
+      await waitFilterReady(page);
+      if (width < 768) await page.locator('details.filter-fold > summary').click();
+    };
+    const places = () =>
+      box(page).evaluate((element) => {
+        const words = document.createRange();
+        words.selectNodeContents(element.querySelector('.boss-row-name') as Element);
+        const outer = element.getBoundingClientRect();
+        const caret = element.querySelector('.boss-picker-caret')?.getBoundingClientRect();
+        return {
+          start: words.getBoundingClientRect().left - outer.left,
+          end: words.getBoundingClientRect().right,
+          caretEnd: outer.right - (caret?.right ?? 0),
+          caretWidth: caret?.width,
+        };
+      });
+
+    picture = true;
+    await open(`?boss=${READ_BOSS.key}`);
+    await expect(box(page)).toContainText(name);
+    const image = box(page).locator('img');
+    await expect
+      .poll(() => image.evaluate((each: HTMLImageElement) => each.naturalWidth))
+      .toBe(468);
+    const start = (await image.boundingBox())?.x ?? 0;
+    const picked = await places();
+    expect(picked.end, `${width}: the name is clear of the picture`).toBeLessThanOrEqual(
+      start + 0.1,
+    );
+
+    // A picture that fails to load, and "전체": the name at the left, the chevron in its place.
+    picture = false;
+    await open(`?boss=${READ_BOSS.key}`);
+    await expect(box(page)).toContainText(name);
+    await expect(image).toHaveCount(0);
+    const failed = await places();
+    await open('');
+    await expect(box(page)).toContainText('전체');
+    for (const each of [picked, failed, await places()]) {
+      expect(each.start, `${width}: name start`).toBeCloseTo(16, 0);
+      expect(each.caretEnd, `${width}: chevron end`).toBeCloseTo(0, 0);
+      expect(each.caretWidth, `${width}: chevron column`).toBeCloseTo(32, 0);
+    }
+  }
+});
+
 // A long name is not cut to one line (direction.md 20 "이름 줄"):
 // it takes two lines, its row and the box grow with it, and the name keeps a gap from the banner's
 // side of the row. The lines break at spaces (direction.md 3.4 "긴 글자 줄바꿈

@@ -206,15 +206,18 @@
 }
 
 /* In a filter the box is a 44px, 240px wide dropdown with a small picture (40.1b): the name on one
-   line over the whole width, the picture faded at both ends, the contents line only in the open
-   list, the label on the other labels' line. */
+   line, the picture faded at both ends and narrower where a long name needs the room, the contents
+   line only in the open list, the label on the other labels' line. */
 .filter-boss .boss-picker-box {
+  justify-content: space-between;
+  gap: 0;
   height: 2.75rem;
   min-height: 2.75rem;
   padding: 0 32px 0 16px;
 }
 
 .filter-boss .boss-picker-box .boss-row-text {
+  flex: none;
   max-width: 100%;
 }
 
@@ -229,8 +232,14 @@
   display: none;
 }
 
+/* In the row, so the name comes first; the margin takes it over the box's end padding, under the
+   chevron. */
 .filter-boss .boss-picker-box .boss-row-banner {
-  max-width: 50%;
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 120px;
+  margin-right: -32px;
   object-position: 70% center;
   mask-image: linear-gradient(to left, transparent 1.25rem, #000 3rem, #000 70%, transparent);
 }
