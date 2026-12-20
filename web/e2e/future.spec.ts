@@ -982,7 +982,7 @@ for (const theme of THEMES) {
         '시험보스다시즌 12',
       ]);
       await expect(page.locator('.future-card.is-boss .ig-meta').last()).toHaveText(
-        '방어 타입 경장방어 타입 중장방어 타입 특수 시가지',
+        '시가지 방어 타입 경장방어 타입 중장방어 타입 특수',
       );
       for (const card of await cards.all()) {
         // Every drawn word and tile ends inside the words' box (.ig-meta's band behind it reaches
@@ -1183,7 +1183,7 @@ for (const width of [1920, 1280, 390, 320]) {
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
       ).toBe('auto');
     // Line 2 is one line: the types, then the terrain.
-    await expect(card.locator('.ig-meta')).toHaveText('방어 타입 특수부 방어 타입 경장 시가지');
+    await expect(card.locator('.ig-meta')).toHaveText('시가지 방어 타입 특수부 방어 타입 경장');
     await expectFits(page, width, `the boss row at ${width}`);
   });
 }
