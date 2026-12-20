@@ -40,7 +40,7 @@ data class TacticListQuery(
     /** Any of them (spec 8, 2026-12-15); empty is every type. */
     val armorTypes: Set<ArmorType>,
     val difficulty: Difficulty?,
-    /** All of them are in the tactic, as the member's own (not as an assist). */
+    /** All of them are in the tactic, each as the member's own or as the assist. */
     val include: List<StudentCondition>,
     /** None of them is in the tactic, in any slot. */
     val exclude: List<Int>,
@@ -121,7 +121,8 @@ data class TacticListQuery(
             val excluded = exclude.map { studentId(it) }
             val assist = single("assist")?.let { studentCondition(it) }
             // The same student twice in one list, or excluded and asked for at once. One student
-            // may be both included and the assist: their own in one party, borrowed in another.
+            // may be both included and the assist: the assist alone is enough for both, but with grades
+            // that differ each asks for a slot of its own.
             val asked = included.map { it.studentId } + listOfNotNull(assist?.studentId)
             if (included.distinctBy { it.studentId }.size != included.size ||
                 excluded.toSet().size != excluded.size ||
