@@ -65,13 +65,56 @@
 
   /* 4px of room on every side, so the focus rings of the first and last rows are not clipped;
      the 12px gap under the tiles stays (8px margin and the 4px). */
+  .frame-side:not([data-collapsed]) .frame-nav-scroll {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: calc(6rem + 8px);
+    margin-block-start: calc(var(--space-3) - 4px);
+  }
+
   .frame-side:not([data-collapsed]) .frame-nav-list {
     flex: 1 1 auto;
-    min-height: 6rem;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    margin: calc(var(--space-3) - 4px) -4px 0;
+    margin: 0 -4px;
     padding: 4px;
+    scroll-padding-block: 1rem;
+  }
+
+  /* The scroll cue (31.1 "More below, more above"), the 내 학생 table's upright: a shade and a 2px
+     line over the rows at each edge with hidden ones, as wide as the sidebar. The line is a real
+     border, which forced colors keep. NavList.tsx gives the edges. */
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-start::before,
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-end::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset-inline: -12px -10px;
+    box-sizing: border-box;
+    height: 1rem;
+    pointer-events: none;
+  }
+
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-start::before {
+    top: 0;
+    border-top: 2px solid var(--line-strong);
+    background: linear-gradient(to bottom, var(--scroll-cue), transparent);
+  }
+
+  .frame-side:not([data-collapsed]) .frame-nav-scroll.has-end::after {
+    bottom: 0;
+    border-bottom: 2px solid var(--line-strong);
+    background: linear-gradient(to top, var(--scroll-cue), transparent);
+  }
+
+  @media (forced-colors: active) {
+    .frame-side:not([data-collapsed]) .frame-nav-scroll.has-start::before,
+    .frame-side:not([data-collapsed]) .frame-nav-scroll.has-end::after {
+      background: none;
+    }
   }
 
   .frame-side .frame-foot {
@@ -93,9 +136,13 @@
       flex: 1 0 auto;
     }
 
-    .frame-side:not([data-collapsed]) .frame-nav-list {
+    .frame-side:not([data-collapsed]) .frame-nav-scroll {
       flex: none;
       min-height: 0;
+    }
+
+    .frame-side:not([data-collapsed]) .frame-nav-list {
+      flex: none;
       overflow: visible;
     }
 
@@ -416,5 +463,9 @@
 
   .frame-side[data-collapsed] .frame-foot .frame-flyout {
     align-items: stretch;
+  }
+
+  .frame-side[data-collapsed] .frame-account-place {
+    min-height: 2.75rem;
   }
 }
