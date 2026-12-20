@@ -1261,6 +1261,12 @@ describe('the sidebar account place and the menu list cue', () => {
       ),
     ).toBe('1rem');
   });
+
+  it('gives the list a thin scroll bar, so that it takes less of the rows', () => {
+    expect(
+      onlyRule('.frame-side:not([data-collapsed]) .frame-nav-list', wide).get('scrollbar-width'),
+    ).toBe('thin');
+  });
 });
 
 // direction.md 3.5: with the font's metric overrides the old per-place nudges are gone, and the
