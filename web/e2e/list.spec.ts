@@ -936,12 +936,25 @@ for (const width of [320, 390]) {
   });
 }
 
-/** Picks 대결전 in [scope], then waits for the 방어 타입 and 지형 pictures, which widen the parts. */
+/**
+ * Picks 대결전 in [scope], then waits for the 방어 타입 and 지형 pictures, which widen the parts. The
+ * four armor types are one row of equal columns on a phone: 탄력 is never alone on a second row.
+ */
 async function expectArmorRow(scope: Page | Locator): Promise<void> {
   await scope.getByRole('group', { name: '콘텐츠' }).getByText('대결전', { exact: true }).click();
   const armor = scope.getByRole('group', { name: '방어 타입' });
   await expect(armor.locator('.type-icon')).toHaveCount(4);
   await expect(scope.getByRole('group', { name: '지형' }).locator('.terrain-icon')).toHaveCount(3);
+  const parts = await armor.locator('.segment').evaluateAll((all) =>
+    all.map((part) => {
+      const { top, width } = part.getBoundingClientRect();
+      return { top, width };
+    }),
+  );
+  for (const part of parts) {
+    expect(part.top).toBeCloseTo(parts[0].top, 0);
+    expect(part.width).toBeCloseTo(parts[0].width, 0);
+  }
 }
 
 // The plate's edge is the state (51.2c): darker under the pointer, 2px blue at the keyboard's focus.
