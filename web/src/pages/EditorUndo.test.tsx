@@ -46,6 +46,34 @@ const keyInBox = (key: string, init: Partial<KeyboardEventInit> = {}) => {
 };
 
 describe('the steps box', () => {
+  it('lays the game pattern over the adders at the list end, as on every ig-sub (5.2)', async () => {
+    editServer(
+      {
+        'GET /api/v1/icons': () =>
+          Response.json({
+            terrain: {},
+            type: {},
+            role: {},
+            tacticRole: {},
+            spec: {},
+            position: {},
+            button: {
+              subPattern: '/images/ui/button/sub.png',
+              okPattern: null,
+              finalPattern: null,
+            },
+          }),
+      },
+      editResponse(),
+    );
+    await openEditor();
+    for (const name of ['맨 끝에 카드 추가', '맨 끝에 구분선 추가']) {
+      const button = within(box()).getByRole('button', { name });
+      expect([...button.classList]).toEqual(['ig-sub', 'has-art', 'is-compact']);
+      expect(button.style.getPropertyValue('--icon')).toBe('url("/images/ui/button/sub.png")');
+    }
+  });
+
   // direction.md 57.2: title, the quiet adders, then the undo icons (shown on a coarse pointer
   // only) or the key hint (on a fine one; CSS decides, so both are here).
   it('holds the title with the count, the adders and the undo in its header', async () => {

@@ -268,7 +268,9 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   const who = '학생10001';
   await expect(star(page, who)).toHaveCount(0);
   const chip = starChip(page, who);
-  await expect(chip).toHaveText('–');
+  // The digits drawn on it; its name is hidden text beside them.
+  const drawn = chip.locator('.star-chip-value, .star-chip-none');
+  await expect(drawn).toHaveText('–');
   await expect(chip).toHaveAccessibleName(`${who} 성급`);
   await chip.scrollIntoViewIfNeeded();
 
@@ -290,7 +292,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   await radio('전무 2').click();
   await expect(pop).toHaveCount(0);
   await expect(chip).toHaveAccessibleName(`${who} 성급 5성, 전무 2`);
-  await expect(chip).toHaveText('52');
+  await expect(drawn).toHaveText('52');
   await expect(chip).toBeFocused();
 
   // The keys: open, the arrows pick and keep it open, Escape closes it back to the chip.
@@ -311,7 +313,7 @@ test('on a phone the star cell is a chip that opens the same stars in a popover'
   await expect(pop).toHaveCount(0);
   await chip.click();
   await radio('전무 1').click();
-  await expect(chip).toHaveText('–');
+  await expect(drawn).toHaveText('–');
 
   // 퍼펙트 적용 shuts the chip: it shows 5 and 4 and opens nothing.
   await perfect(page, who).click();
