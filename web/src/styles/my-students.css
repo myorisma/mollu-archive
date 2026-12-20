@@ -473,53 +473,7 @@
 }
 
 /* The 표 view (67.2): the editor's table, scrolling sideways inside its surface; the name sticky. Its
-   column is as wide as the longest name listed, each whole on one line. A cell the focus scrolls to
-   stops right of 11rem, the longest real name's column. */
-.mys-table-scroll {
-  scroll-padding-inline-start: calc(11rem + 2px);
-  scroll-padding-inline-end: 1rem;
-}
-
-/* The scroll cue (67.2): a shade over the table at each side with hidden columns; at the end a 2px
-   line too, a real border, which forced colors keep. TableScroll.tsx gives the sides, the name
-   column's width and the scroll bar's height. */
-.mys-table-cue {
-  position: relative;
-}
-
-.mys-table-cue.has-start::before,
-.mys-table-cue.has-end::after {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  bottom: var(--bar);
-  box-sizing: border-box;
-  pointer-events: none;
-}
-
-/* Past the box's 1px border and the names. */
-.mys-table-cue.has-start::before {
-  left: calc(1px + var(--names));
-  width: 0.75rem;
-  background: linear-gradient(to right, var(--scroll-cue), transparent);
-}
-
-.mys-table-cue.has-end::after {
-  right: 0;
-  width: 1rem;
-  border-right: 2px solid var(--line-strong);
-  border-radius: 0 var(--radius-m) var(--radius-m) 0;
-  background: linear-gradient(to left, var(--scroll-cue), transparent);
-}
-
-@media (forced-colors: active) {
-  .mys-table-cue.has-start::before,
-  .mys-table-cue.has-end::after {
-    background: none;
-  }
-}
-
+   column is as wide as the longest name listed, each whole on one line. */
 .mys-table .growth-who {
   width: auto;
   min-width: 8.5rem;

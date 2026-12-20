@@ -6,6 +6,7 @@ import { TACTIC_LIMITS } from '../../tactic/limits';
 import { EQUIPMENT_PATHS, readSpec, type SpecPath, shownSpec } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentFace, useFace } from '../StudentFace';
+import { TableScroll } from '../TableScroll';
 import { useEditor } from './EditorContext';
 import { GrowthName } from './GrowthName';
 import { StarPicker } from './StarPicker';
@@ -213,14 +214,11 @@ export function GrowthTable({ index }: { index: number }) {
               빗금 칸은 애용품이 없는 학생입니다.
             </p>
           </div>
-          {/* biome-ignore lint/a11y/useSemanticElements: a fieldset names each cell by its legend */}
-          <div
+          <TableScroll
             className="growth-scroll"
-            role="group"
-            aria-labelledby={headId}
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the table
-            tabIndex={0}
-            onFocus={(event) => keepClear(event.currentTarget, event.target)}
+            labelledBy={headId}
+            sticky="thead .growth-perfect-cell"
+            line={2}
           >
             {/* Locked inside the scroller, so the table still scrolls sideways (14 item 79). */}
             <table className="growth-table" inert={locked || undefined}>
@@ -270,7 +268,7 @@ export function GrowthTable({ index }: { index: number }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
           {/* The reasons of the cells that are off, which the cells point at. */}
           <span id={reasons.star} hidden>
             {STAR_REASON}
@@ -287,49 +285,6 @@ export function GrowthTable({ index }: { index: number }) {
       </details>
     </>
   );
-}
-
-/**
- * Scrolls a focused cell out from under the sticky student and 퍼펙트 적용 columns, or into the box
- * when it is out of it. The scroller's scroll padding is those columns' width, so Chromium and
- * Firefox stop a focus there by themselves; WebKit does not for a focus by Shift+Tab or by the
- * script, so the scroll is asked here, where the padding is kept. A control wider than the room
- * right of the columns (the 성급 chip on a phone) is centred by the browser, half under them, so
- * its start edge is put at them instead and the screen edge cuts its tail. 내 학생's table, whose only
- * sticky column is the names, has an end padding too: the shade over its end (67.2).
- */
-export function keepClear(scroller: HTMLElement, target: EventTarget) {
-  if (!(target instanceof HTMLElement) || target === scroller) return;
-  if (target.closest('.growth-who, .growth-perfect-cell')) return;
-  const sticky = (
-    scroller.querySelector('tbody .growth-perfect-cell') ??
-    scroller.querySelector('tbody .growth-who')
-  )?.getBoundingClientRect();
-  const end = Number.parseFloat(getComputedStyle(scroller).scrollPaddingInlineEnd) || 0;
-  const box = target.getBoundingClientRect();
-  const view = scroller.getBoundingClientRect();
-  if (sticky !== undefined) {
-    const room = view.left + scroller.clientLeft + scroller.clientWidth - end - sticky.right;
-    if (box.width > room) {
-      // Already clear of the columns, it stays: asked again, Chromium nudges it a few pixels.
-      const toStart = () => {
-        if (target.getBoundingClientRect().left < sticky.right)
-          target.scrollIntoView?.({ block: 'nearest', inline: 'start' });
-      };
-      toStart();
-      // WebKit scrolls to the cell's end from a timer that can come after the next frame, which
-      // puts its start under them: asked again in the one after.
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (document.activeElement === target) toStart();
-        }),
-      );
-      return;
-    }
-  }
-  if ((sticky !== undefined && box.left < sticky.right) || box.right > view.right - end) {
-    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }
 }
 
 /** The data-focus key of a row's "퍼펙트 적용" switch. */

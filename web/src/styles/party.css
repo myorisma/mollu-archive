@@ -421,7 +421,9 @@
 }
 
 .spec-table {
-  border-collapse: collapse;
+  /* Not collapsed: a sticky cell leaves a collapsed line behind. */
+  border-collapse: separate;
+  border-spacing: 0;
   color: var(--ink);
   font-size: var(--size-xs);
   font-variant-numeric: tabular-nums;
@@ -447,6 +449,19 @@
   vertical-align: bottom;
 }
 
+/* The student column stays at the left while the table scrolls (direction.md 67.2), opaque, its end
+   line outside the cell and only while the table does not fit. */
+.spec-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--ground);
+}
+
+.table-cue:is(.has-start, .has-end) .spec-table tr > :first-child {
+  box-shadow: 2px 0 0 var(--line-strong);
+}
+
 .spec-order {
   display: block;
   font-size: var(--size-2xs);
@@ -460,8 +475,10 @@
 /* The 성급 cell's one star (direction.md 34.1, 38.1): the 편성 card's star, upright and 27 by 26px,
    alone in a 32px cell, with no box behind it in either theme. --fc-ch is the card's hundredth for
    a CSS star (28 of them) 26px tall, so the fallback's text digit keeps the card's 60% of the star;
-   the sprite's digit is half the box and its white edge stays at its 0.6px floor either way. */
+   the sprite's digit is half the box and its white edge stays at its 0.6px floor either way. The
+   digit is over the star alone, not over the fixed names the cell scrolls under. */
 .spec-star {
+  isolation: isolate;
   display: inline-grid;
   place-items: center;
   width: 32px;

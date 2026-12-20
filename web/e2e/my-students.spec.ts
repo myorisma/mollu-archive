@@ -412,11 +412,11 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
 
   await test.step('the table shows on which sides columns are hidden', async () => {
     await page.evaluate(() => localStorage.setItem('mollu-archive.my-students-view', 'table'));
-    const box = main(page).locator('.mys-table-scroll');
+    const box = main(page).locator('.growth-scroll');
     /** The marks drawn: their distance from the names' and the box's edges, their widths and lines. */
     const cues = () =>
       main(page)
-        .locator('.mys-table-cue')
+        .locator('.table-cue')
         .evaluate((frame) => {
           const names = frame.querySelector('.growth-who') as HTMLElement;
           const drawn = (which: string) => {
@@ -465,7 +465,7 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     // Forced colors keep the end line and drop both shades.
     const shades = () =>
       main(page)
-        .locator('.mys-table-cue')
+        .locator('.table-cue')
         .evaluate((frame) => {
           const [start, end] = ['::before', '::after'].map((which) =>
             getComputedStyle(frame, which),
