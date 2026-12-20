@@ -755,19 +755,25 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
   it('places the star digit like the game (direction.md 29.3)', () => {
     expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
-    const rim = [
-      'drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)',
-      'drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)',
-      'drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)',
-      'drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff)',
-    ].join(' ');
-    // The picture digit and its text stand-in share the place and the edge.
-    for (const selector of ['.fcard-digit-img', '.fcard-digit']) {
+    const rim = (floor: string) =>
+      [
+        `drop-shadow(max(0.27 * var(--fc-ch), ${floor}) 0 0 #ffffff)`,
+        `drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), ${floor})) 0 0 #ffffff)`,
+        `drop-shadow(0 max(0.27 * var(--fc-ch), ${floor}) 0 #ffffff)`,
+        `drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), ${floor})) 0 #ffffff)`,
+      ].join(' ');
+    // The picture digit and its text stand-in share the place; the stand-in's edge is wider.
+    for (const [selector, floor] of [
+      ['.fcard-digit-img', '0.6px'],
+      ['.fcard-digit', '1px'],
+    ]) {
       const digit = onlyRule(selector);
       expect(
         ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
-      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim]);
+      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim(floor)]);
     }
+    // Room for the slanted digit's ends, which background-clip: text would cut at the box.
+    expect(onlyRule('.fcard-digit').get('padding-inline')).toBe('0.2em');
     // The picture digit takes 62% of the star's height, not a share of the card (direction.md
     // 29.3 "Bigger digit").
     expect(onlyRule('.fcard-digit-img').get('height')).toBe('62%');

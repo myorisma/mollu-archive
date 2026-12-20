@@ -371,8 +371,10 @@
 }
 
 /* The digits: the in-game number colors, darker by 0.7 at the bottom, with a thin white edge. The
-   text stand-in takes the picture digit's place and edge (.fcard-digit-img below): centred 54% from
-   the star's top and 49% from its left, at the picture's ratio (direction.md 29.3 "Bigger digit"). */
+   text stand-in takes the picture digit's place (.fcard-digit-img below): centred 54% from the
+   star's top and 49% from its left, at the picture's ratio (direction.md 29.3 "Bigger digit"). Its
+   edge is at least 1px, as its ends reach past the star onto a dark ground, and the padding keeps
+   background-clip: text from cutting the slanted digit's end. */
 .fcard-digit {
   --digit: #6a3315;
 
@@ -380,6 +382,7 @@
   top: 54%;
   left: 49%;
   z-index: 1;
+  padding-inline: 0.2em;
   background: linear-gradient(var(--digit), color-mix(in srgb, var(--digit) 70%, #000000));
   background-clip: text;
   color: transparent;
@@ -387,10 +390,10 @@
   font-weight: 700;
   line-height: 1;
   transform: translate(-50%, -50%);
-  filter: drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)
-    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)
-    drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)
-    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff);
+  filter: drop-shadow(max(0.27 * var(--fc-ch), 1px) 0 0 #ffffff)
+    drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 1px)) 0 0 #ffffff)
+    drop-shadow(0 max(0.27 * var(--fc-ch), 1px) 0 #ffffff)
+    drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 1px)) 0 #ffffff);
 }
 
 .fcard-star.is-weapon .fcard-digit {
