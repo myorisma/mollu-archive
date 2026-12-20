@@ -175,6 +175,27 @@ async function expectCopyUnder(
   ).toBe(true);
 }
 
+/**
+ * Waits for the bar of a new card between the steps [above] and [below] (null: the list's end).
+ * The bar shows wherever the pointer passes on its way, so any bar is not yet the place of the
+ * drop.
+ */
+async function expectBarBetween(above: Locator, below: Locator | null): Promise<void> {
+  const page = above.page();
+  await expect
+    .poll(async () => {
+      const bar = await page.locator('.edit-steps > li.step-new-slot').boundingBox();
+      const top = await above.boundingBox();
+      const bottom = below ? await below.boundingBox() : null;
+      if (!bar || !top) return false;
+      return bar.y >= top.y + top.height && (!bottom || bar.y <= bottom.y);
+    })
+    .toBe(true);
+}
+
+/** The last step of the list, not the bar of a new card. */
+const lastStep = (page: Page) => page.locator('.edit-steps > li:not(.step-new-slot)').last();
+
 /** Waits until a drop is over: the next drag can only start then (the card settles for 160ms). */
 async function dropped(page: Page): Promise<void> {
   await expect(page.locator('[data-dnd-dragging], [data-dnd-placeholder], .drag-copy')).toHaveCount(
@@ -348,7 +369,9 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
   const d = await page.locator('#card-s2 li.block').boundingBox();
   if (!d) throw new Error('not drawn');
   await carry(page, blockButton(page, 'b'), { x: d.x + 4, y: d.y + d.height / 2 });
-  await expect(page.locator('#card-s2.is-drop-card .block-slot')).toHaveCount(1);
+  await expect(
+    page.locator('#card-s2.is-drop-card .block-list > li.block-slot:first-child'),
+  ).toHaveCount(1);
   await page.mouse.up();
   await dropped(page);
 
@@ -379,7 +402,9 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   const d = await page.locator('#card-s2 li.block').boundingBox();
   if (!d) throw new Error('not drawn');
   await carry(page, chip, { x: d.x + 4, y: d.y + d.height / 2 });
-  await expect(page.locator('#card-s2.is-drop-card .block-slot')).toHaveCount(1);
+  await expect(
+    page.locator('#card-s2.is-drop-card .block-list > li.block-slot:first-child'),
+  ).toHaveCount(1);
   await page.mouse.up();
   await expect(page.locator('.block-slot, .step-new-slot')).toHaveCount(0);
   await expect(page.locator('#card-s2 li.block').first()).toContainText('학생10001');
@@ -405,7 +430,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
     });
   const placed = await onPage();
   await carry(page, chip, { x: below.x + below.width / 2, y: gap });
-  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await expectBarBetween(card(page, 's2'), page.locator('.edit-steps > li.step-divider-edit'));
   // The bar takes no room: the steps under it stay where they were (to a hundredth: Firefox
   // rounds the sum of scroll offsets in its last digits).
   expect(await onPage()).toBeCloseTo(placed, 2);
@@ -432,7 +457,7 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   const last = await page.locator('.edit-steps > li').last().boundingBox();
   if (!last) throw new Error('not drawn');
   await carry(page, chip, { x: last.x + last.width / 2, y: last.y + last.height + 80 });
-  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await expectBarBetween(lastStep(page), null);
   await page.mouse.up();
   await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 6번째에 추가했습니다.$/);
   await expect(page.locator('.edit-steps > li')).toHaveCount(6);
@@ -472,7 +497,7 @@ test('a card or a chip dropped on the closing line lands at the end, the line st
     .getByRole('group', { name: 'EX 스킬' })
     .getByRole('button', { name: '학생10001' });
   await carry(page, chip, await center(closing));
-  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await expectBarBetween(lastStep(page), null);
   await page.mouse.up();
   await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/);
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
@@ -505,7 +530,7 @@ test('a palette chip dropped under the steps box at 390 makes the last card', as
   const y = box.y + box.height + 20;
   expect(y).toBeLessThan(844);
   await page.mouse.move(last.x + last.width / 2, y, { steps: 8 });
-  await expect(page.locator('.edit-steps > li.step-new-slot')).toHaveCount(1);
+  await expectBarBetween(lastStep(page), null);
   await page.mouse.up();
   await expect(liveRegion(page)).toHaveText(/^EX .+ 블록을 새 카드에 담아 5번째에 추가했습니다.$/);
   await expect(page.locator('.edit-steps > li')).toHaveCount(5);
