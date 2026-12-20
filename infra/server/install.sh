@@ -8,8 +8,9 @@
 # Steps: packages, users and folders, settings from Parameter Store, PostgreSQL, Caddy, the
 # systemd units (with the backup timer, the daily import timer and the one-shot import and picture
 # copies), the asset mirror (only while the instance serves the assets), the CloudWatch agent, then
-# the new JAR, then the card picture worker and cleanup units. If the new JAR does not answer the
-# health check, the previous JAR is put back.
+# the new JAR, then the card picture worker and cleanup units, then a check that the CloudWatch
+# agent can read the logs. If the new JAR does not answer the health check, the previous JAR is
+# put back.
 set -euo pipefail
 # Without this, a failure inside "$(...)" would not stop the script.
 shopt -s inherit_errexit
@@ -58,6 +59,8 @@ if [ ${#missing[@]} -gt 0 ]; then
   log "installing ${missing[*]}"
   dnf install -y "${missing[@]}"
 fi
+# setpriv for the CloudWatch agent check at the end. Here, so a dnf failure stops before the JAR.
+command -v setpriv > /dev/null || dnf install -y /usr/bin/setpriv
 java -version 2>&1 | grep -q 'version "25' || { echo "java is not 25: $(java -version 2>&1 | head -1)" >&2; exit 1; }
 
 case "$(uname -m)" in
@@ -487,7 +490,12 @@ fi
 # The agent rewrites its own etc folder, so the source of truth is kept here.
 cw_config=/etc/mollu/cloudwatch-agent.json
 cw_changed="$(write_if_changed "$cw_config" 644 root:root < "$HERE/cloudwatch-agent.json")"
-if [ -n "$cw_changed" ] || ! systemctl is-active --quiet amazon-cloudwatch-agent; then
+# The agent's switch to cwagent may drop the group mollu above (amazon-cloudwatch-agent-mollu.conf).
+cw_dropin_dir=/etc/systemd/system/amazon-cloudwatch-agent.service.d
+install -d -m 755 -o root -g root "$cw_dropin_dir"
+cw_unit_changed="$(write_if_changed "$cw_dropin_dir/mollu.conf" 644 root:root < "$HERE/amazon-cloudwatch-agent-mollu.conf")"
+if [ -n "$cw_unit_changed" ]; then systemctl daemon-reload; fi
+if [ -n "$cw_changed" ] || [ -n "$cw_unit_changed" ] || ! systemctl is-active --quiet amazon-cloudwatch-agent; then
   log "starting the CloudWatch agent"
   /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c "file:$cw_config"
 fi
@@ -565,6 +573,44 @@ current_dir="$(dirname "$(readlink -f /opt/mollu/current.jar)")"
 # shellcheck disable=SC2012
 ls -1dt /opt/mollu/releases/*/ 2> /dev/null | sed 's|/$||' | tail -n +6 | while read -r old; do
   if [ "$old" != "$current_dir" ]; then rm -rf "$old"; fi
+done
+
+# --- The CloudWatch agent can read the logs ---------------------------------------------------
+# Otherwise the app-errors, import-stale and card picture alarms watch nothing. Tested with the
+# running agent's own uid, gid and groups from /proc: sudo -u or runuser would give cwagent its
+# groups from /etc/group, which the agent may not have. Last, so the new release is in either way.
+cw_agent_bin="$(readlink -f /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent)"
+cw_pid=""
+for _ in $(seq 1 30); do
+  pid="$(systemctl show -p MainPID --value amazon-cloudwatch-agent)"
+  # The unit's starter runs as root until it switches and execs the agent itself. After an
+  # in-place upgrade of the agent without a restart, the link ends in " (deleted)".
+  exe="$(readlink "/proc/$pid/exe" 2> /dev/null || true)"
+  if [ "$pid" != 0 ] && [ "${exe% (deleted)}" = "$cw_agent_bin" ]; then
+    cw_pid="$pid"
+    break
+  fi
+  sleep 1
+done
+[ -n "$cw_pid" ] || { echo "ERROR the CloudWatch agent is not running" >&2; exit 1; }
+cw_uid="$(awk '/^Uid:/ {print $3}' "/proc/$cw_pid/status")"
+cw_gid="$(awk '/^Gid:/ {print $3}' "/proc/$cw_pid/status")"
+cw_groups="$(awk '/^Groups:/ {for (i = 2; i <= NF; i++) printf "%s%s", (i > 2 ? "," : ""), $i}' "/proc/$cw_pid/status")"
+as_agent() {
+  if [ -n "$cw_groups" ]; then
+    setpriv --reuid="$cw_uid" --regid="$cw_gid" --groups="$cw_groups" -- "$@"
+  else
+    setpriv --reuid="$cw_uid" --regid="$cw_gid" --clear-groups -- "$@"
+  fi
+}
+for dir in /var/log/mollu /var/log/mollu-copy; do
+  # mollu-copy appears with the first picture copy or card picture run.
+  [ -d "$dir" ] || continue
+  file="$(find "$dir" -maxdepth 1 -type f -name '*.log' -print -quit)"
+  if ! as_agent test -x "$dir" || { [ -n "$file" ] && ! as_agent test -r "$file"; }; then
+    echo "ERROR the CloudWatch agent (uid $cw_uid, groups ${cw_groups:-none}) cannot read ${file:-$dir}: its alarms are blind" >&2
+    exit 1
+  fi
 done
 
 log "done: release $RELEASE_ID, site $site"
