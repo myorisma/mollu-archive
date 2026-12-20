@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 
-// 내 학생's 표 view saves what is typed into it (direction.md 67.2). In WebKit too: it does not focus
-// a pressed button, so a star picked there takes no focus that could leave the row.
+// 내 학생's 표 view saves what is typed into it (direction.md 67.2). In WebKit too: a pressed star
+// takes the focus there only because it has a tabindex, and the row is saved as the focus leaves.
 
 test.beforeEach(async () => {
   await resetAccounts();
@@ -16,9 +16,8 @@ test.afterEach(async () => {
 
 const STUDENT = '학생10001';
 
-test('a pressed star is saved with no other press, and a reload with edits waiting asks first', async ({
+test('a pressed star is saved once focus leaves its row, and a reload with edits waiting asks first', async ({
   page,
-  browserName,
 }) => {
   test.setTimeout(120_000);
   await signUp(page, MEMBER_SUBJECT, '학생회원');
@@ -39,8 +38,7 @@ test('a pressed star is saved with no other press, and a reload with edits waiti
     .getByRole('radiogroup', { name: `${STUDENT} 성급` })
     .getByRole('radio', { name: '4성' });
   await star.click();
-  // WebKit leaves the focus where it was, so no focus leaves the row after the press.
-  if (browserName !== 'webkit') await panel.getByRole('textbox').focus();
+  await panel.getByRole('textbox').focus();
   await expect(page.getByText('저장했습니다.').first()).toBeVisible();
 
   // Three digits are whole in the table's narrow cell, in its thicker error edge too.

@@ -46,7 +46,10 @@ async function expectControls(place: Locator, where: string, types = '5'): Promi
       const texts: Node[] = [];
       const walk = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
       while (walk.nextNode())
-        if (!walk.currentNode.parentElement?.closest('.visually-hidden'))
+        if (
+          walk.currentNode.textContent?.trim() &&
+          !walk.currentNode.parentElement?.closest('.visually-hidden')
+        )
           texts.push(walk.currentNode);
       const words = document.createRange();
       const box = part.getBoundingClientRect();

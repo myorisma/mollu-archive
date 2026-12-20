@@ -151,7 +151,7 @@ function Row({
           focusKey={`mys-table-star-${student.id}`}
           onPick={(choice) => {
             onChange(withStar(form, choice));
-            // WebKit does not focus a pressed button, so no focus will leave the row.
+            // A press that left the focus outside the row: no focus will leave it.
             if (!row.current?.contains(document.activeElement)) onLeave();
           }}
         />
