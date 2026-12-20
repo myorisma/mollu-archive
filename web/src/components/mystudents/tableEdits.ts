@@ -144,19 +144,22 @@ export function useTableEdits(
     };
     window.addEventListener('beforeunload', hold);
     // After a logout nothing can be saved: it waits, and stays in when something is left.
-    setLogoutQuestion(async () => {
+    let said: ((message: null) => void) | undefined;
+    setLogoutQuestion(async (say) => {
       telling.current = true;
       await flush();
       if (now.current.edits.size === 0) return true;
-      now.current.toast(
-        'error',
-        '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.',
-      );
+      const stopped = '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.';
+      // In the menu drawer its band says it: the toasts are behind it.
+      if (say) say(stopped);
+      else now.current.toast('error', stopped);
+      said = say;
       return false;
     });
     return () => {
       window.removeEventListener('beforeunload', hold);
       setLogoutQuestion(null);
+      said?.(null);
     };
   }, [dirty, flush, leaveTable, setLogoutQuestion]);
 

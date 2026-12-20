@@ -66,3 +66,30 @@ it('shows a cue on each side with hidden columns, on scroll and when the table c
   expect(cue()).toBe('');
   expect(frame.style.getPropertyValue('--names')).toBe('136px');
 });
+
+it('brings a focused cell out of the shade (WebKit ignores the scroll padding on Tab)', () => {
+  const rect = (left: number, width: number) => ({ left, right: left + width, width }) as DOMRect;
+  render(
+    <TableScroll labelledBy="head">
+      <table>
+        <tbody>
+          <tr>
+            <th className="growth-who">아루</th>
+            <td>
+              <input aria-label="레벨" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </TableScroll>,
+  );
+  const box = screen.getByRole('group');
+  const cell = screen.getByRole('textbox');
+  box.style.scrollPaddingInlineEnd = '16px';
+  box.getBoundingClientRect = () => rect(0, 341);
+  (box.querySelector('.growth-who') as HTMLElement).getBoundingClientRect = () => rect(0, 176);
+  cell.getBoundingClientRect = () => rect(290, 44);
+  cell.scrollIntoView = vi.fn();
+  fireEvent.focus(cell);
+  expect(cell.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+});

@@ -37,6 +37,23 @@ describe('keepClear', () => {
     expect(chip.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
   });
 
+  it('brings a control out from under the shade at the end, as wide as the end padding', () => {
+    // The box ends at 359; a 16px shade starts at 343.
+    const { scroller, chip } = table(270, 80);
+    scroller.style.scrollPaddingInlineEnd = '16px';
+    document.body.append(scroller);
+    keepClear(scroller, chip);
+    scroller.remove();
+    expect(chip.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
+  it('keeps clear of the names where they are the only sticky column', () => {
+    const { scroller, chip } = table(250, 80);
+    scroller.querySelector('.growth-perfect-cell')?.setAttribute('class', 'growth-who');
+    keepClear(scroller, chip);
+    expect(chip.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
   it('does not scroll a control that fits and stands clear', () => {
     const { scroller, chip } = table(270, 80);
     keepClear(scroller, chip);

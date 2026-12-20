@@ -629,6 +629,39 @@ describe('내 학생 (direction.md 67)', () => {
     expect(server.requests()).not.toContain('POST /logout');
   });
 
+  it('says in the menu drawer that a logout was stopped, once, until the value is saved', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    let answer = () => new Response(null, { status: 500 });
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'PUT /api/v1/me/students': () => answer(),
+    });
+    await open();
+    const text = '저장하지 못한 값이 있어 로그아웃하지 않았습니다. 표에서 값을 확인해 주세요.';
+    const drawer = document.querySelector('.frame-drawer-dialog') as HTMLElement;
+    const band = () => drawer.querySelector('.frame-alert')?.textContent;
+    const type = (value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name: '아루 레벨', hidden: true }), {
+        target: { value },
+      });
+    await click(screen.getByRole('button', { name: '메뉴' }));
+    for (const value of ['999', '90']) {
+      type(value);
+      await click(within(drawer).getByRole('button', { name: '로그아웃' }));
+      expect(band()).toBe(text);
+      expect(drawer.hasAttribute('open')).toBe(true);
+      expect([...document.querySelectorAll('.toast-text')].map((e) => e.textContent)).not.toContain(
+        text,
+      );
+    }
+    expect(server.requests()).not.toContain('POST /logout');
+    // Saved from the table: the band no longer holds.
+    answer = () => Response.json({ students: [owned(10, { spec: { star: 5, level: 90 } })] });
+    vi.useFakeTimers();
+    fireEvent.blur(screen.getByRole('textbox', { name: '아루 레벨', hidden: true }));
+    await tick(ROW_SAVE_DELAY_MS);
+    expect(band()).toBeUndefined();
+  });
+
   it('asks for the list only after the save that left with the screen', async () => {
     localStorage.setItem(VIEW_STORAGE_KEY, 'table');
     const put = deferred();
