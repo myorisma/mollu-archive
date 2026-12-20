@@ -1030,6 +1030,10 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
     expect(onlyRule('.growth-switch').get('width')).toBe('var(--growth-switch)');
   });
 
+  it('keep the star digits of the read table under its fixed names', () => {
+    expect(onlyRule('.spec-star').get('isolation')).toBe('isolate');
+  });
+
   it('keep a line at both sides in forced colors, which drop the shades and the shadow lines', () => {
     const forced = ['@media (forced-colors: active)'];
     const start = onlyRule('.table-cue:is(.has-start, .has-end)::before', forced);

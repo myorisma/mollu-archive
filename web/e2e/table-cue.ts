@@ -49,7 +49,8 @@ export function forcedCueOf(box: Locator, sticky: string) {
     return {
       start: [
         start.borderLeftWidth,
-        Math.round(from - head.getBoundingClientRect().right),
+        // Not -0, which toEqual tells from 0.
+        Math.round(from - head.getBoundingClientRect().right) || 0,
         start.backgroundImage,
       ],
       end: [end.borderRightWidth, end.backgroundImage],

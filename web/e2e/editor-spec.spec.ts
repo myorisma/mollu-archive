@@ -810,7 +810,10 @@ test('the read table shows its hidden columns beside the fixed names', async ({
     document: {
       ...SMALL_DOCUMENT,
       parties: [
-        { ...party, members: party.members.map((member) => ({ ...member, spec: { level: 90 } })) },
+        {
+          ...party,
+          members: party.members.map((member) => ({ ...member, spec: { level: 90, star: 4 } })),
+        },
       ],
     },
   });
@@ -843,6 +846,19 @@ test('the read table shows its hidden columns beside the fixed names', async ({
       });
       expect(names, `${name}, the names at ${width}`).toEqual([true, true, true, true]);
     }
+    // The stars go under the names, their digits too.
+    const over = await box.evaluate((element) => {
+      const names = element.querySelector('thead th') as HTMLElement;
+      return [...element.querySelectorAll('.spec-star')].map((each) => {
+        each.scrollIntoView({ block: 'center', inline: 'nearest' });
+        element.scrollLeft +=
+          each.getBoundingClientRect().left - names.getBoundingClientRect().left - 16;
+        const { left, top, width, height } = each.getBoundingClientRect();
+        const seen = document.elementFromPoint(left + width / 2, top + height / 2);
+        return seen?.closest('th') ? 'name' : seen?.className;
+      });
+    });
+    expect(over, `${name}, over the stars`).toEqual(['name', 'name', 'name']);
     await scrollBox(box, 'middle');
     await where.emulateMedia({ forcedColors: 'active' });
     await expect
