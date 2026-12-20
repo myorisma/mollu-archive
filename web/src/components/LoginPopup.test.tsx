@@ -187,6 +187,30 @@ describe('the ?login= flag (spec 14 item 70)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it.each([
+    ['signup', 'a 500', () => problem(500)],
+    ['signup', 'a cut connection', () => Promise.reject(new TypeError('Load failed'))],
+    ['consent', 'a 500', () => problem(500)],
+    ['consent', 'a cut connection', () => Promise.reject(new TypeError('Load failed'))],
+  ])(
+    'says a lost login for %s when its one question ends in %s, and keeps the way back',
+    async (flag, _, answer) => {
+      const { router } = await open(`/me/tactics?login=${flag}`, {
+        answers: { 'GET /api/v1/signup': answer },
+      });
+
+      expect(address(router)).toBe('/');
+      expect(within(popup()).getByRole('alert').textContent).toBe(
+        '로그인하지 못했어요. 다시 시도해 주세요.',
+      );
+      expect(
+        within(popup())
+          .getByRole('link', { name: /Google/ })
+          .getAttribute('href'),
+      ).toBe('/oauth2/authorization/google?return=%2Fme%2Ftactics');
+    },
+  );
+
   it('opens nothing when the waiting login ran out while sign-up is open', async () => {
     await open('/terms?login=signup', { status: signupStatus({ signupOpen: true }) });
 

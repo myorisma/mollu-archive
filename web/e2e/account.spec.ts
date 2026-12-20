@@ -17,6 +17,7 @@ import {
 import {
   E2E_ADMIN_SUBJECT,
   FAKE_ACCESS_TOKEN,
+  fakeOidcUrl,
   LEAK_EMAIL,
   LEAK_EMAIL_DOMAIN,
   LEAK_NAME,
@@ -447,6 +448,41 @@ test('with sign-up open someone else signs up as a member, without the admin api
   expect(await statusOf(page, '/api/v1/admin/settings')).toBe(403);
   expect(await identityCount(MEMBER_SUBJECT), 'logins of the member subject').toBe(1);
 });
+
+// Back from the provider the page asks the server once what to show (direction.md 5.10a).
+for (const failure of ['a 500', 'a cut connection'] as const) {
+  test(`a first login whose question ends in ${failure} is told so, and a retry reaches 가입`, async ({
+    page,
+  }) => {
+    await setSignupOpen(true);
+    let broken = true;
+    await page.route('**/api/v1/signup', (route) => {
+      if (!broken) return route.continue();
+      if (failure === 'a cut connection') return route.abort('connectionreset');
+      return route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: '{}',
+      });
+    });
+    await logInWithGoogle(page, MEMBER_SUBJECT, '/terms');
+
+    const login = page.getByRole('dialog', { name: '로그인' });
+    await expect(login.getByRole('alert')).toHaveText('로그인하지 못했어요. 다시 시도해 주세요.');
+    await expect(page).toHaveURL('/terms');
+    await expect(signupDialog(page)).toHaveCount(0);
+
+    broken = false;
+    const taken = await fetch(`${fakeOidcUrl()}/control/next-subject`, {
+      method: 'POST',
+      body: MEMBER_SUBJECT,
+    });
+    expect(taken.status, 'the fake provider took the subject').toBe(204);
+    await login.getByRole('link', { name: 'Google 계정으로 계속하기' }).click();
+    await expect(signupDialog(page)).toBeVisible();
+    await expect(page).toHaveURL('/terms');
+  });
+}
 
 /** The page's width and the room it has: the page scrolls sideways when the first is larger. */
 function widthsOf(page: Page) {
