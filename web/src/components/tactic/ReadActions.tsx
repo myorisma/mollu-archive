@@ -45,7 +45,7 @@ type Press = keyof typeof LOGIN_FOR;
 /**
  * The read screen's reactions (direction.md 5.10c, user decision "a2l1", 2026-12-06; the behaviour
  * of 5.10; head C of the editor batch, 29.7; strip "s1", 2026-12-07): [like], the like button for
- * the head's strip, and [row], the button row under the description. The row holds quiet utilities
+ * the head's strip, and [row], the button row under the description. The row holds tools
  * only: the author's "편집" and "공유 설정", then "복제해서 쓰기" with its copy picture, then
  * "팝업 창으로 보기", and last "신고" for anyone but the author (59.1), which opens 제안/문의 with
  * 콘텐츠 신고 and this screen's address (66.5). An admin who did not write it gets the admin row

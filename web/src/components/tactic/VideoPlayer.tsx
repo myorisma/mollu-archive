@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { playerUrl, type YouTubeVideo } from '../../tactic/youtube';
+import { useGameButton } from '../GameButton';
 import { ExternalIcon, PlayIcon } from '../icons';
 
 /**
@@ -173,6 +174,7 @@ export function VideoPlayer({
   const [mini, setMini] = useState<Mini | null>(null);
   const [held, setHeld] = useState<number | null>(null);
   useMiniPlayer(slot, box, mini, setMini, setHeld);
+  const closeLook = useGameButton('sub', { className: 'is-compact' });
 
   const className = mini ? `read-player is-mini is-${mini.mode}` : 'read-player';
   return (
@@ -204,7 +206,7 @@ export function VideoPlayer({
             <ExternalIcon />
             YouTube에서 보기 <span className="visually-hidden">(새 탭에서 열림)</span>
           </a>
-          <button type="button" className="tool-button" onClick={video.close}>
+          <button type="button" {...closeLook} onClick={video.close}>
             <span aria-hidden="true">×</span> 영상 닫기
           </button>
         </div>

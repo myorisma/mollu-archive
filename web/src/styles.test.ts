@@ -589,6 +589,7 @@ describe('the type', () => {
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
+      '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',
@@ -2043,6 +2044,17 @@ describe("the read row's plates (direction.md 5.10c)", () => {
     const gone = (selector: string, media: string) => onlyRule(selector, [media]).get('display');
     expect(gone('.read-utilities .popup-button', '@media (width < 32rem)')).toBe('none');
     expect(gone('.read-utilities .ig-sub .tool-icon', '@media (width < 22.5rem)')).toBe('none');
+  });
+
+  it("draws the player's 영상 닫기 small enough for the bar, smaller in the dock", () => {
+    const close = onlyRule('.video-bar .ig-sub.is-compact');
+    expect(
+      ['gap', 'min-width', 'padding', 'font-size'].map((property) => close.get(property)),
+    ).toEqual(['4px', '0', '0 0.875rem', 'var(--size-xs)']);
+    const docked = onlyRule('.read-player.is-dock .ig-sub.is-compact', ['@media (width < 40rem)']);
+    expect(docked.get('padding')).toBe('0 0.625rem');
+    const mark = onlyRule('.video-bar .ig-sub > span', ['@media (width < 22.5rem)']);
+    expect(mark.get('display')).toBe('none');
   });
 });
 

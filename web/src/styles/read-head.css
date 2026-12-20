@@ -537,10 +537,6 @@
   white-space: nowrap;
 }
 
-.read-player.is-mini .tool-button {
-  padding: 0 0.75rem;
-}
-
 .read-player.is-side {
   right: 1rem;
   bottom: 1rem;
@@ -571,6 +567,11 @@
 
 @media (width < 40rem) {
   .read-player.is-dock .video-bar {
+    font-size: var(--size-2xs);
+  }
+
+  .read-player.is-dock .ig-sub.is-compact {
+    padding: 0 0.625rem;
     font-size: var(--size-2xs);
   }
 }
