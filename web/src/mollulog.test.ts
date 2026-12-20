@@ -66,6 +66,23 @@ describe('reading Mollulog (my students plan 5)', () => {
     expect(server.requests()).toHaveLength(3);
   });
 
+  it('goes on without the names when only their list fails, but not once stopped', async () => {
+    const mine = { [MINE]: () => page([row('99')]) };
+    fakeServer({ ...mine, [NAMES]: () => Response.json({ error: {} }, { status: 429 }) });
+    const { rows, names } = await read();
+    expect([rows.size, names.size]).toEqual([1, 0]);
+
+    const controller = new AbortController();
+    fakeServer({
+      ...mine,
+      [NAMES]: () => {
+        controller.abort();
+        throw new DOMException('stopped', 'AbortError');
+      },
+    });
+    await expect(readMollulog(KEY, new Set(), controller.signal)).rejects.toThrow();
+  });
+
   const failure = async (answer: (request: Sent) => Response | Promise<Response>) => {
     const server = fakeServer({ [MINE]: answer });
     const error = await read().then(
@@ -193,11 +210,17 @@ const FULL_SPEC = {
   potential: { maxHp: 25, attack: 24, healing: 0 },
 };
 
-const preview = (rows: MollulogRow[], students: Student[], mine: Partial<MyStudent>[] = []) =>
+const preview = (
+  rows: MollulogRow[],
+  students: Student[],
+  mine: Partial<MyStudent>[] = [],
+  unsaved: number[] = [],
+) =>
   importPreview(
     new Map(rows.map((each) => [each.studentUid, each])),
     students,
     new Map(mine.map((each) => [each.studentId as number, each as MyStudent])),
+    new Set(unsaved),
   );
 /** One student's new values and the values left empty, over [spec] of ours when given. */
 function mapped(
@@ -210,7 +233,7 @@ function mapped(
     [student(10, '아루', changes)],
     spec && [{ studentId: 10, spec }],
   );
-  return { spec: found.changes[0]?.spec, emptied: found.emptied };
+  return { spec: found.changes[0]?.spec, emptied: found.changes[0]?.emptied };
 }
 
 describe('the import preview (my students plan 5)', () => {
@@ -284,10 +307,12 @@ describe('the import preview (my students plan 5)', () => {
       spec: { ...FULL_SPEC, level: undefined },
       emptied: 1,
     });
-    // No 전용무기 there: none here.
-    expect(mapped({ weaponTier: 0, weaponLevel: 0 }, FULL_SPEC).spec).not.toHaveProperty(
-      'weaponStar',
-    );
+    // No 전용무기 there: neither its star nor its level here.
+    for (const weaponLevel of [0, null]) {
+      const { spec } = mapped({ weaponTier: 0, weaponLevel }, FULL_SPEC);
+      expect(spec).not.toHaveProperty('weaponStar');
+      expect(spec).not.toHaveProperty('weaponLevel');
+    }
   });
 
   it('lists only the students that change, by name, with old and new values', () => {
@@ -309,6 +334,20 @@ describe('the import preview (my students plan 5)', () => {
 
   it('gives the students we do not have, and does not count their values', () => {
     const found = preview([row('99', { level: 999 })], [student(10, '아루')]);
-    expect(found).toEqual({ changes: [], unknown: ['99'], emptied: 0 });
+    expect(found).toEqual({ changes: [], unknown: ['99'], unsaved: 0 });
+  });
+
+  it('leaves out and counts the students that would change but have unsaved values', () => {
+    const found = preview(
+      [row('10', { level: 90 }), row('20'), row('30')],
+      [student(10, '아루'), student(20, '히나'), student(30, '세리카')],
+      [
+        { studentId: 10, spec: { star: 5, level: 80 } },
+        { studentId: 20, spec: { star: 5 } },
+      ],
+      [10, 20],
+    );
+    expect(found.changes.map((each) => each.student.name)).toEqual(['세리카']);
+    expect(found.unsaved).toBe(1);
   });
 });

@@ -14,6 +14,7 @@ import { IgField } from '../IgField';
 import { ExternalIcon } from '../icons';
 import { useToast } from '../Toast';
 import { FaceAndName } from './StudentsTable';
+import type { TableEdits } from './tableEdits';
 
 /** The names shown before 더 보기. */
 const NAMES_SHOWN = 3;
@@ -25,15 +26,17 @@ const NAMES_SHOWN = 3;
 export function MollulogImport({
   students,
   owned,
+  table,
   returnFocus,
   onSaved,
   onClose,
 }: {
   students: readonly Student[];
   owned: ReadonlyMap<number, MyStudent>;
+  table: TableEdits;
   returnFocus: RefObject<HTMLElement | null>;
-  /** The whole list after the write, and the students written. */
-  onSaved: (list: MyStudents, ids: readonly number[]) => void;
+  /** The whole list after the write. */
+  onSaved: (list: MyStudents) => void;
   onClose: () => void;
 }) {
   const [read, setRead] = useState<MollulogStudents | null>(null);
@@ -57,6 +60,7 @@ export function MollulogImport({
           read={read}
           students={students}
           owned={owned}
+          table={table}
           saving={saving}
           onSaved={onSaved}
           onClose={onClose}
@@ -177,6 +181,7 @@ function PreviewStep({
   read,
   students,
   owned,
+  table,
   saving,
   onSaved,
   onClose,
@@ -185,9 +190,10 @@ function PreviewStep({
   read: MollulogStudents;
   students: readonly Student[];
   owned: ReadonlyMap<number, MyStudent>;
+  table: TableEdits;
   /** Holds the window open while the write is out. */
   saving: RefObject<boolean>;
-  onSaved: (list: MyStudents, ids: readonly number[]) => void;
+  onSaved: (list: MyStudents) => void;
   onClose: () => void;
   onCancel: () => void;
 }) {
@@ -198,16 +204,23 @@ function PreviewStep({
   const toast = useToast();
   const final = useGameButton('final', { small: true });
   const sub = useGameButton('sub', { small: true });
-  const { changes, unknown, emptied } = importPreview(read.rows, students, owned);
+  const { changes, unknown, unsaved } = importPreview(
+    read.rows,
+    students,
+    owned,
+    new Set(table.edits.keys()),
+  );
+  const writing = changes.filter(({ student }) => !kept.includes(student.id));
+  const emptied = writing.reduce((sum, change) => sum + change.emptied, 0);
+  // While a table save is out, what it saves is not known yet.
+  const held = busy || table.saving;
 
   // The button that was pressed went with step 1.
   useEffect(() => head.current?.focus(), []);
 
   async function write() {
-    if (busy) return;
-    const rows = changes
-      .filter(({ student }) => !kept.includes(student.id))
-      .map(({ student, spec }) => ({ studentId: student.id, spec }));
+    if (held) return;
+    const rows = writing.map(({ student, spec }) => ({ studentId: student.id, spec }));
     if (rows.length === 0) {
       setFailure('모든 학생을 유지로 두어 가져올 학생이 없습니다.');
       return;
@@ -217,10 +230,7 @@ function PreviewStep({
     setFailure(null);
     try {
       const list = await saveMyStudents(rows);
-      onSaved(
-        list,
-        rows.map((row) => row.studentId),
-      );
+      onSaved(list);
       toast('done', `${rows.length}명을 가져왔습니다.`);
       onClose();
     } catch (error) {
@@ -266,6 +276,9 @@ function PreviewStep({
             ))}
           </ul>
         )}
+        {unsaved > 0 && !table.saving && (
+          <p className="hint">{`저장하지 못한 값이 있는 학생 ${unsaved}명은 가져오지 않습니다.`}</p>
+        )}
         {unknown.length > 0 && (
           <UnknownStudents names={unknown.map((uid) => read.names.get(uid) ?? `번호 ${uid}`)} />
         )}
@@ -285,7 +298,7 @@ function PreviewStep({
             type="button"
             className={final.className}
             style={final.style}
-            aria-disabled={busy || undefined}
+            aria-disabled={held || undefined}
             onClick={write}
           >
             {busy ? '가져오는 중…' : '가져오기'}

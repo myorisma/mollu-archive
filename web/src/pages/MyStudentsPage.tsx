@@ -194,9 +194,13 @@ function StudentsView({
   );
   const line = countLine(shown, owned, order, table);
   const openImport = (opener: HTMLButtonElement | null) => {
-    if (adding !== null) return;
+    // An added student's edit dialog is about to open.
+    if (adding !== null) return false;
+    // The import compares with what is saved, and leaves out the rows that cannot be.
+    tableEdits.leaveTable();
     returnFocus.current = opener;
     setImporting(true);
+    return true;
   };
   const state: FilterState = { filter, setFilter, order, setOrder, view, setView, openImport };
 
@@ -251,7 +255,8 @@ function StudentsView({
         </p>
         {nothingOwned && !table && (
           <p className="mys-empty-line">
-            아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가할 수 있습니다.
+            아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가하거나 몰루로그에서 가져올 수
+            있습니다.
           </p>
         )}
         {shown.length === 0 ? (
@@ -306,11 +311,9 @@ function StudentsView({
         <MollulogImport
           students={students}
           owned={owned}
+          table={tableEdits}
           returnFocus={returnFocus}
-          onSaved={(list, ids) => {
-            for (const id of ids) tableEdits.discard(id);
-            takeList(list);
-          }}
+          onSaved={takeList}
           onClose={() => setImporting(false)}
         />
       )}

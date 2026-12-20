@@ -84,7 +84,7 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
     `GET ${MOLLULOG}/students?limit=100`,
   ]);
   for (const request of reads) {
-    const headers = request.headers();
+    const headers = await request.allHeaders();
     expect(headers.authorization).toBe(`Bearer ${KEY}`);
     expect(headers.cookie).toBeUndefined();
     expect(headers.referer).toBeUndefined();
@@ -103,7 +103,7 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
   expect(ours.filter((request) => request.method() === 'PUT')).toHaveLength(1);
   for (const request of ours)
     expect(
-      request.url() + JSON.stringify(request.headers()) + (request.postData() ?? ''),
+      request.url() + JSON.stringify(await request.allHeaders()) + (request.postData() ?? ''),
     ).not.toContain(KEY);
   const kept = await page.evaluate(() =>
     JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, location.href]),

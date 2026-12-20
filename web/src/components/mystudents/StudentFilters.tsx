@@ -46,8 +46,8 @@ export type FilterState = {
   setOrder: (order: SortOrder) => void;
   view: ViewMode;
   setView: (view: ViewMode) => void;
-  /** 몰루로그에서 가져오기 (67.4); the focus goes back to [opener]. */
-  openImport: (opener: HTMLButtonElement | null) => void;
+  /** 몰루로그에서 가져오기 (67.4), the focus back to [opener]; false when it cannot open now. */
+  openImport: (opener: HTMLButtonElement | null) => boolean;
 };
 
 const ATTACK_TYPES: readonly Student['attackType'][] = [
@@ -398,8 +398,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
           <FilterGroups state={state} withView={false} />
           <ImportLink
             onPress={() => {
-              setOpen(false);
-              state.openImport(button.current);
+              if (state.openImport(button.current)) setOpen(false);
             }}
           />
         </div>
@@ -430,8 +429,7 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
           <FilterGroups state={state} withView />
           <ImportLink
             onPress={() => {
-              setOpen(false);
-              state.openImport(button.current);
+              if (state.openImport(button.current)) setOpen(false);
             }}
           />
           <p className="mys-sheet-foot">

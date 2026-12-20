@@ -3,6 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../../App';
 import type { MyStudent, MyStudentInput, Student } from '../../api';
+import { VIEW_STORAGE_KEY } from '../../pages/MyStudentsPage';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -10,6 +11,7 @@ import {
   isOff,
   member,
   problem,
+  type Sent,
   setCsrfCookie,
   settle,
   signupStatus,
@@ -59,8 +61,8 @@ const list = (students: unknown[]) => () => Response.json({ students, nextCursor
 
 type Answer = () => Response | Promise<Response>;
 
-/** The page open on the import dialog, with Mollulog answering as [answers] say. */
-async function open(answers: Record<string, Answer>) {
+/** The page open on 내 학생, with the servers answering as [answers] say. */
+async function openPage(answers: Record<string, Answer>) {
   setCsrfCookie('token');
   const server = fakeServer({
     'GET /api/v1/me': () => Response.json(member()),
@@ -72,6 +74,12 @@ async function open(answers: Record<string, Answer>) {
   const router = createMemoryRouter(routes, { initialEntries: ['/me/students'] });
   render(<App router={router} />);
   await act(() => settle());
+  return server;
+}
+
+/** The same, open on the import dialog. */
+async function open(answers: Record<string, Answer>) {
+  const server = await openPage(answers);
   await press('몰루로그에서 가져오기');
   return server;
 }
@@ -93,6 +101,17 @@ const rows = () =>
     .getAllByRole('listitem')
     .map((row) => row.textContent?.trim());
 
+/** The list after a write: 아루 with a 전용무기, 히나 new. */
+const AFTER: MyStudent[] = [
+  { ...OURS[0], spec: { star: 5, weaponStar: 2, level: 90 } },
+  OURS[1],
+  { studentId: 20, spec: { star: 4 }, updatedAt: '2026-12-20T00:00:00Z' },
+];
+const puts = (server: { sent: Sent[] }) =>
+  server.sent
+    .filter(({ method }) => method === 'PUT')
+    .map(({ body }) => (body as { students: MyStudentInput[] }).students);
+
 const FOUND = {
   [MINE]: list([theirs('10', { level: 90 }), theirs('20'), theirs('99', { level: 999 })]),
   [NAMES]: list([{ studentUid: '99', name: '<b>새 학생</b>' }]),
@@ -102,7 +121,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
   it('shows what changes, keeps what 유지 says, and writes the rest with one PUT', async () => {
     const server = await open({
       ...FOUND,
-      'PUT /api/v1/me/students': () => Response.json({ students: OURS }),
+      'PUT /api/v1/me/students': () => Response.json({ students: AFTER }),
     });
     await read();
     expect(document.activeElement?.textContent).toBe('바뀌는 학생 2명');
@@ -113,12 +132,11 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: '유지 히나' }));
     await press('가져오기');
-    const puts = server.sent.filter(({ method }) => method === 'PUT');
-    expect(puts).toHaveLength(1);
-    // No recruitedOn: the server keeps ours.
-    expect((puts[0].body as { students: MyStudentInput[] }).students).toEqual([
-      { studentId: 10, spec: { star: 5, level: 90 } },
-    ]);
+    // One, with no recruitedOn: the server keeps ours.
+    expect(puts(server)).toEqual([[{ studentId: 10, spec: { star: 5, level: 90 } }]]);
+    // The page shows the list the write answered.
+    expect(screen.getByRole('button', { name: '아루, 전용무기 ★2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '히나, ★4' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('.toast-text')?.textContent).toBe('1명을 가져왔습니다.');
     expect(document.activeElement?.textContent).toBe('몰루로그에서 가져오기');
@@ -223,6 +241,98 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     expect(line()).toBe(`${start}, 번호 94`);
     await press('접기');
     expect(line()).toBe(start);
+    // Kept: nothing of that student is emptied.
+    fireEvent.click(screen.getByRole('checkbox', { name: '유지 아루' }));
+    expect(within(dialog()).queryByText(/비운 값/)).toBeNull();
+  });
+
+  describe('with values typed into the table', () => {
+    const type = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+    const unsavedLine = '저장하지 못한 값이 있는 학생 1명은 가져오지 않습니다.';
+
+    it('leaves out a student whose row holds a wrong value, and keeps what was typed', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+      const server = await openPage({
+        ...FOUND,
+        'PUT /api/v1/me/students': () => Response.json({ students: AFTER }),
+      });
+      type('아루 레벨', '99');
+      type('아루 모집한 날 YYYY-MM-DD', '2025-04-02');
+      await press('몰루로그에서 가져오기');
+      await read();
+      expect(rows()).toEqual(['히나새로 추가 유지 히나']);
+      expect(within(dialog()).getByText(unsavedLine)).toBeTruthy();
+      await press('가져오기');
+      expect(puts(server).map((each) => each.map((row) => row.studentId))).toEqual([[20]]);
+      const value = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name }).value;
+      expect(value('아루 레벨')).toBe('99');
+      expect(value('아루 모집한 날 YYYY-MM-DD')).toBe('2025-04-02');
+    });
+
+    it('leaves out a student whose row could not be saved', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+      const server = await openPage({ ...FOUND, 'PUT /api/v1/me/students': () => problem(500) });
+      type('아루 레벨', '70');
+      await press('몰루로그에서 가져오기');
+      expect(puts(server)).toHaveLength(1);
+      await read();
+      expect(rows()).toEqual(['히나새로 추가 유지 히나']);
+      expect(within(dialog()).getByText(unsavedLine)).toBeTruthy();
+    });
+
+    it('holds 가져오기 while the table save is out, then compares with what it saved', async () => {
+      localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+      const held = heldAnswer();
+      const server = await openPage({ ...FOUND, 'PUT /api/v1/me/students': held.answer });
+      type('아루 모집한 날 YYYY-MM-DD', '2025-04-02');
+      type('아루 레벨', '70');
+      await press('몰루로그에서 가져오기');
+      await read();
+      const go = () => within(dialog()).getByRole('button', { name: '가져오기' });
+      expect(isOff(go())).toBe(true);
+      await press('가져오기');
+      expect(puts(server)).toHaveLength(1);
+      expect(within(dialog()).queryByText(/저장하지 못한 값/)).toBeNull();
+      const saved = { ...OURS[0], spec: { star: 5, level: 70 }, recruitedOn: '2025-04-02' };
+      await act(async () => {
+        held.release(Response.json({ students: [saved, OURS[1]] }));
+        await settle();
+      });
+      expect(isOff(go())).toBe(false);
+      expect(rows()[0]).toBe('아루레벨 70 → 90 유지 아루');
+    });
+  });
+
+  it('keeps the filter open while a card is being added, and opens once it is done', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(width < 40rem)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const held = heldAnswer();
+    await openPage({ 'POST /api/v1/me/students/add': held.answer });
+    await press('히나, 미보유, 눌러서 보유로 추가');
+    await press('필터 및 정렬');
+    await press('몰루로그에서 가져오기');
+    expect(screen.getByRole('dialog', { name: '필터 및 정렬' })).toBeTruthy();
+    await act(async () => {
+      held.release(problem(500));
+      await settle();
+    });
+    await press('몰루로그에서 가져오기');
+    expect(dialog()).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: '필터 및 정렬' })).toBeNull();
+  });
+
+  it('names the import in the line of an empty list (67.1)', async () => {
+    await openPage({ 'GET /api/v1/me/students': () => Response.json({ students: [] }) });
+    expect(
+      screen.getByText(
+        '아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가하거나 몰루로그에서 가져올 수 있습니다.',
+      ),
+    ).toBeTruthy();
   });
 
   it('writes nothing when every student is kept, and says so', async () => {

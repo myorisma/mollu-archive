@@ -91,7 +91,8 @@ export type MollulogStudents = {
 
 /**
  * The member's students at Mollulog. Their list has no names, so a student we do not have
- * ([known]) is looked up in their student list, read only then.
+ * ([known]) is looked up in their student list, read only then; the import goes on without the
+ * names when that read fails.
  *
  * @throws MollulogError
  */
@@ -105,10 +106,13 @@ export async function readMollulog(
   const mine = await readAll('/me/students', key, signal);
   const rows = new Map(mine.map((row) => [row.studentUid, row]));
   const names = new Map<string, string>();
-  if ([...rows.keys()].some((uid) => !known.has(uid)))
-    for (const { studentUid, name } of await readAll('/students', key, signal))
+  if ([...rows.keys()].some((uid) => !known.has(uid))) {
+    const named = await readAll('/students', key, signal).catch(() => []);
+    signal.throwIfAborted();
+    for (const { studentUid, name } of named)
       if (rows.has(studentUid) && !known.has(studentUid) && typeof name === 'string')
         names.set(studentUid, name);
+  }
   return { rows, names };
 }
 
@@ -141,7 +145,8 @@ const AT_FIVE: readonly SpecPath[] = ['weaponStar', ...FROM_FIVE];
 /**
  * [row]'s values over [ours], and how many did not fit and were left empty: out of our range, an
  * equipment tier behind an empty slot, a ★5 value of a lower star, a 애용품 the student does not
- * have. A value Mollulog has not recorded leaves ours; its 0 for no 전용무기 takes ours out.
+ * have. A value Mollulog has not recorded leaves ours; its 0 for no 전용무기 takes our star and
+ * level of it out.
  */
 function importedSpec(
   ours: MemberSpec | undefined,
@@ -156,7 +161,8 @@ function importedSpec(
   for (const path of SPEC_PATHS) {
     const value = row[FIELDS[path].field] ?? null;
     if (value === null) {
-      if (shut(path)) spec = withValue(spec, path, null);
+      if (shut(path) || (path === 'weaponLevel' && row.weaponTier === 0))
+        spec = withValue(spec, path, null);
       continue;
     }
     const fits =
@@ -171,25 +177,31 @@ function importedSpec(
   return { spec, emptied };
 }
 
-/** A student the import would change: the new values, and each changed one as "레벨 80 → 90". */
+/**
+ * A student the import would change: the new values, each changed one as "레벨 80 → 90", and how
+ * many of Mollulog's did not fit and were left empty.
+ */
 export type ImportChange = {
   student: Student;
   isNew: boolean;
   spec: MemberSpec;
   values: string[];
+  emptied: number;
 };
 
 /**
  * What the import would do (my students plan 5): the students that change, by name; the IDs of
- * those we do not have; and the values left empty. Our students missing at Mollulog are in none.
+ * those we do not have; and how many are left out because the table holds values of theirs that are
+ * not saved ([unsaved]). Our students missing at Mollulog are in none.
  */
 export function importPreview(
   rows: ReadonlyMap<string, MollulogRow>,
   students: readonly Student[],
   owned: ReadonlyMap<number, MyStudent>,
-): { changes: ImportChange[]; unknown: string[]; emptied: number } {
+  unsaved: ReadonlySet<number>,
+): { changes: ImportChange[]; unknown: string[]; unsaved: number } {
   const changes: ImportChange[] = [];
-  let emptied = 0;
+  let leftOut = 0;
   const unknown = new Set(rows.keys());
   for (const student of students.toSorted((a, b) => a.name.localeCompare(b.name, 'ko'))) {
     const uid = String(student.id);
@@ -197,14 +209,14 @@ export function importPreview(
     if (row === undefined) continue;
     unknown.delete(uid);
     const ours = owned.get(student.id);
-    const theirs = importedSpec(ours?.spec, row, student.hasUniqueItem);
-    emptied += theirs.emptied;
+    const { spec, emptied } = importedSpec(ours?.spec, row, student.hasUniqueItem);
     const values = SPEC_PATHS.flatMap((path) => {
-      const [from, to] = [readSpec(ours?.spec, path), readSpec(theirs.spec, path)];
+      const [from, to] = [readSpec(ours?.spec, path), readSpec(spec, path)];
       return from === to ? [] : [`${FIELDS[path].label} ${from ?? '없음'} → ${to ?? '없음'}`];
     });
-    if (ours === undefined || values.length > 0)
-      changes.push({ student, isNew: ours === undefined, spec: theirs.spec, values });
+    if (ours !== undefined && values.length === 0) continue;
+    if (unsaved.has(student.id)) leftOut++;
+    else changes.push({ student, isNew: ours === undefined, spec, values, emptied });
   }
-  return { changes, unknown: [...unknown], emptied };
+  return { changes, unknown: [...unknown], unsaved: leftOut };
 }

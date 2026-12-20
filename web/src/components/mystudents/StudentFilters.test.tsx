@@ -20,7 +20,7 @@ it('lays the game pattern over the 필터 및 정렬 openers, as on every ig-sub
     setOrder: () => {},
     view: 'cards',
     setView: () => {},
-    openImport: () => {},
+    openImport: () => true,
   };
   render(
     <IconsGiven icons={icons}>
