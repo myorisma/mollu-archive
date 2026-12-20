@@ -1367,6 +1367,10 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(band.get('line-height')).toBe('16px');
     expect(band.get('padding')).toBe('1px 6.5px 2px 0');
   });
+
+  it('puts the stars of a 내 학생 card on the middle of the slanted band as seen', () => {
+    expect(onlyRule('.mys-stars').get('padding')).toBe('2px 6px 2px 0');
+  });
 });
 
 describe('the like heart and its count (direction.md 3.4, 5.9, 5.10)', () => {
