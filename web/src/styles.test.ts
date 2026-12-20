@@ -821,8 +821,10 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
       '.home-story-art height: clamp(72px, 7cqi, 96px)',
-      // The narrow 미래시 raid card's banner, placed in its art box by the face point (52.1).
-      '.future-card:not(.is-square-art) .ig-boss translate: clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)',
+      // The narrow 미래시 raid card's boss, sized and placed in its art box by the face point (52.1).
+      '.future-card:not(.is-square-art) .ig-boss --h: calc(100cqh * var(--s, 1))',
+      '.future-card:not(.is-square-art) .ig-boss top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100))',
+      '.future-card:not(.is-square-art) .ig-boss left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
@@ -869,17 +871,16 @@ describe('the narrow 미래시 raid card (direction.md 52.1, 2026-12-19)', () =>
     );
   });
 
-  it('draws the banner the full height behind the words, its face at 62% of the card, clamped', () => {
+  it('draws the boss at its own scale behind the words, its face at 75% of the card', () => {
     const art = onlyRule('.future-card .ig-art', NARROW);
-    expect(art.get('container-type')).toBe('inline-size');
+    expect(art.get('container-type')).toBe('size');
     expect(art.get('left')).toBe('0');
     expect(art.get('mask-image')).toBe('none');
     const boss = onlyRule('.future-card:not(.is-square-art) .ig-boss', NARROW);
-    expect(boss.get('top')).toBe('0');
-    expect(boss.get('left')).toBe('0');
-    expect(boss.get('height')).toBe('100%');
-    expect(boss.get('translate')).toBe('clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)');
-    expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 2rem)');
+    expect(boss.get('--h')).toBe('calc(100cqh * var(--s, 1))');
+    expect(boss.get('height')).toBe('var(--h)');
+    expect(boss.get('left')).toBe('max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)');
+    expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 4rem)');
   });
 
   it('puts one .62 navy band behind the words, fading over 1.5rem above them, and shadows the words', () => {
