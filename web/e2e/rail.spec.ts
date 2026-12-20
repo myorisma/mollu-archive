@@ -268,8 +268,11 @@ test("the current page's icon is in view on the first draw and after a page chan
   expect(await sideOf(page).evaluate((side) => side.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  await sideOf(page).getByRole('link', { name: '제안/문의' }).click();
+  const inquiry = sideOf(page).getByRole('link', { name: '제안/문의' });
+  await inquiry.click();
   await expect(page).toHaveURL('/inquiry');
+  // The rail scrolls to the new page's icon as it is drawn, which may be after the address changes.
+  await expect(inquiry).toHaveAttribute('aria-current', 'page');
   await scrollRail(page, 0);
   await expect(office).not.toBeInViewport({ ratio: 1 });
   await page.goBack();
