@@ -68,12 +68,9 @@
   --surface: light-dark(#ffffff, #11233a);
   --surface-edge: light-dark(transparent, #1d3452);
   --shadow-surface: 0 0 0 1px light-dark(rgb(16 40 72 / 0.08), transparent);
-  /* The input family (direction.md 51.2): a field's fill, and a word toggle's picked pill on it.
-     On the fill --ink 8.67:1, --ink-muted 5.44:1 and the --line-strong bottom edge 3.40:1; in dark
-     14.60:1, 9.30:1 and 4.71:1. --ink on the dark pill 9.47:1. */
+  /* The input family (direction.md 51.2): a field's fill. On it --ink 8.67:1,
+     --ink-muted 5.44:1 and the --line-strong bottom edge 3.40:1; in dark 14.60:1, 9.30:1 and 4.71:1. */
   --field: light-dark(#eef3f9, #0a1829);
-  --field-pick: light-dark(#ffffff, #1d3a5c);
-  --shadow-pick: 0 1px 2px rgb(16 40 72 / 0.16);
   --fog: light-dark(#f3f8fd, #10243d);
   --mist: light-dark(#ddeefd, #17304f);
   /* The header is paper with a sky line under it, in both themes (direction.md 2.1, 2.2, 5.1): on
@@ -339,7 +336,6 @@
     --surface-edge: transparent;
     --shadow-surface: 0 0 0 1px rgb(16 40 72 / 0.08);
     --field: #eef3f9;
-    --field-pick: #ffffff;
     --fog: #f3f8fd;
     --mist: #ddeefd;
     --band: #ffffff;

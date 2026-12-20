@@ -341,7 +341,7 @@ export function FilteredTactics({
               {/* On even when the panel could read nothing of the address. */}
               <button
                 type="button"
-                className="tool-button danger"
+                className="text-action text-action-danger"
                 onClick={() => change(clearConditions(draft))}
               >
                 <span aria-hidden="true">×</span>

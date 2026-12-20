@@ -373,7 +373,7 @@
    terrain segments: the 보스 정보 pick buttons, TerrainName (the read screen head, the editor's boss
    line) and 미래시 stay as they are until they are measured. Measure again if the pictures change. */
 .ig-meta .ig-terrain .game-icon.terrain-icon,
-.filter .segments .game-icon.terrain-icon {
+.segments.is-plate .game-icon.terrain-icon:not(.is-xl) {
   mask-position: center calc(50% - 1px);
 }
 

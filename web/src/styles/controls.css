@@ -251,7 +251,7 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 24rem;
-  min-height: 2.75rem;
+  min-height: var(--control-height, 2.75rem);
   padding-inline: 16px 14px;
   color: var(--sub-ink);
 }
@@ -315,7 +315,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 2.75rem;
+  height: var(--control-height, 2.75rem);
   margin: 0;
   padding: 0;
   border: 0;
