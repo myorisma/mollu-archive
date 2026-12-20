@@ -95,10 +95,10 @@ export function BandDifficulty({ difficulty }: { difficulty: Difficulty }) {
 }
 
 /**
- * The types and the terrain of line 3: each 방어 타입's shield and armor name in its color on art,
- * then the 공격 타입's sword and name (direction.md 64), then the terrain's. A tactic has one armor; a
- * 미래시 card has one to three ([sub]: the second is the boss's sub armor), or none and maybe no
- * terrain (52.1). [attackHint] is heard after the attack type ("인세인 이상").
+ * The terrain and the types of line 3: the terrain's icon and name, then each 방어 타입's shield and
+ * armor name in its color on art, then the 공격 타입's sword and name (direction.md 64). A tactic has
+ * one armor; a 미래시 card has one to three ([sub]: the second is the boss's sub armor), or none and
+ * maybe no terrain (52.1). [attackHint] is heard after the attack type ("인세인 이상").
  */
 export function BandWhere({
   armorTypes,
@@ -115,6 +115,13 @@ export function BandWhere({
 }) {
   return (
     <span className="ig-where">
+      {terrain && (
+        <span className="icon-name ig-terrain">
+          <TerrainIcon terrain={terrain} size={20} />
+          {TERRAIN_LABELS[terrain]}
+        </span>
+      )}
+      {terrain && (armorTypes.length > 0 || attackType) && ' '}
       {armorTypes.map((armorType, index) => (
         <span key={armorType} className={`icon-name ig-type is-${TYPE_COLORS[armorType]}`}>
           <BossArmorIcon armorType={armorType} size={20} />
@@ -131,13 +138,6 @@ export function BandWhere({
           <span className="visually-hidden">공격 타입 </span>
           {BOSS_ATTACK_LABELS[attackType]}
           {attackHint && <span className="visually-hidden"> ({attackHint})</span>}
-        </span>
-      )}
-      {terrain && (armorTypes.length > 0 || attackType) && ' '}
-      {terrain && (
-        <span className="icon-name ig-terrain">
-          <TerrainIcon terrain={terrain} size={20} />
-          {TERRAIN_LABELS[terrain]}
         </span>
       )}
     </span>

@@ -755,19 +755,25 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
   it('places the star digit like the game (direction.md 29.3)', () => {
     expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
-    const rim = [
-      'drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)',
-      'drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)',
-      'drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)',
-      'drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff)',
-    ].join(' ');
-    // The picture digit and its text stand-in share the place and the edge.
-    for (const selector of ['.fcard-digit-img', '.fcard-digit']) {
+    const rim = (floor: string) =>
+      [
+        `drop-shadow(max(0.27 * var(--fc-ch), ${floor}) 0 0 #ffffff)`,
+        `drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), ${floor})) 0 0 #ffffff)`,
+        `drop-shadow(0 max(0.27 * var(--fc-ch), ${floor}) 0 #ffffff)`,
+        `drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), ${floor})) 0 #ffffff)`,
+      ].join(' ');
+    // The picture digit and its text stand-in share the place; the stand-in's edge is wider.
+    for (const [selector, floor] of [
+      ['.fcard-digit-img', '0.6px'],
+      ['.fcard-digit', '1px'],
+    ]) {
       const digit = onlyRule(selector);
       expect(
         ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
-      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim]);
+      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim(floor)]);
     }
+    // Room for the slanted digit's ends, which background-clip: text would cut at the box.
+    expect(onlyRule('.fcard-digit').get('padding-inline')).toBe('0.2em');
     // The picture digit takes 62% of the star's height, not a share of the card (direction.md
     // 29.3 "Bigger digit").
     expect(onlyRule('.fcard-digit-img').get('height')).toBe('62%');
@@ -809,12 +815,11 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
       '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
       // The home's hero and volume banner, shares of the home's content width (direction.md 62.2,
-      // 62.8), and the home card's boss picture, at least as wide as its strip (62.5).
+      // 62.8).
       '.home-hero-name font-size: clamp(1.25rem, 2.2cqi, 2rem)',
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
-      '.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25))',
       '.home-story-art height: clamp(72px, 7cqi, 96px)',
       // The narrow 미래시 raid card's boss, sized and placed in its art box by the face point (52.1).
       '.future-card:not(.is-square-art) .ig-boss --h: calc(100cqh * var(--s, 1))',
@@ -836,6 +841,22 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(onlyRule('.fcard-mini .fcard-card').get('--fc-rim')).toBe('1px');
     expect(onlyRule('.fcard.is-hand .fcard-card').get('--fc-rim')).toBe('3px');
     expect(onlyRule('.fcard.is-next .fcard-card').get('--fc-rim')).toBe('3px');
+  });
+});
+
+describe('the pictures of the home raid cards (direction.md 62.5, 2026-12-21)', () => {
+  it('gives the square art its height and place, as the home has no card-column container', () => {
+    const card = onlyRule('.home-slot .future-card.is-square-art');
+    expect([card.get('--sq-h'), card.get('--sq-tx')]).toEqual(['var(--card-h)', '82%']);
+    expect(onlyRule('.home-slot .future-card.is-square-art .ig-boss').get('--sq-s')).toBe(
+      'calc(1.05 * var(--sq-k, 1) * var(--sq-h))',
+    );
+  });
+
+  it('puts the boss face at 75%, held at the right edge only', () => {
+    const boss = onlyRule('.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss');
+    expect(boss.get('--h')).toBe('calc(var(--art-h) * var(--s, 1))');
+    expect(boss.get('left')).toBe('max(100% - var(--w), 75% - var(--fx) * var(--w) / 100)');
   });
 });
 
@@ -1298,7 +1319,8 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     );
     // The band (43.5 item 6) sits on whole pixels now: its word's ink is half a pixel low in the
     // 16px line, so 1.5px each side rounded it 1px low in Chromium; 1px over 2px centres it.
-    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 0 2px');
+    // The 6.5px at the right is the slant's: the word sits on the middle of the band as seen.
+    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 6.5px 2px 0');
     // 1.5px, not 2px: on the old 48px plate the 14px account name sat 1px low in Chromium; the
     // plate is 47px now.
     expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
@@ -1343,7 +1365,7 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
     const band = onlyRule('.portrait-badge');
     expect(band.get('line-height')).toBe('16px');
-    expect(band.get('padding')).toBe('1px 0 2px');
+    expect(band.get('padding')).toBe('1px 6.5px 2px 0');
   });
 });
 

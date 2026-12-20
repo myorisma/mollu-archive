@@ -5,6 +5,7 @@ import type { EditPlace } from '../../tactic/editor/history';
 import type { EditorField } from '../../tactic/editor/reasons';
 import type { TacticNames } from '../../tactic/names';
 import type { PaletteDropTarget } from './stepsDrag';
+import type { Owned } from './useOwned';
 
 /** What the editor's parts share (plan step 8, section 4.3): the content and the ways to change it. */
 export type EditorApi = {
@@ -16,7 +17,7 @@ export type EditorApi = {
    * 카드)") and finds its party and step itself; [entry.label] names it instead, for an edit that
    * reads better by what was pressed ("되돌리기: 아루 빼기", 29.4), and [entry.place] says where
    * the undo goes back to. Typing in one text field joins one entry per visit or until a 1s pause
-   * (a 성장 표 field: until it is left). It also clears the steps header's status line.
+   * (a 성장 표 field: until it is left); one with a label is no typing. It also clears the steps header's status line.
    */
   edit: (
     change: (content: TacticContent) => TacticContent,
@@ -37,6 +38,10 @@ export type EditorApi = {
   names: TacticNames;
   /** Every student, by name: the pickers' list. */
   students: readonly Student[];
+  /** The author's 내 학생 by student ID; empty until it is read (direction.md 67.5). */
+  owned: Owned;
+  /** Reads 내 학생 again for one press; null while a press before it is still reading. */
+  askOwned: () => Promise<Owned | null>;
   /**
    * The common blocks, and the gimmicks of the boss now (the palette and the targets). The boss's
    * list is empty until its state is 'ready': never the list of the boss before.
@@ -59,6 +64,8 @@ export type EditorApi = {
   status: StepsStatus | null;
   /** 실행 취소 and 다시 실행 of the document (direction.md 29.8). */
   history: { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
+  /** Shows the party at [party], as 실행 취소 does for the one it changed. */
+  showParty: (party: number) => void;
   /** Moves the focus, after the next render, to the element with data-focus=[key]. */
   focusLater: (key: string) => void;
   /**

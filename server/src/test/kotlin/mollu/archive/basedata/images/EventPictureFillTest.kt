@@ -452,9 +452,9 @@ class EventPictureFillTest : BaseDataDbTest() {
         assertTrue(hashes.all { it.matches(Regex("[0-9a-f]{64}")) })
         assertEquals(banners.size, EventPictureKind.BANNER.pictures.size)
         assertEquals(enter.size, EventPictureKind.ENTER.pictures.size)
-        // The title logos of the archive (event IDs 701 to 862); the main pictures are not read yet.
+        // The title logos of the archive (event IDs 701 to 861); the main pictures are not read yet.
         val logos = EventPictureHashes.LOGOS
-        assertEquals(62, logos.size)
+        assertEquals(61, logos.size)
         assertTrue(logos.keys.all { it in EventPicture.EVENT_IDS }, logos.keys.toString())
         assertEquals(logos.size, logos.values.toSet().size)
         assertTrue(logos.values.all { it.matches(Regex("[0-9a-f]{64}")) })
