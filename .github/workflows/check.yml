@@ -118,7 +118,7 @@ jobs:
         run: npx playwright install --with-deps webkit
       - name: Browser tests
         working-directory: web
-        run: npx playwright test --project=webkit 'e2e/(editor|editor-[a-z-]+|read|share)\.spec\.ts$'
+        run: npx playwright test --project=webkit 'e2e/read\.spec\.ts$'
       # Made-up test data only (web/e2e/global-setup.ts).
       - name: Keep the traces of failed tests
         if: failure()

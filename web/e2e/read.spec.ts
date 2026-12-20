@@ -111,6 +111,11 @@ async function expectNotFound(page: Page, publicId: string): Promise<void> {
   await expect(page).toHaveTitle('없거나 볼 수 없는 택틱 · 몰루 아카이브');
 }
 
+test('gate demo: fails on purpose', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('no such title', { timeout: 1000 });
+});
+
 test('a visitor reads a link-shared tactic', async ({ page }) => {
   const seeded = READ_TACTICS[0];
   await openTactic(page, READ_EXAMPLE_ID);
