@@ -132,17 +132,60 @@ class TacticListApiTest : TacticDbTest() {
     // ---- the students ----
 
     @Test
-    fun `include keeps the tactics with every one of the students as the member's own, in any party`() {
+    fun `include keeps the tactics with every one of the students, own or borrowed, in any party`() {
         val together = tactic(parties = listOf(listOf(own(A), own(B))))
         val apart = tactic(parties = listOf(listOf(own(A)), listOf(own(B))))
         val onlyA = tactic(parties = listOf(listOf(own(A))))
         val borrowedA = tactic(parties = listOf(listOf(assist(A), own(B))))
 
-        assertListed(setOf(together, apart, onlyA), "include" to "$A")
+        assertListed(setOf(together, apart, onlyA, borrowedA), "include" to "$A")
         assertListed(setOf(together, apart, borrowedA), "include" to "$B")
-        // Both: all of them, not any.
-        assertListed(setOf(together, apart), "include" to "$A", "include" to "$B")
+        // Both: all of them, not any; one may be borrowed and the other one's own.
+        assertListed(setOf(together, apart, borrowedA), "include" to "$A", "include" to "$B")
         assertListed(emptySet(), "include" to "$C")
+    }
+
+    @Test
+    fun `an included student's grade holds on one slot, own or borrowed`() {
+        val ownThree = tactic(parties = listOf(listOf(own(A, star = 3))))
+        val borrowedFive = tactic(parties = listOf(listOf(assist(A, star = 5))))
+        val ownThreeBorrowedFive = tactic(parties = listOf(listOf(own(A, star = 3)), listOf(assist(A, star = 5))))
+        // Own with another grade and borrowed with none: no slot has both the student and the grade.
+        val ownThreeBorrowedNone = tactic(parties = listOf(listOf(own(A, star = 3)), listOf(assist(A))))
+        // The grade is another student's.
+        tactic(parties = listOf(listOf(own(A), assist(B, star = 5))))
+
+        assertListed(
+            setOf(borrowedFive, ownThreeBorrowedFive),
+            "include" to "$A:5",
+            "gradeMatch" to "exact",
+        )
+        assertListed(
+            setOf(ownThree, ownThreeBorrowedFive, ownThreeBorrowedNone),
+            "include" to "$A:3",
+            "gradeMatch" to "exact",
+        )
+        // Included and the assist at once, with grades that differ: one slot each.
+        assertListed(
+            setOf(ownThreeBorrowedFive),
+            "include" to "$A:3",
+            "assist" to "$A:5",
+            "gradeMatch" to "exact",
+        )
+    }
+
+    @Test
+    fun `the liked filter's include counts a borrowed student too`() {
+        val liker = insertMember("list-liker")
+        val borrowed = tactic(parties = listOf(listOf(assist(A))))
+        val without = tactic(parties = listOf(listOf(own(B))))
+        like(borrowed, listOf(liker))
+        like(without, listOf(liker))
+        tactic(parties = listOf(listOf(assist(A))))
+
+        val liked = list("liked" to "true", "include" to "$A", session = memberSessionCookie(liker, Role.MEMBER))
+
+        assertEquals(listOf(borrowed), ids(liked))
     }
 
     @Test
@@ -168,9 +211,9 @@ class TacticListApiTest : TacticDbTest() {
 
         assertListed(setOf(borrowedA, ownThenBorrowed), "assist" to "$A")
         assertListed(setOf(borrowedB), "assist" to "$B")
-        // The same student may be asked for as one's own and as the assist.
-        assertListed(setOf(ownThenBorrowed), "include" to "$A", "assist" to "$A")
-        assertListed(setOf(ownA, borrowedB, ownThenBorrowed), "include" to "$A")
+        // The same student may be both included and the assist: the assist answers for both.
+        assertListed(setOf(borrowedA, ownThenBorrowed), "include" to "$A", "assist" to "$A")
+        assertListed(setOf(ownA, borrowedA, borrowedB, ownThenBorrowed), "include" to "$A")
     }
 
     @Test
