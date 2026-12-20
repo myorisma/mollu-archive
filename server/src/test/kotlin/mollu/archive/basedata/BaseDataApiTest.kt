@@ -4,6 +4,8 @@ import mollu.archive.account.NamecardBackground
 import mollu.archive.account.NamecardLineMode
 import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
+import mollu.archive.account.TestAuthClock
+import mollu.archive.account.TestAuthClockConfiguration
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -34,14 +36,17 @@ import mollu.archive.tactic.TacticReason
 import mollu.archive.tactic.TacticSort
 import mollu.archive.tactic.Visibility
 import mollu.archive.tactic.document.Slot
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.JsonNode
+import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -55,9 +60,16 @@ import mollu.archive.account.Role as AccountRole
  * section 14: a student's `imageUrl` with the default local asset store.
  */
 @AutoConfigureMockMvc
+@Import(TestAuthClockConfiguration::class)
 class BaseDataApiTest : BaseDataDbTest() {
     @Autowired
     lateinit var mockMvc: MockMvc
+
+    @Autowired
+    lateinit var clock: TestAuthClock
+
+    @AfterEach
+    fun resetClock() = clock.reset()
 
     @BeforeEach
     fun importFixtures() {
@@ -255,6 +267,25 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals("2026-01-01", students.getValue(91001).get("releasedOn").stringValue())
         assertEquals("2026-01-01", students.getValue(91002).get("releasedOn").stringValue())
         assertTrue(students.getValue(91003).get("releasedOn").isNull)
+    }
+
+    @Test
+    fun `a pickup banner gives the release date from its start on`() {
+        dsl.execute("truncate recruitment_periods restart identity cascade")
+        val start = Instant.parse("2099-01-01T02:00:00Z")
+        recruitmentBanner(recruitmentPeriod(start.toString()), 91003, null)
+
+        fun releasedOn(at: Instant): Pair<Boolean, String?> {
+            clock.offset = Duration.ZERO
+            clock.offset = Duration.between(clock.now(), at)
+            val body = getJson("/api/v1/students")
+            val student = body.get("students").values().single { it.get("id").asInt() == 91003 }
+            return body.get("anyReleasedOn").booleanValue() to
+                student.get("releasedOn").takeUnless(JsonNode::isNull)?.stringValue()
+        }
+        clock.freeze()
+        assertEquals(false to null, releasedOn(start.minusSeconds(1)))
+        assertEquals(true to "2099-01-01", releasedOn(start))
     }
 
     private fun recruitmentPeriod(start: String): Long {
