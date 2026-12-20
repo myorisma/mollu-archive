@@ -271,7 +271,8 @@
  * items as 44px icons (leaned white tiles in look C, a leaned plate on hover and for the current
  * page in look A), one icon per named group (the current one on a leaned sky plate), and at the foot
  * the account's icon, the mode button's and the expand button.
- * No scroll box here, which would cut the flyouts off; above the page's docked player.
+ * It scrolls when they are taller than the window, so the flyouts and the labels, which its scroll
+ * box would cut off, are fixed and placed by railFloats.ts; above the page's docked player.
  */
 @media (width >= 64rem) {
   .site-frame[data-rail] {
@@ -280,12 +281,14 @@
 
   .site-frame > .frame-side[data-collapsed] {
     z-index: 35;
-    overflow: visible;
-    padding: 14px 14px 0;
+    overflow-x: hidden;
+    /* No room at the right, so that a scroll bar there does not move the icons. */
+    padding: 14px 0 0 14px;
   }
 
   .frame-side[data-collapsed] .frame-logo-row {
     flex-direction: column;
+    width: 2.75rem;
     margin-block-end: var(--space-3);
   }
 
@@ -296,10 +299,6 @@
   .frame-side[data-collapsed] .frame-mark {
     display: block;
     border-radius: var(--radius-s);
-  }
-
-  .frame-side[data-collapsed] .frame-nav-group {
-    position: relative;
   }
 
   .frame-side[data-collapsed] .frame-nav-list,
@@ -373,10 +372,11 @@
   /* An open flyout stands for its icon's name, which stays hidden then. */
   .frame-side[data-collapsed]
     :not([data-open])
-    > :is(a, button):is(:hover, :focus-visible)
+    > [data-tip]:is(:hover, :focus-visible)
     > :is(.frame-word, .rail-tip, .theme-toggle-label) {
-    inset-block-start: 50%;
-    inset-inline-start: calc(100% + 10px);
+    position: fixed;
+    inset-block-start: clamp(1.25rem, var(--tip-top), calc(100dvh - 1.25rem));
+    inset-inline-start: calc(3.625rem + 10px);
     z-index: 2;
     width: max-content;
     height: auto;
@@ -396,35 +396,33 @@
 
   /*
    * A flyout (31.2): at least 13rem, on paper with a 1px line, 8px round, floating, 12px from the
-   * rail; a 12px title, then the rows on paper (hover --fog). A group's opens at its icon's top,
-   * the account's at the foot's bottom, upward.
+   * rail; a 12px title, then the rows on paper (hover --fog). Level with its icon's top, or as far
+   * up as it must to stay in the window; a taller one scrolls inside, its title staying.
    */
   .frame-side[data-collapsed] .frame-nav-group:not([data-group="top"]) > ul:not([hidden]),
   .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: calc(100% + 26px);
+    position: fixed;
+    inset-inline-start: calc(4.5rem + 12px);
     z-index: 3;
     display: block;
     box-sizing: border-box;
     width: max-content;
     min-width: 13rem;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
     padding: var(--space-1);
+    scroll-padding-block-start: 2rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-m);
     background: var(--paper);
     box-shadow: var(--shadow-float);
   }
 
-  .frame-side[data-collapsed] .frame-flyout:not([hidden]) {
-    inset-block: auto 0;
-  }
-
-  .frame-rail-account {
-    position: relative;
-  }
-
   .frame-flyout-title {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    background: var(--paper);
     padding: var(--space-1) 0.625rem;
     color: var(--ink-muted);
     font-size: var(--size-2xs);
@@ -447,11 +445,9 @@
   }
 
   .frame-side[data-collapsed] .frame-foot {
-    position: sticky;
-    bottom: 0;
-    align-items: center;
-    margin-inline: -14px;
-    padding-inline: 14px;
+    align-items: flex-start;
+    margin-inline: -14px 0;
+    padding-inline: 14px 0;
   }
 
   .frame-side[data-collapsed] .frame-foot .frame-flyout {

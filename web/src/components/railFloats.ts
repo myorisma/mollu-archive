@@ -1,0 +1,136 @@
+import { type RefObject, useEffect, useLayoutEffect } from 'react';
+import { scrollRowIntoBox } from '../scrollRow';
+
+/*
+ * What stands beside the collapsed rail (direction.md 31.2 "Short windows"). The rail scrolls when
+ * its icons are taller than the window, and a scroll box clips what hangs out of it, so the flyouts
+ * and the icons' name labels are `position: fixed` and take their height from here.
+ */
+
+/** The room a flyout keeps from the window's top and bottom (px). */
+const EDGE = 8;
+
+/**
+ * Keeps the open flyout of [owner] level with its icon's top, moved up as far as it must to end
+ * inside the window; its styles cap a taller one. Followed as the window or its content resizes.
+ * Returns the way to stop.
+ */
+export function placeFlyout(owner: HTMLElement): () => void {
+  const icon = owner.querySelector<HTMLElement>(':scope > button');
+  const panel = owner.querySelector<HTMLElement>(':scope > :is(ul, .frame-flyout)');
+  if (!icon || !panel) return () => {};
+  const place = () => {
+    const lowest = window.innerHeight - EDGE - panel.offsetHeight;
+    const top = Math.max(EDGE, Math.min(icon.getBoundingClientRect().top, lowest));
+    panel.style.top = `${top}px`;
+  };
+  place();
+  window.addEventListener('resize', place);
+  // A failed logout adds its band to the open account flyout.
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+  observer?.observe(panel);
+  return () => {
+    window.removeEventListener('resize', place);
+    observer?.disconnect();
+    panel.style.removeProperty('top');
+  };
+}
+
+/** Calls [onScroll] when [box] is scrolled away from where it is now; returns the way to stop. */
+export function onScrollAway(box: HTMLElement, onScroll: () => void): () => void {
+  // The event of a scroll made before now may still be to come: the place decides.
+  const from = box.scrollTop;
+  const listener = () => {
+    if (box.scrollTop !== from) onScroll();
+  };
+  box.addEventListener('scroll', listener, { passive: true });
+  return () => box.removeEventListener('scroll', listener);
+}
+
+/**
+ * The icons' name labels while [rail]: an icon the pointer or the focus comes to is marked
+ * `data-tip` with its middle in `--tip-top`, and styles show its label while it is hovered or has the
+ * keyboard's focus. They go when the rail scrolls, but not by the scroll that brings the icon
+ * just focused into view.
+ */
+export function useRailLabels(side: RefObject<HTMLElement | null>, rail: boolean): void {
+  useEffect(() => {
+    const box = side.current;
+    if (!box || !rail) return;
+    let shownAt = box.scrollTop;
+    let comingIntoView: HTMLElement | null = null;
+    const controlOf = (target: EventTarget | null) =>
+      (target as Element | null)?.closest<HTMLElement>('a, button') ?? null;
+    const inView = (control: HTMLElement) => {
+      const edges = box.getBoundingClientRect();
+      const { top, bottom } = control.getBoundingClientRect();
+      return top >= edges.top && bottom <= edges.bottom;
+    };
+    const show = (control: HTMLElement) => {
+      const { top, height } = control.getBoundingClientRect();
+      control.style.setProperty('--tip-top', `${top + height / 2}px`);
+      control.dataset.tip = '';
+      shownAt = box.scrollTop;
+    };
+    const hide = () => {
+      for (const control of box.querySelectorAll<HTMLElement>('[data-tip]')) {
+        delete control.dataset.tip;
+        control.style.removeProperty('--tip-top');
+      }
+    };
+    const onPointerOver = (event: PointerEvent) => {
+      const control = controlOf(event.target);
+      if (control) show(control);
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const control = controlOf(event.target);
+      if (!control) return;
+      // Out of view, it is about to be scrolled in: the label waits for that.
+      comingIntoView = inView(control) ? null : control;
+      if (!comingIntoView) show(control);
+    };
+    const onScroll = () => {
+      if (box.scrollTop === shownAt) return;
+      shownAt = box.scrollTop;
+      hide();
+      if (comingIntoView && inView(comingIntoView)) show(comingIntoView);
+      comingIntoView = null;
+    };
+    // The button that collapsed the sidebar has the focus, or the pointer, already.
+    for (const control of box.querySelectorAll<HTMLElement>(
+      ':is(a, button):is(:hover, :focus-visible)',
+    ))
+      show(control);
+    box.addEventListener('pointerover', onPointerOver);
+    box.addEventListener('focusin', onFocusIn);
+    box.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', hide);
+    return () => {
+      box.removeEventListener('pointerover', onPointerOver);
+      box.removeEventListener('focusin', onFocusIn);
+      box.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', hide);
+      hide();
+    };
+  }, [side, rail]);
+}
+
+/**
+ * Brings the current page's icon, its own or its group's, into view when the [rail] is first drawn,
+ * on another page, and when the account's answer adds that icon ([currentGroup]).
+ */
+export function useRailCurrentInView(
+  side: RefObject<HTMLElement | null>,
+  rail: boolean,
+  path: string,
+  currentGroup: string | undefined,
+): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another page or group, another icon
+  useLayoutEffect(() => {
+    const box = side.current;
+    const icon = box?.querySelector(
+      '[data-current] > .frame-nav-head, :is([data-group="top"], .frame-inquiry) [aria-current="page"]',
+    );
+    if (rail && box && icon) scrollRowIntoBox(box, icon);
+  }, [side, rail, path, currentGroup]);
+}

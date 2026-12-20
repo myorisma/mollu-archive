@@ -373,20 +373,3 @@ for (const height of [600, 720]) {
     expect((await row()).scroll).toBe(0);
   });
 }
-
-test("the rail keeps its sticky foot and its flyouts' room in a low window", async ({ page }) => {
-  await signUp(page, MEMBER_SUBJECT, '하나');
-  await expectAnswered(page, true);
-  const side = page.locator('.frame-side');
-  await side.getByRole('button', { name: '사이드 메뉴 접기' }).click();
-  await page.setViewportSize({ width: 1280, height: 500 });
-  await expect(side).toHaveCSS('overflow-y', 'visible');
-  await expect(side.locator('.frame-foot')).toHaveCSS('position', 'sticky');
-  const foot = await side.locator('.frame-foot').boundingBox();
-  expect((foot?.y ?? 0) + (foot?.height ?? 0)).toBeCloseTo(500, 0);
-  await side.getByRole('button', { name: '총력전·대결전' }).click();
-  // Beside the 72px rail, not clipped by it.
-  const item = side.getByRole('link', { name: '택틱' });
-  await expect(item).toBeInViewport({ ratio: 1 });
-  expect((await item.boundingBox())?.x).toBeGreaterThan(72);
-});

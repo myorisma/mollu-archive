@@ -1239,13 +1239,11 @@ describe('the sidebar account place and the menu list cue', () => {
     // In px: a percentage basis would count the whole list into the menu's height.
     expect(onlyRule(scroll, wide).get('flex')).toBe('1 1 0px');
     expect(onlyRule(scroll, wide).get('min-height')).toBe('calc(6rem + 8px)');
-    // The rail keeps its own: nothing clips its flyouts, and its foot sticks.
-    expect(onlyRule('.site-frame > .frame-side[data-collapsed]', wide).get('overflow')).toBe(
-      'visible',
-    );
-    expect(onlyRule('.frame-side[data-collapsed] .frame-foot', wide).get('position')).toBe(
-      'sticky',
-    );
+    // The rail scrolls by the same rule, its foot at the end too (31.2).
+    const rail = onlyRule('.site-frame > .frame-side[data-collapsed]', wide);
+    expect(rail.has('overflow')).toBe(false);
+    expect(rail.has('overflow-y')).toBe(false);
+    expect(onlyRule('.frame-side[data-collapsed] .frame-foot', wide).has('position')).toBe(false);
   });
 
   it('keeps a row the focus scrolls to clear of the cue', () => {
