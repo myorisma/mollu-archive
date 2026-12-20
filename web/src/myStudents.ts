@@ -68,27 +68,6 @@ export function filterCount(filter: StudentFilter, table: boolean): number {
   );
 }
 
-/**
- * How the parts of one toggle plate break into rows (67.1a "A group wider than its place"): the
- * fewest rows of equal columns in which every part gets the width it needs, the longer rows first
- * (5 parts: 3 and 2). [needs] in the parts' order, [width] of the place; not measured (0): one row.
- */
-export function plateRows(needs: readonly number[], width: number): number[] {
-  const count = needs.length;
-  if (width <= 0) return [count];
-  for (let rows = 1; rows < count; rows++) {
-    const sizes = Array.from({ length: rows }, (_, row) => Math.ceil((count - row) / rows));
-    let start = 0;
-    const fits = sizes.every((size) => {
-      const widest = Math.max(...needs.slice(start, start + size));
-      start += size;
-      return widest * size <= width;
-    });
-    if (fits) return sizes;
-  }
-  return needs.map(() => 1);
-}
-
 /** [values] with [value] pressed or let go. */
 export function toggled<T>(values: readonly T[], value: T): T[] {
   return values.includes(value) ? values.filter((each) => each !== value) : [...values, value];

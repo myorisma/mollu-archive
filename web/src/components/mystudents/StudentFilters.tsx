@@ -1,20 +1,11 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import type { Student } from '../../api';
-import { BOSS_ATTACK_LABELS, TACTIC_ROLE_LABELS } from '../../labels';
+import { ARMOR_TYPE_LABELS, BOSS_ATTACK_LABELS, TACTIC_ROLE_LABELS } from '../../labels';
 import {
   EMPTY_FILTER,
   filterCount,
   type Ownership,
   type Position,
-  plateRows,
   SORT_LABELS,
   SORT_ORDERS,
   type SortOrder,
@@ -93,78 +84,35 @@ export function FunnelIcon() {
   );
 }
 
-type PlatePart = {
-  key: string;
+/** One toggle chip of a group (40.6): multi-select within the group, `aria-pressed`. */
+function Chip({
+  on,
+  onPress,
+  className,
+  children,
+}: {
   on: boolean;
   onPress: () => void;
   className?: string;
-  words: ReactNode;
-};
-
-/** A part's side padding, both sides (51.2c: 14px each). */
-const PART_PADDING = 28;
-
-/**
- * The joined toggle plate (direction.md 51.2c): the parts on one light leaned plate, each a toggle
- * (`aria-pressed`). In a place too narrow for one row it breaks into rows of equal columns, each
- * its own plate (67.1a), by the measured width of the words.
- */
-function Plate({ parts, className }: { parts: readonly PlatePart[]; className?: string }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const [rows, setRows] = useState<readonly number[]>([parts.length]);
-  const layout = rows.join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new layout draws new words to watch
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (element === null || typeof ResizeObserver !== 'function') return;
-    const words = [...element.querySelectorAll('.mys-part-words')];
-    const measure = () => {
-      const needs = words.map((each) => Math.ceil(each.getBoundingClientRect().width));
-      const next = plateRows(
-        needs.map((need) => need + PART_PADDING),
-        element.clientWidth,
-      );
-      setRows((now) => (now.join() === next.join() ? now : next));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    for (const each of [element, ...words]) observer.observe(each);
-    return () => observer.disconnect();
-  }, [layout]);
-
-  let start = 0;
+  children: ReactNode;
+}) {
   return (
-    <span ref={box} className={className ? `mys-plates ${className}` : 'mys-plates'}>
-      {rows.map((size) => {
-        const row = parts.slice(start, start + size);
-        start += size;
-        return (
-          <span key={row[0].key} className="mys-plate">
-            {row.map((part) => (
-              <button
-                key={part.key}
-                type="button"
-                className={['mys-part', part.className, part.on && 'is-on']
-                  .filter(Boolean)
-                  .join(' ')}
-                aria-pressed={part.on}
-                onClick={part.onPress}
-              >
-                <span className="mys-part-words">{part.words}</span>
-              </button>
-            ))}
-          </span>
-        );
-      })}
-    </span>
+    <button
+      type="button"
+      className={['mys-chip', className, on && 'is-on'].filter(Boolean).join(' ')}
+      aria-pressed={on}
+      onClick={onPress}
+    >
+      {children}
+    </button>
   );
 }
 
-function Group({ legend, parts }: { legend: string; parts: readonly PlatePart[] }) {
+function Group({ legend, children }: { legend: string; children: ReactNode }) {
   return (
     <fieldset className="mys-group">
       <legend className="mys-legend">{legend}</legend>
-      <Plate parts={parts} />
+      <div className="mys-chips">{children}</div>
     </fieldset>
   );
 }
@@ -178,7 +126,7 @@ function EnglishWords({ en, ko }: { en: string; ko: string }) {
   );
 }
 
-/** A tactic role's in-game icon as a mask in the part's word colour, or nothing (67.1a 역할). */
+/** A tactic role's in-game icon as a mask in the chip's text colour, or nothing (67.1a 역할). */
 function RoleIcon({ role }: { role: TacticRole }) {
   const url = usePicture(useIcons()?.tacticRole?.[role]);
   if (!url) return null;
@@ -207,7 +155,7 @@ const TYPE_OF_DEFENSE: Record<Student['defenseType'], string> = {
  * (not in the 표 view), 클래스, 공격 타입, 방어 타입, 포지션, 역할.
  */
 export function FilterGroups({ state, withView }: { state: FilterState; withView: boolean }) {
-  const { filter, setFilter, order, setOrder, view } = state;
+  const { filter, setFilter, order, setOrder, view, setView } = state;
   const searchId = useId();
   const set = (part: Partial<StudentFilter>) => setFilter({ ...filter, ...part });
   return (
@@ -228,123 +176,143 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
           onClear={() => set({ query: '' })}
         />
       </div>
-      {withView && <Group legend="보기 방식" parts={viewParts(state)} />}
-      <Group
-        legend="정렬"
-        parts={SORT_ORDERS.map((each) => ({
-          key: each,
-          on: order === each,
-          onPress: () => setOrder(each),
-          words: (
-            <>
-              {SORT_LABELS[each]}
-              {each === 'star' && (
-                <>
-                  {' '}
-                  <span className="visually-hidden">성급순</span>
-                </>
-              )}
-            </>
-          ),
-        }))}
-      />
+      {withView && (
+        <fieldset className="mys-group">
+          <legend className="mys-legend">보기 방식</legend>
+          <ViewPlate view={view} setView={setView} />
+        </fieldset>
+      )}
+      <Group legend="정렬">
+        {SORT_ORDERS.map((each) => (
+          <Chip key={each} on={order === each} onPress={() => setOrder(each)}>
+            {SORT_LABELS[each]}
+            {each === 'star' && (
+              <>
+                {' '}
+                <span className="visually-hidden">성급순</span>
+              </>
+            )}
+          </Chip>
+        ))}
+      </Group>
       <hr className="mys-rule" />
       {view === 'cards' && (
-        <Group
-          legend="보유"
-          parts={OWNERSHIP.map((each) => ({
-            key: each.value,
-            on: filter.ownership.includes(each.value),
-            onPress: () => set({ ownership: toggled(filter.ownership, each.value) }),
-            words: each.label,
-          }))}
-        />
+        <Group legend="보유">
+          {OWNERSHIP.map((each) => (
+            <Chip
+              key={each.value}
+              on={filter.ownership.includes(each.value)}
+              onPress={() => set({ ownership: toggled(filter.ownership, each.value) })}
+            >
+              {each.label}
+            </Chip>
+          ))}
+        </Group>
       )}
-      <Group
-        legend="클래스"
-        parts={(['striker', 'special'] as const).map((role) => ({
-          key: role,
-          className: `is-${role}`,
-          on: filter.roles.includes(role),
-          onPress: () => set({ roles: toggled(filter.roles, role) }),
-          words: (
-            <EnglishWords
-              en={role === 'striker' ? 'STRIKER' : 'SPECIAL'}
-              ko={role === 'striker' ? '스트라이커' : '스페셜'}
-            />
-          ),
-        }))}
-      />
-      <Group
-        legend="공격 타입"
-        parts={ATTACK_TYPES.map((type) => ({
-          key: type,
-          className: `is-type type-${TYPE_OF_ATTACK[type]}`,
-          on: filter.attackTypes.includes(type),
-          onPress: () => set({ attackTypes: toggled(filter.attackTypes, type) }),
-          words: (
-            <>
-              <BossAttackIcon attackType={type} size={20} />
-              {BOSS_ATTACK_LABELS[type]}
-            </>
-          ),
-        }))}
-      />
-      <Group
-        legend="방어 타입"
-        parts={DEFENSE_TYPES.map((type) => ({
-          key: type,
-          className: `is-type type-${TYPE_OF_DEFENSE[type]}`,
-          on: filter.defenseTypes.includes(type),
-          onPress: () => set({ defenseTypes: toggled(filter.defenseTypes, type) }),
-          words: (
-            <>
-              <BossArmorIcon armorType={type} size={20} />
-              {DEFENSE_SHORT[type]}
-            </>
-          ),
-        }))}
-      />
-      <Group
-        legend="포지션"
-        parts={POSITIONS.map((each) => ({
-          key: each.value,
-          on: filter.positions.includes(each.value),
-          onPress: () => set({ positions: toggled(filter.positions, each.value) }),
-          words: <EnglishWords en={each.en} ko={each.ko} />,
-        }))}
-      />
-      <Group
-        legend="역할"
-        parts={TACTIC_ROLES.map((role) => ({
-          key: role,
-          on: filter.tacticRoles.includes(role),
-          onPress: () => set({ tacticRoles: toggled(filter.tacticRoles, role) }),
-          words: (
-            <>
-              <RoleIcon role={role} />
-              {TACTIC_ROLE_LABELS[role]}
-            </>
-          ),
-        }))}
-      />
+      <fieldset className="mys-group">
+        <legend className="mys-legend">클래스</legend>
+        <span className="mys-plate">
+          {(['striker', 'special'] as const).map((role) => (
+            <button
+              key={role}
+              type="button"
+              className={`mys-plate-part is-${role}${filter.roles.includes(role) ? ' is-on' : ''}`}
+              aria-pressed={filter.roles.includes(role)}
+              onClick={() => set({ roles: toggled(filter.roles, role) })}
+            >
+              <span className="mys-plate-words">
+                <EnglishWords
+                  en={role === 'striker' ? 'STRIKER' : 'SPECIAL'}
+                  ko={role === 'striker' ? '스트라이커' : '스페셜'}
+                />
+              </span>
+            </button>
+          ))}
+        </span>
+      </fieldset>
+      <Group legend="공격 타입">
+        {ATTACK_TYPES.map((type) => (
+          <Chip
+            key={type}
+            className={`mys-type type-${TYPE_OF_ATTACK[type]}`}
+            on={filter.attackTypes.includes(type)}
+            onPress={() => set({ attackTypes: toggled(filter.attackTypes, type) })}
+          >
+            <BossAttackIcon attackType={type} size={20} />
+            {BOSS_ATTACK_LABELS[type]}
+          </Chip>
+        ))}
+      </Group>
+      <Group legend="방어 타입">
+        {DEFENSE_TYPES.map((type) => (
+          <Chip
+            key={type}
+            className={`mys-type type-${TYPE_OF_DEFENSE[type]}`}
+            on={filter.defenseTypes.includes(type)}
+            onPress={() => set({ defenseTypes: toggled(filter.defenseTypes, type) })}
+          >
+            <BossArmorIcon armorType={type} size={20} />
+            <span aria-hidden="true">{DEFENSE_SHORT[type]}</span>
+            <span className="visually-hidden">{ARMOR_TYPE_LABELS[type]}</span>
+          </Chip>
+        ))}
+      </Group>
+      <Group legend="포지션">
+        {POSITIONS.map((each) => (
+          <Chip
+            key={each.value}
+            on={filter.positions.includes(each.value)}
+            onPress={() => set({ positions: toggled(filter.positions, each.value) })}
+          >
+            <EnglishWords en={each.en} ko={each.ko} />
+          </Chip>
+        ))}
+      </Group>
+      <Group legend="역할">
+        {TACTIC_ROLES.map((role) => (
+          <Chip
+            key={role}
+            on={filter.tacticRoles.includes(role)}
+            onPress={() => set({ tacticRoles: toggled(filter.tacticRoles, role) })}
+          >
+            <RoleIcon role={role} />
+            {TACTIC_ROLE_LABELS[role]}
+          </Chip>
+        ))}
+      </Group>
     </div>
   );
 }
 
-const VIEWS = [
-  ['cards', '간략히'],
-  ['table', '자세히'],
-] as const;
-
-/** 보기 방식's parts (67.1a): 간략히 · 자세히, one always pressed. */
-const viewParts = ({ view, setView }: FilterState): PlatePart[] =>
-  VIEWS.map(([value, words]) => ({
-    key: value,
-    on: view === value,
-    onPress: () => setView(value),
-    words,
-  }));
+/** 보기 방식 (67.1a): the joined leaned plate 간략히 · 자세히, one always pressed. */
+export function ViewPlate({
+  view,
+  setView,
+}: {
+  view: ViewMode;
+  setView: (view: ViewMode) => void;
+}) {
+  return (
+    <span className="mys-plate is-view">
+      {(
+        [
+          ['cards', '간략히'],
+          ['table', '자세히'],
+        ] as const
+      ).map(([value, words]) => (
+        <button
+          key={value}
+          type="button"
+          className={`mys-plate-part${view === value ? ' is-on' : ''}`}
+          aria-pressed={view === value}
+          onClick={() => setView(value)}
+        >
+          <span className="mys-plate-words">{words}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
 
 const countOf = ({ filter, view }: FilterState) => filterCount(filter, view === 'table');
 
@@ -429,7 +397,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
 
   return (
     <div className="mys-top">
-      <Plate parts={viewParts(state)} className="is-top" />
+      <ViewPlate view={state.view} setView={state.setView} />
       <div ref={box} className="mys-dropdown-box">
         <button
           ref={button}
@@ -512,7 +480,7 @@ function Sheet({
       onClose={onClose}
       className="mys-sheet"
       returnFocus={returnFocus}
-      initialFocus=".mys-part"
+      initialFocus=".mys-chip"
     >
       <span className="mys-grab" aria-hidden="true" />
       <div className="mys-sheet-body">{children}</div>
