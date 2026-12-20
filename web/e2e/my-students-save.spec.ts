@@ -314,15 +314,15 @@ for (const deviceScaleFactor of [1, 2]) {
         await expect(page.locator('.mys-star.is-sprite')).toHaveCount(pictures ? 25 : 0);
         // The picture is a background: nothing in the page says when it is drawn.
         await page.waitForLoadState('networkidle');
+        await page.addStyleTag({ content: '.no-stars > * { visibility: hidden; }' });
         for (let i = 0; i < specs.length; i++) {
           const band = bands.nth(i);
           await band.scrollIntoViewIfNeeded();
-          await onWholePixel(page.locator('.mys-card').filter({ has: band }), band);
+          await onWholePixel(page.locator('.mys-card:has(.mys-stars)').nth(i), band);
           const box = await settledBox(band);
-          const ink = await inkRows(page, band, band, (element) => {
-            for (const star of element.children)
-              (star as HTMLElement).style.setProperty('visibility', 'hidden');
-          });
+          const ink = await inkRows(page, band, band, (element) =>
+            element.classList.add('no-stars'),
+          );
           if (!ink) throw new Error('the band drew no star');
           const what = `${pictures ? 'pictures' : 'drawn'}, ${JSON.stringify(specs[i])}`;
           // The slant cuts more off the right: the band as seen has its middle 2.8px left of its
@@ -332,11 +332,6 @@ for (const deviceScaleFactor of [1, 2]) {
           // Inside the band's slanted ends, at their closest.
           expect(ink.left, what).toBeGreaterThan(1.4);
           expect(ink.right, what).toBeLessThan(box.width - 7);
-          // Shown again for the next round; inkRows puts back only the band's own style.
-          await band.evaluate((element) => {
-            for (const star of element.children)
-              (star as HTMLElement).style.removeProperty('visibility');
-          });
         }
       }
     });
