@@ -9,11 +9,13 @@ import {
   type Student,
 } from '../api';
 import { VisitorGuide } from '../components/Guards';
+import { MollulogImport } from '../components/mystudents/MollulogImport';
 import { StudentCard } from '../components/mystudents/StudentCard';
 import { StudentEditDialog } from '../components/mystudents/StudentEditDialog';
 import {
   DropdownFilters,
   type FilterState,
+  ImportLink,
   SheetFilters,
   SidePanel,
 } from '../components/mystudents/StudentFilters';
@@ -156,6 +158,7 @@ function StudentsView({
   const [order, setOrder] = useState<SortOrder>(() => defaultSort(data.anyReleasedOn));
   const [view, setViewState] = useState<ViewMode>(readView);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState<number | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -190,7 +193,16 @@ function StudentsView({
     [students, owned, filter, order, table],
   );
   const line = countLine(shown, owned, order, table);
-  const state: FilterState = { filter, setFilter, order, setOrder, view, setView };
+  const openImport = (opener: HTMLButtonElement | null) => {
+    // An added student's edit dialog is about to open.
+    if (adding !== null) return false;
+    // The import compares with what is saved, and leaves out the rows that cannot be.
+    tableEdits.leaveTable();
+    returnFocus.current = opener;
+    setImporting(true);
+    return true;
+  };
+  const state: FilterState = { filter, setFilter, order, setOrder, view, setView, openImport };
 
   const takeList = (list: MyStudents) =>
     setData((now) => (now ? { ...now, owned: ownedMap(list.students) } : now));
@@ -205,11 +217,11 @@ function StudentsView({
 
   // The card that opened the dialog may be filtered out by what was done in it.
   useEffect(() => {
-    if (editing === null && returnFocus.current?.isConnected === false) {
+    if (editing === null && !importing && returnFocus.current?.isConnected === false) {
       returnFocus.current = null;
       count.current?.focus();
     }
-  }, [editing]);
+  }, [editing, importing]);
 
   async function press(student: Student, button: HTMLButtonElement) {
     // One card at a time: not while an add or a table save is out, nor over an open dialog.
@@ -243,7 +255,8 @@ function StudentsView({
         </p>
         {nothingOwned && !table && (
           <p className="mys-empty-line">
-            아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가할 수 있습니다.
+            아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가하거나 몰루로그에서 가져올 수
+            있습니다.
           </p>
         )}
         {shown.length === 0 ? (
@@ -290,9 +303,20 @@ function StudentsView({
       {place === 'side' && (
         <div className="mys-side">
           <SidePanel state={state} />
+          <ImportLink onPress={openImport} />
         </div>
       )}
       {place === 'sheet' && <SheetFilters state={state} shown={shown.length} />}
+      {importing && (
+        <MollulogImport
+          students={students}
+          owned={owned}
+          table={tableEdits}
+          returnFocus={returnFocus}
+          onSaved={takeList}
+          onClose={() => setImporting(false)}
+        />
+      )}
       {editing && editingMine && (
         <StudentEditDialog
           key={editing.student.id}
