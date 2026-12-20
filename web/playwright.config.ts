@@ -104,12 +104,12 @@ const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
 
 /**
  * 내 학생's 표 view saves as the focus leaves a row: in WebKit a pressed star takes the focus only
- * because it has a tabindex.
+ * because it has a tabindex. The import reads another site from the browser (CORS).
  */
-const MY_STUDENTS_SAVE = /[\\/]my-students-save\.spec\.ts$/;
+const MY_STUDENTS = /[\\/]my-students(-save|-import)?\.spec\.ts$/;
 
-/** Signing up, 내 정보 and logging out; and 내 학생's two views. */
-const ACCOUNT_AND_MY_STUDENTS = /[\\/](account|my-students)\.spec\.ts$/;
+/** Signing up, 내 정보 and logging out. */
+const ACCOUNT = /[\\/]account\.spec\.ts$/;
 
 /** The account's answer moves nothing in the sidebar; its menu list scrolls: WebKit's timing too. */
 const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
@@ -179,10 +179,10 @@ export default defineConfig({
         EDITOR_AND_READ,
         FUTURE,
         PASSKEY_ADD,
-        MY_STUDENTS_SAVE,
+        ACCOUNT,
+        MY_STUDENTS,
         SIDEBAR_PLACE,
         RAIL,
-        ACCOUNT_AND_MY_STUDENTS,
         FONT_METRICS,
       ],
     },
