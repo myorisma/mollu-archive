@@ -55,9 +55,9 @@ export function ShareDialog({
   const [error, setError] = useState<string | null>(null);
   const openLogin = useLoginPopup();
   const loginButton = useRef<HTMLButtonElement>(null);
-  // One family per footer: 닫기 the small white ig-sub, 바꾸기 the small blue ig-ok (5.2).
+  // One family per footer: 닫기 the small white ig-sub, 바꾸기 the small yellow ig-final (5.2).
   const close = useGameButton('sub', { small: true });
-  const change = useGameButton('ok', { small: true });
+  const change = useGameButton('final', { small: true });
   // The session ended (401): the failure line has the way to the login screen.
   const [ended, setEnded] = useState(false);
   const [copied, setCopied] = useState<'copied' | 'blocked' | null>(null);

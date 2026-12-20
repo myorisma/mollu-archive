@@ -6,6 +6,7 @@ import { setBossConditions } from '../../tactic/editor/edit';
 import { bossAttackType } from '../../tactic/editor/preview';
 import { Dialog } from '../Dialog';
 import { focusMissing } from '../focusMissing';
+import { useGameButton } from '../GameButton';
 import { BossArmor, BossAttack, TerrainName } from '../GameIcons';
 import { BossConditionsFields } from './BossConditionsFields';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
@@ -98,6 +99,9 @@ function BossDialog({
   const [missing, setMissing] = useState(false);
   const [focusAsked, setFocusAsked] = useState(0);
   const form = useRef<HTMLFormElement>(null);
+  // The dialog's yes the yellow ig-final, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('final', { small: true });
+  const no = useGameButton('sub', { small: true });
   useEffect(() => {
     if (focusAsked > 0) focusMissing(form.current);
   }, [focusAsked]);
@@ -127,10 +131,10 @@ function BossDialog({
           있으면 저장할 수 없습니다.
         </p>
         <p className="dialog-actions">
-          <button type="submit" className="button">
+          <button type="submit" className={yes.className} style={yes.style}>
             바꾸기
           </button>
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className={no.className} style={no.style} onClick={onClose}>
             취소
           </button>
         </p>

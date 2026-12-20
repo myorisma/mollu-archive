@@ -3,6 +3,7 @@ import type { Target } from '../../api';
 import { memberCandidates, targetCandidates } from '../../tactic/editor/targets';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { Dialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { IgField } from '../IgField';
 import { PickChip } from './ChipPicker';
 import { useEditor } from './EditorContext';
@@ -56,6 +57,7 @@ export function TargetPicker({
   // 적용 stays on (51.4): a press with nothing written focuses the field and says why.
   const [missed, setMissed] = useState(false);
   const emptyShown = missed && custom.trim() === '';
+  const closeLook = useGameButton('sub', { small: true });
 
   function onCustom(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -139,7 +141,7 @@ export function TargetPicker({
         </form>
       )}
       <p className="dialog-actions">
-        <button type="button" className="button" onClick={onClose}>
+        <button type="button" {...closeLook} onClick={onClose}>
           닫기
         </button>
       </p>

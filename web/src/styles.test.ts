@@ -588,6 +588,7 @@ describe('the type', () => {
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
+      '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',
@@ -1395,9 +1396,9 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
       'var(--line-strong)',
     ]);
     // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
-    expect(onlyRule(':is(.ig-sub, .ig-ok, .ig-final).is-compact').get('min-height')).toBe(
-      '2.75rem',
-    );
+    expect(
+      onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
+    ).toBe('2.75rem');
   });
 
   it("gives 되돌리기 the lock's off look in the locked editor", () => {
@@ -1479,8 +1480,17 @@ describe('the folds and the season box (direction.md 29.2)', () => {
   });
 });
 
+describe('the panel of a save that did not go through', () => {
+  // WebKit scrolls the focused 다시 불러오기 to the very top: without the margin it and the panel's
+  // words are behind the sticky bar, and Enter drops the edits unseen (e2e/editor.spec.ts).
+  it('stops the scroll under the sticky bar, with room for the words above the focused button', () => {
+    expect(onlyRule('.editor-panel').get('scroll-margin-top')).toBe('5.5rem');
+    expect(onlyRule('.editor-panel [data-focus]').get('scroll-margin-top')).toBe('14rem');
+  });
+});
+
 describe('the game button family as the primary (direction.md 5.2, 30)', () => {
-  const FAMILY = '.ig-sub, .ig-ok, .ig-final';
+  const FAMILY = '.ig-sub, .ig-ok, .ig-final, .ig-danger';
 
   it('retires the sky primary button and its hover token', () => {
     expect(RULES.filter((rule) => rule.selector.includes('primary-button'))).toEqual([]);
@@ -1499,6 +1509,22 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     expect(onlyRule(`:is(${FAMILY})::before`).get('box-shadow')).toBe(
       'inset 0 0 0 1px var(--ig-edge), var(--ig-drop)',
     );
+  });
+
+  it('draws the red like the blue: a flat plate, a dark red rim and foot, a red-brown word', () => {
+    // direction.md 5.2 "Four colours by role": the yes that removes something real.
+    const danger = onlyRule('.ig-danger');
+    expect(
+      ['--ig-plate', '--ig-edge', '--ig-drop', '--ig-ink'].map((name) => danger.get(name)),
+    ).toEqual([
+      '#ff6a4a',
+      'rgb(110 22 6 / 0.55)',
+      '0 1.5px 0 rgb(92 18 6 / 0.72), 0 2px 3.5px rgb(47 12 8 / 0.48)',
+      'var(--danger-ink)',
+    ]);
+    expect(tokens('light').get('--danger-ink')).toBe('#4a0b03');
+    expect(tokens('dark').get('--danger-ink')).toBe('#4a0b03');
+    expect(contrast('#4a0b03', '#ff6a4a')).toBeGreaterThanOrEqual(5.5);
   });
 
   it('lays the pattern at .6 on the blue and white, .75 on the yellow', () => {
@@ -1566,6 +1592,7 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
       { rule: '.ig-ok', plates: ['#6fddff'], ink: '#2d4664', lowest: 5.46 },
       { rule: '.ig-ok', plates: ['#98efff'], ink: '#2d4664', lowest: 6.08 },
       { rule: '.ig-final', plates: ['#fdea4b'], ink: '#662d16', lowest: 7.74 },
+      { rule: '.ig-danger', plates: ['#ff6a4a'], ink: '#4a0b03', lowest: 5.19 },
     ];
     expect(light.get('--sub-ink')).toBe('#2d4664');
     for (const { rule, plates, ink, lowest } of kinds) {
@@ -1578,9 +1605,12 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     }
   });
 
-  it('keeps one compact size and one red-word rule for the family', () => {
+  it('keeps one compact size and no red-word rule for the family', () => {
     expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
-    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toHaveLength(1);
+    // The red word retired (direction.md 5.2 "Four colours by role"): the red is ig-danger.
+    expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toEqual([]);
+    // No element has the old .button class either: a rule on it would style nothing.
+    expect(RULES.filter((rule) => /\.button(?![\w-])/.test(rule.selector))).toEqual([]);
   });
 
   it('dashes an off button in forced colors', () => {
@@ -2071,6 +2101,31 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
   });
 });
 
+describe("the read row's plates (direction.md 5.10c)", () => {
+  it('draws the two plates small enough for one line', () => {
+    const words = onlyRule('.read-utilities :is(.ig-sub.is-compact, .text-action)');
+    expect([words.get('gap'), words.get('font-size')]).toEqual(['6px', 'var(--size-xs)']);
+    const plate = onlyRule('.read-utilities .ig-sub.is-compact');
+    expect([plate.get('min-width'), plate.get('padding')]).toEqual(['0', '0 0.875rem']);
+    // The row's own gap (--space-1) and this: 8px between the two.
+    expect(onlyRule('.read-utilities .ig-sub + .ig-sub').get('margin-left')).toBe('var(--space-1)');
+    const gone = (selector: string, media: string) => onlyRule(selector, [media]).get('display');
+    expect(gone('.read-utilities .popup-button', '@media (width < 32rem)')).toBe('none');
+    expect(gone('.read-utilities .ig-sub .tool-icon', '@media (width < 22.5rem)')).toBe('none');
+  });
+
+  it("draws the player's 영상 닫기 small enough for the bar, smaller in the dock", () => {
+    const close = onlyRule('.video-bar .ig-sub.is-compact');
+    expect(
+      ['gap', 'min-width', 'padding', 'font-size'].map((property) => close.get(property)),
+    ).toEqual(['4px', '0', '0 0.875rem', 'var(--size-xs)']);
+    const docked = onlyRule('.read-player.is-dock .ig-sub.is-compact', ['@media (width < 40rem)']);
+    expect(docked.get('padding')).toBe('0 0.625rem');
+    const mark = onlyRule('.video-bar .ig-sub > span', ['@media (width < 22.5rem)']);
+    expect(mark.get('display')).toBe('none');
+  });
+});
+
 describe('the quiet text action (direction.md 51.3)', () => {
   it('is 44px high, 12px at the sides, sm Bold in --link, no border, on one line', () => {
     const action = onlyRule('.text-action');
@@ -2106,7 +2161,15 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
-    // One that cannot act now keeps its muted words under the pointer, not .text-action's --link.
+    // One that cannot act now reads off, at rest and under the pointer (51.4).
+    const off = onlyRule('.text-action[aria-disabled="true"]');
+    expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
+    const offHover = onlyRule('.text-action[aria-disabled="true"]:hover');
+    expect([offHover.get('color'), offHover.get('background')]).toEqual([
+      'var(--ink-muted)',
+      'none',
+    ]);
+    // The danger one keeps its muted words under the pointer too, not .text-action's --link.
     const kept = onlyRule('.text-action-danger[aria-disabled="true"]:hover');
     expect([kept.get('color'), kept.get('background')]).toEqual(['var(--ink-muted)', 'none']);
     // --error nowhere else on the danger action.

@@ -4,6 +4,7 @@ import { useAccount } from '../../account';
 import { ApiError, deleteTactic } from '../../api';
 import type { MyTacticsState } from '../../pages/MyTacticsPage';
 import { Dialog } from '../Dialog';
+import { useGameButton } from '../GameButton';
 import { useLoginPopup } from '../LoginPopup';
 import { shownTitle } from './TacticHead';
 
@@ -21,7 +22,7 @@ const deleteLogin = (ended: boolean) =>
 /**
  * "택틱 삭제" (direction.md 29.7, user decision "1 D (추천)", 2026-12-06): the author's delete, at
  * the very end of the read screen, never in the popup. It has the shape of 내 정보's 탈퇴 (5.10b): an
- * h2, one line, and the tool button in --error, after a 1px rule, so it is never next to an
+ * h2, one line, and the quiet danger text action (51.3), after a 1px rule, so it is never next to an
  * everyday button. The dialog (32rem, "취소" first) names the tactic.
  *
  * After 204, and after a 404 (it is gone already, which is what was asked), My tactics opens with
@@ -40,6 +41,9 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+  // It removes something real: the red ig-danger, 취소 the white ig-sub (direction.md 5.2).
+  const yes = useGameButton('danger', { small: true });
+  const no = useGameButton('sub', { small: true });
 
   function gone() {
     const handOver: MyTacticsState = { deleted: true };
@@ -80,7 +84,7 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
         <button
           ref={opener}
           type="button"
-          className="tool-button danger"
+          className="text-action text-action-danger"
           aria-haspopup="dialog"
           onClick={() => {
             setFailed(false);
@@ -114,13 +118,19 @@ export function TacticDelete({ publicId, title }: { publicId: string; title: str
           <p className="dialog-actions">
             <button
               type="button"
-              className="tool-button danger"
+              className={yes.className}
+              style={yes.style}
               aria-disabled={busy || undefined}
               onClick={onConfirm}
             >
               {busy ? '삭제하는 중' : '삭제'}
             </button>
-            <button type="button" className="button dialog-cancel" onClick={close}>
+            <button
+              type="button"
+              className={`${no.className} dialog-cancel`}
+              style={no.style}
+              onClick={close}
+            >
               취소
             </button>
           </p>

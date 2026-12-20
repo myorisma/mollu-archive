@@ -273,7 +273,7 @@ function PasskeyAddDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const okLook = useGameButton('ok', { small: true });
+  const finalLook = useGameButton('final', { small: true });
   const subLook = useGameButton('sub', { small: true });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -347,7 +347,7 @@ function PasskeyAddDialog({
           <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
             취소
           </button>
-          <button type="submit" className={okLook.className} style={okLook.style}>
+          <button type="submit" className={finalLook.className} style={finalLook.style}>
             {busy ? '등록하는 중' : failure ? '다시 등록' : '등록'}
           </button>
         </p>

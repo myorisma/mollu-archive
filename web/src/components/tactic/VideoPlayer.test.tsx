@@ -159,6 +159,7 @@ describe('the mini player', () => {
     fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
     scrolled(true);
     const close = screen.getByRole('button', { name: '영상 닫기' });
+    expect(close.className).toBe('ig-sub is-compact');
     after = -88;
     // The rect is read at the press, before the place goes; the change stands for its removal.
     const read = vi.mocked(Element.prototype.getBoundingClientRect);

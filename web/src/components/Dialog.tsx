@@ -1,4 +1,5 @@
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
+import { useGameButton } from './GameButton';
 
 /**
  * A modal window (direction.md 5.8 "창"): a `<dialog>` opened with showModal, so the page behind it
@@ -162,12 +163,16 @@ export function ConfirmDialog({
   children: ReactNode;
   /** The button's words: what pressing it does ("지우기", "나가기"). */
   confirm: string;
+  /** It removes or throws away something real: the red ig-danger, else the yellow ig-final. */
   danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   /** The button that opened it: WebKit does not focus a clicked one (see [Dialog]). */
   returnFocus: RefObject<HTMLElement | null>;
 }) {
+  // The in-game pair with its pattern (direction.md 5.2 "Four colours by role").
+  const yes = useGameButton(danger ? 'danger' : 'final', { small: true });
+  const no = useGameButton('sub', { small: true });
   return (
     <Dialog
       title={title}
@@ -177,14 +182,15 @@ export function ConfirmDialog({
     >
       <div className="dialog-body">{children}</div>
       <p className="dialog-actions">
-        <button
-          type="button"
-          className={danger ? 'tool-button danger' : 'button'}
-          onClick={onConfirm}
-        >
+        <button type="button" className={yes.className} style={yes.style} onClick={onConfirm}>
           {confirm}
         </button>
-        <button type="button" className="button dialog-cancel" onClick={onCancel}>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={onCancel}
+        >
           취소
         </button>
       </p>

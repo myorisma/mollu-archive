@@ -315,7 +315,7 @@ describe('StudentPicker', () => {
     expect(screen.getByRole('option', { name: '시로코' }).getAttribute('aria-selected')).toBe(
       'false',
     );
-    expect(screen.getByRole('button', { name: '선택 완료' }).className).toBe('ig-ok is-small');
+    expect(screen.getByRole('button', { name: '선택 완료' }).className).toBe('ig-final is-small');
   });
 
   it('is the search kind of ig-field: 지우기 empties the query and keeps the focus (51.2a)', () => {
