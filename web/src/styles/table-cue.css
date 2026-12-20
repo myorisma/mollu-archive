@@ -38,8 +38,22 @@
   background: linear-gradient(to left, var(--scroll-cue), transparent);
 }
 
+/* Forced colors drop the shades, and the line of the sticky columns where that is a shadow: a real
+   line stands in its place (over 내 학생's, which is a real border already). */
 @media (forced-colors: active) {
-  .table-cue.has-start::before,
+  .table-cue:is(.has-start, .has-end)::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    bottom: var(--bar);
+    left: calc(var(--edge) - 2px);
+    width: 0;
+    border-left: 2px solid var(--line-strong);
+    background: none;
+    pointer-events: none;
+  }
+
   .table-cue.has-end::after {
     background: none;
   }

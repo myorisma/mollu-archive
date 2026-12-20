@@ -35,3 +35,24 @@ export const scrollBox = (box: Locator, to: 'start' | 'middle' | 'end') =>
     const spare = element.scrollWidth - element.clientWidth;
     element.scrollLeft = where === 'start' ? 0 : where === 'middle' ? spare / 2 : spare;
   }, to);
+
+/**
+ * In forced colors, which drop the shades and the shadow lines: the start line's width, its distance
+ * from the end of the last sticky column and whether it has a shade, then the same of the end line.
+ */
+export function forcedCueOf(box: Locator, sticky: string) {
+  return box.evaluate((element, selector) => {
+    const frame = element.parentElement as HTMLElement;
+    const head = element.querySelector(selector) as HTMLElement;
+    const [start, end] = ['::before', '::after'].map((which) => getComputedStyle(frame, which));
+    const from = frame.getBoundingClientRect().left + Number.parseFloat(start.left);
+    return {
+      start: [
+        start.borderLeftWidth,
+        Math.round(from - head.getBoundingClientRect().right),
+        start.backgroundImage,
+      ],
+      end: [end.borderRightWidth, end.backgroundImage],
+    };
+  }, sticky);
+}

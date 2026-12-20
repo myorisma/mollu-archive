@@ -1030,6 +1030,17 @@ describe('the 성장 표 cells (direction.md 5.8 "성장 표")', () => {
     expect(onlyRule('.growth-switch').get('width')).toBe('var(--growth-switch)');
   });
 
+  it('keep a line at both sides in forced colors, which drop the shades and the shadow lines', () => {
+    const forced = ['@media (forced-colors: active)'];
+    const start = onlyRule('.table-cue:is(.has-start, .has-end)::before', forced);
+    expect(start.get('border-left')).toBe('2px solid var(--line-strong)');
+    expect(start.get('left')).toBe('calc(var(--edge) - 2px)');
+    expect(start.get('background')).toBe('none');
+    expect(onlyRule('.table-cue.has-end::after', forced)).toEqual(
+      new Map([['background', 'none']]),
+    );
+  });
+
   // direction.md 32.2: the student's name never wraps and the column keeps its width.
   it('keeps each line of a student name on one line, in the column widths it had', () => {
     expect(onlyRule('.growth-table .growth-who').get('white-space')).toBe('nowrap');

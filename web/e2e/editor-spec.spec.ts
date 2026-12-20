@@ -8,7 +8,7 @@ import {
   SMALL_DOCUMENT,
   titleBox,
 } from './editor';
-import { cueOf, scrollBox } from './table-cue';
+import { cueOf, forcedCueOf, scrollBox } from './table-cue';
 import { READ_BOSS, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -792,6 +792,12 @@ test('the table shows its hidden columns, the start shade after 퍼펙트 적용
   await expect
     .poll(() => cueOf(box, PERFECT_END), 'opened again')
     .toEqual({ start: 2, end: ['16px', '2px', '8px'], line: true });
+
+  // Forced colors drop the shades and the shadow line: a real line stands at each side.
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect
+    .poll(() => forcedCueOf(box, PERFECT_END), 'forced colors')
+    .toEqual({ start: ['2px', 0, 'none'], end: ['2px', 'none'] });
 });
 
 test('the read table shows its hidden columns beside the fixed names', async ({
@@ -837,6 +843,12 @@ test('the read table shows its hidden columns beside the fixed names', async ({
       });
       expect(names, `${name}, the names at ${width}`).toEqual([true, true, true, true]);
     }
+    await scrollBox(box, 'middle');
+    await where.emulateMedia({ forcedColors: 'active' });
+    await expect
+      .poll(() => forcedCueOf(box, 'thead th'), `${name}, forced colors`)
+      .toEqual({ start: ['2px', 0, 'none'], end: ['2px', 'none'] });
+    await where.emulateMedia({ forcedColors: null });
     // It fits: no cue, and no line beside the names.
     await details.locator('summary').click();
     await where.setViewportSize({ width: 1280, height: 900 });
