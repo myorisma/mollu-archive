@@ -214,9 +214,8 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   },
   { foreground: '--sub-ink', backgrounds: ['--sub-plate'], minimum: 4.5 },
   { foreground: '--line-strong', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
-  // A field's words, its placeholder and its bottom edge on its fill; a word toggle's picked pill
-  // (direction.md 51.2).
-  { foreground: '--ink', backgrounds: ['--field', '--field-pick'], minimum: 4.5 },
+  // A field's words, its placeholder and its bottom edge on its fill (direction.md 51.2).
+  { foreground: '--ink', backgrounds: ['--field'], minimum: 4.5 },
   { foreground: '--ink-muted', backgrounds: ['--field'], minimum: 4.5 },
   { foreground: '--line-strong', backgrounds: ['--field'], minimum: 3 },
   { foreground: '--focus', backgrounds: PAGE_BACKGROUNDS, minimum: 3 },
@@ -2068,11 +2067,10 @@ describe('the quiet text action (direction.md 51.3)', () => {
 
 describe('the input family (direction.md 51.2)', () => {
   it.each([
-    ['light', '#eef3f9', '#ffffff'],
-    ['dark', '#0a1829', '#1d3a5c'],
-  ] as const)('%s: the field fill and the picked pill', (theme, field, pick) => {
-    const values = tokens(theme);
-    expect([values.get('--field'), values.get('--field-pick')]).toEqual([field, pick]);
+    ['light', '#eef3f9'],
+    ['dark', '#0a1829'],
+  ] as const)('%s: the field fill', (theme, field) => {
+    expect(tokens(theme).get('--field')).toBe(field);
   });
 
   it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
