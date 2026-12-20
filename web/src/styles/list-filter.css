@@ -227,9 +227,9 @@
   }
 }
 
-/* On the light plate, so a fixed colour: --ink-muted is pale in dark. */
+/* The words' own ink: a muted one is under 4.5:1 on the ig-sub facet behind it. */
 .filter-detail-count {
-  color: #5f7189;
+  color: var(--sub-ink);
   font-weight: 500;
   white-space: pre;
 }

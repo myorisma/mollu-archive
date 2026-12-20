@@ -95,6 +95,9 @@ test('a member reports from the read screen and the admin handles it', async ({ 
 test('the sidebar item takes the page it was pressed on as 보낸 곳', async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '문의회원');
   await page.goto('/tactics');
+  // The foot adds the member's name row once GET /api/v1/me answers, which moves 제안/문의 up by
+  // about 51px; a press that lands before that misses the link (the release is off it).
+  await expect(sidebar(page).locator('.frame-account')).toBeVisible();
   await sidebar(page).getByRole('link', { name: '제안/문의' }).click();
   await expect(page).toHaveURL('/inquiry');
   await expect(page.getByText('보낸 곳: /tactics')).toBeVisible();
