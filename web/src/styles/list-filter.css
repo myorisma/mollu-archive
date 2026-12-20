@@ -386,14 +386,6 @@
   }
 }
 
-/* Under 40rem a toggle group is one row of equal columns, so no value sits alone (40.6). */
-@media (width < 40rem) {
-  .toggle-segments {
-    display: grid;
-    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  }
-}
-
 /* A row of students: the 6.5rem name, then the chips and the note. */
 .filter-section {
   display: grid;
