@@ -51,9 +51,14 @@ export function onScrollAway(box: HTMLElement, onScroll: () => void): () => void
  * The icons' name labels while [rail]: an icon the pointer or the focus comes to is marked
  * `data-tip` with its middle in `--tip-top`, and styles show its label while it is hovered or has the
  * keyboard's focus. They go when the rail scrolls, but not by the scroll that brings the icon
- * just focused into view.
+ * just focused into view. Another [layout] of the icons, or a resize, places them again.
  */
-export function useRailLabels(side: RefObject<HTMLElement | null>, rail: boolean): void {
+export function useRailLabels(
+  side: RefObject<HTMLElement | null>,
+  rail: boolean,
+  layout: string,
+): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: layout: the icons stand elsewhere
   useEffect(() => {
     const box = side.current;
     if (!box || !rail) return;
@@ -64,7 +69,8 @@ export function useRailLabels(side: RefObject<HTMLElement | null>, rail: boolean
     const inView = (control: HTMLElement) => {
       const edges = box.getBoundingClientRect();
       const { top, bottom } = control.getBoundingClientRect();
-      return top >= edges.top && bottom <= edges.bottom;
+      // A focus scroll may stop a fraction of a pixel short.
+      return top >= edges.top - 0.5 && bottom <= edges.bottom + 0.5;
     };
     const show = (control: HTMLElement) => {
       const { top, height } = control.getBoundingClientRect();
@@ -96,41 +102,51 @@ export function useRailLabels(side: RefObject<HTMLElement | null>, rail: boolean
       if (comingIntoView && inView(comingIntoView)) show(comingIntoView);
       comingIntoView = null;
     };
+    const placeAgain = () => {
+      hide();
+      for (const control of box.querySelectorAll<HTMLElement>(
+        ':is(a, button):is(:hover, :focus-visible)',
+      ))
+        if (inView(control)) show(control);
+    };
     // The button that collapsed the sidebar has the focus, or the pointer, already.
-    for (const control of box.querySelectorAll<HTMLElement>(
-      ':is(a, button):is(:hover, :focus-visible)',
-    ))
-      show(control);
+    placeAgain();
     box.addEventListener('pointerover', onPointerOver);
     box.addEventListener('focusin', onFocusIn);
     box.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', hide);
+    window.addEventListener('resize', placeAgain);
     return () => {
       box.removeEventListener('pointerover', onPointerOver);
       box.removeEventListener('focusin', onFocusIn);
       box.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', hide);
+      window.removeEventListener('resize', placeAgain);
       hide();
     };
-  }, [side, rail]);
+  }, [side, rail, layout]);
 }
 
 /**
  * Brings the current page's icon, its own or its group's, into view when the [rail] is first drawn,
- * on another page, and when the account's answer adds that icon ([currentGroup]).
+ * on another page, and on another [layout] of the icons (the account's answer adds groups). Then the
+ * focused one, such as the button that collapsed the sidebar, which wins where both do not fit.
  */
 export function useRailCurrentInView(
   side: RefObject<HTMLElement | null>,
   rail: boolean,
   path: string,
-  currentGroup: string | undefined,
+  layout: string,
 ): void {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another page or group, another icon
+  // biome-ignore lint/correctness/useExhaustiveDependencies: path, layout: another icon or place
   useLayoutEffect(() => {
     const box = side.current;
-    const icon = box?.querySelector(
+    if (!rail || !box) return;
+    const icon = box.querySelector(
       '[data-current] > .frame-nav-head, :is([data-group="top"], .frame-inquiry) [aria-current="page"]',
     );
-    if (rail && box && icon) scrollRowIntoBox(box, icon);
-  }, [side, rail, path, currentGroup]);
+    if (icon) scrollRowIntoBox(box, icon);
+    const focused = document.activeElement;
+    // Not an item of a flyout: that stands outside the rail's scroll.
+    if (focused && box.contains(focused) && !focused.closest('.frame-nav-head + ul, .frame-flyout'))
+      scrollRowIntoBox(box, focused);
+  }, [side, rail, path, layout]);
 }

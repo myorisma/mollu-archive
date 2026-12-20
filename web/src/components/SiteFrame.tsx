@@ -99,8 +99,9 @@ export function SiteFrame({ path, children }: Props) {
   const sideOpen = besidePage && !rail;
   const sideRef = useRef<HTMLElement>(null);
   const flyout = useFlyout(path, rail, sideRef);
-  useRailLabels(sideRef, rail);
-  useRailCurrentInView(sideRef, rail, path, currentGroup);
+  const layout = groups.map((group) => group.id).join();
+  useRailLabels(sideRef, rail, layout);
+  useRailCurrentInView(sideRef, rail, path, layout);
   // The drawer is for the narrow screens: from 64rem the sidebar stands for it (5.1 "Phone header").
   // Widening past 64rem closes it for good, so narrowing again does not open it unasked.
   if (besidePage && menu.open) menu.close();
@@ -230,7 +231,8 @@ type Flyout = {
 /**
  * One flyout open at a time, for the screen it was opened on and only in the rail. A press opens
  * it; Esc in it or on its button (the focus back to the button), a press outside it, a press on
- * another icon, the focus leaving it, or the rail's scroll closes it. Its element is the one marked `data-flyout` with its id.
+ * another icon, the focus leaving it, or the rail's scroll closes it. Its element is the one marked
+ * `data-flyout` with its id.
  */
 function useFlyout(path: string, rail: boolean, side: RefObject<HTMLElement | null>): Flyout {
   const [openOn, setOpenOn] = useState<{ id: string; path: string } | null>(null);

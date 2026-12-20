@@ -370,6 +370,52 @@ for (const height of [600, 720]) {
     });
     expect((await row()).below).toBeLessThan(0);
     await failLogout();
+    // Past the list's own answer to its new height, too.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
     expect((await row()).scroll).toBe(0);
   });
 }
+
+// By press, so in WebKit too, whose Tab passes links by; the rest of the rail: rail.spec.ts.
+test("the rail's flyouts and labels stand whole beside its scroll box in a low window", async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '하나');
+  await expectAnswered(page, true);
+  const side = page.locator('.frame-side');
+  await side.getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await page.setViewportSize({ width: 1280, height: 500 });
+  expect(await side.evaluate((each) => each.scrollHeight - each.clientHeight)).toBeGreaterThan(0);
+  const drawnWhole = (selector: string) =>
+    side.locator(selector).evaluate((each) => {
+      const { top, right, bottom, left } = each.getBoundingClientRect();
+      const inside = top >= 0 && bottom <= window.innerHeight && left > 60 && right - left > 20;
+      const hit = document.elementFromPoint(right - 6, (top + bottom) / 2);
+      return inside && getComputedStyle(each).clipPath === 'none' && each.contains(hit);
+    });
+
+  const office = side.getByRole('button', { name: '나의 집무실' });
+  await office.click();
+  await expect(office).toHaveAttribute('aria-expanded', 'true');
+  expect(await drawnWhole('.frame-nav-group[data-open] > ul')).toBe(true);
+  await page.mouse.move(36, 100);
+  await page.mouse.wheel(0, 60);
+  await expect(office).toHaveAttribute('aria-expanded', 'false');
+
+  const account = side.getByRole('button', { name: '하나 선생님' });
+  await account.click();
+  await expect(account).toHaveAttribute('aria-expanded', 'true');
+  expect(await drawnWhole('.frame-flyout')).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(account).toHaveAttribute('aria-expanded', 'false');
+
+  await page.mouse.move(700, 250);
+  await side.getByRole('button', { name: '사이드 메뉴 펼치기' }).hover();
+  // pointer-events: none on a label, so only its box and its clip are read.
+  await expect(side.locator('.frame-collapse .rail-tip')).toHaveCSS('clip-path', 'none');
+  const tip = await side.locator('.frame-collapse .rail-tip').boundingBox();
+  expect(tip?.x).toBeCloseTo(68, 0);
+  expect(tip?.width).toBeGreaterThan(20);
+});

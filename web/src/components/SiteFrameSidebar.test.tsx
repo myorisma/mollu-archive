@@ -395,24 +395,25 @@ describe("the current page's row", () => {
 });
 
 describe('the rail in a short window (direction.md 31.2)', () => {
-  const WINDOW = 500;
+  let windowHeight = 500;
+  beforeEach(() => {
+    windowHeight = 500;
+  });
 
-  /** The rail with a member, its icons 50px apart from the top, 44px each, and 300px flyouts. */
-  async function railAt(path: string) {
+  /** The rail, its icons 50px apart from the top, 44px each, and 300px flyouts. */
+  function collapsedAt(path: string) {
     const frame = frameAt(path);
-    await frame.answer(Response.json(member()));
-    frame.press('사이드 메뉴 접기');
     const { side } = frame;
     const icons = () => [
       ...side.querySelectorAll(
-        '[data-group="top"] a, .frame-nav-head, .frame-foot button:not(.frame-flyout *)',
+        '[data-group="top"] a, .frame-nav-head, .frame-inquiry a, .frame-foot button:not(.frame-flyout *)',
       ),
     ];
-    vi.stubGlobal('innerHeight', WINDOW);
+    vi.stubGlobal('innerHeight', windowHeight);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: Element,
     ) {
-      if (this === side) return new DOMRect(0, 0, 72, WINDOW);
+      if (this === side) return new DOMRect(0, 0, 72, windowHeight);
       return new DOMRect(14, icons().indexOf(this) * 50 - side.scrollTop, 44, 44);
     });
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
@@ -422,8 +423,64 @@ describe('the rail in a short window (direction.md 31.2)', () => {
         side.scrollTop = top;
         fireEvent.scroll(side);
       });
+    const collapse = icon('사이드 메뉴 접기');
+    act(() => collapse.focus());
+    fireEvent.click(collapse);
     return { ...frame, icon, scrollTo };
   }
+
+  /** The same with a member's groups, the focus nowhere. */
+  async function railAt(path: string) {
+    const frame = collapsedAt(path);
+    act(() => (document.activeElement as HTMLElement).blur());
+    await frame.answer(Response.json(member()));
+    return frame;
+  }
+
+  it('keeps the button that collapsed the sidebar in view, before the current icon', async () => {
+    windowHeight = 300;
+    // A guest's icons while the account loads: the expand button is the 9th, at 400px.
+    const { side, icon, answer } = collapsedAt('/future');
+    const expand = icon('사이드 메뉴 펼치기');
+    expect(document.activeElement).toBe(expand);
+    expect(side.scrollTop).toBe(144);
+    expect(expand.style.getPropertyValue('--tip-top')).toBe('278px');
+    // 나의 집무실 and the account's icon come above it: it stays in view, its label beside it.
+    await answer(Response.json(member()));
+    expect(side.scrollTop).toBe(244);
+    expect(expand.dataset.tip).toBe('');
+    expect(expand.style.getPropertyValue('--tip-top')).toBe('278px');
+  });
+
+  it('places the label again as the window resizes, and none for an icon out of view', async () => {
+    windowHeight = 550;
+    const { icon } = await railAt('/future');
+    const last = icon('사이드 메뉴 펼치기');
+    act(() => last.focus());
+    expect(last.dataset.tip).toBe('');
+    const resizeTo = (height: number) =>
+      act(() => {
+        windowHeight = height;
+        window.dispatchEvent(new Event('resize'));
+      });
+    // It ends at 544px; a focus scroll may stop a fraction short of it.
+    resizeTo(543.6);
+    expect(last.dataset.tip).toBe('');
+    resizeTo(400);
+    expect(last.dataset.tip).toBeUndefined();
+    resizeTo(550);
+    expect(last.dataset.tip).toBe('');
+  });
+
+  it("brings the inquiry page's icon back as the account's groups come above it", async () => {
+    windowHeight = 300;
+    const frame = collapsedAt('/inquiry');
+    act(() => (document.activeElement as HTMLElement).blur());
+    frame.side.scrollTop = 0;
+    await frame.answer(Response.json(member()));
+    // The 8th of a member's icons, at 350px.
+    expect(frame.side.scrollTop).toBe(94);
+  });
 
   it('puts a flyout level with its icon, moved up to end 8px inside the window', async () => {
     const { side, icon } = await railAt('/future');
@@ -470,13 +527,13 @@ describe('the rail in a short window (direction.md 31.2)', () => {
   it('shows the label of a focused icon once the focus has scrolled it in', async () => {
     const { icon, scrollTo } = await railAt('/future');
     const last = icon('사이드 메뉴 펼치기');
-    // The last of 10 icons, at 450px: above the edge now.
-    scrollTo(480);
+    // The last of the icons: above the edge now.
+    scrollTo(540);
     act(() => last.focus());
     expect(last.dataset.tip).toBeUndefined();
     scrollTo(100);
     expect(last.dataset.tip).toBe('');
-    expect(last.style.getPropertyValue('--tip-top')).toBe('372px');
+    expect(last.style.getPropertyValue('--tip-top')).toBe('422px');
     // The person's own scroll after that.
     scrollTo(90);
     expect(last.dataset.tip).toBeUndefined();

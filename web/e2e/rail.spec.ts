@@ -152,6 +152,24 @@ test('every label shows whole on hover and on focus, the last after the Tab scro
   await expect.poll(async () => (await rectOf(label)).width).toBeLessThanOrEqual(1);
 });
 
+test('collapsing by key in a short window keeps the pressed button in view', async ({ page }) => {
+  await signUp(page, E2E_ADMIN_SUBJECT, '하나');
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/future');
+  await expect(sideOf(page).getByRole('button', { name: '로그아웃' })).toBeVisible();
+  await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(lastIcon(page)).toBeFocused();
+  await expect(lastIcon(page)).toBeInViewport({ ratio: 1 });
+  expect(await sideOf(page).evaluate((side) => side.scrollTop)).toBeGreaterThan(0);
+  await expectLabel(lastIcon(page), 600);
+
+  // A taller window leaves its label beside it.
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await expect(lastIcon(page)).toBeInViewport({ ratio: 1 });
+  await expect(async () => expectLabel(lastIcon(page), 640)).toPass({ timeout: 5_000 });
+});
+
 test('a flyout closes when the rail scrolls, and its keys work inside it', async ({ page }) => {
   await railFor(page, 'admin', 500);
   const raids = sideOf(page).getByRole('button', { name: '총력전·대결전' });
