@@ -58,6 +58,29 @@ data class StudentStatsRow(
     val assistOnlyCount: Int,
     /** The newest `publishedAt` among the row's tactics. */
     val latestAt: Instant,
+    /**
+     * The public tactics with these five filters, with or without the student: equal to
+     * `GET /tactics` `totalCount` for them, no `include` (Step 12 plan A6.4).
+     */
+    val publicTacticCount: Int,
+)
+
+/** `GET /stats/students/{id}/partners`: who shares the student's public tactics (Step 12 plan A6.3). */
+data class StudentPartnersResponse(
+    val studentId: Int,
+    /** Equal to `GET /tactics?include={id}` `totalCount`. */
+    val tacticCount: Int,
+    /**
+     * At most [StudentStatsService.PARTNER_LIMIT]: most shared tactics first, then the newest
+     * shared one, then id.
+     */
+    val partners: List<StudentPartner>,
+)
+
+data class StudentPartner(
+    val studentId: Int,
+    /** Equal to `GET /tactics?include={id}&include={studentId}` `totalCount`. */
+    val tacticCount: Int,
 )
 
 /** Written by Spring MVC's problem+json handling, as the inquiry errors. */
@@ -89,7 +112,7 @@ class StudentStatsService(
         val tacticCount = DSL.count()
         val assistOnly = DSL.count().filterWhere(DSL.not(inParty))
         val latestAt = DSL.max(TACTICS.PUBLISHED_AT)
-        val rows =
+        val grouped =
             dsl
                 .select(
                     TACTICS.BOSS_KEY,
@@ -120,25 +143,97 @@ class StudentStatsService(
                         .thenBy { it.get(TACTICS.BOSS_KEY) }
                         .thenBy { tacticCode(it.get(TACTICS.CONTENT)) { c -> Content.fromCode(c) } }
                         .thenBy { tacticCode(it.get(TACTICS.DIFFICULTY)) { c -> Difficulty.fromCode(c) } },
-                ).map {
-                    StudentStatsRow(
-                        bossKey = it.get(TACTICS.BOSS_KEY)!!,
-                        content = tacticCode(it.get(TACTICS.CONTENT)) { c -> Content.fromCode(c) },
-                        terrain = tacticCode(it.get(TACTICS.TERRAIN)) { c -> Terrain.fromCode(c) },
-                        armorType = tacticCode(it.get(TACTICS.ARMOR_TYPE)) { c -> ArmorType.fromCode(c) },
-                        difficulty = tacticCode(it.get(TACTICS.DIFFICULTY)) { c -> Difficulty.fromCode(c) },
-                        tacticCount = it.get(tacticCount),
-                        assistOnlyCount = it.get(assistOnly),
-                        // tactics_published_check: a public tactic has one.
-                        latestAt = it.get(latestAt)!!.toInstant(),
-                    )
-                }
+                )
+        val rowKey = DSL.row(TACTICS.BOSS_KEY, TACTICS.CONTENT, TACTICS.TERRAIN, TACTICS.ARMOR_TYPE, TACTICS.DIFFICULTY)
+        // The five filters of a row, as stored.
+        val keyOf = { r: Record -> rowKey.fields().map { r.get(it) } }
+        // Each row's public tactics with or without the student, for the rows present only.
+        val publicCount = DSL.count()
+        val publicCounts =
+            if (grouped.isEmpty()) {
+                emptyMap()
+            } else {
+                dsl
+                    .select(
+                        TACTICS.BOSS_KEY,
+                        TACTICS.CONTENT,
+                        TACTICS.TERRAIN,
+                        TACTICS.ARMOR_TYPE,
+                        TACTICS.DIFFICULTY,
+                        publicCount,
+                    ).from(TACTICS)
+                    .where(
+                        TacticRules.listed,
+                        rowKey.`in`(
+                            grouped.map {
+                                DSL.row(
+                                    it.get(TACTICS.BOSS_KEY),
+                                    it.get(TACTICS.CONTENT),
+                                    it.get(TACTICS.TERRAIN),
+                                    it.get(TACTICS.ARMOR_TYPE),
+                                    it.get(TACTICS.DIFFICULTY),
+                                )
+                            },
+                        ),
+                    ).groupBy(
+                        TACTICS.BOSS_KEY,
+                        TACTICS.CONTENT,
+                        TACTICS.TERRAIN,
+                        TACTICS.ARMOR_TYPE,
+                        TACTICS.DIFFICULTY,
+                    ).fetch()
+                    .associate { keyOf(it) to it.get(publicCount) }
+            }
+        val rows =
+            grouped.map {
+                StudentStatsRow(
+                    bossKey = it.get(TACTICS.BOSS_KEY)!!,
+                    content = tacticCode(it.get(TACTICS.CONTENT)) { c -> Content.fromCode(c) },
+                    terrain = tacticCode(it.get(TACTICS.TERRAIN)) { c -> Terrain.fromCode(c) },
+                    armorType = tacticCode(it.get(TACTICS.ARMOR_TYPE)) { c -> ArmorType.fromCode(c) },
+                    difficulty = tacticCode(it.get(TACTICS.DIFFICULTY)) { c -> Difficulty.fromCode(c) },
+                    tacticCount = it.get(tacticCount),
+                    assistOnlyCount = it.get(assistOnly),
+                    // tactics_published_check: a public tactic has one.
+                    latestAt = it.get(latestAt)!!.toInstant(),
+                    publicTacticCount = publicCounts.getValue(keyOf(it)),
+                )
+            }
         return StudentStatsResponse(
             studentId = studentId,
             tacticCount = rows.sumOf { it.tacticCount },
             assistOnlyCount = rows.sumOf { it.assistOnlyCount },
             rows = rows,
         )
+    }
+
+    /**
+     * Every other student in any slot of the same tactics, the 조력자 included; a tactic counts once
+     * per partner however many slots hold it. The student's own count is the list's `include`.
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun partnersOf(studentId: Int): StudentPartnersResponse {
+        if (!dsl.fetchExists(STUDENTS, STUDENTS.ID.eq(studentId))) throw StudentNotFoundException()
+        val has = TacticListService.hasMember(StudentCondition(studentId, null), DSL.noCondition(), GradeMatch.AT_MOST)
+        val tacticCount = dsl.fetchCount(TACTICS, TacticRules.listed.and(has))
+        val m = TACTIC_PARTY_MEMBERS
+        val shared = DSL.countDistinct(m.TACTIC_ID)
+        val partners =
+            dsl
+                .select(m.STUDENT_ID, shared)
+                .from(TACTICS)
+                .join(m)
+                .on(m.TACTIC_ID.eq(TACTICS.ID))
+                .where(TacticRules.listed, has, m.STUDENT_ID.ne(studentId))
+                .groupBy(m.STUDENT_ID)
+                .orderBy(shared.desc(), DSL.max(TACTICS.PUBLISHED_AT).desc(), m.STUDENT_ID)
+                .limit(PARTNER_LIMIT)
+                .fetch { StudentPartner(it.get(m.STUDENT_ID)!!, it.get(shared)) }
+        return StudentPartnersResponse(studentId, tacticCount, partners)
+    }
+
+    companion object {
+        const val PARTNER_LIMIT = 8
     }
 }
 
@@ -167,4 +262,24 @@ class StudentStatsController(
     fun studentStats(
         @PathVariable id: Int,
     ): StudentStatsResponse = service.of(id)
+
+    @GetMapping("/{id}/partners")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The students most often in the same public tactics; none when there is no tactic.",
+        content = [MediaContent(schema = Schema(implementation = StudentPartnersResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `studentNotFound`.",
+        content = [
+            MediaContent(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun studentPartners(
+        @PathVariable id: Int,
+    ): StudentPartnersResponse = service.partnersOf(id)
 }
