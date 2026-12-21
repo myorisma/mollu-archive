@@ -1,5 +1,6 @@
 package mollu.archive.basedata
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import mollu.archive.tactic.PortraitFace
 import java.time.Instant
 import java.time.LocalDate
@@ -63,6 +64,22 @@ data class StudentResponse(
     val releasedOn: LocalDate?,
     /** The initial ★ (spec 6.2 `star_grade`, 1–3): 내 모집 기록's ★3 picker. Null until the import has it. */
     val starGrade: Int?,
+)
+
+/** `GET /students/{id}` (Step 12 plan 3.1): every field of the list item, plus two. */
+data class StudentDetailResponse(
+    @get:JsonUnwrapped
+    val student: StudentResponse,
+    /**
+     * The full-body picture (the student detail), made like [StudentResponse.collectionUrl]. Null
+     * until it is copied (`student-art`) or while `students/portrait/` is taken down.
+     */
+    val portraitUrl: String?,
+    /**
+     * The enabled aliases without a space, by source (file, rule, schaledb), then in Korean order
+     * (spec 8). Empty when there are none.
+     */
+    val shortAliases: List<String>,
 )
 
 data class BossListResponse(
