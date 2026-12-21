@@ -325,11 +325,12 @@ const ANIMATION_WAIT_MS = 5000;
 
 /**
  * Waits until no animation or transition that ends is running: axe would read a toast half faded
- * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
- * that causes it, and one not yet drawn is \`pending\`, not running (a slow machine, WebKit): so it
- * looks every 40ms, counts the pending too, and is done at the second look in a row with none. It
- * polls with timers, which run in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails
- * naming what still runs.
+ * in, or a link still on its way to the dark theme's colour. Before every look it waits two
+ * animation frames (raced against 1s, so a page that draws none does not hang) and flushes style,
+ * because a new element's animation, or a transition after a change, is not listed by
+ * getAnimations() until a rendering update (WebKit in CI: a toast read mid fade-in, run
+ * 50715521710). Running and pending ones count. It is done at the second look in a row with none,
+ * 40ms apart, and fails after [ANIMATION_WAIT_MS], naming what still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
   // A page behind another one is not drawn, so its animations do not move on.
@@ -362,10 +363,13 @@ async function animationsEnded(page: Page): Promise<void> {
       return `${target?.tagName.toLowerCase()}.${target?.getAttribute('class')} ${name}`;
     };
     const deadline = performance.now() + limit;
-    // Two frames first, as long as the page draws any (a page behind another one does not).
+    // Two frames before each look, so a look follows a rendering update: in the WebKit of CI a new
+    // element's CSS animation is not listed by getAnimations() until one (a toast, seen mid fade-in
+    // by axe, CI run 50715521710). The page is in front, so they come at once; the 1s keeps a page
+    // that draws none from hanging.
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    await Promise.race([frame().then(frame), pause(100)]);
     for (let quiet = 0; quiet < 2; ) {
+      await Promise.race([frame().then(frame), pause(1000)]);
       await pause(40);
       if (running().length === 0) quiet++;
       else if (performance.now() > deadline) return running().map(describe);
