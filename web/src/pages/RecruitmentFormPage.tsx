@@ -56,6 +56,7 @@ import {
   warningText,
 } from '../recruitment';
 import { TacticNames } from '../tactic/names';
+import { copulaOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { httpText, type SavedState } from './RecruitmentPage';
 
@@ -649,7 +650,8 @@ function StackPart({
   if (record?.startStackTyped && fromLink) {
     prefillLine = (
       <>
-        직접 고친 값이에요. 지난 기록 {fromLink}의 끝 스택은 {prefill.value}이에요.
+        직접 고친 값이에요. 지난 기록 {fromLink}의 끝 스택은{' '}
+        {copulaOf(String(prefill.value), '이에요', '예요')}.
       </>
     );
   } else if (fromLink) {

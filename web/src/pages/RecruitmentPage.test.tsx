@@ -596,6 +596,16 @@ describe('the form, after review', () => {
     ]);
   });
 
+  it('ends the typed start stack line as the number is read', async () => {
+    const typed = record({ banner: SAVED.banner, startStackTyped: true, startStack: 50 });
+    serve({
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(recordPage({ record: typed, prefill: { value: 45, fromBannerId: 2 } })),
+    });
+    await open('/me/recruitment/1');
+    expect(screen.getByText(/직접 고친 값이에요/).textContent).toContain('의 끝 스택은 45예요.');
+  });
+
   it('sends one DELETE however often 삭제 is pressed', async () => {
     const slow = held();
     const server = serve({

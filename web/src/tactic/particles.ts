@@ -54,3 +54,11 @@ export function subjectOf(word: string): string {
 export function withOf(word: string): string {
   return `${word}${ending(word) === 'none' ? '와' : '과'}`;
 }
+
+/**
+ * [word] with the copula's two forms: [afterFinal] after a final consonant, [afterVowel] after a
+ * vowel. copulaOf('45', '이에요', '예요') is "45예요"; copulaOf('37', '이어야', '여야') is "37이어야".
+ */
+export function copulaOf(word: string, afterFinal: string, afterVowel: string): string {
+  return `${word}${ending(word) === 'none' ? afterVowel : afterFinal}`;
+}

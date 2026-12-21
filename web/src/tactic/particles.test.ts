@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { objectOf, subjectOf, towards, withOf } from './particles';
+import { copulaOf, objectOf, subjectOf, towards, withOf } from './particles';
 
 describe('objectOf', () => {
   it('takes 를 after no final consonant and 을 after one, ㄹ too', () => {
@@ -41,6 +41,27 @@ describe('numbers as they are read', () => {
 
   it('take 와 or 과 by the last syllable read: 영, 이, 삼, 십, 오, 백, 백', () => {
     expect(numbers.map(withOf)).toEqual(['0과', '2와', '3과', '10과', '45와', '100과', '200과']);
+  });
+
+  it('take the copula the same way: 이에요 or 예요, 이어야 or 여야', () => {
+    expect(numbers.map((n) => copulaOf(n, '이에요', '예요'))).toEqual([
+      '0이에요',
+      '2예요',
+      '3이에요',
+      '10이에요',
+      '45예요',
+      '100이에요',
+      '200이에요',
+    ]);
+    expect(numbers.map((n) => copulaOf(n, '이어야', '여야'))).toEqual([
+      '0이어야',
+      '2여야',
+      '3이어야',
+      '10이어야',
+      '45여야',
+      '100이어야',
+      '200이어야',
+    ]);
   });
 
   it('take 이 or 가 the same way', () => {

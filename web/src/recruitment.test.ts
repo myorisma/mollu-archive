@@ -182,6 +182,15 @@ describe('the warnings', () => {
     ).toBe('시작 스택 2가 지난 기록 코토네 픽업의 끝 스택 45와 달라요.');
   });
 
+  it('end the copula as the number is read', () => {
+    expect(warningText({ code: 'endStackNoPickup', value: 45 }, ctx)[0]).toBe(
+      '픽업이 안 나왔다면 끝 스택은 45여야 해요.',
+    );
+    expect(warningText({ code: 'endStackNoPickup', value: 37 }, ctx)[0]).toBe(
+      '픽업이 안 나왔다면 끝 스택은 37이어야 해요.',
+    );
+  });
+
   it('give the reason a record is manual', () => {
     expect(manualReasonText('twoPickups')).toBe('픽업 학생이 둘인 배너예요.');
     expect(manualReasonText('ownChoice')).toBe('직접 고른 천장 결과예요.');

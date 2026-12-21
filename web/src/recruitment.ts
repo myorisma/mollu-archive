@@ -9,7 +9,7 @@ import type {
   RecruitmentWarning,
   StackPrefill,
 } from './api';
-import { subjectOf, withOf } from './tactic/particles';
+import { copulaOf, subjectOf, withOf } from './tactic/particles';
 
 export type BannerType = RecruitmentBanner['type'];
 export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
@@ -225,7 +225,10 @@ export function warningText(
         '시작 스택이나 모집 수를 확인해 주세요.',
       ];
     case 'endStackNoPickup':
-      return [`픽업이 안 나왔다면 끝 스택은 ${value}이어야 해요.`, null];
+      return [
+        `픽업이 안 나왔다면 끝 스택은 ${copulaOf(String(value), '이어야', '여야')} 해요.`,
+        null,
+      ];
     case 'ceilingMissed':
       return ['200번째에는 픽업이 확정이에요.', '픽업이 나왔다면 학생을 추가해 주세요.'];
     case 'halfFailureWithoutOther':
