@@ -9,6 +9,7 @@ import {
   table,
   withDatabase,
 } from './accounts';
+import { whiteBossArt, wordsUnder45 } from './contrast';
 import { expectFits, seriousViolations } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import {
@@ -109,6 +110,22 @@ async function expectNotFound(page: Page, publicId: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
   await expect(page).toHaveTitle('없거나 볼 수 없는 택틱 · 몰루 아카이브');
 }
+
+// 5.8, 5.10c (2026-12-21): over a near-white picture the head band's colored type words pass
+// 4.5:1. The text shadow is left out of the measure.
+test('the head band keeps its type words at 4.5:1 over a white picture, at 1280 and 390', async ({
+  page,
+}) => {
+  await whiteBossArt(page);
+  const under: string[] = [];
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openTactic(page, READ_EXAMPLE_ID);
+    for (const word of await wordsUnder45(page, page.locator('header.read-band')))
+      under.push(`${width}: ${word}`);
+  }
+  expect(under).toEqual([]);
+});
 
 test('a visitor reads a link-shared tactic', async ({ page }) => {
   const seeded = READ_TACTICS[0];
