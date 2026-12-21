@@ -15,7 +15,15 @@ import {
   useDraggable,
 } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Block, Step } from '../../api';
 import {
   canceledText,
@@ -83,6 +91,16 @@ const BLOCK_SENSORS = [
     activatorElements: (source) => [source.element],
   }),
 ];
+
+/**
+ * How far a pointer let go may be from where it was last followed and still count as held still
+ * (QA 343): its drop is then the place drawn on the screen, which a scroll under the pointer may
+ * have run ahead of before React drew it again.
+ */
+const STILL = 2;
+
+const isStill = (at: Point, last: Point | null) =>
+  last !== null && Math.abs(at.x - last.x) <= STILL && Math.abs(at.y - last.y) <= STILL;
 
 /** While [on], [follow] runs again whenever the page or a box scrolls under a still pointer. */
 function useScrollFollow(on: boolean, follow: () => void) {
@@ -162,11 +180,26 @@ export function useStepsDrag(options: Options) {
   }
 
   useScrollFollow(view !== null, followPointer);
+  // What React last put on the screen.
+  const drawn = useRef(view);
+  useLayoutEffect(() => {
+    drawn.current = view;
+  }, [view]);
+  // The release already read: the spoken text reads it before the handler.
+  const released = useRef<Event | null>(null);
 
-  /** The pointer's place at the drop, where it was let go (releasePoint). */
+  /**
+   * The place of the drop: the one drawn when the pointer was let go where it was, else the one
+   * where it was let go (releasePoint).
+   */
   function followRelease(event: Pick<DragEndEvent, 'canceled' | 'nativeEvent'>) {
     const at = event.canceled ? null : releasePoint(event);
-    if (!at || !carried.current) return;
+    if (!at || !carried.current || event.nativeEvent === released.current) return;
+    released.current = event.nativeEvent ?? null;
+    if (isStill(at, point.current)) {
+      if (drawn.current) now.current = drawn.current;
+      return;
+    }
     point.current = at;
     followPointer();
   }
@@ -364,6 +397,8 @@ type Size = { width: number; height: number };
 export type PaletteDropTarget = {
   start: () => void;
   move: (point: Point) => void;
+  /** The pointer let go at [point], before [end]. */
+  release: (point: Point) => void;
   /** [item] is null when the drag was canceled or turned out a press. */
   end: (item: PaletteItem | null) => void;
 };
@@ -405,7 +440,7 @@ export function PaletteDrag({
         // A finger held past the touch delay starts a drag; let go where it was, it is the tap it
         // was before chips were dragged.
         const tap = Math.hypot(end.x - initial.x, end.y - initial.y) <= TAP_SLIP;
-        if (at && !tap) target()?.move(at);
+        if (at && !tap) target()?.release(at);
         target()?.end(event.canceled || tap ? null : (data?.item ?? null));
         if (!event.canceled && tap) data?.tap();
       }}
@@ -511,6 +546,11 @@ export function usePaletteDrop(options: {
     });
   }
   useScrollFollow(carrying, follow);
+  // What React last put on the screen.
+  const drawn = useRef(view);
+  useLayoutEffect(() => {
+    drawn.current = view;
+  }, [view]);
 
   function finish(item: PaletteItem | null) {
     const place = now.current?.place ?? null;
@@ -539,6 +579,16 @@ export function usePaletteDrop(options: {
       // mid-drag never held the autosave).
       move: (at) => {
         if (!started.current) return;
+        point.current = at;
+        move.current();
+      },
+      // Let go where it was last followed, the chip lands where its place was drawn (STILL).
+      release: (at) => {
+        if (!started.current) return;
+        if (isStill(at, point.current)) {
+          now.current = drawn.current;
+          return;
+        }
         point.current = at;
         move.current();
       },
