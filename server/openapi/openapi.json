@@ -5199,6 +5199,12 @@
           "role" : {
             "$ref" : "#/components/schemas/RoleIcons"
           },
+          "school" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : [ "string", "null" ]
+            }
+          },
           "spec" : {
             "$ref" : "#/components/schemas/SpecIcons"
           },
@@ -5215,7 +5221,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "role", "school", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",

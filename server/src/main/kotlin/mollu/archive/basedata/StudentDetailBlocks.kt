@@ -2,23 +2,16 @@ package mollu.archive.basedata
 
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.jooq.tables.references.DETAIL_PICTURES
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 
 /**
- * The `detail_pictures` kinds (V57) and the code each block looks its picture up by (Step 12 plan
- * A4.3, A8): the school code, `WeaponImg`, the skill `Icon`, the equipment category and tier, the
- * 애용품 by student ID, a gift by item ID.
+ * The code each block looks its `detail_pictures` row up by ([DetailPictureKind]): the school code,
+ * `WeaponImg`, the skill `Icon`, `<Category>_T<tier>`, the 애용품 by student ID, a gift by item ID.
  */
 internal object DetailPictureCodes {
-    const val SCHOOL = "school"
-    const val WEAPON = "weapon"
-    const val SKILL = "skill"
-    const val EQUIPMENT = "equipment"
-    const val GEAR = "gear"
-    const val GIFT = "gift"
-
     /** An equipment tier's code, e.g. `Hat_T1`. */
     fun equipment(
         category: String,
@@ -46,16 +39,16 @@ internal class StudentDetailBlocks(
         val detail = stored?.withoutText(hidden)
         val wanted =
             buildList {
-                school?.let { add(DetailPictureCodes.SCHOOL to it) }
-                detail?.weapon?.imageCode?.let { add(DetailPictureCodes.WEAPON to it) }
-                detail?.skills?.forEach { s -> s.icon?.let { add(DetailPictureCodes.SKILL to it) } }
+                school?.let { add(DetailPictureKind.SCHOOL.value to it) }
+                detail?.weapon?.imageCode?.let { add(DetailPictureKind.WEAPON.value to it) }
+                detail?.skills?.forEach { s -> s.icon?.let { add(DetailPictureKind.SKILL.value to it) } }
                 detail?.equipment?.forEach { slot ->
                     slot.tiers.forEach {
-                        add(DetailPictureCodes.EQUIPMENT to DetailPictureCodes.equipment(slot.category, it.tier))
+                        add(DetailPictureKind.EQUIPMENT.value to DetailPictureCodes.equipment(slot.category, it.tier))
                     }
                 }
-                if (detail?.gear != null) add(DetailPictureCodes.GEAR to studentId.toString())
-                detail?.favoriteGifts?.forEach { add(DetailPictureCodes.GIFT to it.id.toString()) }
+                if (detail?.gear != null) add(DetailPictureKind.GEAR.value to studentId.toString())
+                detail?.favoriteGifts?.forEach { add(DetailPictureKind.GIFT.value to it.id.toString()) }
             }
         val url = pictureUrls(wanted)
 
@@ -69,7 +62,7 @@ internal class StudentDetailBlocks(
         val equipmentNames = text?.equipment.orEmpty().associate { (it.category to it.tier) to it.name }
         val giftNames = text?.gifts.orEmpty().associate { it.id to it.name }
         return Blocks(
-            schoolEmblemUrl = pic(DetailPictureCodes.SCHOOL, school),
+            schoolEmblemUrl = pic(DetailPictureKind.SCHOOL.value, school),
             profile =
                 detail?.profile?.let {
                     StudentProfileResponse(
@@ -91,7 +84,7 @@ internal class StudentDetailBlocks(
                         type = weaponType,
                         name = text?.weapon?.name,
                         description = text?.weapon?.description,
-                        imageUrl = pic(DetailPictureCodes.WEAPON, it.imageCode),
+                        imageUrl = pic(DetailPictureKind.WEAPON.value, it.imageCode),
                         adaptationTerrain = it.adaptationTerrain,
                         adaptationValue = it.adaptationValue,
                         attack1 = it.attack1,
@@ -114,7 +107,7 @@ internal class StudentDetailBlocks(
                                     name = equipmentNames[slot.category to it.tier],
                                     iconUrl =
                                         pic(
-                                            DetailPictureCodes.EQUIPMENT,
+                                            DetailPictureKind.EQUIPMENT.value,
                                             DetailPictureCodes.equipment(slot.category, it.tier),
                                         ),
                                     maxLevel = it.maxLevel,
@@ -128,7 +121,7 @@ internal class StudentDetailBlocks(
                 detail?.gear?.let {
                     StudentGearResponse(
                         name = text?.gear?.name,
-                        iconUrl = pic(DetailPictureCodes.GEAR, studentId.toString()),
+                        iconUrl = pic(DetailPictureKind.GEAR.value, studentId.toString()),
                         releasedJp = it.releasedJp,
                         releasedGlobal = it.releasedGlobal,
                         statTypes = it.statTypes,
@@ -146,7 +139,7 @@ internal class StudentDetailBlocks(
                         parameters = t?.parameters,
                         cost = it.cost,
                         range = it.range,
-                        iconUrl = pic(DetailPictureCodes.SKILL, it.icon),
+                        iconUrl = pic(DetailPictureKind.SKILL.value, it.icon),
                     )
                 },
             favoriteGifts =
@@ -154,7 +147,7 @@ internal class StudentDetailBlocks(
                     FavoriteGiftResponse(
                         id = it.id,
                         name = giftNames[it.id],
-                        iconUrl = pic(DetailPictureCodes.GIFT, it.id.toString()),
+                        iconUrl = pic(DetailPictureKind.GIFT.value, it.id.toString()),
                         grade = it.grade,
                     )
                 },
@@ -177,14 +170,13 @@ internal class StudentDetailBlocks(
                     DETAIL_PICTURES.TAKEN_DOWN.isFalse,
                     DETAIL_PICTURES.STORAGE_KEY.isNotNull,
                 ).fetch()
-        // The folder of each key, checked as the other pictures' prefixes are.
-        val takenDown = AssetTakedown.takenDownOf(dsl, rows.map { folderOf(it.value3()!!) }.distinct())
+        // Each kind's prefix, as the other pictures' (V57 keeps every key under its kind's prefix).
+        val takenDown = AssetTakedown.takenDownOf(dsl, DetailPictureKind.entries.map { it.prefix })
+        val hiddenKinds = DetailPictureKind.entries.filter { it.prefix in takenDown }.map { it.value }
         return rows
-            .filter { folderOf(it.value3()!!) !in takenDown }
+            .filter { it.value1() !in hiddenKinds }
             .associate { (it.value1()!! to it.value2()!!) to assets.urlOf(it.value3())!! }
     }
-
-    private fun folderOf(key: String) = key.substringBeforeLast('/', "") + "/"
 
     class Blocks(
         val schoolEmblemUrl: String?,

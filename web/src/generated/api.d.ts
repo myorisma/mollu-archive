@@ -1513,6 +1513,9 @@ export interface components {
             common: components["schemas"]["CommonIcons"];
             gacha: components["schemas"]["GachaIcons"];
             role: components["schemas"]["RoleIcons"];
+            school: {
+                [key: string]: string | null;
+            };
             spec: components["schemas"]["SpecIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];
             tacticRole: components["schemas"]["TacticRoleIcons"];
