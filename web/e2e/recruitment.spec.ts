@@ -301,6 +301,10 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
   const stats = main.getByRole('region', { name: '통계' });
   await expect(stats.getByRole('row', { name: /^일반/ })).toContainText('0.71%');
   await expect(stats.getByText('반천장 성공 1')).toBeVisible();
+  // The chips start at the surface's text edge, like the table above them.
+  const chipStart = (await stats.locator('.rr-stat-chips li').first().boundingBox())?.x;
+  const tableStart = (await stats.locator('.rr-stat-table').boundingBox())?.x;
+  expect(chipStart).toBe(tableStart);
   // The setting saves on change (63.7).
   await main
     .getByRole('group', { name: '천장 결과 자동 계산' })
