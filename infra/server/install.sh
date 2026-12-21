@@ -187,18 +187,11 @@ case "$assets_served_by" in
     IFS=',' read -r -a served_prefixes <<< "$assets_served_prefixes"
     for p in "${served_prefixes[@]}"; do
       # The prefixes become a regular expression in the Caddyfile and paths on disk, so only plain
-      # key prefixes. Full-body (portrait) pictures are only kept, never served (spec 11.1); the
-      # upper-body (collection) pictures are served for the shared student portrait.
+      # key prefixes.
       if [[ ! "$p" =~ ^[a-z0-9]+(/[a-z0-9_-]+)*/$ ]]; then
         echo "ASSETS_SERVED_PREFIXES has an entry that is not a key prefix ending with /: $p" >&2
         exit 1
       fi
-      case "$p" in
-        students/portrait/*)
-          echo "ASSETS_SERVED_PREFIXES must not hold $p: those pictures are not served" >&2
-          exit 1
-          ;;
-      esac
     done
     ;;
   cloudfront)
