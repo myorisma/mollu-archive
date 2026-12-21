@@ -336,14 +336,21 @@ async function animationsEnded(page: Page): Promise<void> {
   await page.bringToFront();
   const still = await page.evaluate(async (limit) => {
     const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    const running = () =>
-      document
+    // A change of the page starts its transitions at the next style update: force one before a look.
+    const flush = () => {
+      getComputedStyle(document.body).color;
+      document.body.getBoundingClientRect();
+    };
+    const running = () => {
+      flush();
+      return document
         .getAnimations()
         .filter(
           (animation) =>
             (animation.playState === 'running' || animation.pending) &&
             animation.effect?.getComputedTiming().endTime !== Infinity,
         );
+    };
     const describe = (animation: Animation) => {
       const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
       const name =
@@ -355,6 +362,9 @@ async function animationsEnded(page: Page): Promise<void> {
       return `${target?.tagName.toLowerCase()}.${target?.getAttribute('class')} ${name}`;
     };
     const deadline = performance.now() + limit;
+    // Two frames first, as long as the page draws any (a page behind another one does not).
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    await Promise.race([frame().then(frame), pause(100)]);
     for (let quiet = 0; quiet < 2; ) {
       await pause(40);
       if (running().length === 0) quiet++;
