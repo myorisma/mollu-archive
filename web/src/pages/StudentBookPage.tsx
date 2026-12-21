@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { fetchStudents, type StudentList } from '../api';
+import { fetchStudents, type Student, type StudentList } from '../api';
 import { BookGroups } from '../components/mystudents/BookGroups';
 import {
   DropdownFilters,
@@ -14,7 +14,6 @@ import { BOOK_PATH, defaultSort, type SortOrder } from '../myStudents';
 import {
   BOOK_ORDERS,
   type BookFilter,
-  type BookStudent,
   bookCountLine,
   bookFilterCount,
   bookQuery,
@@ -196,7 +195,7 @@ function useAddressFilter(defaultOrder: SortOrder) {
  * link to the detail. A 예정 student (not out in Korea, A2.1) gets the pickup band "예정" over the
  * portrait's foot, after the name in the DOM: the link reads "안나, 예정".
  */
-function BookCard({ student }: { student: BookStudent }) {
+function BookCard({ student }: { student: Student }) {
   return (
     <li className="portrait portrait-small mys-card">
       <Link className="mys-card-button book-card" to={`${BOOK_PATH}/${student.id}`}>
