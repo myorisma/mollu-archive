@@ -330,7 +330,7 @@
   align-self: center;
   padding: 0 7px;
   border-radius: 4px;
-  background: rgb(255 255 255 / 0.2);
+  background: rgb(13 35 66 / 0.7);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
   font-size: var(--size-2xs);
   font-weight: 700;
@@ -496,9 +496,9 @@
 }
 
 /* In a column under 34rem, the side-by-side card's need (52.1, 2026-12-19), the card stacks: the
-   words at the bottom left, the boss banner the card's full height above and behind them. The card
-   keeps the height it had with the old 923:220 strip on top: that strip and its gap are its top
-   padding (the 2px are its border). */
+   words at the bottom left, the boss banner above and behind them, as high as the card's height
+   times the boss's scale. The card keeps the height it had with the old 923:220 strip on top: that
+   strip and its gap are its top padding (the 2px are its border). */
 @container card-column (inline-size < 34rem) {
   .future-card {
     --card-h: auto;
@@ -535,14 +535,21 @@
       0 0 1px rgb(0 0 0 / 0.9);
   }
 
-  /* One navy band behind the words, flat under them and fading out over 1.5rem above; .62 keeps
-     white words at 4.5:1 over the brightest banner (52.1). The card clips its sides and bottom. */
+  /* One navy band behind the words, fading out over 1.5rem above; over the brightest banner .62
+     keeps the white words at 4.5:1 and .8 the colored types of line 2 (52.1). The card clips its
+     sides and bottom. */
   .future-card:not(.is-square-art) .ig-text::before {
     content: "";
     position: absolute;
     inset: -1.5rem -2rem -2rem;
     z-index: -1;
-    background: linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem);
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(13 35 66 / 0.62) 1.5rem,
+      rgb(13 35 66 / 0.62) 2.25rem,
+      rgb(13 35 66 / 0.8) 2.75rem
+    );
   }
 
   .future-card .ig-top {
