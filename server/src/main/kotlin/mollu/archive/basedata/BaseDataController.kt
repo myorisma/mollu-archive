@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.jooq.tables.records.StudentsRecord
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import tools.jackson.core.JacksonException
 import java.time.LocalDate
 import java.time.ZoneOffset
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
@@ -66,7 +68,7 @@ class BaseDataController(
     @GetMapping("/students/{id}")
     @ApiResponse(
         responseCode = "200",
-        description = "One student: the list item plus the full-body picture and the short aliases.",
+        description = "One student: the list item plus the full-body picture, the short aliases and the detail blocks.",
         content = [MediaContent(schema = Schema(implementation = StudentDetailResponse::class))],
     )
     @ApiResponse(
@@ -103,7 +105,51 @@ class BaseDataController(
                 .filter { " " !in it.value1()!! }
                 .sortedWith(compareBy({ SHORT_ALIAS_SOURCES.indexOf(it.value2()) }, { it.value1()!! }))
                 .map { it.value1()!! }
-        return StudentDetailResponse(row.item, row.portraitUrl, shortAliases)
+        val r = row.record
+        val stored =
+            r.detail?.let {
+                try {
+                    StudentDetailJson.read(it.data())
+                } catch (_: JacksonException) {
+                    null
+                }
+            }
+        val blocks =
+            StudentDetailBlocks(
+                dsl,
+                assets,
+            ).of(id, r.school, r.weaponType, stored, BaseDataTables(dsl).gameTextHidden())
+        // The costumes in SchaleDB's order, made like the list item; an id we do not list is left out.
+        val altIds = r.favorAlts.orEmpty().filterNotNull()
+        val alts =
+            if (altIds.isEmpty()) {
+                emptyMap()
+            } else {
+                dsl
+                    .select(STUDENTS.ID, STUDENTS.NAME, STUDENTS.IMAGE_KEY)
+                    .from(STUDENTS)
+                    .where(STUDENTS.ID.`in`(altIds))
+                    .fetch()
+                    .associate {
+                        it.value1()!! to
+                            StudentAltResponse(it.value1()!!, it.value2()!!, assets.urlOf(it.value3()))
+                    }
+            }
+        return StudentDetailResponse(
+            student = row.item,
+            portraitUrl = row.portraitUrl,
+            shortAliases = shortAliases,
+            schoolEmblemUrl = blocks.schoolEmblemUrl,
+            club = r.club,
+            profile = blocks.profile,
+            alts = altIds.mapNotNull { alts[it] },
+            stats = blocks.stats,
+            weapon = blocks.weapon,
+            equipment = blocks.equipment,
+            gear = blocks.gear,
+            skills = blocks.skills,
+            favoriteGifts = blocks.favoriteGifts,
+        )
     }
 
     /**
@@ -168,8 +214,13 @@ class BaseDataController(
                     position = r.position?.let { code<Position>(it) },
                     releasedOn = releasedOn[r.id],
                     starGrade = r.starGrade?.toInt(),
+                    school = r.school,
+                    weaponType = r.weaponType,
+                    terrain = terrainOf(r.streetAdaptation, r.outdoorAdaptation, r.indoorAdaptation),
+                    recruitKind = r.recruitKind?.let { code<RecruitKind>(it) },
                 ),
                 portraitUrl = shown(r.portraitKey, AssetPrefixes.STUDENT_PORTRAIT),
+                record = r,
             )
         } to releasedOn.isNotEmpty()
     }
@@ -330,7 +381,18 @@ class BaseDataController(
     private class StudentRow(
         val item: StudentResponse,
         val portraitUrl: String?,
+        val record: StudentsRecord,
     )
+
+    /** The three aptitudes, or null unless all three are known. */
+    private fun terrainOf(
+        street: Short?,
+        outdoor: Short?,
+        indoor: Short?,
+    ): TerrainAptitudes? {
+        fun of(n: Short?) = n?.let { TerrainAptitude.fromSchaleDb(it.toInt()) }
+        return TerrainAptitudes(of(street) ?: return null, of(outdoor) ?: return null, of(indoor) ?: return null)
+    }
 
     private companion object {
         /** The order of [StudentDetailResponse.shortAliases] by source (spec 8). */
