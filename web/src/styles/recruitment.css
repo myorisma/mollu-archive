@@ -98,6 +98,14 @@
     grid-template-rows: auto auto 1fr;
   }
 
+  /* No record, no 통계: no empty row with its gap between the stacks and the setting. */
+  .rr-list-columns.is-empty {
+    grid-template-areas:
+      "records stack"
+      "records setting";
+    grid-template-rows: auto 1fr;
+  }
+
   .rr-list-columns > .rr-stacks {
     grid-area: stack;
   }

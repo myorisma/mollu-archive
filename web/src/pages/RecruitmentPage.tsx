@@ -116,7 +116,7 @@ function RecruitmentScreen() {
       ) : (
         // In the order the parts are read and tabbed on a phone; from 64rem a grid puts the
         // records on the left and the rest on the right (63.3).
-        <div className="rr-columns rr-list-columns">
+        <div className={`rr-columns rr-list-columns${empty ? ' is-empty' : ''}`}>
           <Stacks list={data.list} />
           {empty ? <Empty /> : <Records data={data} />}
           {!empty && <Stats stats={data.list.stats} />}

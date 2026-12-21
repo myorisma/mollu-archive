@@ -322,6 +322,15 @@ test('an empty list offers 첫 기록하기', async ({ page }) => {
   await serve(page, { empty: true });
   await page.goto('/me/recruitment');
   await expect(page.getByText('아직 모집 기록이 없어요.')).toBeVisible();
+  // No 통계 with no record: from 64rem the setting follows the stacks by one gap, not two (63.3).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const space = await page.locator('.rr-list-columns').evaluate((grid) => ({
+    gap: Number.parseFloat(getComputedStyle(grid).rowGap),
+    between:
+      (grid.querySelector('.rr-setting') as HTMLElement).getBoundingClientRect().top -
+      (grid.querySelector('.rr-stacks') as HTMLElement).getBoundingClientRect().bottom,
+  }));
+  expect(Math.round(space.between)).toBe(Math.round(space.gap));
   await page.getByRole('link', { name: '첫 기록하기' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
   await expect(page.getByRole('heading', { level: 1, name: '모집 기록하기' })).toBeVisible();
