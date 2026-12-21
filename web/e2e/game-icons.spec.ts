@@ -37,6 +37,8 @@ test('the icons api names every picture, and a picture is served as png', async 
     button: { subPattern: null, okPattern: null, finalPattern: null, dangerPattern: null },
     comingSoon: { video: null, poster: null },
     gacha: { pickup: null, new: null },
+    // The run's students have no school yet, and no emblem row is filled.
+    school: {},
     giftGrade: { best: null, love: null, like: null },
   });
 
