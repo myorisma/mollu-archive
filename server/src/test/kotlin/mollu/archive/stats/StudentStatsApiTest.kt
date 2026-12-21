@@ -4,6 +4,7 @@ import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Terrain
+import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.TACTICS
 import mollu.archive.security.SecurityConfig
 import mollu.archive.security.problem
@@ -35,8 +36,8 @@ import kotlin.test.assertTrue
 
 /**
  * `GET /stats/students/{id}`, the reverse lookup by student (Step 12 plan 3.2, test 7.1; spec 6.4),
- * on the plan's fixture: student S, its other 폼 S′, bosses A and B, tactics T1 to T9 published in
- * that order. Made-up data.
+ * and `GET /stats/students/{id}/partners` (plan A6.3, A6.4), on the plan's fixture: student S, its
+ * other 폼 S′, bosses A and B, tactics T1 to T9 published in that order. Made-up data.
  */
 class StudentStatsApiTest : TacticDbTest() {
     @Autowired
@@ -85,9 +86,10 @@ class StudentStatsApiTest : TacticDbTest() {
         assertEquals(1, stats["assistOnlyCount"].intValue())
         assertEquals(
             listOf(
-                Row(TacticTestData.BRAVO, "grand_assault", "street", "elastic", "extreme", 1, 0, at(4)),
-                Row(TacticTestData.ALPHA, "total_assault", "outdoor", "heavy", "torment", 1, 1, at(3)),
-                Row(TacticTestData.ALPHA, "total_assault", "outdoor", "heavy", "insane", 2, 0, at(2)),
+                // T4, T5; T3; T1, T2, T6 (T7 to T9 are not public).
+                Row(TacticTestData.BRAVO, "grand_assault", "street", "elastic", "extreme", 1, 0, at(4), 2),
+                Row(TacticTestData.ALPHA, "total_assault", "outdoor", "heavy", "torment", 1, 1, at(3), 1),
+                Row(TacticTestData.ALPHA, "total_assault", "outdoor", "heavy", "insane", 2, 0, at(2), 3),
             ),
             rows(stats),
         )
@@ -113,6 +115,15 @@ class StudentStatsApiTest : TacticDbTest() {
                         "include" to "$id",
                     )
                 assertEquals(total, row.tacticCount, "$id $row")
+                val publicTotal =
+                    listTotal(
+                        "boss" to row.bossKey,
+                        "content" to row.content,
+                        "terrain" to row.terrain,
+                        "armorType" to row.armorType,
+                        "difficulty" to row.difficulty,
+                    )
+                assertEquals(publicTotal, row.publicTacticCount, "$id $row")
             }
             assertEquals(listTotal("include" to "$id"), stats["tacticCount"].intValue(), "$id")
         }
@@ -164,7 +175,117 @@ class StudentStatsApiTest : TacticDbTest() {
         mockMvc.get("/api/v1/stats/students/99999").andExpect { problem(404, "studentNotFound") }
     }
 
+    @Test
+    fun `the fixture's partners are the hand-calculated ones, and tactics not listed give none`() {
+        // A partner only in tactics the public list does not show.
+        val p = TacticTestData.STRIKER_10001
+        tactic(listOf(listOf(own(S), own(p))), Visibility.PRIVATE) {}
+        tactic(listOf(listOf(own(S), own(p))), Visibility.LINK) {}
+        hide(tactic(listOf(listOf(own(S), own(p)))) {})
+
+        // OTHER is in T1, T2 and T3 (as the 조력자 is S there).
+        assertEquals(Partners(S, 4, listOf(OTHER to 3)), partners(S))
+        assertEquals(Partners(S_FORM, 1, emptyList()), partners(S_FORM))
+        // T1, T2, T3, T6.
+        assertEquals(Partners(OTHER, 4, listOf(S to 3)), partners(OTHER))
+    }
+
+    @Test
+    fun `partners come by shared tactics, then the newest shared one, then id, and each count is the list's`() {
+        val p1 = TacticTestData.STRIKER_10001
+        val p2 = TacticTestData.SPECIAL_20001
+        val p3 = TacticTestData.SAME_NAME_TANKER
+        val p4 = TacticTestData.SAME_NAME_DEALER
+        tactic(listOf(listOf(own(S), own(p1), own(p2)))) {}
+        // Both parties hold p2: the tactic counts once.
+        tactic(listOf(listOf(own(S), own(p2), own(p4)), listOf(own(p2), assist(p3)))) {}
+
+        val result = partners(S)
+
+        assertEquals(listOf(OTHER to 3, p2 to 2, p3 to 1, p4 to 1, p1 to 1), result.partners)
+        for ((partner, count) in result.partners) {
+            assertEquals(listTotal("include" to "$S", "include" to "$partner"), count, "$partner")
+        }
+        assertEquals(listTotal("include" to "$S"), result.tacticCount)
+    }
+
+    @Test
+    fun `only the first 8 partners come`() {
+        val extra = listOf(30001, 30002)
+        extra.forEach {
+            dsl
+                .insertInto(STUDENTS)
+                .set(STUDENTS.ID, it)
+                .set(STUDENTS.ORIGIN, "manual")
+                .set(STUDENTS.NAME, "추가학생$it")
+                .set(STUDENTS.ROLE, "striker")
+                .set(STUDENTS.TACTIC_ROLE, "dealer")
+                .set(STUDENTS.ATTACK_TYPE, "explosion")
+                .set(STUDENTS.DEFENSE_TYPE, "light")
+                .set(STUDENTS.RELEASED_JP, true)
+                .set(STUDENTS.RELEASED_GLOBAL, true)
+                .set(STUDENTS.HAS_UNIQUE_ITEM, false)
+                .set(STUDENTS.CREATED_AT, BASE)
+                .set(STUDENTS.UPDATED_AT, BASE)
+                .execute()
+        }
+        val first =
+            listOf(
+                TacticTestData.STRIKER_10001,
+                TacticTestData.SAME_NAME_TANKER,
+                TacticTestData.SAME_NAME_DEALER,
+                TacticTestData.SPECIAL_20001,
+                TacticTestData.SPECIAL_20002,
+            )
+        val second = listOf(OTHER, S_FORM) + extra
+        tactic(listOf((listOf(S) + first).map(::own), second.map(::own))) {}
+
+        // OTHER leads with 4; the other eight share one tactic and come by id, the last one cut.
+        val expected = listOf(OTHER to 4) + (first + S_FORM + extra).sorted().take(7).map { it to 1 }
+        assertEquals(expected, partners(S).partners)
+        assertEquals(30002, (first + S_FORM + extra).sorted().last())
+    }
+
+    @Test
+    fun `partners of a student without a tactic are none, with no-store, and an unknown student is 404`() {
+        val response =
+            mockMvc
+                .get("/api/v1/stats/students/${TacticTestData.SPECIAL_20002}/partners")
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response
+        val body = json.readTree(response.getContentAsString(Charsets.UTF_8))
+
+        assertEquals(0, body["tacticCount"].intValue())
+        assertEquals(0, body["partners"].size())
+        assertTrue("no-store" in response.getHeader("Cache-Control").orEmpty(), response.getHeader("Cache-Control"))
+        mockMvc.get("/api/v1/stats/students/99999/partners").andExpect { problem(404, "studentNotFound") }
+    }
+
     // ---- helpers ----
+
+    private data class Partners(
+        val studentId: Int,
+        val tacticCount: Int,
+        val partners: List<Pair<Int, Int>>,
+    )
+
+    private fun partners(studentId: Int): Partners {
+        val body =
+            json.readTree(
+                mockMvc
+                    .get("/api/v1/stats/students/$studentId/partners")
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response
+                    .getContentAsString(Charsets.UTF_8),
+            )
+        return Partners(
+            body["studentId"].intValue(),
+            body["tacticCount"].intValue(),
+            body["partners"].values().map { it["studentId"].intValue() to it["tacticCount"].intValue() },
+        )
+    }
 
     private data class Row(
         val bossKey: String,
@@ -175,6 +296,7 @@ class StudentStatsApiTest : TacticDbTest() {
         val tacticCount: Int,
         val assistOnlyCount: Int,
         val latestAt: String,
+        val publicTacticCount: Int,
     )
 
     private fun rows(stats: JsonNode): List<Row> =
@@ -188,6 +310,7 @@ class StudentStatsApiTest : TacticDbTest() {
                 it["tacticCount"].intValue(),
                 it["assistOnlyCount"].intValue(),
                 it["latestAt"].stringValue(),
+                it["publicTacticCount"].intValue(),
             )
         }
 

@@ -64,6 +64,7 @@ class HttpSchaleDbSourceTest {
         serveJson(EVENTS, fixtures.events.bytes())
         serveJson(LOCALIZATION, fixtures.localization.bytes())
         serveJson(ITEMS, fixtures.items.bytes())
+        serveJson(EQUIPMENT, fixtures.equipment.bytes())
     }
 
     @AfterEach
@@ -107,7 +108,7 @@ class HttpSchaleDbSourceTest {
     }
 
     @Test
-    fun `fetches the six files with the importer's User-Agent`() {
+    fun `fetches the seven files with the importer's User-Agent`() {
         serveJson(STUDENTS, fixtures.students, "application/json; charset=utf-8")
 
         val files = source(url = "$baseUrl/").fetch()
@@ -118,7 +119,8 @@ class HttpSchaleDbSourceTest {
         assertContentEquals(fixtures.events.bytes(), files.events.bytes())
         assertContentEquals(fixtures.localization.bytes(), files.localization.bytes())
         assertContentEquals(fixtures.items.bytes(), files.items.bytes())
-        assertEquals(6, userAgents.size)
+        assertContentEquals(fixtures.equipment.bytes(), files.equipment.bytes())
+        assertEquals(7, userAgents.size)
         userAgents.forEach {
             assertTrue(
                 Regex("""mollu-archive-importer/\S+ \(\+https://mollu-archive\.app\)""").matches(it),
@@ -172,6 +174,27 @@ class HttpSchaleDbSourceTest {
         assertEquals(null, requests[LOCALIZATION], "no request after the refusal")
         assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_EVENTS, assertIs<OptionalFile.Unavailable>(files.items).reason)
         assertEquals(null, requests[ITEMS])
+        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_ITEMS, assertIs<OptionalFile.Unavailable>(files.equipment).reason)
+        assertEquals(null, requests[EQUIPMENT])
+    }
+
+    @Test
+    fun `no equipment request after a refused items file, and a refused equipment file is unavailable`() {
+        answers[ITEMS] = { respond(it, 403, "application/json", "{}".toByteArray()) }
+
+        val files = source().fetch()
+
+        assertTrue("403" in assertIs<OptionalFile.Unavailable>(files.items).reason)
+        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_ITEMS, assertIs<OptionalFile.Unavailable>(files.equipment).reason)
+        assertEquals(null, requests[EQUIPMENT], "no request after the refusal")
+
+        serveJson(ITEMS, fixtures.items.bytes())
+        answers[EQUIPMENT] = { respond(it, 429, "application/json", "{}".toByteArray()) }
+        val again = source().fetch()
+
+        assertTrue("429" in assertIs<OptionalFile.Unavailable>(again.equipment).reason)
+        assertEquals(1, requests.getValue(EQUIPMENT).get(), "no retry")
+        assertContentEquals(fixtures.raids, again.raids)
     }
 
     @Test
@@ -335,6 +358,7 @@ class HttpSchaleDbSourceTest {
         private const val EVENTS = "/data/kr/events.min.json"
         private const val LOCALIZATION = "/data/kr/localization.min.json"
         private const val ITEMS = "/data/kr/items.min.json"
+        private const val EQUIPMENT = "/data/kr/equipment.min.json"
 
         private fun OptionalFile.bytes(): ByteArray = assertIs<OptionalFile.Read>(this).bytes
 

@@ -2493,6 +2493,43 @@
         "tags" : [ "student-stats-controller" ]
       }
     },
+    "/api/v1/stats/students/{id}/partners" : {
+      "get" : {
+        "operationId" : "studentPartners",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentPartnersResponse"
+                }
+              }
+            },
+            "description" : "The students most often in the same public tactics; none when there is no tactic."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `studentNotFound`."
+          }
+        },
+        "tags" : [ "student-stats-controller" ]
+      }
+    },
     "/api/v1/students" : {
       "get" : {
         "operationId" : "students",
@@ -7213,6 +7250,40 @@
         },
         "required" : [ "anyReleasedOn", "students" ]
       },
+      "StudentPartner" : {
+        "type" : "object",
+        "properties" : {
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tacticCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "studentId", "tacticCount" ]
+      },
+      "StudentPartnersResponse" : {
+        "type" : "object",
+        "properties" : {
+          "partners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentPartner"
+            }
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tacticCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "partners", "studentId", "tacticCount" ]
+      },
       "StudentResponse" : {
         "type" : "object",
         "properties" : {
@@ -7339,6 +7410,10 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "publicTacticCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "tacticCount" : {
             "type" : "integer",
             "format" : "int32"
@@ -7348,7 +7423,7 @@
             "enum" : [ "street", "outdoor", "indoor" ]
           }
         },
-        "required" : [ "armorType", "assistOnlyCount", "bossKey", "content", "difficulty", "latestAt", "tacticCount", "terrain" ]
+        "required" : [ "armorType", "assistOnlyCount", "bossKey", "content", "difficulty", "latestAt", "publicTacticCount", "tacticCount", "terrain" ]
       },
       "StudentTarget" : {
         "type" : "object",

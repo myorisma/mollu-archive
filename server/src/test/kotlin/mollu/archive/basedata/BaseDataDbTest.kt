@@ -3,6 +3,7 @@ package mollu.archive.basedata
 import mollu.archive.basedata.schaledb.OptionalFile
 import mollu.archive.basedata.schaledb.SchaleDbFixtures
 import mollu.archive.basedata.schaledb.SchaleDbSource
+import mollu.archive.jooq.tables.references.STUDENTS
 import org.jooq.DSLContext
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
@@ -52,6 +53,15 @@ abstract class BaseDataDbTest {
 
     /** One run with the test settings; [source] replaces the default fixture folder. */
     fun runImport(source: SchaleDbSource? = null): ImportResult = importer.run(ImportTrigger.COMMAND, source)
+
+    /** The `students` rows by ID, with `favor_alts` as a list so that two reads compare by value. */
+    fun studentRows(): List<Map<String, Any?>> =
+        dsl
+            .selectFrom(STUDENTS)
+            .orderBy(STUDENTS.ID)
+            .fetch()
+            .intoMaps()
+            .map { row -> row.mapValues { (_, value) -> (value as? Array<*>)?.toList() ?: value } }
 
     /** The fixture files with some replaced by files from `variants/`. */
     fun variant(

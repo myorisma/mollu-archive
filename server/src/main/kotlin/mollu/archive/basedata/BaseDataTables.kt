@@ -18,6 +18,7 @@ import mollu.archive.jooq.tables.references.TACTICS
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.JSON
+import org.jooq.impl.DSL
 import tools.jackson.core.JacksonException
 import tools.jackson.module.kotlin.jacksonMapperBuilder
 import java.time.Instant
@@ -128,6 +129,22 @@ internal data class ExTagRow(
 
 /** `operation_flags.flag` of the 명함 recruit lines' takedown (V35). */
 const val OFFICIAL_LINES_HIDDEN = "official_lines_hidden"
+
+/** `operation_flags.flag` of the student detail's game text takedown, scope a [GameTextKind] (V57). */
+const val GAME_TEXT_HIDDEN = "game_text_hidden"
+
+/** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
+internal data class StudentDetailRow(
+    val school: String?,
+    val club: String?,
+    val weaponType: String?,
+    val streetAdaptation: Int?,
+    val outdoorAdaptation: Int?,
+    val indoorAdaptation: Int?,
+    val favorAlts: List<Int>?,
+    /** Null when there is none yet or it no longer reads through [StudentDetailJson]. */
+    val detail: StudentDetail?,
+)
 
 /**
  * Reads and writes the base data tables (V2) and the boss gimmicks (V5, V6) with jOOQ only; there
@@ -360,6 +377,120 @@ internal class BaseDataTables(
                         .where(STUDENTS.ID.eq(id), STUDENTS.OFFICIAL_LINE.isDistinctFrom(line))
                 },
             ).execute()
+    }
+
+    /** The kinds of game text that are taken down (`game_text_hidden` rows). */
+    fun gameTextHidden(): Set<GameTextKind> =
+        dsl
+            .select(OPERATION_FLAGS.SCOPE)
+            .from(OPERATION_FLAGS)
+            .where(OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN))
+            .fetch(OPERATION_FLAGS.SCOPE)
+            .mapNotNull { it?.let(GameTextKind::fromCode) }
+            .toSet()
+
+    /** The detail columns of every imported (not manual) student, by ID. */
+    fun studentDetails(): Map<Int, StudentDetailRow> =
+        dsl
+            .select(
+                STUDENTS.ID,
+                STUDENTS.SCHOOL,
+                STUDENTS.CLUB,
+                STUDENTS.WEAPON_TYPE,
+                STUDENTS.STREET_ADAPTATION,
+                STUDENTS.OUTDOOR_ADAPTATION,
+                STUDENTS.INDOOR_ADAPTATION,
+                STUDENTS.FAVOR_ALTS,
+                STUDENTS.DETAIL,
+            ).from(STUDENTS)
+            .where(STUDENTS.ORIGIN.eq(Origin.SCHALEDB))
+            .fetch()
+            .associate { r ->
+                r.value1()!! to
+                    StudentDetailRow(
+                        school = r.value2(),
+                        club = r.value3(),
+                        weaponType = r.value4(),
+                        streetAdaptation = r.value5()?.toInt(),
+                        outdoorAdaptation = r.value6()?.toInt(),
+                        indoorAdaptation = r.value7()?.toInt(),
+                        favorAlts = r.value8()?.map { it!! },
+                        detail =
+                            r.value9()?.let {
+                                try {
+                                    StudentDetailJson.read(it.data())
+                                } catch (_: JacksonException) {
+                                    null
+                                }
+                            },
+                    )
+            }
+
+    /** Writes each listed student's detail columns as a whole. */
+    fun writeStudentDetails(rows: Map<Int, StudentDetailRow>) {
+        if (rows.isEmpty()) return
+        dsl
+            .batch(
+                rows.map { (id, row) ->
+                    dsl
+                        .update(STUDENTS)
+                        .set(STUDENTS.SCHOOL, row.school)
+                        .set(STUDENTS.CLUB, row.club)
+                        .set(STUDENTS.WEAPON_TYPE, row.weaponType)
+                        .set(STUDENTS.STREET_ADAPTATION, row.streetAdaptation?.toShort())
+                        .set(STUDENTS.OUTDOOR_ADAPTATION, row.outdoorAdaptation?.toShort())
+                        .set(STUDENTS.INDOOR_ADAPTATION, row.indoorAdaptation?.toShort())
+                        .set(STUDENTS.FAVOR_ALTS, row.favorAlts?.map<Int, Int?> { it }?.toTypedArray())
+                        .set(STUDENTS.DETAIL, row.detail?.let { JSON.valueOf(StudentDetailJson.write(it)) })
+                        .where(STUDENTS.ID.eq(id))
+                },
+            ).execute()
+    }
+
+    /**
+     * The counts of the import's summary line, from imported students: with a detail, a school,
+     * all three aptitudes and costume ids; then the equipment tiers and favourite gifts listed.
+     */
+    fun detailSummary(): List<Long> =
+        dsl
+            .fetchSingle(
+                """
+                select count(*),
+                       count(detail),
+                       count(school),
+                       count(*) filter (where street_adaptation is not null
+                                          and outdoor_adaptation is not null
+                                          and indoor_adaptation is not null),
+                       count(*) filter (where cardinality(favor_alts) > 0),
+                       coalesce(sum((select sum(jsonb_array_length(slot -> 'tiers'))
+                                     from jsonb_array_elements(detail -> 'equipment') slot)), 0),
+                       coalesce(sum(jsonb_array_length(detail -> 'favoriteGifts')), 0)
+                from students
+                where origin = ?
+                """.trimIndent(),
+                Origin.SCHALEDB,
+            ).intoArray()
+            .map { (it as Number).toLong() }
+
+    /**
+     * Clears the stored text of [kinds] in every student's `detail` (plan A7): one update per kind,
+     * as the operations doc's SQL does.
+     */
+    fun clearGameText(kinds: Set<GameTextKind>) {
+        for (kind in kinds) {
+            dsl
+                .update(STUDENTS)
+                .set(
+                    STUDENTS.DETAIL,
+                    DSL.field(
+                        "jsonb_set({0}, {1}::text[], 'null'::jsonb)",
+                        JSON::class.java,
+                        STUDENTS.DETAIL,
+                        DSL.inline("{text,${kind.code}}"),
+                    ),
+                ).where(DSL.condition("{0} -> 'text' -> {1} <> 'null'::jsonb", STUDENTS.DETAIL, DSL.inline(kind.code)))
+                .execute()
+        }
     }
 
     /** Sets each listed student's birthday, none for null; a student not listed keeps its own. */

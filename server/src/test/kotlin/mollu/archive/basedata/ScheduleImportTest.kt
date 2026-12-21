@@ -204,11 +204,7 @@ class ScheduleImportTest : BaseDataDbTest() {
     fun `a failed safety check throws the base data away and keeps the schedule record`(output: CapturedOutput) {
         importerWith().run(ImportTrigger.COMMAND)
         val students =
-            dsl
-                .selectFrom(STUDENTS)
-                .orderBy(STUDENTS.ID)
-                .fetch()
-                .intoMaps()
+            studentRows()
         val observations = observationRows().map { withoutRunFields(it) - "details" }
         val events = gameEvents().map(::withoutRunFields)
         // As if the earlier runs had missed them: the failed run must add them back.
@@ -221,11 +217,7 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertTrue("safety check" in result.errorMessage!!, result.errorMessage)
         assertEquals(
             students,
-            dsl
-                .selectFrom(STUDENTS)
-                .orderBy(STUDENTS.ID)
-                .fetch()
-                .intoMaps(),
+            studentRows(),
             "base data as it was",
         )
         assertEquals(events, gameEvents().map(::withoutRunFields))
@@ -369,7 +361,7 @@ class ScheduleImportTest : BaseDataDbTest() {
                 .schedule.problems
                 .map { it.source },
         )
-        assertErrorLine(output, "schedule data events could not be read, the rest was applied")
+        assertErrorLine(output, "data events could not be read, the rest was applied")
     }
 
     @Test
@@ -409,8 +401,8 @@ class ScheduleImportTest : BaseDataDbTest() {
                 .fetch()
                 .map { "${it.region} ${it.kind}" },
         )
-        assertErrorLine(output, "schedule data pickup/jp could not be read")
-        assertErrorLine(output, "schedule data multi_floor_raid/global could not be read")
+        assertErrorLine(output, "data pickup/jp could not be read")
+        assertErrorLine(output, "data multi_floor_raid/global could not be read")
     }
 
     @Test
@@ -426,7 +418,7 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode)
         assertEquals(ScheduleCounts(unchanged = 4), result.details!!.schedule.gameEvents)
         assertEquals("테스트이벤트하나", gameEvent(901, "first").name)
-        assertErrorLine(output, "schedule data eventNames could not be read")
+        assertErrorLine(output, "data eventNames could not be read")
     }
 
     @Test
@@ -559,7 +551,7 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertEquals(4, dsl.fetchCount(GAME_EVENTS), "the events are applied")
         assertEquals(6, dsl.fetchCount(SCHEDULE_OBSERVATIONS), "the observations are recorded")
         assertEquals(20, dsl.fetchCount(STUDENTS), "the base data is applied")
-        assertErrorLine(output, "schedule data time_attack/jp_only could not be read, the rest was applied")
+        assertErrorLine(output, "data time_attack/jp_only could not be read, the rest was applied")
     }
 
     /** Spec 6.2 v1.185: the drill rules follow SchaleDB's list; an unreadable list keeps them. */
