@@ -8,7 +8,7 @@ import {
   type Rank,
   RECRUIT_KINDS,
   rankLabel,
-  SCHOOLS,
+  type SchoolChip,
   TERRAINS,
   terrainNote,
   WEAPON_TYPES,
@@ -22,8 +22,9 @@ import { Group } from './StudentFilters';
 // `book-filters`): 학교, 무기 종류, 지형 적성, 획득 유형.
 
 /**
- * shortcut: the school emblems (plan A8 `ui/school/`) and the aptitude mood icons have no address
- * in `GET /icons` yet; until they do, a part shows its word alone. Replace with the generated type.
+ * shortcut: `GET /icons` `school` (school code → emblem address or null; plan A8 `ui/school/`):
+ * replace with generated IconsResponse.school after S4. A school without one shows its short name.
+ * shortcut: the aptitude mood icons have no address in `GET /icons`; a rank shows its word alone.
  */
 type BookIcons = Icons & {
   school?: Partial<Record<string, string | null>>;
@@ -46,12 +47,15 @@ function RankIcon({ rank }: { rank: Rank }) {
   return <img className="book-rank-icon" src={url} alt="" width={20} height={20} />;
 }
 
+/** [schools]: the 학교 chips of the loaded list (`bookSchools`). */
 export function BookGroups({
   filter,
   set,
+  schools,
 }: {
   filter: BookFilter;
   set: (part: Partial<BookFilter>) => void;
+  schools: readonly SchoolChip[];
 }) {
   const noteId = useId();
   return (
@@ -59,7 +63,7 @@ export function BookGroups({
       <Group
         legend="학교"
         perRow={3}
-        parts={SCHOOLS.map(({ value, label }) => ({
+        parts={schools.map(({ value, label }) => ({
           value,
           label,
           icon: <SchoolEmblem school={value} />,

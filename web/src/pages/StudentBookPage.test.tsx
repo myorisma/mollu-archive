@@ -198,7 +198,7 @@ describe('학생부 (direction.md 68.1)', () => {
     expect(cardNames()).toHaveLength(3);
   });
 
-  it('puts an icon on every part of the type, role, 학교 and 지형 적성 groups', async () => {
+  it('puts an icon on every part of the type, role and 지형 적성 groups, and the emblem on 학교', async () => {
     const each = (keys: readonly string[], base: string) =>
       Object.fromEntries(keys.map((key) => [key, `/i/${base}/${key}.png`]));
     serve(list, {
@@ -206,18 +206,7 @@ describe('학생부 (direction.md 68.1)', () => {
       type: { attack: '/i/attack.png', defense: '/i/defense.png' },
       tacticRole: each(['dealer', 'tanker', 'healer', 'supporter', 'vehicle'], 'role'),
       terrain: each(['street', 'outdoor', 'indoor'], 'terrain'),
-      school: each(
-        [
-          'Abydos',
-          'Gehenna',
-          'Millennium',
-          'Trinity',
-          'Hyakkiyako',
-          'Shanhaijing',
-          'RedWinter',
-        ].concat(['Valkyrie', 'SRT', 'Arius', 'Highlander', 'WildHunt', 'Tokiwadai', 'ETC']),
-        'school',
-      ),
+      school: { Abydos: '/i/school/abydos.png' },
       aptitude: each(['ss', 's', 'a', 'b', 'c', 'd'], 'mood'),
     });
     await open();
@@ -226,7 +215,7 @@ describe('학생부 (direction.md 68.1)', () => {
       [...panel.querySelectorAll('fieldset')].find(
         (each) => each.querySelector('legend')?.textContent === legend,
       ) as HTMLElement;
-    for (const legend of ['공격 타입', '방어 타입', '역할', '학교', '지형 적성']) {
+    for (const legend of ['공격 타입', '방어 타입', '역할', '지형 적성']) {
       const parts = within(group(legend)).getAllByRole('button');
       expect(parts.length).toBeGreaterThan(1);
       for (const part of parts)
@@ -236,20 +225,30 @@ describe('학생부 (direction.md 68.1)', () => {
         ).not.toBeNull();
     }
     expect(within(group('지형 적성')).getAllByRole('button')).toHaveLength(9);
+    const emblem = within(group('학교')).getByRole('button', { name: '아비도스' });
+    expect(emblem.querySelector('.game-icon')?.getAttribute('style')).toContain('abydos.png');
   });
 
   it('shows the word alone where a 학교 or 지형 적성 picture is missing', async () => {
     serve(list);
     await open();
     const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    expect(within(panel).getByRole('button', { name: '아비도스' }).textContent).toBe('아비도스');
+    expect(within(panel).getByRole('button', { name: '트리니티' }).textContent).toBe('트리니티');
     expect(within(panel).getByRole('button', { name: 'SS' }).textContent).toBe('SS');
   });
 
-  it('filters by 학교, 무기 종류 and 획득 유형, a student without the field matching none', async () => {
+  it('offers a 학교 chip per school in the list, and filters by 학교, 무기 종류 and 획득 유형', async () => {
     serve(list);
     const router = await open();
     const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    const schoolGroup = [...panel.querySelectorAll('fieldset')].find(
+      (each) => each.querySelector('legend')?.textContent === '학교',
+    ) as HTMLElement;
+    expect(
+      within(schoolGroup)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual(['아비도스', '트리니티']);
     await click(within(panel).getByRole('button', { name: '아비도스' }));
     expect(router.state.location.search).toBe('?school=Abydos');
     expect(cardNames()).toEqual(['가나']);

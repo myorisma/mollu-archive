@@ -6,6 +6,7 @@ import {
   bookCountLine,
   bookFilterCount,
   bookQuery,
+  bookSchools,
   EMPTY_BOOK,
   filterBook,
   parseBook,
@@ -142,7 +143,7 @@ describe('학생부 redo groups (Step 12 plan A2.1 item 3)', () => {
     recruitKind: 'regular',
   });
   const B = student(102, '나', {
-    school: 'Odyssey',
+    school: 'Nowhere',
     weaponType: 'AR',
     terrain: aptitude('s', 'b', 'ss'),
     recruitKind: 'limited',
@@ -157,10 +158,32 @@ describe('학생부 redo groups (Step 12 plan A2.1 item 3)', () => {
   const SOME = [A, B, C, BLANK];
   const pick = (part: Partial<BookFilter>) => names(filterBook(SOME, { ...EMPTY_BOOK, ...part }));
 
-  it('match 학교 by code, 그 외 for any school not named, and nothing for a missing one', () => {
+  it('match 학교 by code, 그 외 for a school with no short name, and nothing for a missing one', () => {
     expect(pick({ schools: ['Abydos'] })).toEqual(['가']);
     expect(pick({ schools: ['ETC'] })).toEqual(['나']);
     expect(pick({ schools: ['Abydos', 'Gehenna'] })).toEqual(['가', '다']);
+  });
+
+  it('offer a chip per school in the list: the mock order, then by code, 그 외 last', () => {
+    const at = (id: number, school: string | null) => student(id, `s${id}`, { school });
+    const chips = bookSchools([
+      at(1, 'Sakugawa'),
+      at(2, 'ETC'),
+      at(3, 'Trinity'),
+      at(4, 'Odyssey'),
+      at(5, 'Abydos'),
+      at(6, 'Abydos'),
+      at(7, 'Nowhere'),
+      at(8, null),
+    ]);
+    expect(chips).toEqual([
+      { value: 'Abydos', label: '아비도스' },
+      { value: 'Trinity', label: '트리니티' },
+      { value: 'Odyssey', label: '오디세이아' },
+      { value: 'Sakugawa', label: '사쿠가와 중학교' },
+      { value: 'ETC', label: '그 외' },
+    ]);
+    expect(bookSchools([at(1, 'Gehenna')]).map((chip) => chip.value)).toEqual(['Gehenna']);
   });
 
   it('match 무기 종류 and 획득 유형', () => {

@@ -18,6 +18,7 @@ import {
   bookCountLine,
   bookFilterCount,
   bookQuery,
+  bookSchools,
   EMPTY_BOOK,
   filterBook,
   parseBook,
@@ -54,6 +55,7 @@ export function StudentBookPage() {
   // Until the list says otherwise, some student has a 출시일 (the default order is 최신순).
   const defaultOrder = defaultSort(data?.anyReleasedOn ?? true);
   const { filter, order, setBoth } = useAddressFilter(defaultOrder);
+  const schools = useMemo(() => bookSchools(data?.students ?? []), [data]);
   const filters = bookFilterCount(filter);
   const reset = () => setBoth(EMPTY_BOOK, order);
   const state: FilterState = {
@@ -64,7 +66,11 @@ export function StudentBookPage() {
     setOrder: (next) => setBoth(filter, next),
     orders: BOOK_ORDERS,
     moreGroups: (
-      <BookGroups filter={filter} set={(part) => setBoth({ ...filter, ...part }, order)} />
+      <BookGroups
+        filter={filter}
+        set={(part) => setBoth({ ...filter, ...part }, order)}
+        schools={schools}
+      />
     ),
     count: filters,
     reset,

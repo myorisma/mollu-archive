@@ -58,26 +58,57 @@ export const EMPTY_BOOK: BookFilter = {
   recruitKinds: [],
 };
 
-/** 그 외: every school not named before it (ETC and the schools with one or two students). */
+/** 그 외: ETC and every school with no Korean short name. */
 export const OTHER_SCHOOL = 'ETC';
 
-/** The 학교 group (68.1, the mock `book-filters`): SchaleDB codes and short names, in order. */
-export const SCHOOLS: readonly { value: string; label: string }[] = [
-  { value: 'Abydos', label: '아비도스' },
-  { value: 'Gehenna', label: '게헨나' },
-  { value: 'Millennium', label: '밀레니엄' },
-  { value: 'Trinity', label: '트리니티' },
-  { value: 'Hyakkiyako', label: '백귀야행' },
-  { value: 'Shanhaijing', label: '산해경' },
-  { value: 'RedWinter', label: '붉은겨울' },
-  { value: 'Valkyrie', label: '발키리' },
-  { value: 'SRT', label: 'SRT' },
-  { value: 'Arius', label: '아리우스' },
-  { value: 'Highlander', label: '하이랜더' },
-  { value: 'WildHunt', label: '와일드헌트' },
-  { value: 'Tokiwadai', label: '토키와다이 중학교' },
-  { value: OTHER_SCHOOL, label: '그 외' },
-];
+/**
+ * Short Korean names by SchaleDB `School` code (68.1, the mock `book-filters`); the mock's 13
+ * first, in its order.
+ */
+const SCHOOL_NAMES: Readonly<Record<string, string>> = {
+  Abydos: '아비도스',
+  Gehenna: '게헨나',
+  Millennium: '밀레니엄',
+  Trinity: '트리니티',
+  Hyakkiyako: '백귀야행',
+  Shanhaijing: '산해경',
+  RedWinter: '붉은겨울',
+  Valkyrie: '발키리',
+  SRT: 'SRT',
+  Arius: '아리우스',
+  Highlander: '하이랜더',
+  WildHunt: '와일드헌트',
+  Tokiwadai: '토키와다이 중학교',
+  Odyssey: '오디세이아',
+  Sakugawa: '사쿠가와 중학교',
+};
+const MOCK_ORDER = Object.keys(SCHOOL_NAMES).slice(0, 13);
+
+/** A school's chip value: its code when it has a short name, else 그 외. */
+const schoolValue = (school: string | null | undefined) =>
+  school == null ? null : Object.hasOwn(SCHOOL_NAMES, school) ? school : OTHER_SCHOOL;
+
+export type SchoolChip = { value: string; label: string };
+
+/**
+ * The 학교 chips of [students] (data-driven): every school with a student, the mock's 13 first in
+ * its order, then the rest by code, 그 외 last.
+ */
+export function bookSchools(students: readonly BookStudent[]): SchoolChip[] {
+  const present = new Set<string>();
+  for (const student of students) {
+    const value = schoolValue(student.school);
+    if (value !== null) present.add(value);
+  }
+  const rank = (code: string) => (code === OTHER_SCHOOL ? 2 : MOCK_ORDER.includes(code) ? 0 : 1);
+  return [...present]
+    .toSorted(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (rank(a) === 0 ? MOCK_ORDER.indexOf(a) - MOCK_ORDER.indexOf(b) : a.localeCompare(b)),
+    )
+    .map((value) => ({ value, label: SCHOOL_NAMES[value] ?? '그 외' }));
+}
 
 /** 무기 종류 (68.1): drawn in English, the Korean for screen readers. */
 export const WEAPON_TYPES: readonly { value: string; ko: string }[] = [
@@ -112,14 +143,10 @@ export const rankLabel = (rank: Rank) => rank.toUpperCase();
 export const BOOK_ORDERS: readonly SortOrder[] = ['latest', 'name'];
 
 const NO_ONE = new Map<number, never>();
-const NAMED_SCHOOLS = new Set(SCHOOLS.map((each) => each.value).filter((v) => v !== OTHER_SCHOOL));
 
 /** A missing value matches no pressed value of its group. */
 const inGroup = <T>(values: readonly T[], value: T | null | undefined) =>
   values.length === 0 || (value != null && values.includes(value));
-
-const schoolValue = (school: string | null | undefined) =>
-  school == null ? null : NAMED_SCHOOLS.has(school) ? school : OTHER_SCHOOL;
 
 /**
  * 지형 적성 (A2.1): a terrain and ranks, one of those ranks there; a terrain alone, S or better
@@ -194,7 +221,7 @@ const GROUPS = [
   ['defenseType', 'defenseTypes', DEFENSE_TYPES],
   ['position', 'positions', POSITIONS.map((each) => each.value)],
   ['role', 'tacticRoles', TACTIC_ROLES],
-  ['school', 'schools', SCHOOLS.map((each) => each.value)],
+  ['school', 'schools', [...Object.keys(SCHOOL_NAMES), OTHER_SCHOOL]],
   ['weapon', 'weaponTypes', WEAPON_TYPES.map((each) => each.value)],
   ['terrain', 'terrain', TERRAINS],
   ['rank', 'ranks', RANKS],
