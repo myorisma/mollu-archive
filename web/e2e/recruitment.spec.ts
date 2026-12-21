@@ -97,7 +97,10 @@ const FRESH = banner(3, '학생셋', { recorded: false, event: null });
 type Sent = { method: string; url: string; body: unknown };
 
 /** Serves the made-up API and keeps every write. */
-async function serve(page: Page, { empty = false } = {}): Promise<Sent[]> {
+async function serve(
+  page: Page,
+  { empty = false, stats = {} as Record<string, unknown> } = {},
+): Promise<Sent[]> {
   const sent: Sent[] = [];
   const students = [LONG, PLAIN, FRESH].map((b) => student(b.pickups[0].id, b.pickups[0].name));
   await page.route(`**${ART}`, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
@@ -137,6 +140,7 @@ async function serve(page: Page, { empty = false } = {}): Promise<Sent[]> {
           mileageTickets: 2,
           general: { pulls: 140, star3: 1, pickups: 1, namedPulls: 140 },
           fes: { pulls: 0, star3: 0, pickups: 0, namedPulls: 0 },
+          ...stats,
         },
       },
     }),
@@ -446,6 +450,88 @@ test('the stack field labels stay on one line on a phone', async ({ page }) => {
         `labels at ${width}`,
       )
       .toEqual([]);
+  }
+});
+
+/** Every match on one line: its text boxes all overlap (63.3, 63.5). */
+async function linesOf(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluateAll((cells) =>
+    cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const oneLine =
+        Math.max(...rects.map((rect) => rect.top)) < Math.min(...rects.map((rect) => rect.bottom));
+      return `${cell.textContent}: ${oneLine ? 1 : 'more'}`;
+    }),
+  );
+}
+
+test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in each pull field', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  // Design's large counts (63.3): 2,840 pulls, 104 ★3, 192,000 gems, 140회.
+  const pulls = { pulls: 2840, star3: 104, pickups: 40, namedPulls: 2840 };
+  await serve(page, {
+    stats: {
+      gemsSpent: 192000,
+      gemPulls: 1600,
+      ticketPulls: 1100,
+      freePulls: 140,
+      general: pulls,
+      fes: pulls,
+    },
+  });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment');
+    const stats = page.getByRole('main').getByRole('region', { name: '통계' });
+    await expect(stats.getByRole('row', { name: /^일반/ })).toContainText('2,840');
+    const lines = await linesOf(page, '.rr-stat-table th, .rr-stat-values dt');
+    expect
+      .soft(
+        lines.filter((line) => !line.endsWith(': 1')),
+        `통계 at ${width}`,
+      )
+      .toEqual([]);
+    // The header texts keep at least the 8px cell padding between them.
+    const gaps = await page.locator('.rr-stat-table thead th').evaluateAll((cells) => {
+      const boxes = cells.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return range.getBoundingClientRect();
+      });
+      return boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right));
+    });
+    expect.soft(Math.min(...gaps), `header gaps at ${width}: ${gaps}`).toBeGreaterThanOrEqual(8);
+    expect
+      .soft(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `no page overflow at ${width}`,
+      )
+      .toBeLessThanOrEqual(width);
+
+    await page.goto('/me/recruitment/1');
+    const main = page.getByRole('main');
+    for (const name of ['청휘석', '티켓', '무료']) {
+      const field = main.getByRole('textbox', { name, exact: true });
+      await field.fill('9999');
+      const fits = await field.evaluate(
+        (input) =>
+          `${input.scrollWidth} <= ${input.clientWidth}: ${input.scrollWidth <= input.clientWidth}`,
+      );
+      expect.soft(fits, `9999 in ${name} at ${width}`).toMatch(/true$/);
+    }
+    await expect(main.locator('.rr-sum')).toContainText('29997회');
+    // Only the pull row hides its unit: ★3 keeps its own.
+    await expect(main.locator('.rr-star-row .rr-unit')).toBeVisible();
+    expect
+      .soft(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `no form overflow at ${width}`,
+      )
+      .toBeLessThanOrEqual(width);
   }
 });
 

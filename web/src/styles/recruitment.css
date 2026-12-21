@@ -802,6 +802,11 @@
   .rr-hint-game {
     display: none;
   }
+
+  /* 9999 fits the pull fields at 320: their "회" goes; "모두 N회" under them keeps it (63.5). */
+  .rr-fields > .rr-number .rr-unit {
+    display: none;
+  }
 }
 
 .rr-number .ig-field {
@@ -1116,10 +1121,11 @@
   margin: 0;
 }
 
+/* Every cell one line, columns as wide as their text, 8px between cells (63.3). */
 .rr-stat-table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 .rr-stat-table th,
@@ -1127,6 +1133,11 @@
   padding: var(--space-1) 0;
   text-align: end;
   vertical-align: top;
+  white-space: nowrap;
+}
+
+.rr-stat-table tr > * + * {
+  padding-inline-start: var(--space-2);
 }
 
 .rr-stat-table thead th {
@@ -1159,6 +1170,17 @@
 .rr-stat-chips {
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
+}
+
+/* Labels stay on one line; a phone under 20rem takes one value per row (63.3). */
+.rr-stat-values dt {
+  white-space: nowrap;
+}
+
+@container rr (inline-size < 20rem) {
+  .rr-stat-values {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .rr-stat-chips {
