@@ -6,6 +6,7 @@ import mollu.archive.assets.EventPictureKind
 import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
+import mollu.archive.basedata.images.DetailPictureFiller
 import mollu.archive.basedata.images.EventPictureFiller
 import mollu.archive.basedata.images.RaidPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
@@ -104,6 +105,13 @@ enum class BaseDataCommand(
      * 11.1). Sends no request.
      */
     FILL_RAID_PICTURES("fill-raid-pictures"),
+
+    /**
+     * Records the student detail pictures (school emblems, weapon pictures, skill icons, equipment
+     * icons, 애용품 pictures, gift icons) that a person uploaded from a local folder into
+     * detail_pictures (Step 12 plan A8). Sends no request.
+     */
+    FILL_DETAIL_PICTURES("fill-detail-pictures"),
 
     /**
      * Carries out the card picture jobs the web app left in the spool: uploads, copies and deletes
@@ -212,6 +220,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_RAID_PICTURES -> {
                     it.getBean(RaidPictureFiller::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FILL_DETAIL_PICTURES -> {
+                    it.getBean(DetailPictureFiller::class.java).run().exitCode
                 }
 
                 BaseDataCommand.CARD_PICTURE_WORKER -> {
