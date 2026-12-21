@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { csrfToken, MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { whiteBossArt, wordsUnder45 } from './contrast';
 import {
   createTactic,
   expectFits,
@@ -378,6 +379,27 @@ test("the list card's party 1 preview draws each face as tall as its card", asyn
     await page.goto('/tactics');
     await expectPreviewFacesFill(page, `list ${width}`);
   }
+});
+
+// 5.8 (2026-12-21): over a near-white picture a list card's colored type word passes 4.5:1. The
+// text shadow is left out of the measure.
+test('the list card keeps its type word at 4.5:1 over a white picture, at 1280 and 390', async ({
+  page,
+  context,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  const id = await createTactic(context, page, FIRST_FIELDS);
+  await send(context, page, 'PATCH', `/api/v1/tactics/${id}/visibility`, { visibility: 'public' });
+  await whiteBossArt(page);
+  const under: string[] = [];
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/tactics');
+    const card = page.locator('.mine-link').first();
+    await expect(card).toBeVisible();
+    for (const word of await wordsUnder45(page, card)) under.push(`${width}: ${word}`);
+  }
+  expect(under).toEqual([]);
 });
 
 // In forced colors the 상세 조건 chevron takes the button's system text color, on a dark system

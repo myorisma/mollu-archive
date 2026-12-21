@@ -317,7 +317,8 @@
 
 /* The row's own band of the card gradient: a long row (a long score, the like mark) reaches past
    the gradient's end over the boss picture, which may be bright. The band runs from the row's start
-   to 3rem past its end, soft at the top, the bottom and the right, behind the words. */
+   to 3rem past its end, soft at the top, the bottom and the right, behind the words. It is at the
+   gradient's start color: the type words stand right of where the gradient lightens (5.8). */
 .ig-meta::after {
   content: "";
   position: absolute;
@@ -326,8 +327,8 @@
   background: linear-gradient(
     to right,
     transparent,
-    var(--mine-scrim-mid) 30%,
-    var(--mine-scrim-mid) calc(100% - 3rem),
+    var(--mine-scrim-start) 30%,
+    var(--mine-scrim-start) calc(100% - 3rem),
     transparent
   );
   mask-image: linear-gradient(
@@ -637,9 +638,11 @@
     line-height: round(down, 1.5em, 1px);
   }
 
-  /* Below the band the whole card has the gradient: the row needs no band of its own. */
+  /* Below the band the whole card has the gradient, but it lightens at 75% of the width, where the
+     type words stand: the row keeps a flat band for them (52.1). */
   .ig-meta:where(:not(.future-card *))::after {
-    content: none;
+    content: "";
+    background: linear-gradient(to right, var(--mine-scrim-start) calc(100% - 3rem), transparent);
   }
 
   .ig-party {
