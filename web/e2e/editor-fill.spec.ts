@@ -139,6 +139,13 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
   await openFilled(page, context);
   const heading = page.getByRole('main').getByRole('heading', { level: 1 });
   const close = page.locator('.toast').getByRole('button', { name: '닫기' });
+  // Fills again, then waits for its own toast: the one 되돌리기 or 닫기 just took away fades out
+  // with its buttons still showing, and a press can land on it before the new one is drawn.
+  const fillAgain = async () => {
+    await fill(page).press('Enter');
+    await expect(page.locator('.toast.is-leaving')).toHaveCount(0);
+    await expect(takeBack(page)).toBeVisible();
+  };
 
   // Another party is shown: 되돌리기 goes back to the one it changes.
   await fill(page).press('Enter');
@@ -151,8 +158,7 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
   await expect(fill(page)).toBeFocused();
 
   // 닫기 there changes no party: the page's heading.
-  await fill(page).press('Enter');
-  await expect(takeBack(page)).toBeVisible();
+  await fillAgain();
   await page.getByRole('tab', { name: /^파티2/ }).click();
   await close.press('Enter');
   await expect(heading).toBeFocused();
@@ -163,8 +169,7 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
   const fold = page.locator('.party-panel:not([hidden]) .growth > summary');
   for (const button of [close, takeBack(page)]) {
     await level(page).fill('1');
-    await fill(page).press('Enter');
-    await expect(takeBack(page)).toBeVisible();
+    await fillAgain();
     await fold.click();
     await expect(fill(page)).toBeHidden();
     await button.press('Enter');
