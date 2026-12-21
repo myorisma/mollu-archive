@@ -335,13 +335,14 @@ class DetailPictureFillTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `every pinned picture is a distinct file and no two codes of a kind share a key`() {
+    fun `every kind is pinned and no two codes of a kind share a key`() {
+        // Two codes may pin the same bytes: two students can share one weapon picture. Their keys
+        // still differ, since the key starts with the code.
         for (kind in DetailPictureKind.entries) {
             val pictures = kind.pictures
+            assertTrue(pictures.isNotEmpty(), kind.value)
             assertEquals(pictures.size, pictures.map { it.code.lowercase() }.toSet().size, kind.value)
             assertTrue(pictures.all { Regex("[0-9a-f]{64}").matches(it.sha256) }, kind.value)
         }
-        val all = DetailPictureKind.entries.flatMap { it.pictures }
-        assertEquals(all.size, all.map { it.sha256 }.toSet().size)
     }
 }
