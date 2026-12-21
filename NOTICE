@@ -18,3 +18,9 @@ exceptions:
 - Blue Archive and its game content are not covered by the Apache License. The rights to them
   belong to NEXON and NEXON Games. Mollu Archive is an unofficial fan site and is not
   affiliated with them.
+
+This product includes software adapted from Mollulog (몰루로그)
+(https://github.com/dtrippers/mollulog), licensed under the Apache License, Version 2.0:
+web/src/student/statCalculator.ts is adapted from app/domain/student-calculator.ts at commit
+31e60c1 and was changed by Mollu Archive (see the file's header). Mollulog has no NOTICE file of
+its own.
