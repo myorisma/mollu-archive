@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
-import type { Boss, StudentDetail } from '../api';
+import type { StudentDetail } from '../api';
 import {
   fakeServer,
   member,
@@ -11,27 +11,15 @@ import {
   settle,
   signupStatus,
 } from '../testing/fakeServer';
-import { detailStudent, statsRow, studentStats } from '../testing/studentDetail';
+import { detailStudent } from '../testing/studentDetail';
 
 // The student detail (spec 7 "Student"; Step 12 plan A2.2, A6a, A10 W5; direction.md 68.6–68.8),
-// on made-up students, bosses and rows.
+// on made-up students.
 
 afterEach(() => {
   cleanup();
-});
-
-const boss = (key: string, name: string): Boss => ({
-  key,
-  name,
-  armorType: 'heavy',
-  attackType: 'explosion',
-  attackTypeInsane: 'pierce',
-  bannerFace: { x: 50, y: 50, scale: 1 },
-  insaneFace: { x: 50, y: 50, scale: 1 },
-  lobbyBackgrounds: [],
-  supportsGrandAssault: true,
-  supportsTotalAssault: true,
-  terrains: ['outdoor', 'street', 'indoor'],
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const FORM_1 = detailStudent(101, '가나(무장)', {
@@ -49,52 +37,15 @@ const SWIM = detailStudent(103, '가나(수영복)', {
   alts: [{ id: 101, name: '가나(무장)', imageUrl: null }],
 });
 
-/** Twelve rows: the 능력치 aside shows five, 택틱 통계 ten then 더 보기. */
-const ROWS = Array.from({ length: 12 }, (_, i) =>
-  statsRow(i + 1, {
-    bossKey: i % 2 === 0 ? 'boss-a' : 'boss-b',
-    difficulty: i === 11 ? 'torment' : 'insane',
-    tacticCount: i === 11 ? 12 : 1,
-    publicTacticCount: i === 11 ? 37 : 4,
-    assistOnlyCount: i === 11 ? 3 : 0,
-  }),
-);
-
 type Routes = Parameters<typeof fakeServer>[0];
 
 function serve(extra: Routes = {}) {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
-    'GET /api/v1/bosses': () =>
-      Response.json({ bosses: [boss('boss-a', '가보스'), boss('boss-b', '나보스')] }),
-    'GET /api/v1/students': () =>
-      Response.json({
-        anyReleasedOn: false,
-        students: [
-          { ...detailStudent(201, '다라'), imageUrl: '/i/201.webp' },
-          { ...detailStudent(202, '마바사아자차카타파하'), imageUrl: null },
-        ],
-      }),
     'GET /api/v1/students/101': () => Response.json(FORM_1),
     'GET /api/v1/students/102': () => Response.json(FORM_2),
     'GET /api/v1/students/103': () => Response.json(SWIM),
-    'GET /api/v1/stats/students/101': () => Response.json(studentStats(101, ROWS)),
-    'GET /api/v1/stats/students/102': () => Response.json(studentStats(102, [])),
-    'GET /api/v1/stats/students/103': () => Response.json(studentStats(103, [])),
-    'GET /api/v1/stats/students/101/partners': () =>
-      Response.json({
-        studentId: 101,
-        tacticCount: 20,
-        partners: [
-          { studentId: 201, tacticCount: 13 },
-          { studentId: 202, tacticCount: 5 },
-        ],
-      }),
-    'GET /api/v1/stats/students/102/partners': () =>
-      Response.json({ studentId: 102, tacticCount: 0, partners: [] }),
-    'GET /api/v1/stats/students/103/partners': () =>
-      Response.json({ studentId: 103, tacticCount: 0, partners: [] }),
     ...extra,
   });
 }
@@ -161,9 +112,6 @@ describe('header (68.6)', () => {
         }),
       'GET /api/v1/students/7': () =>
         Response.json(detailStudent(7, '안다', { releasedGlobal: false })),
-      'GET /api/v1/stats/students/7': () => Response.json(studentStats(7, [])),
-      'GET /api/v1/stats/students/7/partners': () =>
-        Response.json({ studentId: 7, tacticCount: 0, partners: [] }),
     });
     await open('/students/7');
     expect(spoken(heading())).toBe('안다, 예정');
@@ -195,14 +143,13 @@ describe('header (68.6)', () => {
 });
 
 describe('tabs (68.6)', () => {
-  it('lists the five tabs, 능력치 first, and keeps the chosen one in the address with replace', async () => {
+  it('lists the four tabs, 능력치 first, and keeps the chosen one in the address with replace', async () => {
     serve();
     const router = await open('/students/101');
     expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual([
       '능력치',
       '스킬',
       '고유 무기',
-      '택틱 통계',
       '프로필',
     ]);
     expect(tab('능력치').getAttribute('aria-selected')).toBe('true');
@@ -331,15 +278,6 @@ describe('능력치 (68.7)', () => {
     expect(screen.queryByRole('button', { name: '내 학생 값' })).toBeNull();
   });
 
-  it('shows the first five boss rows beside the stats', async () => {
-    serve();
-    await open('/students/101');
-    const aside = screen.getByRole('complementary', { name: '이 학생이 쓰인 보스' });
-    expect(within(aside).getAllByRole('link')).toHaveLength(5);
-    await click(within(aside).getByRole('button', { name: /택틱 통계에서 12개 보스 모두 보기/ }));
-    expect(tab('택틱 통계').getAttribute('aria-selected')).toBe('true');
-  });
-
   it('shows the error line without 다시 시도 when the stats are missing', async () => {
     serve({ 'GET /api/v1/students/101': () => Response.json({ ...FORM_1, stats: null }) });
     await open('/students/101');
@@ -392,49 +330,6 @@ describe('스킬 and 고유 무기 (68.7)', () => {
   });
 });
 
-describe('택틱 통계 (68.8)', () => {
-  it('shows 출전률 and the 조력 count per row, ten rows then 더 보기', async () => {
-    serve();
-    await open('/students/101?tab=tactics');
-    const rows = () => document.querySelectorAll<HTMLAnchorElement>('.sd-lookup .sd-row');
-    expect(rows()).toHaveLength(10);
-    const newest = rows()[0];
-    expect(spoken(newest)).toContain('출전률 37개 중 12개 · 32%');
-    expect(spoken(newest)).toContain('조력자로만 쓰인 택틱 3개');
-    await press('더 보기');
-    expect(rows()).toHaveLength(12);
-    expect(
-      screen.getByRole('link', { name: /이 학생이 나오는 택틱 전체 보기\(23개\)/ }),
-    ).toBeTruthy();
-  });
-
-  it('lists 함께 쓰는 학생 with their counts and shares', async () => {
-    serve();
-    await open('/students/101?tab=tactics');
-    const partners = screen.getByRole('region', { name: '함께 쓰는 학생' });
-    expect(within(partners).getByText('공개 택틱 20개 기준 · 같은 택틱에 나온 횟수')).toBeTruthy();
-    const links = within(partners).getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/students/201',
-      '/students/202',
-    ]);
-    expect(links[0].textContent).toContain('13개 65%');
-  });
-
-  it('shows the partners error alone with 다시 시도, and no block without a public tactic', async () => {
-    serve({ 'GET /api/v1/stats/students/101/partners': () => problem(500) });
-    await open('/students/101?tab=tactics');
-    const partners = screen.getByRole('region', { name: '함께 쓰는 학생' });
-    expect(within(partners).getByRole('button', { name: '다시 시도' })).toBeTruthy();
-    expect(document.querySelectorAll('.sd-lookup .sd-row')).toHaveLength(10);
-    cleanup();
-    serve();
-    await open('/students/102?tab=tactics');
-    expect(screen.getByText('아직 이 학생이 나오는 공개 택틱이 없습니다.')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: '함께 쓰는 학생' })).toBeNull();
-  });
-});
-
 describe('프로필 (68.8)', () => {
   const withGifts = (changes: Partial<StudentDetail>) =>
     serve({ 'GET /api/v1/students/101': () => Response.json({ ...FORM_1, ...changes }) });
@@ -480,3 +375,69 @@ describe('프로필 (68.8)', () => {
     expect(screen.queryByRole('region', { name: '좋아하는 선물' })).toBeNull();
   });
 });
+
+describe('tactic link (user 2026-12-22)', () => {
+  it('links to the tactic list filtered by the student and asks for no tactic numbers', async () => {
+    const server = serve();
+    await open('/students/101');
+    expect(
+      screen.getByRole('link', { name: /이 학생이 나오는 택틱 보기/ }).getAttribute('href'),
+    ).toBe('/tactics?include=101');
+    expect(server.requests().some((request) => request.includes('/stats/'))).toBe(false);
+  });
+});
+
+/** A window [width] wide and [height] high with the student part [part] high, as jsdom draws none. */
+function sized(width: number, height: number, part: number) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    width,
+  } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(part);
+  vi.stubGlobal('innerHeight', height);
+}
+
+describe('wide screen (user 2026-12-22)', () => {
+  it('draws 능력치 beside the tabs from 96rem, the tabs starting at 스킬', async () => {
+    sized(1600, 1000, 600);
+    await openServed('/students/101');
+    expect(document.querySelector('.sd')?.classList.contains('is-wide')).toBe(true);
+    expect(screen.getAllByRole('tab').map((each) => each.textContent)).toEqual([
+      '스킬',
+      '고유 무기',
+      '프로필',
+    ]);
+    expect(tab('스킬').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('heading', { name: '능력치' })).toBeTruthy();
+    // 능력치 is in view: no growth line pointing to it.
+    expect(screen.queryByRole('button', { name: /능력치에서 바꾸기/ })).toBeNull();
+  });
+
+  it('keeps the student part sticky only while it fits the window', async () => {
+    sized(1600, 1000, 600);
+    await openServed('/students/101');
+    expect(document.querySelector('.sd-part1')?.classList.contains('is-sticky')).toBe(true);
+    cleanup();
+    sized(1600, 500, 600);
+    await openServed('/students/101');
+    expect(document.querySelector('.sd-part1')?.classList.contains('is-sticky')).toBe(false);
+  });
+
+  it('keeps the tabs alone below 96rem', async () => {
+    sized(1400, 1000, 600);
+    await openServed('/students/101');
+    expect(document.querySelector('.sd')?.classList.contains('is-wide')).toBe(false);
+    expect(tab('능력치').getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+async function openServed(at: string) {
+  serve();
+  return open(at);
+}

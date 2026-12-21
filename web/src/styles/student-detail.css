@@ -1,12 +1,44 @@
 /* The student detail (direction.md 68.6–68.8) ------------------------------------------------------ */
 
-/* Not held to the text column: the header and the tabs use the whole content width, and the tabs'
-   wide layouts go by it (64rem: the 능력치 aside and 함께 쓰는 학생 beside the rows; 56rem: the
-   profile's two columns).
-   shortcut: wide layout pending new mocks; above 1440px the page only grows, no new layout. */
+/* Not held to the text column: the header and the tabs use the whole content width, and the
+   profile's two columns (56rem) go by it. From 96rem of it the page has three parts (.is-wide,
+   set by the page): the student, 능력치 and the other tabs. */
 .page > .sd {
   max-width: none;
   container: sd / inline-size;
+}
+
+/* The three parts (user 2026-12-22): the student 25rem, 능력치 34rem, the other tabs the rest. One
+   page scroll; the student sticks only while it fits the window (.is-sticky, set by the page). */
+.sd.is-wide .sd-parts {
+  display: grid;
+  grid-template-columns: 25rem 34rem minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.sd-part1.is-sticky {
+  position: sticky;
+  top: 16px;
+}
+
+.sd-part2,
+.sd-part3 {
+  min-width: 0;
+}
+
+/* Inside a part, the parts' own width drives the 40rem and 56rem rules. */
+.sd.is-wide .sd-part2,
+.sd.is-wide .sd-part3 {
+  container: sd / inline-size;
+}
+
+.sd.is-wide .sd-header {
+  flex-direction: column;
+}
+
+.sd.is-wide .sd-tabs {
+  margin-top: 0;
 }
 
 /* "‹ 학생부" (51.2b): xs Bold --link, a 44px place. */
@@ -56,6 +88,19 @@
   min-width: 0;
 }
 
+/* The tactic link (user 2026-12-22): sm Bold --link, a 44px place. */
+.sd-tactic-link {
+  margin: 0;
+}
+
+.sd-tactic-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
 /* "상반신 | 전신" (5.11): parts at least 5.5rem. */
 .sd-switch {
   margin-bottom: var(--space-3);
@@ -67,7 +112,8 @@
 }
 
 /* The pictures' frame (68.2): 2px --line-strong, 8px corners, --face-ground behind. Never scaled
-   up: the full body has only its maximums, the upper body its original 200×226. */
+   up: the full body has only its maximums, the upper body its original 200×226.
+   shortcut: the 전신 default zoom (fit by height) waits for the next mocks; plain fit for now. */
 .sd-full,
 .sd-upper {
   display: block;
@@ -373,25 +419,6 @@
   margin: 0 0 var(--space-3);
   color: var(--ink-muted);
   font-size: var(--size-xs);
-}
-
-/* 능력치: the column and, from 64rem, the aside (24–30rem) on the right. */
-.sd-stat-layout {
-  display: grid;
-  gap: var(--space-5);
-  align-items: start;
-}
-
-@container sd (inline-size >= 64rem) {
-  .sd-stat-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(24rem, 30rem);
-  }
-}
-
-@container sd (inline-size < 64rem) {
-  .sd-aside {
-    display: none;
-  }
 }
 
 .sd-column {
@@ -773,267 +800,7 @@
   font-weight: 700;
 }
 
-/* 택틱 통계 (68.8): the rows and, from 64rem, 함께 쓰는 학생 beside them. */
-.sd-tactics {
-  display: grid;
-  gap: var(--space-5);
-  align-items: start;
-}
-
-@container sd (inline-size >= 64rem) {
-  .sd-tactics {
-    grid-template-columns: minmax(0, 46rem) minmax(20rem, 22rem);
-  }
-}
-
-.page .sd-lookup h2,
-.page .sd-aside h2 {
-  margin: 0 0 var(--space-2);
-}
-
-.sd-partner-list {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sd-partner {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  min-height: 52px;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.sd-partner-face {
-  flex: none;
-  box-sizing: border-box;
-  width: 44px;
-  height: 44px;
-  border: 2px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--face-ground);
-  object-fit: cover;
-}
-
-.sd-partner-text {
-  display: grid;
-  flex: 1;
-  gap: 4px;
-  min-width: 0;
-}
-
-.sd-partner-top {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: space-between;
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
-.sd-partner-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sd-partner-count {
-  flex: none;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-.sd-partner-count b {
-  color: var(--ink);
-}
-
-.sd-partner-bar {
-  display: block;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--mist);
-}
-
-.sd-partner-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--sky);
-}
-
-.sd-rows {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A row is the board card's band, short (5.9): 4.75rem, the art right of the words. */
-.sd-row {
-  --card-h: 4.75rem;
-  --band-h: 4.75rem;
-  --info: min(24rem, 62%);
-  position: relative;
-  display: block;
-  box-sizing: border-box;
-  height: var(--card-h);
-  overflow: hidden;
-  isolation: isolate;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--mine-ground);
-  color: #fff;
-  text-decoration: none;
-}
-
-.sd-row:hover {
-  border-color: var(--line-strong);
-  color: #fff;
-  text-decoration: none;
-}
-
-.sd-row:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-/* The words stop before the count. */
-.sd-row .ig-text {
-  right: 8rem;
-}
-
-.sd-row .ig-meta {
-  margin-top: 4px;
-}
-
-.sd-content {
-  font-size: var(--size-2xs);
-  white-space: nowrap;
-}
-
-/* The count at the right end on its own dark fade, reached 26px into it: white passes 4.5:1 over
-   any art. */
-.sd-count {
-  position: absolute;
-  inset-block: 0;
-  right: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-end;
-  padding: 0 var(--space-4) 0 calc(26px + var(--space-2));
-  background: linear-gradient(to right, transparent, rgb(10 22 38 / 0.72) 26px);
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
-  white-space: nowrap;
-}
-
-.sd-count-n {
-  display: inline-flex;
-  gap: 2px;
-  align-items: baseline;
-  line-height: 1.1;
-}
-
-.sd-count-n b {
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.sd-count-n small {
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
-/* 출전률 (68.8): 2xs Bold, one line. */
-.sd-rate,
-.sd-assist {
-  font-size: var(--size-2xs);
-  font-weight: 700;
-}
-
-.sd-assist {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  margin-top: 2px;
-}
-
-/* The in-game 조력자 badge (27), 13 × 17; the CSS "A" box while the sprite is missing. */
-.sd-assist-badge {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: 13px;
-  height: 17px;
-  border: 1px solid #e6f4ff;
-  border-radius: 2px;
-  background: linear-gradient(#5db4f6, #2a7ad6);
-  font-size: var(--size-2xs);
-  line-height: 1;
-  text-shadow: none;
-}
-
-.sd-assist-badge.is-sprite {
-  border: none;
-  border-radius: 0;
-  background: var(--icon) center / 100% 100% no-repeat;
-}
-
-/* 더 보기: the small ig-sub, centred, at least 10rem. */
-.sd-more {
-  margin: var(--space-3) 0 0;
-  text-align: center;
-}
-
-.sd-more-button {
-  min-width: 10rem;
-}
-
-/* 전체 보기 after a 1px rule: sm Bold --link, 44px high. */
-.sd-all {
-  margin: var(--space-4) 0 0;
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--line);
-}
-
-.sd-all a,
-.sd-all .text-action {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  font-size: var(--size-sm);
-  font-weight: 700;
-}
-
-/* Phone (68.3): the same row, the art on the right, the words up to 4.5rem from the right edge,
-   and the row grows with its words. The board card's phone strip (my-tactics.css) leaves it out. */
-@media (width < 40rem) {
-  .sd-row {
-    --info: 11rem;
-    --band-h: 5.5rem;
-    height: auto;
-    min-height: var(--card-h);
-  }
-
-  .sd-row .ig-text {
-    position: relative;
-    inset: auto;
-    padding: var(--space-2) 7.5rem var(--space-2) var(--space-4);
-  }
-
-  .sd-count {
-    padding-inline-end: var(--space-3);
-  }
-}
-
-/* 프로필 (68.8): the table, and beside it from 56rem 소개 and 좋아하는 선물.
-   shortcut: above 1440px nothing new: the wide layout is pending new mocks. */
+/* 프로필 (68.8): the table, and beside it from 56rem 소개 and 좋아하는 선물. */
 .sd-profile {
   display: grid;
   gap: var(--space-4);
@@ -1139,10 +906,6 @@
 }
 
 @media (forced-colors: active) {
-  .sd-row {
-    border-color: CanvasText;
-  }
-
   .sd-tab[aria-selected="true"] {
     border-bottom-color: Highlight;
   }

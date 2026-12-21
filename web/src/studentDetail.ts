@@ -1,12 +1,4 @@
-import type {
-  FavoriteGift,
-  MemberSpec,
-  Student,
-  StudentDetail,
-  StudentPartners,
-  StudentSkill,
-  StudentStatsRow,
-} from './api';
+import type { FavoriteGift, MemberSpec, StudentDetail, StudentSkill } from './api';
 import { TERRAIN_LABELS } from './labels';
 import {
   type CalculatorStudent,
@@ -18,16 +10,10 @@ import {
   type StatKey,
 } from './student/statCalculator';
 import { TACTIC_LIMITS } from './tactic/limits';
-import { EMPTY_FILTER, filterQuery, type ListFilter } from './tactic/listFilter';
+import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // The student detail (spec 7 "Student"; Step 12 plan A2.2, A6a; direction.md 68.6–68.8): what the
-// page draws from `GET /students/{id}`, `GET /stats/students/{id}` and its partners. Pure.
-
-/** The rows shown at first and added by each 더 보기 (68.3). */
-export const ROW_STEP = 10;
-
-/** The rows on 능력치's aside on a wide screen (68.7). */
-export const ASIDE_ROWS = 5;
+// page draws from `GET /students/{id}`. Pure.
 
 /** The id in `/students/{id}`: digits from 1, small enough for the server's Int; else null. */
 export function parseStudentId(value: string | undefined): number | null {
@@ -41,7 +27,6 @@ export const TABS = [
   { value: 'stat', label: '능력치' },
   { value: 'skill', label: '스킬' },
   { value: 'weapon', label: '고유 무기' },
-  { value: 'tactics', label: '택틱 통계' },
   { value: 'profile', label: '프로필' },
 ] as const;
 
@@ -58,77 +43,11 @@ export function detailHref(id: number, tab: Tab): string {
   return tab === 'stat' ? `/students/${id}` : `/students/${id}?tab=${tab}`;
 }
 
-// The boss rows (68.3, 68.8) --------------------------------------------------------------------
+// The tactic link (user 2026-12-22: no tactic numbers on this page) ---------------------------
 
-/**
- * The rows newest first by `latestAt` (decision 8). The server sends them so; equal times keep its
- * order (boss order, content, difficulty).
- */
-export function sortRows(rows: readonly StudentStatsRow[]): StudentStatsRow[] {
-  return rows.toSorted((a, b) => Date.parse(b.latestAt) - Date.parse(a.latestAt));
-}
-
-const listHref = (filter: Partial<ListFilter>) =>
-  `/tactics?${filterQuery({ ...EMPTY_FILTER, ...filter })}`;
-
-/** The tactic list with the row's five filters and the student included (plan 3.2). */
-export function rowHref(row: StudentStatsRow, studentId: number): string {
-  return listHref({
-    boss: row.bossKey,
-    content: row.content,
-    terrain: row.terrain,
-    armorTypes: [row.armorType],
-    difficulty: row.difficulty,
-    include: [{ id: studentId, grade: null }],
-  });
-}
-
-/** "이 학생이 나오는 택틱 전체 보기" (decision 11): the list with the student included. */
+/** The tactic list with the student included (the list's own student filter). */
 export function allTacticsHref(studentId: number): string {
-  return listHref({ include: [{ id: studentId, grade: null }] });
-}
-
-/** The block's sample line (spec 6.4 sample size; 68.3). */
-export function sampleLine(tacticCount: number): string {
-  return `공개 택틱 ${tacticCount}개 기준 · 최근에 올라온 순`;
-}
-
-/** 출전률 (plan A6.4, 68.8): "37개 중 12개 · 32%", the share rounded to a whole percent. */
-export function rateLine(row: Pick<StudentStatsRow, 'tacticCount' | 'publicTacticCount'>): string {
-  return `${row.publicTacticCount}개 중 ${row.tacticCount}개 · ${percent(row.tacticCount, row.publicTacticCount)}%`;
-}
-
-function percent(part: number, whole: number): number {
-  return whole > 0 ? Math.round((part / whole) * 100) : 0;
-}
-
-export type PartnerRow = {
-  id: number;
-  name: string;
-  imageUrl: string | null;
-  count: number;
-  /** The share bar, whole percent of the student's tactics. */
-  share: number;
-};
-
-/** 함께 쓰는 학생 (68.8): names and faces from the list; a student the list lacks is left out. */
-export function partnerRows(
-  partners: StudentPartners,
-  students: ReadonlyMap<number, Student>,
-): PartnerRow[] {
-  return partners.partners.flatMap((partner) => {
-    const student = students.get(partner.studentId);
-    if (!student) return [];
-    return [
-      {
-        id: student.id,
-        name: student.name,
-        imageUrl: student.imageUrl ?? null,
-        count: partner.tacticCount,
-        share: percent(partner.tacticCount, partners.tacticCount),
-      },
-    ];
-  });
+  return `/tactics?${filterQuery({ ...EMPTY_FILTER, include: [{ id: studentId, grade: null }] })}`;
 }
 
 // The header (68.6) ----------------------------------------------------------------------------

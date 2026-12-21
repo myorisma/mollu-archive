@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Student, StudentStatsRow } from './api';
 import {
   aliasLine,
   allTacticsHref,
@@ -18,27 +17,20 @@ import {
   maxGrowth,
   parseStudentId,
   parseTab,
-  partnerRows,
   pictureView,
   potentialApplies,
-  rateLine,
   resolveGrowth,
-  rowHref,
-  sampleLine,
   skillLevelLabel,
   skillRows,
-  sortRows,
   statText,
   weaponBonusLine,
   weaponStateLine,
   weaponUnlocks,
 } from './studentDetail';
-import { detailStudent, statsRow } from './testing/studentDetail';
+import { detailStudent } from './testing/studentDetail';
 
 // The student detail's data shaping (Step 12 plan A2.2, A6a; direction.md 68.6–68.8). Made-up
-// students and rows.
-
-const row = (changes: Partial<StudentStatsRow>) => statsRow(1, changes);
+// students.
 
 describe('address', () => {
   it('reads the student id and the tab, 능력치 by default', () => {
@@ -47,55 +39,17 @@ describe('address', () => {
     expect(parseStudentId('12a')).toBeNull();
     expect(parseTab(new URLSearchParams('tab=weapon'))).toBe('weapon');
     expect(parseTab(new URLSearchParams('tab=voice'))).toBe('stat');
+    // The tactic numbers left the page (2026-12-22): an old ?tab=tactics opens 능력치.
+    expect(parseTab(new URLSearchParams('tab=tactics'))).toBe('stat');
     expect(parseTab(new URLSearchParams(''))).toBe('stat');
     expect(detailHref(5, 'stat')).toBe('/students/5');
     expect(detailHref(5, 'profile')).toBe('/students/5?tab=profile');
   });
 });
 
-describe('boss rows', () => {
-  it('orders the rows newest first and keeps the server order between equal times', () => {
-    const rows = [
-      row({ bossKey: 'old', latestAt: '2026-11-01T00:00:00Z' }),
-      row({ bossKey: 'tie-1', latestAt: '2026-12-10T00:00:00Z' }),
-      row({ bossKey: 'new', latestAt: '2026-12-20T09:00:00Z' }),
-      row({ bossKey: 'tie-2', latestAt: '2026-12-10T00:00:00Z' }),
-    ];
-    expect(sortRows(rows).map((each) => each.bossKey)).toEqual(['new', 'tie-1', 'tie-2', 'old']);
-  });
-
-  it('links a row to the list with its five filters and the student included', () => {
-    const href = rowHref(row({ bossKey: 'boss-b', difficulty: 'torment' }), 7);
-    const query = new URLSearchParams(href.split('?')[1]);
-    expect(query.get('boss')).toBe('boss-b');
-    expect(query.get('difficulty')).toBe('torment');
-    expect(query.getAll('include')).toEqual(['7']);
+describe('tactic link', () => {
+  it('links to the tactic list with the student included', () => {
     expect(allTacticsHref(7)).toBe('/tactics?include=7');
-    expect(sampleLine(37)).toBe('공개 택틱 37개 기준 · 최근에 올라온 순');
-  });
-
-  it('writes 출전률 as "M개 중 n개 · p%", rounded to a whole percent', () => {
-    expect(rateLine({ tacticCount: 12, publicTacticCount: 37 })).toBe('37개 중 12개 · 32%');
-    expect(rateLine({ tacticCount: 1, publicTacticCount: 3 })).toBe('3개 중 1개 · 33%');
-    expect(rateLine({ tacticCount: 0, publicTacticCount: 0 })).toBe('0개 중 0개 · 0%');
-  });
-
-  it('names the partners from the list and leaves out one the list lacks', () => {
-    const list = new Map<number, Student>([
-      [2, { ...detailStudent(2, '나나'), imageUrl: '/i/2.webp' }],
-    ]);
-    const rows = partnerRows(
-      {
-        studentId: 1,
-        tacticCount: 8,
-        partners: [
-          { studentId: 2, tacticCount: 6 },
-          { studentId: 3, tacticCount: 2 },
-        ],
-      },
-      list,
-    );
-    expect(rows).toEqual([{ id: 2, name: '나나', imageUrl: '/i/2.webp', count: 6, share: 75 }]);
   });
 });
 

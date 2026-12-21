@@ -11,11 +11,6 @@ export type StudentWeapon = components['schemas']['StudentWeaponResponse'];
 export type EquipmentSlot = components['schemas']['EquipmentSlotResponse'];
 export type StudentGear = components['schemas']['StudentGearResponse'];
 export type FavoriteGift = components['schemas']['FavoriteGiftResponse'];
-/** The reverse lookup by student (spec 6.4, 8 `GET /stats/students/{id}`). */
-export type StudentStats = components['schemas']['StudentStatsResponse'];
-export type StudentStatsRow = components['schemas']['StudentStatsRow'];
-/** 함께 쓰는 학생 (plan A6.3, `GET /stats/students/{id}/partners`). */
-export type StudentPartners = components['schemas']['StudentPartnersResponse'];
 export type StudentExTag = components['schemas']['StudentExTag'];
 export type BossList = components['schemas']['BossListResponse'];
 export type Boss = components['schemas']['BossResponse'];
@@ -281,16 +276,6 @@ export function fetchStudents(signal?: AbortSignal): Promise<StudentList> {
 /** @throws ApiError 404 `studentNotFound` for a student the list does not return. */
 export function fetchStudent(id: number, signal?: AbortSignal): Promise<StudentDetail> {
   return getJson<StudentDetail>(`/api/v1/students/${id}`, signal);
-}
-
-/** @throws ApiError 404 `studentNotFound` as [fetchStudent]. */
-export function fetchStudentStats(id: number, signal?: AbortSignal): Promise<StudentStats> {
-  return getJson<StudentStats>(`/api/v1/stats/students/${id}`, signal);
-}
-
-/** @throws ApiError 404 `studentNotFound` as [fetchStudent]. */
-export function fetchStudentPartners(id: number, signal?: AbortSignal): Promise<StudentPartners> {
-  return getJson<StudentPartners>(`/api/v1/stats/students/${id}/partners`, signal);
 }
 
 export function fetchBosses(signal?: AbortSignal): Promise<BossList> {

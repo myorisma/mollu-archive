@@ -537,8 +537,8 @@
 /* 390: the boss gets a band of its own on top, in the flow (a full party leaves no room beside the
    words): the whole picture across the card, a little shorter than the picture and cropped around
    the face's height. The words and the party follow. The scale is not used here. A 미래시 card
-   goes by its column instead (52.1) and a student detail row keeps its art on the right (68.3), so
-   these window rules leave them alone (:where keeps the selectors' weight). */
+   goes by its column instead (52.1), so these window rules leave it alone (:where keeps the
+   selectors' weight). */
 @media (width < 40rem) {
   .mine-item {
     --card-h: auto;
@@ -548,7 +548,7 @@
     padding: 0 var(--space-3) var(--space-2) var(--space-4);
   }
 
-  .ig-art:where(:not(.future-card *, .sd-row *)) {
+  .ig-art:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
     display: block;
@@ -558,14 +558,14 @@
     mask-image: linear-gradient(to bottom, #000 80%, transparent);
   }
 
-  .ig-boss:where(:not(.future-card *, .sd-row *)) {
+  .ig-boss:where(:not(.future-card *)) {
     top: clamp(-29%, 50% - var(--fy) * 1.29%, 0%);
     left: 0;
     width: 100%;
     height: auto;
   }
 
-  .ig-none:where(:not(.future-card *, .sd-row *)) {
+  .ig-none:where(:not(.future-card *)) {
     /* At the top of the band, above the strip's fade, so the longest name fits (direction.md 5.8). */
     top: 1.25rem;
     right: var(--space-4);
@@ -573,7 +573,7 @@
     font-size: var(--size-xl);
   }
 
-  .ig-scrim:where(:not(.future-card *, .sd-row *)) {
+  .ig-scrim:where(:not(.future-card *)) {
     background: linear-gradient(
       to right,
       var(--mine-scrim-start),
@@ -583,7 +583,7 @@
     mask-image: linear-gradient(to bottom, transparent 3.5rem, #000 5.5rem);
   }
 
-  .ig-text:where(:not(.future-card *, .sd-row *)) {
+  .ig-text:where(:not(.future-card *)) {
     position: relative;
     inset: auto;
   }
@@ -624,7 +624,7 @@
     line-clamp: 2;
   }
 
-  .ig-meta:where(:not(.future-card *, .sd-row *)) {
+  .ig-meta:where(:not(.future-card *)) {
     --meta-gap: 0.75rem;
     font-size: 0.8125rem;
   }
@@ -640,7 +640,7 @@
 
   /* Below the band the whole card has the gradient, but it lightens at 75% of the width, where the
      type words stand: the row keeps a flat band for them (52.1). */
-  .ig-meta:where(:not(.future-card *, .sd-row *))::after {
+  .ig-meta:where(:not(.future-card *))::after {
     content: "";
     background: linear-gradient(to right, var(--mine-scrim-start) calc(100% - 3rem), transparent);
   }

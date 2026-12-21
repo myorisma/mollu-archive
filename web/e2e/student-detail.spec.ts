@@ -1,11 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { StudentDetail } from '../src/api';
-import { detailStudent, statsRow, studentStats } from '../src/testing/studentDetail';
+import { detailStudent } from '../src/testing/studentDetail';
 
 // The student detail in the browser (spec 7 "Student"; Step 12 plan A2.2, A10 W5; direction.md
 // 68.6–68.8): the tabs in the address with replace, the growth state kept across tabs and reset by
-// a 폼 swap that keeps the tab and one history entry, the 능력치 aside on a wide screen only, and the
-// names on one line from 320 to 1920. Every answer is made up and served by the test.
+// a 폼 swap that keeps the tab and one history entry, the three parts from 96rem with the student
+// sticky only while it fits, and the names on one line from 320 to 1920. Every answer is made up
+// and served by the test.
 
 const FORM_1 = detailStudent(96_001, '세리나(크리스마스)', {
   formNo: 1,
@@ -32,37 +33,11 @@ const FORM_2 = detailStudent(96_002, '세리나(크리스마스)', {
   imageUrl: null,
 });
 
-const ROWS = Array.from({ length: 7 }, (_, at) =>
-  statsRow(at + 1, { tacticCount: at + 1, publicTacticCount: 10, assistOnlyCount: at % 2 }),
-);
-
-const PARTNERS = ['미사카 미코토', '쇼쿠호 미사키', '사쿠라코(아이돌)', '주리(아르바이트)'];
-
 async function serve(page: Page): Promise<void> {
   const json = (body: unknown) => ({ json: body });
   const student = (detail: StudentDetail) => json(detail);
-  await page.route('**/api/v1/students', (route) =>
-    route.fulfill(
-      json({
-        anyReleasedOn: false,
-        students: PARTNERS.map((name, at) => ({ ...detailStudent(96_100 + at, name), imageUrl: null })),
-      }),
-    ),
-  );
   await page.route('**/api/v1/students/96001', (route) => route.fulfill(student(FORM_1)));
   await page.route('**/api/v1/students/96002', (route) => route.fulfill(student(FORM_2)));
-  await page.route('**/api/v1/stats/students/*/partners', (route) =>
-    route.fulfill(
-      json({
-        studentId: 96_001,
-        tacticCount: 28,
-        partners: PARTNERS.map((_, at) => ({ studentId: 96_100 + at, tacticCount: 20 - at * 4 })),
-      }),
-    ),
-  );
-  await page.route('**/api/v1/stats/students/9600[12]', (route) =>
-    route.fulfill(json(studentStats(96_001, ROWS))),
-  );
 }
 
 const main = (page: Page) => page.getByRole('main');
@@ -108,15 +83,26 @@ test('the tabs keep one growth state; a 폼 swap keeps the tab, one history entr
   await expect(page).toHaveURL(/\/students$/);
 });
 
-test('the 능력치 aside shows five rows on a wide screen only', async ({ page }) => {
+test('three parts from 96rem; the student sticks only while it fits the window', async ({
+  page,
+}) => {
   await serve(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto('/students/96001');
-  const aside = main(page).getByRole('complementary', { name: '이 학생이 쓰인 보스' });
-  await expect(aside.locator('.sd-row')).toHaveCount(5);
-  await expect(aside.locator('.sd-rate').first()).toHaveText(/10개 중 7개 · 70%/);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(aside).toBeHidden();
+  await expect(main(page).locator('.sd.is-wide')).toBeVisible();
+  await expect(
+    main(page).locator('.sd-part2').getByRole('heading', { name: '능력치' }),
+  ).toBeVisible();
+  await expect(tab(page, '스킬')).toHaveAttribute('aria-selected', 'true');
+  const part1 = main(page).locator('.sd-part1');
+  await expect(part1).toHaveCSS('position', 'sticky');
+  // A window lower than the student part: it scrolls with the page.
+  await page.setViewportSize({ width: 1920, height: 240 });
+  await expect(part1).toHaveCSS('position', 'static');
+  // Below 96rem the tabs alone, 능력치 first.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(main(page).locator('.sd.is-wide')).toHaveCount(0);
+  await expect(tab(page, '능력치')).toHaveAttribute('aria-selected', 'true');
 });
 
 for (const width of [320, 390, 768, 1440, 1920]) {
@@ -129,9 +115,7 @@ for (const width of [320, 390, 768, 1440, 1920]) {
     expect(await cutLines(main(page).locator('.sd-badges > li'))).toEqual([]);
     expect(await cutLines(main(page).locator('.sd-form-plate > .segment'))).toEqual([]);
     expect(await cutLines(main(page).locator('.sd-tab'))).toEqual([]);
-    await tab(page, '택틱 통계').click();
-    await expect(main(page).locator('.sd-partner-name')).toHaveCount(PARTNERS.length);
-    expect(await cutLines(main(page).locator('.sd-partner-name, .sd-rate'))).toEqual([]);
+    expect(await cutLines(main(page).locator('.sd-tactic-link a'))).toEqual([]);
     // Nothing runs past the window sideways.
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

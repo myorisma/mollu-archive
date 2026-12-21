@@ -1,4 +1,12 @@
-import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Link,
   useLocation,
@@ -10,13 +18,8 @@ import {
 import { useAccount } from '../account';
 import {
   ApiError,
-  type Boss,
-  fetchBosses,
   fetchMyStudents,
   fetchStudent,
-  fetchStudentPartners,
-  fetchStudentStats,
-  fetchStudents,
   type MemberSpec,
   type StudentDetail,
 } from '../api';
@@ -27,12 +30,6 @@ import { useFace, usePicture } from '../components/StudentFace';
 import { ProfileTab } from '../components/student/ProfileTab';
 import { SkillTab, WeaponTab } from '../components/student/SkillTab';
 import { StatTab } from '../components/student/StatTab';
-import {
-  AsideRows,
-  type Lookup,
-  type Partners,
-  TacticsTab,
-} from '../components/student/TacticsTab';
 import { errorMessage } from '../errorMessages';
 import {
   ARMOR_TYPE_LABELS,
@@ -46,6 +43,7 @@ import {
 import { BOOK_PATH } from '../myStudents';
 import {
   aliasLine,
+  allTacticsHref,
   calculatorStudent,
   costumeFaces,
   detailHref,
@@ -57,7 +55,6 @@ import {
   type PictureView,
   parseStudentId,
   parseTab,
-  partnerRows,
   pictureView,
   TABS,
   type Tab,
@@ -82,11 +79,14 @@ type Profile = { student: StudentDetail; other: StudentDetail | null };
  */
 function StudentDetailView({ id }: { id: number }) {
   const profile = useProfile(id);
-  const lookup = useLookup(id);
-  const partners = usePartners(id);
   const [query, setQuery] = useSearchParams();
   const location = useLocation();
-  const tab = parseTab(query);
+  const page = useRef<HTMLDivElement>(null);
+  const wide = useWide(page);
+  // On a wide screen 능력치 is always drawn, so the tabs start at 스킬 (user 2026-12-22).
+  const tabs = wide ? TABS.filter((each) => each.value !== 'stat') : TABS;
+  const asked = parseTab(query);
+  const tab = wide && asked === 'stat' ? 'skill' : asked;
   // With replace, as the filters and the 폼 swap (68.6); the entry's state (from 학생부) stays.
   const setTab = (next: Tab) =>
     setQuery(next === 'stat' ? {} : { tab: next }, { replace: true, state: location.state });
@@ -100,14 +100,31 @@ function StudentDetailView({ id }: { id: number }) {
 
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocusOnData(heading, student !== null);
+  const part1 = useRef<HTMLDivElement>(null);
+  const fits = useFitsWindow(part1, wide && student !== null);
 
   if (profile.failed instanceof ApiError && profile.failed.status === 404) {
     return <GoHome notice="missing" />;
   }
   const name = student?.name;
   const panelId = 'sd-panel';
+  // Wide, 능력치 sits beside the tabs and its "능력치에서 바꾸기" has nowhere to go.
+  const openStat = wide ? null : () => setTab('stat');
+  const statTab = student && (
+    <StatTab
+      student={student}
+      growth={growth}
+      setGrowth={setGrowth}
+      reset={() => setGrowth(maxGrowth(calc))}
+      mine={
+        mine && student.releasedGlobal
+          ? () => setGrowth(growthFromMyStudent(calc, growth, mine))
+          : null
+      }
+    />
+  );
   return (
-    <div className="sd">
+    <div className={wide ? 'sd is-wide' : 'sd'} ref={page}>
       <title>{name ? `${name} · 학생부 · 몰루 아카이브` : '학생부 · 몰루 아카이브'}</title>
       <BackLink />
       {profile.failed ? (
@@ -124,53 +141,84 @@ function StudentDetailView({ id }: { id: number }) {
           불러오는 중입니다.
         </p>
       ) : (
-        <>
-          <Header profile={profile.data} currentId={id} tab={tab} heading={heading} />
-          <TabList tab={tab} onSelect={setTab} panelId={panelId} />
-          <div className="sd-panel" role="tabpanel" id={panelId} aria-labelledby={`sd-tab-${tab}`}>
-            {tab === 'stat' && (
-              <div className="sd-stat-layout">
-                <StatTab
+        <div className="sd-parts">
+          {/* Part 1, the student: sticky on a wide screen only while it fits the window.
+              shortcut: what else fills part 1 waits for the next mocks; the header as is. */}
+          <div ref={part1} className={wide && fits ? 'sd-part1 is-sticky' : 'sd-part1'}>
+            <Header profile={profile.data} currentId={id} tab={asked} heading={heading} />
+          </div>
+          {wide && <div className="sd-part2">{statTab}</div>}
+          <div className="sd-part3">
+            <TabList tabs={tabs} tab={tab} onSelect={setTab} panelId={panelId} />
+            <div
+              className="sd-panel"
+              role="tabpanel"
+              id={panelId}
+              aria-labelledby={`sd-tab-${tab}`}
+            >
+              {tab === 'stat' && statTab}
+              {tab === 'skill' && (
+                <SkillTab
                   student={student}
                   growth={growth}
-                  setGrowth={setGrowth}
-                  reset={() => setGrowth(maxGrowth(calc))}
-                  mine={
-                    mine && student.releasedGlobal
-                      ? () => setGrowth(growthFromMyStudent(calc, growth, mine))
-                      : null
-                  }
+                  setSkills={(skills) => setGrowth({ ...growth, skills })}
+                  openStat={openStat}
                 />
-                <AsideRows lookup={lookup.data} openTactics={() => setTab('tactics')} />
-              </div>
-            )}
-            {tab === 'skill' && (
-              <SkillTab
-                student={student}
-                growth={growth}
-                setSkills={(skills) => setGrowth({ ...growth, skills })}
-                openStat={() => setTab('stat')}
-              />
-            )}
-            {tab === 'weapon' && (
-              <WeaponTab student={student} growth={growth} openStat={() => setTab('stat')} />
-            )}
-            {tab === 'tactics' && (
-              <TacticsTab
-                lookup={lookup.data}
-                failed={lookup.failed}
-                retry={lookup.retry}
-                partners={partners.data}
-                partnersFailed={partners.failed}
-                retryPartners={partners.retry}
-              />
-            )}
-            {tab === 'profile' && <ProfileTab student={student} />}
+              )}
+              {tab === 'weapon' && (
+                <WeaponTab student={student} growth={growth} openStat={openStat} />
+              )}
+              {tab === 'profile' && <ProfileTab student={student} />}
+            </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   );
+}
+
+/** 96rem of content width: the three parts (user 2026-12-22); below it, the tabs alone. */
+const WIDE_REM = 96;
+
+/** Whether [element] is at least WIDE_REM wide, followed as it resizes. */
+function useWide(element: RefObject<HTMLElement | null>): boolean {
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const node = element.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const rem = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const check = () => setWide(node.getBoundingClientRect().width >= WIDE_REM * rem());
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [element]);
+  return wide;
+}
+
+/** The sticky part's top gap, as in student-detail.css. */
+const STICKY_TOP = 16;
+
+/**
+ * Whether [element] fits the window below the sticky gap; while it does not, it scrolls with the
+ * page (user 2026-12-22). Followed as either resizes.
+ */
+function useFitsWindow(element: RefObject<HTMLElement | null>, active: boolean): boolean {
+  const [fits, setFits] = useState(false);
+  useLayoutEffect(() => {
+    const node = element.current;
+    if (!active || !node || typeof ResizeObserver === 'undefined') return;
+    const check = () => setFits(node.offsetHeight + STICKY_TOP * 2 <= window.innerHeight);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(node);
+    window.addEventListener('resize', check);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', check);
+    };
+  }, [element, active]);
+  return fits;
 }
 
 // Data ------------------------------------------------------------------------------------------
@@ -209,51 +257,6 @@ function useProfile(id: number): Loaded<Profile> {
     const linked = student.linkedStudentId;
     const other = linked == null ? null : await fetchStudent(linked, signal).catch(() => null);
     return { student, other };
-  });
-}
-
-/** A page-wide promise asked once, asked again after a failure. */
-function once<T>(ask: () => Promise<T>): () => Promise<T> {
-  let held: Promise<T> | null = null;
-  return () => {
-    if (held === null) {
-      held = ask();
-      held.catch(() => {
-        held = null;
-      });
-    }
-    return held;
-  };
-}
-
-/** The rows, with the boss names and pictures of `GET /bosses` (asked once per page). */
-function useLookup(id: number): Loaded<Lookup> {
-  const bosses = useRef(
-    once(() =>
-      fetchBosses().then(
-        (list) => new Map<string, Boss>(list.bosses.map((boss) => [boss.key, boss])),
-      ),
-    ),
-  );
-  return useLoad(id, async (at, signal) => {
-    const [stats, map] = await Promise.all([fetchStudentStats(at, signal), bosses.current()]);
-    return { stats, bosses: map };
-  });
-}
-
-/** 함께 쓰는 학생, named and faced from `GET /students` (asked once per page). */
-function usePartners(id: number): Loaded<Partners> {
-  const students = useRef(
-    once(() =>
-      fetchStudents().then((list) => new Map(list.students.map((each) => [each.id, each]))),
-    ),
-  );
-  return useLoad(id, async (at, signal) => {
-    const [partners, map] = await Promise.all([
-      fetchStudentPartners(at, signal),
-      students.current(),
-    ]);
-    return { tacticCount: partners.tacticCount, rows: partnerRows(partners, map) };
   });
 }
 
@@ -353,6 +356,10 @@ function Header({
             </ul>
           </div>
         )}
+        {/* No tactic numbers here (user 2026-12-22): one plain link to the list. */}
+        <p className="sd-tactic-link">
+          <Link to={allTacticsHref(student.id)}>이 학생이 나오는 택틱 보기 ›</Link>
+        </p>
       </div>
     </div>
   );
@@ -671,18 +678,20 @@ function Costume({
 
 /** The WAI-ARIA tabs (as `PartyTabs`): arrows, Home and End move and choose. */
 function TabList({
+  tabs: shown,
   tab,
   onSelect,
   panelId,
 }: {
+  tabs: readonly (typeof TABS)[number][];
   tab: Tab;
   onSelect: (tab: Tab) => void;
   panelId: string;
 }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const selected = TABS.findIndex((each) => each.value === tab);
+  const selected = shown.findIndex((each) => each.value === tab);
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const last = TABS.length - 1;
+    const last = shown.length - 1;
     const next =
       event.key === 'ArrowRight'
         ? selected === last
@@ -699,12 +708,12 @@ function TabList({
               : null;
     if (next === null) return;
     event.preventDefault();
-    onSelect(TABS[next].value);
+    onSelect(shown[next].value);
     tabs.current[next]?.focus();
   }
   return (
     <div className="sd-tabs" role="tablist" aria-label="학생 정보 탭" onKeyDown={onKeyDown}>
-      {TABS.map((each, index) => (
+      {shown.map((each, index) => (
         <button
           key={each.value}
           ref={(element) => {

@@ -20,8 +20,19 @@ import { NO_STATS } from './StatTab';
 
 // The student detail's 스킬 and 고유 무기 tabs (direction.md 68.7).
 
-/** The growth line (68.7): the state in one row and "능력치에서 바꾸기 ›". */
-export function GrowthLine({ growth, openStat }: { growth: PageGrowth; openStat: () => void }) {
+/**
+ * The growth line (68.7): the state in one row and "능력치에서 바꾸기 ›"; none on a wide screen,
+ * where 능력치 is beside the tab (as the wide mocks).
+ */
+export function GrowthLine({
+  growth,
+  openStat,
+}: {
+  growth: PageGrowth;
+  /** Null on a wide screen, where 능력치 is beside the tab. */
+  openStat: (() => void) | null;
+}) {
+  if (!openStat) return null;
   return (
     <p className="sd-growth-line">
       <span>
@@ -50,7 +61,7 @@ export function SkillTab({
   student: StudentDetail;
   growth: PageGrowth;
   setSkills: (skills: SkillLevels) => void;
-  openStat: () => void;
+  openStat: (() => void) | null;
 }) {
   const rows = skillRows(student, growth);
   return (
@@ -173,7 +184,7 @@ export function WeaponTab({
 }: {
   student: StudentDetail;
   growth: PageGrowth;
-  openStat: () => void;
+  openStat: (() => void) | null;
 }) {
   const weapon = student.weapon;
   const picture = useFace(weapon?.imageUrl);

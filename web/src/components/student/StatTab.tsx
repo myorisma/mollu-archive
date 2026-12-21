@@ -73,6 +73,7 @@ export function StatTab({
           ))}
         </dl>
       </section>
+      {/* shortcut: the 장비 row's look waits for the next mocks; tiles as in 68.7 for now. */}
       <section className="sd-card" aria-labelledby="sd-equipment-title">
         <h2 id="sd-equipment-title">장비</h2>
         {equipmentUncounted(student) && (
@@ -107,7 +108,10 @@ export function StatTab({
   );
 }
 
-/** 성장 단계 (68.7): 레벨, 성급, 인연, 능력 개방; "최대로" and "내 학생 값" at the head. */
+/**
+ * 성장 단계 (68.7): 레벨, 성급, 인연, 능력 개방; "최대로" and "내 학생 값" at the head.
+ * shortcut: the controls' look waits for the next mocks; plain steppers for now.
+ */
 function GrowthCard({
   student,
   growth,

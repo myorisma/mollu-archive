@@ -1,4 +1,4 @@
-import type { StudentDetail, StudentStats, StudentStatsRow } from '../api';
+import type { StudentDetail } from '../api';
 
 // Made-up students for the student detail's tests (no game text): round numbers and invented names.
 
@@ -186,24 +186,3 @@ export function detailStudent(
     ...changes,
   };
 }
-
-export const statsRow = (at: number, changes: Partial<StudentStatsRow> = {}): StudentStatsRow => ({
-  bossKey: 'boss-a',
-  content: 'total_assault',
-  terrain: 'outdoor',
-  armorType: 'heavy',
-  difficulty: 'insane',
-  tacticCount: 1,
-  publicTacticCount: 4,
-  assistOnlyCount: 0,
-  // Day [at] of December: a larger [at] is newer.
-  latestAt: `2026-12-${String(at).padStart(2, '0')}T09:00:00Z`,
-  ...changes,
-});
-
-export const studentStats = (studentId: number, rows: StudentStatsRow[]): StudentStats => ({
-  studentId,
-  tacticCount: rows.reduce((sum, each) => sum + each.tacticCount, 0),
-  assistOnlyCount: rows.reduce((sum, each) => sum + each.assistOnlyCount, 0),
-  rows,
-});
