@@ -320,28 +320,60 @@ export async function hideAriaReflection(page: Page): Promise<void> {
   }, ARIA_ELEMENT_PROPERTIES);
 }
 
+/** How long [animationsEnded] waits before it fails, naming what is still running. */
+const ANIMATION_WAIT_MS = 5000;
+
 /**
  * Waits until no animation or transition that ends is running: axe would read a toast half faded
  * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
- * that causes it, so two frames pass before each look.
+ * that causes it, and one not yet drawn is \`pending\`, not running (a slow machine, WebKit): so it
+ * looks every 40ms, counts the pending too, and is done at the second look in a row with none. It
+ * polls with timers, which run in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails
+ * naming what still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    for (;;) {
-      await frame();
-      await frame();
-      const running = document
+  // A page behind another one is not drawn, so its animations do not move on.
+  await page.bringToFront();
+  const still = await page.evaluate(async (limit) => {
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    // A change of the page starts its transitions at the next style update: force one before a look.
+    const flush = () => {
+      getComputedStyle(document.body).color;
+      document.body.getBoundingClientRect();
+    };
+    const running = () => {
+      flush();
+      return document
         .getAnimations()
         .filter(
           (animation) =>
-            animation.playState === 'running' &&
+            (animation.playState === 'running' || animation.pending) &&
             animation.effect?.getComputedTiming().endTime !== Infinity,
         );
-      if (running.length === 0) return;
-      await Promise.allSettled(running.map((animation) => animation.finished));
+    };
+    const describe = (animation: Animation) => {
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      const name =
+        animation instanceof CSSAnimation
+          ? animation.animationName
+          : animation instanceof CSSTransition
+            ? animation.transitionProperty
+            : animation.id;
+      return `${target?.tagName.toLowerCase()}.${target?.getAttribute('class')} ${name}`;
+    };
+    const deadline = performance.now() + limit;
+    // Two frames first, as long as the page draws any (a page behind another one does not).
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    await Promise.race([frame().then(frame), pause(100)]);
+    for (let quiet = 0; quiet < 2; ) {
+      await pause(40);
+      if (running().length === 0) quiet++;
+      else if (performance.now() > deadline) return running().map(describe);
+      else quiet = 0;
     }
-  });
+    return [];
+  }, ANIMATION_WAIT_MS);
+  expect(still, `animations still running after ${ANIMATION_WAIT_MS}ms`).toEqual([]);
 }
 
 /**
