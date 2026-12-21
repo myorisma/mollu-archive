@@ -98,6 +98,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/gimmicks/common", permitAll)
                 // One student (Step 12 plan 3.1): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/students/*", permitAll)
+                // The reverse lookup by student (spec 8, Step 12): public tactics only, for everyone.
+                authorize(HttpMethod.GET, "/api/v1/stats/students/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/me", hasRole(MEMBER))
                 // The member's own tactics (plan step 8, section 3.2).
                 authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))

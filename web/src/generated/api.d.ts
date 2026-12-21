@@ -692,6 +692,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/students/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["studentStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -2295,6 +2311,32 @@ export interface components {
             starGrade?: number | null;
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
+        };
+        StudentStatsResponse: {
+            /** Format: int32 */
+            assistOnlyCount: number;
+            rows: components["schemas"]["StudentStatsRow"][];
+            /** Format: int32 */
+            studentId: number;
+            /** Format: int32 */
+            tacticCount: number;
+        };
+        StudentStatsRow: {
+            /** @enum {string} */
+            armorType: "light" | "heavy" | "special" | "elastic" | "composite";
+            /** Format: int32 */
+            assistOnlyCount: number;
+            bossKey: string;
+            /** @enum {string} */
+            content: "total_assault" | "grand_assault";
+            /** @enum {string} */
+            difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+            /** Format: date-time */
+            latestAt: string;
+            /** Format: int32 */
+            tacticCount: number;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
         };
         StudentTarget: {
             /**
@@ -4772,6 +4814,37 @@ export interface operations {
                 };
             };
             /** @description `code`: `noPendingReconsent`. Nothing waits here to agree to new terms. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    studentStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The student's public tactics counted by boss condition; no rows when there is none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentStatsResponse"];
+                };
+            };
+            /** @description `code`: `studentNotFound`. */
             404: {
                 headers: {
                     [name: string]: unknown;

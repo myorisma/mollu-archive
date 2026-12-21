@@ -2456,6 +2456,43 @@
         "tags" : [ "signup-controller" ]
       }
     },
+    "/api/v1/stats/students/{id}" : {
+      "get" : {
+        "operationId" : "studentStats",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentStatsResponse"
+                }
+              }
+            },
+            "description" : "The student's public tactics counted by boss condition; no rows when there is none."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `studentNotFound`."
+          }
+        },
+        "tags" : [ "student-stats-controller" ]
+      }
+    },
     "/api/v1/students" : {
       "get" : {
         "operationId" : "students",
@@ -7251,6 +7288,67 @@
           }
         },
         "required" : [ "aliases", "attackType", "defenseType", "exTags", "hasUniqueItem", "id", "name", "releasedGlobal", "releasedJp", "role" ]
+      },
+      "StudentStatsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "assistOnlyCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentStatsRow"
+            }
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tacticCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "assistOnlyCount", "rows", "studentId", "tacticCount" ]
+      },
+      "StudentStatsRow" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : "string",
+            "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+          },
+          "assistOnlyCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bossKey" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string",
+            "enum" : [ "total_assault", "grand_assault" ]
+          },
+          "difficulty" : {
+            "type" : "string",
+            "enum" : [ "normal", "hard", "very_hard", "hardcore", "extreme", "insane", "torment", "lunatic" ]
+          },
+          "latestAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tacticCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          }
+        },
+        "required" : [ "armorType", "assistOnlyCount", "bossKey", "content", "difficulty", "latestAt", "tacticCount", "terrain" ]
       },
       "StudentTarget" : {
         "type" : "object",
