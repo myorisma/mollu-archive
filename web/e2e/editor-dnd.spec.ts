@@ -187,10 +187,11 @@ async function expectBarBetween(above: Locator, below: Locator | null): Promise<
       const bar = await page.locator('.edit-steps > li.step-new-slot').boundingBox();
       const top = await above.boundingBox();
       const bottom = below ? await below.boundingBox() : null;
-      if (!bar || !top) return false;
-      return bar.y >= top.y + top.height && (!bottom || bar.y <= bottom.y);
+      const between = bar && top && bar.y >= top.y + top.height && (!bottom || bar.y <= bottom.y);
+      // A failure prints where the bar was.
+      return between ? 'between' : JSON.stringify({ bar, above: top, below: bottom });
     })
-    .toBe(true);
+    .toBe('between');
 }
 
 /** The last step of the list, not the bar of a new card. */
@@ -414,6 +415,10 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   expect(drafts.at(-1)?.[1]).toMatch(/^s2:[^,]+,d$/);
 
   // Between the second card and the divider: a new card at the third place.
+  // The second card is open now, which brings the gap into the window's last fifth: there the
+  // page scrolls by itself under a held pointer, and the bar moves on past the divider. The page is
+  // scrolled first, so the gap is far from the edge (the palette stays on the screen).
+  await scrollSettled(page, () => page.mouse.wheel(0, 600));
   const above = await card(page, 's2').boundingBox();
   const below = await page.locator('.edit-steps > li.step-divider-edit').boundingBox();
   if (!above || !below) throw new Error('not drawn');
