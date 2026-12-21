@@ -461,7 +461,7 @@ function NumberField({
 }: {
   field: FieldName;
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   unit?: string;
   value: string;
   onChange: (value: string) => void;
@@ -780,7 +780,13 @@ function StackPart({
           <NumberField
             field="endStack"
             label="끝 스택"
-            hint={`게임의 ${colour} 숫자`}
+            // Under 30rem "게임의" goes, so the label keeps one line (design-followup-7).
+            hint={
+              <>
+                <span className="rr-hint-game">게임의 </span>
+                {colour} 숫자
+              </>
+            }
             value={form.endStack}
             onChange={(endStack) => setForm((before) => ({ ...before, endStack }))}
             error={errorOf('endStack')}

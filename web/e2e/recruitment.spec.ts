@@ -412,3 +412,28 @@ test('the form works the result and the warnings out while typing (63.6)', async
     await expectOneLine(page, `live form ${width}`);
   }
 });
+
+test('the stack field labels stay on one line on a phone', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  // The 한정 스택 banner: "끝 스택 게임의 분홍 숫자" wrapped at 320.
+  await page.goto('/me/recruitment/2');
+  await expect(page.getByRole('main').getByRole('textbox', { name: '시작 스택' })).toBeVisible();
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const lines = await page.locator('.rr-number label').evaluateAll((labels) =>
+      labels.map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+        return `${label.textContent}: ${tops.size}`;
+      }),
+    );
+    expect
+      .soft(
+        lines.filter((line) => !line.endsWith(': 1')),
+        `labels at ${width}`,
+      )
+      .toEqual([]);
+  }
+});
