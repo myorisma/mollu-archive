@@ -326,8 +326,10 @@ const ANIMATION_WAIT_MS = 5000;
 /**
  * Waits until no animation or transition that ends is running: axe would read a toast half faded
  * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
- * that causes it, so it looks again after a pause of two frames. It polls with timers, which run
- * in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails naming what still runs.
+ * that causes it, and one not yet drawn is \`pending\`, not running (a slow machine, WebKit): so it
+ * looks every 40ms, counts the pending too, and is done at the second look in a row with none. It
+ * polls with timers, which run in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails
+ * naming what still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
   // A page behind another one is not drawn, so its animations do not move on.
@@ -339,7 +341,7 @@ async function animationsEnded(page: Page): Promise<void> {
         .getAnimations()
         .filter(
           (animation) =>
-            animation.playState === 'running' &&
+            (animation.playState === 'running' || animation.pending) &&
             animation.effect?.getComputedTiming().endTime !== Infinity,
         );
     const describe = (animation: Animation) => {
@@ -350,15 +352,14 @@ async function animationsEnded(page: Page): Promise<void> {
           : animation instanceof CSSTransition
             ? animation.transitionProperty
             : animation.id;
-      return `${target?.tagName.toLowerCase()}.${target?.className} ${name}`;
+      return `${target?.tagName.toLowerCase()}.${target?.getAttribute('class')} ${name}`;
     };
     const deadline = performance.now() + limit;
-    await pause(40);
-    while (running().length > 0) {
-      if (performance.now() > deadline) return running().map(describe);
-      await pause(20);
-      // One can start as another ends: look once more after a pause.
-      if (running().length === 0) await pause(40);
+    for (let quiet = 0; quiet < 2; ) {
+      await pause(40);
+      if (running().length === 0) quiet++;
+      else if (performance.now() > deadline) return running().map(describe);
+      else quiet = 0;
     }
     return [];
   }, ANIMATION_WAIT_MS);
