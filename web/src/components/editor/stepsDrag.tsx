@@ -151,7 +151,10 @@ export function useStepsDrag(options: Options) {
   const shownFrom = useRef<Point | null>(null);
 
   function show(preview: DragPreview) {
-    if (now.current && samePreview(now.current.preview, preview)) return;
+    if (now.current && samePreview(now.current.preview, preview)) {
+      keepPoint();
+      return;
+    }
     now.current = { preview, size: size.current };
     shownFrom.current = point.current;
     setView(now.current);
@@ -190,6 +193,14 @@ export function useStepsDrag(options: Options) {
     drawn.current = view;
     drawnFrom.current = shownFrom.current;
   }, [view]);
+  /**
+   * The same place read at another point: it is read there now, and if it is the one on the screen,
+   * which no new drawing will copy, so is the place drawn.
+   */
+  function keepPoint() {
+    shownFrom.current = point.current;
+    if (now.current === drawn.current) drawnFrom.current = point.current;
+  }
   // The release already read: the spoken text reads it before the handler.
   const released = useRef<Event | null>(null);
 
@@ -524,7 +535,10 @@ export function usePaletteDrop(options: {
   const started = useRef(false);
 
   function show(next: NewBlockView | null) {
-    if (JSON.stringify(next) === JSON.stringify(now.current)) return;
+    if (JSON.stringify(next) === JSON.stringify(now.current)) {
+      keepPoint();
+      return;
+    }
     now.current = next;
     shownFrom.current = point.current;
     setView(next);
@@ -561,6 +575,14 @@ export function usePaletteDrop(options: {
     drawn.current = view;
     drawnFrom.current = shownFrom.current;
   }, [view]);
+  /**
+   * The same place read at another point: it is read there now, and if it is the one on the screen,
+   * which no new drawing will copy, so is the place drawn.
+   */
+  function keepPoint() {
+    shownFrom.current = point.current;
+    if (now.current === drawn.current) drawnFrom.current = point.current;
+  }
 
   function finish(item: PaletteItem | null) {
     const place = now.current?.place ?? null;
