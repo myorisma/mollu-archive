@@ -941,3 +941,63 @@ export function fetchSuspendedMembers(signal?: AbortSignal): Promise<SuspendedMe
 export async function unsuspendMember(id: number): Promise<void> {
   await send('POST', `${ADMIN}/users/${id}/unsuspend`, { reason: '정지 풀기' });
 }
+
+// 내 모집 기록 (recruitment record plan 7; direction.md 63). Owner-only; a suspended member still writes.
+export type RecruitmentList = components['schemas']['RecruitmentResponse'];
+export type RecruitmentPeriodRecords = components['schemas']['RecruitmentPeriodRecords'];
+export type RecruitmentRecord = components['schemas']['RecruitmentRecord'];
+export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
+export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
+export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
+export type RecruitmentRecordRequest = components['schemas']['RecruitmentRecordRequest'];
+export type RecruitmentWarning = components['schemas']['RecruitmentWarning'];
+export type StackPrefill = components['schemas']['StackPrefill'];
+
+/** The member's records by period, newest first, with the stacks now and the stats. */
+export function fetchRecruitment(signal?: AbortSignal): Promise<RecruitmentList> {
+  return getJson<RecruitmentList>('/api/v1/me/recruitment', signal);
+}
+
+/** One page of 10 periods of the started banners for the picker; [q] and [type] left out when empty. */
+export function fetchRecruitmentBanners(
+  filter: { q?: string; type?: RecruitmentBanner['type'] | null; page?: number },
+  signal?: AbortSignal,
+): Promise<RecruitmentBanners> {
+  const query = new URLSearchParams();
+  if (filter.q) query.set('q', filter.q);
+  if (filter.type) query.set('type', filter.type);
+  if (filter.page) query.set('page', String(filter.page));
+  const search = query.toString();
+  return getJson<RecruitmentBanners>(
+    `/api/v1/me/recruitment/banners${search ? `?${search}` : ''}`,
+    signal,
+  );
+}
+
+/**
+ * One banner with the member's record of it, or none, and the start stack prefill.
+ *
+ * @throws ApiError 404 `bannerNotFound`.
+ */
+export function fetchRecruitmentRecord(
+  bannerId: number,
+  signal?: AbortSignal,
+): Promise<RecruitmentRecordPage> {
+  return getJson<RecruitmentRecordPage>(`/api/v1/me/recruitment/records/${bannerId}`, signal);
+}
+
+/** Creates or replaces the record of [bannerId]; answers it with its derived values and warnings. */
+export function saveRecruitmentRecord(
+  bannerId: number,
+  request: RecruitmentRecordRequest,
+): Promise<RecruitmentRecordPage> {
+  return sendJson<RecruitmentRecordPage>(
+    'PUT',
+    `/api/v1/me/recruitment/records/${bannerId}`,
+    request,
+  );
+}
+
+export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {
+  await send('DELETE', `/api/v1/me/recruitment/records/${bannerId}`);
+}

@@ -31,6 +31,8 @@ import { NewsPage } from './pages/NewsPage';
 import { NewTacticPage } from './pages/NewTacticPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
+import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ReferencesPage } from './pages/ReferencesPage';
 import { TacticListPage } from './pages/TacticListPage';
 import { TacticPage } from './pages/TacticPage';
@@ -112,6 +114,9 @@ export const routes: RouteObject[] = [
       { path: 'me', caseSensitive: true, element: <MePage /> },
       { path: 'me/tactics', caseSensitive: true, element: <MyTacticsPage /> },
       { path: 'me/students', caseSensitive: true, element: <MyStudentsPage /> },
+      { path: 'me/recruitment', caseSensitive: true, element: <RecruitmentPage /> },
+      { path: 'me/recruitment/new', caseSensitive: true, element: <RecruitmentFormPage /> },
+      { path: 'me/recruitment/:bannerId', caseSensitive: true, element: <RecruitmentFormPage /> },
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
       { path: 'inquiry', caseSensitive: true, element: <InquiryPage /> },

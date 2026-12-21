@@ -41,3 +41,24 @@ export function objectOf(word: string): string {
 export function towards(word: string): string {
   return `${word}${ending(word) === 'final' ? '으로' : '로'}`;
 }
+
+/** [word] with 이 or 가: "45가", "37이" (내 모집 기록's start stack warning). */
+export function subjectOf(word: string): string {
+  return `${word}${ending(word) === 'none' ? '가' : '이'}`;
+}
+
+/**
+ * [word] with 와 or 과: "45와", "37과". A number goes by its last syllable read: a round ten,
+ * hundred or thousand (십, 백, 천) ends in a final consonant, as 영 does, which the trailing 0 gives.
+ */
+export function withOf(word: string): string {
+  return `${word}${ending(word) === 'none' ? '와' : '과'}`;
+}
+
+/**
+ * [word] with the copula's two forms: [afterFinal] after a final consonant, [afterVowel] after a
+ * vowel. copulaOf('45', '이에요', '예요') is "45예요"; copulaOf('37', '이어야', '여야') is "37이어야".
+ */
+export function copulaOf(word: string, afterFinal: string, afterVowel: string): string {
+  return `${word}${ending(word) === 'none' ? afterVowel : afterFinal}`;
+}
