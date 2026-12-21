@@ -998,6 +998,11 @@ export function saveRecruitmentRecord(
   );
 }
 
+/** 천장 결과 자동 계산 (63.7): saved, and every record recalculated. */
+export function saveRecruitmentSettings(pityAuto: boolean): Promise<{ pityAuto: boolean }> {
+  return sendJson<{ pityAuto: boolean }>('PUT', '/api/v1/me/recruitment/settings', { pityAuto });
+}
+
 export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {
   await send('DELETE', `/api/v1/me/recruitment/records/${bannerId}`);
 }

@@ -97,7 +97,10 @@ const FRESH = banner(3, '학생셋', { recorded: false, event: null });
 type Sent = { method: string; url: string; body: unknown };
 
 /** Serves the made-up API and keeps every write. */
-async function serve(page: Page, { empty = false } = {}): Promise<Sent[]> {
+async function serve(
+  page: Page,
+  { empty = false, stats = {} as Record<string, unknown> } = {},
+): Promise<Sent[]> {
   const sent: Sent[] = [];
   const students = [LONG, PLAIN, FRESH].map((b) => student(b.pickups[0].id, b.pickups[0].name));
   await page.route(`**${ART}`, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
@@ -137,10 +140,16 @@ async function serve(page: Page, { empty = false } = {}): Promise<Sent[]> {
           mileageTickets: 2,
           general: { pulls: 140, star3: 1, pickups: 1, namedPulls: 140 },
           fes: { pulls: 0, star3: 0, pickups: 0, namedPulls: 0 },
+          ...stats,
         },
       },
     }),
   );
+  await page.route('**/api/v1/me/recruitment/settings', (route) => {
+    const request = route.request();
+    sent.push({ method: request.method(), url: request.url(), body: request.postDataJSON() });
+    return route.fulfill({ json: request.postDataJSON() });
+  });
   await page.route('**/api/v1/me/recruitment/banners*', (route) =>
     route.fulfill({
       json: { hasMore: false, periods: [{ id: 10, ...PERIOD, banners: [LONG, PLAIN, FRESH] }] },
@@ -246,12 +255,12 @@ test('a guest who opens it goes home with the login notice', async ({ page }) =>
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('the list shows the stacks and the cards, names on one line from 320 to 1920', async ({
+test('the list shows the stacks, 통계, the setting and the cards, names on one line from 320 to 1920', async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await signUp(page, MEMBER_SUBJECT, '모집회원');
-  await serve(page);
+  const sent = await serve(page);
   await page.goto('/me/recruitment');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeVisible();
@@ -269,11 +278,20 @@ test('the list shows the stacks and the cards, names on one line from 320 to 192
     await expectOneLine(page, `list ${width}`);
     await expectNoTrailingDot(page, `list ${width}`);
     // From 64rem of content the stacks are a side column on the right (63.3).
-    const side = await main.locator('.rr-side').boundingBox();
+    const side = await main.locator('.rr-stacks').boundingBox();
     const records = await main.locator('.rr-records').boundingBox();
     expect
       .soft(side && records && side.x > records.x, `list ${width}: the side column`)
       .toBe(width >= 1440);
+    // One column: the stacks, the records, 통계, then the setting (63.3).
+    const tops = await Promise.all(
+      ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-setting'].map(
+        async (part) => (await main.locator(part).boundingBox())?.y ?? -1,
+      ),
+    );
+    if (width < 1440) {
+      expect.soft(tops, `list ${width}: the order`).toEqual([...tops].sort((a, b) => a - b));
+    }
   }
   // Wide: the event name whole; narrow: cut with "…".
   const band = card.locator('.rr-band-tab');
@@ -284,6 +302,21 @@ test('the list shows the stacks and the cards, names on one line from 320 to 192
   expect(await expectEllipsis(page, 'list 390')).toBeGreaterThan(0);
   await expect(card.locator('.rr-band')).toHaveAttribute('title', `${LONG_EVENT} 픽업`);
 
+  const stats = main.getByRole('region', { name: '통계' });
+  await expect(stats.getByRole('row', { name: /^일반/ })).toContainText('0.71%');
+  await expect(stats.getByText('반천장 성공 1')).toBeVisible();
+  // The chips start at the surface's text edge, like the table above them.
+  const chipStart = (await stats.locator('.rr-stat-chips li').first().boundingBox())?.x;
+  const tableStart = (await stats.locator('.rr-stat-table').boundingBox())?.x;
+  expect(chipStart).toBe(tableStart);
+  // The setting saves on change (63.7).
+  await main
+    .getByRole('group', { name: '천장 결과 자동 계산' })
+    .getByRole('button', { name: '끔' })
+    .click();
+  await expect.poll(() => sent.map((each) => each.method)).toEqual(['PUT']);
+  expect(sent[0].body).toEqual({ pityAuto: false });
+
   await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('학생둘');
   await expect(main.getByRole('article')).toHaveCount(1);
 });
@@ -293,6 +326,15 @@ test('an empty list offers 첫 기록하기', async ({ page }) => {
   await serve(page, { empty: true });
   await page.goto('/me/recruitment');
   await expect(page.getByText('아직 모집 기록이 없어요.')).toBeVisible();
+  // No 통계 with no record: from 64rem the setting follows the stacks by one gap, not two (63.3).
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const space = await page.locator('.rr-list-columns').evaluate((grid) => ({
+    gap: Number.parseFloat(getComputedStyle(grid).rowGap),
+    between:
+      (grid.querySelector('.rr-setting') as HTMLElement).getBoundingClientRect().top -
+      (grid.querySelector('.rr-stacks') as HTMLElement).getBoundingClientRect().bottom,
+  }));
+  expect(Math.round(space.between)).toBe(Math.round(space.gap));
   await page.getByRole('link', { name: '첫 기록하기' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
   await expect(page.getByRole('heading', { level: 1, name: '모집 기록하기' })).toBeVisible();
@@ -362,4 +404,161 @@ test('an existing record opens from its card, edits at every width, and deletes 
   await expect(page).toHaveURL(/\/me\/recruitment$/);
   await expect(page.getByText('기록을 삭제했습니다.').first()).toBeVisible();
   expect(sent.map((each) => each.method)).toEqual(['DELETE']);
+});
+
+test('the form works the result and the warnings out while typing (63.6)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment/1');
+  const main = page.getByRole('main');
+  const part = main.getByRole('region', { name: '스택' });
+  await expect(part.locator('.rr-result-box')).toContainText('반천장 성공');
+  await main.getByRole('textbox', { name: '시작 스택' }).fill('45');
+  await expect(part.locator('.rr-result-box')).toContainText('반천장 실패 1');
+  await expect(part.getByText(/시작 스택 45가 지난 기록/)).toBeVisible();
+  await expect(main.getByRole('button', { name: '경고 2개' })).toBeVisible();
+  for (const width of [320, 390, 1440, 1920]) {
+    await expectFits(page, width, `live form ${width}`);
+    await expectOneLine(page, `live form ${width}`);
+  }
+});
+
+test('the stack field labels stay on one line on a phone', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  // The 한정 스택 banner: "끝 스택 게임의 분홍 숫자" wrapped at 320.
+  await page.goto('/me/recruitment/2');
+  await expect(page.getByRole('main').getByRole('textbox', { name: '시작 스택' })).toBeVisible();
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const lines = await page.locator('.rr-number label').evaluateAll((labels) =>
+      labels.map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        // One line: every box overlaps the others (the hint is smaller, so its top sits lower).
+        const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+        const oneLine =
+          Math.max(...rects.map((rect) => rect.top)) <
+          Math.min(...rects.map((rect) => rect.bottom));
+        return `${label.textContent}: ${oneLine ? 1 : 'more'}`;
+      }),
+    );
+    expect
+      .soft(
+        lines.filter((line) => !line.endsWith(': 1')),
+        `labels at ${width}`,
+      )
+      .toEqual([]);
+  }
+});
+
+/** Every match on one line: its text boxes all overlap (63.3, 63.5). */
+async function linesOf(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluateAll((cells) =>
+    cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const oneLine =
+        Math.max(...rects.map((rect) => rect.top)) < Math.min(...rects.map((rect) => rect.bottom));
+      return `${cell.textContent}: ${oneLine ? 1 : 'more'}`;
+    }),
+  );
+}
+
+test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in each pull field', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  // Design's large counts (63.3): 2,840 pulls, 104 ★3, 192,000 gems, 140회.
+  const pulls = { pulls: 2840, star3: 104, pickups: 40, namedPulls: 2840 };
+  await serve(page, {
+    stats: {
+      gemsSpent: 192000,
+      gemPulls: 1600,
+      ticketPulls: 1100,
+      freePulls: 140,
+      general: pulls,
+      fes: pulls,
+    },
+  });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment');
+    const stats = page.getByRole('main').getByRole('region', { name: '통계' });
+    await expect(stats.getByRole('row', { name: /^일반/ })).toContainText('2,840');
+    const lines = await linesOf(page, '.rr-stat-table th, .rr-stat-values dt');
+    expect
+      .soft(
+        lines.filter((line) => !line.endsWith(': 1')),
+        `통계 at ${width}`,
+      )
+      .toEqual([]);
+    // The header texts keep at least the 8px cell padding between them.
+    const gaps = await page.locator('.rr-stat-table thead th').evaluateAll((cells) => {
+      const boxes = cells.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return range.getBoundingClientRect();
+      });
+      return boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right));
+    });
+    expect.soft(Math.min(...gaps), `header gaps at ${width}: ${gaps}`).toBeGreaterThanOrEqual(8);
+    expect
+      .soft(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `no page overflow at ${width}`,
+      )
+      .toBeLessThanOrEqual(width);
+
+    await page.goto('/me/recruitment/1');
+    const main = page.getByRole('main');
+    for (const name of ['청휘석', '티켓', '무료']) {
+      const field = main.getByRole('textbox', { name, exact: true });
+      await field.fill('9999');
+      const fits = await field.evaluate(
+        (input) =>
+          `${input.scrollWidth} <= ${input.clientWidth}: ${input.scrollWidth <= input.clientWidth}`,
+      );
+      expect.soft(fits, `9999 in ${name} at ${width}`).toMatch(/true$/);
+    }
+    await expect(main.locator('.rr-sum')).toContainText('29997회');
+    // Only the pull row hides its unit: ★3 keeps its own.
+    await expect(main.locator('.rr-star-row .rr-unit')).toBeVisible();
+    expect
+      .soft(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `no form overflow at ${width}`,
+      )
+      .toBeLessThanOrEqual(width);
+  }
+});
+
+test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('group', { name: '천장 결과 자동 계산' })).toBeVisible();
+  const PARTS = ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-setting'];
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await main.getByRole('heading', { level: 1 }).focus();
+    const seen: number[] = [];
+    for (let press = 0; press < 30; press++) {
+      await page.keyboard.press('Tab');
+      const part = await page.evaluate(
+        (parts) => parts.findIndex((part) => document.activeElement?.closest(part)),
+        PARTS,
+      );
+      if (part >= 0) seen.push(part);
+      // Past the last part: the focus has left the main content.
+      else if (seen.length > 0) break;
+    }
+    expect.soft(seen, `tab order at ${width}`).toEqual([...seen].sort((a, b) => a - b));
+    expect.soft(new Set(seen), `the records and the setting at ${width}`).toEqual(new Set([1, 3]));
+  }
 });

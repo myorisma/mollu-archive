@@ -4,6 +4,7 @@ import { useAccount } from '../account';
 import {
   deleteRecruitmentRecord,
   fetchRecruitment,
+  fetchRecruitmentBanners,
   fetchRecruitmentRecord,
   fetchStudents,
   type RecruitmentBanner,
@@ -40,6 +41,11 @@ import {
   type FormStudent,
   formOf,
   gemsCount,
+  kindOf,
+  type Live,
+  liveHalfFailures,
+  liveOf,
+  liveTags,
   MEMO_MAX,
   manualReasonText,
   numberOf,
@@ -49,7 +55,7 @@ import {
   type RecordForm,
   rekind,
   requestOf,
-  resultTags,
+  resultSentence,
   SCOPE_LABELS,
   scopeOf,
   TAG_LABELS,
@@ -99,6 +105,8 @@ type Context = {
   names: TacticNames;
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
+  /** 천장 결과 자동 계산 (63.7). */
+  pityAuto: boolean;
 };
 
 const fieldId = (field: FieldName) => `rr-field-${field}`;
@@ -138,6 +146,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               period.records.map((record) => [record.banner.id, record.banner] as const),
             ),
           ),
+          pityAuto: list.pityAuto,
         });
         if (opened) {
           setPage(opened);
@@ -153,6 +162,32 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   useEffect(() => {
     if (saveFailed !== null) savePanel.current?.focus();
   }, [saveFailed]);
+
+  // 픽업 외 (63.4): the pickups of the period's other banners, so a chip says it as it is added.
+  const [otherPickupIds, setOtherPickupIds] = useState<number[]>([]);
+  const chosen = page?.banner ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the banner's ID names the period
+  useEffect(() => {
+    if (chosen === null) return;
+    const controller = new AbortController();
+    setOtherPickupIds([]);
+    periodPickups(chosen)
+      .then((ids) => {
+        if (controller.signal.aborted) return;
+        setOtherPickupIds(ids);
+        const pickupIds = chosen.pickups.map((pickup) => pickup.id);
+        setForm((before) => ({
+          ...before,
+          students: before.students.map((student) => ({
+            ...student,
+            kind: kindOf(student.studentId, pickupIds, ids),
+          })),
+        }));
+      })
+      // shortcut: without the period the chips stay as the server last marked them.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [chosen?.id]);
 
   // A warning may point at a banner the member never recorded (63.6 "{banner} 기록이 빠져 있어요"):
   // its name comes from that banner's record page. Without it the line stays general.
@@ -195,6 +230,20 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
 
   const editing = Boolean(page?.record);
   const title = editing ? '모집 기록 고치기' : '모집 기록하기';
+  const live =
+    page && context
+      ? liveOf({
+          banner: page.banner,
+          star3Pickups: page.banner.pickups.filter(
+            // A student the site does not know counts as ★3, as on the server.
+            (pickup) => (context.students.get(pickup.id)?.starGrade ?? 3) >= 3,
+          ).length,
+          form,
+          prefill: page.prefill,
+          pityAuto: context.pityAuto,
+          saved: page.record,
+        })
+      : null;
 
   async function pick(banner: RecruitmentBanner) {
     // Only the last pick counts: an older answer that comes back later is dropped.
@@ -238,7 +287,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     setBusy(true);
     setSaveFailed(null);
     try {
-      await saveRecruitmentRecord(page.banner.id, requestOf(form, stack, manualShown(page, form)));
+      const manual = live !== null && live.reason !== null;
+      await saveRecruitmentRecord(page.banner.id, requestOf(form, stack, manual));
       toast('done', '기록을 저장했습니다.');
       navigate(LIST, { state: { savedBanner: page.banner.id } satisfies SavedState });
     } catch (error) {
@@ -299,9 +349,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 />
               )}
             </Part>
-            {page !== null && (
+            {page !== null && live !== null && (
               <RecordFields
                 page={page}
+                live={live}
+                otherPickupIds={otherPickupIds}
                 form={form}
                 setForm={setForm}
                 context={context}
@@ -312,6 +364,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           <aside className="rr-side">
             <Summary
               page={page}
+              live={live}
               form={form}
               context={context}
               busy={busy}
@@ -327,9 +380,38 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   );
 }
 
-/** Whether the form shows the manual tags: a manual record, or one the member pins (직접 고르기). */
-function manualShown(page: RecruitmentRecordPage, form: RecordForm): boolean {
-  return form.ownChoice || page.record?.pityMode === 'manual';
+/**
+ * A period's banners by period ID, kept for the visit: no endpoint gives one period, so the first
+ * open pages through the picker's pages, newest first, and later opens of that period ask nothing.
+ */
+const periods = new Map<number, Promise<RecruitmentBanner[]>>();
+
+/** Test-only: forgets every period, so one test's banners never answer another's. */
+export function forgetPeriodsForTests() {
+  periods.clear();
+}
+
+async function findPeriod(periodId: number): Promise<RecruitmentBanner[]> {
+  for (let page = 0; ; page++) {
+    const found = await fetchRecruitmentBanners({ page });
+    const period = found.periods.find((each) => each.id === periodId);
+    if (period) return period.banners;
+    if (!found.hasMore) return [];
+  }
+}
+
+/** The pickups of [banner]'s period's other banners. Shared, so no one form cancels the ask. */
+async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
+  let banners = periods.get(banner.periodId);
+  if (!banners) {
+    banners = findPeriod(banner.periodId);
+    periods.set(banner.periodId, banners);
+    // A failed ask is not kept: the next open asks again.
+    banners.catch(() => periods.delete(banner.periodId));
+  }
+  return (await banners)
+    .filter((each) => each.id !== banner.id)
+    .flatMap((each) => each.pickups.map((pickup) => pickup.id));
 }
 
 function Part({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) {
@@ -400,7 +482,7 @@ function NumberField({
 }: {
   field: FieldName;
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   unit?: string;
   value: string;
   onChange: (value: string) => void;
@@ -434,12 +516,16 @@ function NumberField({
 
 function RecordFields({
   page,
+  live,
+  otherPickupIds,
   form,
   setForm,
   context,
   errorOf,
 }: {
   page: RecruitmentRecordPage;
+  live: Live;
+  otherPickupIds: number[];
   form: RecordForm;
   setForm: SetForm;
   context: Context;
@@ -486,8 +572,22 @@ function RecordFields({
           </span>
         </p>
       </Part>
-      <StarPart page={page} form={form} setForm={setForm} context={context} errorOf={errorOf} />
-      <StackPart page={page} form={form} setForm={setForm} context={context} errorOf={errorOf} />
+      <StarPart
+        page={page}
+        otherPickupIds={otherPickupIds}
+        form={form}
+        setForm={setForm}
+        context={context}
+        errorOf={errorOf}
+      />
+      <StackPart
+        page={page}
+        live={live}
+        form={form}
+        setForm={setForm}
+        context={context}
+        errorOf={errorOf}
+      />
       <Part title="메모" meta="나만 봐요">
         <IgTextArea
           aria-label="메모"
@@ -506,12 +606,14 @@ function RecordFields({
 
 function StarPart({
   page,
+  otherPickupIds,
   form,
   setForm,
   context,
   errorOf,
 }: {
   page: RecruitmentRecordPage;
+  otherPickupIds: number[];
   form: RecordForm;
   setForm: SetForm;
   context: Context;
@@ -525,7 +627,7 @@ function StarPart({
       ...before,
       students: [
         ...before.students,
-        { studentId, kind: pickupIds.includes(studentId) ? 'pickup' : 'other', pityTag: null },
+        { studentId, kind: kindOf(studentId, pickupIds, otherPickupIds), pityTag: null },
       ],
     }));
   const nameOf = (studentId: number) => context.students.get(studentId)?.name ?? '알 수 없는 학생';
@@ -629,12 +731,14 @@ const ORDINALS = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
 
 function StackPart({
   page,
+  live,
   form,
   setForm,
   context,
   errorOf,
 }: {
   page: RecruitmentRecordPage;
+  live: Live;
   form: RecordForm;
   setForm: SetForm;
   context: Context;
@@ -669,8 +773,9 @@ function StackPart({
     prefillLine = '이 스택의 첫 기록이라 0에서 시작해요.';
   }
 
-  const manual = manualShown(page, form);
-  const warnings = record?.warnings ?? [];
+  const manual = live.reason !== null;
+  const warnings = live.warnings;
+  const sentence = resultSentence(live, pickupNames(banner));
   const scopeLabel = scope ? SCOPE_LABELS[scope] : '';
   const start = form.startStack === '' ? null : numberOf(form.startStack);
   const end = form.endStack === '' ? null : numberOf(form.endStack);
@@ -696,7 +801,13 @@ function StackPart({
           <NumberField
             field="endStack"
             label="끝 스택"
-            hint={`게임의 ${colour} 숫자`}
+            // Under 30rem "게임의" goes, so the label keeps one line (design-followup-7).
+            hint={
+              <>
+                <span className="rr-hint-game">게임의 </span>
+                {colour} 숫자
+              </>
+            }
             value={form.endStack}
             onChange={(endStack) => setForm((before) => ({ ...before, endStack }))}
             error={errorOf('endStack')}
@@ -713,22 +824,25 @@ function StackPart({
           foot={<span>{start === null ? `→ ${end}` : `${start}에서 시작 → ${end}`}</span>}
         />
       )}
-      {record && !manual && (
+      {!manual && (
         <div className={`rr-result-box ${scopeClass(banner)}`} aria-live="polite">
           <p className="rr-result">
-            <ResultTags tags={resultTags(record)} manual={false} />
+            <ResultTags tags={liveTags(live, form)} manual={false} />
             <strong>{pickupNames(banner)}</strong>
           </p>
+          {sentence && <p className="rr-result-sentence">{sentence}</p>}
         </div>
       )}
-      {manual && <ManualTags page={page} form={form} setForm={setForm} context={context} />}
+      {manual && (
+        <ManualTags page={page} live={live} form={form} setForm={setForm} context={context} />
+      )}
       {warnings.length > 0 && (
         <ul className="rr-warnings" aria-live="polite">
           {warnings.map((warning, index) => {
             const [line, check] = warningText(warning, {
               scopeLabel,
-              star3Count: record?.star3Count ?? 0,
-              startStack: record?.startStack ?? null,
+              star3Count: numberOf(form.star3Count),
+              startStack: live.start,
               names: nameOf,
             });
             return (
@@ -762,16 +876,18 @@ function StackPart({
 /** The manual tags (63.6 "Manual tags"): one toggle per copy of a pickup, then the 반천장 실패 stepper. */
 function ManualTags({
   page,
+  live,
   form,
   setForm,
   context,
 }: {
   page: RecruitmentRecordPage;
+  live: Live;
   form: RecordForm;
   setForm: SetForm;
   context: Context;
 }) {
-  const reason = page.record?.manualReason;
+  const reason = live.reason;
   const pickups = form.students
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => entry.kind === 'pickup');
@@ -783,12 +899,12 @@ function ManualTags({
         (each, at): FormStudent => (at === index ? { ...each, pityTag } : each),
       ),
     }));
-  const failures = numberOf(form.halfFailures);
+  const failures = liveHalfFailures(live, form);
   const setFailures = (value: number) =>
     setForm((before) => ({ ...before, halfFailures: String(Math.max(0, Math.min(value, 99))) }));
   return (
     <div className={`rr-result-box is-manual ${scopeClass(page.banner)}`}>
-      {form.ownChoice || reason === 'ownChoice' ? (
+      {reason === 'ownChoice' ? (
         <p className="rr-manual-head">{manualReasonText('ownChoice')}</p>
       ) : (
         <p className="rr-manual-head">
@@ -802,7 +918,7 @@ function ManualTags({
         </p>
       )}
       {!form.studentsUnnamed &&
-        pickups.map(({ entry, index }) => {
+        pickups.map(({ entry, index }, nthPickup) => {
           const name = context.students.get(entry.studentId)?.name ?? '알 수 없는 학생';
           const copies = pickups.filter((each) => each.entry.studentId === entry.studentId).length;
           const nth = (seen.get(entry.studentId) ?? 0) + 1;
@@ -821,7 +937,8 @@ function ManualTags({
                   value,
                   label: TAG_LABELS[value],
                 }))}
-                isOn={(value) => entry.pityTag === value}
+                // An untouched copy shows the rule's tag, which saving keeps (plan 5.4).
+                isOn={(value) => (entry.pityTag ?? live.derived?.tags[nthPickup]) === value}
                 onPress={(value) => setTag(index, value)}
               />
             </div>
@@ -842,7 +959,7 @@ function ManualTags({
           <input
             inputMode="numeric"
             aria-labelledby="rr-half-failures-label"
-            value={form.halfFailures}
+            value={form.halfFailures === '' ? String(failures) : form.halfFailures}
             onChange={(event) =>
               setForm((before) => ({
                 ...before,
@@ -866,12 +983,14 @@ function ManualTags({
 /** 저장할 내용 (63.5): the banner, four values, the saved result, and the actions. */
 function Summary({
   page,
+  live,
   form,
   context,
   busy,
   onDeleted,
 }: {
   page: RecruitmentRecordPage | null;
+  live: Live | null;
   form: RecordForm;
   context: Context;
   busy: boolean;
@@ -909,7 +1028,7 @@ function Summary({
       </button>
     </p>
   );
-  if (page === null) {
+  if (page === null || live === null) {
     return (
       <section className="rr-note" aria-labelledby={id}>
         <h2 id={id}>배너를 먼저 골라 주세요</h2>
@@ -920,13 +1039,13 @@ function Summary({
       </section>
     );
   }
-  const { banner, record } = page;
+  const { banner } = page;
   const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
   const stack = bannerStack(banner);
   const pickupCount = form.studentsUnnamed
     ? 0
     : form.students.filter((each) => each.kind === 'pickup').length;
-  const warnings = record?.warnings.length ?? 0;
+  const warnings = live.warnings.length;
   const name = pickupNames(banner);
   return (
     <section className={`surface rr-summary ${scopeClass(banner)}`} aria-labelledby={id}>
@@ -976,9 +1095,9 @@ function Summary({
           </dd>
         </div>
       </dl>
-      {record && (
+      {
         <p className="rr-result">
-          <ResultTags tags={resultTags(record)} manual={record.pityMode === 'manual'} />
+          <ResultTags tags={liveTags(live, form)} manual={live.reason !== null} />
           {warnings > 0 && (
             <button
               type="button"
@@ -989,7 +1108,7 @@ function Summary({
             </button>
           )}
         </p>
-      )}
+      }
       {actions}
       {confirming && (
         <ConfirmDialog

@@ -16,11 +16,13 @@ import {
 } from '../testing/fakeServer';
 import { banner, record } from '../testing/recruitmentFixtures';
 import { doneToast } from '../testing/toasts';
+import { forgetPeriodsForTests } from './RecruitmentFormPage';
 
 afterEach(() => {
   cleanup();
   clearCsrfCookie();
   vi.unstubAllGlobals();
+  forgetPeriodsForTests();
 });
 
 function student(id: number, name: string, starGrade = 3): Student {
@@ -220,6 +222,131 @@ function recordPage(over: Partial<RecruitmentRecordPage> = {}): RecruitmentRecor
   return { banner: SAVED.banner, record: SAVED, prefill: { value: 37, fromBannerId: 2 }, ...over };
 }
 
+describe('the list, 통계 and the setting (63.3, 63.7)', () => {
+  const stats = {
+    records: 3,
+    ceilings: 1,
+    halfSuccesses: 2,
+    halfFailures: 1,
+    gemPulls: 1600,
+    ticketPulls: 30,
+    freePulls: 20,
+    gemsSpent: 192000,
+    mileageTickets: 4,
+    general: { pulls: 1450, star3: 53, pickups: 12, namedPulls: 1400 },
+    fes: { pulls: 200, star3: 0, pickups: 0, namedPulls: 0 },
+  };
+
+  it('shows the table, the four values and the three chips', async () => {
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats })) });
+    await open('/me/recruitment');
+    const surface = screen.getByRole('region', { name: '통계' });
+    expect(within(surface).getByText('기록 3개')).toBeTruthy();
+    const table = within(surface).getByRole('table');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['모집', '★3', '픽업 ★3', '픽업 1명당']);
+    const general = within(table).getByRole('row', { name: /^일반/ });
+    expect(within(general).getByRole('rowheader').textContent).toBe('일반');
+    expect(
+      within(general)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['1,450', '533.66%', '120.86%', '116.7회']);
+    const fes = within(table).getByRole('row', { name: /^페스/ });
+    expect(
+      within(fes)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['200', '00.00%', '0', '—']);
+    expect(surface.textContent).toContain('쓴 청휘석192,000 1,600회');
+    expect(surface.textContent).toContain('쓴 티켓30회');
+    expect(surface.textContent).toContain('무료 모집20회');
+    expect(surface.textContent).toContain('마일리지로 받은 10회 티켓4장 기록한 모집만');
+    expect(
+      within(surface)
+        .getAllByRole('listitem')
+        .map((chip) => chip.textContent),
+    ).toEqual(['천장 1', '반천장 성공 2', '반천장 실패 1']);
+  });
+
+  it('hides 통계 with no record', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [], stats: { ...stats, records: 0 } })),
+    });
+    await open('/me/recruitment');
+    expect(screen.queryByRole('region', { name: '통계' })).toBeNull();
+    expect(screen.getByRole('group', { name: '천장 결과 자동 계산' })).toBeTruthy();
+  });
+
+  it('saves the setting on change and loads the records again', async () => {
+    let auto = true;
+    const slow = held();
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(list({ pityAuto: auto })),
+      'PUT /api/v1/me/recruitment/settings': async (request) => {
+        await slow.gate;
+        auto = (request.body as { pityAuto: boolean }).pityAuto;
+        return Response.json({ pityAuto: auto });
+      },
+    });
+    await open('/me/recruitment');
+    const group = screen.getByRole('group', { name: '천장 결과 자동 계산' });
+    expect(within(group).getByRole('button', { name: '켬' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await click(within(group).getByRole('button', { name: '끔' }));
+    expect(screen.getByText('바꾸는 중')).toBeTruthy();
+    await slow.release();
+    await act(() => settle());
+    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual({
+      pityAuto: false,
+    });
+    expect(server.requests().filter((line) => line === 'GET /api/v1/me/recruitment')).toHaveLength(
+      2,
+    );
+    expect(
+      within(screen.getByRole('group', { name: '천장 결과 자동 계산' }))
+        .getByRole('button', { name: '끔' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.queryByText('바꾸는 중')).toBeNull();
+  });
+
+  it('shows the saved setting even when the records do not come again', async () => {
+    let calls = 0;
+    serve({
+      'GET /api/v1/me/recruitment': () => (++calls === 1 ? Response.json(list()) : problem(500)),
+      'PUT /api/v1/me/recruitment/settings': () => Response.json({ pityAuto: false }),
+    });
+    await open('/me/recruitment');
+    const group = screen.getByRole('group', { name: '천장 결과 자동 계산' });
+    await click(within(group).getByRole('button', { name: '끔' }));
+    expect(within(group).getByRole('button', { name: '끔' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      '모집 기록을 다시 불러오지 못했습니다. (HTTP 500)',
+    );
+  });
+
+  it('keeps the setting and says so when the save fails', async () => {
+    serve({
+      'PUT /api/v1/me/recruitment/settings': () => problem(500, 'internal'),
+    });
+    await open('/me/recruitment');
+    const group = screen.getByRole('group', { name: '천장 결과 자동 계산' });
+    await click(within(group).getByRole('button', { name: '끔' }));
+    expect(within(group).getByRole('button', { name: '켬' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('alert').textContent).toContain('설정을 바꾸지 못했습니다. (HTTP 500)');
+  });
+});
+
 describe('the form', () => {
   it('picks a banner: a recorded one opens its record, another opens with the stack prefilled', async () => {
     const fresh = banner({ id: 3, pickups: [{ id: 7, name: '코토네' }] });
@@ -355,8 +482,16 @@ describe('the form', () => {
   });
 
   it('shows the warnings and the manual tags as the server gave them, and sends the tags', async () => {
+    const two = banner({
+      ...SAVED.banner,
+      pickups: [
+        { id: 101, name: '학생가(수영복)' },
+        { id: 7, name: '코토네' },
+      ],
+    });
     const manual = record({
-      banner: SAVED.banner,
+      banner: two,
+      startStackTyped: true,
       pityMode: 'manual',
       manualReason: 'twoPickups',
       halfFailures: 1,
@@ -366,8 +501,12 @@ describe('the form', () => {
       warnings: [{ code: 'startStackDiffers', bannerId: 2, value: 30 }],
     });
     const server = serve({
-      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: manual })),
-      'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: manual })),
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(
+          recordPage({ banner: two, record: manual, prefill: { value: 30, fromBannerId: 2 } }),
+        ),
+      'PUT /api/v1/me/recruitment/records/1': () =>
+        Response.json(recordPage({ banner: two, record: manual })),
     });
     await open('/me/recruitment/1');
     expect(screen.getByText('픽업 학생이 둘인 배너예요.')).toBeTruthy();
@@ -660,5 +799,151 @@ describe('the form, after review', () => {
     await slow.release();
     await act(() => settle());
     expect(server.requests().filter((line) => line.startsWith('DELETE'))).toHaveLength(1);
+  });
+});
+
+/** The picker's period 10 with [banners], for the 픽업 외 of the same period. */
+const periodOf = (...banners: ReturnType<typeof banner>[]) => ({
+  'GET /api/v1/me/recruitment/banners': () =>
+    Response.json({
+      hasMore: false,
+      periods: [
+        { id: 10, startsAt: '2026-12-08T02:00:00Z', endsAt: '2026-12-22T01:59:00Z', banners },
+      ],
+    }),
+});
+
+const field = (name: string) =>
+  screen.getByRole('textbox', { name: new RegExp(`^${name}`) }) as HTMLInputElement;
+const type = async (name: string, value: string) => {
+  await act(async () => {
+    fireEvent.change(field(name), { target: { value } });
+  });
+};
+
+describe('the form, live (63.6)', () => {
+  it('works the result, its sentence and the warnings out as the fields change', async () => {
+    serve({ 'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()) });
+    await open('/me/recruitment/1');
+    const box = () =>
+      screen.getByRole('region', { name: '스택' }).querySelector('.rr-result-box') as HTMLElement;
+    expect(box().textContent).toContain('반천장 성공');
+    expect(box().textContent).toContain(
+      '스택 37에서 63번째 모집이 100번째였고, 그때 학생가(수영복)이 나왔어요.',
+    );
+    expect(box().getAttribute('aria-live')).toBe('polite');
+
+    await type('시작 스택', '45');
+    expect(box().textContent).toContain('그냥 나옴');
+    expect(box().textContent).toContain('반천장 실패 1');
+    expect(box().textContent).toContain('학생가(수영복)은 63번째(스택 108)에 나왔어요.');
+    expect(
+      screen.getByText(/시작 스택 45가 지난 기록 코토네 픽업의 끝 스택 37과 달라요./),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('반천장 실패가 있으려면 픽업이 아닌 ★3이 하나 이상 있어야 해요.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: '경고 2개' })).toBeTruthy();
+
+    await type('★3 수', '2');
+    expect(screen.getByText('★3 수는 2명인데 고른 학생은 1명이에요.')).toBeTruthy();
+  });
+
+  it('shows the manual tags when the setting is off, with the rule’s tags to start from', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(list({ pityAuto: false })),
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+    });
+    await open('/me/recruitment/1');
+    expect(screen.getByText('천장 결과 자동 계산이 꺼져 있어요.')).toBeTruthy();
+    const group = screen.getByRole('group', { name: '학생가(수영복)' });
+    expect(within(group).getByRole('button', { name: '반천장' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('takes a saved manual record back to auto once the rule can read it, and sends no tags', async () => {
+    const noEnd = record({
+      banner: SAVED.banner,
+      endStack: null,
+      pityMode: 'manual',
+      manualReason: 'noEndStack',
+      students: [
+        { studentId: 101, kind: 'pickup', pityTag: 'half', tagSource: 'auto', isNew: false },
+      ],
+    });
+    const server = serve({
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage({ record: noEnd })),
+      'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+    });
+    await open('/me/recruitment/1');
+    expect(screen.getByText('끝 스택을 적지 않아 계산할 수 없어요.')).toBeTruthy();
+    await type('끝 스택', '7');
+    expect(screen.queryByText('끝 스택을 적지 않아 계산할 수 없어요.')).toBeNull();
+    expect(screen.queryByRole('group', { name: '학생가(수영복)' })).toBeNull();
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(server.sent.find((request) => request.method === 'PUT')?.body).toMatchObject({
+      students: [{ studentId: 101, pityTag: null }],
+      manualHalfFailures: null,
+    });
+  });
+
+  it('asks for the tags when two pickups leave the rule unsure', async () => {
+    serve({ 'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()) });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '+ 학생가(수영복)' }));
+    await type('★3 수', '2');
+    await type('시작 스택', '90');
+    expect(
+      screen.getByText('이 배너에서 픽업이 2번 나와 어느 쪽이 100번째였는지 알 수 없어요.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('group', { name: '학생가(수영복) · 첫째' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '학생가(수영복) · 둘째' })).toBeTruthy();
+  });
+
+  it('asks for a period’s banners once, however often its records open', async () => {
+    // Another period than the other tests', so none of them has asked for it yet.
+    const first = banner({ ...SAVED.banner, periodId: 77 });
+    const second = banner({ ...OTHER.banner, periodId: 77 });
+    const server = serve({
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(recordPage({ banner: first, record: { ...SAVED, banner: first } })),
+      'GET /api/v1/me/recruitment/records/2': () =>
+        Response.json(recordPage({ banner: second, record: { ...OTHER, banner: second } })),
+      'GET /api/v1/me/recruitment/banners': () =>
+        Response.json({
+          hasMore: false,
+          periods: [
+            {
+              id: 77,
+              startsAt: '2026-12-08T02:00:00Z',
+              endsAt: '2026-12-22T01:59:00Z',
+              banners: [first, second],
+            },
+          ],
+        }),
+    });
+    const router = await open('/me/recruitment/1');
+    for (const path of ['/me/recruitment/2', '/me/recruitment/1']) {
+      await act(() => router.navigate(path));
+      await act(() => settle());
+    }
+    expect(
+      server.requests().filter((line) => line.startsWith('GET /api/v1/me/recruitment/banners')),
+    ).toHaveLength(1);
+  });
+
+  it('marks another banner’s pickup of the same period 픽업 외 as soon as it is added', async () => {
+    serve({
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+      ...periodOf(SAVED.banner, OTHER.banner),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '+ 다른 ★3 학생 고르기' }));
+    const dialog = screen.getByRole('dialog', { name: '★3 학생 고르기' });
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '코토네' } });
+    await click(within(dialog).getByRole('option', { name: /코토네/ }));
+    const chip = screen.getByRole('button', { name: '코토네 빼기' }).closest('li');
+    expect(chip?.textContent).toContain('픽업 외');
   });
 });
