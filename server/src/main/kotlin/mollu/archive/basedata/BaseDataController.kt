@@ -6,7 +6,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
-import mollu.archive.jooq.tables.records.StudentsRecord
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
@@ -105,9 +104,15 @@ class BaseDataController(
                 .filter { " " !in it.value1()!! }
                 .sortedWith(compareBy({ SHORT_ALIAS_SOURCES.indexOf(it.value2()) }, { it.value1()!! }))
                 .map { it.value1()!! }
-        val r = row.record
+        // The detail-only columns, read for this student alone (the list never reads them).
+        val r =
+            dsl
+                .select(STUDENTS.CLUB, STUDENTS.FAVOR_ALTS, STUDENTS.DETAIL)
+                .from(STUDENTS)
+                .where(STUDENTS.ID.eq(id))
+                .fetchSingle()
         val stored =
-            r.detail?.let {
+            r.value3()?.let {
                 try {
                     StudentDetailJson.read(it.data())
                 } catch (_: JacksonException) {
@@ -118,9 +123,9 @@ class BaseDataController(
             StudentDetailBlocks(
                 dsl,
                 assets,
-            ).of(id, r.school, r.weaponType, stored, BaseDataTables(dsl).gameTextHidden())
+            ).of(id, row.item.school, row.item.weaponType, stored, BaseDataTables(dsl).gameTextHidden())
         // The costumes in SchaleDB's order, made like the list item; an id we do not list is left out.
-        val altIds = r.favorAlts.orEmpty().filterNotNull()
+        val altIds = r.value2().orEmpty().filterNotNull()
         val alts =
             if (altIds.isEmpty()) {
                 emptyMap()
@@ -140,7 +145,7 @@ class BaseDataController(
             portraitUrl = row.portraitUrl,
             shortAliases = shortAliases,
             schoolEmblemUrl = blocks.schoolEmblemUrl,
-            club = r.club,
+            club = r.value1(),
             clubName = stored?.clubName,
             profile = blocks.profile,
             alts = altIds.mapNotNull { alts[it] },
@@ -194,36 +199,42 @@ class BaseDataController(
             key: String?,
             prefix: String,
         ) = if (prefix in takenDown) null else assets.urlOf(key)
-        return dsl.selectFrom(STUDENTS).where(where).orderBy(STUDENTS.ID.asc()).fetch().map { r ->
-            StudentRow(
-                StudentResponse(
-                    id = r.id!!,
-                    name = r.name!!,
-                    role = code(r.role),
-                    attackType = code(r.attackType),
-                    defenseType = code(r.defenseType),
-                    tacticRole = r.tacticRole?.let { code<TacticRole>(it) },
-                    releasedJp = r.releasedJp!!,
-                    releasedGlobal = r.releasedGlobal!!,
-                    imageUrl = assets.urlOf(r.imageKey),
-                    collectionUrl = shown(r.collectionKey, AssetPrefixes.STUDENT_COLLECTION),
-                    formNo = r.formNo?.toInt(),
-                    hasUniqueItem = r.hasUniqueItem!!,
-                    linkedStudentId = r.linkedStudentId,
-                    aliases = aliases[r.id].orEmpty(),
-                    exTags = exTags[r.id].orEmpty(),
-                    position = r.position?.let { code<Position>(it) },
-                    releasedOn = releasedOn[r.id],
-                    starGrade = r.starGrade?.toInt(),
-                    school = r.school,
-                    weaponType = r.weaponType,
-                    terrain = terrainOf(r.streetAdaptation, r.outdoorAdaptation, r.indoorAdaptation),
-                    recruitKind = r.recruitKind?.let { code<RecruitKind>(it) },
-                ),
-                portraitUrl = shown(r.portraitKey, AssetPrefixes.STUDENT_PORTRAIT),
-                record = r,
-            )
-        } to releasedOn.isNotEmpty()
+        return dsl
+            .select(LIST_FIELDS)
+            .from(STUDENTS)
+            .where(where)
+            .orderBy(STUDENTS.ID.asc())
+            .fetch()
+            .into(STUDENTS)
+            .map { r ->
+                StudentRow(
+                    StudentResponse(
+                        id = r.id!!,
+                        name = r.name!!,
+                        role = code(r.role),
+                        attackType = code(r.attackType),
+                        defenseType = code(r.defenseType),
+                        tacticRole = r.tacticRole?.let { code<TacticRole>(it) },
+                        releasedJp = r.releasedJp!!,
+                        releasedGlobal = r.releasedGlobal!!,
+                        imageUrl = assets.urlOf(r.imageKey),
+                        collectionUrl = shown(r.collectionKey, AssetPrefixes.STUDENT_COLLECTION),
+                        formNo = r.formNo?.toInt(),
+                        hasUniqueItem = r.hasUniqueItem!!,
+                        linkedStudentId = r.linkedStudentId,
+                        aliases = aliases[r.id].orEmpty(),
+                        exTags = exTags[r.id].orEmpty(),
+                        position = r.position?.let { code<Position>(it) },
+                        releasedOn = releasedOn[r.id],
+                        starGrade = r.starGrade?.toInt(),
+                        school = r.school,
+                        weaponType = r.weaponType,
+                        terrain = terrainOf(r.streetAdaptation, r.outdoorAdaptation, r.indoorAdaptation),
+                        recruitKind = r.recruitKind?.let { code<RecruitKind>(it) },
+                    ),
+                    portraitUrl = shown(r.portraitKey, AssetPrefixes.STUDENT_PORTRAIT),
+                )
+            } to releasedOn.isNotEmpty()
     }
 
     @GetMapping("/bosses")
@@ -382,7 +393,6 @@ class BaseDataController(
     private class StudentRow(
         val item: StudentResponse,
         val portraitUrl: String?,
-        val record: StudentsRecord,
     )
 
     /** The three aptitudes, or null unless all three are known. */
@@ -398,6 +408,9 @@ class BaseDataController(
     private companion object {
         /** The order of [StudentDetailResponse.shortAliases] by source (spec 8). */
         val SHORT_ALIAS_SOURCES = listOf("file", "rule", "schaledb")
+
+        /** Every `students` column but the detail-only ones, which can be kilobytes per row. */
+        val LIST_FIELDS = STUDENTS.fields().filter { it != STUDENTS.DETAIL && it != STUDENTS.FAVOR_ALTS }
 
         /** A global season row, as the partner of the Japanese row it points at. */
         val GLOBAL_PARTNER = SEASONS.`as`("global_partner")
