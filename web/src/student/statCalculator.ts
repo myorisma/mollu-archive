@@ -11,6 +11,7 @@
 // state, and draws what comes back.
 
 import { TACTIC_LIMITS } from '../tactic/limits';
+import type { POTENTIAL_KEYS } from '../tactic/spec';
 
 /**
  * The game-rule numbers, in one place. Rates are in 1/10000, as the game writes them.
@@ -188,13 +189,15 @@ export type GrowthState = {
   /** Left out: the cap of the weapon ★ (the default, as the game raises it with the star). */
   weaponLevel?: number;
   bond: number;
-  /** 능력 개방, one level for 최대 체력, 공격력 and 치유력 together. */
-  potential: number;
+  /** 능력 개방: a level of its own for 최대 체력, 공격력 and 치유력 (the tactic growth names). */
+  potential: Potential;
   /** Per slot; each counts at its top level, as the growth state has no equipment level. */
   equipmentTiers: readonly number[];
   /** 0 (none) to 2. */
   gearTier: number;
 };
+
+export type Potential = Record<(typeof POTENTIAL_KEYS)[number], number>;
 
 /** A costume of the same student (`FavorAlts`): its bond adds too. */
 export type AltBond = BondStats & { bond: number };
@@ -213,7 +216,11 @@ export function maxGrowthState(student: CalculatorStudent): GrowthState {
     weaponStar,
     weaponLevel: weaponLevelCap(weaponStar),
     bond: GAME_RULES.BOND_STAT_MAX_RANK,
-    potential: TACTIC_LIMITS.POTENTIAL_MAX,
+    potential: {
+      maxHp: TACTIC_LIMITS.POTENTIAL_MAX,
+      attack: TACTIC_LIMITS.POTENTIAL_MAX,
+      healing: TACTIC_LIMITS.POTENTIAL_MAX,
+    },
     equipmentTiers: student.equipment.map(topTier),
     gearTier: student.gear ? GAME_RULES.GEAR_TIER_MAX : 0,
   };
@@ -235,7 +242,11 @@ export function resolveGrowthState(
     weaponStar,
     weaponLevel: weaponStar === 0 ? 0 : clamp(state.weaponLevel ?? cap, 1, cap),
     bond: clamp(state.bond, L.BOND_RANK_MIN, GAME_RULES.BOND_STAT_MAX_RANK),
-    potential: clamp(state.potential, L.POTENTIAL_MIN, L.POTENTIAL_MAX),
+    potential: {
+      maxHp: clamp(state.potential.maxHp, L.POTENTIAL_MIN, L.POTENTIAL_MAX),
+      attack: clamp(state.potential.attack, L.POTENTIAL_MIN, L.POTENTIAL_MAX),
+      healing: clamp(state.potential.healing, L.POTENTIAL_MIN, L.POTENTIAL_MAX),
+    },
     equipmentTiers: student.equipment.map((slot, i) =>
       clamp(state.equipmentTiers[i] ?? 1, 1, Math.max(1, topTier(slot))),
     ),
@@ -315,11 +326,11 @@ export function calculateStats(
 
   // 능력 개방 counts only at Lv90 with a 고유 무기, as in 몰루로그 (the game opens it there).
   if (state.level >= GAME_RULES.POTENTIAL_LEVEL && state.weaponStar > 0) {
-    const at90 = (v1: number | null, v100: number | null) =>
-      potentialBonus(levelValue(n(v1), n(v100), GAME_RULES.POTENTIAL_LEVEL), state.potential);
-    flat.maxHp += at90(s.maxHp1, s.maxHp100);
-    flat.attack += at90(s.attack1, s.attack100);
-    flat.heal += at90(s.heal1, s.heal100);
+    const at90 = (v1: number | null, v100: number | null, level: number) =>
+      potentialBonus(levelValue(n(v1), n(v100), GAME_RULES.POTENTIAL_LEVEL), level);
+    flat.maxHp += at90(s.maxHp1, s.maxHp100, state.potential.maxHp);
+    flat.attack += at90(s.attack1, s.attack100, state.potential.attack);
+    flat.heal += at90(s.heal1, s.heal100, state.potential.healing);
   }
 
   const stats = zeroStats();
