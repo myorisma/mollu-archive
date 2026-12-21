@@ -35,6 +35,7 @@ internal class SchaleDbDetailParser(
     config: JsonNode,
     items: OptionalFile,
     equipment: OptionalFile,
+    localization: OptionalFile,
 ) {
     /** `CommonFavorItemTags`: tags every student counts. */
     private val commonGiftTags: Set<String> = config.field("CommonFavorItemTags").strings().toSet()
@@ -62,6 +63,11 @@ internal class SchaleDbDetailParser(
 
     val giftsUsable: Boolean = gifts != null
 
+    /** `localization.min.json` `Club`: the Korean names by club code; null when it could not be read. */
+    private val clubNames: Map<String, String>? = readClubNames(localization)
+
+    val clubsUsable: Boolean = clubNames != null
+
     private val tiersByCategory: Map<String, List<Tier>> = equipmentRead.first.orEmpty()
 
     fun detail(node: JsonNode): SchaleDbStudentDetail {
@@ -77,9 +83,10 @@ internal class SchaleDbDetailParser(
         val gear = node.field("Gear")?.takeIf { it.isObject && !it.isEmpty }
         val categories = node.field("Equipment").strings()
         val studentGifts = gifts?.let { favoriteGifts(node, it) }
+        val club = node.text("Club", MAX_CLUB)
         return SchaleDbStudentDetail(
             school = node.text("School", MAX_SCHOOL),
-            club = node.text("Club", MAX_CLUB),
+            club = club,
             weaponType = node.text("WeaponType", MAX_WEAPON_TYPE),
             streetAdaptation = node.adaptation("StreetBattleAdaptation"),
             outdoorAdaptation = node.adaptation("OutdoorBattleAdaptation"),
@@ -144,6 +151,7 @@ internal class SchaleDbDetailParser(
                             gear = gear?.let { GearText(it.text("Name", MAX_TEXT)) },
                             gifts = studentGifts?.mapNotNull { (gift, _) -> gift.name?.let { GiftName(gift.id, it) } },
                         ),
+                    clubName = club?.let { clubNames?.get(it) },
                 ),
         )
     }
@@ -273,6 +281,21 @@ internal class SchaleDbDetailParser(
      * and the like (no `StatType`) are left out. A file that cannot be read or has no such entry is
      * a problem: the import then keeps what is stored.
      */
+    private fun readClubNames(localization: OptionalFile): Map<String, String>? {
+        val bytes = (localization as? OptionalFile.Read)?.bytes ?: return null
+        val club = readObject(bytes)?.field("Club")?.takeIf { it.isObject } ?: return null
+        return club
+            .properties()
+            .mapNotNull { (code, name) ->
+                name
+                    .takeIf { it.isString }
+                    ?.stringValue()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() && it.length <= MAX_FACT }
+                    ?.let { code to it }
+            }.toMap()
+    }
+
     private fun readEquipment(equipment: OptionalFile): Pair<Map<String, List<Tier>>?, String?> {
         val bytes =
             when (equipment) {

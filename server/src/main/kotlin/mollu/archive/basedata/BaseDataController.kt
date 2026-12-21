@@ -141,6 +141,7 @@ class BaseDataController(
             shortAliases = shortAliases,
             schoolEmblemUrl = blocks.schoolEmblemUrl,
             club = r.club,
+            clubName = stored?.clubName,
             profile = blocks.profile,
             alts = altIds.mapNotNull { alts[it] },
             stats = blocks.stats,

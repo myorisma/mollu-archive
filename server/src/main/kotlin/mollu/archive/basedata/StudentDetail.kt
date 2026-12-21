@@ -32,6 +32,8 @@ data class StudentDetail(
     val profile: StudentProfile,
     val favoriteGifts: List<FavoriteGift>,
     val text: StudentDetailText,
+    /** The Korean name of the student club (`localization` `Club`); null when it has none. */
+    val clubName: String? = null,
 ) {
     /** This detail with the text of [kinds] taken out. */
     fun withoutText(kinds: Set<GameTextKind>): StudentDetail =

@@ -2286,6 +2286,7 @@ export interface components {
             /** @enum {string} */
             attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             club?: string | null;
+            clubName?: string | null;
             collectionUrl?: string | null;
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";

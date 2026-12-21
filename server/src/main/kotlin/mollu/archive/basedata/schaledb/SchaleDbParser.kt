@@ -54,7 +54,7 @@ class SchaleDbParser(
             )
         }
         val seasonLists = seasonLists(raidSeasons)
-        val details = SchaleDbDetailParser(config, files.items, files.equipment)
+        val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
@@ -73,6 +73,7 @@ class SchaleDbParser(
                     ).let { it.copy(problems = it.problems + details.problems()) },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
+            clubsRead = details.clubsUsable,
         )
     }
 

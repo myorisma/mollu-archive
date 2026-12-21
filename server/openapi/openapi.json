@@ -7236,6 +7236,9 @@
           "club" : {
             "type" : [ "string", "null" ]
           },
+          "clubName" : {
+            "type" : [ "string", "null" ]
+          },
           "collectionUrl" : {
             "type" : [ "string", "null" ]
           },

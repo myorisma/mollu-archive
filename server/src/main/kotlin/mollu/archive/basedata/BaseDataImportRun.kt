@@ -705,6 +705,7 @@ internal class BaseDataImportRun(
                                 text = detail.text.copy(gifts = before.detail?.text?.gifts),
                             )
                     }
+                    if (!data.clubsRead) detail = detail.copy(clubName = before.detail?.clubName)
                     val row =
                         StudentDetailRow(
                             school = part.school,

@@ -178,6 +178,7 @@ class SchaleDbDetailParserTest {
                                 FavoriteGift(70005, GiftGrade.BEST),
                             ),
                         text = fullText,
+                        clubName = "가짜동아리",
                     ),
             )
 
@@ -305,6 +306,29 @@ class SchaleDbDetailParserTest {
             )
 
         assertEquals("equipment: no equipment with a tier and stats", data.equipmentProblem)
+    }
+
+    @Test
+    fun `a club code with no name in the map has no club name, and an unusable file is told`() {
+        val noName =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = SchaleDbFixtures.text("""{"EventName": {}, "Club": {"OtherClub": "다른동아리"}}"""),
+                ),
+            )
+        assertTrue(noName.clubsRead)
+        assertNull(noName.detailOf(91001).detail.clubName)
+
+        val unusable =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = OptionalFile.Unavailable("refused"),
+                ),
+            )
+        assertFalse(unusable.clubsRead)
+        assertNull(unusable.detailOf(91001).detail.clubName)
     }
 
     @Test

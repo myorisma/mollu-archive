@@ -177,6 +177,17 @@ class StudentDetailImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `without a usable localization file each student keeps its stored club name`() {
+        run()
+        assertEquals("가짜동아리", stored(91001).clubName)
+        assertNull(stored(91002).clubName)
+
+        run(files.copy(localization = OptionalFile.Unavailable("refused")))
+
+        assertEquals("가짜동아리", stored(91001).clubName)
+    }
+
+    @Test
     fun `the run logs one summary line counted from the database`(output: CapturedOutput) {
         run()
 

@@ -79,10 +79,23 @@ class StudentDetailApiTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a club code with no name gives a null clubName`() {
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.DETAIL, JSON.valueOf(StudentDetailJson.write(DETAIL.copy(clubName = null))))
+            .where(STUDENTS.ID.eq(ID))
+            .execute()
+        val one = getJson("/api/v1/students/$ID")
+        assertEquals("MadeUpClub", one.get("club").stringValue())
+        assertTrue(one.get("clubName").isNull)
+    }
+
+    @Test
     fun `the detail blocks equal the stored detail, with picture URLs from the filled rows`() {
         val one = getJson("/api/v1/students/$ID")
         assertEquals("/images/ui/school/a.png", one.get("schoolEmblemUrl").stringValue())
         assertEquals("MadeUpClub", one.get("club").stringValue())
+        assertEquals("가짜동아리", one.get("clubName").stringValue())
         assertEquals(
             listOf(91003 to "/images/students/icon/91003-0123456789ab.webp", 91001 to null),
             one.get("alts").values().map {
@@ -360,6 +373,7 @@ class StudentDetailApiTest : BaseDataDbTest() {
                         gear = GearText("애용품"),
                         gifts = listOf(GiftName(5001, "선물1"), GiftName(5002, "선물2")),
                     ),
+                clubName = "가짜동아리",
             )
     }
 }
