@@ -314,9 +314,10 @@ class TacticListService(
 
         /**
          * A member row of the tactic for the student, its slot as [slot] says. With a grade, the
-         * same row must satisfy it; a row without a grade satisfies none.
+         * same row must satisfy it; a row without a grade satisfies none. The reverse lookup by
+         * student counts with it too (Step 12 plan 3.3), so its rows match this list's `include`.
          */
-        private fun hasMember(
+        internal fun hasMember(
             student: StudentCondition,
             slot: Condition,
             match: GradeMatch,
