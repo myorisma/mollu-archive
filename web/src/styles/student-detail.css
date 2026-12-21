@@ -417,6 +417,26 @@
   margin-bottom: var(--space-1);
 }
 
+/* 능력 개방: the three levels under one legend, their numbers lined up. */
+.sd-growth-potential {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sd-growth-potential legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.sd-growth-potential .sd-stepper-row > label {
+  min-inline-size: 4.5rem;
+  white-space: nowrap;
+}
+
 .sd-stepper-row {
   display: flex;
   flex-wrap: wrap;

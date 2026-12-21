@@ -184,25 +184,36 @@ function GrowthCard({
           max={GAME_RULES.BOND_STAT_MAX_RANK}
           onChange={(bond) => set({ bond })}
         />
-        <div className="sd-growth-potential">
-          <Stepper
-            label="능력 개방"
-            value={growth.potential}
-            min={TACTIC_LIMITS.POTENTIAL_MIN}
-            max={TACTIC_LIMITS.POTENTIAL_MAX}
-            onChange={(potential) => set({ potential })}
-            describedBy={applies ? undefined : hintId}
-          />
+        <fieldset className="sd-growth-potential">
+          <legend className="sd-field-label">능력 개방</legend>
+          {POTENTIAL_LABELS.map(([key, label]) => (
+            <Stepper
+              key={key}
+              label={label}
+              value={growth.potential[key]}
+              min={TACTIC_LIMITS.POTENTIAL_MIN}
+              max={TACTIC_LIMITS.POTENTIAL_MAX}
+              onChange={(value) => set({ potential: { ...growth.potential, [key]: value } })}
+              describedBy={applies ? undefined : hintId}
+            />
+          ))}
           {!applies && (
             <p className="sd-muted" id={hintId}>
               {POTENTIAL_HINT}
             </p>
           )}
-        </div>
+        </fieldset>
       </div>
     </section>
   );
 }
+
+/** The three 능력 개방 levels, in the tactic growth order. */
+const POTENTIAL_LABELS = [
+  ['maxHp', '최대 체력'],
+  ['attack', '공격력'],
+  ['healing', '치유력'],
+] as const;
 
 /** − , the number, + in one 36px box (68.7); the number may be typed. */
 function Stepper({

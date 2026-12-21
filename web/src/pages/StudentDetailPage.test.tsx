@@ -237,15 +237,26 @@ describe('능력치 (68.7)', () => {
     await open('/students/101');
     expect(stepper('레벨').value).toBe('90');
     expect(stepper('인연').value).toBe('50');
-    expect(stepper('능력 개방').value).toBe('25');
+    const potential = screen.getByRole('group', { name: '능력 개방' });
+    for (const name of ['최대 체력', '공격력', '치유력']) {
+      expect((within(potential).getByRole('textbox', { name }) as HTMLInputElement).value).toBe(
+        '25',
+      );
+    }
     expect(screen.getByText('고유 무기 ★4 · Lv.60')).toBeTruthy();
     expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', true);
     const before = statValue('공격력');
     await press('레벨 줄이기');
     expect(statValue('공격력')).not.toBe(before);
     expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', false);
-    // Below Lv90 the potential keeps its value and only the hint says it does not count.
-    expect(stepper('능력 개방').value).toBe('25');
+    // Below Lv90 each potential keeps its value and only the hint says it does not count.
+    await press('치유력 줄이기');
+    expect(
+      (within(potential).getByRole('textbox', { name: '치유력' }) as HTMLInputElement).value,
+    ).toBe('24');
+    expect(
+      (within(potential).getByRole('textbox', { name: '공격력' }) as HTMLInputElement).value,
+    ).toBe('25');
     expect(screen.getByText('Lv90·고유 무기 ★1부터 적용')).toBeTruthy();
     await press('최대로');
     expect(stepper('레벨').value).toBe('90');

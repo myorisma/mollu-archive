@@ -140,7 +140,7 @@ describe('growth state', () => {
   const student = detailStudent(1, '가');
   const calc = calculatorStudent(student);
 
-  it('starts at the maximum: Lv90, ★5, weapon ★4 Lv60, bond 50, potential 25, top tiers', () => {
+  it('starts at the maximum: Lv90, ★5, weapon ★4 Lv60, bond 50, each potential 25, top tiers', () => {
     const max = maxGrowth(calc);
     expect(max).toMatchObject({
       level: 90,
@@ -148,7 +148,7 @@ describe('growth state', () => {
       weaponStar: 4,
       weaponLevel: 60,
       bond: 50,
-      potential: 25,
+      potential: { maxHp: 25, attack: 25, healing: 25 },
       equipmentTiers: [2, 1, 1],
       gearTier: 0,
       skills: { ex: 5, basic: 10, enhanced: 10, sub: 10 },
@@ -165,7 +165,7 @@ describe('growth state', () => {
   it('keeps the potential while it does not count, below Lv90 or without weapon ★1', () => {
     const max = maxGrowth(calc);
     const low = resolveGrowth(calc, { ...max, level: 80 });
-    expect(low.potential).toBe(25);
+    expect(low.potential).toEqual({ maxHp: 25, attack: 25, healing: 25 });
     expect(potentialApplies(low)).toBe(false);
     expect(potentialApplies(resolveGrowth(calc, { ...max, weaponStar: 0 }))).toBe(false);
     expect(potentialApplies(max)).toBe(true);
@@ -203,7 +203,8 @@ describe('growth state', () => {
       weaponStar: 2,
       weaponLevel: 40,
       bond: 20,
-      potential: 7,
+      // Each 능력 개방 column on its own; the empty 치유력 keeps the current value.
+      potential: { maxHp: 3, attack: 7, healing: 25 },
       equipmentTiers: [1, 1, 1],
       skills: { ex: 3, basic: 10, enhanced: 10, sub: 10 },
     });

@@ -351,7 +351,7 @@ export function isMaxGrowth(student: CalculatorStudent | null, state: PageGrowth
 
 /**
  * "내 학생 값" (plan A2.2): the member's row over [current]; an empty column keeps the current value
- * (AI). The three 능력 개방 columns become the one value as their highest (AI pick).
+ * (AI), each 능력 개방 column on its own.
  */
 export function growthFromMyStudent(
   student: CalculatorStudent | null,
@@ -359,11 +359,6 @@ export function growthFromMyStudent(
   spec: MemberSpec,
 ): PageGrowth {
   const keep = (value: number | null | undefined, before: number) => value ?? before;
-  const potentials = [
-    spec.potential?.maxHp,
-    spec.potential?.attack,
-    spec.potential?.healing,
-  ].filter((value): value is number => value != null);
   return resolveGrowth(student, {
     ...current,
     level: keep(spec.level, current.level),
@@ -371,7 +366,11 @@ export function growthFromMyStudent(
     // A row with a star and no weapon star has the weapon closed.
     weaponStar: spec.weaponStar ?? (spec.star != null ? 0 : current.weaponStar),
     bond: keep(spec.bondRank, current.bond),
-    potential: potentials.length > 0 ? Math.max(...potentials) : current.potential,
+    potential: {
+      maxHp: keep(spec.potential?.maxHp, current.potential.maxHp),
+      attack: keep(spec.potential?.attack, current.potential.attack),
+      healing: keep(spec.potential?.healing, current.potential.healing),
+    },
     equipmentTiers: current.equipmentTiers.map((tier, i) => spec.equipmentTiers?.[i] ?? tier),
     gearTier: keep(spec.uniqueItemTier, current.gearTier),
     skills: {
