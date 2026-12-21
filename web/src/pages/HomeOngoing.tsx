@@ -7,7 +7,6 @@ import {
   dayLabel,
   dDay,
   eventName,
-  fromLabel,
   homeEvents,
   homePickups,
   homeSlots,
@@ -19,7 +18,9 @@ import {
   pickupRunLine,
   raidCard,
   seoulYear,
+  slotFromLabel,
   slotTbd,
+  slotUntilLabel,
   type TacticalNext,
   timeLeft,
   untilLabel,
@@ -149,7 +150,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
           </h3>
           {item.endsAt && (
             <p className="home-hero-run">
-              <b>{untilLabel(item.endsAt, now, false)}</b> <span>{timeLeft(item.endsAt, now)}</span>
+              <b>{untilLabel(item.endsAt, now)}</b> <span>{timeLeft(item.endsAt, now)}</span>
             </p>
           )}
         </div>
@@ -272,14 +273,14 @@ function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
   if (item?.group === 'ongoing' && item.endsAt)
     return (
       <p className="home-slot-date">
-        <b>{untilLabel(item.endsAt, now, true)}</b>{' '}
+        <b>{slotUntilLabel(item.endsAt)}</b>{' '}
         <small className="is-now">{timeLeft(item.endsAt, now)}</small>
       </p>
     );
   if (item?.group === 'upcoming' && item.startsAt && !item.late)
     return (
       <p className="home-slot-date">
-        <b>{fromLabel(item.startsAt, now)}</b>{' '}
+        <b>{slotFromLabel(item.startsAt)}</b>{' '}
         <small className="is-now">{dDay(item.startsAt, now)}</small>
       </p>
     );

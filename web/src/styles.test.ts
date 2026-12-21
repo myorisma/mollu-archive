@@ -1407,6 +1407,12 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
   });
 
+  it('start the first chip of the card line 3 inside the title edge, not outside it', () => {
+    expect(onlyRule('.ig-meta .game-icon.terrain-icon.is-large').get('margin-inline')).toBe(
+      '-0.225rem -0.25rem',
+    );
+  });
+
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
     const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
     expect(lifted.map((rule) => rule.selector)).toEqual([
