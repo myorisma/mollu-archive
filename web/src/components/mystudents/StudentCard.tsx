@@ -3,15 +3,15 @@ import type { MyStudent, Student } from '../../api';
 import { cardLabel } from '../../myStudents';
 import { readSpec } from '../../tactic/spec';
 import { useIcons } from '../GameIcons';
-import { useFace, usePicture } from '../StudentFace';
-import { PortraitName, portraitPicture } from '../StudentPortrait';
+import { usePicture } from '../StudentFace';
+import { PortraitName, PortraitPicture } from '../StudentPortrait';
 
 /**
  * One student of the 간략히 grid (direction.md 67.2): the shared portrait at its small size as a
  * button. Owned in colour with the star row on a translucent band across the portrait's foot (the
  * ★ grade in yellow without a 전용무기, else only the 전용무기 grade in blue); 미보유 in greyscale with
- * no band. No level on the card. The student list has no upper-body address, so the face icon
- * stands in, then the CSS shape (5.15).
+ * no band. No level on the card. The picture is the upper body as on the home and the 미래시,
+ * else the face icon, then the CSS shape (5.15).
  */
 export function StudentCard({
   student,
@@ -22,8 +22,6 @@ export function StudentCard({
   mine: MyStudent | undefined;
   onPress: (button: HTMLButtonElement) => void;
 }) {
-  const face = useFace(student.imageUrl);
-  const picture = portraitPicture(null, face.src);
   return (
     <li className={`portrait portrait-small mys-card${mine ? '' : ' is-missing'}`}>
       <button
@@ -31,25 +29,7 @@ export function StudentCard({
         className="mys-card-button"
         onClick={(event) => onPress(event.currentTarget)}
       >
-        <span className="portrait-cast">
-          <span className={`portrait-pic is-${picture}`}>
-            <span className="portrait-frame">
-              {picture === 'face' ? (
-                <img
-                  className="portrait-face"
-                  src={face.src ?? undefined}
-                  alt=""
-                  loading="lazy"
-                  onError={face.fail}
-                />
-              ) : (
-                <span className="portrait-shape" aria-hidden="true">
-                  <span />
-                </span>
-              )}
-            </span>
-          </span>
-        </span>
+        <PortraitPicture collectionUrl={student.collectionUrl} imageUrl={student.imageUrl} />
         <PortraitName name={student.name} />
         {/* Named by its content, so the name starts with the drawn words (WCAG 2.5.3). */}
         <span className="visually-hidden">

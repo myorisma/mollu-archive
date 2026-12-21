@@ -53,8 +53,8 @@ class BaseDataController(
         description = "Every student.",
         content = [MediaContent(schema = Schema(implementation = StudentListResponse::class))],
     )
-    // Four statements (aliases, EX step tags, the pickup banners, then students): one snapshot, as for
-    // the bosses below.
+    // Five statements (aliases, EX step tags, the pickup banners, the takedown flags, then students):
+    // one snapshot, as for the bosses below.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun students(): StudentListResponse {
         val aliases =
@@ -82,6 +82,8 @@ class BaseDataController(
                 val day = r.value3()!!.atZoneSameInstant(KST).toLocalDate()
                 listOfNotNull(r.value1(), r.value2()).forEach { releasedOn.merge(it, day, ::minOf) }
             }
+        // The upper-body picture as GET /home and GET /forecast send it: hidden by a takedown flag.
+        val collectionDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION)
         return StudentListResponse(
             dsl.selectFrom(STUDENTS).orderBy(STUDENTS.ID.asc()).fetch().map { r ->
                 StudentResponse(
@@ -94,6 +96,7 @@ class BaseDataController(
                     releasedJp = r.releasedJp!!,
                     releasedGlobal = r.releasedGlobal!!,
                     imageUrl = assets.urlOf(r.imageKey),
+                    collectionUrl = if (collectionDown) null else assets.urlOf(r.collectionKey),
                     formNo = r.formNo?.toInt(),
                     hasUniqueItem = r.hasUniqueItem!!,
                     linkedStudentId = r.linkedStudentId,

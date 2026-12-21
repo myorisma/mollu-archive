@@ -2222,6 +2222,7 @@ export interface components {
             aliases: string[];
             /** @enum {string} */
             attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
+            collectionUrl?: string | null;
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
             exTags: components["schemas"]["StudentExTag"][];
