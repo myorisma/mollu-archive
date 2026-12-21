@@ -1367,6 +1367,10 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(band.get('line-height')).toBe('16px');
     expect(band.get('padding')).toBe('1px 6.5px 2px 0');
   });
+
+  it('puts the stars of a 내 학생 card on the middle of the slanted band as seen', () => {
+    expect(onlyRule('.mys-stars').get('padding')).toBe('2px 6px 2px 0');
+  });
 });
 
 describe('the like heart and its count (direction.md 3.4, 5.9, 5.10)', () => {
@@ -1401,6 +1405,12 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
       '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
+  });
+
+  it('start the first chip of the card line 3 inside the title edge, not outside it', () => {
+    expect(onlyRule('.ig-meta .game-icon.terrain-icon.is-large').get('margin-inline')).toBe(
+      '-0.225rem -0.25rem',
+    );
   });
 
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
@@ -1809,12 +1819,12 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
   });
 });
 
-describe('the list filter: one 56px box height, icons centred by their ink (direction.md 40.1a, 40.8)', () => {
+describe('the list filter: one 44px box height, icons centred by their ink (direction.md 40.1b, 40.8)', () => {
   const BOXES = ['.filter-boss .boss-picker-box', '.ig-sub.is-filter'];
 
-  it('makes every condition box 56px at every width', () => {
+  it('makes every condition box 44px at every width', () => {
     for (const selector of BOXES) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('3.5rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
       const narrower = RULES.filter(
         (rule) =>
           rule.selector === selector &&
@@ -1823,14 +1833,34 @@ describe('the list filter: one 56px box height, icons centred by their ink (dire
       );
       expect(narrower, selector).toEqual([]);
     }
-    // The shared controls take the height from .filter-controls, 44px outside it (51.2c).
-    expect(onlyRule('.filter-controls').get('--control-height')).toBe('3.5rem');
-    expect(onlyRule('dialog').get('--control-height')).toBe('initial');
+    // The shared controls are 44px in a filter and outside it (51.2c).
     for (const selector of ['.dropdown-box', '.segments.is-plate > .segment', '.ig-field']) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-height, 2.75rem)');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
     }
     // The boss box is that tall and no taller: one name line, no block padding.
-    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('3.5rem');
+    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('2.75rem');
+  });
+
+  it('makes the boss box 240px with a small picture, its open list still 384px (40.1b)', () => {
+    const wide = ['@media (width >= 48rem)'];
+    expect(onlyRule('.filter-boss .boss-picker-anchor', wide).get('width')).toBe('15rem');
+    const list = onlyRule('.filter-boss .boss-picker-list', wide);
+    expect(['right', 'box-sizing', 'width'].map((name) => list.get(name))).toEqual([
+      'auto',
+      'border-box',
+      '24rem',
+    ]);
+    expect(onlyRule('.filter-boss .boss-picker-box').get('padding')).toBe('0 32px 0 16px');
+    expect(onlyRule('.filter-boss .boss-picker-box .boss-row-text').get('max-width')).toBe('100%');
+    expect(onlyRule('.filter-boss .boss-picker-box .boss-row-name').get('font-size')).toBe(
+      'var(--size-xs)',
+    );
+    const banner = onlyRule('.filter-boss .boss-picker-box .boss-row-banner');
+    expect(['max-width', 'object-position', 'mask-image'].map((name) => banner.get(name))).toEqual([
+      '120px',
+      '70% center',
+      'linear-gradient(to left, transparent 1.25rem, #000 3rem, #000 70%, transparent)',
+    ]);
   });
 
   it('pulls the terrain and type icons back by their empty start, in the filter segments only', () => {
@@ -2399,18 +2429,12 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
         (name) => field.get(name),
       ),
     ).toEqual([
-      'var(--control-height, 2.75rem)',
+      '2.75rem',
       '16px 14px',
       '24rem',
       'var(--sub-plate)',
       'inset 0 0 0 1px var(--sub-edge)',
     ]);
-    // 44px is the default: only a filter sets another height, and a dialog takes it back.
-    expect(
-      RULES.filter((rule) => rule.declarations.has('--control-height')).map(
-        (rule) => rule.selector,
-      ),
-    ).toEqual(['.filter-controls', 'dialog']);
     const plate = onlyRule('.ig-field::before');
     expect(
       ['border-radius', 'background', 'box-shadow', 'transform'].map((name) => plate.get(name)),

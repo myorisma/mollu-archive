@@ -152,8 +152,65 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
-// The home's square art (62.5): 1.05 × the 8rem strip × its scale, its face point at 82% across.
-for (const width of [1920, 390]) {
+// The home's slot dates at 320: one line inside the slot, an end and a start in the next year
+// included, and the longest one, whose time left is in hours.
+test("at 320 the home's slot dates are one line inside their slots", async ({ page }) => {
+  await serveForecast(page);
+  const forecast = sampleForecast();
+  const running = { group: 'ongoing' as const, state: 'confirmed' as const };
+  forecast.items = [
+    item({
+      ...running,
+      kind: 'total_assault',
+      startsAt: '2026-12-01T02:00:00Z',
+      endsAt: '2027-01-04T19:00:00Z',
+    }),
+    item({
+      ...running,
+      kind: 'grand_assault',
+      startsAt: '2026-12-01T02:00:00Z',
+      endsAt: '2026-12-22T19:00:00Z',
+    }),
+    item({ kind: 'time_attack', state: 'confirmed', startsAt: '2027-01-12T02:00:00Z' }),
+  ];
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/');
+  const dates = page.locator('.home-slot-date:not([aria-hidden])');
+  await expect(dates).toHaveCount(3);
+  await expect(dates.nth(0)).toContainText('1월 5일 04:00까지');
+  await expect(dates.nth(2)).toContainText('1월 12일부터');
+  const measure = () =>
+    dates.evaluateAll((lines) =>
+      lines.map((line) => {
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const text = range.getBoundingClientRect();
+        const slot = (line.closest('.home-slot') as HTMLElement).getBoundingClientRect();
+        return { height: text.height, over: text.right - slot.right };
+      }),
+    );
+  for (const date of await measure()) {
+    expect(date.height).toBeLessThanOrEqual(24);
+    expect(date.over).toBeLessThanOrEqual(0);
+  }
+  // The longest words a real date line can have.
+  await dates.nth(1).evaluate((line) => {
+    (line.querySelector('b') as HTMLElement).textContent = '12월 22일 04:00까지';
+    (line.querySelector('small') as HTMLElement).textContent = '23시간 남음';
+  });
+  const [, longest] = await measure();
+  expect(longest.height).toBeLessThanOrEqual(24);
+  expect(longest.over).toBeLessThanOrEqual(0);
+});
+
+// The home's square art (62.5): 1.05 × the 8rem strip × its scale, its face point at 82% across. At
+// 320 it is smaller, at the strip's foot, clear of the words.
+for (const [width, side] of [
+  [1920, 128],
+  [390, 128],
+  [320, 68],
+] as const) {
   test(`at ${width} the home's drill and 세트의 분노 art is sized by its strip`, async ({
     page,
   }) => {
@@ -173,11 +230,13 @@ for (const width of [1920, 390]) {
           width: box.width,
           height: box.height,
           at: (box.left + (fx / 100) * box.width - strip.left) / strip.width,
+          foot: strip.bottom - box.bottom,
         };
       });
-      expect(drawn.width).toBeCloseTo(1.05 * 128, 0);
-      expect(drawn.height).toBeCloseTo(1.05 * 128, 0);
+      expect(drawn.width).toBeCloseTo(1.05 * side, 0);
+      expect(drawn.height).toBeCloseTo(1.05 * side, 0);
       expect(drawn.at).toBeCloseTo(0.82, 2);
+      if (width === 320) expect(Math.abs(drawn.foot)).toBeLessThan(1);
     }
   });
 }
@@ -873,8 +932,8 @@ for (const width of [1280, 390, 320]) {
 }
 
 /**
- * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with three
- * types and the terrain, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
+ * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with its
+ * terrain and three types, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
  * 전술대항전 on its map. The names are made up but as long as the real ones.
  */
 function raidForecast(mapKey: string | null = 'Indoor_02') {
@@ -1277,7 +1336,7 @@ for (const width of [1920, 1280, 390, 320]) {
       expect(
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
       ).toBe('auto');
-    // Line 2 is one line: the types, then the terrain.
+    // Line 2 is one line: the terrain, then the types.
     await expect(card.locator('.ig-meta')).toHaveText('시가지 방어 타입 특수부 방어 타입 경장');
     await expectFits(page, width, `the boss row at ${width}`);
   });
@@ -1310,6 +1369,8 @@ for (const [width, column] of [
       expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
       // Scrolled down, it stays in view: by its top when it fits the window, by its bottom 32px
       // above the window's foot when it is taller (52.5; WebKit's column is 835px at 1920).
+      // The pointer over the page: over the sidebar the page is held on purpose (overscroll-behavior).
+      await page.locator('main').hover();
       await page.mouse.wheel(0, 600);
       await expect
         .poll(async () => {

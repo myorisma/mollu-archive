@@ -240,7 +240,7 @@ describe('MyTacticCard', () => {
     expect(mark.textContent).toBe('좋아요 128');
     expect(within(mark).getByText('좋아요', { exact: false }).className).toBe('visually-hidden');
     expect(link().contains(mark)).toBe(true);
-    // The last part of the meta row, after the score; the type and the terrain are one unit.
+    // The last part of the meta row, after the score; the terrain and the type are one unit.
     const meta = item.querySelector('.ig-meta') as HTMLElement;
     expect(mark.parentElement).toBe(meta);
     expect([...meta.children].map((part) => part.className)).toEqual([

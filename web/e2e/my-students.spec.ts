@@ -31,7 +31,7 @@ const gridColumns = (page: Page) =>
     .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
 
 /**
- * The filter's shared controls in [place]: each 56px high, every word whole on one line inside its
+ * The filter's shared controls in [place]: each 44px high, every word whole on one line inside its
  * part, the one-row plates and the search field from edge to edge alike, 역할 on rows of three and
  * two, and the types on one row of five where a plate has 20rem (67.1a).
  */
@@ -88,7 +88,7 @@ async function expectControls(place: Locator, where: string, types = '5'): Promi
     };
   });
   expect(found, `filter controls ${where}`).toEqual({
-    heights: [56],
+    heights: [44],
     cut: [],
     widths: 1,
     rows: { '공격 타입': types, '방어 타입': types, 역할: '3+2' },
@@ -179,7 +179,7 @@ test('the filters follow the main column at each width', async ({ page }) => {
     const button = filterButton(page);
     await button.click();
     await expectControls(page.locator('.mys-top'), 'at 800');
-    expect((await button.boundingBox())?.height).toBe(56);
+    expect((await button.boundingBox())?.height).toBe(44);
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await main(page).getByRole('button', { name: 'STRIKER 스트라이커' }).click();
     await expect(button).toHaveAccessibleName(/필터 1/);
