@@ -141,6 +141,10 @@ const dropAt = (data: { kind: string; stepId: string; blockId?: string }, x: num
  */
 const scrollUnderPointer = () => window.dispatchEvent(new Event('scroll'));
 
+/** A move the library handled that React has not drawn yet: sent outside act(). */
+const moveNotDrawn = (to: { x: number; y: number }, operation: object) =>
+  ((library.handlers as Handlers).onDragMove as (event: object) => void)({ operation, to });
+
 /** Every box drawn 100px down, as after a scroll: a point at 10 is above them all. */
 function boxesMovedDown() {
   const box = { x: 0, y: 100, top: 100, bottom: 110, left: 0, right: 0, width: 0, height: 10 };
@@ -216,6 +220,19 @@ describe('dragging a card', () => {
     scrollUnderPointer();
     await dropAt(STEP, 10, 10);
     moved.mockRestore();
+
+    expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
+  });
+
+  // QA 351: a jump the library handled but React had not drawn, let go at once, is not still.
+  it('lands where it was let go after a move not drawn yet', async () => {
+    await openEditor();
+    document.elementFromPoint = () => document.querySelector('.edit-steps');
+    await pickUp(STEP);
+    document.getElementById('card-s1')?.closest('li')?.setAttribute('data-dnd-dragging', '');
+    await call('onDragMove', { operation: operation(STEP), to: { x: 10, y: -10 } });
+    moveNotDrawn({ x: 10, y: 10 }, operation(STEP));
+    await dropAt(STEP, 10, 10);
 
     expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
   });
@@ -319,6 +336,19 @@ describe('dragging a block', () => {
     },
   );
 
+  it('lands where it was let go after a move not drawn yet', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    await pickUp(BLOCK);
+    await pointAt('s2');
+    const s4 = document.getElementById('card-s4') as HTMLElement;
+    document.elementFromPoint = () => s4;
+    moveNotDrawn({ x: 20, y: 20 }, operation(BLOCK));
+    await dropAt(BLOCK, 20, 20);
+
+    expect(shown()).toEqual(['s1:x', 's2:x,x', 's3:', 's4:b5,b6,b1']);
+  });
+
   it('keeps it chosen when it was the chosen block', async () => {
     await openEditor();
     await chooseFirstCard();
@@ -407,6 +437,18 @@ describe('dragging a palette chip', () => {
 
     expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 1번째에 추가했습니다.');
     expect(shown()).toHaveLength(5);
+  });
+
+  it('lands where it was let go after a move not drawn yet', async () => {
+    await openEditor();
+    await carry({ x: 10, y: -10 });
+    ((library.palette as Handlers).onDragMove as (event: object) => void)({
+      operation: chip(),
+      to: { x: 10, y: 10 },
+    });
+    await letGo(10, 10);
+
+    expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 5번째에 추가했습니다.');
   });
 
   it('is not lost when the last frame was still off the steps box', async () => {
