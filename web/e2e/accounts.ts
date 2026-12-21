@@ -183,8 +183,12 @@ export async function csrfToken(context: BrowserContext, page: Page): Promise<st
 
 /** Logs in as [subject] with the fake provider and signs up on the screen (sign-up is open). */
 export async function signUp(page: Page, subject: string, name: string): Promise<void> {
-  // What the sign-up request did, for the error when the dialog does not come.
+  // What the sign-up request did, for the error when the dialog does not come. The login window
+  // asks once before the trip to the provider too: the pages loaded tell the two apart.
   const asked: string[] = [];
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) asked.push(`page ${new URL(frame.url()).pathname}`);
+  });
   const sent = (request: Request) => request.url().endsWith('/api/v1/signup');
   page.on('request', (request) => sent(request) && asked.push('sent'));
   page.on('response', (response) => sent(response.request()) && asked.push(`${response.status()}`));
@@ -197,9 +201,13 @@ export async function signUp(page: Page, subject: string, name: string): Promise
   try {
     await expect(signupDialog(page)).toBeVisible();
   } catch (error) {
-    const open = await page.locator('dialog[open]').allInnerTexts();
+    // The page may be gone (the test's time ran out): the first error is the one to keep.
+    const open = await page
+      .locator('dialog[open]')
+      .allInnerTexts()
+      .catch(() => []);
     throw new Error(
-      `no sign-up dialog at ${page.url()}; open dialogs: ${JSON.stringify(open)}; GET /api/v1/signup: ${asked.join(', ') || 'not sent'}`,
+      `no sign-up dialog at ${page.url()}; open dialogs: ${JSON.stringify(open)}; GET /api/v1/signup, by page: ${asked.join(', ')}`,
       { cause: error },
     );
   }

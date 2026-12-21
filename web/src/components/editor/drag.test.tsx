@@ -24,14 +24,16 @@ type Handlers = Required<
   >
 >;
 
-const library = vi.hoisted(() => ({ handlers: null as unknown }));
+// The steps' provider (the one with onDragOver) and the palette's (onDragMove, no onDragOver).
+const library = vi.hoisted(() => ({ handlers: null as unknown, palette: null as unknown }));
 
 vi.mock('@dnd-kit/react', async (original) => {
   const actual = await original<typeof import('@dnd-kit/react')>();
   return {
     ...actual,
     DragDropProvider: (props: ComponentProps<typeof actual.DragDropProvider>) => {
-      library.handlers = props;
+      if (props.onDragOver) library.handlers = props;
+      else if (props.onDragMove) library.palette = props;
       return <actual.DragDropProvider {...props} />;
     },
   };
@@ -125,6 +127,14 @@ const drop = (
   keys = false,
 ) => call('onDragEnd', { operation: operation(data, { keys }), canceled });
 
+/** The mouse let go at [x], [y]: the library ends the drag with this event. */
+const release = (x: number, y: number) =>
+  ({ type: 'pointerup', clientX: x, clientY: y }) as unknown as PointerEvent;
+
+/** A drop let go at [x], [y] before the library handled the pointer's last moves. */
+const dropAt = (data: { kind: string; stepId: string; blockId?: string }, x: number, y: number) =>
+  call('onDragEnd', { operation: operation(data), canceled: false, nativeEvent: release(x, y) });
+
 const typeTitle = (title: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
     target: { value: title },
@@ -163,6 +173,21 @@ describe('dragging a card', () => {
     // One draft, of the content after the drop: the one from before was not sent.
     expect(store.writes()).toEqual(['draft 끌기 전 제목 @3']);
     expect(kept(store)).toEqual(['s2:b3,b4', 's1:b1,b2', 's3:', 's4:b5,b6']);
+  });
+
+  // A release before the next frame: the library has not handled the pointer's last moves, so the
+  // place is read where the mouse was let go. jsdom draws every box at 0, so a point above 0 is
+  // before every step and one below is after them all.
+  it('lands where the mouse was let go, not where the last frame was', async () => {
+    await openEditor();
+    document.elementFromPoint = () => document.querySelector('.edit-steps');
+    await pickUp(STEP);
+    // The carried card, which the library marks, is not counted.
+    document.getElementById('card-s1')?.closest('li')?.setAttribute('data-dnd-dragging', '');
+    await call('onDragMove', { operation: operation(STEP), to: { x: 10, y: -10 } });
+    await dropAt(STEP, 10, 10);
+
+    expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
   });
 
   it('changes nothing when let be', async () => {
@@ -226,6 +251,18 @@ describe('dragging a block', () => {
     expect(store.writes()).toHaveLength(1);
   });
 
+  it('lands in the card where the mouse was let go, not where the last frame was', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    await pickUp(BLOCK);
+    await pointAt('s2');
+    const s4 = document.getElementById('card-s4') as HTMLElement;
+    document.elementFromPoint = () => s4;
+    await dropAt(BLOCK, 10, 10);
+
+    expect(shown()).toEqual(['s1:x', 's2:x,x', 's3:', 's4:b5,b6,b1']);
+  });
+
   it('keeps it chosen when it was the chosen block', async () => {
     await openEditor();
     await chooseFirstCard();
@@ -256,6 +293,101 @@ describe('dragging a block', () => {
     await drop(BLOCK);
     await wait(60_000);
     expect(store.writes()).toEqual([]);
+  });
+});
+
+// A palette chip carried to the steps (T13). jsdom draws every box at 0: a point above 0 is over the
+// list before every step, one below it after them all, and one at x 50 off the steps box.
+describe('dragging a palette chip', () => {
+  const CHIP = {
+    item: { block: { type: 'custom', label: '끌어 온 블록' }, words: '끌어 온 블록' },
+    tap: () => {},
+  };
+  const chip = (data: object = CHIP, current = { x: 10, y: 10 }) => ({
+    source: { id: 'chip', data },
+    activatorEvent: { type: 'pointerdown' },
+    position: { initial: { x: 0, y: 0 }, current },
+  });
+  const palette = <K extends keyof Handlers>(name: K, event: object) =>
+    act(async () => {
+      ((library.palette as Handlers)[name] as (event: object) => void)(event);
+    });
+  const spoken = () =>
+    document.querySelector('p[aria-live="polite"].visually-hidden')?.textContent ?? '';
+
+  async function carry(to: { x: number; y: number }) {
+    document.elementFromPoint = (x) =>
+      x === 50 ? document.body : document.querySelector('.edit-steps');
+    await palette('onDragStart', { operation: chip() });
+    await palette('onDragMove', { operation: chip(), to });
+  }
+  const letGo = (x: number, y: number, data?: object, current?: { x: number; y: number }) =>
+    palette('onDragEnd', {
+      operation: chip(data, current),
+      canceled: false,
+      nativeEvent: release(x, y),
+    });
+
+  it('lands where the mouse was let go, not where the last frame was', async () => {
+    await openEditor();
+    await carry({ x: 10, y: -10 });
+    expect(document.querySelectorAll('.step-new-slot')).toHaveLength(1);
+    await letGo(10, 10);
+
+    // The new card's id is a fresh one.
+    expect(shown().slice(0, 4)).toEqual(AS_IT_IS);
+    expect(shown()).toHaveLength(5);
+    expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 5번째에 추가했습니다.');
+  });
+
+  it('is not lost when the last frame was still off the steps box', async () => {
+    await openEditor();
+    await carry({ x: 50, y: 10 });
+    expect(document.querySelector('.step-new-slot')).toBeNull();
+    await letGo(10, 10);
+
+    expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 5번째에 추가했습니다.');
+  });
+
+  it('adds nothing let go off the steps box, though the last frame was on it', async () => {
+    const store = await openEditor();
+    await carry({ x: 10, y: 10 });
+    await letGo(50, 10);
+
+    expect(shown()).toEqual(AS_IT_IS);
+    expect(spoken()).toBe('');
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+  });
+
+  it('adds nothing when Esc cancels it', async () => {
+    const store = await openEditor();
+    await carry({ x: 10, y: 10 });
+    await palette('onDragEnd', {
+      operation: chip(),
+      canceled: true,
+      nativeEvent: { type: 'keydown', key: 'Escape' },
+    });
+
+    expect(shown()).toEqual(AS_IT_IS);
+    await wait(60_000);
+    expect(store.writes()).toEqual([]);
+  });
+
+  it('is a tap let go where it was held, and a drop let go elsewhere before a frame', async () => {
+    await openEditor();
+    const tap = vi.fn();
+    await carry({ x: 10, y: 10 });
+    await letGo(3, 3, { ...CHIP, tap }, { x: 0, y: 0 });
+    expect(tap).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual(AS_IT_IS);
+
+    // No frame handled a move (the place the library holds is still the first): the release says
+    // it was a drag.
+    await carry({ x: 10, y: 10 });
+    await letGo(10, 10, { ...CHIP, tap }, { x: 0, y: 0 });
+    expect(tap).toHaveBeenCalledTimes(1);
+    expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 5번째에 추가했습니다.');
   });
 });
 
