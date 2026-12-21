@@ -425,8 +425,12 @@ test('the stack field labels stay on one line on a phone', async ({ page }) => {
       labels.map((label) => {
         const range = document.createRange();
         range.selectNodeContents(label);
-        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
-        return `${label.textContent}: ${tops.size}`;
+        // One line: every box overlaps the others (the hint is smaller, so its top sits lower).
+        const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+        const oneLine =
+          Math.max(...rects.map((rect) => rect.top)) <
+          Math.min(...rects.map((rect) => rect.bottom));
+        return `${label.textContent}: ${oneLine ? 1 : 'more'}`;
       }),
     );
     expect
