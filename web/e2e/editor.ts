@@ -320,28 +320,47 @@ export async function hideAriaReflection(page: Page): Promise<void> {
   }, ARIA_ELEMENT_PROPERTIES);
 }
 
+/** How long [animationsEnded] waits before it fails, naming what is still running. */
+const ANIMATION_WAIT_MS = 5000;
+
 /**
  * Waits until no animation or transition that ends is running: axe would read a toast half faded
  * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
- * that causes it, so two frames pass before each look.
+ * that causes it, so it looks again after a pause of two frames. It polls with timers, which run
+ * in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails naming what still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    for (;;) {
-      await frame();
-      await frame();
-      const running = document
+  const still = await page.evaluate(async (limit) => {
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const running = () =>
+      document
         .getAnimations()
         .filter(
           (animation) =>
             animation.playState === 'running' &&
             animation.effect?.getComputedTiming().endTime !== Infinity,
         );
-      if (running.length === 0) return;
-      await Promise.allSettled(running.map((animation) => animation.finished));
+    const describe = (animation: Animation) => {
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      const name =
+        animation instanceof CSSAnimation
+          ? animation.animationName
+          : animation instanceof CSSTransition
+            ? animation.transitionProperty
+            : animation.id;
+      return `${target?.tagName.toLowerCase()}.${target?.className} ${name}`;
+    };
+    const deadline = performance.now() + limit;
+    await pause(40);
+    while (running().length > 0) {
+      if (performance.now() > deadline) return running().map(describe);
+      await pause(20);
+      // One can start as another ends: look once more after a pause.
+      if (running().length === 0) await pause(40);
     }
-  });
+    return [];
+  }, ANIMATION_WAIT_MS);
+  expect(still, `animations still running after ${ANIMATION_WAIT_MS}ms`).toEqual([]);
 }
 
 /**
