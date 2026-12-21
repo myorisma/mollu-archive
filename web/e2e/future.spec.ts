@@ -1313,6 +1313,8 @@ for (const [width, column] of [
       // The pointer over the page: over the sidebar the page is held on purpose (overscroll-behavior).
       await page.locator('main').hover();
       await page.mouse.wheel(0, 600);
+      // The page moved: a column that fits has box.y >= 0 below even when nothing scrolled.
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       await expect
         .poll(async () => {
           const box = await ongoing.boundingBox();

@@ -330,6 +330,8 @@ const ANIMATION_WAIT_MS = 5000;
  * in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails naming what still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
+  // A page behind another one is not drawn, so its animations do not move on.
+  await page.bringToFront();
   const still = await page.evaluate(async (limit) => {
     const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const running = () =>
