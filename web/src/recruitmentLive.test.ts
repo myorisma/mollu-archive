@@ -84,6 +84,24 @@ describe('the live result', () => {
     expect(live({ ownChoice: true }, { pityAuto: false }).reason).toBe('settingOff');
   });
 
+  it('keeps the member’s own tags or count as their own choice, as the server does', () => {
+    // A saved k = 2 record beyond the bound, with the member's tags; the start changed to 80, so
+    // the rule could decide: the own tags still make it manual (RecruitmentBook ownValues).
+    const twice = { star3Count: '2', gemPulls: '30', endStack: '10', startStack: '80' };
+    const own = [
+      { ...PICKUP, pityTag: 'half' as const },
+      { ...PICKUP, pityTag: 'natural' as const },
+    ];
+    expect(live({ ...twice, students: [PICKUP, PICKUP] }).reason).toBeNull();
+    expect(live({ ...twice, students: own }).reason).toBe('ownChoice');
+    expect(live({ halfFailures: '1' }).reason).toBe('ownChoice');
+  });
+
+  it('says straddlesRule before noScope, as the server does', () => {
+    const across = banner({ startsAt: '2026-11-01T02:00:00Z', stackScope: 'none' });
+    expect(live({}, { banner: across }).reason).toBe('straddlesRule');
+  });
+
   it('follows the typing: a saved manual record with its end stack now typed is auto again', () => {
     const noEnd = record({ pityMode: 'manual', manualReason: 'noEndStack', endStack: null });
     expect(live({}, { saved: noEnd }).reason).toBeNull();
@@ -224,6 +242,10 @@ describe('the result sentence', () => {
     ).toBe(
       '스택 10에서 5번째 모집(스택 15)에 학생가(수영복)이 나왔어요. 남은 100번으로 끝 스택 100과 맞아요. 남은 모집의 100번째에 픽업이 아닌 ★3이 나와 반천장 실패가 1 늘어요.',
     );
+  });
+
+  it('says nothing when the end stack cannot be: no pull left for the pickup', () => {
+    expect(sentence({ endStack: '10' })).toBeNull();
   });
 
   it('says nothing when the result is manual', () => {

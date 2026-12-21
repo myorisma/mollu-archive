@@ -148,6 +148,56 @@
       }
     },
     {
+      "name": "k = 0, a start of 100 is past the 100th",
+      "s": 100,
+      "n": 10,
+      "e": 110,
+      "k": 0,
+      "expect": {
+        "tags": [],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 1, an end stack of 99 adds no 반천장 실패",
+      "s": 10,
+      "n": 120,
+      "e": 99,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "natural"
+        ],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 1, a start past 100 and the pickup before 200",
+      "s": 120,
+      "n": 30,
+      "e": 5,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "natural"
+        ],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 1, the pickup on the 101st",
+      "s": 50,
+      "n": 60,
+      "e": 9,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "natural"
+        ],
+        "halfFailures": 1
+      }
+    },
+    {
       "name": "k = 2 within the bound, E of 100 or more",
       "s": 0,
       "n": 150,

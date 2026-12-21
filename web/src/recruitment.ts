@@ -510,7 +510,8 @@ export function liveOf({
   const base: ManualReason | null =
     stack === 'before'
       ? 'beforeRule'
-      : stack === 'endOnly'
+      : // Straddling before no scope, as the server's era comes first (a no-scope banner too).
+        Date.parse(banner.startsAt) < STACK_START
         ? 'straddlesRule'
         : stack === 'none'
           ? 'noScope'
@@ -527,7 +528,12 @@ export function liveOf({
     base === null && start !== null && end !== null ? derive(start, pulls, end, k) : null;
   // shortcut: a saved own choice stays manual here until saved, though the server drops own tags
   // that now equal the rule (its echo check) and may read the record as auto again.
-  const own = form.ownChoice || saved?.manualReason === 'ownChoice';
+  // The member's own values, as the server's ownValues: a pin, a tag on a pickup, or a typed count.
+  const own =
+    form.ownChoice ||
+    saved?.manualReason === 'ownChoice' ||
+    students.some((student) => student.kind === 'pickup' && student.pityTag !== null) ||
+    form.halfFailures !== '';
   const reason: ManualReason | null =
     base ??
     (derived === null ? 'pickupsBeyondBound' : !pityAuto ? 'settingOff' : own ? 'ownChoice' : null);
@@ -604,6 +610,8 @@ export function resultSentence(live: Live, name: string): string | null {
       : head;
   }
   const i = n - e;
+  // An end stack past the pulls left after the pickups: the warning says so; no sentence.
+  if (i < k) return null;
   const c = s + i;
   let head: string;
   if (k >= 2) {
