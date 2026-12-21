@@ -7067,6 +7067,9 @@
             "type" : "string",
             "enum" : [ "explosion", "pierce", "mystic", "sonic", "chemical" ]
           },
+          "collectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "defenseType" : {
             "type" : "string",
             "enum" : [ "light", "heavy", "special", "elastic", "composite" ]

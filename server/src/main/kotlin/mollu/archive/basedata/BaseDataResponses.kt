@@ -29,6 +29,12 @@ data class StudentResponse(
     val releasedGlobal: Boolean,
     /** Null until the image is copied to our storage (step 4); the screen then shows the name. */
     val imageUrl: String?,
+    /**
+     * The upper-body picture (내 학생's card, direction.md 67.2), as GET /home and GET /forecast send
+     * it. Null until it is copied (`student-art`) or while it is taken down; the card then shows the
+     * face icon.
+     */
+    val collectionUrl: String?,
     /** 1 or 2 for a student with two forms (plan step 8, section 3.6); null without one. */
     val formNo: Int?,
     /** The student has a unique item (애용품): a tactic may give it a `uniqueItemTier` (spec 6.5). */

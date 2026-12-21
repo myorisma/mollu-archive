@@ -269,6 +269,35 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertTrue(students.getValue(91003).get("releasedOn").isNull)
     }
 
+    /**
+     * 내 학생's card shows the upper-body picture as the home and 미래시 do (direction.md 67.2): a
+     * `collectionUrl` only with a collection key, none once the collection prefix is taken down.
+     */
+    @Test
+    fun `students carry the upper-body picture URL only with a key that is not taken down`() {
+        val key = "students/collection/91001-0123456789ab.webp"
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.COLLECTION_KEY, key)
+            .where(STUDENTS.ID.eq(91001))
+            .execute()
+
+        fun collections() =
+            getJson("/api/v1/students").get("students").values().associate {
+                it.get("id").asInt() to it.get("collectionUrl")
+            }
+
+        val shown = collections()
+        assertEquals("/images/$key", shown.getValue(91001).stringValue())
+        shown.filterKeys { it != 91001 }.forEach { (id, url) -> assertTrue(url.isNull, "null collectionUrl: $id") }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'students/collection/', 'test', now())",
+        )
+        assertTrue(collections().values.all { it.isNull }, "no upper-body picture once taken down")
+    }
+
     /** 내 모집 기록's ★3 picker lists the students whose initial grade is ★3 (spec 6.2 `star_grade`). */
     @Test
     fun `students carry their initial star grade, none until the import has it`() {
