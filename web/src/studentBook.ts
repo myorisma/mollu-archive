@@ -18,8 +18,6 @@ import {
 // 학생부 (spec 7 "학생부"; Step 12 plan 5.1; direction.md 68.1): 내 학생's filters and sorts without
 // what is about the member, with the filters and the order kept in the address.
 
-export const BOOK_PATH = '/students';
-
 /** 최신순 and 이름순: ★순 and 모집순 read the member's own values (68.1). */
 export const BOOK_ORDERS: readonly SortOrder[] = ['latest', 'name'];
 
