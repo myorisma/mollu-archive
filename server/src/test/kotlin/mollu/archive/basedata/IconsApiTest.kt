@@ -1,5 +1,6 @@
 package mollu.archive.basedata
 
+import org.hamcrest.Matchers
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -260,7 +261,7 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.school.MadeUpC") { value("/images/ui/school/c.png") }
             // A school with no picture is listed with null.
             jsonPath("$.school.MadeUpB") { value(null as Any?) }
-            jsonPath("$.school.MadeUpB") { exists() }
+            jsonPath("$.school") { value(Matchers.hasKey("MadeUpB")) }
         }
 
         dsl.execute("update detail_pictures set taken_down = true where code = 'MadeUpA'")
