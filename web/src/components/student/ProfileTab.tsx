@@ -9,9 +9,11 @@ import { useFace, usePicture } from '../StudentFace';
 export function ProfileTab({ student }: { student: StudentDetail }) {
   const profile = student.profile;
   const school = schoolName(student.school) ?? student.school ?? null;
+  // shortcut: 동아리 (spec 7, 68.8) stays out until PR 371 adds `clubName` to the student; then
+  // this reads it. A null name draws no row, as every row here.
+  const clubName: string | null = null;
   const rows: [string, string | null | undefined][] = [
-    // shortcut: 동아리 (spec 7, 68.8) is left out: the API sends SchaleDB's club code only and no
-    // Korean club name exists in the data yet; a server field will add it.
+    ['동아리', clubName],
     ['학년', profile?.schoolYear],
     ['나이', profile?.age],
     ['키', profile?.height],
