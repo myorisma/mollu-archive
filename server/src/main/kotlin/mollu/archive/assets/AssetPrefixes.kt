@@ -129,6 +129,19 @@ object AssetPrefixes {
     const val ARENA_MAP = "ui/arena-maps/"
 
     /**
+     * The student detail's pictures (Step 12 plan A8, `detail_pictures`): school emblems, weapon
+     * pictures, skill icons, equipment icons, 애용품 pictures and gift icons, one prefix per kind so
+     * that each can be taken down on its own (plan A7). PNG. Written only by the upload a person runs
+     * ([DetailPictureUpload]); the server role may only read and list them.
+     */
+    const val UI_SCHOOL = "ui/school/"
+    const val STUDENT_WEAPON = "students/weapon/"
+    const val STUDENT_SKILL_ICON = "students/skill-icon/"
+    const val ITEM_EQUIPMENT = "items/equipment/"
+    const val ITEM_GEAR = "items/gear/"
+    const val ITEM_GIFT = "items/gift/"
+
+    /**
      * Pictures members put on tactic cards (Step 14b, card pictures plan 3.3): the large picture and,
      * under `thumb/`, its thumbnail. Unlike every other prefix the keys are random, not content
      * hashes, and still never rewritten. WebP; JPEG only on a host where the WebP encoder cannot load.
@@ -165,6 +178,12 @@ object AssetPrefixes {
             TIMEATTACK_RULE to setOf("image/png"),
             ARENA_MAP to setOf("image/png"),
             MAIN_VOLUME to setOf("image/webp"),
+            UI_SCHOOL to setOf("image/png"),
+            STUDENT_WEAPON to setOf("image/png"),
+            STUDENT_SKILL_ICON to setOf("image/png"),
+            ITEM_EQUIPMENT to setOf("image/png"),
+            ITEM_GEAR to setOf("image/png"),
+            ITEM_GIFT to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
         )
 

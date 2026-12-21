@@ -3,6 +3,7 @@ package mollu.archive.basedata
 import mollu.archive.basedata.schaledb.ParseResult
 import mollu.archive.basedata.schaledb.SchaleDbData
 import mollu.archive.basedata.schaledb.SeasonKey
+import org.slf4j.LoggerFactory
 import java.time.OffsetDateTime
 
 /**
@@ -41,6 +42,7 @@ internal class BaseDataImportRun(
         importAliases()
         importOfficialLines()
         importBirthdays()
+        importDetails()
     }
 
     // -----------------------------------------------------------------------------------------
@@ -660,7 +662,74 @@ internal class BaseDataImportRun(
         tables.setBirthdays(data.students.items.associate { it.id to it.birthday })
     }
 
+    // -----------------------------------------------------------------------------------------
+    // Student detail (Step 12 plan A4, A7)
+    // -----------------------------------------------------------------------------------------
+
+    /**
+     * Last: the detail columns of this run's imported students (spec 6.2, 11.1). Without a usable
+     * equipment file the stored equipment tiers and names stay; without gifts from the items file
+     * each student keeps its stored favourite gifts (the problems are in the run details and the
+     * log as the schedule's are). The `game_text_hidden` flags are read here, and the text of
+     * every flagged kind is neither written nor kept, for any student.
+     */
+    private fun importDetails() {
+        val equipmentProblem = data.equipmentProblem
+        val hidden = tables.gameTextHidden()
+        val stored = tables.studentDetails()
+        val storedDetails = stored.values.mapNotNull { it.detail }
+        val keptTiers =
+            storedDetails.flatMap { it.equipment }.filter { it.tiers.isNotEmpty() }.associate {
+                it.category to
+                    it.tiers
+            }
+        val keptNames = storedDetails.flatMap { it.text.equipment.orEmpty() }.distinct()
+        val rows =
+            buildMap {
+                for (item in data.students.items) {
+                    val part = item.detail ?: continue
+                    val before = stored[item.id] ?: continue
+                    var detail = part.detail
+                    if (equipmentProblem != null) {
+                        val categories = detail.equipment.map { it.category }.toSet()
+                        detail =
+                            detail.copy(
+                                equipment = detail.equipment.map { it.copy(tiers = keptTiers[it.category].orEmpty()) },
+                                text = detail.text.copy(equipment = keptNames.filter { it.category in categories }),
+                            )
+                    }
+                    if (!data.giftsRead) {
+                        detail =
+                            detail.copy(
+                                favoriteGifts = before.detail?.favoriteGifts.orEmpty(),
+                                text = detail.text.copy(gifts = before.detail?.text?.gifts),
+                            )
+                    }
+                    val row =
+                        StudentDetailRow(
+                            school = part.school,
+                            club = part.club,
+                            weaponType = part.weaponType,
+                            streetAdaptation = part.streetAdaptation,
+                            outdoorAdaptation = part.outdoorAdaptation,
+                            indoorAdaptation = part.indoorAdaptation,
+                            favorAlts = part.favorAlts,
+                            detail = detail.withoutText(hidden),
+                        )
+                    if (row != before) put(item.id, row)
+                }
+            }
+        tables.writeStudentDetails(rows)
+        tables.clearGameText(hidden)
+        log.info(
+            "Student detail: {} students, detail {}, school {}, adaptations {}, favor_alts {}; equipment tiers {}, gifts {}",
+            *tables.detailSummary().toTypedArray(),
+        )
+    }
+
     companion object {
+        private val log = LoggerFactory.getLogger(BaseDataImportRun::class.java)
+
         /** An entity needs at least 9/10 of its present rows. */
         private const val SAFETY_NUMERATOR = 9
         private const val SAFETY_DENOMINATOR = 10

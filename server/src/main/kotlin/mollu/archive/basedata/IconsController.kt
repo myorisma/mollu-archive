@@ -4,7 +4,10 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.assets.UiIconKind
+import mollu.archive.jooq.tables.references.DETAIL_PICTURES
+import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.UI_ICONS
 import org.jooq.DSLContext
 import org.springframework.web.bind.annotation.GetMapping
@@ -34,7 +37,25 @@ class IconsController(
         content = [MediaContent(schema = Schema(implementation = IconsResponse::class))],
     )
     fun icons(): IconsResponse {
-        val takenDown = AssetTakedown.takenDownOf(dsl, UiIconKind.entries.map { it.prefix })
+        val school = DetailPictureKind.SCHOOL
+        val takenDown = AssetTakedown.takenDownOf(dsl, UiIconKind.entries.map { it.prefix } + school.prefix)
+        // Every school a student has or a picture row names; null without a shown picture.
+        val emblems =
+            dsl
+                .select(DETAIL_PICTURES.CODE, DETAIL_PICTURES.STORAGE_KEY, DETAIL_PICTURES.TAKEN_DOWN)
+                .from(DETAIL_PICTURES)
+                .where(DETAIL_PICTURES.KIND.eq(school.value))
+                .fetch()
+                .associate { r ->
+                    r.value1()!! to if (school.prefix in takenDown || r.value3()!!) null else assets.urlOf(r.value2())
+                }
+        val schools =
+            dsl
+                .selectDistinct(STUDENTS.SCHOOL)
+                .from(STUDENTS)
+                .where(STUDENTS.SCHOOL.isNotNull)
+                .fetch(STUDENTS.SCHOOL)
+                .filterNotNull()
         val urls =
             dsl.selectFrom(UI_ICONS).fetch().associate { r ->
                 val kind = UiIconKind.of(r.kind!!)
@@ -103,6 +124,7 @@ class IconsController(
                     video = url(UiIconKind.COMING_SOON, "soon-video"),
                     poster = url(UiIconKind.COMING_SOON, "soon-poster"),
                 ),
+            school = (schools + emblems.keys).toSortedSet().associateWith { emblems[it] },
             gacha =
                 GachaIcons(
                     pickup = url(UiIconKind.GACHA, "pickup"),
@@ -137,6 +159,12 @@ data class IconsResponse(
     val comingSoon: ComingSoonIcons,
     /** The 미래시 pickup zone's "Pick Up!" tab and "New" sticker (design standard 55). */
     val gacha: GachaIcons,
+    /**
+     * The school emblems (학생부's 학교 filter), by SchaleDB `School` code as stored: every school a student
+     * has or a picture row names. Null without a picture, while its row is taken down, or while
+     * `ui/school/` is taken down.
+     */
+    val school: Map<String, String?>,
 )
 
 data class TerrainIcons(

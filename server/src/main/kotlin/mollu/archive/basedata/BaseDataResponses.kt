@@ -64,6 +64,21 @@ data class StudentResponse(
     val releasedOn: LocalDate?,
     /** The initial ★ (spec 6.2 `star_grade`, 1–3): 내 모집 기록's ★3 picker. Null until the import has it. */
     val starGrade: Int?,
+    /** SchaleDB `School` code (학생부's 학교 filter; the screen maps it to the short name). Null until the import has it. */
+    val school: String?,
+    /** SchaleDB `WeaponType` (`SG` … `FT`). Null until the import has it. */
+    val weaponType: String?,
+    /** The three terrain aptitudes; null until the import has all three. */
+    val terrain: TerrainAptitudes?,
+    /** 획득 유형 (spec 6.2 `recruit_kind`). Null until the import has it. */
+    val recruitKind: RecruitKind?,
+)
+
+/** A student's aptitude per terrain (SchaleDB `*BattleAdaptation` 0–5 as `d` … `ss`). */
+data class TerrainAptitudes(
+    val street: TerrainAptitude,
+    val outdoor: TerrainAptitude,
+    val indoor: TerrainAptitude,
 )
 
 /** `GET /students/{id}` (Step 12 plan 3.1): every field of the list item, plus two. */
@@ -80,6 +95,125 @@ data class StudentDetailResponse(
      * (spec 8). Empty when there are none.
      */
     val shortAliases: List<String>,
+    /** The school emblem (`detail_pictures` kind `school`); null without one or taken down. */
+    val schoolEmblemUrl: String?,
+    /** SchaleDB `Club` code, as stored; null until the import has it. */
+    val club: String?,
+    /** Null until the import has the detail. */
+    val profile: StudentProfileResponse?,
+    /** The student's costumes (`FavorAlts`) in SchaleDB's order; a costume we do not list is left out. */
+    val alts: List<StudentAltResponse>,
+    /** The base numbers the stat calculator reads; null until the import has the detail. */
+    val stats: StudentStats?,
+    /** Null without a 고유 무기 or until the import has the detail. */
+    val weapon: StudentWeaponResponse?,
+    /** The three equipment slots; empty until the import has the detail. */
+    val equipment: List<EquipmentSlotResponse>,
+    /** Null without an 애용품 or until the import has the detail. */
+    val gear: StudentGearResponse?,
+    /** In the order 일반 공격, EX, 기본 (+), 강화 (+), 서브; empty until the import has the detail. */
+    val skills: List<StudentSkillResponse>,
+    /** Empty until the import has the detail. */
+    val favoriteGifts: List<FavoriteGiftResponse>,
+)
+
+// In the detail blocks below, a game text field is null while its kind is taken down
+// (`game_text_hidden`, plan A7), and a picture URL is null without a picture, while its row is
+// taken down, or while `assets_taken_down` covers its key; the numbers always stay.
+
+data class StudentProfileResponse(
+    val schoolYear: String?,
+    val age: String?,
+    val height: String?,
+    val birthday: String?,
+    val voiceActor: String?,
+    val designer: String?,
+    val illustrator: String?,
+    /** Game text (`profile`). */
+    val hobby: String?,
+    /** Game text (`profile`). */
+    val intro: String?,
+)
+
+/** A costume of the student, made like the list item's `id`, `name` and `imageUrl`. */
+data class StudentAltResponse(
+    val id: Int,
+    val name: String,
+    val imageUrl: String?,
+)
+
+data class StudentWeaponResponse(
+    /** SchaleDB `WeaponType` (`SG` … `FT`). */
+    val type: String?,
+    /** Game text (`weapon`). */
+    val name: String?,
+    /** Game text (`weapon`). */
+    val description: String?,
+    val imageUrl: String?,
+    /** The terrain the weapon raises at ★3, and by how much. */
+    val adaptationTerrain: Terrain?,
+    val adaptationValue: Int?,
+    val attack1: Int?,
+    val attack100: Int?,
+    val maxHp1: Int?,
+    val maxHp100: Int?,
+    val heal1: Int?,
+    val heal100: Int?,
+    /** `StatLevelUpType`, as SchaleDB writes it (`Standard`, `LateBloom`, `Premature`). */
+    val levelUpType: String?,
+)
+
+data class EquipmentSlotResponse(
+    /** SchaleDB's category, e.g. `Shoes`. */
+    val category: String,
+    /** T1 upward; empty when the equipment file has never been read. */
+    val tiers: List<EquipmentTierResponse>,
+)
+
+data class EquipmentTierResponse(
+    val tier: Int,
+    /** Game text (`equipment`). */
+    val name: String?,
+    val iconUrl: String?,
+    val maxLevel: Int?,
+    val statTypes: List<String>,
+    /** Per stat of [statTypes], the value at level 1 and at [maxLevel]. */
+    val statValues: List<List<Int>>,
+)
+
+data class StudentGearResponse(
+    /** Game text (`gear`). */
+    val name: String?,
+    val iconUrl: String?,
+    val releasedJp: Boolean,
+    val releasedGlobal: Boolean,
+    val statTypes: List<String>,
+    /** Per stat of [statTypes], one value per tier (T1, T2). */
+    val statValues: List<List<Int>>,
+    /** The bond rank each tier needs. */
+    val bondRanks: List<Int>,
+)
+
+data class StudentSkillResponse(
+    val kind: SkillKind,
+    /** Game text (`skills`). */
+    val name: String?,
+    /** Game text (`skills`), with SchaleDB's `<?n>` and `<b:…>` marks. */
+    val description: String?,
+    /** Game text (`skills`): per `<?n>`, one text per level; null while taken down. */
+    val parameters: List<List<String>>?,
+    /** EX cost per level; empty for the others. */
+    val cost: List<Int>,
+    val range: Int?,
+    val iconUrl: String?,
+)
+
+data class FavoriteGiftResponse(
+    val id: Int,
+    /** Game text (`gifts`). */
+    val name: String?,
+    val iconUrl: String?,
+    val grade: GiftGrade,
 )
 
 data class BossListResponse(

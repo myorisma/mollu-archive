@@ -1,5 +1,6 @@
 package mollu.archive.openapi
 
+import io.swagger.v3.oas.models.media.Schema
 import mollu.archive.schedule.ScheduleEntryInput
 import mollu.archive.tactic.document.Block
 import mollu.archive.tactic.document.Step
@@ -30,4 +31,17 @@ class OpenApiConfig {
 
     @Bean
     fun myTacticFiltersOpenApiCustomizer(): OpenApiCustomizer = MyTacticFiltersOpenApiCustomizer()
+
+    /** `GET /icons` `school` values are null without a shown emblem; springdoc writes a map's values non-null. */
+    @Bean
+    fun iconsSchoolOpenApiCustomizer(): OpenApiCustomizer =
+        OpenApiCustomizer { api ->
+            val school =
+                api.components
+                    ?.schemas
+                    ?.get("IconsResponse")
+                    ?.properties
+                    ?.get("school")
+            (school?.additionalProperties as? Schema<*>)?.types = setOf("string", "null")
+        }
 }

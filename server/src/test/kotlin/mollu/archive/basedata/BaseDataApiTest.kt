@@ -317,8 +317,8 @@ class BaseDataApiTest : BaseDataDbTest() {
 
         for (id in listOf(90001, 91001, 91002, 91003)) {
             val one = getJson("/api/v1/students/$id") as ObjectNode
-            assertTrue(one.has("portraitUrl") && one.has("shortAliases"), "the detail fields: $one")
-            assertEquals(list.getValue(id), one.deepCopy().apply { remove(listOf("portraitUrl", "shortAliases")) })
+            assertTrue(DETAIL_ONLY.all(one::has), "the detail fields: $one")
+            assertEquals(list.getValue(id), one.deepCopy().apply { remove(DETAIL_ONLY) })
         }
     }
 
@@ -825,7 +825,13 @@ class BaseDataApiTest : BaseDataDbTest() {
                     InquiryStatus.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // 내 학생's position (my students plan 3).
-                listOf(Position.entries.map { it.code })
+                listOf(Position.entries.map { it.code }) +
+                // The student detail (Step 12 plan A6).
+                listOf(
+                    TerrainAptitude.entries,
+                    SkillKind.entries,
+                    GiftGrade.entries,
+                ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }
@@ -835,6 +841,7 @@ class BaseDataApiTest : BaseDataDbTest() {
         listOf(
             "StudentResponse" to "tacticRole",
             "StudentResponse" to "position",
+            "StudentResponse" to "recruitKind",
             "BossResponse" to "subArmorType",
             "BossResponse" to "maxDifficultyJp",
             "BossResponse" to "maxDifficultyGlobal",
@@ -927,5 +934,22 @@ class BaseDataApiTest : BaseDataDbTest() {
         const val MISSING_STUDENT = 91002
         const val MISSING_BOSS = "bravo"
         const val MISSING_SEASON = "2/-/grand_assault/bravo"
+
+        /** The fields of GET /students/{id} that the list item does not have. */
+        val DETAIL_ONLY =
+            listOf(
+                "portraitUrl",
+                "shortAliases",
+                "schoolEmblemUrl",
+                "club",
+                "profile",
+                "alts",
+                "stats",
+                "weapon",
+                "equipment",
+                "gear",
+                "skills",
+                "favoriteGifts",
+            )
     }
 }
