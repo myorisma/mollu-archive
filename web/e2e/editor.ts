@@ -326,7 +326,7 @@ const ANIMATION_WAIT_MS = 5000;
 /**
  * Waits until no animation or transition that ends is running: axe would read a toast half faded
  * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
- * that causes it, and one not yet drawn is \`pending\`, not running (a slow machine, WebKit): so it
+ * that causes it, and one not yet drawn is `pending`, not running (a slow machine, WebKit): so it
  * looks every 40ms, counts the pending too, and is done at the second look in a row with none. It
  * polls with timers, which run in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails
  * naming what still runs.
