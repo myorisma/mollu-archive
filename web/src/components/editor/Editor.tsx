@@ -102,6 +102,7 @@ import { ShortcutsMenu } from './ShortcutsMenu';
 import { cardWords, StepsEditor, stepFocus, timingFocus } from './StepsEditor';
 import { slotWords } from './StudentAddPanel';
 import { PaletteDrag, type PaletteDropTarget } from './stepsDrag';
+import { useOwned } from './useOwned';
 import { usePreviewSender } from './usePreviewSender';
 
 /** What the editor needs from the server before it opens (plan step 8, sections 4.8 and 4.9). */
@@ -264,6 +265,7 @@ export function Editor({
   onGone: (why: EditorGone) => void;
 }) {
   const { account, setSessionEnded } = useAccount();
+  const { owned, ask: askOwned } = useOwned();
   /** The server refuses the member's writes (spec 11.3): nothing is sent (design standard 59.5). */
   const suspended = useWriteSuspension() !== null;
   const suspensionId = useId();
@@ -662,9 +664,11 @@ export function Editor({
         label: entry?.label ?? found.label,
         party: entry?.place ? entry.place.party : found.party,
         stepId: entry?.place ? entry.place.stepId : found.stepId,
-        typing: isTextField(active)
-          ? { visit: typingVisit.current, untilBlur: active.closest('.growth-table') !== null }
-          : null,
+        // A labelled edit is a press, whatever field has the focus by now.
+        typing:
+          entry?.label === undefined && isTextField(active)
+            ? { visit: typingVisit.current, untilBlur: active.closest('.growth-table') !== null }
+            : null,
         at: Date.now(),
       });
       historyChanged();
@@ -745,6 +749,11 @@ export function Editor({
   const bossGimmicksState =
     bossGimmicks.key !== edited.bossKey ? 'loading' : bossGimmicks.failed ? 'failed' : 'ready';
 
+  const showParty = (at: number) => {
+    setParty(at);
+    setChosenBlock(null);
+  };
+
   const api: EditorApi = {
     content: edited,
     edit,
@@ -753,11 +762,14 @@ export function Editor({
     paletteDrops,
     names,
     students,
+    owned,
+    askOwned,
     commonGimmicks: data.commonGimmicks,
     bossGimmicks: bossGimmicksState === 'ready' ? bossGimmicks.list : [],
     bossGimmicksState,
     errors,
     announce,
+    showParty,
     focusLater,
     specFolded,
     setSpecFolded,
@@ -850,8 +862,7 @@ export function Editor({
     const list = content.document.parties;
     if (entry.party !== null && list.length > 0) {
       const at = Math.min(entry.party, list.length - 1);
-      setParty(at);
-      setChosenBlock(null);
+      showParty(at);
       const step = list[at].steps.find((each) => each.id === entry.stepId);
       if (step) {
         setChosen((now) => new Map(now).set(at, step.id));

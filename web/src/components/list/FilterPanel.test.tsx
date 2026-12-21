@@ -85,6 +85,18 @@ describe('FilterPanel', () => {
     }
   });
 
+  it('says that 포함 학생 counts an assist and that 조력자 is the assist only', () => {
+    render(<Panel start={EMPTY_FILTER} />);
+    const note = (name: string) => {
+      const id = screen
+        .getByRole('button', { name, hidden: true })
+        .getAttribute('aria-describedby');
+      return document.getElementById(id ?? '')?.textContent;
+    };
+    expect(note('포함 학생 선택')).toBe('모두 들어 있는 택틱(조력자 포함)입니다. 최대 10명');
+    expect(note('조력자 선택')).toBe('이 학생을 조력자로 쓴 택틱만 찾습니다.');
+  });
+
   it('has no reset while nothing is picked', () => {
     render(<Panel start={EMPTY_FILTER} />);
     expect(screen.queryByRole('button', { name: '조건 초기화' })).toBeNull();
@@ -104,6 +116,15 @@ describe('FilterPanel', () => {
     const toggle = screen.getByRole('button', { name: /^상세 조건/ });
     expect(toggle.textContent).toBe('상세 조건');
     expect(document.activeElement).toBe(toggle);
+  });
+
+  // direction.md 40.1b: the two dropdowns stand together, in the Tab order too.
+  it('puts 난이도 right after 보스', () => {
+    const { container } = render(<Panel start={EMPTY_FILTER} />);
+    const fields = [...container.querySelectorAll('.filter-row > *')];
+    expect(
+      fields.slice(0, 5).map((field) => field.firstElementChild?.firstChild?.textContent),
+    ).toEqual(['보스', '난이도', '콘텐츠', '지형', '방어 타입']);
   });
 
   // direction.md 51.2c: every toggle row, words or icons, is the joined toggle plate, and the filter

@@ -185,14 +185,14 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     ]);
     expect(rows('진행 중')).toEqual([
       '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
-      '12/1 ~ 12/84일 남음제약해제결전확정시험보스가방어 타입 경장 야외',
+      '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외 방어 타입 경장',
       '11/24부터메인 스토리확정1부 Vol.5 3장',
     ]);
     expect(rows('2026년 12월')).toEqual([
-      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나방어 타입 특수부 방어 타입 경장 시가지이 보스 택틱 보기',
+      '12/1 ~ 12/8예상보다 늦어지고 있습니다일본 9/2총력전예상다음 총력전시험보스나시가지 방어 타입 특수부 방어 타입 경장이 보스 택틱 보기',
       '12/8 ~ 12/22D-4점검 후이벤트확정시험 이벤트 둘픽업 ~12월 15일Pick Up!학생 91004신규시험학생다아카이브',
       '12/8 ~ 12/22D-4점검 후픽업확정Pick Up!시험학생라복각',
-      '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다방어 타입 경장방어 타입 중장 시가지이 보스 택틱 보기',
+      '12/10 ~ 12/24D-6점검 후대결전확정다음 대결전시험보스다시가지 방어 타입 경장방어 타입 중장이 보스 택틱 보기',
       '12/18 ~ 1/1D-14일본 9/23이벤트예상이벤트 9003Pick Up!시험학생마신규',
     ]);
     expect(rows('2027년 1월')).toEqual([
@@ -422,7 +422,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
   });
 
   // 52.1–52.3: the My tactics card's band, a data place; the terrain gradient without pictures.
-  it('draws each boss row as a card: its pictures or the gradient, the season, types and terrain', async () => {
+  it('draws each boss row as a card: its pictures or the gradient, the season, terrain and types', async () => {
     const forecast = sampleForecast();
     const assault = forecast.items.find((each) => each.kind === 'total_assault')?.assault;
     if (!assault) throw new Error('the sample has no 총력전');
@@ -440,11 +440,11 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     // The 제약해제결전 boss has no pictures here: its terrain's gradient, its name faint.
     expect(floor.querySelector('img')).toBeNull();
     expect(floor.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-outdoor');
-    expect(floor.querySelector('.ig-text')?.textContent).toBe('시험보스가방어 타입 경장 야외');
-    // Line 1 the name and the season, line 2 the types first, then the terrain.
+    expect(floor.querySelector('.ig-text')?.textContent).toBe('시험보스가야외 방어 타입 경장');
+    // Line 1 the name and the season, line 2 the terrain first, then the types.
     expect(withPictures.querySelector('.ig-top')?.textContent).toBe('시험보스나시즌 88');
     expect(withPictures.querySelector('.ig-meta')?.textContent).toBe(
-      '방어 타입 특수부 방어 타입 경장 시가지',
+      '시가지 방어 타입 특수부 방어 타입 경장',
     );
     const boss = withPictures.querySelector('img.ig-boss') as HTMLImageElement;
     expect(boss.getAttribute('src')).toBe('/images/bosses/banner/test.png');

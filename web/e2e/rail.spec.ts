@@ -57,6 +57,16 @@ async function rectOf(locator: Locator) {
   });
 }
 
+/**
+ * Moves the focus to [link], the next stop: by Tab, which shows the order too. Playwright's WebKit on
+ * Windows passes over links with Tab and Alt+Tab, so there it is put on the link and shows no order.
+ */
+async function focusNextLink(page: Page, link: Locator) {
+  if (test.info().project.name === 'webkit') await link.focus();
+  else await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+}
+
 /** The icon's name label is drawn whole beside the rail's icons, level with the icon's middle. */
 async function expectLabel(icon: Locator, height: number) {
   const label = icon.locator('.frame-word, .rail-tip, .theme-toggle-label');
@@ -117,24 +127,36 @@ for (const role of ['member', 'admin'] as const) {
   }
 }
 
-test('every label shows whole on hover and on focus, the last after the Tab scrolled to it', async ({
-  page,
-}) => {
-  await railFor(page, 'admin', 500);
+/** The admin's icons in the rail, from the top. */
+async function adminIcons(page: Page): Promise<Locator[]> {
   const icons = await sideOf(page)
     .locator('[data-group="top"] a, .frame-nav-head, .frame-inquiry-link, .frame-foot button')
     .filter({ visible: true })
     .all();
   expect(icons).toHaveLength(12);
-  for (const icon of icons) {
+  return icons;
+}
+
+test('every label shows whole on hover', async ({ page }) => {
+  await railFor(page, 'admin', 500);
+  for (const icon of await adminIcons(page)) {
     await page.mouse.move(700, 250);
     await icon.scrollIntoViewIfNeeded();
     await icon.hover();
     await expectLabel(icon, 500);
   }
+});
 
-  await page.mouse.move(700, 250);
-  await scrollRail(page, 0);
+test('every label shows whole on focus, the last after the Tab scrolled to it', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName === 'webkit',
+    "Tab does not stop on links in Playwright's WebKit on Windows",
+  );
+  await railFor(page, 'admin', 500);
+  const icons = await adminIcons(page);
   await sideOf(page).locator('.frame-mark').focus();
   for (const icon of icons) {
     await page.keyboard.press('Tab');
@@ -183,8 +205,7 @@ test('a press on an icon cut off by the window opens its flyout', async ({ page 
   await expect(admin).toHaveAttribute('aria-expanded', 'true');
 
   // Esc from its items: the icon whole, with its label.
-  await page.keyboard.press('Tab');
-  await expect(sideOf(page).getByRole('link', { name: '기초 데이터' })).toBeFocused();
+  await focusNextLink(page, sideOf(page).getByRole('link', { name: '기초 데이터' }));
   await page.keyboard.press('Escape');
   await expect(admin).toBeFocused();
   await expect(admin).toBeInViewport({ ratio: 1 });
@@ -201,12 +222,8 @@ test("the icon after a flyout's last item comes whole into view, with its label"
   await admin.focus();
   await page.keyboard.press('Enter');
   const items = sideOf(page).locator('[data-group="admin"] ul a');
-  for (const item of await items.all()) {
-    await page.keyboard.press('Tab');
-    await expect(item).toBeFocused();
-  }
-  await page.keyboard.press('Tab');
-  await expect(inquiry).toBeFocused();
+  for (const item of await items.all()) await focusNextLink(page, item);
+  await focusNextLink(page, inquiry);
   await expect(admin).toHaveAttribute('aria-expanded', 'false');
   await expect(inquiry).toBeInViewport({ ratio: 1 });
   await expectLabel(inquiry, 500);
@@ -218,10 +235,8 @@ test('a flyout closes when the rail scrolls, and its keys work inside it', async
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
   // The focus goes through its items without moving the rail.
-  await page.keyboard.press('Tab');
-  await expect(sideOf(page).getByRole('link', { name: '시즌·보스 정보' })).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(sideOf(page).getByRole('link', { name: '택틱' })).toBeFocused();
+  await focusNextLink(page, sideOf(page).getByRole('link', { name: '시즌·보스 정보' }));
+  await focusNextLink(page, sideOf(page).getByRole('link', { name: '택틱' }));
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
 
   await page.mouse.move(36, 150);
@@ -256,8 +271,11 @@ test("the current page's icon is in view on the first draw and after a page chan
   expect(await sideOf(page).evaluate((side) => side.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  await sideOf(page).getByRole('link', { name: '제안/문의' }).click();
+  const inquiry = sideOf(page).getByRole('link', { name: '제안/문의' });
+  await inquiry.click();
   await expect(page).toHaveURL('/inquiry');
+  // The rail scrolls to the new page's icon as it is drawn, which may be after the address changes.
+  await expect(inquiry).toHaveAttribute('aria-current', 'page');
   await scrollRail(page, 0);
   await expect(office).not.toBeInViewport({ ratio: 1 });
   await page.goBack();

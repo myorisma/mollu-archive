@@ -149,16 +149,15 @@
 }
 
 /* The gradient ends 1rem into the art box; a soft top-left band keeps line 1 readable where a long
-   boss name reaches over the art. */
+   boss name reaches over the art. The band's width is its background-size: Chromium drops the
+   whole background when an ellipse's own size adds a length to a percentage (the 미래시 card's
+   --info). */
 .ig-scrim {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(
-      ellipse calc(var(--info) + 9rem) 4.5rem at 0 0,
-      var(--mine-scrim-mid) 55%,
-      transparent
-    ),
+    radial-gradient(ellipse 100% 4.5rem at 0 0, var(--mine-scrim-mid) 55%, transparent) 0 0 /
+    calc(var(--info) + 9rem) 100% no-repeat,
     linear-gradient(
       to right,
       var(--mine-scrim-start) 0,
@@ -295,7 +294,7 @@
   text-overflow: ellipsis;
 }
 
-/* Line 3: the type in its color on art, the terrain, then the score and the like mark, each after a
+/* Line 3: the terrain, the type in its color on art, then the score and the like mark, each after a
    thin rule (direction.md 5.8 "Line 3", 5.9 "Like mark place"). Each ruled part draws its rule in
    the middle of the gap before it, and the row clips its own left edge: a part that wraps to the
    start of a line shows no rule. The row is as wide as its parts, for its band (below). */
@@ -318,7 +317,8 @@
 
 /* The row's own band of the card gradient: a long row (a long score, the like mark) reaches past
    the gradient's end over the boss picture, which may be bright. The band runs from the row's start
-   to 3rem past its end, soft at the top, the bottom and the right, behind the words. */
+   to 3rem past its end, soft at the top, the bottom and the right, behind the words. It is at the
+   gradient's start color: the type words stand right of where the gradient lightens (5.8). */
 .ig-meta::after {
   content: "";
   position: absolute;
@@ -327,8 +327,8 @@
   background: linear-gradient(
     to right,
     transparent,
-    var(--mine-scrim-mid) 30%,
-    var(--mine-scrim-mid) calc(100% - 3rem),
+    var(--mine-scrim-start) 30%,
+    var(--mine-scrim-start) calc(100% - 3rem),
     transparent
   );
   mask-image: linear-gradient(
@@ -340,7 +340,7 @@
   pointer-events: none;
 }
 
-/* The type and the terrain: one unit that does not break inside. */
+/* The terrain and the type: one unit that does not break inside. */
 .ig-where {
   display: inline-flex;
   align-items: center;
@@ -362,7 +362,7 @@
 
 .ig-meta .game-icon.terrain-icon.is-large {
   width: 1.9rem;
-  margin-inline: -0.35rem -0.25rem;
+  margin-inline: -0.225rem -0.25rem;
   background-color: #fff;
   mask-size: 2rem;
 }
@@ -638,9 +638,11 @@
     line-height: round(down, 1.5em, 1px);
   }
 
-  /* Below the band the whole card has the gradient: the row needs no band of its own. */
+  /* Below the band the whole card has the gradient, but it lightens at 75% of the width, where the
+     type words stand: the row keeps a flat band for them (52.1). */
   .ig-meta:where(:not(.future-card *))::after {
-    content: none;
+    content: "";
+    background: linear-gradient(to right, var(--mine-scrim-start) calc(100% - 3rem), transparent);
   }
 
   .ig-party {

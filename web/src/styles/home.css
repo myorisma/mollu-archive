@@ -464,6 +464,7 @@
   font-size: var(--size-sm);
   line-height: 24px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .home-slot-date b {
@@ -526,32 +527,67 @@
   border-color: var(--line-strong);
 }
 
-.home-slot-link:hover .ig-boss-name {
-  color: var(--link-hover);
-}
-
 .home-slot-link:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-/* The boss face on the home cards (62.5): the art box is the whole strip, no fade, and the face
-   point sits at 68% of the strip's width, clamped so the picture always covers the strip. Where the
-   strip is wider than the picture at the strip's height (wide slots at 1920), the picture grows to
-   the strip's width so neither edge is left empty (the card is the container for that width). */
-.home-slot .future-card.is-boss:not(.is-square-art) {
-  container-type: inline-size;
+/* The square art on the home (62.5): the 미래시 sizes it by its card-column container, which the
+   home has not. The art is over the scrim, so it keeps its colours, and faint under the words. */
+.home-slot .future-card.is-square-art {
+  --sq-h: var(--card-h);
+  --sq-tx: 82%;
 }
 
+.home-slot .future-card.is-square-art .ig-boss {
+  --sq-s: calc(1.05 * var(--sq-k, 1) * var(--sq-h));
+}
+
+.home-slot .future-card.is-square-art .ig-scrim {
+  background: linear-gradient(
+    to right,
+    rgb(13 35 66 / 0.86) 0,
+    rgb(13 35 66 / 0.78) 11rem,
+    rgb(13 35 66 / 0.1) 16rem
+  );
+  mask-image: none;
+}
+
+.home-slot .future-card.is-square-art .ig-art {
+  z-index: 1;
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 10.5rem, #000 12rem);
+}
+
+/* On a 320px phone the words take the strip's whole width: the art is smaller, at the strip's foot
+   right of line 2, where it can be in full colour. */
+@media (width < 22rem) {
+  .home-slot .future-card.is-square-art {
+    --sq-h: 4.25rem;
+  }
+
+  .home-slot .future-card.is-square-art .ig-boss {
+    top: auto;
+    bottom: 0;
+  }
+
+  .home-slot .future-card.is-square-art .ig-art {
+    mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 6.5rem, #000 8rem);
+  }
+}
+
+/* The boss face on the home cards (62.5): the art box is the whole strip and the face point sits at
+   75% of its width, held so that the right edge is never empty. The picture may start inside the
+   strip: its left edge fades into the lobby background. */
 .home-slot .future-card.is-boss:not(.is-square-art) .ig-art {
   left: 0;
   mask-image: none;
 }
 
 .home-slot .future-card.is-boss:not(.is-square-art) .ig-boss {
-  --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25));
+  --h: calc(var(--art-h) * var(--s, 1));
   --w: calc(var(--r, 3.25) * var(--h));
-  left: min(0px, max(100% - var(--w), 68% - var(--fx) * var(--w) / 100));
+  left: max(100% - var(--w), 75% - var(--fx) * var(--w) / 100);
+  mask-image: linear-gradient(to right, transparent, #000 4rem);
 }
 
 /* 메인 스토리 (62.8): one volume banner, then a line per region. */

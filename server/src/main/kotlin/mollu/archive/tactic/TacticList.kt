@@ -288,9 +288,9 @@ class TacticListService(
             query.terrain?.let { conditions += TACTICS.TERRAIN.eq(it.code) }
             if (query.armorTypes.isNotEmpty()) conditions += TACTICS.ARMOR_TYPE.`in`(query.armorTypes.map { it.code })
             query.difficulty?.let { conditions += TACTICS.DIFFICULTY.eq(it.code) }
-            // Included: as the member's own, in any party. A borrowed one does not count.
+            // Included: in any slot of any party, borrowed or not.
             query.include.forEach {
-                conditions += hasMember(it, TACTIC_PARTY_MEMBERS.ASSIST.isFalse, query.gradeMatch)
+                conditions += hasMember(it, DSL.noCondition(), query.gradeMatch)
             }
             // Excluded: in any slot, borrowed or not.
             query.exclude.forEach {
@@ -403,8 +403,9 @@ class TacticListController(
             name = "include",
             `in` = ParameterIn.QUERY,
             description =
-                "`studentId` or `studentId:grade`, repeated. All of them are in the tactic as the " +
-                    "member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4.",
+                "`studentId` or `studentId:grade`, repeated. All of them are in the tactic, each as the " +
+                    "member's own or as the assist, and a grade holds on that same slot. Grade 1 to 5 " +
+                    "is the stars, 6 to 9 the unique weapon's 1 to 4.",
             array = ArraySchema(maxItems = TacticListQuery.MAX_INCLUDE, schema = Schema(type = "string")),
         ),
         Parameter(

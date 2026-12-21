@@ -55,6 +55,8 @@ data class StudentResponse(
      * with the student as a pickup; null without one (the permanent roster, or banners not loaded yet).
      */
     val releasedOn: LocalDate?,
+    /** The initial ★ (spec 6.2 `star_grade`, 1–3): 내 모집 기록's ★3 picker. Null until the import has it. */
+    val starGrade: Int?,
 )
 
 data class BossListResponse(

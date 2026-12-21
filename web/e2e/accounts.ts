@@ -1,4 +1,10 @@
-import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
+import {
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+} from '@playwright/test';
 import type pg from 'pg';
 import { E2E_ADMIN_SUBJECT, fakeOidcUrl } from './fake-oidc';
 import { connectTestDatabase, e2eSchema, quoted } from './test-database';
@@ -177,9 +183,47 @@ export async function csrfToken(context: BrowserContext, page: Page): Promise<st
 
 /** Logs in as [subject] with the fake provider and signs up on the screen (sign-up is open). */
 export async function signUp(page: Page, subject: string, name: string): Promise<void> {
+  // What the sign-up request did, for the error when the dialog does not come. The login window
+  // asks once before the trip to the provider too: the pages loaded tell the two apart.
+  const asked: string[] = [];
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) asked.push(`page ${new URL(frame.url()).pathname}`);
+  });
+  const sent = (request: Request) => request.url().endsWith('/api/v1/signup');
+  page.on('request', (request) => sent(request) && asked.push('sent'));
+  page.on('response', async (response) => {
+    if (!sent(response.request())) return;
+    // The answer's body (which login waits, whether sign-up is open) and whether the SESSION cookie
+    // went with the request: a 200 with no login waiting is told apart from a cookie that was lost.
+    const headers: Record<string, string> = await response
+      .request()
+      .allHeaders()
+      .catch(() => ({}));
+    const cookie = headers.cookie ?? '';
+    const body = await response.text().catch(() => '?');
+    asked.push(
+      `${response.status()} (SESSION cookie sent: ${/(^|; )SESSION=/.test(cookie)}) ${body}`,
+    );
+  });
+  page.on(
+    'requestfailed',
+    (request) => sent(request) && asked.push(`failed: ${request.failure()?.errorText}`),
+  );
   await logInWithGoogle(page, subject);
   // Back on the page with ?login=signup, which the popup takes off the address at once.
-  await expect(signupDialog(page)).toBeVisible();
+  try {
+    await expect(signupDialog(page)).toBeVisible();
+  } catch (error) {
+    // The page may be gone (the test's time ran out): the first error is the one to keep.
+    const open = await page
+      .locator('dialog[open]')
+      .allInnerTexts()
+      .catch(() => []);
+    throw new Error(
+      `no sign-up dialog at ${page.url()}; open dialogs: ${JSON.stringify(open)}; GET /api/v1/signup, by page: ${asked.join(', ')}`,
+      { cause: error },
+    );
+  }
   await expect(page).toHaveURL('/');
   await signUpOnScreen(page, name);
 }

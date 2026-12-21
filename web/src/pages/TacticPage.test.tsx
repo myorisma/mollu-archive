@@ -91,7 +91,7 @@ describe('TacticPage', () => {
     expect(server.requests()).toContain('GET /api/v1/tactics/a%3Fb');
   });
 
-  it('draws the head band: boss, difficulty and content, the title, type and terrain', async () => {
+  it('draws the head band: boss, difficulty and content, the title, terrain and type', async () => {
     serve(loaded());
     openAt();
 
@@ -101,8 +101,8 @@ describe('TacticPage', () => {
     const top = band.querySelector('.ig-top') as HTMLElement;
     expect(top.textContent).toBe('시험 보스 INSANE인세인 총력전');
     expect(within(top).getByText('INSANE').getAttribute('aria-hidden')).toBe('true');
-    // Line 3: the type and the terrain, then the like (no score and no video: no strip).
-    expect(band.querySelector('.ig-meta')?.textContent).toBe('방어 타입 특수 시가지 0');
+    // Line 3: the terrain and the type, then the like (no score and no video: no strip).
+    expect(band.querySelector('.ig-meta')?.textContent).toBe('시가지 방어 타입 특수 0');
     // The pictures are decoration.
     for (const layer of band.querySelectorAll('.ig-bg, .ig-art, .ig-scrim')) {
       expect(layer.getAttribute('aria-hidden')).toBe('true');

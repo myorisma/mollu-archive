@@ -193,14 +193,15 @@
   color: var(--ink-muted);
 }
 
-/* The star row on the pickup band (67.2): 11px stars, centered. */
+/* The star row on the pickup band (67.2): 11px stars, centered on the band as seen. Its slant cuts
+   more off the right, so that middle is 2.8px left of the box's: 6px at the right. */
 .mys-stars {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1px;
   height: 16px;
-  padding: 2px 0;
+  padding: 2px 6px 2px 0;
 }
 
 .mys-star {
@@ -459,7 +460,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .mys-dialog-actions > :is(.ig-sub, .ig-final) {
+  .mys-dialog-actions > :is(.ig-sub, .ig-ok, .ig-final) {
     min-width: 0;
     padding-inline: var(--space-2);
   }
@@ -469,6 +470,95 @@
     grid-column: 1 / -1;
     justify-self: start;
     margin-inline: -12px 0;
+  }
+}
+
+/* 몰루로그에서 가져오기 (67.1a): a link of words alone under the panel; 10px below it there. */
+.mys-import-link {
+  padding-inline: 0;
+}
+
+.mys-import-link:hover {
+  background: none;
+  color: var(--link-hover);
+}
+
+.mys-side > .mys-import-link {
+  margin-top: 10px;
+}
+
+/* The import dialog (67.4), in the edit dialog's frame: only its middle scrolls. */
+.mys-import-key {
+  width: 100%;
+  max-width: none;
+}
+
+.mys-import-hint {
+  margin-top: 6px;
+}
+
+.mys-import-count {
+  margin: 0;
+  font-weight: 700;
+}
+
+.mys-import-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The name, what changes and 유지 side by side; on a phone what changes goes under the two. */
+.mys-import-list > li {
+  display: grid;
+  grid-template-columns: 11.5rem minmax(0, 1fr) auto;
+  column-gap: var(--space-4);
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+
+.mys-import-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  margin: 0;
+  padding-block: var(--space-2);
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mys-import-values > span {
+  white-space: nowrap;
+}
+
+/* A value of ours that goes ("레벨 90 → 없음"); the word says it without the colour. */
+.mys-import-values > .is-cleared {
+  color: var(--error);
+}
+
+/* A name whole on one line; one longer than the line itself breaks. */
+.mys-import-unknown > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 6px, so the longest name stands clear of the box at 320. */
+@media (width < 40rem) {
+  .mys-import-list > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 6px;
+  }
+
+  .mys-import-list .check {
+    gap: 6px;
+  }
+
+  .mys-import-values {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-top: 0;
   }
 }
 

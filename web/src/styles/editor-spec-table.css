@@ -15,6 +15,31 @@
   border-top: 2px dotted var(--line);
 }
 
+/* 내 학생으로 채우기 at the head's right: over the guides, and beside them when there is room
+   (direction.md 67.5). */
+.growth-fill {
+  display: grid;
+  justify-items: center;
+  width: fit-content;
+  margin: calc(-1 * var(--space-2)) 0 0 auto;
+}
+
+/* 불러오는 중… over its own words, which keep the width. */
+.growth-fill > span {
+  grid-area: 1 / 1;
+}
+
+.growth-fill-under {
+  visibility: hidden;
+}
+
+@media (width >= 48rem) {
+  .growth-fill {
+    float: inline-end;
+    margin-inline-start: var(--space-4);
+  }
+}
+
 /* The function guides, together above the table (direction.md 29.4): the 퍼펙트 lock line, then
    the legend of the dashed and hatched cells. Folding hides them with the table. */
 .growth-guides {

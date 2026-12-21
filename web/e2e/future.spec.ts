@@ -1,5 +1,7 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import type { ForecastItem } from '../src/api';
 import { item, pickup, sampleForecast, student } from '../src/testing/forecastFixtures';
+import { whiteBossArt, wordsUnder45 } from './contrast';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -87,7 +89,7 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
 }
 
 // The home's 총력전 slot (62.5, 62.7): the date on one line, the card one link, and the boss face
-// at 68% of the strip unless the clamp bites, with no empty edge on either side of the picture.
+// at 75% of the strip unless the clamp bites, with no empty edge at the picture's right.
 for (const width of [1920, 1280, 390]) {
   test(`at ${width} the home's 총력전 slot keeps its date on one line and the boss face right of centre`, async ({
     page,
@@ -124,9 +126,9 @@ for (const width of [1920, 1280, 390]) {
       const art = (image.parentElement as HTMLElement).getBoundingClientRect();
       const box = image.getBoundingClientRect();
       const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--fx'));
-      // 62.5: left = clamp(stripW − W, 0.68 × stripW − fx% × W, 0) in the art box (the strip).
-      const free = 0.68 * art.width - (fx / 100) * box.width;
-      const want = Math.min(0, Math.max(art.width - box.width, free));
+      // 62.5: left = max(stripW − W, 0.75 × stripW − fx% × W) in the art box (the strip).
+      const free = 0.75 * art.width - (fx / 100) * box.width;
+      const want = Math.max(art.width - box.width, free);
       return {
         at: (box.left + (fx / 100) * box.width - art.left) / art.width,
         left: box.left - art.left,
@@ -135,11 +137,10 @@ for (const width of [1920, 1280, 390]) {
         clamped: Math.abs(want - free) > 0.5,
       };
     });
-    // No empty edge; placed by the 62.5 rule; the face at 68% where the clamp does not bite.
-    expect(face.left).toBeLessThanOrEqual(0.5);
+    // No empty right edge; placed by the 62.5 rule; the face at 75% where the clamp does not bite.
     expect(face.right).toBeLessThanOrEqual(0.5);
     expect(Math.abs(face.left - face.want)).toBeLessThan(1);
-    if (!face.clamped) expect(Math.abs(face.at - 0.68)).toBeLessThan(0.01);
+    if (!face.clamped) expect(Math.abs(face.at - 0.75)).toBeLessThan(0.01);
     {
       // The bold date and time ("12월 8일 11:00까지") on one line; the time left beside it.
       const date = slot.locator('.home-slot-date b');
@@ -149,6 +150,95 @@ for (const width of [1920, 1280, 390]) {
         return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
       });
       expect(lines).toBe(1);
+    }
+  });
+}
+
+// The home's slot dates at 320: one line inside the slot, an end and a start in the next year
+// included, and the longest one, whose time left is in hours.
+test("at 320 the home's slot dates are one line inside their slots", async ({ page }) => {
+  await serveForecast(page);
+  const forecast = sampleForecast();
+  const running = { group: 'ongoing' as const, state: 'confirmed' as const };
+  forecast.items = [
+    item({
+      ...running,
+      kind: 'total_assault',
+      startsAt: '2026-12-01T02:00:00Z',
+      endsAt: '2027-01-04T19:00:00Z',
+    }),
+    item({
+      ...running,
+      kind: 'grand_assault',
+      startsAt: '2026-12-01T02:00:00Z',
+      endsAt: '2026-12-22T19:00:00Z',
+    }),
+    item({ kind: 'time_attack', state: 'confirmed', startsAt: '2027-01-12T02:00:00Z' }),
+  ];
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/');
+  const dates = page.locator('.home-slot-date:not([aria-hidden])');
+  await expect(dates).toHaveCount(3);
+  await expect(dates.nth(0)).toContainText('1월 5일 04:00까지');
+  await expect(dates.nth(2)).toContainText('1월 12일부터');
+  const measure = () =>
+    dates.evaluateAll((lines) =>
+      lines.map((line) => {
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const text = range.getBoundingClientRect();
+        const slot = (line.closest('.home-slot') as HTMLElement).getBoundingClientRect();
+        return { height: text.height, over: text.right - slot.right };
+      }),
+    );
+  for (const date of await measure()) {
+    expect(date.height).toBeLessThanOrEqual(24);
+    expect(date.over).toBeLessThanOrEqual(0);
+  }
+  // The longest words a real date line can have.
+  await dates.nth(1).evaluate((line) => {
+    (line.querySelector('b') as HTMLElement).textContent = '12월 22일 04:00까지';
+    (line.querySelector('small') as HTMLElement).textContent = '23시간 남음';
+  });
+  const [, longest] = await measure();
+  expect(longest.height).toBeLessThanOrEqual(24);
+  expect(longest.over).toBeLessThanOrEqual(0);
+});
+
+// The home's square art (62.5): 1.05 × the 8rem strip × its scale, its face point at 82% across. At
+// 320 it is smaller, at the strip's foot, clear of the words.
+for (const [width, side] of [
+  [1920, 128],
+  [390, 128],
+  [320, 68],
+] as const) {
+  test(`at ${width} the home's drill and 세트의 분노 art is sized by its strip`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const arts = page.locator('.home-slot .is-square-art img.ig-boss');
+    await expect(arts).toHaveCount(2);
+    for (const art of await arts.all()) {
+      const drawn = await art.evaluate((image) => {
+        const strip = (image.closest('.ig-art') as HTMLElement).getBoundingClientRect();
+        const box = image.getBoundingClientRect();
+        const fx = Number.parseFloat(getComputedStyle(image).getPropertyValue('--sq-fx'));
+        return {
+          width: box.width,
+          height: box.height,
+          at: (box.left + (fx / 100) * box.width - strip.left) / strip.width,
+          foot: strip.bottom - box.bottom,
+        };
+      });
+      expect(drawn.width).toBeCloseTo(1.05 * side, 0);
+      expect(drawn.height).toBeCloseTo(1.05 * side, 0);
+      expect(drawn.at).toBeCloseTo(0.82, 2);
+      if (width === 320) expect(Math.abs(drawn.foot)).toBeLessThan(1);
     }
   });
 }
@@ -844,8 +934,8 @@ for (const width of [1280, 390, 320]) {
 }
 
 /**
- * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with three
- * types and the terrain, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
+ * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with its
+ * terrain and three types, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
  * 전술대항전 on its map. The names are made up but as long as the real ones.
  */
 function raidForecast(mapKey: string | null = 'Indoor_02') {
@@ -953,7 +1043,7 @@ for (const theme of THEMES) {
         '시험보스다시즌 12',
       ]);
       await expect(page.locator('.future-card.is-boss .ig-meta').last()).toHaveText(
-        '방어 타입 경장방어 타입 중장방어 타입 특수 시가지',
+        '시가지 방어 타입 경장방어 타입 중장방어 타입 특수',
       );
       for (const card of await cards.all()) {
         // Every drawn word and tile ends inside the words' box (.ig-meta's band behind it reaches
@@ -1008,6 +1098,35 @@ for (const theme of THEMES) {
     });
   }
 }
+
+// The scrim under a boss card's words is drawn in every engine: Chromium drops a whole background
+// whose gradient size adds a length to a percentage. A small 미래시 card has its band instead (52.1).
+test('every boss card has its scrim, or its band, under the words', async ({ page }) => {
+  await serveForecast(page);
+  await serveRaidPictures(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+  const grounds = (selector: string, pseudo?: string) =>
+    page
+      .locator(`.future-card.is-boss:not(.is-square-art) ${selector}`)
+      .evaluateAll(
+        (parts, of) => parts.map((part) => getComputedStyle(part, of).backgroundImage),
+        pseudo,
+      );
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const path of ['/', '/future']) {
+    await page.goto(path);
+    await expect(page.locator('.future-card.is-boss').first()).toBeVisible();
+    const drawn = await grounds('.ig-scrim');
+    expect(drawn.length, path).toBeGreaterThan(0);
+    for (const each of drawn) expect(each, path).toContain('gradient');
+  }
+
+  await page.setViewportSize({ width: 390, height: 900 });
+  const bands = await grounds('.ig-text', '::before');
+  expect(bands.length).toBeGreaterThan(0);
+  for (const each of bands) expect(each).toContain('gradient');
+});
 
 // 52.3 (2026-12-15): on a phone a drill card and 세트의 분노 are one 8.5rem block with no strip;
 // the square art, 1.6 × the block high × its scale, has its face point at 84% across and 42% down,
@@ -1112,6 +1231,138 @@ for (const theme of THEMES) {
   });
 }
 
+// 52.1 (2026-12-21): under 34rem each boss is drawn at its own scale, its face at 75% of the card:
+// one with a scale of 2 in a picture of another shape (호크마), and one whose face is far left.
+for (const width of [1280, 390, 320]) {
+  test(`at ${width} a small card draws each boss at its scale with the face at 75%`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.route('**/images/raids/multi-floor-raid/chokmah.png', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: svg(902, 536, '<circle cx="270" cy="268" r="60" fill="#5a3d7a"/>'),
+      }),
+    );
+    const forecast = sampleForecast();
+    const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid');
+    if (!floor?.multiFloorRaid) throw new Error('the sample has no 제약해제결전');
+    Object.assign(floor.multiFloorRaid, {
+      bossName: '호크마',
+      portraitUrl: '/images/raids/multi-floor-raid/chokmah.png',
+      portraitFace: { x: 30, y: 50, scale: 2 },
+    });
+    forecast.items = [
+      floor,
+      item({
+        group: 'ongoing',
+        state: 'confirmed',
+        kind: 'total_assault',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-08T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나',
+          terrain: 'street',
+          armorTypes: ['light'],
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 34, y: 40, scale: 1 },
+        },
+      }),
+    ];
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    for (const [name, fx, scale] of [
+      ['호크마', 0.3, 2],
+      ['시험보스나', 0.34, 1],
+    ] as const) {
+      const card = page.locator('.is-ongoing .future-card', { hasText: name });
+      const drawn = await card.evaluate((element) => {
+        const art = (element.querySelector('.ig-art') as HTMLElement).getBoundingClientRect();
+        const boss = (element.querySelector('img.ig-boss') as HTMLElement).getBoundingClientRect();
+        return { art, boss, inner: element.clientHeight };
+      });
+      expect(drawn.art.height, `${name}: the art fills the card`).toBeCloseTo(drawn.inner, 0);
+      expect(drawn.boss.height / drawn.art.height, `${name}: its scale`).toBeCloseTo(scale, 1);
+      const face = drawn.boss.left + fx * drawn.boss.width - drawn.art.left;
+      expect(face / drawn.art.width, `${name}: the face across`).toBeCloseTo(0.75, 2);
+      expect(drawn.boss.right, `${name}: no empty right edge`).toBeGreaterThanOrEqual(
+        drawn.art.right - 0.5,
+      );
+    }
+  });
+}
+
+// 52.1, 5.8 (2026-12-21): over a near-white picture the colored type words and the season chip of
+// a boss card pass 4.5:1, on the home, the wide and the small 미래시 cards. The long name pushes the
+// chip right, past the line 1 band. The text shadow is left out of the measure.
+for (const [path, width] of [
+  ['/', 1280],
+  ['/future', 1280],
+  ['/future', 390],
+  ['/future', 320],
+] as const) {
+  test(`at ${width} the boss cards of ${path} keep the type and season words at 4.5:1 over a white picture`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await whiteBossArt(page);
+    const raid = (
+      group: 'ongoing' | 'upcoming',
+      kind: 'total_assault' | 'grand_assault',
+      assault: Pick<NonNullable<ForecastItem['assault']>, 'armorTypes' | 'attackType'>,
+    ) =>
+      item({
+        group,
+        state: 'confirmed',
+        kind,
+        startsAt: group === 'ongoing' ? '2026-12-01T02:00:00Z' : '2026-12-10T02:00:00Z',
+        endsAt: group === 'ongoing' ? '2026-12-08T02:00:00Z' : '2026-12-17T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나 FX Mk.0',
+          season: 88,
+          terrain: 'street',
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 50, y: 50, scale: 1 },
+          ...assault,
+        },
+      });
+    // Every type color; 진행 중 has the small cards at 1280, the next ones the wide cards.
+    const forecast = sampleForecast({
+      items: [
+        raid('ongoing', 'total_assault', { armorTypes: ['elastic'], attackType: 'mystic' }),
+        raid('ongoing', 'grand_assault', {
+          armorTypes: ['light', 'heavy', 'special'],
+          attackType: 'pierce',
+        }),
+        raid('upcoming', 'total_assault', { armorTypes: ['elastic'], attackType: 'explosion' }),
+        raid('upcoming', 'grand_assault', {
+          armorTypes: ['light', 'heavy', 'special'],
+          attackType: 'mystic',
+        }),
+      ],
+    });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    const cards = page.locator('.future-card.is-boss');
+    await expect(cards.first()).toBeVisible();
+    expect(await cards.count()).toBeGreaterThanOrEqual(2);
+    const under: string[] = [];
+    for (const [index, card] of (await cards.all()).entries()) {
+      await expect(card.locator('.future-season')).toBeVisible();
+      for (const word of await wordsUnder45(page, card)) under.push(`card ${index + 1}: ${word}`);
+    }
+    expect(under).toEqual([]);
+  });
+}
+
 // 43.5 item 1, 52.1: the kind line and the next badge above the card, the tactics link under it.
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} a boss row has the badge above its card and the tactics link under it`, async ({
@@ -1153,8 +1404,8 @@ for (const width of [1920, 1280, 390, 320]) {
       expect(
         await card.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h').trim()),
       ).toBe('auto');
-    // Line 2 is one line: the types, then the terrain.
-    await expect(card.locator('.ig-meta')).toHaveText('방어 타입 특수부 방어 타입 경장 시가지');
+    // Line 2 is one line: the terrain, then the types.
+    await expect(card.locator('.ig-meta')).toHaveText('시가지 방어 타입 특수부 방어 타입 경장');
     await expectFits(page, width, `the boss row at ${width}`);
   });
 }
@@ -1186,7 +1437,11 @@ for (const [width, column] of [
       expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
       // Scrolled down, it stays in view: by its top when it fits the window, by its bottom 32px
       // above the window's foot when it is taller (52.5; WebKit's column is 835px at 1920).
+      // The pointer over the page: over the sidebar the page is held on purpose (overscroll-behavior).
+      await page.locator('main').hover();
       await page.mouse.wheel(0, 600);
+      // The page moved: a column that fits has box.y >= 0 below even when nothing scrolled.
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       await expect
         .poll(async () => {
           const box = await ongoing.boundingBox();

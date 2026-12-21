@@ -2242,6 +2242,8 @@ export interface components {
             releasedOn?: string | null;
             /** @enum {string} */
             role: "striker" | "special";
+            /** Format: int32 */
+            starGrade?: number | null;
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
         };
@@ -4501,7 +4503,7 @@ export interface operations {
                 /** @description Repeated: a tactic of any of them. A repeated value counts once. */
                 armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
-                /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
+                /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic, each as the member's own or as the assist, and a grade holds on that same slot. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];
                 /** @description Student ids, repeated. None of them is in the tactic, in any slot. */
                 exclude?: string[];
@@ -4761,7 +4763,7 @@ export interface operations {
                 /** @description Repeated: a tactic of any of them. A repeated value counts once. */
                 armorType?: ("light" | "heavy" | "special" | "elastic" | "composite")[];
                 difficulty?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
-                /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic as the member's own, not as an assist. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
+                /** @description `studentId` or `studentId:grade`, repeated. All of them are in the tactic, each as the member's own or as the assist, and a grade holds on that same slot. Grade 1 to 5 is the stars, 6 to 9 the unique weapon's 1 to 4. */
                 include?: string[];
                 /** @description Student ids, repeated. None of them is in the tactic, in any slot. */
                 exclude?: string[];

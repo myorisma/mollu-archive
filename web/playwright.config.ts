@@ -104,14 +104,20 @@ const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
 
 /**
  * 내 학생's 표 view saves as the focus leaves a row: in WebKit a pressed star takes the focus only
- * because it has a tabindex.
+ * because it has a tabindex. The import reads another site from the browser (CORS).
  */
-const MY_STUDENTS_SAVE = /[\\/]my-students-save\.spec\.ts$/;
+const MY_STUDENTS = /[\\/]my-students(-save|-import)?\.spec\.ts$/;
+
+/** 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11). */
+const RECRUITMENT = /[\\/]recruitment\.spec\.ts$/;
+
+/** Signing up, 내 정보 and logging out. */
+const ACCOUNT = /[\\/]account\.spec\.ts$/;
 
 /** The account's answer moves nothing in the sidebar; its menu list scrolls: WebKit's timing too. */
 const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 
-/** The rail's fixed flyouts and labels beside its scroll box, in Firefox too (direction.md 31.2). */
+/** The rail's fixed flyouts and labels beside its scroll box, in every engine (direction.md 31.2). */
 const RAIL = /[\\/]rail\.spec\.ts$/;
 
 /**
@@ -148,7 +154,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], ...chromiumLocalOnly } },
     {
-      // Only the theme checks run twice. The account tests reset the database and must run once.
+      // Only the theme checks run again here, to keep the run short.
       // The site is light unless <html> has data-theme="dark". The OS is left light here, so the
       // attribute alone has to make the page dark. The tests read metadata.theme and add it
       // (e2e/theme-attribute.ts).
@@ -157,8 +163,8 @@ export default defineConfig({
       metadata: { theme: 'dark' },
       testMatch: /theme\.spec\.ts/,
     },
-    // The rest (accounts but the passkey dialog, legal pages, theme) runs in Chromium only, to keep
-    // the run short.
+    // The rest (the other account screens, legal pages, theme) runs in Chromium only, to keep the
+    // run short.
     // Firefox only in the release run (withFirefox above).
     ...(withFirefox
       ? [
@@ -176,8 +182,11 @@ export default defineConfig({
         EDITOR_AND_READ,
         FUTURE,
         PASSKEY_ADD,
-        MY_STUDENTS_SAVE,
+        ACCOUNT,
+        MY_STUDENTS,
+        RECRUITMENT,
         SIDEBAR_PLACE,
+        RAIL,
         FONT_METRICS,
       ],
     },

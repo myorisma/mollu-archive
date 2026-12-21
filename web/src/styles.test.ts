@@ -502,6 +502,9 @@ describe('the type', () => {
       // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
       '.inquiry-kind: 11px',
       '.nav-badge: 11px',
+      // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
+      '.rr-event-line: 13px',
+      '.rr-band-tab: 13px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -583,6 +586,27 @@ describe('the type', () => {
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
+      '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',
+      '.rr-gauge-foot: var(--size-2xs)',
+      '.rr-gauge-of: var(--size-2xs)',
+      '.rr-ticks: var(--size-2xs)',
+      '.rr-period-head: var(--size-2xs)',
+      '.rr-card-meta: var(--size-2xs)',
+      '.rr-pulls: var(--size-2xs)',
+      '.rr-chip: var(--size-2xs)',
+      '.rr-result: var(--size-2xs)',
+      '.rr-pick-meta: var(--size-2xs)',
+      '.rr-recorded: var(--size-2xs)',
+      '.rr-unit: var(--size-2xs)',
+      '.rr-label-hint: var(--size-2xs)',
+      '.rr-sum: var(--size-2xs)',
+      '.rr-label: var(--size-2xs)',
+      '.rr-add: var(--size-2xs)',
+      '.rr-warning-check: var(--size-2xs)',
+      '.rr-counter: var(--size-2xs)',
+      '.rr-values dt: var(--size-2xs)',
+      '.rr-values small: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -755,19 +779,25 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
 
   it('places the star digit like the game (direction.md 29.3)', () => {
     expect(onlyRule('.fcard-star.is-sprite').get('place-items')).toBe('start');
-    const rim = [
-      'drop-shadow(max(0.27 * var(--fc-ch), 0.6px) 0 0 #ffffff)',
-      'drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 0 #ffffff)',
-      'drop-shadow(0 max(0.27 * var(--fc-ch), 0.6px) 0 #ffffff)',
-      'drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), 0.6px)) 0 #ffffff)',
-    ].join(' ');
-    // The picture digit and its text stand-in share the place and the edge.
-    for (const selector of ['.fcard-digit-img', '.fcard-digit']) {
+    const rim = (floor: string) =>
+      [
+        `drop-shadow(max(0.27 * var(--fc-ch), ${floor}) 0 0 #ffffff)`,
+        `drop-shadow(calc(-1 * max(0.27 * var(--fc-ch), ${floor})) 0 0 #ffffff)`,
+        `drop-shadow(0 max(0.27 * var(--fc-ch), ${floor}) 0 #ffffff)`,
+        `drop-shadow(0 calc(-1 * max(0.27 * var(--fc-ch), ${floor})) 0 #ffffff)`,
+      ].join(' ');
+    // The picture digit and its text stand-in share the place; the stand-in's edge is wider.
+    for (const [selector, floor] of [
+      ['.fcard-digit-img', '0.6px'],
+      ['.fcard-digit', '1px'],
+    ]) {
       const digit = onlyRule(selector);
       expect(
         ['position', 'top', 'left', 'transform', 'filter'].map((name) => digit.get(name)),
-      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim]);
+      ).toEqual(['absolute', '54%', '49%', 'translate(-50%, -50%)', rim(floor)]);
     }
+    // Room for the slanted digit's ends, which background-clip: text would cut at the box.
+    expect(onlyRule('.fcard-digit').get('padding-inline')).toBe('0.2em');
     // The picture digit takes 62% of the star's height, not a share of the card (direction.md
     // 29.3 "Bigger digit").
     expect(onlyRule('.fcard-digit-img').get('height')).toBe('62%');
@@ -809,15 +839,16 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
       '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
       // The home's hero and volume banner, shares of the home's content width (direction.md 62.2,
-      // 62.8), and the home card's boss picture, at least as wide as its strip (62.5).
+      // 62.8).
       '.home-hero-name font-size: clamp(1.25rem, 2.2cqi, 2rem)',
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
-      '.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss --h: max(var(--art-h) * var(--s, 1), 100cqw / var(--r, 3.25))',
       '.home-story-art height: clamp(72px, 7cqi, 96px)',
-      // The narrow 미래시 raid card's banner, placed in its art box by the face point (52.1).
-      '.future-card:not(.is-square-art) .ig-boss translate: clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)',
+      // The narrow 미래시 raid card's boss, sized and placed in its art box by the face point (52.1).
+      '.future-card:not(.is-square-art) .ig-boss --h: calc(100cqh * var(--s, 1))',
+      '.future-card:not(.is-square-art) .ig-boss top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100))',
+      '.future-card:not(.is-square-art) .ig-boss left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
     ]);
@@ -837,6 +868,22 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
   });
 });
 
+describe('the pictures of the home raid cards (direction.md 62.5, 2026-12-21)', () => {
+  it('gives the square art its height and place, as the home has no card-column container', () => {
+    const card = onlyRule('.home-slot .future-card.is-square-art');
+    expect([card.get('--sq-h'), card.get('--sq-tx')]).toEqual(['var(--card-h)', '82%']);
+    expect(onlyRule('.home-slot .future-card.is-square-art .ig-boss').get('--sq-s')).toBe(
+      'calc(1.05 * var(--sq-k, 1) * var(--sq-h))',
+    );
+  });
+
+  it('puts the boss face at 75%, held at the right edge only', () => {
+    const boss = onlyRule('.home-slot .future-card.is-boss:not(.is-square-art) .ig-boss');
+    expect(boss.get('--h')).toBe('calc(var(--art-h) * var(--s, 1))');
+    expect(boss.get('left')).toBe('max(100% - var(--w), 75% - var(--fx) * var(--w) / 100)');
+  });
+});
+
 describe('the narrow 미래시 raid card (direction.md 52.1, 2026-12-19)', () => {
   const NARROW = ['@container card-column (inline-size < 34rem)'];
 
@@ -848,27 +895,26 @@ describe('the narrow 미래시 raid card (direction.md 52.1, 2026-12-19)', () =>
     );
   });
 
-  it('draws the banner the full height behind the words, its face at 62% of the card, clamped', () => {
+  it('draws the boss at its own scale behind the words, its face at 75% of the card', () => {
     const art = onlyRule('.future-card .ig-art', NARROW);
-    expect(art.get('container-type')).toBe('inline-size');
+    expect(art.get('container-type')).toBe('size');
     expect(art.get('left')).toBe('0');
     expect(art.get('mask-image')).toBe('none');
     const boss = onlyRule('.future-card:not(.is-square-art) .ig-boss', NARROW);
-    expect(boss.get('top')).toBe('0');
-    expect(boss.get('left')).toBe('0');
-    expect(boss.get('height')).toBe('100%');
-    expect(boss.get('translate')).toBe('clamp(100cqw - 100%, 62cqw - var(--fx) * 1%, 0px)');
-    expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 2rem)');
+    expect(boss.get('--h')).toBe('calc(100cqh * var(--s, 1))');
+    expect(boss.get('height')).toBe('var(--h)');
+    expect(boss.get('left')).toBe('max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)');
+    expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 4rem)');
   });
 
-  it('puts one .62 navy band behind the words, fading over 1.5rem above them, and shadows the words', () => {
+  it('puts a navy band behind the words, darker under line 2, and shadows the words', () => {
     expect(onlyRule('.future-card .ig-scrim', NARROW).get('background')).toBe('none');
     const band = onlyRule('.future-card:not(.is-square-art) .ig-text::before', NARROW);
     expect(band.get('content')).toBe('""');
     expect(band.get('inset')).toBe('-1.5rem -2rem -2rem');
     expect(band.get('z-index')).toBe('-1');
     expect(band.get('background')).toBe(
-      'linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem)',
+      'linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem, rgb(13 35 66 / 0.62) 2.25rem, rgb(13 35 66 / 0.8) 2.75rem)',
     );
     expect(onlyRule('.future-card:not(.is-square-art) .ig-text', NARROW).get('text-shadow')).toBe(
       '0 1px 2px rgb(0 0 0 / 0.85), 0 0 1px rgb(0 0 0 / 0.9)',
@@ -1094,6 +1140,10 @@ describe('the rounding (direction.md 4.1)', () => {
     '.home-chip img, .home-chip-none',
     // The toast's 20px round mark (direction.md 65.4).
     '.toast-mark',
+    // 내 모집 기록's round faces and the warnings' round "!" (direction.md 63.4, 63.5, 63.6).
+    '.rr-chip-face',
+    '.rr-pick-face',
+    '.rr-warning-mark',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1164,16 +1214,25 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
     expect(onlyRule('.ig-where').get('white-space')).toBe('nowrap');
   });
 
-  it('lays a band of the card gradient behind the row, on the wide card only', () => {
+  it('lays a band of the card gradient behind the row, flat on a phone', () => {
     const band = onlyRule('.ig-meta::after');
     expect(band.get('z-index')).toBe('-1');
-    expect(band.get('background')).toContain('var(--mine-scrim-mid)');
+    // At the gradient's start color: the colored type words pass 4.5:1 over white art (5.8).
+    expect(band.get('background')).toBe(
+      'linear-gradient(to right, transparent, var(--mine-scrim-start) 30%, var(--mine-scrim-start) calc(100% - 3rem), transparent)',
+    );
+    expect(onlyRule('.future-season').get('background')).toBe('rgb(13 35 66 / 0.7)');
     expect(onlyRule('.ig-meta').get('width')).toBe('fit-content');
+    // On a phone the band is flat to 3rem before its end, behind the type words.
     expect(
-      onlyRule('.ig-meta:where(:not(.future-card *))::after', ['@media (width < 40rem)']).get(
-        'content',
+      Object.fromEntries(
+        onlyRule('.ig-meta:where(:not(.future-card *))::after', ['@media (width < 40rem)']),
       ),
-    ).toBe('none');
+    ).toEqual({
+      content: '""',
+      background:
+        'linear-gradient(to right, var(--mine-scrim-start) calc(100% - 3rem), transparent)',
+    });
   });
 
   it('stays in the row at every width: no rule moves it', () => {
@@ -1297,7 +1356,8 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     );
     // The band (43.5 item 6) sits on whole pixels now: its word's ink is half a pixel low in the
     // 16px line, so 1.5px each side rounded it 1px low in Chromium; 1px over 2px centres it.
-    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 0 2px');
+    // The 6.5px at the right is the slant's: the word sits on the middle of the band as seen.
+    expect(onlyRule('.portrait-badge').get('padding')).toBe('1px 6.5px 2px 0');
     // 1.5px, not 2px: on the old 48px plate the 14px account name sat 1px low in Chromium; the
     // plate is 47px now.
     expect(onlyRule('.frame-account').get('padding')).toBe('1.5px 4px 1.5px 12px');
@@ -1342,7 +1402,11 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(onlyRule('.mine-likes .react-count').get('transform')).toBe('translatey(0.4px)');
     const band = onlyRule('.portrait-badge');
     expect(band.get('line-height')).toBe('16px');
-    expect(band.get('padding')).toBe('1px 0 2px');
+    expect(band.get('padding')).toBe('1px 6.5px 2px 0');
+  });
+
+  it('puts the stars of a 내 학생 card on the middle of the slanted band as seen', () => {
+    expect(onlyRule('.mys-stars').get('padding')).toBe('2px 6px 2px 0');
   });
 });
 
@@ -1378,6 +1442,12 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
       '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
+  });
+
+  it('start the first chip of the card line 3 inside the title edge, not outside it', () => {
+    expect(onlyRule('.ig-meta .game-icon.terrain-icon.is-large').get('margin-inline')).toBe(
+      '-0.225rem -0.25rem',
+    );
   });
 
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
@@ -1786,12 +1856,12 @@ describe('the editor card side layout (direction.md 37.2, 37.4)', () => {
   });
 });
 
-describe('the list filter: one 56px box height, icons centred by their ink (direction.md 40.1a, 40.8)', () => {
+describe('the list filter: one 44px box height, icons centred by their ink (direction.md 40.1b, 40.8)', () => {
   const BOXES = ['.filter-boss .boss-picker-box', '.ig-sub.is-filter'];
 
-  it('makes every condition box 56px at every width', () => {
+  it('makes every condition box 44px at every width', () => {
     for (const selector of BOXES) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('3.5rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
       const narrower = RULES.filter(
         (rule) =>
           rule.selector === selector &&
@@ -1800,14 +1870,34 @@ describe('the list filter: one 56px box height, icons centred by their ink (dire
       );
       expect(narrower, selector).toEqual([]);
     }
-    // The shared controls take the height from .filter-controls, 44px outside it (51.2c).
-    expect(onlyRule('.filter-controls').get('--control-height')).toBe('3.5rem');
-    expect(onlyRule('dialog').get('--control-height')).toBe('initial');
+    // The shared controls are 44px in a filter and outside it (51.2c).
     for (const selector of ['.dropdown-box', '.segments.is-plate > .segment', '.ig-field']) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-height, 2.75rem)');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
     }
     // The boss box is that tall and no taller: one name line, no block padding.
-    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('3.5rem');
+    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('2.75rem');
+  });
+
+  it('makes the boss box 240px with a small picture, its open list still 384px (40.1b)', () => {
+    const wide = ['@media (width >= 48rem)'];
+    expect(onlyRule('.filter-boss .boss-picker-anchor', wide).get('width')).toBe('15rem');
+    const list = onlyRule('.filter-boss .boss-picker-list', wide);
+    expect(['right', 'box-sizing', 'width'].map((name) => list.get(name))).toEqual([
+      'auto',
+      'border-box',
+      '24rem',
+    ]);
+    expect(onlyRule('.filter-boss .boss-picker-box').get('padding')).toBe('0 32px 0 16px');
+    expect(onlyRule('.filter-boss .boss-picker-box .boss-row-text').get('max-width')).toBe('100%');
+    expect(onlyRule('.filter-boss .boss-picker-box .boss-row-name').get('font-size')).toBe(
+      'var(--size-xs)',
+    );
+    const banner = onlyRule('.filter-boss .boss-picker-box .boss-row-banner');
+    expect(['max-width', 'object-position', 'mask-image'].map((name) => banner.get(name))).toEqual([
+      '120px',
+      '70% center',
+      'linear-gradient(to left, transparent 1.25rem, #000 3rem, #000 70%, transparent)',
+    ]);
   });
 
   it('pulls the terrain and type icons back by their empty start, in the filter segments only', () => {
@@ -2376,18 +2466,12 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
         (name) => field.get(name),
       ),
     ).toEqual([
-      'var(--control-height, 2.75rem)',
+      '2.75rem',
       '16px 14px',
       '24rem',
       'var(--sub-plate)',
       'inset 0 0 0 1px var(--sub-edge)',
     ]);
-    // 44px is the default: only a filter sets another height, and a dialog takes it back.
-    expect(
-      RULES.filter((rule) => rule.declarations.has('--control-height')).map(
-        (rule) => rule.selector,
-      ),
-    ).toEqual(['.filter-controls', 'dialog']);
     const plate = onlyRule('.ig-field::before');
     expect(
       ['border-radius', 'background', 'box-shadow', 'transform'].map((name) => plate.get(name)),
@@ -2641,6 +2725,52 @@ describe('the type words on art (direction.md 5.9 line 3)', () => {
     expect(onlyRule(`.ig-type.is-${type}`).get('color')).toBe(hex);
     for (const theme of ['light', 'dark'] as const) {
       expect(contrast(hex, bandOn(theme)), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+// 내 모집 기록 (direction.md 63.9): the two stack scopes' colours, the empty bar and the warnings.
+describe('the recruitment record tokens', () => {
+  const VALUES = {
+    '--stack-regular': ['#1a72c9', '#5bbbff'],
+    '--stack-limited': ['#c8346f', '#ff8fbe'],
+    '--stack-track': ['#dbe6f2', '#0a1829'],
+    '--warn': ['#8a5300', '#f2b14a'],
+    '--warn-ground': ['#fff4dc', '#33260f'],
+  };
+
+  it.each(Object.entries(VALUES))(
+    '%s is %s in light and dark, light in the fallback',
+    (name, [light, dark]) => {
+      expect(tokens('light').get(name)).toBe(light);
+      expect(tokens('dark').get(name)).toBe(dark);
+      expect(FALLBACK.get(name)).toBe(light);
+    },
+  );
+
+  it('keep the scope colours readable on the surface and under their tag text', () => {
+    for (const scope of ['--stack-regular', '--stack-limited']) {
+      for (const theme of ['light', 'dark'] as const) {
+        const values = tokens(theme);
+        const colour = values.get(scope) ?? '';
+        expect(
+          contrast(colour, values.get('--surface') ?? ''),
+          `${scope} ${theme}`,
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrast(colour, values.get('--stack-track') ?? ''),
+          `${scope} ${theme}`,
+        ).toBeGreaterThanOrEqual(3);
+        const onTag = theme === 'light' ? '#ffffff' : '#0b1a2e';
+        expect(contrast(colour, onTag), `${scope} ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast(tokens('light').get('--warn') ?? '', '#fff4dc')).toBeGreaterThanOrEqual(4.5);
+    for (const theme of ['light', 'dark'] as const) {
+      const values = tokens(theme);
+      expect(
+        contrast(values.get('--ink') ?? '', values.get('--warn-ground') ?? ''),
+      ).toBeGreaterThanOrEqual(7);
     }
   });
 });

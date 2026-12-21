@@ -1,0 +1,290 @@
+import { describe, expect, it } from 'vitest';
+import type { RecruitmentPeriodRecords } from './api';
+import {
+  bannerLabel,
+  bannerStack,
+  digitsOnly,
+  eventLine,
+  filterPeriods,
+  formOf,
+  gemsText,
+  manualReasonText,
+  mileageText,
+  periodText,
+  pullSplit,
+  rekind,
+  requestOf,
+  resultTags,
+  savedText,
+  stackDistance,
+  validate,
+  warningText,
+} from './recruitment';
+import { banner, record } from './testing/recruitmentFixtures';
+
+describe('dates', () => {
+  it('writes a period and a saved day in Korean time', () => {
+    expect(periodText('2026-12-08T02:00:00Z', '2026-12-22T01:59:00Z')).toBe('12월 8일 ~ 12월 22일');
+    // 16:00 UTC is the next day in Korea.
+    expect(savedText('2026-12-15T16:00:00Z')).toBe('12월 16일 기록');
+  });
+});
+
+describe('the banner', () => {
+  it('has a stack from 2026-11-10, its end only across that day, none before or without a scope', () => {
+    expect(bannerStack(banner())).toBe('full');
+    expect(
+      bannerStack(banner({ startsAt: '2026-11-03T02:00:00Z', endsAt: '2026-11-17T01:59:00Z' })),
+    ).toBe('endOnly');
+    expect(
+      bannerStack(banner({ startsAt: '2026-10-14T02:00:00Z', endsAt: '2026-10-28T01:59:00Z' })),
+    ).toBe('before');
+    expect(bannerStack(banner({ stackScope: 'none' }))).toBe('none');
+  });
+
+  it('names its event as "{event} 픽업", and nothing with no event or no event name', () => {
+    expect(eventLine(banner({ event: { id: 5, name: 'DIVE into OCEAN!' } }))).toBe(
+      'DIVE into OCEAN! 픽업',
+    );
+    expect(eventLine(banner())).toBeNull();
+    expect(eventLine(banner({ event: { id: 5, name: null } }))).toBeNull();
+  });
+
+  it('is called by its students and type', () => {
+    expect(bannerLabel(banner())).toBe('학생가(수영복) 픽업');
+    expect(
+      bannerLabel(
+        banner({
+          type: 'special_pickup',
+          pickups: [
+            { id: 1, name: '가' },
+            { id: 2, name: '나' },
+          ],
+        }),
+      ),
+    ).toBe('가 & 나 특별 픽업');
+  });
+});
+
+describe('the record card', () => {
+  it('lists only the pull parts above 0, and the gems at 120 a pull', () => {
+    expect(pullSplit(record())).toBe('청휘석 50 · 티켓 10 · 무료 10');
+    expect(pullSplit(record({ gemPulls: 0, ticketPulls: 0 }))).toBe('무료 10');
+    expect(gemsText(50)).toBe('청휘석 6,000개');
+  });
+
+  it('gives each pickup its tag, then the 반천장 실패 count', () => {
+    expect(resultTags(record())).toEqual([{ kind: 'half', text: '반천장 성공' }]);
+    expect(
+      resultTags(
+        record({
+          halfFailures: 1,
+          students: [
+            { studentId: 101, kind: 'pickup', pityTag: 'ceiling', tagSource: 'auto', isNew: false },
+            { studentId: 102, kind: 'other', tagSource: 'auto', isNew: false },
+            { studentId: 101, kind: 'pickup', pityTag: 'natural', tagSource: 'auto', isNew: false },
+          ],
+        }),
+      ),
+    ).toEqual([
+      { kind: 'ceiling', text: '천장' },
+      { kind: 'natural', text: '그냥 나옴' },
+      { kind: 'halfFail', text: '반천장 실패 1' },
+    ]);
+  });
+
+  it('says "픽업 못 얻음" with no copy of the pickup, but not when the students are not named', () => {
+    const none = record({
+      halfFailures: 1,
+      students: [{ studentId: 102, kind: 'otherPickup', tagSource: 'auto', isNew: false }],
+    });
+    expect(resultTags(none).map((tag) => tag.text)).toEqual(['픽업 못 얻음', '반천장 실패 1']);
+    expect(resultTags(record({ studentsUnnamed: true, students: [], halfFailures: 0 }))).toEqual(
+      [],
+    );
+  });
+});
+
+describe('the stack', () => {
+  it('counts to 반천장 below 100 and to 천장 from 100', () => {
+    expect(stackDistance(37)).toBe('반천장까지 63');
+    expect(stackDistance(100)).toBe('천장까지 100');
+    expect(stackDistance(128)).toBe('천장까지 72');
+  });
+});
+
+describe('the periods', () => {
+  const period = (over: Partial<RecruitmentPeriodRecords>): RecruitmentPeriodRecords => ({
+    id: 10,
+    startsAt: '2026-12-08T02:00:00Z',
+    endsAt: '2026-12-22T01:59:00Z',
+    pulls: 1000,
+    mileageTickets: 4,
+    records: [],
+    ...over,
+  });
+
+  it('give their mileage from 2026-11-10 only', () => {
+    expect(mileageText(period({}))).toBe('기록한 모집 1,000회 · 마일리지 티켓 4장');
+    expect(mileageText(period({ mileageTickets: null }))).toBeNull();
+  });
+
+  it('keep the records whose student or event matches, spaces and case aside, and drop empty periods', () => {
+    const ocean = record({
+      banner: banner({ id: 1, event: { id: 5, name: 'DIVE into OCEAN!' } }),
+    });
+    const other = record({ banner: banner({ id: 2, pickups: [{ id: 7, name: '코토네' }] }) });
+    const periods = [period({ records: [ocean, other] }), period({ id: 9, records: [other] })];
+    expect(filterPeriods(periods, '')).toBe(periods);
+    expect(filterPeriods(periods, 'diveinto').map((p) => p.records.length)).toEqual([1]);
+    expect(filterPeriods(periods, ' 코토 ').map((p) => p.records.length)).toEqual([1, 1]);
+    expect(filterPeriods(periods, '수영복')[0].records[0]).toBe(ocean);
+  });
+});
+
+describe('the warnings', () => {
+  const ctx = {
+    scopeLabel: '통상 스택',
+    star3Count: 3,
+    startStack: 45,
+    names: (id: number) => (id === 7 ? '코토네 픽업' : null),
+  };
+
+  it('say each code with what to check', () => {
+    expect(warningText({ code: 'endStackRange', value: 69 }, ctx)).toEqual([
+      '끝 스택은 0에서 69 사이일 거예요.',
+      '픽업이 나온 뒤 남은 모집 수보다 클 수 없어요.',
+    ]);
+    expect(warningText({ code: 'startStackDiffers', bannerId: 7, value: 37 }, ctx)).toEqual([
+      '시작 스택 45가 지난 기록 코토네 픽업의 끝 스택 37과 달라요.',
+      '이 사이에 통상 스택 배너에서 기록하지 않은 모집이 있었나요?',
+    ]);
+    expect(warningText({ code: 'missingRecord', bannerId: 8 }, ctx)).toEqual([
+      '기록하지 않은 배너가 있어요.',
+      '그 배너에서도 모집했나요?',
+    ]);
+    expect(warningText({ code: 'star3CountMismatch', value: 2 }, ctx)).toEqual([
+      '★3 수는 3명인데 고른 학생은 2명이에요.',
+      null,
+    ]);
+    expect(warningText({ code: 'otherScopeEnd', bannerId: 7, value: 28 }, ctx)).toEqual([
+      '끝 스택이 한정 스택의 숫자와 같아요.',
+      '다른 색 숫자를 읽지 않았나요?',
+    ]);
+  });
+
+  it('read the stack numbers with the right particle', () => {
+    expect(
+      warningText(
+        { code: 'startStackDiffers', bannerId: 7, value: 45 },
+        { ...ctx, startStack: 2 },
+      )[0],
+    ).toBe('시작 스택 2가 지난 기록 코토네 픽업의 끝 스택 45와 달라요.');
+  });
+
+  it('end the copula as the number is read', () => {
+    expect(warningText({ code: 'endStackNoPickup', value: 45 }, ctx)[0]).toBe(
+      '픽업이 안 나왔다면 끝 스택은 45여야 해요.',
+    );
+    expect(warningText({ code: 'endStackNoPickup', value: 37 }, ctx)[0]).toBe(
+      '픽업이 안 나왔다면 끝 스택은 37이어야 해요.',
+    );
+  });
+
+  it('give the reason a record is manual', () => {
+    expect(manualReasonText('twoPickups')).toBe('픽업 학생이 둘인 배너예요.');
+    expect(manualReasonText('ownChoice')).toBe('직접 고른 천장 결과예요.');
+  });
+});
+
+describe('the form', () => {
+  it('opens a saved record as it was, and a new one with the start stack prefilled', () => {
+    const saved = formOf(record({ memo: '메모' }), { value: 0 });
+    expect(saved).toMatchObject({
+      gemPulls: '50',
+      star3Count: '1',
+      startStack: '37',
+      endStack: '7',
+      memo: '메모',
+      halfFailures: '0',
+    });
+    expect(saved.students).toEqual([{ studentId: 101, kind: 'pickup', pityTag: 'half' }]);
+    const fresh = formOf(null, { value: 37, fromBannerId: 7 });
+    expect(fresh).toMatchObject({ gemPulls: '', startStack: '37', endStack: '', students: [] });
+    expect(formOf(null, { value: null }).startStack).toBe('');
+  });
+
+  it('takes digits only', () => {
+    expect(digitsOnly('-1２a3')).toBe('13');
+  });
+
+  it('refuses no banner, numbers past their limits and more ★3 than pulls, in the form order', () => {
+    const form = {
+      ...formOf(null, { value: null }),
+      gemPulls: '10000',
+      star3Count: '3',
+      endStack: '200',
+    };
+    expect(validate(form, null).map((error) => error.field)).toEqual(['banner']);
+    expect(validate(form, 'full')).toEqual([
+      { field: 'gemPulls', text: '0에서 9999 사이로 적어 주세요.' },
+      { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },
+    ]);
+    expect(validate({ ...form, gemPulls: '2' }, 'full')).toEqual([
+      { field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' },
+      { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },
+    ]);
+    // A banner with no stack ignores its stack fields.
+    expect(validate({ ...form, gemPulls: '5' }, 'none')).toEqual([]);
+  });
+
+  it('sends empty counts as 0, the stacks the banner has, and tags only when manual', () => {
+    const form = {
+      ...formOf(record(), { value: 0 }),
+      ticketPulls: '',
+      memo: '',
+    };
+    expect(requestOf(form, 'full', false)).toEqual({
+      gemPulls: 50,
+      ticketPulls: 0,
+      freePulls: 10,
+      star3Count: 1,
+      studentsUnnamed: false,
+      students: [{ studentId: 101, pityTag: null }],
+      startStack: 37,
+      endStack: 7,
+      manualHalfFailures: null,
+      memo: null,
+      ownChoice: false,
+    });
+    const manual = requestOf({ ...form, startStack: '', halfFailures: '2' }, 'endOnly', true);
+    expect(manual).toMatchObject({
+      students: [{ studentId: 101, pityTag: 'half' }],
+      startStack: null,
+      endStack: 7,
+      manualHalfFailures: 2,
+    });
+    expect(requestOf({ ...form, studentsUnnamed: true }, 'none', true)).toMatchObject({
+      students: [],
+      startStack: null,
+      endStack: null,
+    });
+  });
+});
+
+describe('a banner change', () => {
+  it('works each chip out again against the new pickups and clears its tag', () => {
+    expect(
+      rekind(
+        [
+          { studentId: 7, kind: 'pickup', pityTag: 'half' },
+          { studentId: 101, kind: 'other', pityTag: null },
+        ],
+        [101],
+      ),
+    ).toEqual([
+      { studentId: 7, kind: 'other', pityTag: null },
+      { studentId: 101, kind: 'pickup', pityTag: null },
+    ]);
+  });
+});
