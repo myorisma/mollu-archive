@@ -67,7 +67,7 @@ function state(over: Partial<GrowthState> = {}): GrowthState {
     star: 1,
     weaponStar: 0,
     bond: 1,
-    potential: 0,
+    potential: { maxHp: 0, attack: 0, healing: 0 },
     equipmentTiers: [],
     gearTier: 0,
     ...over,
@@ -357,12 +357,27 @@ describe('defaults and clamps', () => {
     expect(
       resolveGrowthState(
         s,
-        state({ level: 0, star: 9, weaponStar: 7, bond: -5, potential: 30, gearTier: 2 }),
+        state({
+          level: 0,
+          star: 9,
+          weaponStar: 7,
+          bond: -5,
+          potential: { maxHp: 30, attack: -1, healing: 7 },
+          gearTier: 2,
+        }),
       ),
-    ).toMatchObject({ level: 1, star: 5, weaponStar: 4, bond: 1, potential: 25, gearTier: 0 });
-    expect(
-      resolveGrowthState(s, state({ level: Number.NaN, star: 0, potential: -1 })),
-    ).toMatchObject({ level: 1, star: 1, potential: 0 });
+    ).toMatchObject({
+      level: 1,
+      star: 5,
+      weaponStar: 4,
+      bond: 1,
+      potential: { maxHp: 25, attack: 0, healing: 7 },
+      gearTier: 0,
+    });
+    expect(resolveGrowthState(s, state({ level: Number.NaN, star: 0 }))).toMatchObject({
+      level: 1,
+      star: 1,
+    });
     expect(resolveGrowthState(s, state({ level: 95.7 })).level).toBe(90);
   });
 
@@ -383,7 +398,7 @@ describe('defaults and clamps', () => {
       weaponStar: 4,
       weaponLevel: 60,
       bond: 50,
-      potential: 25,
+      potential: { maxHp: 25, attack: 25, healing: 25 },
       equipmentTiers: [10],
       gearTier: 2,
     });
@@ -406,9 +421,10 @@ describe('능력 개방', () => {
       weapon: NO_WEAPON_STATS,
     });
   /** The bonus alone: the stats at `potential` less the stats at 0, at Lv90, 5★, weapon ★1. */
-  const bonus = (s: CalculatorStudent, potential: number) => {
+  const bonus = (s: CalculatorStudent, level: number) => {
+    const potential = { maxHp: level, attack: level, healing: level };
     const on = calculateStats(s, state({ star: 5, weaponStar: 1, potential })).stats;
-    const off = calculateStats(s, state({ star: 5, weaponStar: 1, potential: 0 })).stats;
+    const off = calculateStats(s, state({ star: 5, weaponStar: 1 })).stats;
     return [on.maxHp - off.maxHp, on.attack - off.attack, on.heal - off.heal];
   };
 
@@ -438,12 +454,26 @@ describe('능력 개방', () => {
   it('counts only at Lv90 with a 고유 무기 (몰루로그’s condition)', () => {
     const s = withBase([2924, 48880], [174, 1749], [1435, 4305]);
     const hp = (level: number, weaponStar: number) =>
-      calculateStats(s, state({ level, star: 5, weaponStar, potential: 25 })).stats.maxHp;
+      calculateStats(
+        s,
+        state({ level, star: 5, weaponStar, potential: { maxHp: 25, attack: 25, healing: 25 } }),
+      ).stats.maxHp;
     const plain = (level: number) =>
-      calculateStats(s, state({ level, star: 5, weaponStar: 1, potential: 0 })).stats.maxHp;
+      calculateStats(s, state({ level, star: 5, weaponStar: 1 })).stats.maxHp;
     expect(hp(89, 1)).toBe(plain(89));
     expect(hp(90, 0)).toBe(calculateStats(s, state({ star: 5 })).stats.maxHp);
     expect(hp(90, 1) - plain(90)).toBe(2212);
+  });
+
+  it('raises HP, attack and healing each by its own level', () => {
+    // 호시노 10005 at 25/0/10: HP 44238 × 5% = 2211.9 → 2212; attack 0; healing 4015 × 2% = 80.3 → 80.
+    const s = withBase([2924, 48880], [174, 1749], [1435, 4305]);
+    const potential = { maxHp: 25, attack: 0, healing: 10 };
+    const on = calculateStats(s, state({ star: 5, weaponStar: 1, potential })).stats;
+    const off = calculateStats(s, state({ star: 5, weaponStar: 1 })).stats;
+    expect([on.maxHp - off.maxHp, on.attack - off.attack, on.heal - off.heal]).toEqual([
+      2212, 0, 80,
+    ]);
   });
 });
 
@@ -603,7 +633,7 @@ describe('worked students', () => {
       star: 3,
       weaponStar: 0,
       bond: 10,
-      potential: 25,
+      potential: { maxHp: 25, attack: 25, healing: 25 },
       equipmentTiers: [3, 2, 1],
       gearTier: 2,
     };
@@ -752,7 +782,7 @@ describe('worked students', () => {
       weaponStar: 2,
       weaponLevel: 25,
       bond: 20,
-      potential: 10,
+      potential: { maxHp: 10, attack: 10, healing: 10 },
       equipmentTiers: [5, 5, 5],
       gearTier: 0,
     };
