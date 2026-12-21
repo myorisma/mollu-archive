@@ -184,8 +184,9 @@
   outline-offset: 2px;
 }
 
-/* 미보유: the picture in greyscale, the name muted; no opacity on text (rules.md 3). */
-.mys-card.is-missing :is(.portrait-face, .portrait-image) {
+/* 미보유: the picture (or its drawn shape) in greyscale, the name muted; no opacity on text
+   (rules.md 3). */
+.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape) {
   filter: grayscale(1) contrast(0.85);
 }
 

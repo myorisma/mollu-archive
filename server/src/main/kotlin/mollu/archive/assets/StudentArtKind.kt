@@ -17,6 +17,6 @@ enum class StudentArtKind(
     /** The upper-body picture: sent as the 미래시 pickup student's `collectionUrl` (spec 8). */
     COLLECTION("collection", AssetPrefixes.STUDENT_COLLECTION),
 
-    /** The full-body picture: kept in the store only, not sent by the API. */
+    /** The full-body picture: sent as GET /students/{id}'s `portraitUrl` (spec 8). */
     PORTRAIT("portrait", AssetPrefixes.STUDENT_PORTRAIT),
 }

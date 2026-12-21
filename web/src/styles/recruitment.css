@@ -87,6 +87,43 @@
   }
 }
 
+/* The list from 64rem (63.3): the records on the left; the stacks, 통계 and the setting on the
+   right, in the order they are read and tabbed. Nothing sticks. */
+@container rr (inline-size >= 64rem) {
+  .rr-list-columns {
+    grid-template-areas:
+      "records stack"
+      "records stats"
+      "records setting";
+    grid-template-rows: auto auto 1fr;
+  }
+
+  /* No record, no 통계: no empty row with its gap between the stacks and the setting. */
+  .rr-list-columns.is-empty {
+    grid-template-areas:
+      "records stack"
+      "records setting";
+    grid-template-rows: auto 1fr;
+  }
+
+  .rr-list-columns > .rr-stacks {
+    grid-area: stack;
+  }
+
+  .rr-list-columns > .rr-records,
+  .rr-list-columns > .rr-empty {
+    grid-area: records;
+  }
+
+  .rr-list-columns > .rr-stats {
+    grid-area: stats;
+  }
+
+  .rr-list-columns > .rr-setting {
+    grid-area: setting;
+  }
+}
+
 @container rr (inline-size >= 84rem) {
   .rr-columns {
     grid-template-columns: minmax(0, 1fr) 25rem;
@@ -750,11 +787,25 @@
   width: 8.5rem;
 }
 
+/* A field's label is one line: on a phone the hint drops "게임의" to fit (design-followup-7). */
+.rr-number label {
+  white-space: nowrap;
+}
+
 @container rr (inline-size < 30rem) {
   .rr-fields > .rr-number {
     flex: 1 1 0;
     width: auto;
     min-width: 0;
+  }
+
+  .rr-hint-game {
+    display: none;
+  }
+
+  /* 9999 fits the pull fields at 320: their "회" goes; "모두 N회" under them keeps it (63.5). */
+  .rr-fields > .rr-number .rr-unit {
+    display: none;
   }
 }
 
@@ -1051,4 +1102,133 @@
 .rr-note .rr-actions {
   margin-top: var(--space-3);
   justify-content: flex-end;
+}
+
+/* The live result's sentence (63.6 "Auto result"). */
+.rr-result-sentence {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+/* 통계 (63.3): the table, then the four values and the three chips under hairlines. */
+.rr-stats {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rr-stats .rr-surface-head {
+  margin: 0;
+}
+
+/* Every cell one line, columns as wide as their text, 8px between cells (63.3). */
+.rr-stat-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.rr-stat-table th,
+.rr-stat-table td {
+  padding: var(--space-1) 0;
+  text-align: end;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.rr-stat-table tr > * + * {
+  padding-inline-start: var(--space-2);
+}
+
+.rr-stat-table thead th {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.rr-stat-table tbody th {
+  text-align: start;
+  font-size: var(--size-xs);
+}
+
+.rr-stat-table strong,
+.rr-stat-table small {
+  display: block;
+  white-space: nowrap;
+}
+
+.rr-stat-table strong {
+  font-size: var(--size-sm);
+}
+
+.rr-stat-table small {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-stat-values,
+.rr-stat-chips {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+/* Labels stay on one line; a phone under 20rem takes one value per row (63.3). */
+.rr-stat-values dt {
+  white-space: nowrap;
+}
+
+@container rr (inline-size < 20rem) {
+  .rr-stat-values {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rr-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline: 0;
+  list-style: none;
+}
+
+.rr-stat-chips li {
+  padding: 2px var(--space-2);
+  border-radius: 4px;
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+/* The setting (63.7): a quiet group, the toggle wrapping under the text when narrow. */
+.rr-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+}
+
+/* The plate keeps its size; it goes under the text when the row is narrow. */
+.rr-setting > .segments {
+  flex: 0 0 8rem;
+}
+
+.rr-setting-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.page .rr-setting-name {
+  margin: 0;
+  font-size: var(--size-sm);
+}
+
+.rr-setting .hint {
+  margin: 0;
+  font-size: var(--size-xs);
 }

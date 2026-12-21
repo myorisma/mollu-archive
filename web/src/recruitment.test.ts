@@ -206,9 +206,23 @@ describe('the form', () => {
       startStack: '37',
       endStack: '7',
       memo: '메모',
-      halfFailures: '0',
+      // The rule's tag and count stay the rule's, to follow what is typed.
+      halfFailures: '',
     });
-    expect(saved.students).toEqual([{ studentId: 101, kind: 'pickup', pityTag: 'half' }]);
+    expect(saved.students).toEqual([{ studentId: 101, kind: 'pickup', pityTag: null }]);
+    // The member's own tag and count stay as saved.
+    const own = formOf(
+      record({
+        halfFailures: 2,
+        derivedHalfFailures: 0,
+        students: [
+          { studentId: 101, kind: 'pickup', pityTag: 'ceiling', tagSource: 'manual', isNew: false },
+        ],
+      }),
+      { value: 0 },
+    );
+    expect(own.halfFailures).toBe('2');
+    expect(own.students[0].pityTag).toBe('ceiling');
     const fresh = formOf(null, { value: 37, fromBannerId: 7 });
     expect(fresh).toMatchObject({ gemPulls: '', startStack: '37', endStack: '', students: [] });
     expect(formOf(null, { value: null }).startStack).toBe('');
@@ -257,7 +271,16 @@ describe('the form', () => {
       memo: null,
       ownChoice: false,
     });
-    const manual = requestOf({ ...form, startStack: '', halfFailures: '2' }, 'endOnly', true);
+    const manual = requestOf(
+      {
+        ...form,
+        startStack: '',
+        halfFailures: '2',
+        students: [{ studentId: 101, kind: 'pickup', pityTag: 'half' }],
+      },
+      'endOnly',
+      true,
+    );
     expect(manual).toMatchObject({
       students: [{ studentId: 101, pityTag: 'half' }],
       startStack: null,

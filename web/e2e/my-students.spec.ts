@@ -384,6 +384,60 @@ const lowContrast = (place: Locator) =>
     return faint;
   });
 
+test('a 미보유 card greys its drawn shape like its picture; an owned one keeps its colour', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  const student = (id: number, name: string) => ({
+    id,
+    name,
+    aliases: [],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: true,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+  });
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({
+      json: {
+        students: [student(92_001, '보유학생'), student(92_002, '미보유학생')],
+        anyReleasedOn: false,
+      },
+    }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: [
+          {
+            studentId: 92_001,
+            spec: { star: 3 },
+            recruitedOn: '2025-03-01',
+            updatedAt: '2026-12-20T00:00:00Z',
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/me/students');
+  const shapes = main(page).locator('.mys-card .portrait-shape');
+  await expect(shapes).toHaveCount(2);
+  const filters = await shapes.evaluateAll((all) =>
+    all.map((shape) => [
+      shape.closest('.mys-card')?.classList.contains('is-missing') ? 'missing' : 'owned',
+      getComputedStyle(shape).filter,
+    ]),
+  );
+  expect(filters).toEqual([
+    ['owned', 'none'],
+    ['missing', 'grayscale(1) contrast(0.85)'],
+  ]);
+});
+
 test('names are whole, and panels, sheet and dialog keep their ends in view', async ({ page }) => {
   test.setTimeout(180_000);
   await signUp(page, MEMBER_SUBJECT, '학생회원');

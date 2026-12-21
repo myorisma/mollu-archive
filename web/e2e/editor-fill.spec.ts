@@ -139,6 +139,13 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
   await openFilled(page, context);
   const heading = page.getByRole('main').getByRole('heading', { level: 1 });
   const close = page.locator('.toast').getByRole('button', { name: '닫기' });
+  // Fills again, then waits for its own toast: the one 되돌리기 or 닫기 just took away fades out
+  // with its buttons still showing, and a press can land on it before the new one is drawn.
+  const fillAgain = async () => {
+    await fill(page).press('Enter');
+    await expect(page.locator('.toast.is-leaving')).toHaveCount(0);
+    await expect(takeBack(page)).toBeVisible();
+  };
 
   // Another party is shown: 되돌리기 goes back to the one it changes.
   await fill(page).press('Enter');
@@ -151,8 +158,7 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
   await expect(fill(page)).toBeFocused();
 
   // 닫기 there changes no party: the page's heading.
-  await fill(page).press('Enter');
-  await expect(takeBack(page)).toBeVisible();
+  await fillAgain();
   await page.getByRole('tab', { name: /^파티2/ }).click();
   await close.press('Enter');
   await expect(heading).toBeFocused();
@@ -163,8 +169,7 @@ test('되돌리기 and 닫기 never lose the focus with the filled table out of 
   const fold = page.locator('.party-panel:not([hidden]) .growth > summary');
   for (const button of [close, takeBack(page)]) {
     await level(page).fill('1');
-    await fill(page).press('Enter');
-    await expect(takeBack(page)).toBeVisible();
+    await fillAgain();
     await fold.click();
     await expect(fill(page)).toBeHidden();
     await button.press('Enter');
@@ -248,7 +253,20 @@ async function toastLayout(page: Page) {
         beside: down,
       };
     });
-    return { lines: tops.size, buttons };
+    const own = toast.getBoundingClientRect();
+    // The button rows' bottom, against the toast's own box (they may not hang below it).
+    const below = Math.max(
+      0,
+      ...[...toast.querySelectorAll('button')].map((button) =>
+        Math.round(button.getBoundingClientRect().bottom - own.bottom),
+      ),
+    );
+    const closeWidth = Math.round(
+      (
+        toast.querySelector('.toast-close:not(.toast-action)') as HTMLElement
+      ).getBoundingClientRect().width,
+    );
+    return { lines: tops.size, buttons, below, closeWidth };
   });
 }
 
@@ -269,6 +287,8 @@ test('at 320 an action toast puts its buttons under the sentence, a 닫기 toast
     { name: '되돌리기', height: 44, overText: false, beside: false },
     { name: '닫기', height: 44, overText: false, beside: false },
   ]);
+  expect(action.closeWidth, '닫기 is a 44px target').toBeGreaterThanOrEqual(44);
+  expect(action.below, 'the button row inside the toast').toBe(0);
 
   await page.locator('.toast').getByRole('button', { name: '닫기' }).click();
   await expect(page.locator('.toast')).toHaveCount(0);
@@ -279,4 +299,5 @@ test('at 320 an action toast puts its buttons under the sentence, a 닫기 toast
   await expect(page.locator('.toast.is-error')).toBeVisible();
   const error = await toastLayout(page);
   expect(error.buttons).toEqual([{ name: '닫기', height: 44, overText: false, beside: true }]);
+  expect(error.closeWidth, '닫기 is a 44px target').toBeGreaterThanOrEqual(44);
 });

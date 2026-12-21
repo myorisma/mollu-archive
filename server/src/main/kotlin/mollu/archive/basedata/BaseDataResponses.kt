@@ -1,5 +1,6 @@
 package mollu.archive.basedata
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped
 import mollu.archive.tactic.PortraitFace
 import java.time.Instant
 import java.time.LocalDate
@@ -29,6 +30,12 @@ data class StudentResponse(
     val releasedGlobal: Boolean,
     /** Null until the image is copied to our storage (step 4); the screen then shows the name. */
     val imageUrl: String?,
+    /**
+     * The upper-body picture (내 학생's card, direction.md 67.2), as GET /home and GET /forecast send
+     * it. Null until it is copied (`student-art`) or while it is taken down; the card then shows the
+     * face icon.
+     */
+    val collectionUrl: String?,
     /** 1 or 2 for a student with two forms (plan step 8, section 3.6); null without one. */
     val formNo: Int?,
     /** The student has a unique item (애용품): a tactic may give it a `uniqueItemTier` (spec 6.5). */
@@ -57,6 +64,22 @@ data class StudentResponse(
     val releasedOn: LocalDate?,
     /** The initial ★ (spec 6.2 `star_grade`, 1–3): 내 모집 기록's ★3 picker. Null until the import has it. */
     val starGrade: Int?,
+)
+
+/** `GET /students/{id}` (Step 12 plan 3.1): every field of the list item, plus two. */
+data class StudentDetailResponse(
+    @get:JsonUnwrapped
+    val student: StudentResponse,
+    /**
+     * The full-body picture (the student detail), made like [StudentResponse.collectionUrl]. Null
+     * until it is copied (`student-art`) or while `students/portrait/` is taken down.
+     */
+    val portraitUrl: String?,
+    /**
+     * The enabled aliases without a space, by source (file, rule, schaledb), then in Korean order
+     * (spec 8). Empty when there are none.
+     */
+    val shortAliases: List<String>,
 )
 
 data class BossListResponse(

@@ -50,41 +50,9 @@ export function StudentPortrait({
   /** Lines under the name (the home's birthday date and D-day, direction.md 62.4). */
   caption?: ReactNode;
 }) {
-  const collection = useFace(collectionUrl);
-  const face = useFace(imageUrl);
-  const picture = portraitPicture(collection.src, face.src);
   return (
     <li className={`portrait portrait-${size}`}>
-      {/* The panel's casting box: a shadow on the panel itself would be cut by its slant. */}
-      <span className="portrait-cast">
-        <span className={`portrait-pic is-${picture}`}>
-          <span className="portrait-frame">
-            {picture === 'collection' && (
-              <img
-                className="portrait-image"
-                src={collection.src ?? undefined}
-                alt=""
-                loading="lazy"
-                onError={collection.fail}
-              />
-            )}
-            {picture === 'face' && (
-              <img
-                className="portrait-face"
-                src={face.src ?? undefined}
-                alt=""
-                loading="lazy"
-                onError={face.fail}
-              />
-            )}
-            {picture === 'shape' && (
-              <span className="portrait-shape" aria-hidden="true">
-                <span />
-              </span>
-            )}
-          </span>
-        </span>
-      </span>
+      <PortraitPicture collectionUrl={collectionUrl} imageUrl={imageUrl} />
       <PortraitName name={name} />
       {caption}
       {band && (
@@ -94,6 +62,54 @@ export function StudentPortrait({
       )}
       {sticker}
     </li>
+  );
+}
+
+/**
+ * The slanted panel with the picture (5.15): the upper body, else the face icon, else the drawn
+ * shape. Shared with 내 학생's card (direction.md 67.2), which is a button, not a [StudentPortrait].
+ */
+export function PortraitPicture({
+  collectionUrl,
+  imageUrl,
+}: {
+  collectionUrl?: string | null;
+  imageUrl?: string | null;
+}) {
+  const collection = useFace(collectionUrl);
+  const face = useFace(imageUrl);
+  const picture = portraitPicture(collection.src, face.src);
+  return (
+    // The panel's casting box: a shadow on the panel itself would be cut by its slant.
+    <span className="portrait-cast">
+      <span className={`portrait-pic is-${picture}`}>
+        <span className="portrait-frame">
+          {picture === 'collection' && (
+            <img
+              className="portrait-image"
+              src={collection.src ?? undefined}
+              alt=""
+              loading="lazy"
+              onError={collection.fail}
+            />
+          )}
+          {picture === 'face' && (
+            <img
+              className="portrait-face"
+              src={face.src ?? undefined}
+              alt=""
+              loading="lazy"
+              onError={face.fail}
+            />
+          )}
+          {picture === 'shape' && (
+            <span className="portrait-shape" aria-hidden="true">
+              <span />
+            </span>
+          )}
+        </span>
+      </span>
+    </span>
   );
 }
 

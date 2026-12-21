@@ -607,6 +607,9 @@ describe('the type', () => {
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
       '.rr-values small: var(--size-2xs)',
+      '.rr-stat-table thead th: var(--size-2xs)',
+      '.rr-stat-table small: var(--size-2xs)',
+      '.rr-stat-chips li: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -702,11 +705,12 @@ describe('the student faces', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
-    // user's decision (67.2). Nothing else, and no other face.
+    // user's decision (67.2), with the drawn shape that stands in for a missing picture. Nothing
+    // else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
-      '.mys-card.is-missing :is(.portrait-face, .portrait-image): grayscale(1) contrast(0.85)',
+      '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
     ]);
   });
 });

@@ -7,6 +7,7 @@ import {
   fetchStudents,
   type RecruitmentList,
   type Student,
+  saveRecruitmentSettings,
 } from '../api';
 import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
@@ -14,11 +15,16 @@ import { IgField } from '../components/IgField';
 import { RecordCard } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
+import { useToast } from '../components/Toast';
+import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 import {
+  count,
   filterPeriods,
   mileageText,
   periodText,
+  perPickupText,
+  rateText,
   SCOPE_BANNERS,
   type Scope,
   stackDistance,
@@ -108,11 +114,18 @@ function RecruitmentScreen() {
       ) : data === null ? (
         <p role="status">불러오는 중</p>
       ) : (
-        <div className="rr-columns">
-          <aside className="rr-side">
-            <Stacks list={data.list} />
-          </aside>
+        // In the order the parts are read and tabbed on a phone; from 64rem a grid puts the
+        // records on the left and the rest on the right (63.3).
+        <div className={`rr-columns rr-list-columns${empty ? ' is-empty' : ''}`}>
+          <Stacks list={data.list} />
           {empty ? <Empty /> : <Records data={data} />}
+          {!empty && <Stats stats={data.list.stats} />}
+          <Setting
+            pityAuto={data.list.pityAuto}
+            onSaved={(update) =>
+              setData((before) => before && { ...before, list: update(before.list) })
+            }
+          />
         </div>
       )}
     </div>
@@ -153,6 +166,143 @@ function Stacks({ list }: { list: RecruitmentList }) {
         );
       })}
       <p className="hint">게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.</p>
+    </section>
+  );
+}
+
+type Stats = RecruitmentList['stats'];
+
+/** 통계 (63.3): 일반 and 페스 apart, the four values, then the three result counts. */
+function Stats({ stats }: { stats: Stats }) {
+  const id = useId();
+  const rows = [
+    ['일반', stats.general],
+    ['페스', stats.fes],
+  ] as const;
+  return (
+    <section className="surface rr-stats" aria-labelledby={id}>
+      <div className="rr-surface-head">
+        <h2 id={id}>통계</h2>
+        <span className="rr-surface-meta">기록 {count(stats.records)}개</span>
+      </div>
+      <table className="rr-stat-table">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">모집</th>
+            <th scope="col">★3</th>
+            <th scope="col">픽업 ★3</th>
+            <th scope="col">픽업 1명당</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, row]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>
+                <strong>{count(row.pulls)}</strong>
+              </td>
+              <td>
+                <strong>{count(row.star3)}</strong>
+                <small>{rateText(row.star3, row.pulls)}</small>
+              </td>
+              <td>
+                {/* "학생은 적지 않기" records count in 모집 and ★3 only (plan 6). */}
+                <strong>{count(row.pickups)}</strong>
+                <small>{rateText(row.pickups, row.namedPulls)}</small>
+              </td>
+              <td>
+                <strong>{perPickupText(row.namedPulls, row.pickups)}</strong>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="rr-values rr-stat-values">
+        <div>
+          <dt>쓴 청휘석</dt>
+          <dd>
+            {count(stats.gemsSpent)} <small>{count(stats.gemPulls)}회</small>
+          </dd>
+        </div>
+        <div>
+          <dt>쓴 티켓</dt>
+          <dd>{count(stats.ticketPulls)}회</dd>
+        </div>
+        <div>
+          <dt>무료 모집</dt>
+          <dd>{count(stats.freePulls)}회</dd>
+        </div>
+        <div>
+          <dt>마일리지로 받은 10회 티켓</dt>
+          <dd>
+            {count(stats.mileageTickets)}장 <small>기록한 모집만</small>
+          </dd>
+        </div>
+      </dl>
+      <ul className="rr-stat-chips">
+        <li>천장 {count(stats.ceilings)}</li>
+        <li>반천장 성공 {count(stats.halfSuccesses)}</li>
+        <li>반천장 실패 {count(stats.halfFailures)}</li>
+      </ul>
+    </section>
+  );
+}
+
+/** 천장 결과 자동 계산 (63.7): saved on change; the records come again, recalculated. */
+function Setting({
+  pityAuto,
+  onSaved,
+}: {
+  pityAuto: boolean;
+  onSaved: (update: (list: RecruitmentList) => RecruitmentList) => void;
+}) {
+  const id = useId();
+  const toast = useToast();
+  const [pending, setPending] = useState<boolean | null>(null);
+  async function change(next: boolean) {
+    if (pending !== null || next === pityAuto) return;
+    setPending(next);
+    try {
+      await saveRecruitmentSettings(next);
+    } catch (error) {
+      toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
+      setPending(null);
+      return;
+    }
+    // Saved: the toggle says so even if the recalculated records do not come.
+    onSaved((list) => ({ ...list, pityAuto: next }));
+    try {
+      const list = await fetchRecruitment();
+      onSaved(() => list);
+    } catch (error) {
+      toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
+    } finally {
+      setPending(null);
+    }
+  }
+  const shown = pending ?? pityAuto;
+  return (
+    <section className="rr-setting" aria-labelledby={id}>
+      <div className="rr-setting-text">
+        <h2 id={id} className="rr-setting-name">
+          천장 결과 자동 계산
+        </h2>
+        <p className="hint">끄면 기록마다 그냥 나옴·반천장·천장을 직접 고릅니다.</p>
+        <p className="hint" role="status">
+          {pending !== null ? '바꾸는 중' : ''}
+        </p>
+      </div>
+      <TogglePlate<'on' | 'off'>
+        role="group"
+        aria-labelledby={id}
+        parts={[
+          { value: 'on', label: '켬' },
+          { value: 'off', label: '끔' },
+        ]}
+        isOn={(value) => (value === 'on') === shown}
+        onPress={(value) => change(value === 'on')}
+      />
     </section>
   );
 }
