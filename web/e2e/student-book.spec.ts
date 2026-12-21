@@ -122,10 +122,18 @@ test('the filters stay in the address through a reload and Back from a card', as
     'true',
   );
 
-  // Until the detail is built (W2) its address is the not-found one, which goes home in place
-  // of its entry; Back comes to the same filtered grid.
+  // A card opens the student's detail (68.2); Back comes to the same filtered grid.
+  await page.route('**/api/v1/students/95003', (route) =>
+    route.fulfill({ json: { ...STUDENTS[2], shortAliases: [] } }),
+  );
+  await page.route('**/api/v1/stats/students/95003', (route) =>
+    route.fulfill({ json: { studentId: 95_003, tacticCount: 0, assistOnlyCount: 0, rows: [] } }),
+  );
   await cards(page).first().click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/students\/95003$/);
+  await expect(main(page).getByRole('heading', { level: 1 })).toHaveAccessibleName(
+    '사아자(수영복)',
+  );
   await page.goBack();
   await expect(page).toHaveURL(/\/students\?sort=name&class=special$/);
   await expect(cards(page)).toHaveCount(1);

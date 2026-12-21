@@ -25,7 +25,9 @@ import {
   parseBook,
   sortBook,
 } from '../studentBook';
+import { FROM_BOOK } from '../studentDetail';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 import { useFilterPlace } from './MyStudentsPage';
 
 const TITLE = '학생부';
@@ -66,6 +68,8 @@ export function StudentBookPage() {
 
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
+  // Back from a detail comes back to the grid's scroll place (68.1).
+  useScrollPlace(data !== null);
   const box = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLParagraphElement>(null);
   const place = useFilterPlace(box, false);
@@ -181,7 +185,11 @@ function useAddressFilter(defaultOrder: SortOrder) {
 function BookCard({ student }: { student: Student }) {
   return (
     <li className="portrait portrait-small mys-card">
-      <Link className="mys-card-button book-card" to={`${BOOK_PATH}/${student.id}`}>
+      <Link
+        className="mys-card-button book-card"
+        to={`${BOOK_PATH}/${student.id}`}
+        state={FROM_BOOK}
+      >
         <PortraitPicture collectionUrl={student.collectionUrl} imageUrl={student.imageUrl} />
         <PortraitName name={student.name} />
         {!student.releasedGlobal && (

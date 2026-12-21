@@ -87,7 +87,7 @@ test('the references page names the data source and links the font license', asy
   const main = page.getByRole('main');
   await expect(
     main.getByText(
-      '학생·보스·시즌·일정 정보와 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정 정보와 모집 대사, 학생 아이콘·상반신·전신 이미지, 지형·타입 아이콘: SchaleDB',
     ),
   ).toBeVisible();
   await expect(main.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(

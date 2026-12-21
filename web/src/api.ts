@@ -4,6 +4,11 @@ import type { components, operations } from './generated/api';
 
 export type StudentList = components['schemas']['StudentListResponse'];
 export type Student = components['schemas']['StudentResponse'];
+/** One student with its pictures and short aliases (spec 8 `GET /students/{id}`). */
+export type StudentDetail = components['schemas']['StudentDetailResponse'];
+/** The reverse lookup by student (spec 6.4, 8 `GET /stats/students/{id}`). */
+export type StudentStats = components['schemas']['StudentStatsResponse'];
+export type StudentStatsRow = components['schemas']['StudentStatsRow'];
 export type StudentExTag = components['schemas']['StudentExTag'];
 export type BossList = components['schemas']['BossListResponse'];
 export type Boss = components['schemas']['BossResponse'];
@@ -264,6 +269,16 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 /** Every student, in id order. The screen sorts by name itself. */
 export function fetchStudents(signal?: AbortSignal): Promise<StudentList> {
   return getJson<StudentList>('/api/v1/students', signal);
+}
+
+/** @throws ApiError 404 `studentNotFound` for a student the list does not return. */
+export function fetchStudent(id: number, signal?: AbortSignal): Promise<StudentDetail> {
+  return getJson<StudentDetail>(`/api/v1/students/${id}`, signal);
+}
+
+/** @throws ApiError 404 `studentNotFound` as [fetchStudent]. */
+export function fetchStudentStats(id: number, signal?: AbortSignal): Promise<StudentStats> {
+  return getJson<StudentStats>(`/api/v1/stats/students/${id}`, signal);
 }
 
 export function fetchBosses(signal?: AbortSignal): Promise<BossList> {

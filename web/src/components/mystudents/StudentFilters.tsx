@@ -133,7 +133,7 @@ function Group<T extends string>({
 }
 
 /** English words drawn, the Korean hidden after them: the name starts with the visible word. */
-function EnglishWords({ en, ko }: { en: string; ko: string }) {
+export function EnglishWords({ en, ko }: { en: string; ko: string }) {
   return (
     <>
       <span lang="en">{en}</span> <span className="visually-hidden">{ko}</span>
@@ -142,7 +142,7 @@ function EnglishWords({ en, ko }: { en: string; ko: string }) {
 }
 
 /** A tactic role's in-game icon as a mask in the part's text colour, or nothing (67.1a 역할). */
-function RoleIcon({ role }: { role: TacticRole }) {
+export function RoleIcon({ role }: { role: TacticRole }) {
   const url = usePicture(useIcons()?.tacticRole?.[role]);
   if (!url) return null;
   return <span className="game-icon is-large" style={maskStyle(url)} aria-hidden="true" />;

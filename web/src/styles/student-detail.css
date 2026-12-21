@@ -1,0 +1,425 @@
+/* The student detail (direction.md 68.2, 68.3) ---------------------------------------------------- */
+
+/* Not held to the text column: two columns from 56rem of content width, one under it. */
+.page > .sd {
+  max-width: none;
+  container: sd / inline-size;
+}
+
+/* "‹ 학생부" (51.2b): xs Bold --link, a 44px place. */
+.sd-back {
+  margin: 0 0 var(--space-2);
+}
+
+.sd-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-body {
+  display: grid;
+  gap: var(--space-7);
+}
+
+@container sd (inline-size >= 56rem) {
+  .sd-body {
+    grid-template-columns: 26rem minmax(0, 46rem);
+    gap: 40px;
+    align-items: start;
+  }
+}
+
+.sd-profile {
+  container: sd-profile / inline-size;
+  min-width: 0;
+}
+
+/* While loading, the profile's place keeps the upper body's height. */
+.sd-loading {
+  min-height: 226px;
+  margin: 0;
+}
+
+/* "상반신 | 전신" (5.11): parts at least 5.5rem. */
+.sd-switch {
+  margin-bottom: var(--space-3);
+}
+
+.sd-switch > .segment {
+  justify-content: center;
+  min-width: 5.5rem;
+}
+
+/* The pictures' frame (68.2): 2px --line-strong, 8px corners, --face-ground behind. Never scaled
+   up: the full body has only its maximums, the upper body its original 200×226. */
+.sd-full,
+.sd-upper {
+  display: block;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--face-ground);
+}
+
+.sd-full {
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(60vh, 36rem);
+  margin: 0 auto var(--space-4);
+  object-fit: contain;
+}
+
+.sd-upper {
+  flex: none;
+  box-sizing: content-box;
+  width: 200px;
+  height: 226px;
+}
+
+/* The head row: the upper body and beside it the name and the aliases. */
+.sd-head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+@container sd-profile (inline-size < 24rem) {
+  .sd-head.has-picture {
+    flex-direction: column;
+  }
+}
+
+.sd-names {
+  min-width: 0;
+}
+
+/* The base name and the variant each on one line (rules.md 5); the line breaks only between. */
+.page .sd-name {
+  margin: 0;
+}
+
+.sd-base,
+.sd-variant {
+  white-space: nowrap;
+}
+
+.sd-variant {
+  color: var(--ink-muted);
+  font-size: 0.75em;
+  font-weight: 500;
+}
+
+/* '일본' (68.2): a text tag, a fact and not a state. */
+.sd-jp {
+  display: inline-block;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 7px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--fog);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 19px;
+  vertical-align: 0.2em;
+  white-space: nowrap;
+}
+
+.sd-aliases {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.sd-alias {
+  white-space: nowrap;
+}
+
+/* The 폼 row (68.2): the label, then the joined plate with both 폼. */
+.sd-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  margin-top: var(--space-4);
+}
+
+.sd-form-label {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-form-plate > .segment {
+  gap: var(--space-2);
+  text-decoration: none;
+}
+
+/* The facts (68.2): rows at least 40px with a 1px --line under each, the label column 5.5rem. */
+.sd-facts {
+  margin: var(--space-4) 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.sd-facts > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sd-facts dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.sd-facts .role-letters {
+  width: 4.5rem;
+  height: 1.125rem;
+}
+
+.sd-role {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* The student type badge (2.5): filled, 24px, 4px corners, 8px padding, xs Bold, the type's fill,
+   word and icon --type-*-on, 6px gap. */
+.sd-badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-badge .sd-badge-icon {
+  margin: 0;
+  background-color: currentColor;
+  vertical-align: 0;
+}
+
+.sd-badge.type-red {
+  background: var(--type-red);
+  color: var(--type-red-on);
+}
+
+.sd-badge.type-amber {
+  background: var(--type-amber);
+  color: var(--type-amber-on);
+}
+
+.sd-badge.type-blue {
+  background: var(--type-blue);
+  color: var(--type-blue-on);
+}
+
+.sd-badge.type-purple {
+  background: var(--type-purple);
+  color: var(--type-purple-on);
+}
+
+.sd-badge.type-green {
+  background: var(--type-green);
+  color: var(--type-green-on);
+}
+
+/* 이 학생이 쓰인 보스 (68.3) */
+.page .sd-lookup h2 {
+  margin: 0 0 var(--space-2);
+}
+
+.sd-muted {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.sd-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row is the board card's band, short (5.9): 4.75rem, the art right of the words. */
+.sd-row {
+  --card-h: 4.75rem;
+  --band-h: 4.75rem;
+  --info: min(24rem, 62%);
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: var(--card-h);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+  text-decoration: none;
+}
+
+.sd-row:hover {
+  border-color: var(--line-strong);
+  color: #fff;
+  text-decoration: none;
+}
+
+.sd-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The words stop before the count. */
+.sd-row .ig-text {
+  right: 6rem;
+}
+
+.sd-row .ig-meta {
+  margin-top: 4px;
+}
+
+.sd-content {
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+/* The count at the right end on its own dark fade, reached 26px into it: white passes 4.5:1 over
+   any art. */
+.sd-count {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 var(--space-4) 0 calc(26px + var(--space-2));
+  background: linear-gradient(to right, transparent, rgb(10 22 38 / 0.72) 26px);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  white-space: nowrap;
+}
+
+.sd-count-n {
+  display: inline-flex;
+  gap: 2px;
+  align-items: baseline;
+  line-height: 1.1;
+}
+
+.sd-count-n b {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-count-n small {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-assist {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 2px;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+/* The in-game 조력자 badge (27), 13 × 17; the CSS "A" box while the sprite is missing. */
+.sd-assist-badge {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 13px;
+  height: 17px;
+  border: 1px solid #e6f4ff;
+  border-radius: 2px;
+  background: linear-gradient(#5db4f6, #2a7ad6);
+  font-size: var(--size-2xs);
+  line-height: 1;
+  text-shadow: none;
+}
+
+.sd-assist-badge.is-sprite {
+  border: none;
+  border-radius: 0;
+  background: var(--icon) center / 100% 100% no-repeat;
+}
+
+/* 더 보기: the small ig-sub, centred, at least 10rem. */
+.sd-more {
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}
+
+.sd-more-button {
+  min-width: 10rem;
+}
+
+/* 전체 보기 after a 1px rule: sm Bold --link, 44px high. */
+.sd-all {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line);
+}
+
+.sd-all a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+/* Phone (68.3): the same row, the art on the right, the words up to 4.5rem from the right edge,
+   and the row grows with its words. The board card's phone strip (my-tactics.css) leaves it out. */
+@media (width < 40rem) {
+  .sd-row {
+    --info: 11rem;
+    --band-h: 5.5rem;
+    height: auto;
+    min-height: var(--card-h);
+  }
+
+  .sd-row .ig-text {
+    position: relative;
+    inset: auto;
+    padding: var(--space-2) 4.5rem var(--space-2) var(--space-4);
+  }
+
+  .sd-count {
+    padding-inline-end: var(--space-3);
+  }
+}
+
+@media (forced-colors: active) {
+  .sd-row {
+    border-color: CanvasText;
+  }
+}
