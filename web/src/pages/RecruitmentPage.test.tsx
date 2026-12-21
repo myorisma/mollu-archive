@@ -899,6 +899,38 @@ describe('the form, live (63.6)', () => {
     expect(screen.getByRole('group', { name: '학생가(수영복) · 둘째' })).toBeTruthy();
   });
 
+  it('asks for a period’s banners once, however often its records open', async () => {
+    // Another period than the other tests', so none of them has asked for it yet.
+    const first = banner({ ...SAVED.banner, periodId: 77 });
+    const second = banner({ ...OTHER.banner, periodId: 77 });
+    const server = serve({
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(recordPage({ banner: first, record: { ...SAVED, banner: first } })),
+      'GET /api/v1/me/recruitment/records/2': () =>
+        Response.json(recordPage({ banner: second, record: { ...OTHER, banner: second } })),
+      'GET /api/v1/me/recruitment/banners': () =>
+        Response.json({
+          hasMore: false,
+          periods: [
+            {
+              id: 77,
+              startsAt: '2026-12-08T02:00:00Z',
+              endsAt: '2026-12-22T01:59:00Z',
+              banners: [first, second],
+            },
+          ],
+        }),
+    });
+    const router = await open('/me/recruitment/1');
+    for (const path of ['/me/recruitment/2', '/me/recruitment/1']) {
+      await act(() => router.navigate(path));
+      await act(() => settle());
+    }
+    expect(
+      server.requests().filter((line) => line.startsWith('GET /api/v1/me/recruitment/banners')),
+    ).toHaveLength(1);
+  });
+
   it('marks another banner’s pickup of the same period 픽업 외 as soon as it is added', async () => {
     serve({
       'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),

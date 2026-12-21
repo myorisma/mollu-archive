@@ -171,8 +171,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     if (chosen === null) return;
     const controller = new AbortController();
     setOtherPickupIds([]);
-    periodPickups(chosen, controller.signal)
+    periodPickups(chosen)
       .then((ids) => {
+        if (controller.signal.aborted) return;
         setOtherPickupIds(ids);
         const pickupIds = chosen.pickups.map((pickup) => pickup.id);
         setForm((before) => ({
@@ -379,18 +380,33 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   );
 }
 
-/** The pickups of [banner]'s period's other banners: the picker's pages, newest first. */
-async function periodPickups(banner: RecruitmentBanner, signal: AbortSignal): Promise<number[]> {
+/**
+ * A period's banners by period ID, kept for the visit: no endpoint gives one period, so the first
+ * open pages through the picker's pages, newest first, and later opens of that period ask nothing.
+ */
+const periods = new Map<number, Promise<RecruitmentBanner[]>>();
+
+async function findPeriod(periodId: number): Promise<RecruitmentBanner[]> {
   for (let page = 0; ; page++) {
-    const found = await fetchRecruitmentBanners({ page }, signal);
-    const period = found.periods.find((each) => each.id === banner.periodId);
-    if (period) {
-      return period.banners
-        .filter((each) => each.id !== banner.id)
-        .flatMap((each) => each.pickups.map((pickup) => pickup.id));
-    }
+    const found = await fetchRecruitmentBanners({ page });
+    const period = found.periods.find((each) => each.id === periodId);
+    if (period) return period.banners;
     if (!found.hasMore) return [];
   }
+}
+
+/** The pickups of [banner]'s period's other banners. Shared, so no one form cancels the ask. */
+async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
+  let banners = periods.get(banner.periodId);
+  if (!banners) {
+    banners = findPeriod(banner.periodId);
+    periods.set(banner.periodId, banners);
+    // A failed ask is not kept: the next open asks again.
+    banners.catch(() => periods.delete(banner.periodId));
+  }
+  return (await banners)
+    .filter((each) => each.id !== banner.id)
+    .flatMap((each) => each.pickups.map((pickup) => pickup.id));
 }
 
 function Part({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) {
