@@ -188,6 +188,42 @@ class StudentDetailImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a localization file without a Club map keeps the stored club names, with one ERROR line`(output: CapturedOutput) {
+        run()
+
+        val result =
+            run(
+                files.copy(
+                    localization =
+                        SchaleDbFixtures.text(
+                            """{"EventName": {"901": "테스트이벤트하나", "902": "테스트이벤트둘", "10901": "테스트이벤트하나(복각)"}}""",
+                        ),
+                ),
+            )
+
+        assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode, result.errorMessage)
+        assertEquals("가짜동아리", stored(91001).clubName)
+        assertEquals(1, output.out.lines().count { "ERROR" in it && "student_detail/clubs" in it })
+        assertTrue(output.out.lines().any { "data student_detail/clubs could not be read, the rest was applied" in it })
+    }
+
+    @Test
+    fun `a changed club code does not keep the old club name when the names were not read`() {
+        run()
+        assertEquals("가짜동아리", stored(91001).clubName)
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.CLUB, "OldClub")
+            .where(STUDENTS.ID.eq(91001))
+            .execute()
+
+        run(files.copy(localization = OptionalFile.Unavailable("refused")))
+
+        assertEquals("FakeClub", row(91001).club)
+        assertNull(stored(91001).clubName)
+    }
+
+    @Test
     fun `the run logs one summary line counted from the database`(output: CapturedOutput) {
         run()
 
