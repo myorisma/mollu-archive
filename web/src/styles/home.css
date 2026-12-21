@@ -464,6 +464,7 @@
   font-size: var(--size-sm);
   line-height: 24px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .home-slot-date b {
@@ -555,6 +556,23 @@
 .home-slot .future-card.is-square-art .ig-art {
   z-index: 1;
   mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 10.5rem, #000 12rem);
+}
+
+/* On a 320px phone the words take the strip's whole width: the art is smaller, at the strip's foot
+   right of line 2, where it can be in full colour. */
+@media (width < 22rem) {
+  .home-slot .future-card.is-square-art {
+    --sq-h: 4.25rem;
+  }
+
+  .home-slot .future-card.is-square-art .ig-boss {
+    top: auto;
+    bottom: 0;
+  }
+
+  .home-slot .future-card.is-square-art .ig-art {
+    mask-image: linear-gradient(to right, rgb(0 0 0 / 0.2) 6.5rem, #000 8rem);
+  }
 }
 
 /* The boss face on the home cards (62.5): the art box is the whole strip and the face point sits at

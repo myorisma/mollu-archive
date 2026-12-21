@@ -1398,6 +1398,10 @@ describe('text centring without nudges (direction.md 3.5)', () => {
     expect(band.get('line-height')).toBe('16px');
     expect(band.get('padding')).toBe('1px 6.5px 2px 0');
   });
+
+  it('puts the stars of a 내 학생 card on the middle of the slanted band as seen', () => {
+    expect(onlyRule('.mys-stars').get('padding')).toBe('2px 6px 2px 0');
+  });
 });
 
 describe('the like heart and its count (direction.md 3.4, 5.9, 5.10)', () => {
@@ -1432,6 +1436,12 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
       '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
+  });
+
+  it('start the first chip of the card line 3 inside the title edge, not outside it', () => {
+    expect(onlyRule('.ig-meta .game-icon.terrain-icon.is-large').get('margin-inline')).toBe(
+      '-0.225rem -0.25rem',
+    );
   });
 
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {

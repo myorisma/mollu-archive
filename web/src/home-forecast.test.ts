@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   asOfLabel,
-  fromLabel,
   homePickups,
   homeSlots,
   homeTactical,
@@ -9,7 +8,9 @@ import {
   mainStoryLines,
   maintenanceLine,
   pickupRunLine,
+  slotFromLabel,
   slotTbd,
+  slotUntilLabel,
   timeLeft,
   untilLabel,
 } from './forecast';
@@ -190,8 +191,8 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(timeLeft('2026-12-21T19:00:00Z', now)).toBe('6일 남음');
     // 12월 16일 17:00 in Korea, five hours after 12:00.
     expect(timeLeft('2026-12-16T08:00:00Z', now)).toBe('5시간 남음');
-    expect(fromLabel('2026-12-28T15:00:00Z', now)).toBe('12월 29일부터');
-    expect(fromLabel('2026-12-24T02:00:00Z', now)).toBe('12월 24일부터');
+    expect(slotFromLabel('2026-12-28T15:00:00Z')).toBe('12월 29일부터');
+    expect(slotFromLabel('2027-01-12T02:00:00Z')).toBe('1월 12일부터');
   });
 
   it('writes the latest main story per region, one line when both are the same chapter', () => {
@@ -245,8 +246,11 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
   it('writes the date and the ends in Korean time', () => {
     const now = new Date('2026-12-16T03:00:00Z');
     expect(asOfLabel(now)).toBe('12월 16일 기준');
-    expect(untilLabel('2026-12-21T19:00:00Z', now, true)).toBe('12월 22일 04:00까지');
-    expect(untilLabel('2026-12-21T19:00:00Z', now, false)).toBe('12월 22일까지');
+    expect(slotUntilLabel('2026-12-21T19:00:00Z')).toBe('12월 22일 04:00까지');
+    // A slot drops the year; the event's end keeps it.
+    expect(slotUntilLabel('2027-01-04T19:00:00Z')).toBe('1월 5일 04:00까지');
+    expect(untilLabel('2026-12-21T19:00:00Z', now)).toBe('12월 22일까지');
+    expect(untilLabel('2027-01-04T19:00:00Z', now)).toBe('2027년 1월 5일까지');
   });
 
   it('links a 총력전 with every type, a 대결전 without', () => {

@@ -36,7 +36,7 @@ export type TacticCardItem = Pick<
 /**
  * The board card of the tactic list and My tactics, one card for both (direction.md 5.8 "내 택틱"
  * v7, 5.9; spec 7, 2026-12-05): the whole card is one link to the read page. Line 1 is the boss,
- * the difficulty and the party count, line 2 the title, line 3 the type, the terrain, the score and
+ * the difficulty and the party count, line 2 the title, line 3 the terrain, the type, the score and
  * the like mark. Behind them, the boss's picture for the difficulty on the terrain's lobby
  * background, each with a CSS stand-in while it is missing or fails to load (the picture in its own
  * box right of the words, placed by its face point and drawn at its scale); at the bottom left,
@@ -84,7 +84,7 @@ export function MyTacticCard({ item }: { item: TacticCardItem }) {
             {title}
           </h2>
           <p className="ig-meta">
-            {/* The type and the terrain wrap as one: the row breaks only before a ruled part. */}
+            {/* The terrain and the type wrap as one: the row breaks only before a ruled part. */}
             <BandWhere armorTypes={[item.armorType]} terrain={item.terrain} />
             {score && (
               <>

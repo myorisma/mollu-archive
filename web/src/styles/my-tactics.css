@@ -294,7 +294,7 @@
   text-overflow: ellipsis;
 }
 
-/* Line 3: the type in its color on art, the terrain, then the score and the like mark, each after a
+/* Line 3: the terrain, the type in its color on art, then the score and the like mark, each after a
    thin rule (direction.md 5.8 "Line 3", 5.9 "Like mark place"). Each ruled part draws its rule in
    the middle of the gap before it, and the row clips its own left edge: a part that wraps to the
    start of a line shows no rule. The row is as wide as its parts, for its band (below). */
@@ -339,7 +339,7 @@
   pointer-events: none;
 }
 
-/* The type and the terrain: one unit that does not break inside. */
+/* The terrain and the type: one unit that does not break inside. */
 .ig-where {
   display: inline-flex;
   align-items: center;
@@ -361,7 +361,7 @@
 
 .ig-meta .game-icon.terrain-icon.is-large {
   width: 1.9rem;
-  margin-inline: -0.35rem -0.25rem;
+  margin-inline: -0.225rem -0.25rem;
   background-color: #fff;
   mask-size: 2rem;
 }
