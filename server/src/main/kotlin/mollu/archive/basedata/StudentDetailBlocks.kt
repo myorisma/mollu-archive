@@ -19,11 +19,11 @@ internal object DetailPictureCodes {
     const val GEAR = "gear"
     const val GIFT = "gift"
 
-    /** An equipment tier's code, e.g. `Shoes_1`. */
+    /** An equipment tier's code, e.g. `Hat_T1`. */
     fun equipment(
         category: String,
         tier: Int,
-    ): String = "${category}_$tier"
+    ): String = "${category}_T$tier"
 }
 
 /**

@@ -52,7 +52,7 @@ class StudentDetailApiTest : BaseDataDbTest() {
             "weapon" to "Weapon_Made_Up" to "students/weapon/b.png",
             "skill" to "Skill_Ex_Made_Up" to "students/skill-icon/c.png",
             "skill" to "Skill_Normal_Made_Up" to "students/skill-icon/d.png",
-            "equipment" to "Hat_2" to "items/equipment/e.png",
+            "equipment" to "Hat_T2" to "items/equipment/e.png",
             "gear" to "$ID" to "items/gear/f.png",
             "gift" to "5001" to "items/gift/g.png",
         ).forEach { (kindCode, key) -> picture(kindCode.first, kindCode.second, key) }
