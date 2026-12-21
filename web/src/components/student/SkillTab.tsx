@@ -118,9 +118,10 @@ function SkillItem({
       ) : icon.src ? (
         <img className="sd-skill-icon" src={icon.src} alt="" onError={icon.fail} />
       ) : (
-        // A missing icon is a drawn box with the skill kind (A6a).
+        // A missing icon is a drawn box with the skill kind's first word, "EX" or "강화" (A6a),
+        // short enough for the 56px box.
         <span className="sd-skill-icon is-text" aria-hidden="true">
-          {row.kind.toUpperCase()}
+          {kindLabel.split(' ')[0]}
         </span>
       )}
       <div className="sd-skill-text">
