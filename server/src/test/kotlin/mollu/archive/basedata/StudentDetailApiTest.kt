@@ -218,6 +218,13 @@ class StudentDetailApiTest : BaseDataDbTest() {
 
     @Test
     fun `a student without a stored detail has empty blocks`() {
+        dsl
+            .update(STUDENTS)
+            .setNull(STUDENTS.DETAIL)
+            .setNull(STUDENTS.SCHOOL)
+            .setNull(STUDENTS.FAVOR_ALTS)
+            .where(STUDENTS.ID.eq(91003))
+            .execute()
         val one = getJson("/api/v1/students/91003")
         listOf("profile", "stats", "weapon", "gear", "schoolEmblemUrl").forEach {
             assertTrue(one.get(it).isNull, "$it: ${one.get(it)}")
