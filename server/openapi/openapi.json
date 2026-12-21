@@ -7116,6 +7116,10 @@
             "type" : "string",
             "enum" : [ "striker", "special" ]
           },
+          "starGrade" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "tacticRole" : {
             "type" : [ "string", "null" ],
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]

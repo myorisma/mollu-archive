@@ -502,6 +502,9 @@ describe('the type', () => {
       // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
       '.inquiry-kind: 11px',
       '.nav-badge: 11px',
+      // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
+      '.rr-event-line: 13px',
+      '.rr-band-tab: 13px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -583,6 +586,27 @@ describe('the type', () => {
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
+      '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',
+      '.rr-gauge-foot: var(--size-2xs)',
+      '.rr-gauge-of: var(--size-2xs)',
+      '.rr-ticks: var(--size-2xs)',
+      '.rr-period-head: var(--size-2xs)',
+      '.rr-card-meta: var(--size-2xs)',
+      '.rr-pulls: var(--size-2xs)',
+      '.rr-chip: var(--size-2xs)',
+      '.rr-result: var(--size-2xs)',
+      '.rr-pick-meta: var(--size-2xs)',
+      '.rr-recorded: var(--size-2xs)',
+      '.rr-unit: var(--size-2xs)',
+      '.rr-label-hint: var(--size-2xs)',
+      '.rr-sum: var(--size-2xs)',
+      '.rr-label: var(--size-2xs)',
+      '.rr-add: var(--size-2xs)',
+      '.rr-warning-check: var(--size-2xs)',
+      '.rr-counter: var(--size-2xs)',
+      '.rr-values dt: var(--size-2xs)',
+      '.rr-values small: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -1116,6 +1140,10 @@ describe('the rounding (direction.md 4.1)', () => {
     '.home-chip img, .home-chip-none',
     // The toast's 20px round mark (direction.md 65.4).
     '.toast-mark',
+    // 내 모집 기록's round faces and the warnings' round "!" (direction.md 63.4, 63.5, 63.6).
+    '.rr-chip-face',
+    '.rr-pick-face',
+    '.rr-warning-mark',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -2688,6 +2716,52 @@ describe('the type words on art (direction.md 5.9 line 3)', () => {
     expect(onlyRule(`.ig-type.is-${type}`).get('color')).toBe(hex);
     for (const theme of ['light', 'dark'] as const) {
       expect(contrast(hex, bandOn(theme)), theme).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+// 내 모집 기록 (direction.md 63.9): the two stack scopes' colours, the empty bar and the warnings.
+describe('the recruitment record tokens', () => {
+  const VALUES = {
+    '--stack-regular': ['#1a72c9', '#5bbbff'],
+    '--stack-limited': ['#c8346f', '#ff8fbe'],
+    '--stack-track': ['#dbe6f2', '#0a1829'],
+    '--warn': ['#8a5300', '#f2b14a'],
+    '--warn-ground': ['#fff4dc', '#33260f'],
+  };
+
+  it.each(Object.entries(VALUES))(
+    '%s is %s in light and dark, light in the fallback',
+    (name, [light, dark]) => {
+      expect(tokens('light').get(name)).toBe(light);
+      expect(tokens('dark').get(name)).toBe(dark);
+      expect(FALLBACK.get(name)).toBe(light);
+    },
+  );
+
+  it('keep the scope colours readable on the surface and under their tag text', () => {
+    for (const scope of ['--stack-regular', '--stack-limited']) {
+      for (const theme of ['light', 'dark'] as const) {
+        const values = tokens(theme);
+        const colour = values.get(scope) ?? '';
+        expect(
+          contrast(colour, values.get('--surface') ?? ''),
+          `${scope} ${theme}`,
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrast(colour, values.get('--stack-track') ?? ''),
+          `${scope} ${theme}`,
+        ).toBeGreaterThanOrEqual(3);
+        const onTag = theme === 'light' ? '#ffffff' : '#0b1a2e';
+        expect(contrast(colour, onTag), `${scope} ${theme}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(contrast(tokens('light').get('--warn') ?? '', '#fff4dc')).toBeGreaterThanOrEqual(4.5);
+    for (const theme of ['light', 'dark'] as const) {
+      const values = tokens(theme);
+      expect(
+        contrast(values.get('--ink') ?? '', values.get('--warn-ground') ?? ''),
+      ).toBeGreaterThanOrEqual(7);
     }
   });
 });

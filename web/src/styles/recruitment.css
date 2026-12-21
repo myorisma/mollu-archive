@@ -1,0 +1,1054 @@
+/*
+ * 내 모집 기록 (direction.md 63): the list and the form. The scope colours (--stack-regular,
+ * --stack-limited, 63.9) mean the two stacks only: a part takes its scope by `is-regular`,
+ * `is-special` or `is-none` and draws with --scope.
+ */
+
+.is-regular {
+  --scope: var(--stack-regular);
+}
+
+.is-special {
+  --scope: var(--stack-limited);
+}
+
+.is-none {
+  --scope: var(--line-strong);
+}
+
+/* The page measures its own width for the columns (63.3 "Structure": content width). */
+/* The 4.6 wide rule: the content width, not the 40rem text column. */
+.page > .rr-page {
+  max-width: none;
+}
+
+.rr-page {
+  container: rr / inline-size;
+}
+
+.rr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.page .rr-head h1 {
+  margin: 0;
+}
+
+.rr-back {
+  margin-inline-start: -12px;
+}
+
+.rr-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  border-radius: var(--radius-surface);
+}
+
+.rr-error p {
+  margin: 0;
+}
+
+/* One column under 64rem, the stack first; then the records (or the form) and a side column. */
+.rr-columns {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.rr-side {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.rr-records,
+.rr-form-parts {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@container rr (inline-size >= 64rem) {
+  .rr-columns {
+    grid-template-columns: minmax(0, 1fr) 22.5rem;
+  }
+
+  .rr-side {
+    position: sticky;
+    top: 20px;
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+@container rr (inline-size >= 84rem) {
+  .rr-columns {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+  }
+}
+
+/* A surface's heading row: the h2 on the left, its meta small on the right. */
+.rr-surface-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.page .rr-surface-head h2 {
+  margin: 0;
+  font-size: var(--size-md);
+}
+
+.rr-surface-meta,
+.rr-quiet,
+.rr-count {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+/* The scope label "■ 통상 스택" (63.2): the 10px square and the name in the scope colour. */
+.rr-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--scope);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rr-scope::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--scope);
+}
+
+.rr-no-scope {
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.rr-scope-ink {
+  color: var(--scope);
+  font-weight: 700;
+}
+
+/* The gauge (63.2). */
+.rr-gauge {
+  display: grid;
+  gap: 6px;
+  margin-bottom: var(--space-4);
+}
+
+.rr-gauge-head,
+.rr-gauge-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.rr-gauge-foot {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-gauge-value {
+  color: var(--scope);
+  font-size: var(--size-2xl);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.rr-gauge-of {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-bar {
+  position: relative;
+  display: block;
+  height: 14px;
+  margin-inline: 4px;
+  overflow: hidden;
+  transform: skewX(-12deg);
+  border-radius: 3px;
+  background: var(--stack-track);
+}
+
+.rr-bar-fill,
+.rr-bar-start {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+}
+
+.rr-bar-fill {
+  width: var(--gauge-value);
+  background: var(--scope);
+}
+
+/* The start of the banner as stripes at 35% of the scope colour, under the fill (63.2 "Form"). */
+.rr-bar-start {
+  width: var(--gauge-start);
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--scope) 35%, transparent) 0 3px,
+    transparent 3px 5px
+  );
+}
+
+.rr-bar-half {
+  position: absolute;
+  inset-block: -2px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--ink-muted);
+}
+
+.rr-ticks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+/* The records (63.3). */
+.rr-records-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.page .rr-records-head h2 {
+  margin: 0;
+  font-size: var(--size-md);
+}
+
+.rr-search {
+  width: 18rem;
+  max-width: 100%;
+}
+
+@container rr (inline-size < 30rem) {
+  .rr-records .rr-search {
+    width: 100%;
+  }
+}
+
+.rr-period {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* The period heading with its dotted rule and the mileage at its end (63.3), as on 미래시. */
+.rr-period-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-3);
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.rr-period-days {
+  white-space: nowrap;
+}
+
+.rr-period-head::after {
+  content: "";
+  flex: 1 1 2rem;
+  order: 1;
+  border-top: 2px dotted var(--line);
+}
+
+.rr-period-mileage {
+  order: 2;
+  font-weight: 500;
+}
+
+@container rr (inline-size < 30rem) {
+  .rr-period-mileage {
+    flex-basis: 100%;
+    order: 3;
+  }
+}
+
+.rr-cards {
+  display: grid;
+  gap: 12px;
+}
+
+@container rr (inline-size >= 100rem) {
+  .rr-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The record card (63.4): a raised card, the portrait and the text. */
+.rr-card {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+}
+
+.rr-portrait {
+  position: relative;
+  display: block;
+  width: 84px;
+  height: 100px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-bottom: 3px solid var(--scope);
+  border-radius: var(--radius-m);
+  background: var(--face-ground);
+}
+
+.rr-portrait > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.rr-portrait.is-face > img {
+  inset: 19%;
+  width: 62%;
+  height: auto;
+  border-radius: 6px;
+}
+
+@container rr (inline-size < 30rem) {
+  .rr-card {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .rr-portrait {
+    width: 64px;
+    height: 78px;
+  }
+}
+
+.rr-card-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rr-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: -10px;
+}
+
+.rr-card-head .text-action {
+  margin-inline-end: -12px;
+}
+
+/* The name: one line, a step smaller from 10 letters, then "…" (direction.md 53). */
+.page .rr-name,
+.rr-pick-name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page .rr-name.is-long {
+  font-size: var(--size-xs);
+}
+
+/* The event (63.0): the text line, or the band with the key art and the name on a slanted tab. */
+.rr-event-line {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rr-band {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.rr-band.is-small {
+  height: 26px;
+}
+
+.rr-band.is-small .rr-band-tab {
+  line-height: 24px;
+}
+
+.rr-band-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+
+/* The 30% veil over the picture. */
+.rr-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--surface) 30%, transparent);
+}
+
+/* A block, not a flex box: only a block draws the "…" of a cut name (63.0). */
+.rr-band-tab {
+  position: relative;
+  z-index: 1;
+  display: block;
+  min-width: 0;
+  line-height: 28px;
+  padding: 0 18px 0 10px;
+  overflow: hidden;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Row 2: the type chips, the scope, the day (63.4). */
+.rr-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-type {
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.rr-type.is-rerun {
+  border-color: var(--line-strong);
+  background: none;
+}
+
+/* Row 3: the total, the split and the gems. */
+.rr-pulls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-pulls-total {
+  color: var(--ink);
+  font-size: var(--size-lg);
+  font-weight: 700;
+}
+
+/* Row 4: the ★3 students as chips. */
+.rr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 1px 10px 1px 2px;
+  box-sizing: border-box;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rr-chip:not(:has(.rr-chip-face)) {
+  padding-inline-start: 10px;
+}
+
+.rr-chip.is-pickup {
+  border-color: var(--scope);
+}
+
+.rr-chip-face {
+  border-radius: 50%;
+  background: var(--face-ground);
+}
+
+.rr-chip-word {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.rr-chip.is-pickup .rr-chip-word {
+  color: var(--scope);
+  font-weight: 700;
+}
+
+/* Row 5: the result as slanted tags (−10°), then the stack and the notes. */
+.rr-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-3);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-tag {
+  display: inline-block;
+  padding: 3px 10px;
+  transform: skewX(-10deg);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.rr-tag > span {
+  display: inline-block;
+  transform: skewX(10deg);
+}
+
+.rr-tag.is-half {
+  border-color: var(--scope);
+  background: var(--scope);
+  color: var(--paper);
+}
+
+.rr-tag.is-ceiling {
+  border-color: var(--ink-deep);
+  background: var(--ink-deep);
+  color: var(--paper);
+}
+
+.rr-tag:is(.is-halfFail, .is-noPickup) {
+  border-color: var(--line-strong);
+  color: var(--ink-muted);
+}
+
+.rr-stack-change,
+.rr-memo {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Empty (63.8). */
+.rr-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.rr-empty-line {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+}
+
+/* The form (63.5). */
+.rr-part {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rr-note {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--fog);
+}
+
+.page .rr-note h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-sm);
+}
+
+.rr-picker {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rr-picker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rr-picker-tools .rr-search {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+.rr-picker-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rr-picker-list .rr-period {
+  gap: 6px;
+}
+
+/* A banner row: a radio, the face, the text, "✓ 기록함". */
+.rr-pick-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 6px var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.rr-pick-row:hover {
+  background: var(--fog);
+}
+
+.rr-pick-row.is-checked {
+  border: 2px solid var(--link);
+  background: var(--fog);
+}
+
+.rr-pick-row input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--link);
+}
+
+.rr-pick-face {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 2px solid var(--scope);
+  border-radius: 50%;
+  background: var(--face-ground);
+}
+
+.rr-pick-face.is-large {
+  width: 56px;
+  height: 56px;
+}
+
+.rr-summary .rr-pick-face {
+  width: 48px;
+  height: 48px;
+}
+
+.rr-pick-face .rr-chip-face {
+  width: 100%;
+  height: 100%;
+}
+
+.rr-pick-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.rr-pick-meta {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-recorded {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rr-more {
+  margin: 0;
+  text-align: center;
+}
+
+.rr-nowrap {
+  white-space: nowrap;
+}
+
+.rr-chosen {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rr-summary .rr-chosen {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* The number fields: 8.5rem each, "회" inside on the right; thirds of the row under 30rem. */
+.rr-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+}
+
+.rr-number {
+  width: 8.5rem;
+}
+
+@container rr (inline-size < 30rem) {
+  .rr-fields > .rr-number {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+.rr-number .ig-field {
+  width: 100%;
+}
+
+.rr-unit {
+  position: relative;
+  padding-inline-end: 12px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-label-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.rr-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-sum strong {
+  color: var(--ink);
+  font-size: var(--size-md);
+}
+
+.rr-star-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.rr-label {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+/* The form's chips are 36px with a 44px "×" (63.5 "Hit areas": padding outside the drawn shape). */
+.rr-chips.is-form .rr-chip {
+  min-height: 36px;
+  padding-inline-end: 0;
+}
+
+.rr-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: 44px;
+  margin-block: -6px;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.rr-chip-remove:hover {
+  color: var(--ink);
+}
+
+.rr-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin: 0;
+}
+
+/* The dashed add chips: a 36px shape inside a 44px press (63.5 "Hit areas"). */
+.rr-add {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rr-add-shape {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px 0 6px;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+.rr-add:hover .rr-add-shape {
+  background: var(--fog);
+}
+
+.rr-prefill a {
+  font-weight: 700;
+}
+
+.rr-result-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 10px;
+  background: var(--fog);
+}
+
+.rr-manual-head {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.rr-manual-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.rr-manual-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@container rr (inline-size < 30rem) {
+  .rr-manual-row .toggle-segments {
+    flex-basis: 100%;
+  }
+}
+
+.rr-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rr-stepper button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rr-stepper input {
+  width: 3rem;
+  height: 44px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+}
+
+/* The warnings (63.6): a row on --warn-ground with a round "!" in --warn. */
+.rr-warnings {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-warning {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 10px;
+  background: var(--warn-ground);
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+.rr-warning:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.rr-warning-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--warn-ground);
+  font-weight: 700;
+}
+
+.rr-warning-check {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-memo-field {
+  width: 100%;
+}
+
+.rr-memo-field textarea {
+  min-height: 88px;
+}
+
+.rr-counter {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  text-align: end;
+}
+
+/* 저장할 내용 (63.5). */
+.rr-summary {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rr-summary .rr-surface-head {
+  margin: 0;
+}
+
+.rr-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.rr-values dt {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-values dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.rr-values small {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.rr-actions > .text-action {
+  margin-inline-end: auto;
+}
+
+/* One row down to 320 (63.5 "저장할 내용"): the two buttons give up their 8rem before the row breaks. */
+.rr-actions > :is(.ig-sub, .ig-final) {
+  flex: 0 1 8rem;
+  min-width: 0;
+  padding-inline: 1.25rem;
+}
+
+.rr-note .rr-actions {
+  margin-top: var(--space-3);
+  justify-content: flex-end;
+}

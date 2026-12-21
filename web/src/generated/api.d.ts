@@ -2242,6 +2242,8 @@ export interface components {
             releasedOn?: string | null;
             /** @enum {string} */
             role: "striker" | "special";
+            /** Format: int32 */
+            starGrade?: number | null;
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
         };
