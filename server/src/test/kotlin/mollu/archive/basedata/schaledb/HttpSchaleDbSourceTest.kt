@@ -179,7 +179,7 @@ class HttpSchaleDbSourceTest {
     }
 
     @Test
-    fun `after a refused items file the equipment is not asked for, and a refused equipment file is kept as unavailable`() {
+    fun `no equipment request after a refused items file, and a refused equipment file is unavailable`() {
         answers[ITEMS] = { respond(it, 403, "application/json", "{}".toByteArray()) }
 
         val files = source().fetch()
