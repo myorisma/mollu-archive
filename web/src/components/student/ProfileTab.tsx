@@ -1,6 +1,6 @@
 import type { FavoriteGift, StudentDetail } from '../../api';
 import { schoolName } from '../../studentBook';
-import { giftGroups, paragraphs } from '../../studentDetail';
+import { giftLabel, giftsInOrder, paragraphs } from '../../studentDetail';
 import { maskStyle } from '../GameIcons';
 import { useFace, usePicture } from '../StudentFace';
 
@@ -21,7 +21,7 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
     ['일러스트', profile?.illustrator],
     ['취미', profile?.hobby],
   ];
-  const groups = giftGroups(student.favoriteGifts);
+  const gifts = giftsInOrder(student.favoriteGifts);
   return (
     <div className="sd-profile">
       <section className="sd-card" aria-labelledby="sd-profile-title">
@@ -58,25 +58,14 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
             ))}
           </section>
         )}
-        {groups.length > 0 && (
+        {gifts.length > 0 && (
           <section className="sd-card" aria-labelledby="sd-gifts-title">
             <h2 id="sd-gifts-title">좋아하는 선물</h2>
-            <div className="sd-gift-groups">
-              {groups.map((group) => (
-                <div key={group.grade} className="sd-gift-group">
-                  <h3 className={`sd-gift-grade is-${group.grade}`}>
-                    <GradeFace url={GRADE_FACES[group.grade]} />
-                    {group.label}
-                    <span className="sd-gift-count">{group.gifts.length}개</span>
-                  </h3>
-                  <ul className="sd-gifts">
-                    {group.gifts.map((gift) => (
-                      <GiftTile key={gift.id} gift={gift} />
-                    ))}
-                  </ul>
-                </div>
+            <ul className="sd-gifts">
+              {gifts.map((gift) => (
+                <GiftTile key={gift.id} gift={gift} />
               ))}
-            </div>
+            </ul>
           </section>
         )}
       </div>
@@ -85,10 +74,10 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
 }
 
 /**
- * The face before each grade word (68.8), by grade.
+ * The face before each gift's grade word (68.8), by grade.
  *
  * shortcut: no source yet; the addresses will come from a new `GET /icons` group (a separate
- * server PR). Until then every grade shows its word and count alone.
+ * server PR). Until then every tile shows the grade word alone.
  */
 const GRADE_FACES: Partial<Record<FavoriteGift['grade'], string | null>> = {};
 
@@ -112,6 +101,10 @@ function GiftTile({ gift }: { gift: FavoriteGift }) {
     <li className="sd-gift">
       {icon.src && <img className="sd-gift-icon" src={icon.src} alt="" onError={icon.fail} />}
       {gift.name && <span className="sd-gift-name">{gift.name}</span>}
+      <span className={`sd-gift-grade is-${gift.grade}`}>
+        <GradeFace url={GRADE_FACES[gift.grade]} />
+        {giftLabel(gift.grade)}
+      </span>
     </li>
   );
 }

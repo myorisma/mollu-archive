@@ -2,7 +2,8 @@
 
 /* Not held to the text column: the header and the tabs use the whole content width, and the tabs'
    wide layouts go by it (64rem: the 능력치 aside and 함께 쓰는 학생 beside the rows; 56rem: the
-   profile's two columns). */
+   profile's two columns).
+   shortcut: wide layout pending new mocks; above 1440px the page only grows, no new layout. */
 .page > .sd {
   max-width: none;
   container: sd / inline-size;
@@ -1011,7 +1012,8 @@
   }
 }
 
-/* 프로필 (68.8): the table, and beside it from 56rem 소개 and 좋아하는 선물. */
+/* 프로필 (68.8): the table, and beside it from 56rem 소개 and 좋아하는 선물.
+   shortcut: above 1440px nothing new: the wide layout is pending new mocks. */
 .sd-profile {
   display: grid;
   gap: var(--space-4);
@@ -1021,18 +1023,6 @@
 @container sd (inline-size >= 56rem) {
   .sd-profile {
     grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
-  }
-}
-
-/* From 88rem: facts 26rem · 소개 up to 40rem · 좋아하는 선물 the rest, 16px apart; the gift groups
-   stack in their column (68.8 "프로필 on a wide screen"). */
-@container sd (inline-size >= 88rem) {
-  .sd-profile {
-    grid-template-columns: 26rem minmax(0, 40rem) minmax(0, 1fr);
-  }
-
-  .sd-profile-side {
-    display: contents;
   }
 }
 
@@ -1071,69 +1061,31 @@
   align-items: center;
 }
 
-/* 소개 (68.8): the text capped at about 40–45 Korean characters a line. */
 .sd-intro {
-  max-inline-size: 40em;
   margin: 0 0 var(--space-3);
 }
 
-/* The gift groups (68.8): under 56rem, groups after the first have 16px above and a 1px --line
-   rule; from 56rem each is a panel, side by side where two fit. */
-.sd-gift-group + .sd-gift-group {
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-
-@container sd (inline-size >= 56rem) {
-  .sd-gift-groups {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-    gap: var(--space-4);
-    align-items: start;
-  }
-
-  .sd-gift-group,
-  .sd-gift-group + .sd-gift-group {
-    margin: 0;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-m);
-    background: var(--fog);
-  }
-}
-
-/* A grade's h3 (68.8): the face 28px, the word, the count; one line. The top grade's word pink. */
+/* Each gift tile ends with its grade word (68.8), after a face when one has an address; the two
+   top grades' words pink. One running row in grade order. */
 .page .sd-gift-grade {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-1);
   align-items: center;
-  margin: 0 0 var(--space-2);
-  color: var(--ink-deep);
-  font-size: var(--size-sm);
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
   white-space: nowrap;
 }
 
-.page .sd-gift-grade.is-best {
-  color: var(--gift-best);
+.page .sd-gift-grade.is-best,
+.page .sd-gift-grade.is-love {
+  color: var(--stack-limited);
 }
 
 .sd-gift-face {
-  width: 28px;
-  height: 28px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
-}
-
-.sd-gift-count {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* From 88rem the gift groups stack in their column (after the 56rem grid, so it wins). */
-@container sd (inline-size >= 88rem) {
-  .sd-gift-groups {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .sd-gifts {

@@ -442,7 +442,7 @@ describe('프로필 (68.8)', () => {
     ]);
   });
 
-  it('groups the gifts 가장 좋아함 → 아주 좋아함 → 좋아함, an empty grade with no group', async () => {
+  it('lists the gifts in one row 가장 좋아함 → 좋아함, each tile with its grade word', async () => {
     withGifts({
       favoriteGifts: [
         { id: 1, name: '선물 하나', grade: 'like', iconUrl: null },
@@ -452,15 +452,14 @@ describe('프로필 (68.8)', () => {
     });
     await open('/students/101?tab=profile');
     const gifts = screen.getByRole('region', { name: '좋아하는 선물' });
-    const grades = within(gifts).getAllByRole('heading', { level: 3 });
-    expect(grades.map((each) => each.textContent)).toEqual(['가장 좋아함1개', '좋아함2개']);
-    // No face address yet (shortcut): the word and the count alone, no img.
-    expect(grades.every((each) => each.querySelector('img') === null)).toBe(true);
-    expect(
-      within(gifts)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['선물 둘', '선물 하나', '선물 셋']);
+    const tiles = within(gifts).getAllByRole('listitem');
+    expect(tiles.map((li) => li.textContent)).toEqual([
+      '선물 둘가장 좋아함',
+      '선물 하나좋아함',
+      '선물 셋좋아함',
+    ]);
+    // No face address yet (shortcut) and no gift icon: no img at all.
+    expect(gifts.querySelector('img')).toBeNull();
   });
 
   it('shows the name alone for a taken-down picture and nothing for taken-down text', async () => {

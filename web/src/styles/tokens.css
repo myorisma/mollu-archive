@@ -123,8 +123,6 @@
      counters), the gauge's empty bar, and the warnings' disc and ground. */
   --stack-regular: light-dark(#1a72c9, #5bbbff);
   --stack-limited: light-dark(#c8346f, #ff8fbe);
-  /* The student detail's top gift grade word (direction.md 68.8). */
-  --gift-best: light-dark(#b3305f, #ff9cc0);
   --stack-track: light-dark(#dbe6f2, #0a1829);
   --warn: light-dark(#8a5300, #f2b14a);
   --warn-ground: light-dark(#fff4dc, #33260f);
@@ -379,7 +377,6 @@
     --error-edge: #e0475b;
     --stack-regular: #1a72c9;
     --stack-limited: #c8346f;
-    --gift-best: #b3305f;
     --stack-track: #dbe6f2;
     --warn: #8a5300;
     --warn-ground: #fff4dc;

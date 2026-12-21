@@ -592,12 +592,13 @@ describe('the type', () => {
       '.inquiry-counter: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); the lookup row's content word, 출전률, the 조력자 mark and its badge's letter
-      // (68.3, 68.8); a gift's name (68.8).
+      // (68.3, 68.8); a gift's name and grade word (68.8).
       '.sd-costume-name: var(--size-2xs)',
       '.sd-skill-kind: var(--size-2xs)',
       '.sd-content: var(--size-2xs)',
       '.sd-rate, .sd-assist: var(--size-2xs)',
       '.sd-assist-badge: var(--size-2xs)',
+      '.page .sd-gift-grade: var(--size-2xs)',
       '.sd-gift-name: var(--size-2xs)',
       // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
       '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',

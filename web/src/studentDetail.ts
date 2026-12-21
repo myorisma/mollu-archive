@@ -504,15 +504,14 @@ export const GIFT_GRADES = [
   { grade: 'like', label: '좋아함' },
 ] as const satisfies readonly { grade: FavoriteGift['grade']; label: string }[];
 
-/** The gifts by grade, best → love → like; a grade without a gift has no group. */
-export function giftGroups(
-  gifts: readonly FavoriteGift[],
-): { grade: FavoriteGift['grade']; label: string; gifts: FavoriteGift[] }[] {
-  return GIFT_GRADES.map(({ grade, label }) => ({
-    grade,
-    label,
-    gifts: gifts.filter((gift) => gift.grade === grade),
-  })).filter((group) => group.gifts.length > 0);
+/** The word for a gift grade. */
+export function giftLabel(grade: FavoriteGift['grade']): string {
+  return GIFT_GRADES.find((each) => each.grade === grade)?.label ?? grade;
+}
+
+/** The gifts in one row, best → love → like (stable inside a grade). */
+export function giftsInOrder(gifts: readonly FavoriteGift[]): FavoriteGift[] {
+  return GIFT_GRADES.flatMap(({ grade }) => gifts.filter((gift) => gift.grade === grade));
 }
 
 // Skills (68.7) --------------------------------------------------------------------------------

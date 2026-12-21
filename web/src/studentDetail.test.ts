@@ -9,7 +9,8 @@ import {
   detailHref,
   equipmentUncounted,
   formParts,
-  giftGroups,
+  giftLabel,
+  giftsInOrder,
   growthFromMyStudent,
   growthSummary,
   isMaxGrowth,
@@ -235,22 +236,22 @@ describe('stats and items', () => {
     expect(equipmentUncounted(detailStudent(1, '가', { equipment: bare }))).toBe(true);
   });
 
-  it('groups the gifts best → love → like, and an empty grade has no group', () => {
+  it('orders the gifts in one row best → love → like, each with its grade word', () => {
     const gift = (id: number, grade: 'best' | 'love' | 'like') => ({
       id,
       name: `선물${id}`,
       grade,
     });
     expect(
-      giftGroups([gift(1, 'like'), gift(2, 'best'), gift(3, 'love'), gift(4, 'best')]).map(
-        (group) => [group.label, group.gifts.map((each) => each.id)],
+      giftsInOrder([gift(1, 'like'), gift(2, 'best'), gift(3, 'love'), gift(4, 'best')]).map(
+        (each) => [each.id, giftLabel(each.grade)],
       ),
     ).toEqual([
-      ['가장 좋아함', [2, 4]],
-      ['아주 좋아함', [3]],
-      ['좋아함', [1]],
+      [2, '가장 좋아함'],
+      [4, '가장 좋아함'],
+      [3, '아주 좋아함'],
+      [1, '좋아함'],
     ]);
-    expect(giftGroups([gift(1, 'like')]).map((group) => group.label)).toEqual(['좋아함']);
   });
 });
 
