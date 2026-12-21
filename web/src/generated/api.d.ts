@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/students/{id}/partners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["studentPartners"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/students": {
         parameters: {
             query?: never;
@@ -2334,6 +2350,19 @@ export interface components {
             anyReleasedOn: boolean;
             students: components["schemas"]["StudentResponse"][];
         };
+        StudentPartner: {
+            /** Format: int32 */
+            studentId: number;
+            /** Format: int32 */
+            tacticCount: number;
+        };
+        StudentPartnersResponse: {
+            partners: components["schemas"]["StudentPartner"][];
+            /** Format: int32 */
+            studentId: number;
+            /** Format: int32 */
+            tacticCount: number;
+        };
         StudentProfileResponse: {
             age?: string | null;
             birthday?: string | null;
@@ -2454,6 +2483,8 @@ export interface components {
             difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
             /** Format: date-time */
             latestAt: string;
+            /** Format: int32 */
+            publicTacticCount: number;
             /** Format: int32 */
             tacticCount: number;
             /** @enum {string} */
@@ -4994,6 +5025,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentStatsResponse"];
+                };
+            };
+            /** @description `code`: `studentNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    studentPartners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The students most often in the same public tactics; none when there is no tactic. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentPartnersResponse"];
                 };
             };
             /** @description `code`: `studentNotFound`. */

@@ -160,6 +160,8 @@ class StudentDetailImportTest : BaseDataDbTest() {
         assertEquals(before.favoriteGifts, stored(91001).favoriteGifts)
         assertEquals(before.text.gifts, stored(91001).text.gifts)
         assertEquals(1, output.out.lines().count { "ERROR" in it && "student_detail/gifts" in it })
+        assertTrue(output.out.lines().any { "data student_detail/gifts could not be read, the rest was applied" in it })
+        assertTrue(output.out.lines().none { "schedule data student_detail" in it })
     }
 
     @Test

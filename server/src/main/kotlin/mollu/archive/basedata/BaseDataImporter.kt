@@ -371,7 +371,7 @@ class BaseDataImporter(
                 log.error("Base data import: the schedule record was not saved (run {}): {}", runId, it.message)
             } else {
                 log.error(
-                    "Base data import: schedule data {} could not be read, the rest was applied (run {}): {}",
+                    "Base data import: data {} could not be read, the rest was applied (run {}): {}",
                     it.source,
                     runId,
                     it.message,
