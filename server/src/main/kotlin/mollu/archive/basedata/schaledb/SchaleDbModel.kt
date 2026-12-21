@@ -75,10 +75,10 @@ data class SchaleDbData(
     val schedule: SchaleDbSchedule,
     /**
      * Why `equipment.min.json` could not be used; null when it was. The import then keeps the
-     * stored equipment tiers and names.
+     * stored equipment tiers and names; [schedule] carries it as a problem (an ERROR line).
      */
     val equipmentProblem: String? = null,
-    /** `items.min.json` was read, so [SchaleDbStudentDetail.detail] has the favourite gifts. */
+    /** `items.min.json` gave gifts, so [SchaleDbStudentDetail.detail] has the favourite gifts. */
     val giftsRead: Boolean = true,
 )
 

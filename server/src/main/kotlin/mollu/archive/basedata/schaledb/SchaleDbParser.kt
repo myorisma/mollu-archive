@@ -62,16 +62,17 @@ class SchaleDbParser(
             bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists)),
             seasons = parseSeasons(seasonLists),
             schedule =
-                SchaleDbScheduleParser.parse(
-                    config,
-                    raids,
-                    files.events,
-                    files.localization,
-                    files.items,
-                    welfareStudents(students),
-                ),
+                SchaleDbScheduleParser
+                    .parse(
+                        config,
+                        raids,
+                        files.events,
+                        files.localization,
+                        files.items,
+                        welfareStudents(students),
+                    ).let { it.copy(problems = it.problems + details.problems()) },
             equipmentProblem = details.equipmentProblem,
-            giftsRead = details.giftsRead,
+            giftsRead = details.giftsUsable,
         )
     }
 

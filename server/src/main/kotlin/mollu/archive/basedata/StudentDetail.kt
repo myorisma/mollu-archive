@@ -156,13 +156,12 @@ data class FavoriteGift(
     val grade: GiftGrade,
 )
 
+/** How much the student likes a gift: the count of matching tags (three or more, two, one). */
 enum class GiftGrade(
     override val code: String,
 ) : BaseDataCode {
-    /** ♥ 아주 좋아함. */
+    BEST("best"),
     LOVE("love"),
-
-    /** 좋아함. */
     LIKE("like"),
 }
 

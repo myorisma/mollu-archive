@@ -448,6 +448,31 @@ internal class BaseDataTables(
     }
 
     /**
+     * The counts of the import's summary line, from imported students: with a detail, a school,
+     * all three aptitudes and costume ids; then the equipment tiers and favourite gifts listed.
+     */
+    fun detailSummary(): List<Long> =
+        dsl
+            .fetchSingle(
+                """
+                select count(*),
+                       count(detail),
+                       count(school),
+                       count(*) filter (where street_adaptation is not null
+                                          and outdoor_adaptation is not null
+                                          and indoor_adaptation is not null),
+                       count(*) filter (where cardinality(favor_alts) > 0),
+                       coalesce(sum((select sum(jsonb_array_length(slot -> 'tiers'))
+                                     from jsonb_array_elements(detail -> 'equipment') slot)), 0),
+                       coalesce(sum(jsonb_array_length(detail -> 'favoriteGifts')), 0)
+                from students
+                where origin = ?
+                """.trimIndent(),
+                Origin.SCHALEDB,
+            ).intoArray()
+            .map { (it as Number).toLong() }
+
+    /**
      * Clears the stored text of [kinds] in every student's `detail` (plan A7): one update per kind,
      * as the operations doc's SQL does.
      */

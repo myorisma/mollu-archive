@@ -75,7 +75,12 @@ class SchaleDbDetailParserTest {
                     EquipmentName("Bag", 1, "가짜 가방 T1"),
                 ),
             gear = GearText("가짜 애용품"),
-            gifts = listOf(GiftName(70001, "가짜 선물 하나"), GiftName(70002, "가짜 선물 둘")),
+            gifts =
+                listOf(
+                    GiftName(70001, "가짜 선물 하나"),
+                    GiftName(70002, "가짜 선물 둘"),
+                    GiftName(70005, "가짜 선물 다섯"),
+                ),
         )
 
     @Test
@@ -164,12 +169,13 @@ class SchaleDbDetailParserTest {
                                 designer = "가짜 디자인",
                                 illustrator = "가짜 일러스트",
                             ),
-                        // 70001: own Ta and common Zc, two tags; 70002: own Tb alone; 70003 only the common
-                        // tag (every student's) and 70004 none of them are not listed.
+                        // 70001: own Ta and common Zc, two tags; 70002: own Tb alone; 70005: Ta, Tb and Zc.
+                        // 70003 only the common tag (every student's) and 70004 none of them are not listed.
                         favoriteGifts =
                             listOf(
                                 FavoriteGift(70001, GiftGrade.LOVE),
                                 FavoriteGift(70002, GiftGrade.LIKE),
+                                FavoriteGift(70005, GiftGrade.BEST),
                             ),
                         text = fullText,
                     ),
@@ -180,6 +186,7 @@ class SchaleDbDetailParserTest {
         assertEquals(expected, data.detailOf(91001))
         assertNull(data.equipmentProblem)
         assertTrue(data.giftsRead)
+        assertEquals(emptyList(), data.schedule.problems.filter { it.source.startsWith("student_detail") })
     }
 
     @Test
@@ -261,6 +268,11 @@ class SchaleDbDetailParserTest {
             )
 
         assertEquals("refused", data.equipmentProblem)
+        // In the run details and an ERROR line, as the items file's problems.
+        assertEquals(
+            listOf(ScheduleProblem(SchaleDbDetailParser.EQUIPMENT, "refused")),
+            data.schedule.problems.filter { it.source == SchaleDbDetailParser.EQUIPMENT },
+        )
         assertEquals(
             listOf("Shoes", "Bag", "FakeCategory"),
             data
@@ -311,6 +323,23 @@ class SchaleDbDetailParserTest {
             data
                 .detailOf(91001)
                 .detail.text.gifts,
+        )
+    }
+
+    @Test
+    fun `an items file without gifts is a problem, so the stored gifts stay`() {
+        val data =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    items = SchaleDbFixtures.text("""{"1": {"Id": 1, "Category": "Coin", "Name": "x"}}"""),
+                ),
+            )
+
+        assertFalse(data.giftsRead)
+        assertEquals(
+            listOf(ScheduleProblem(SchaleDbDetailParser.GIFTS, "items: no gift (Category Favor)")),
+            data.schedule.problems.filter { it.source == SchaleDbDetailParser.GIFTS },
         )
     }
 

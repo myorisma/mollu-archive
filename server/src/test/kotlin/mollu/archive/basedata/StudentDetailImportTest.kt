@@ -9,6 +9,9 @@ import mollu.archive.basedata.schaledb.copy
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STUDENTS
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import tools.jackson.databind.node.ObjectNode
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
@@ -22,6 +25,7 @@ import kotlin.test.assertTrue
  * the columns and `detail`, the `game_text_hidden` kinds, and the stored data kept when an optional
  * file is missing.
  */
+@ExtendWith(OutputCaptureExtension::class)
 class StudentDetailImportTest : BaseDataDbTest() {
     private val files: SchaleDbFiles = SchaleDbFixtures.files(students = "students-detail.min.json")
 
@@ -112,13 +116,19 @@ class StudentDetailImportTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `without the equipment file the stored equipment tiers and names stay`() {
+    fun `without the equipment file the stored equipment tiers and names stay`(output: CapturedOutput) {
         run()
         val before = stored(91001)
 
         val result = run(files.copy(equipment = OptionalFile.Unavailable("refused")))
 
-        assertEquals(ImportResult.EXIT_OK, result.exitCode, result.errorMessage)
+        assertEquals(ImportResult.EXIT_ATTENTION, result.exitCode, result.errorMessage)
+        assertTrue("ERROR" in output.out.lines().single { "student_detail/equipment" in it && "refused" in it })
+        assertTrue(
+            result.details!!
+                .schedule.problems
+                .any { it.source == "student_detail/equipment" },
+        )
         assertEquals(before, stored(91001))
         assertTrue(
             before.equipment
@@ -141,6 +151,18 @@ class StudentDetailImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `an items file without gifts keeps the stored gifts, with one ERROR line`(output: CapturedOutput) {
+        run()
+        val before = stored(91001)
+
+        run(files.copy(items = SchaleDbFixtures.text("""{"1": {"Id": 1, "Category": "Coin", "Name": "x"}}""")))
+
+        assertEquals(before.favoriteGifts, stored(91001).favoriteGifts)
+        assertEquals(before.text.gifts, stored(91001).text.gifts)
+        assertEquals(1, output.out.lines().count { "ERROR" in it && "student_detail/gifts" in it })
+    }
+
+    @Test
     fun `without the items file each student keeps its stored gifts`() {
         run()
         val before = stored(91001)
@@ -150,5 +172,16 @@ class StudentDetailImportTest : BaseDataDbTest() {
 
         assertEquals(before.favoriteGifts, stored(91001).favoriteGifts)
         assertEquals(before.text.gifts, stored(91001).text.gifts)
+    }
+
+    @Test
+    fun `the run logs one summary line counted from the database`(output: CapturedOutput) {
+        run()
+
+        // 91001 alone has the fields; its indoor 9 is no aptitude. Tiers: Shoes 2, Bag 1.
+        val line =
+            "Student detail: 20 students, detail 20, school 1, adaptations 0, favor_alts 1; " +
+                "equipment tiers 3, gifts 3"
+        assertTrue(line in output.out)
     }
 }

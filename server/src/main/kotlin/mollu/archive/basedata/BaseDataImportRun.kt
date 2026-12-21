@@ -2,7 +2,6 @@ package mollu.archive.basedata
 
 import mollu.archive.basedata.schaledb.ParseResult
 import mollu.archive.basedata.schaledb.SchaleDbData
-import mollu.archive.basedata.schaledb.SchaleDbSource
 import mollu.archive.basedata.schaledb.SeasonKey
 import org.slf4j.LoggerFactory
 import java.time.OffsetDateTime
@@ -668,20 +667,14 @@ internal class BaseDataImportRun(
     // -----------------------------------------------------------------------------------------
 
     /**
-     * Last: the detail columns of this run's imported students (spec 6.2, 11.1). Without a usable equipment
-     * file the stored equipment tiers and names stay (one ERROR line); without the items file each
-     * student keeps its stored favourite gifts. The text of every `game_text_hidden` kind is
-     * neither written nor kept, for any student.
+     * Last: the detail columns of this run's imported students (spec 6.2, 11.1). Without a usable
+     * equipment file the stored equipment tiers and names stay; without gifts from the items file
+     * each student keeps its stored favourite gifts (the problems are in the run details and the
+     * log as the schedule's are). The `game_text_hidden` flags are read here, and the text of
+     * every flagged kind is neither written nor kept, for any student.
      */
     private fun importDetails() {
         val equipmentProblem = data.equipmentProblem
-        if (equipmentProblem != null) {
-            log.error(
-                "Base data import: {} could not be used, the stored equipment tiers were kept: {}",
-                SchaleDbSource.EQUIPMENT_FILE,
-                equipmentProblem,
-            )
-        }
         val hidden = tables.gameTextHidden()
         val stored = tables.studentDetails()
         val storedDetails = stored.values.mapNotNull { it.detail }
@@ -728,6 +721,10 @@ internal class BaseDataImportRun(
             }
         tables.writeStudentDetails(rows)
         tables.clearGameText(hidden)
+        log.info(
+            "Student detail: {} students, detail {}, school {}, adaptations {}, favor_alts {}; equipment tiers {}, gifts {}",
+            *tables.detailSummary().toTypedArray(),
+        )
     }
 
     companion object {

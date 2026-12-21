@@ -47,15 +47,20 @@ internal class SchaleDbDetailParser(
             ?.field("GearBondReq")
             .ints()
 
-    /** The gifts of `items.min.json`; null when the file could not be read. */
-    private val gifts: List<Gift>? = readGifts(items)
+    private val giftsRead: Pair<List<Gift>?, String?> = readGifts(items)
+
+    /** The gifts of `items.min.json`; null when the file could not be had or holds none. */
+    private val gifts: List<Gift>? = giftsRead.first
+
+    /** Why an items file that was read gave no gifts; null when it did or was not had. */
+    val giftsProblem: String? = giftsRead.second
 
     private val equipmentRead: Pair<Map<String, List<Tier>>?, String?> = readEquipment(equipment)
 
     /** Why the equipment file could not be used; null when it was. */
     val equipmentProblem: String? = equipmentRead.second
 
-    val giftsRead: Boolean = gifts != null
+    val giftsUsable: Boolean = gifts != null
 
     private val tiersByCategory: Map<String, List<Tier>> = equipmentRead.first.orEmpty()
 
@@ -211,7 +216,8 @@ internal class SchaleDbDetailParser(
     /**
      * The gifts with at least one of the student's own tags (`FavorItemTags`, `FavorItemUniqueTags`),
      * in file order. The grade counts the gift's tags that are the student's or common
-     * (`CommonFavorItemTags`): two or more is [GiftGrade.LOVE], one [GiftGrade.LIKE]. A gift that
+     * (`CommonFavorItemTags`): three or more is [GiftGrade.BEST], two [GiftGrade.LOVE], one
+     * [GiftGrade.LIKE]. A gift that
      * only common tags match (one every student gets) is not listed.
      */
     private fun favoriteGifts(
@@ -223,20 +229,34 @@ internal class SchaleDbDetailParser(
         return gifts.mapNotNull { gift ->
             if (gift.tags.none { it in own }) return@mapNotNull null
             val count = gift.tags.count { it in own || it in commonGiftTags }
-            gift to if (count >= 2) GiftGrade.LOVE else GiftGrade.LIKE
+            gift to
+                when {
+                    count >= 3 -> GiftGrade.BEST
+                    count == 2 -> GiftGrade.LOVE
+                    else -> GiftGrade.LIKE
+                }
         }
     }
 
-    /** `Category` `Favor` entries of the items file. Null when the file is not there or not an object. */
-    private fun readGifts(items: OptionalFile): List<Gift>? {
-        val root = (items as? OptionalFile.Read)?.let { readObject(it.bytes) } ?: return null
-        return root
-            .values()
-            .filter { it.isObject && it.field("Category")?.takeIf { c -> c.isString }?.stringValue() == FAVOR_CATEGORY }
-            .mapNotNull { item ->
-                val id = item.int("Id") ?: return@mapNotNull null
-                Gift(id, item.text("Name", MAX_TEXT), item.field("Tags").strings().toSet())
-            }
+    /**
+     * `Category` `Favor` entries of the items file. None when the file was not had (its problem is
+     * the schedule part's), or with a problem when it is not an object or has no gift: the import
+     * then keeps the stored gifts.
+     */
+    private fun readGifts(items: OptionalFile): Pair<List<Gift>?, String?> {
+        val bytes = (items as? OptionalFile.Read)?.bytes ?: return null to null
+        val root = readObject(bytes) ?: return null to "items: not a JSON object"
+        val gifts =
+            root
+                .values()
+                .filter {
+                    it.isObject &&
+                        it.field("Category")?.takeIf { c -> c.isString }?.stringValue() == FAVOR_CATEGORY
+                }.mapNotNull { item ->
+                    val id = item.int("Id") ?: return@mapNotNull null
+                    Gift(id, item.text("Name", MAX_TEXT), item.field("Tags").strings().toSet())
+                }
+        return if (gifts.isEmpty()) null to "items: no gift (Category Favor)" else gifts to null
     }
 
     // -----------------------------------------------------------------------------------------
@@ -290,7 +310,20 @@ internal class SchaleDbDetailParser(
             null
         }
 
+    /** The problems of this part, for the run details and one ERROR line each (as the schedule's). */
+    fun problems(): List<ScheduleProblem> =
+        listOfNotNull(
+            equipmentProblem?.let { ScheduleProblem(EQUIPMENT, it) },
+            giftsProblem?.let { ScheduleProblem(GIFTS, it) },
+        )
+
     companion object {
+        /** [ScheduleProblem.source] of the equipment file. */
+        const val EQUIPMENT = "student_detail/equipment"
+
+        /** [ScheduleProblem.source] of the favourite gifts. */
+        const val GIFTS = "student_detail/gifts"
+
         private const val FAVOR_CATEGORY = "Favor"
 
         /** `students.school`, `club`, `weapon_type` (V57). */
