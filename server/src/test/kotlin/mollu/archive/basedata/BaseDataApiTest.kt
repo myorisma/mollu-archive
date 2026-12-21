@@ -13,6 +13,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.recruitment.BannerType
 import mollu.archive.recruitment.ManualReason
 import mollu.archive.recruitment.PitySource
@@ -46,6 +47,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ObjectNode
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -296,6 +298,114 @@ class BaseDataApiTest : BaseDataDbTest() {
                 "values ('assets_taken_down', 'students/collection/', 'test', now())",
         )
         assertTrue(collections().values.all { it.isNull }, "no upper-body picture once taken down")
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // One student (Step 12 plan 3.1)
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun `one student carries every field of its list item`() {
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.COLLECTION_KEY, "students/collection/91003-0123456789ab.webp")
+            .set(STUDENTS.POSITION, "front")
+            .set(STUDENTS.STAR_GRADE, 2.toShort())
+            .where(STUDENTS.ID.eq(91003))
+            .execute()
+        val list = getJson("/api/v1/students").get("students").values().associateBy { it.get("id").asInt() }
+
+        for (id in listOf(90001, 91001, 91002, 91003)) {
+            val one = getJson("/api/v1/students/$id") as ObjectNode
+            assertTrue(one.has("portraitUrl") && one.has("shortAliases"), "the detail fields: $one")
+            assertEquals(list.getValue(id), one.deepCopy().apply { remove(listOf("portraitUrl", "shortAliases")) })
+        }
+    }
+
+    @Test
+    fun `one student carries the full-body picture URL only with a key that is not taken down`() {
+        val key = "students/portrait/91001-0123456789ab.webp"
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.PORTRAIT_KEY, key)
+            .set(STUDENTS.COLLECTION_KEY, "students/collection/91001-0123456789ab.webp")
+            .where(STUDENTS.ID.`in`(91001, 91002))
+            .execute()
+        dsl
+            .update(STUDENTS)
+            .setNull(STUDENTS.PORTRAIT_KEY)
+            .where(STUDENTS.ID.eq(91002))
+            .execute()
+
+        fun pictures(id: Int) = getJson("/api/v1/students/$id").let { it.get("collectionUrl") to it.get("portraitUrl") }
+
+        assertEquals("/images/$key", pictures(91001).second.stringValue())
+        assertTrue(pictures(91002).second.isNull, "no portrait key, no portraitUrl")
+
+        takeDown("students/portrait/")
+        assertTrue(pictures(91001).second.isNull, "no full-body picture once taken down")
+        assertTrue(!pictures(91001).first.isNull, "the upper-body picture stays")
+
+        takeDown("students/")
+        assertEquals(true to true, pictures(91001).let { it.first.isNull to it.second.isNull })
+    }
+
+    @Test
+    fun `one student carries its short aliases, file then rule then schaledb, each in Korean order`() {
+        dsl.deleteFrom(STUDENT_ALIASES).execute()
+        listOf(
+            Triple(91003, "운유카", "schaledb"),
+            Triple(91003, "체유카", "schaledb"),
+            Triple(91003, "테르밋 화이트", "schaledb"),
+            Triple(91003, "운우카", "rule"),
+            Triple(91003, "가우카", "rule"),
+            Triple(91003, "하유카", "file"),
+            Triple(91003, "나유카", "file"),
+            Triple(91004, "다른폼", "rule"),
+        ).forEach { (id, alias, source) -> alias(id, alias, source, enabled = true) }
+        alias(91003, "꺼진별명", "file", enabled = false)
+
+        fun short(id: Int) = getJson("/api/v1/students/$id").get("shortAliases").values().map { it.stringValue() }
+
+        assertEquals(listOf("나유카", "하유카", "가우카", "운우카", "운유카", "체유카"), short(91003))
+        assertEquals(listOf("다른폼"), short(91004), "each form has its own aliases")
+        assertEquals(emptyList(), short(91001))
+        // The list keeps every enabled alias, the spaced one too.
+        assertTrue(
+            getJson("/api/v1/students/91003").get("aliases").values().any { it.stringValue() == "테르밋 화이트" },
+        )
+    }
+
+    @Test
+    fun `an unknown student is a 404 studentNotFound problem`() {
+        mockMvc.get("/api/v1/students/99999").andExpect {
+            status { isNotFound() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+            jsonPath("$.status") { value(404) }
+            jsonPath("$.code") { value("studentNotFound") }
+        }
+    }
+
+    private fun takeDown(scope: String) {
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', ?, 'test', now())",
+            scope,
+        )
+    }
+
+    private fun alias(
+        id: Int,
+        alias: String,
+        source: String,
+        enabled: Boolean,
+    ) {
+        dsl
+            .insertInto(STUDENT_ALIASES)
+            .set(STUDENT_ALIASES.STUDENT_ID, id)
+            .set(STUDENT_ALIASES.ALIAS, alias)
+            .set(STUDENT_ALIASES.SOURCE, source)
+            .set(STUDENT_ALIASES.ENABLED, enabled)
+            .execute()
     }
 
     /** 내 모집 기록's ★3 picker lists the students whose initial grade is ★3 (spec 6.2 `star_grade`). */

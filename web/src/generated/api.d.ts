@@ -724,6 +724,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/students/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["student"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tactics": {
         parameters: {
             query?: never;
@@ -2217,6 +2233,38 @@ export interface components {
             frameNext?: string | null;
         };
         Step: components["schemas"]["CardStep"] | components["schemas"]["DividerStep"];
+        StudentDetailResponse: {
+            aliases: string[];
+            /** @enum {string} */
+            attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
+            collectionUrl?: string | null;
+            /** @enum {string} */
+            defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
+            exTags: components["schemas"]["StudentExTag"][];
+            /** Format: int32 */
+            formNo?: number | null;
+            hasUniqueItem: boolean;
+            /** Format: int32 */
+            id: number;
+            imageUrl?: string | null;
+            /** Format: int32 */
+            linkedStudentId?: number | null;
+            name: string;
+            portraitUrl?: string | null;
+            /** @enum {string|null} */
+            position?: "front" | "middle" | "back" | null;
+            releasedGlobal: boolean;
+            releasedJp: boolean;
+            /** Format: date */
+            releasedOn?: string | null;
+            /** @enum {string} */
+            role: "striker" | "special";
+            shortAliases: string[];
+            /** Format: int32 */
+            starGrade?: number | null;
+            /** @enum {string|null} */
+            tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
+        };
         StudentExTag: {
             /** Format: int64 */
             id: number;
@@ -4823,6 +4871,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentListResponse"];
+                };
+            };
+        };
+    };
+    student: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One student: the list item plus the full-body picture and the short aliases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentDetailResponse"];
+                };
+            };
+            /** @description `code`: `studentNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

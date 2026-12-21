@@ -16,7 +16,7 @@ object AssetPrefixes {
     /** Students' upper-body pictures, copied from SchaleDB (step 4b): the 미래시 and the 명함. */
     const val STUDENT_COLLECTION = "students/collection/"
 
-    /** Students' full-body pictures, copied from SchaleDB and not shown yet (step 4b). */
+    /** Students' full-body pictures, copied from SchaleDB (step 4b): the student detail (Step 12). */
     const val STUDENT_PORTRAIT = "students/portrait/"
 
     /** The terrain icons, copied from SchaleDB (step 11d). PNG. */

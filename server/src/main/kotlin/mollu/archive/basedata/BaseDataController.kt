@@ -27,7 +27,9 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.ErrorResponseException
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -56,7 +58,61 @@ class BaseDataController(
     // Five statements (aliases, EX step tags, the pickup banners, the takedown flags, then students):
     // one snapshot, as for the bosses below.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    fun students(): StudentListResponse {
+    fun students(): StudentListResponse =
+        studentItems(DSL.noCondition()).let { (rows, anyReleasedOn) ->
+            StudentListResponse(rows.map { it.item }, anyReleasedOn)
+        }
+
+    @GetMapping("/students/{id}")
+    @ApiResponse(
+        responseCode = "200",
+        description = "One student: the list item plus the full-body picture and the short aliases.",
+        content = [MediaContent(schema = Schema(implementation = StudentDetailResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `studentNotFound`.",
+        content = [
+            MediaContent(
+                mediaType = "application/problem+json",
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    // The list item's statements plus the short aliases: one snapshot, as the list.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun student(
+        @PathVariable id: Int,
+    ): StudentDetailResponse {
+        val row =
+            studentItems(STUDENTS.ID.eq(id)).first.singleOrNull()
+                ?: throw ErrorResponseException(
+                    HttpStatus.NOT_FOUND,
+                    ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "There is no such student.").apply {
+                        setProperty("code", "studentNotFound")
+                    },
+                    null,
+                )
+        // Enabled aliases without a space, by source file, rule, schaledb, then Korean order (spec 8).
+        val shortAliases =
+            dsl
+                .select(STUDENT_ALIASES.ALIAS, STUDENT_ALIASES.SOURCE)
+                .from(STUDENT_ALIASES)
+                .where(STUDENT_ALIASES.STUDENT_ID.eq(id), STUDENT_ALIASES.ENABLED.isTrue)
+                .fetch()
+                .filter { " " !in it.value1()!! }
+                .sortedWith(compareBy({ SHORT_ALIAS_SOURCES.indexOf(it.value2()) }, { it.value1()!! }))
+                .map { it.value1()!! }
+        return StudentDetailResponse(row.item, row.portraitUrl, shortAliases)
+    }
+
+    /**
+     * The list items that match [where], by ID, with each one's full-body picture (one mapping for
+     * GET /students and GET /students/{id}, Step 12 plan 3.1), and whether any student has a
+     * release date. Five statements (aliases, EX step tags, the pickup banners, the takedown flags,
+     * then students); the caller holds one snapshot.
+     */
+    private fun studentItems(where: Condition): Pair<List<StudentRow>, Boolean> {
         val aliases =
             dsl
                 .select(STUDENT_ALIASES.STUDENT_ID, STUDENT_ALIASES.ALIAS)
@@ -82,10 +138,17 @@ class BaseDataController(
                 val day = r.value3()!!.atZoneSameInstant(KST).toLocalDate()
                 listOfNotNull(r.value1(), r.value2()).forEach { releasedOn.merge(it, day, ::minOf) }
             }
-        // The upper-body picture as GET /home and GET /forecast send it: hidden by a takedown flag.
-        val collectionDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION)
-        return StudentListResponse(
-            dsl.selectFrom(STUDENTS).orderBy(STUDENTS.ID.asc()).fetch().map { r ->
+        // The upper-body picture as GET /home and GET /forecast send it, and the full-body one: hidden
+        // by a takedown flag.
+        val takenDown =
+            AssetTakedown.takenDownOf(dsl, listOf(AssetPrefixes.STUDENT_COLLECTION, AssetPrefixes.STUDENT_PORTRAIT))
+
+        fun shown(
+            key: String?,
+            prefix: String,
+        ) = if (prefix in takenDown) null else assets.urlOf(key)
+        return dsl.selectFrom(STUDENTS).where(where).orderBy(STUDENTS.ID.asc()).fetch().map { r ->
+            StudentRow(
                 StudentResponse(
                     id = r.id!!,
                     name = r.name!!,
@@ -96,7 +159,7 @@ class BaseDataController(
                     releasedJp = r.releasedJp!!,
                     releasedGlobal = r.releasedGlobal!!,
                     imageUrl = assets.urlOf(r.imageKey),
-                    collectionUrl = if (collectionDown) null else assets.urlOf(r.collectionKey),
+                    collectionUrl = shown(r.collectionKey, AssetPrefixes.STUDENT_COLLECTION),
                     formNo = r.formNo?.toInt(),
                     hasUniqueItem = r.hasUniqueItem!!,
                     linkedStudentId = r.linkedStudentId,
@@ -105,10 +168,10 @@ class BaseDataController(
                     position = r.position?.let { code<Position>(it) },
                     releasedOn = releasedOn[r.id],
                     starGrade = r.starGrade?.toInt(),
-                )
-            },
-            anyReleasedOn = releasedOn.isNotEmpty(),
-        )
+                ),
+                portraitUrl = shown(r.portraitKey, AssetPrefixes.STUDENT_PORTRAIT),
+            )
+        } to releasedOn.isNotEmpty()
     }
 
     @GetMapping("/bosses")
@@ -264,7 +327,15 @@ class BaseDataController(
         fromCode: (String) -> E?,
     ): E = fromCode(value) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown $name \"$value\".")
 
+    private class StudentRow(
+        val item: StudentResponse,
+        val portraitUrl: String?,
+    )
+
     private companion object {
+        /** The order of [StudentDetailResponse.shortAliases] by source (spec 8). */
+        val SHORT_ALIAS_SOURCES = listOf("file", "rule", "schaledb")
+
         /** A global season row, as the partner of the Japanese row it points at. */
         val GLOBAL_PARTNER = SEASONS.`as`("global_partner")
     }
