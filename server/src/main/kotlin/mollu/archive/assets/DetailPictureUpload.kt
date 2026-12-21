@@ -1,0 +1,148 @@
+package mollu.archive.assets
+
+import org.springframework.util.unit.DataSize
+import java.nio.file.Path
+import kotlin.system.exitProcess
+
+/**
+ * The kinds of `detail_pictures` (V57; Step 12 plan A8): the student detail's school emblems, weapon
+ * pictures, skill icons, equipment icons, 애용품 pictures and gift icons, all PNG. [value] is the
+ * `kind` column and the upload command's argument (`mollu detail-pictures <kind>`), [code] the
+ * shape of the code the row is keyed by: the code SchaleDB uses, as it spells it.
+ */
+enum class DetailPictureKind(
+    val value: String,
+    val prefix: String,
+    val label: String,
+    val code: Regex,
+) {
+    /** A school emblem by SchaleDB's `School` code (`Abydos`). */
+    SCHOOL("school", AssetPrefixes.UI_SCHOOL, "School emblem", Regex("[A-Za-z0-9]{1,32}")),
+
+    /** A weapon picture by the student's `WeaponImg`. */
+    WEAPON("weapon", AssetPrefixes.STUDENT_WEAPON, "Weapon picture", Regex("[A-Za-z0-9_]{1,100}")),
+
+    /** A skill icon by the skill's `Icon`. */
+    SKILL("skill", AssetPrefixes.STUDENT_SKILL_ICON, "Skill icon", Regex("[A-Za-z0-9_]{1,100}")),
+
+    /** An equipment icon by category and tier: `<Category>_T<tier>` (`Hat_T1` … `Hat_T10`). */
+    EQUIPMENT("equipment", AssetPrefixes.ITEM_EQUIPMENT, "Equipment icon", Regex("[A-Za-z]{1,32}_T(10|[1-9])")),
+
+    /** An 애용품 picture by the ID of the student it belongs to (SchaleDB's `Gear` has no ID of its own). */
+    GEAR("gear", AssetPrefixes.ITEM_GEAR, "애용품 picture", Regex("[1-9][0-9]{0,8}")),
+
+    /** A gift icon by its SchaleDB item ID. */
+    GIFT("gift", AssetPrefixes.ITEM_GIFT, "Gift icon", Regex("[1-9][0-9]{0,8}")),
+    ;
+
+    /** Every picture of this kind the code knows ([DetailPictureHashes]). */
+    val pictures: List<DetailPicture>
+        get() =
+            when (this) {
+                SCHOOL -> DetailPictureHashes.SCHOOL
+                WEAPON -> DetailPictureHashes.WEAPON
+                SKILL -> DetailPictureHashes.SKILL
+                EQUIPMENT -> DetailPictureHashes.EQUIPMENT
+                GEAR -> DetailPictureHashes.GEAR
+                GIFT -> DetailPictureHashes.GIFT
+            }.map { (code, sha256) -> DetailPicture(this, code, sha256) }
+
+    companion object {
+        /** The largest picture accepted (spec 11.1: each file at most 1 MB). */
+        val MAX_BYTES: DataSize = DataSize.ofMegabytes(1)
+
+        fun of(value: String): DetailPictureKind? = entries.firstOrNull { it.value == value }
+    }
+}
+
+/**
+ * One detail picture: the kind, the code as SchaleDB spells it (the row's `code`) and the SHA-256 its
+ * file must have. The file is `<code>.png` at the top of the upload folder, the key
+ * `<prefix><code in lower case>-<first 12 hex digits of SHA-256>.png`: keys are lower case only, so
+ * two codes of one kind that differ only in case cannot both be pinned.
+ */
+data class DetailPicture(
+    val kind: DetailPictureKind,
+    val code: String,
+    val sha256: String,
+) {
+    init {
+        require(kind.code.matches(code)) { "${kind.value} code $code does not match ${kind.code}" }
+    }
+
+    /** The file at the top of the upload folder. */
+    val fileName: String get() = "$code.png"
+
+    fun key(bytes: ByteArray): String = AssetKeys.uiIcon(kind.prefix, code.lowercase(), bytes)
+
+    /** Whether [key] is a picture of exactly this kind and code, with any hash. */
+    fun isFile(key: String): Boolean = AssetKeys.isUiIconFile(kind.prefix, code.lowercase(), key)
+
+    override fun toString(): String = "${kind.value} $code"
+
+    companion object {
+        private val KEY_NAME = Regex("^([a-z0-9_]{1,100})-[0-9a-f]{12}\\.png$")
+
+        /** The lower case code a key under [kind]'s prefix carries, or null for any other key. */
+        fun nameOf(
+            kind: DetailPictureKind,
+            key: String,
+        ): String? {
+            val rest = key.removePrefix(kind.prefix)
+            if (rest.length == key.length) return null
+            return KEY_NAME.matchEntire(rest)?.groupValues?.get(1)
+        }
+    }
+}
+
+/**
+ * The upload half of the detail pictures (Step 12 plan A8): uploads every picture of one
+ * [DetailPictureKind] from a local folder into the asset store (`mollu detail-pictures <kind>
+ * <folder>`). The folder is outside the repository and outside the server; the server half
+ * (`fill-detail-pictures`) then records the keys. No Spring context and no database.
+ *
+ * As [EventPictureUpload]: each picture is [DetailPicture.fileName] at the top of the folder, must have
+ * the SHA-256 in the code ([DetailPictureHashes]), be a PNG of at most 1 MB and hold no chunk but the
+ * picture and its colour information. A bad or missing file stops before anything is written; a kind
+ * with no pin yet uploads nothing. Nothing is ever removed here.
+ */
+object DetailPictureUpload {
+    fun run(
+        kind: DetailPictureKind,
+        folder: Path,
+        store: AssetStore,
+        out: (String) -> Unit = ::println,
+        pictures: List<DetailPicture> = kind.pictures,
+    ): Int =
+        PictureUpload.run(
+            "${kind.label} upload",
+            kind.prefix,
+            DetailPictureKind.MAX_BYTES,
+            pictures.map { UploadPicture(it.toString(), it.fileName, it.sha256, it::key, it::isFile) },
+            folder,
+            store,
+            out,
+            "Now run fill-detail-pictures on the server (mollu detail-pictures-fill here).",
+        )
+}
+
+/**
+ * `java -cp … mollu.archive.assets.DetailPictureUploadKt --kind=<kind> --source=<folder>
+ * [--store=<location>] [--region=<region>]`, through `mollu detail-pictures <kind> <folder> [store]`.
+ */
+fun main(args: Array<String>) {
+    val options = PictureUpload.options(args)
+    val unknown = options.keys - setOf("kind", "source", "store", "region")
+    val kind = options["kind"]?.let { DetailPictureKind.of(it) }
+    val source = options["source"]?.takeIf { it.isNotBlank() && it != "file:" }
+    if (unknown.isNotEmpty() || kind == null || source == null) {
+        System.err.println(
+            "Usage: --kind=${DetailPictureKind.entries.joinToString("|") { it.value }} --source=<local folder with " +
+                "<code>.png files> [--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
+        )
+        exitProcess(PictureUpload.EXIT_FAILED)
+    }
+    PictureUpload.exit(options, "${kind.label} upload failed") {
+        DetailPictureUpload.run(kind, PictureUpload.folderOf(source), it)
+    }
+}
