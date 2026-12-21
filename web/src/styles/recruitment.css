@@ -87,13 +87,32 @@
   }
 }
 
-/* The list's side holds 통계 and the setting too: on a short screen it scrolls on its own, so
-   sticking never hides the setting (63.3, 63.7). */
+/* The list from 64rem (63.3): the records on the left; the stacks, 통계 and the setting on the
+   right, in the order they are read and tabbed. Nothing sticks. */
 @container rr (inline-size >= 64rem) {
-  .rr-list-side {
-    max-height: calc(100dvh - 40px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
+  .rr-list-columns {
+    grid-template-areas:
+      "records stack"
+      "records stats"
+      "records setting";
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .rr-list-columns > .rr-stacks {
+    grid-area: stack;
+  }
+
+  .rr-list-columns > .rr-records,
+  .rr-list-columns > .rr-empty {
+    grid-area: records;
+  }
+
+  .rr-list-columns > .rr-stats {
+    grid-area: stats;
+  }
+
+  .rr-list-columns > .rr-setting {
+    grid-area: setting;
   }
 }
 
@@ -1077,26 +1096,6 @@
   margin: 0;
   color: var(--ink);
   font-size: var(--size-xs);
-}
-
-/* The list's side under 64rem: its parts join the column, the stacks first, then the records,
-   통계 and the setting (63.3). */
-@container rr (inline-size < 64rem) {
-  .rr-list-side {
-    display: contents;
-  }
-
-  .rr-list-side ~ * {
-    order: 1;
-  }
-
-  .rr-list-side > .rr-stats {
-    order: 2;
-  }
-
-  .rr-list-side > .rr-setting {
-    order: 3;
-  }
 }
 
 /* 통계 (63.3): the table, then the four values and the three chips under hairlines. */

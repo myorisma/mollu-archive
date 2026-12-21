@@ -289,12 +289,6 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
       expect.soft(tops, `list ${width}: the order`).toEqual([...tops].sort((a, b) => a - b));
     }
   }
-  // A short wide screen: the sticky side stays inside the window, so the setting can be reached.
-  await page.setViewportSize({ width: 1440, height: 640 });
-  const side = await main.locator('.rr-list-side').boundingBox();
-  expect(side?.height).toBeLessThanOrEqual(640 - 40);
-  await main.locator('.rr-setting').scrollIntoViewIfNeeded();
-  await expect(main.getByRole('group', { name: '천장 결과 자동 계산' })).toBeInViewport();
   // Wide: the event name whole; narrow: cut with "…".
   const band = card.locator('.rr-band-tab');
   await page.setViewportSize({ width: 1920, height: 900 });
@@ -439,5 +433,33 @@ test('the stack field labels stay on one line on a phone', async ({ page }) => {
         `labels at ${width}`,
       )
       .toEqual([]);
+  }
+});
+
+test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('group', { name: '천장 결과 자동 계산' })).toBeVisible();
+  const PARTS = ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-setting'];
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await main.getByRole('heading', { level: 1 }).focus();
+    const seen: number[] = [];
+    for (let press = 0; press < 30; press++) {
+      await page.keyboard.press('Tab');
+      const part = await page.evaluate(
+        (parts) => parts.findIndex((part) => document.activeElement?.closest(part)),
+        PARTS,
+      );
+      if (part >= 0) seen.push(part);
+      // Past the last part: the focus has left the main content.
+      else if (seen.length > 0) break;
+    }
+    expect.soft(seen, `tab order at ${width}`).toEqual([...seen].sort((a, b) => a - b));
+    expect.soft(new Set(seen), `the records and the setting at ${width}`).toEqual(new Set([1, 3]));
   }
 });

@@ -114,19 +114,18 @@ function RecruitmentScreen() {
       ) : data === null ? (
         <p role="status">불러오는 중</p>
       ) : (
-        <div className="rr-columns">
-          {/* Under 64rem the side's parts join the column: the stacks, the records, then the rest. */}
-          <div className="rr-side rr-list-side">
-            <Stacks list={data.list} />
-            {!empty && <Stats stats={data.list.stats} />}
-            <Setting
-              pityAuto={data.list.pityAuto}
-              onSaved={(update) =>
-                setData((before) => before && { ...before, list: update(before.list) })
-              }
-            />
-          </div>
+        // In the order the parts are read and tabbed on a phone; from 64rem a grid puts the
+        // records on the left and the rest on the right (63.3).
+        <div className="rr-columns rr-list-columns">
+          <Stacks list={data.list} />
           {empty ? <Empty /> : <Records data={data} />}
+          {!empty && <Stats stats={data.list.stats} />}
+          <Setting
+            pityAuto={data.list.pityAuto}
+            onSaved={(update) =>
+              setData((before) => before && { ...before, list: update(before.list) })
+            }
+          />
         </div>
       )}
     </div>
