@@ -1,0 +1,1132 @@
+/* The student detail (direction.md 68.6–68.8) ------------------------------------------------------ */
+
+/* Not held to the text column: the header and the tabs use the whole content width, and the tabs'
+   wide layouts go by it (64rem: the 능력치 aside and 함께 쓰는 학생 beside the rows; 56rem: the
+   profile's two columns). */
+.page > .sd {
+  max-width: none;
+  container: sd / inline-size;
+}
+
+/* "‹ 학생부" (51.2b): xs Bold --link, a 44px place. */
+.sd-back {
+  margin: 0 0 var(--space-2);
+}
+
+.sd-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* While loading, the header's place keeps the upper body's height. */
+.sd-loading {
+  min-height: 226px;
+  margin: 0;
+}
+
+/* The header (68.6): the picture block and the identity block side by side; under 40rem the
+   identity block goes under the picture. */
+.sd-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  align-items: flex-start;
+}
+
+.sd-pictures {
+  flex: none;
+  max-width: 100%;
+}
+
+@container sd (inline-size < 40rem) {
+  .sd-header {
+    flex-direction: column;
+  }
+}
+
+.sd-identity {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* "상반신 | 전신" (5.11): parts at least 5.5rem. */
+.sd-switch {
+  margin-bottom: var(--space-3);
+}
+
+.sd-switch > .segment {
+  justify-content: center;
+  min-width: 5.5rem;
+}
+
+/* The pictures' frame (68.2): 2px --line-strong, 8px corners, --face-ground behind. Never scaled
+   up: the full body has only its maximums, the upper body its original 200×226. */
+.sd-full,
+.sd-upper {
+  display: block;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--face-ground);
+}
+
+.sd-full {
+  box-sizing: border-box;
+  width: auto;
+  max-width: min(26rem, 100%);
+  height: auto;
+  max-height: min(60vh, 36rem);
+  object-fit: contain;
+}
+
+.sd-upper {
+  box-sizing: content-box;
+  width: 200px;
+  height: 226px;
+}
+
+/* The base name and the variant each on one line (rules.md 5); the line breaks only between. */
+.page .sd-name {
+  margin: 0;
+}
+
+.sd-base,
+.sd-variant {
+  white-space: nowrap;
+}
+
+.sd-variant {
+  color: var(--ink-muted);
+  font-size: 0.75em;
+  font-weight: 500;
+}
+
+/* '예정' (68.6): a tag on the pickup band's ground, white xs Bold. */
+.sd-upcoming {
+  display: inline-block;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 24px;
+  vertical-align: 0.2em;
+  white-space: nowrap;
+}
+
+.sd-aliases {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.sd-alias {
+  white-space: nowrap;
+}
+
+/* The badge row (68.6): one wrapping row, 8px gaps, each 28px high. */
+.sd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-class .role-letters {
+  width: 4.5rem;
+  height: 1.125rem;
+}
+
+.sd-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sd-chip.is-special {
+  background: var(--mist);
+}
+
+.sd-terrain {
+  gap: var(--space-3);
+}
+
+.sd-terrain-pair {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* The student type badge (2.5): filled, 4px corners, 8px padding, xs Bold, the type's fill, word
+   and icon --type-*-on, 6px gap; 28px in the badge row. */
+.sd-badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sd-badge .sd-badge-icon {
+  margin: 0;
+  background-color: currentColor;
+  vertical-align: 0;
+}
+
+.sd-badge.type-red {
+  background: var(--type-red);
+  color: var(--type-red-on);
+}
+
+.sd-badge.type-amber {
+  background: var(--type-amber);
+  color: var(--type-amber-on);
+}
+
+.sd-badge.type-blue {
+  background: var(--type-blue);
+  color: var(--type-blue-on);
+}
+
+.sd-badge.type-purple {
+  background: var(--type-purple);
+  color: var(--type-purple-on);
+}
+
+.sd-badge.type-green {
+  background: var(--type-green);
+  color: var(--type-green-on);
+}
+
+/* 폼 and 다른 의상 (68.6): the label in a 4.5rem column, then the plate or the faces. */
+.sd-row-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sd-field-label {
+  flex: none;
+  min-width: 4.5rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-form-plate > .segment {
+  gap: var(--space-2);
+  justify-content: center;
+  min-width: 6rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sd-costumes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-costume {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--face-ground);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.sd-costume img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sd-costume.is-current {
+  outline: 3px solid var(--sky);
+  outline-offset: 1px;
+}
+
+.sd-costume:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sd-costume-name {
+  overflow: hidden;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Tabs (68.6): 48px, at least 7.5rem, md Bold --ink-muted; the chosen one --ink-deep with a 3px
+   --ink band on the 1px --line under the row. Under 40rem one row that scrolls sideways. */
+.sd-tabs {
+  display: flex;
+  margin: var(--space-5) 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.sd-tab {
+  min-width: 7.5rem;
+  height: 48px;
+  margin-bottom: -1px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--size-md);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sd-tab[aria-selected="true"] {
+  border-bottom-color: var(--ink);
+  color: var(--ink-deep);
+}
+
+.sd-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+@container sd (inline-size < 40rem) {
+  .sd-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sd-tab {
+    flex: none;
+    min-width: 0;
+  }
+}
+
+/* Cards (68.7): --surface, 8px corners, 16px padding, the h2 lg 12px above its content. */
+.sd-card {
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+}
+
+.page .sd-card h2 {
+  margin: 0 0 12px;
+  font-size: var(--size-lg);
+}
+
+.sd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sd-card-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sd-muted {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* 능력치: the column and, from 64rem, the aside (24–30rem) on the right. */
+.sd-stat-layout {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@container sd (inline-size >= 64rem) {
+  .sd-stat-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(24rem, 30rem);
+  }
+}
+
+@container sd (inline-size < 64rem) {
+  .sd-aside {
+    display: none;
+  }
+}
+
+.sd-column {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* 성장 단계 (68.7) */
+.sd-growth {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+}
+
+.sd-growth .sd-muted {
+  margin: var(--space-1) 0 0;
+}
+
+.sd-growth-stars .sd-field-label {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+.sd-stepper-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sd-stepper {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: 36px;
+  overflow: hidden;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--field);
+}
+
+.sd-stepper button {
+  width: 36px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sd-stepper button:disabled {
+  color: var(--line-off);
+  cursor: default;
+}
+
+.sd-stepper input {
+  width: 3.5rem;
+  border: 0;
+  border-inline: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 능력치 (68.7): columns of at least 14rem, rows 36px with a 1px --line under each. */
+.sd-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  column-gap: var(--space-5);
+  margin: 0;
+}
+
+.sd-stats > div {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sd-stats dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sd-stats dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sd-stats-large > dd {
+  font-size: var(--size-lg);
+}
+
+/* 장비 (68.7): tiles of at least 15rem. */
+.sd-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-item {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.sd-item-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-s);
+  background: var(--mist);
+  object-fit: contain;
+}
+
+.sd-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-item-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--ink-muted);
+}
+
+.sd-item-head select {
+  min-height: 32px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.sd-item-name {
+  overflow: hidden;
+  color: var(--ink-deep);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd-gear-bond {
+  color: var(--ink-muted);
+}
+
+.sd-gear-bond.is-reached {
+  color: var(--link);
+}
+
+/* 스킬 and 고유 무기 (68.7): a column up to 52rem, the growth line on top. */
+.sd-narrow {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 52rem;
+}
+
+.sd-growth-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  font-size: var(--size-xs);
+}
+
+.sd-growth-line b {
+  color: var(--ink-deep);
+}
+
+.sd-skills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-skill {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-4) 0;
+}
+
+.sd-skill + .sd-skill {
+  border-top: 1px solid var(--line);
+}
+
+.sd-skill-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-s);
+  background: var(--slot-empty-ground);
+  object-fit: contain;
+}
+
+.sd-skill-icon.is-text,
+.sd-weapon-picture.is-text {
+  color: #fff;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-skill-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.sd-skill-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.sd-skill-cost,
+.sd-skill-plus {
+  color: var(--link);
+}
+
+.page .sd-skill-name {
+  margin: 2px 0 var(--space-1);
+  font-size: var(--size-md);
+}
+
+.sd-skill-desc {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.sd-desc-number {
+  color: var(--warn);
+}
+
+.sd-desc-buff {
+  color: var(--link);
+}
+
+.sd-desc-debuff {
+  color: var(--error);
+}
+
+.sd-desc-special {
+  color: var(--type-purple-ink);
+}
+
+.sd-skill-level {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  margin: var(--space-2) 0 0;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-skill-level label {
+  min-width: 5.5rem;
+  white-space: nowrap;
+}
+
+.sd-skill-level input {
+  width: min(16rem, 100%);
+}
+
+/* 고유 무기 (68.7) */
+.sd-weapon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.sd-weapon-picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14rem;
+  max-width: 100%;
+  height: 7rem;
+  border-radius: var(--radius-m);
+  background: var(--slot-empty-ground);
+  object-fit: contain;
+}
+
+.sd-weapon-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.page .sd-weapon-name {
+  margin: 0;
+  font-size: var(--size-md);
+}
+
+.sd-weapon-meta,
+.sd-weapon-bonus {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-weapon-desc {
+  margin: var(--space-3) 0 0;
+}
+
+.sd-unlocks {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.sd-unlocks li {
+  padding: var(--space-1) 0;
+}
+
+.sd-unlocks .is-reached {
+  color: var(--ink-deep);
+  font-weight: 700;
+}
+
+.sd-unlock-star {
+  color: var(--link);
+  font-weight: 700;
+}
+
+/* 택틱 통계 (68.8): the rows and, from 64rem, 함께 쓰는 학생 beside them. */
+.sd-tactics {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@container sd (inline-size >= 64rem) {
+  .sd-tactics {
+    grid-template-columns: minmax(0, 46rem) minmax(20rem, 22rem);
+  }
+}
+
+.page .sd-lookup h2,
+.page .sd-aside h2 {
+  margin: 0 0 var(--space-2);
+}
+
+.sd-partner-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-partner {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 52px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.sd-partner-face {
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--face-ground);
+  object-fit: cover;
+}
+
+.sd-partner-text {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sd-partner-top {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-partner-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sd-partner-count {
+  flex: none;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.sd-partner-count b {
+  color: var(--ink);
+}
+
+.sd-partner-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--mist);
+}
+
+.sd-partner-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--sky);
+}
+
+.sd-rows {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row is the board card's band, short (5.9): 4.75rem, the art right of the words. */
+.sd-row {
+  --card-h: 4.75rem;
+  --band-h: 4.75rem;
+  --info: min(24rem, 62%);
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: var(--card-h);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--mine-ground);
+  color: #fff;
+  text-decoration: none;
+}
+
+.sd-row:hover {
+  border-color: var(--line-strong);
+  color: #fff;
+  text-decoration: none;
+}
+
+.sd-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The words stop before the count. */
+.sd-row .ig-text {
+  right: 8rem;
+}
+
+.sd-row .ig-meta {
+  margin-top: 4px;
+}
+
+.sd-content {
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+/* The count at the right end on its own dark fade, reached 26px into it: white passes 4.5:1 over
+   any art. */
+.sd-count {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 0 var(--space-4) 0 calc(26px + var(--space-2));
+  background: linear-gradient(to right, transparent, rgb(10 22 38 / 0.72) 26px);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  white-space: nowrap;
+}
+
+.sd-count-n {
+  display: inline-flex;
+  gap: 2px;
+  align-items: baseline;
+  line-height: 1.1;
+}
+
+.sd-count-n b {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-count-n small {
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* 출전률 (68.8): 2xs Bold, one line. */
+.sd-rate,
+.sd-assist {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.sd-assist {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: 2px;
+}
+
+/* The in-game 조력자 badge (27), 13 × 17; the CSS "A" box while the sprite is missing. */
+.sd-assist-badge {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 13px;
+  height: 17px;
+  border: 1px solid #e6f4ff;
+  border-radius: 2px;
+  background: linear-gradient(#5db4f6, #2a7ad6);
+  font-size: var(--size-2xs);
+  line-height: 1;
+  text-shadow: none;
+}
+
+.sd-assist-badge.is-sprite {
+  border: none;
+  border-radius: 0;
+  background: var(--icon) center / 100% 100% no-repeat;
+}
+
+/* 더 보기: the small ig-sub, centred, at least 10rem. */
+.sd-more {
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}
+
+.sd-more-button {
+  min-width: 10rem;
+}
+
+/* 전체 보기 after a 1px rule: sm Bold --link, 44px high. */
+.sd-all {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--line);
+}
+
+.sd-all a,
+.sd-all .text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+/* Phone (68.3): the same row, the art on the right, the words up to 4.5rem from the right edge,
+   and the row grows with its words. The board card's phone strip (my-tactics.css) leaves it out. */
+@media (width < 40rem) {
+  .sd-row {
+    --info: 11rem;
+    --band-h: 5.5rem;
+    height: auto;
+    min-height: var(--card-h);
+  }
+
+  .sd-row .ig-text {
+    position: relative;
+    inset: auto;
+    padding: var(--space-2) 7.5rem var(--space-2) var(--space-4);
+  }
+
+  .sd-count {
+    padding-inline-end: var(--space-3);
+  }
+}
+
+/* 프로필 (68.8): the table, and beside it from 56rem 소개 and 좋아하는 선물. */
+.sd-profile {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@container sd (inline-size >= 56rem) {
+  .sd-profile {
+    grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
+  }
+}
+
+.sd-profile-side {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.sd-facts {
+  margin: 0;
+}
+
+.sd-facts > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sd-facts dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.sd-school {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sd-intro {
+  margin: 0 0 var(--space-3);
+}
+
+.sd-gift-group + .sd-gift-group {
+  margin-top: var(--space-4);
+}
+
+.page .sd-gift-grade {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0 0 var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.page .sd-gift-grade.is-best,
+.page .sd-gift-grade.is-love {
+  color: var(--stack-limited);
+}
+
+.sd-gift-face {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.sd-gift-count {
+  color: var(--ink-muted);
+}
+
+.sd-gifts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-gift {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+  text-align: center;
+}
+
+.sd-gift-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-m);
+  background: var(--mist);
+  object-fit: contain;
+}
+
+.sd-gift-name {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+@media (forced-colors: active) {
+  .sd-row {
+    border-color: CanvasText;
+  }
+
+  .sd-tab[aria-selected="true"] {
+    border-bottom-color: Highlight;
+  }
+}

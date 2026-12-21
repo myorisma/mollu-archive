@@ -84,6 +84,11 @@ const SCHOOL_NAMES: Readonly<Record<string, string>> = {
 };
 const MOCK_ORDER = Object.keys(SCHOOL_NAMES).slice(0, 13);
 
+/** A school's short Korean name, or null for a code without one. */
+export function schoolName(code: string | null | undefined): string | null {
+  return code != null && Object.hasOwn(SCHOOL_NAMES, code) ? SCHOOL_NAMES[code] : null;
+}
+
 /** A school's chip value: its code when it has a short name, else 그 외. */
 const schoolValue = (school: string | null | undefined) =>
   school == null ? null : Object.hasOwn(SCHOOL_NAMES, school) ? school : OTHER_SCHOOL;

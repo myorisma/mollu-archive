@@ -488,7 +488,7 @@ describe('the type', () => {
       '.ig-diff: 1.375rem',
       '.pc b: 1.25rem',
       '@media (width < 40rem) .ig-boss-name:where(:not(.future-card *)), .ig-diff: 1.125rem',
-      '@media (width < 40rem) .ig-meta:where(:not(.future-card *)): 0.8125rem',
+      '@media (width < 40rem) .ig-meta:where(:not(.future-card *, .sd-row *)): 0.8125rem',
       // The 미래시 raid card's name, 20px, 18px on a phone (direction.md 52.1).
       '.future-card .ig-boss-name: 1.25rem',
       // The 미래시 pickup zone's text stand-ins for "Pick Up!" and "New", the pictures' size
@@ -502,6 +502,10 @@ describe('the type', () => {
       // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
       '.inquiry-kind: 11px',
       '.nav-badge: 11px',
+      // The student detail's variant at 0.75em of the name and a lookup row's count digits, 24px
+      // Bold (direction.md 68.2, 68.3).
+      '.sd-variant: 0.75em',
+      '.sd-count-n b: 1.5rem',
       // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
       '.rr-event-line: 13px',
       '.rr-band-tab: 13px',
@@ -586,6 +590,15 @@ describe('the type', () => {
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // The student detail: a costume's name without its face, a skill's kind line (direction.md
+      // 68.6, 68.7); the lookup row's content word, 출전률, the 조력자 mark and its badge's letter
+      // (68.3, 68.8); a gift's name (68.8).
+      '.sd-costume-name: var(--size-2xs)',
+      '.sd-skill-kind: var(--size-2xs)',
+      '.sd-content: var(--size-2xs)',
+      '.sd-rate, .sd-assist: var(--size-2xs)',
+      '.sd-assist-badge: var(--size-2xs)',
+      '.sd-gift-name: var(--size-2xs)',
       // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
       '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',
       '.rr-gauge-foot: var(--size-2xs)',
@@ -1230,7 +1243,9 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
     // On a phone the band is flat to 3rem before its end, behind the type words.
     expect(
       Object.fromEntries(
-        onlyRule('.ig-meta:where(:not(.future-card *))::after', ['@media (width < 40rem)']),
+        onlyRule('.ig-meta:where(:not(.future-card *, .sd-row *))::after', [
+          '@media (width < 40rem)',
+        ]),
       ),
     ).toEqual({
       content: '""',
