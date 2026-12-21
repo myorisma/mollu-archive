@@ -1,6 +1,8 @@
 package mollu.archive.basedata
 
 import org.hamcrest.Matchers
+import org.jooq.Record
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -17,8 +19,25 @@ class IconsApiTest : BaseDataDbTest() {
     @Autowired
     lateinit var mockMvc: MockMvc
 
+    /** The `ui_icons` rows as they were, put back after each test: other test classes read the seeded rows. */
+    private var saved: List<Record> = emptyList()
+
+    @AfterEach
+    fun restore() {
+        saved.forEach {
+            dsl.execute(
+                "update ui_icons set storage_key = ?, taken_down = ? where kind = ? and code = ?",
+                it.get("storage_key"),
+                it.get("taken_down"),
+                it.get("kind"),
+                it.get("code"),
+            )
+        }
+    }
+
     @BeforeEach
     fun keys() {
+        saved = dsl.fetch("select kind, code, storage_key, taken_down from ui_icons").toList()
         dsl.execute(
             "update ui_icons set storage_key = 'ui/' || kind || '/' || code || '-0123456789ab.png', taken_down = false",
         )
