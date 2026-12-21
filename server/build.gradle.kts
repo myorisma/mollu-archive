@@ -355,6 +355,20 @@ tasks.register<JavaExec>("uploadUiGacha") {
     providers.gradleProperty("gachaStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu ui-gift-grade <folder> [store]`: uploads the three gift-grade faces (best.png, love.png and
+// like.png at the folder's top) into ui/gift-grade/ of the asset store (design standard 68.8), as
+// uploadUiGacha. -PgiftGradeFolder=<folder> is required.
+tasks.register<JavaExec>("uploadUiGiftGrade") {
+    description = "Uploads the gift-grade faces from a local folder (-PgiftGradeFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=gift-grade")
+    providers.gradleProperty("giftGradeFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("giftGradeStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database
 // (fill-ui-sprites, the 준비 중 clip too; production runs the unit mollu-fill-ui-sprites).
 tasks.register<BootRun>("fillUiSprites") {

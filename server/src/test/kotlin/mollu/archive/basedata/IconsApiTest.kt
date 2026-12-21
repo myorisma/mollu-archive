@@ -216,6 +216,36 @@ class IconsApiTest : BaseDataDbTest() {
         }
     }
 
+    /** Design standard 68.8: the three gift-grade faces, under ui/gift-grade/. */
+    @Test
+    fun `the gift-grade faces have their own slots, null until filled and under a takedown`() {
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.giftGrade.best") { value("/images/ui/gift-grade/best-0123456789ab.png") }
+            jsonPath("$.giftGrade.love") { value("/images/ui/gift-grade/love-0123456789ab.png") }
+            jsonPath("$.giftGrade.like") { value("/images/ui/gift-grade/like-0123456789ab.png") }
+        }
+
+        dsl.execute("update ui_icons set storage_key = null where kind = 'gift-grade' and code = 'love'")
+        dsl.execute("update ui_icons set taken_down = true where kind = 'gift-grade' and code = 'like'")
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.giftGrade.best") { value("/images/ui/gift-grade/best-0123456789ab.png") }
+            jsonPath("$.giftGrade.love") { value(null as Any?) }
+            jsonPath("$.giftGrade.like") { value(null as Any?) }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/gift-grade/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.giftGrade.best") { value(null as Any?) }
+            jsonPath("$.giftGrade.love") { value(null as Any?) }
+            jsonPath("$.giftGrade.like") { value(null as Any?) }
+            jsonPath("$.gacha.pickup") { value("/images/ui/gacha/pickup-0123456789ab.png") }
+        }
+    }
+
     @Test
     fun `the start skill pictures have their places, empty for now`() {
         mockMvc.get("/api/v1/icons").andExpect {

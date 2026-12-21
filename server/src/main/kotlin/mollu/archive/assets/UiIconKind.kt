@@ -47,6 +47,12 @@ enum class UiIconKind(
      * uploaded like the sprites and filled by `fill-ui-sprites`.
      */
     GACHA("gacha", AssetPrefixes.UI_GACHA, listOf("pickup", "new")),
+
+    /**
+     * The three gift-grade faces of the favourite gifts (design standard 68.8), uploaded like the
+     * sprites and filled by `fill-ui-sprites`.
+     */
+    GIFT_GRADE("gift-grade", AssetPrefixes.UI_GIFT_GRADE, listOf("best", "love", "like")),
     ;
 
     /** The largest file of the kind: the clip may be 256 KB (spec 11.1, it measured 121 KB). */
@@ -150,4 +156,9 @@ enum class SpriteImage(
 
     /** "New" (`Gacha_New`, 110×48), the sticker on a 신규 pickup student, `gacha.new`. */
     GACHA_NEW("new", "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b", AssetPrefixes.UI_GACHA),
+
+    /** The gift-grade faces, best to like, `giftGrade.*`. */
+    GIFT_GRADE_BEST("best", "b7aa842850d557e77179d7c532e136eacc4ab7394d736414868c1ac74cf0d650", AssetPrefixes.UI_GIFT_GRADE),
+    GIFT_GRADE_LOVE("love", "d9ec15a445175cb41d0b11821c26c1c22478e130fed39a817d419765bf274aff", AssetPrefixes.UI_GIFT_GRADE),
+    GIFT_GRADE_LIKE("like", "c2efda16adb2e7a286a9af540a339cb64ad2e6857e7cf5928e6f302f5f570af7", AssetPrefixes.UI_GIFT_GRADE),
 }
