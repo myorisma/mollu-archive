@@ -228,3 +228,55 @@ test('a slow read is said on the button, which keeps its width and the focus', a
   await expect(fill(page)).not.toHaveAttribute('aria-disabled');
   await expect(level(page)).toHaveValue('90');
 });
+
+/** The lines of a toast's sentence, and whether its buttons keep clear of the sentence's box. */
+async function toastLayout(page: Page) {
+  return page.locator('.toast').evaluate((toast) => {
+    const text = toast.querySelector('.toast-text') as HTMLElement;
+    const lines = document.createRange();
+    lines.selectNodeContents(text);
+    const tops = new Set([...lines.getClientRects()].map((rect) => Math.round(rect.top)));
+    const box = text.getBoundingClientRect();
+    const buttons = [...toast.querySelectorAll('button')].map((button) => {
+      const own = button.getBoundingClientRect();
+      const across = own.left < box.right - 0.5 && own.right > box.left + 0.5;
+      const down = own.top < box.bottom - 0.5 && own.bottom > box.top + 0.5;
+      return {
+        name: button.textContent,
+        height: own.height,
+        overText: across && down,
+        beside: down,
+      };
+    });
+    return { lines: tops.size, buttons };
+  });
+}
+
+// 65.4 "Action toast": under 30rem the buttons take a row of their own under the sentence, which
+// would otherwise wrap over four lines beside them; a toast with 닫기 alone keeps it on its row.
+test('at 320 an action toast puts its buttons under the sentence, a 닫기 toast keeps one row', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await openFilled(page, context);
+
+  await fill(page).click();
+  await expect(takeBack(page)).toBeVisible();
+  const action = await toastLayout(page);
+  expect(action.lines, 'the sentence beside 되돌리기 and 닫기').toBeLessThanOrEqual(2);
+  expect(action.buttons).toEqual([
+    { name: '되돌리기', height: 44, overText: false, beside: false },
+    { name: '닫기', height: 44, overText: false, beside: false },
+  ]);
+
+  await page.locator('.toast').getByRole('button', { name: '닫기' }).click();
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }),
+  );
+  await fill(page).click();
+  await expect(page.locator('.toast.is-error')).toBeVisible();
+  const error = await toastLayout(page);
+  expect(error.buttons).toEqual([{ name: '닫기', height: 44, overText: false, beside: true }]);
+});
