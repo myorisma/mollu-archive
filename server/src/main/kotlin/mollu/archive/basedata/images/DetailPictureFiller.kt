@@ -76,7 +76,8 @@ class DetailPictureFiller(
                 store,
                 { listed ->
                     val rows = rows(kind)
-                    val codes = (known.keys + rows.keys).associateBy { it.lowercase() }
+                    // The pinned spelling wins: a row spelled in another case is not the picture's row.
+                    val codes = (rows.keys + known.keys).associateBy { it.lowercase() }
                     val byCode =
                         listed.groupBy { key -> DetailPicture.nameOf(kind, key)?.let { codes[it] ?: it } }
                     (known.keys + rows.keys + byCode.keys.filterNotNull()).sorted().map { code ->
