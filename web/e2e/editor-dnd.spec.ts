@@ -423,6 +423,11 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   const below = await page.locator('.edit-steps > li.step-divider-edit').boundingBox();
   if (!above || !below) throw new Error('not drawn');
   const gap = (above.y + above.height + below.y) / 2;
+  const height = page.viewportSize()?.height ?? 0;
+  expect(
+    gap > height * 0.2 && gap < height * 0.8,
+    `the gap (y ${gap}) away from the window's auto-scroll fifths (height ${height})`,
+  ).toBe(true);
   // The divider's place on the page, not on the screen: near the window's foot the carry scrolls
   // the page a few pixels (dnd-kit's auto-scroll).
   const onPage = () =>
