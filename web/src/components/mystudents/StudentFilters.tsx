@@ -54,6 +54,11 @@ export type FilterState = {
    * when left out (학생부).
    */
   openImport?: (opener: HTMLButtonElement | null) => boolean;
+  /** Groups after 역할: 학생부's 학교, 무기 종류, 지형 적성 and 획득 유형 (direction.md 68.1). */
+  moreGroups?: ReactNode;
+  /** The badge's count and 초기화 when the page filters more than [filter] (학생부). */
+  count?: number;
+  reset?: () => void;
 };
 
 export const ATTACK_TYPES: readonly Student['attackType'][] = [
@@ -117,7 +122,7 @@ export function FunnelIcon() {
 }
 
 /** One group: its name over the shared toggle plate, rows of [perRow] when it is too wide (67.1a). */
-function Group<T extends string>({
+export function Group<T extends string>({
   legend,
   ...plate
 }: { legend: string } & Omit<
@@ -150,7 +155,7 @@ function RoleIcon({ role }: { role: TacticRole }) {
 
 /**
  * The groups top to bottom (67.1a): 이름 검색, 보기 방식 ([withView]), 정렬, a rule, then 보유
- * (not in the 표 view), 클래스, 공격 타입, 방어 타입, 포지션, 역할.
+ * (not in the 표 view), 클래스, 공격 타입, 방어 타입, 포지션, 역할, and the page's [moreGroups].
  */
 export function FilterGroups({ state, withView }: { state: FilterState; withView: boolean }) {
   const { filter, setFilter, order, setOrder, orders = SORT_ORDERS, view, setView } = state;
@@ -261,6 +266,7 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
         isOn={(value) => filter.tacticRoles.includes(value)}
         onPress={(value) => set({ tacticRoles: toggled(filter.tacticRoles, value) })}
       />
+      {state.moreGroups}
     </div>
   );
 }
@@ -276,7 +282,9 @@ export function ViewPlate({
   return <TogglePlate parts={VIEWS} isOn={(value) => view === value} onPress={setView} />;
 }
 
-const countOf = ({ filter, view }: FilterState) => filterCount(filter, view === 'table');
+const countOf = ({ filter, view, count }: FilterState) =>
+  count ?? filterCount(filter, view === 'table');
+const resetOf = (state: FilterState) => state.reset ?? (() => state.setFilter(EMPTY_FILTER));
 
 /**
  * "초기화" (40 reset mark), shown only while a filter is set. It leaves with the press: the focus
@@ -290,7 +298,7 @@ function ResetAction({ state, focusNext }: { state: FilterState; focusNext: () =
       className="text-action mys-reset"
       onClick={() => {
         focusNext();
-        state.setFilter(EMPTY_FILTER);
+        resetOf(state)();
       }}
     >
       초기화
@@ -449,11 +457,7 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
             />
           )}
           <p className="mys-sheet-foot">
-            <button
-              type="button"
-              className="text-action"
-              onClick={() => state.setFilter(EMPTY_FILTER)}
-            >
+            <button type="button" className="text-action" onClick={resetOf(state)}>
               초기화
             </button>
             <button

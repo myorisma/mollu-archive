@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { fetchStudents, type Student, type StudentList } from '../api';
+import { fetchStudents, type StudentList } from '../api';
+import { BookGroups } from '../components/mystudents/BookGroups';
 import {
   DropdownFilters,
   type FilterState,
@@ -9,18 +10,15 @@ import {
 } from '../components/mystudents/StudentFilters';
 import { PortraitName, PortraitPicture } from '../components/StudentPortrait';
 import { errorMessage } from '../errorMessages';
-import {
-  BOOK_PATH,
-  defaultSort,
-  EMPTY_FILTER,
-  filterCount,
-  type SortOrder,
-  type StudentFilter,
-} from '../myStudents';
+import { BOOK_PATH, defaultSort, type SortOrder } from '../myStudents';
 import {
   BOOK_ORDERS,
+  type BookFilter,
+  type BookStudent,
   bookCountLine,
+  bookFilterCount,
   bookQuery,
+  EMPTY_BOOK,
   filterBook,
   parseBook,
   sortBook,
@@ -31,8 +29,8 @@ import { useFilterPlace } from './MyStudentsPage';
 const TITLE = '학생부';
 
 /**
- * `/students` (spec 7 "학생부"; Step 12 plan 5.1; direction.md 68.1): every student, Japan-only ones
- * too, as 내 학생's grid of portrait cards with its filters and sorts less what is about the member.
+ * `/students` (spec 7 "학생부"; Step 12 plan 5.1 and A2.1; direction.md 68.1): every student, the
+ * 예정 ones too, as 내 학생's grid of portrait cards with its filters and sorts less what is about the member.
  * Open to everyone. A card is a link to the student's detail. The filters and the order live in
  * the address, replaced as they change, so Back from a detail finds the same grid.
  */
@@ -56,12 +54,20 @@ export function StudentBookPage() {
   // Until the list says otherwise, some student has a 출시일 (the default order is 최신순).
   const defaultOrder = defaultSort(data?.anyReleasedOn ?? true);
   const { filter, order, setBoth } = useAddressFilter(defaultOrder);
+  const filters = bookFilterCount(filter);
+  const reset = () => setBoth(EMPTY_BOOK, order);
   const state: FilterState = {
     filter,
-    setFilter: (next) => setBoth(next, order),
+    // 내 학생's groups set their part; the page's own groups stay.
+    setFilter: (next) => setBoth({ ...filter, ...next }, order),
     order,
     setOrder: (next) => setBoth(filter, next),
     orders: BOOK_ORDERS,
+    moreGroups: (
+      <BookGroups filter={filter} set={(part) => setBoth({ ...filter, ...part }, order)} />
+    ),
+    count: filters,
+    reset,
   };
 
   const heading = useRef<HTMLHeadingElement>(null);
@@ -102,14 +108,14 @@ export function StudentBookPage() {
             shown.length === 0 ? (
               <div className="list-empty">
                 <p className="list-empty-title">조건에 맞는 학생이 없습니다.</p>
-                {filterCount(filter, false) > 0 && (
+                {filters > 0 && (
                   <p>
                     <button
                       type="button"
                       className="text-action"
                       onClick={() => {
                         count.current?.focus();
-                        state.setFilter(EMPTY_FILTER);
+                        reset();
                       }}
                     >
                       필터 초기화
@@ -167,7 +173,7 @@ function useAddressFilter(defaultOrder: SortOrder) {
     setSearch(location.search);
   }
   const { filter, order } = parseBook(search, defaultOrder);
-  const setBoth = (nextFilter: StudentFilter, nextOrder: SortOrder) => {
+  const setBoth = (nextFilter: BookFilter, nextOrder: SortOrder) => {
     const query = bookQuery(nextFilter, nextOrder, defaultOrder);
     const next = query === '' ? '' : `?${query}`;
     written.current = next;
@@ -181,10 +187,10 @@ function useAddressFilter(defaultOrder: SortOrder) {
 
 /**
  * One student (68.1 "Card"): 내 학생's portrait card in colour with no star band, the whole card a
- * link to the detail. A Japan-only student gets the pickup band "일본" over the portrait's foot,
- * after the name in the DOM: the link reads "안나, 일본".
+ * link to the detail. A 예정 student (not out in Korea, A2.1) gets the pickup band "예정" over the
+ * portrait's foot, after the name in the DOM: the link reads "안나, 예정".
  */
-function BookCard({ student }: { student: Student }) {
+function BookCard({ student }: { student: BookStudent }) {
   return (
     <li className="portrait portrait-small mys-card">
       <Link className="mys-card-button book-card" to={`${BOOK_PATH}/${student.id}`}>
@@ -194,7 +200,7 @@ function BookCard({ student }: { student: Student }) {
           <>
             <span className="visually-hidden">, </span>
             <span className="portrait-badge">
-              <span>일본</span>
+              <span>예정</span>
             </span>
           </>
         )}

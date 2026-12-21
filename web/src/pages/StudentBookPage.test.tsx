@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App, routes } from '../App';
-import type { Student } from '../api';
+import type { BookStudent } from '../studentBook';
 import { fakeServer, notLoggedIn, settle, signupStatus } from '../testing/fakeServer';
 
 afterEach(() => {
   cleanup();
 });
 
-function student(id: number, name: string, changes: Partial<Student> = {}): Student {
+function student(id: number, name: string, changes: Partial<BookStudent> = {}): BookStudent {
   return {
     id,
     name,
@@ -27,16 +27,31 @@ function student(id: number, name: string, changes: Partial<Student> = {}): Stud
 }
 
 const STUDENTS = [
-  student(10, '가나', { releasedOn: '2021-02-04' }),
-  student(20, '다라(수영복)', { releasedOn: '2023-07-01', role: 'special', aliases: ['수다라'] }),
+  student(10, '가나', {
+    releasedOn: '2021-02-04',
+    school: 'Abydos',
+    weaponType: 'SG',
+    terrain: { street: 'a', outdoor: 'ss', indoor: 'b' },
+    recruitKind: 'regular',
+  }),
+  student(20, '다라(수영복)', {
+    releasedOn: '2023-07-01',
+    role: 'special',
+    aliases: ['수다라'],
+    school: 'Trinity',
+    weaponType: 'AR',
+    terrain: { street: 's', outdoor: 'b', indoor: 'd' },
+    recruitKind: 'limited',
+  }),
   student(30, '마바', { releasedGlobal: false }),
 ];
 
-function serve(students: () => Response | Promise<Response>) {
+function serve(students: () => Response | Promise<Response>, icons?: object) {
   return fakeServer({
     'GET /api/v1/me': notLoggedIn,
     'GET /api/v1/signup': () => Response.json(signupStatus()),
     'GET /api/v1/students': students,
+    ...(icons && { 'GET /api/v1/icons': () => Response.json(icons) }),
   });
 }
 
@@ -69,12 +84,12 @@ const click = async (element: HTMLElement) => {
 };
 
 describe('학생부 (direction.md 68.1)', () => {
-  it('shows every student to a guest, Japan-only first and marked 일본, each a link', async () => {
+  it('shows every student to a guest, 예정 first and marked 예정, each a link', async () => {
     serve(list);
     await open();
     expect(document.title).toBe('학생부 · 몰루 아카이브');
     expect(count()).toBe('3명 최신순');
-    expect(cardNames()).toEqual(['마바, 일본', '다라(수영복)', '가나']);
+    expect(cardNames()).toEqual(['마바, 예정', '다라(수영복)', '가나']);
     expect(cards().map((link) => link.getAttribute('href'))).toEqual([
       '/students/30',
       '/students/20',
@@ -87,7 +102,18 @@ describe('학생부 (direction.md 68.1)', () => {
     await open();
     const panel = screen.getByRole('region', { name: '필터 및 정렬' });
     const legends = [...panel.querySelectorAll('legend')].map((each) => each.textContent);
-    expect(legends).toEqual(['정렬', '클래스', '공격 타입', '방어 타입', '포지션', '역할']);
+    expect(legends).toEqual([
+      '정렬',
+      '클래스',
+      '공격 타입',
+      '방어 타입',
+      '포지션',
+      '역할',
+      '학교',
+      '무기 종류',
+      '지형 적성',
+      '획득 유형',
+    ]);
     const sorts = within(panel.querySelector('fieldset') as HTMLElement).getAllByRole('button');
     expect(sorts.map((each) => each.textContent)).toEqual(['최신순', '이름순']);
     expect(screen.queryByText('몰루로그에서 가져오기')).toBeNull();
@@ -170,5 +196,118 @@ describe('학생부 (direction.md 68.1)', () => {
       await settle();
     });
     expect(cardNames()).toHaveLength(3);
+  });
+
+  it('puts an icon on every part of the type, role, 학교 and 지형 적성 groups', async () => {
+    const each = (keys: readonly string[], base: string) =>
+      Object.fromEntries(keys.map((key) => [key, `/i/${base}/${key}.png`]));
+    serve(list, {
+      button: { subPattern: null, okPattern: null, finalPattern: null },
+      type: { attack: '/i/attack.png', defense: '/i/defense.png' },
+      tacticRole: each(['dealer', 'tanker', 'healer', 'supporter', 'vehicle'], 'role'),
+      terrain: each(['street', 'outdoor', 'indoor'], 'terrain'),
+      school: each(
+        [
+          'Abydos',
+          'Gehenna',
+          'Millennium',
+          'Trinity',
+          'Hyakkiyako',
+          'Shanhaijing',
+          'RedWinter',
+        ].concat(['Valkyrie', 'SRT', 'Arius', 'Highlander', 'WildHunt', 'Tokiwadai', 'ETC']),
+        'school',
+      ),
+      aptitude: each(['ss', 's', 'a', 'b', 'c', 'd'], 'mood'),
+    });
+    await open();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    const group = (legend: string) =>
+      [...panel.querySelectorAll('fieldset')].find(
+        (each) => each.querySelector('legend')?.textContent === legend,
+      ) as HTMLElement;
+    for (const legend of ['공격 타입', '방어 타입', '역할', '학교', '지형 적성']) {
+      const parts = within(group(legend)).getAllByRole('button');
+      expect(parts.length).toBeGreaterThan(1);
+      for (const part of parts)
+        expect(
+          part.querySelector('.game-icon, img'),
+          `${legend} ${part.textContent}`,
+        ).not.toBeNull();
+    }
+    expect(within(group('지형 적성')).getAllByRole('button')).toHaveLength(9);
+  });
+
+  it('shows the word alone where a 학교 or 지형 적성 picture is missing', async () => {
+    serve(list);
+    await open();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    expect(within(panel).getByRole('button', { name: '아비도스' }).textContent).toBe('아비도스');
+    expect(within(panel).getByRole('button', { name: 'SS' }).textContent).toBe('SS');
+  });
+
+  it('filters by 학교, 무기 종류 and 획득 유형, a student without the field matching none', async () => {
+    serve(list);
+    const router = await open();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    await click(within(panel).getByRole('button', { name: '아비도스' }));
+    expect(router.state.location.search).toBe('?school=Abydos');
+    expect(cardNames()).toEqual(['가나']);
+    await click(within(panel).getByRole('button', { name: '아비도스' }));
+    await click(within(panel).getByRole('button', { name: 'AR 돌격소총' }));
+    expect(cardNames()).toEqual(['다라(수영복)']);
+    await click(within(panel).getByRole('button', { name: 'AR 돌격소총' }));
+    await click(within(panel).getByRole('button', { name: '통상' }));
+    expect(router.state.location.search).toBe('?kind=regular');
+    expect(cardNames()).toEqual(['가나']);
+  });
+
+  it('filters by 지형 적성 in its three cases and says which applies', async () => {
+    serve(list);
+    const router = await open();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    const note = () => panel.querySelector('.book-note')?.textContent;
+    expect(note()).toBe('지형을 고르면 그 지형의 적성으로 거릅니다.');
+    // A terrain alone: S or better there.
+    await click(within(panel).getByRole('button', { name: '시가지' }));
+    expect(cardNames()).toEqual(['다라(수영복)']);
+    expect(note()).toBe('시가지에서 S 이상');
+    // One terrain at a time.
+    await click(within(panel).getByRole('button', { name: '야외' }));
+    expect(within(panel).getByRole('button', { name: '시가지' }).getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    // A terrain and ranks: those ranks there.
+    await click(within(panel).getByRole('button', { name: 'B' }));
+    expect(router.state.location.search).toBe('?terrain=outdoor&rank=b');
+    expect(cardNames()).toEqual(['다라(수영복)']);
+    expect(note()).toBe('야외에서 B');
+    // Ranks alone: that rank on any terrain.
+    await click(within(panel).getByRole('button', { name: '야외' }));
+    expect(cardNames()).toEqual(['다라(수영복)', '가나']);
+    expect(note()).toBe('어느 지형이든 B');
+    // The panel's 초기화 lets go of the new groups too.
+    await click(within(panel).getByRole('button', { name: '초기화' }));
+    expect(router.state.location.search).toBe('');
+    expect(cardNames()).toHaveLength(3);
+  });
+
+  it('keeps the new groups through a reload of the address', async () => {
+    serve(list);
+    const router = await open();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    await click(within(panel).getByRole('button', { name: '야외' }));
+    await click(within(panel).getByRole('button', { name: 'SS' }));
+    await click(within(panel).getByRole('button', { name: 'SG 샷건' }));
+    const address = `/students${router.state.location.search}`;
+    expect(address).toBe('/students?weapon=SG&terrain=outdoor&rank=ss');
+    cleanup();
+    serve(list);
+    await open(address);
+    const again = screen.getByRole('region', { name: '필터 및 정렬' });
+    expect(cardNames()).toEqual(['가나']);
+    for (const name of ['야외', 'SS', 'SG 샷건'])
+      expect(within(again).getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true');
+    expect(again.querySelector('.book-note')?.textContent).toBe('야외에서 SS');
   });
 });

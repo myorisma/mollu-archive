@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import type { Student } from './api';
-import { EMPTY_FILTER } from './myStudents';
 import {
   BOOK_ORDERS,
+  type BookFilter,
+  type BookStudent,
   bookCountLine,
+  bookFilterCount,
   bookQuery,
+  EMPTY_BOOK,
   filterBook,
   parseBook,
   sortBook,
+  terrainNote,
 } from './studentBook';
 
-function student(id: number, name: string, changes: Partial<Student> = {}): Student {
+const EMPTY_FILTER = EMPTY_BOOK;
+
+function student(id: number, name: string, changes: Partial<BookStudent> = {}): BookStudent {
   return {
     id,
     name,
@@ -36,14 +41,14 @@ const JP_NEW = student(20, '자차', { releasedGlobal: false, defenseType: 'heav
 const SHORT = student(4, '카타(수영복)', { aliases: ['수카타'] });
 const ALL = [OLD, NEW, NO_DATE, JP_OLD, JP_NEW, SHORT];
 
-const names = (list: readonly Student[]) => list.map((each) => each.name);
+const names = (list: readonly BookStudent[]) => list.map((each) => each.name);
 
 describe('학생부 orders (direction.md 68.1)', () => {
   it('offers 최신순 and 이름순 only', () => {
     expect(BOOK_ORDERS).toEqual(['latest', 'name']);
   });
 
-  it('puts Japan-only students first in 최신순, the newest id first, then by 출시일', () => {
+  it('puts 예정 students first in 최신순, the newest id first, then by 출시일', () => {
     expect(names(sortBook(ALL, 'latest'))).toEqual([
       '자차',
       '사아',
@@ -54,7 +59,7 @@ describe('학생부 orders (direction.md 68.1)', () => {
     ]);
   });
 
-  it('sorts by name only in 이름순, Japan-only students among the rest', () => {
+  it('sorts by name only in 이름순, 예정 students among the rest', () => {
     expect(names(sortBook(ALL, 'name'))).toEqual([
       '가나',
       '다라',
@@ -124,5 +129,93 @@ describe('the 학생부 address (68.1 "Filter state in the address")', () => {
       'dealer',
       'healer',
     ]);
+  });
+});
+
+describe('학생부 redo groups (Step 12 plan A2.1 item 3)', () => {
+  const aptitude = (street: string, outdoor: string, indoor: string) =>
+    ({ street, outdoor, indoor }) as BookStudent['terrain'];
+  const A = student(101, '가', {
+    school: 'Abydos',
+    weaponType: 'SG',
+    terrain: aptitude('a', 'ss', 'b'),
+    recruitKind: 'regular',
+  });
+  const B = student(102, '나', {
+    school: 'Odyssey',
+    weaponType: 'AR',
+    terrain: aptitude('s', 'b', 'ss'),
+    recruitKind: 'limited',
+  });
+  const C = student(103, '다', {
+    school: 'Gehenna',
+    weaponType: 'SG',
+    terrain: aptitude('d', 's', 'a'),
+    recruitKind: 'fes',
+  });
+  const BLANK = student(104, '라');
+  const SOME = [A, B, C, BLANK];
+  const pick = (part: Partial<BookFilter>) => names(filterBook(SOME, { ...EMPTY_BOOK, ...part }));
+
+  it('match 학교 by code, 그 외 for any school not named, and nothing for a missing one', () => {
+    expect(pick({ schools: ['Abydos'] })).toEqual(['가']);
+    expect(pick({ schools: ['ETC'] })).toEqual(['나']);
+    expect(pick({ schools: ['Abydos', 'Gehenna'] })).toEqual(['가', '다']);
+  });
+
+  it('match 무기 종류 and 획득 유형', () => {
+    expect(pick({ weaponTypes: ['SG'] })).toEqual(['가', '다']);
+    expect(pick({ recruitKinds: ['limited', 'fes'] })).toEqual(['나', '다']);
+    expect(pick({ weaponTypes: ['SG'], recruitKinds: ['fes'] })).toEqual(['다']);
+  });
+
+  it('지형 적성: a terrain and ranks means one of those ranks there', () => {
+    expect(pick({ terrain: 'outdoor', ranks: ['ss', 's'] })).toEqual(['가', '다']);
+    expect(pick({ terrain: 'indoor', ranks: ['a'] })).toEqual(['다']);
+    expect(terrainNote('outdoor', ['s', 'ss'])).toBe('야외에서 SS·S');
+  });
+
+  it('지형 적성: a terrain alone means S or better there', () => {
+    expect(pick({ terrain: 'street' })).toEqual(['나']);
+    expect(pick({ terrain: 'outdoor' })).toEqual(['가', '다']);
+    expect(terrainNote('street', [])).toBe('시가지에서 S 이상');
+  });
+
+  it('지형 적성: ranks alone means that rank on any terrain', () => {
+    expect(pick({ ranks: ['d'] })).toEqual(['다']);
+    expect(pick({ ranks: ['ss'] })).toEqual(['가', '나']);
+    expect(terrainNote(null, ['ss'])).toBe('어느 지형이든 SS');
+  });
+
+  it('count 지형 적성 as one group on the badge', () => {
+    expect(bookFilterCount(EMPTY_BOOK)).toBe(0);
+    expect(
+      bookFilterCount({
+        ...EMPTY_BOOK,
+        roles: ['special'],
+        schools: ['Abydos'],
+        weaponTypes: ['SG'],
+        terrain: 'outdoor',
+        ranks: ['s'],
+        recruitKinds: ['fes'],
+      }),
+    ).toBe(5);
+  });
+
+  it('go into the address and come back', () => {
+    const filter: BookFilter = {
+      ...EMPTY_BOOK,
+      schools: ['Abydos', 'ETC'],
+      weaponTypes: ['SG'],
+      terrain: 'outdoor',
+      ranks: ['ss', 's'],
+      recruitKinds: ['welfare'],
+    };
+    const query = bookQuery(filter, 'latest', 'latest');
+    expect(query).toBe(
+      'school=Abydos&school=ETC&weapon=SG&terrain=outdoor&rank=ss&rank=s&kind=welfare',
+    );
+    expect(parseBook(`?${query}`, 'latest').filter).toEqual(filter);
+    expect(parseBook('?terrain=sea&rank=sss&school=Nowhere', 'latest').filter).toEqual(EMPTY_BOOK);
   });
 });

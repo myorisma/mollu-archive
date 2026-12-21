@@ -5,3 +5,21 @@
 .book-card:hover .portrait-base {
   color: var(--link-hover);
 }
+
+/* 지형 적성 (68.1): the terrain plate over the rank plate, then the muted line of what applies. */
+.book-terrain > .segments + .segments {
+  margin-top: 6px;
+}
+
+.book-note {
+  margin: 4px 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+/* The mood icons keep their own colours. */
+.book-rank-icon {
+  display: block;
+  flex: none;
+}

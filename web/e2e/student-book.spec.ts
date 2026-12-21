@@ -2,10 +2,10 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { applyDarkTheme } from './theme-attribute';
 
 // 학생부 in the browser (spec 7 "학생부"; Step 12 plan 5.1; direction.md 68.1): every student as a
-// link card, Japan-only ones first and marked 일본, the filters and the order kept in the address
-// through a reload and Back, the three states, and the names whole from 320 to 1920. The list is
-// made up and served by the test, so the run's own students do not matter. Chromium puts a space
-// after the name block in a card's name.
+// link card, 예정 ones (not out in Korea) first and marked 예정, the filters and the order kept in
+// the address through a reload and Back, the three states, and the names whole from 320 to 1920.
+// The list is made up and served by the test, so the run's own students do not matter. Chromium
+// puts a space after the name block in a card's name.
 
 const LONG_NAMES = [
   '세리나(크리스마스)',
@@ -36,7 +36,7 @@ const made = (id: number, name: string, changes: Record<string, unknown> = {}): 
   ...changes,
 });
 
-/** 40 students: two Japan-only, one SPECIAL with a short alias, the long names, the rest plain. */
+/** 40 students: two 예정, one SPECIAL with a short alias, the long names, the rest plain. */
 const STUDENTS: Made[] = [
   made(95_001, '가나다', { releasedGlobal: false, releasedOn: null }),
   made(95_002, '라마바', { releasedGlobal: false, releasedOn: null }),
@@ -70,9 +70,7 @@ const cutLines = (lines: Locator) =>
       .map((e) => e.textContent),
   );
 
-test('the menu opens 학생부: Japan-only first, marked 일본, every card a link', async ({
-  page,
-}) => {
+test('the menu opens 학생부: 예정 first, marked 예정, every card a link', async ({ page }) => {
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
@@ -81,10 +79,10 @@ test('the menu opens 학생부: Japan-only first, marked 일본, every card a li
   await expect(main(page).getByRole('heading', { level: 1, name: '학생부' })).toBeFocused();
   await expect(cards(page)).toHaveCount(STUDENTS.length);
   await expect(count(page)).toHaveText(`${STUDENTS.length}명 최신순`);
-  await expect(cards(page).nth(0)).toHaveAccessibleName(/^라마바 ?, 일본$/);
-  await expect(cards(page).nth(1)).toHaveAccessibleName(/^가나다 ?, 일본$/);
+  await expect(cards(page).nth(0)).toHaveAccessibleName(/^라마바 ?, 예정$/);
+  await expect(cards(page).nth(1)).toHaveAccessibleName(/^가나다 ?, 예정$/);
   await expect(cards(page).nth(0)).toHaveAttribute('href', '/students/95002');
-  await expect(main(page).locator('.portrait-badge')).toHaveText(['일본', '일본']);
+  await expect(main(page).locator('.portrait-badge')).toHaveText(['예정', '예정']);
   // Hover turns the name --link-hover (68.1 "Card").
   const name = cards(page).nth(2).locator('.portrait-base');
   const rest = await name.evaluate((e) => getComputedStyle(e).color);
