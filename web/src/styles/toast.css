@@ -122,6 +122,30 @@
   margin-inline-start: calc(-1 * var(--space-2));
 }
 
+/* Under 30rem the action and 닫기 take a row of their own under the sentence, which would wrap over
+   four lines beside them: the action under the sentence's start, 닫기 at the end (65.4). The action
+   rule comes last: it is a .toast-close too. */
+@media (width < 30rem) {
+  .toast:has(.toast-action) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .toast:has(.toast-action) .toast-text {
+    flex: 1 1 calc(100% - 20px - var(--space-2));
+  }
+
+  .toast:has(.toast-action) .toast-close {
+    margin-inline-start: auto;
+    margin-block: 0 -12px;
+  }
+
+  .toast:has(.toast-action) .toast-action {
+    margin-inline-start: calc(20px + var(--space-2));
+    margin-block: 0 -12px;
+  }
+}
+
 .toast-close:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 0;

@@ -101,14 +101,15 @@ describe('comingSoonScreens', () => {
     expect(screens).toContain(
       '/raids everyone 시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
     );
-    expect(screens).toContain('/me/recruitment member 이 화면은 준비 중입니다.');
+    expect(screens).toContain('/me/raids member 이 화면은 준비 중입니다.');
     expect(screens.some((line) => line.startsWith('/me/students '))).toBe(false);
+    expect(screens.some((line) => line.startsWith('/me/recruitment '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/settings '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
-    expect(screens).toHaveLength(10);
+    expect(screens).toHaveLength(9);
   });
 });
 

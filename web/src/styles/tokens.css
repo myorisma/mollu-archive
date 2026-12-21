@@ -119,6 +119,13 @@
   --error: light-dark(#c0283f, #ff9aa6);
   --error-panel: light-dark(#fdecef, #3a1a2b);
   --error-edge: light-dark(#e0475b, #ff9aa6);
+  /* 내 모집 기록 (direction.md 63.9): the two stack scopes, only for them (the game's blue and pink
+     counters), the gauge's empty bar, and the warnings' disc and ground. */
+  --stack-regular: light-dark(#1a72c9, #5bbbff);
+  --stack-limited: light-dark(#c8346f, #ff8fbe);
+  --stack-track: light-dark(#dbe6f2, #0a1829);
+  --warn: light-dark(#8a5300, #f2b14a);
+  --warn-ground: light-dark(#fff4dc, #33260f);
 
   --shadow-float:
     0 1px 0 light-dark(rgb(19 41 75 / 0.08), transparent),
@@ -368,6 +375,11 @@
     --error: #c0283f;
     --error-panel: #fdecef;
     --error-edge: #e0475b;
+    --stack-regular: #1a72c9;
+    --stack-limited: #c8346f;
+    --stack-track: #dbe6f2;
+    --warn: #8a5300;
+    --warn-ground: #fff4dc;
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);
     --scrim: rgb(19 41 75 / 0.5);
     --scroll-cue: rgb(12 30 47 / 0.22);

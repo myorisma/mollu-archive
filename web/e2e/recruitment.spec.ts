@@ -1,0 +1,365 @@
+import { expect, type Page, test } from '@playwright/test';
+import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { expectFits } from './editor';
+
+// 내 모집 기록 in the browser (direction.md 63): the list, the form, a save, a delete, and a guest.
+// Made-up data only, served in place of the API; the pictures are a made-up 1×1 picture.
+
+test.beforeEach(async () => {
+  await resetAccounts();
+  await setSignupOpen(true);
+});
+
+test.afterEach(async () => {
+  await setSignupOpen(false);
+  await resetAccounts();
+});
+
+// The longest real names: the longest Korean event name in our data (63.0) and a long student name.
+const LONG_EVENT = 'Code: BOX 밀레니엄에 다가오는 그림자 ~한 가지의 물음과 두 가지 대답~';
+const LONG_STUDENT = '세리나(크리스마스)';
+const ART = '/e2e-made-up/art.png';
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+const student = (id: number, name: string) => ({
+  id,
+  name,
+  aliases: [],
+  attackType: 'explosion',
+  defenseType: 'light',
+  exTags: [],
+  hasUniqueItem: true,
+  releasedGlobal: true,
+  releasedJp: true,
+  role: 'striker',
+  tacticRole: 'dealer',
+  starGrade: 3,
+  imageUrl: ART,
+});
+
+const PERIOD = { startsAt: '2026-12-08T02:00:00Z', endsAt: '2026-12-22T01:59:00Z' };
+
+const banner = (id: number, name: string, over: Record<string, unknown> = {}) => ({
+  id,
+  periodId: 10,
+  type: 'pickup',
+  rerun: false,
+  stackScope: 'regular',
+  ...PERIOD,
+  pickups: [{ id: 90_000 + id, name, collectionUrl: ART }],
+  recorded: true,
+  event: { id: 5, name: LONG_EVENT, keyArtUrl: ART },
+  ...over,
+});
+
+const record = (b: ReturnType<typeof banner>, over: Record<string, unknown> = {}) => ({
+  banner: b,
+  createdAt: '2026-12-16T03:00:00Z',
+  updatedAt: '2026-12-16T03:00:00Z',
+  gemPulls: 50,
+  ticketPulls: 10,
+  freePulls: 10,
+  star3Count: 1,
+  studentsUnnamed: false,
+  startStack: 37,
+  startStackTyped: false,
+  endStack: 7,
+  halfFailures: 0,
+  derivedHalfFailures: 0,
+  pityMode: 'auto',
+  manualReason: null,
+  ownChoice: false,
+  memo: '메모',
+  students: [
+    {
+      studentId: b.pickups[0].id,
+      kind: 'pickup',
+      pityTag: 'half',
+      tagSource: 'auto',
+      isNew: false,
+    },
+  ],
+  warnings: [],
+  ...over,
+});
+
+const LONG = banner(1, LONG_STUDENT);
+const PLAIN = banner(2, '학생둘', {
+  event: { id: 6, name: '그림 없는 이벤트' },
+  type: 'special_pickup',
+  stackScope: 'special',
+});
+const FRESH = banner(3, '학생셋', { recorded: false, event: null });
+
+type Sent = { method: string; url: string; body: unknown };
+
+/** Serves the made-up API and keeps every write. */
+async function serve(page: Page, { empty = false } = {}): Promise<Sent[]> {
+  const sent: Sent[] = [];
+  const students = [LONG, PLAIN, FRESH].map((b) => student(b.pickups[0].id, b.pickups[0].name));
+  await page.route(`**${ART}`, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: false } }),
+  );
+  await page.route('**/api/v1/me/recruitment', (route) =>
+    route.fulfill({
+      json: {
+        periods: empty
+          ? []
+          : [
+              {
+                id: 10,
+                ...PERIOD,
+                pulls: 140,
+                mileageTickets: 2,
+                records: [
+                  record(LONG),
+                  record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
+                ],
+              },
+            ],
+        pityAuto: true,
+        stacks: empty
+          ? { regular: null, special: null }
+          : { regular: { bannerId: 1, endStack: 7 }, special: { bannerId: 2, endStack: 77 } },
+        stats: {
+          records: 2,
+          ceilings: 0,
+          halfSuccesses: 1,
+          halfFailures: 0,
+          gemPulls: 100,
+          ticketPulls: 20,
+          freePulls: 20,
+          gemsSpent: 12000,
+          mileageTickets: 2,
+          general: { pulls: 140, star3: 1, pickups: 1, namedPulls: 140 },
+          fes: { pulls: 0, star3: 0, pickups: 0, namedPulls: 0 },
+        },
+      },
+    }),
+  );
+  await page.route('**/api/v1/me/recruitment/banners*', (route) =>
+    route.fulfill({
+      json: { hasMore: false, periods: [{ id: 10, ...PERIOD, banners: [LONG, PLAIN, FRESH] }] },
+    }),
+  );
+  await page.route('**/api/v1/me/recruitment/records/*', async (route) => {
+    const request = route.request();
+    const id = Number(request.url().split('/').pop());
+    const b = [LONG, PLAIN, FRESH].find((each) => each.id === id) ?? FRESH;
+    const answer = {
+      banner: b,
+      record: b === FRESH ? null : record(b),
+      prefill: { value: 7, fromBannerId: 1 },
+    };
+    if (request.method() === 'GET') return route.fulfill({ json: answer });
+    sent.push({ method: request.method(), url: request.url(), body: request.postDataJSON() });
+    if (request.method() === 'DELETE') return route.fulfill({ status: 204 });
+    return route.fulfill({ json: answer });
+  });
+  return sent;
+}
+
+/**
+ * A cut event name ends in "…" (63.0): every band and line wider than its box draws the ellipsis,
+ * which only a block box with nowrap, hidden overflow and text-overflow does (a flex box cuts bare).
+ * Returns how many were cut, so a caller can make sure the check saw some.
+ */
+async function expectEllipsis(page: Page, what: string): Promise<number> {
+  const cut = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.rr-band-tab, .rr-event-line')]
+      .filter((element) => element.scrollWidth > element.clientWidth)
+      .map((element) => {
+        const style = getComputedStyle(element);
+        const drawn =
+          ['block', 'inline-block'].includes(style.display) &&
+          style.textOverflow === 'ellipsis' &&
+          style.whiteSpace === 'nowrap' &&
+          style.overflowX === 'hidden';
+        return { text: element.textContent, drawn };
+      }),
+  );
+  expect
+    .soft(
+      cut.filter((each) => !each.drawn),
+      `${what}: cut with …`,
+    )
+    .toEqual([]);
+  return cut.length;
+}
+
+/** No line of the banner's meta ends in a lone "·" (63.5 "chosen banner"). */
+async function expectNoTrailingDot(page: Page, what: string): Promise<void> {
+  const ends = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.rr-pick-meta, .rr-card-meta, .rr-pulls, .rr-period-head, .rr-chip',
+      ),
+    ].flatMap((meta) => {
+      // The text of each drawn line: the words grouped by their top.
+      const lines = new Map<number, string>();
+      const walk = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (walk.nextNode()) {
+        const text = walk.currentNode.textContent ?? '';
+        for (let at = 0; at < text.length; at++) {
+          range.setStart(walk.currentNode, at);
+          range.setEnd(walk.currentNode, at + 1);
+          const box = range.getClientRects()[0];
+          if (!box) continue;
+          const top = Math.round(box.top);
+          lines.set(top, (lines.get(top) ?? '') + text[at]);
+        }
+      }
+      return [...lines.values()].map((line) => line.trim()).filter((line) => line.endsWith('·'));
+    }),
+  );
+  expect.soft(ends, `${what}: no line ends in ·`).toEqual([]);
+}
+
+/** The names and event lines stay one line, inside their box (direction.md 53, 63.0). */
+async function expectOneLine(page: Page, what: string): Promise<void> {
+  const broken = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.rr-name, .rr-pick-name, .rr-event-line, .rr-band-tab',
+      ),
+    ]
+      .filter((element) => {
+        const line = Number.parseFloat(getComputedStyle(element).lineHeight) || 24;
+        return (
+          element.getBoundingClientRect().height > line * 1.5 ||
+          element.scrollHeight > element.clientHeight + 1
+        );
+      })
+      .map((element) => element.textContent),
+  );
+  expect.soft(broken, `${what}: one line`).toEqual([]);
+}
+
+test('a guest who opens it goes home with the login notice', async ({ page }) => {
+  await page.goto('/me/recruitment');
+  await expect(page.getByText('로그인하면 볼 수 있는 페이지예요')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('the list shows the stacks and the cards, names on one line from 320 to 1920', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeVisible();
+  await expect(main.getByRole('img', { name: '통상 스택 7/200' })).toBeVisible();
+  await expect(main.getByRole('img', { name: '한정 스택 77/200' })).toBeVisible();
+  await expect(main.getByText('기록한 모집 140회 · 마일리지 티켓 2장')).toBeVisible();
+  const card = main.getByRole('article', { name: LONG_STUDENT });
+  await expect(card.getByText('반천장 성공')).toBeVisible();
+  await expect(card.getByText(`${LONG_EVENT} 픽업`)).toBeVisible();
+  // An event without its picture is the text line.
+  await expect(main.locator('.rr-event-line')).toHaveText('그림 없는 이벤트 픽업');
+
+  for (const width of [320, 390, 1280, 1440, 1920]) {
+    await expectFits(page, width, `list ${width}`);
+    await expectOneLine(page, `list ${width}`);
+    await expectNoTrailingDot(page, `list ${width}`);
+    // From 64rem of content the stacks are a side column on the right (63.3).
+    const side = await main.locator('.rr-side').boundingBox();
+    const records = await main.locator('.rr-records').boundingBox();
+    expect
+      .soft(side && records && side.x > records.x, `list ${width}: the side column`)
+      .toBe(width >= 1440);
+  }
+  // Wide: the event name whole; narrow: cut with "…".
+  const band = card.locator('.rr-band-tab');
+  await page.setViewportSize({ width: 1920, height: 900 });
+  expect(await band.evaluate((tab) => tab.scrollWidth <= tab.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 390, height: 900 });
+  expect(await band.evaluate((tab) => tab.scrollWidth > tab.clientWidth)).toBe(true);
+  expect(await expectEllipsis(page, 'list 390')).toBeGreaterThan(0);
+  await expect(card.locator('.rr-band')).toHaveAttribute('title', `${LONG_EVENT} 픽업`);
+
+  await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('학생둘');
+  await expect(main.getByRole('article')).toHaveCount(1);
+});
+
+test('an empty list offers 첫 기록하기', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, { empty: true });
+  await page.goto('/me/recruitment');
+  await expect(page.getByText('아직 모집 기록이 없어요.')).toBeVisible();
+  await page.getByRole('link', { name: '첫 기록하기' }).click();
+  await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
+  await expect(page.getByRole('heading', { level: 1, name: '모집 기록하기' })).toBeVisible();
+});
+
+test('a new record: pick a banner, type the pulls, save, back on the list', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const sent = await serve(page);
+  await page.goto('/me/recruitment/new');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('radio')).toHaveCount(3);
+  for (const width of [320, 390, 1440]) {
+    await expectFits(page, width, `picker ${width}`);
+    await expectOneLine(page, `picker ${width}`);
+    await expectNoTrailingDot(page, `picker ${width}`);
+  }
+  await page.setViewportSize({ width: 390, height: 900 });
+  expect(await expectEllipsis(page, 'picker 390')).toBeGreaterThan(0);
+  // The arrow keys move along the list; they pick nothing (63.5).
+  await main.getByRole('radio').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(main.getByRole('radio')).toHaveCount(3);
+  await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
+  await main.locator('.rr-pick-row').filter({ hasText: '학생셋' }).click();
+  await expect(main.getByRole('textbox', { name: '시작 스택' })).toHaveValue('7');
+  await main.getByRole('textbox', { name: '청휘석' }).fill('30');
+  await main.getByRole('textbox', { name: /^끝 스택/ }).fill('37');
+  await main.getByRole('button', { name: '저장' }).click();
+  await expect(page).toHaveURL(/\/me\/recruitment$/);
+  await expect(page.getByText('기록을 저장했습니다.').first()).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(sent[0].method).toBe('PUT');
+  expect(sent[0].url).toMatch(/\/records\/3$/);
+  expect(sent[0].body).toMatchObject({ gemPulls: 30, startStack: 7, endStack: 37, students: [] });
+});
+
+test('an existing record opens from its card, edits at every width, and deletes after one question', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const sent = await serve(page);
+  await page.goto('/me/recruitment');
+  await page.getByRole('link', { name: `${LONG_STUDENT} 기록 편집` }).click();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: '모집 기록 고치기' })).toBeVisible();
+  await expect(main.getByRole('textbox', { name: '청휘석' })).toHaveValue('50');
+  for (const width of [320, 390, 1280, 1920]) {
+    await expectFits(page, width, `form ${width}`);
+    await expectOneLine(page, `form ${width}`);
+    await expectNoTrailingDot(page, `form ${width}`);
+    // The chosen row and the summary both cut the long event name at the phone widths.
+    if (width < 1280) expect(await expectEllipsis(page, `form ${width}`)).toBeGreaterThanOrEqual(2);
+    // 삭제, 취소 and 저장 share one row (63.5).
+    const tops = await page
+      .locator('.rr-actions > *')
+      .evaluateAll(
+        (all) => new Set(all.map((each) => Math.round(each.getBoundingClientRect().top))).size,
+      );
+    expect.soft(tops, `form ${width}: the actions on one row`).toBe(1);
+  }
+  await main.getByRole('button', { name: '삭제' }).click();
+  const dialog = page.getByRole('dialog', { name: '기록 삭제' });
+  await dialog.getByRole('button', { name: '삭제' }).click();
+  await expect(page).toHaveURL(/\/me\/recruitment$/);
+  await expect(page.getByText('기록을 삭제했습니다.').first()).toBeVisible();
+  expect(sent.map((each) => each.method)).toEqual(['DELETE']);
+});

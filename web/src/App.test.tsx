@@ -277,13 +277,15 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   });
 
   it("opens a member's 준비 중 page for a member, and sends a guest home with the login notice", async () => {
-    openAt('/me/recruitment');
+    openAt('/me/raids');
     stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
-    expect(await screen.findByRole('heading', { level: 1, name: '내 모집 기록' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '내 총력전/대결전 기록' }),
+    ).toBeTruthy();
     cleanup();
 
-    openAt('/me/recruitment');
+    openAt('/me/raids');
     stubFetch({});
     render(<App />);
     const notice = await screen.findByText(LOGIN);
@@ -316,12 +318,12 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   });
 
   it("waits for the account before it judges a member's page", () => {
-    openAt('/me/recruitment');
+    openAt('/me/raids');
     stubFetch({ '/api/v1/me': () => new Promise<Response>(() => {}) as unknown as Response });
     render(<App />);
 
     expect(screen.getByText('불러오는 중입니다.').getAttribute('role')).toBe('status');
-    expect(window.location.pathname).toBe('/me/recruitment');
+    expect(window.location.pathname).toBe('/me/raids');
   });
 
   it('drops the home notice from the page when the viewer is a member', async () => {
