@@ -44,6 +44,7 @@ const NO_WEAPON_STATS = {
   maxHp100: 0,
   heal1: 0,
   heal100: 0,
+  levelUpType: null,
 };
 
 /** A made-up student: only what a case sets. */
@@ -289,6 +290,24 @@ describe('고유 무기', () => {
     expect(resolveGrowthState(student(), state({ star: 5, weaponStar: 4 })).weaponStar).toBe(0);
   });
 
+  it('rounds the level step by its level-up type (히나 LateBloom weapon numbers)', () => {
+    // Lv60: 59/99 = 0.595959…; attack 162 → 1621 (+1459).
+    // Plain linear: 162 + 1459 × 0.595959 = 1031.505 → 1032; Standard, step 5960/10000: 1031.564
+    // → 1032; LateBloom, step 8939/15000 (8939.39 → 8939): 162 + 869.4806 = 1031.4806 → 1031;
+    // Premature, step 2980/5000 (2979.80 → 2980): 1031.564 → 1032.
+    expect(levelValue(162, 1621, 60)).toBe(1032);
+    expect(levelValue(162, 1621, 60, 'LateBloom')).toBe(1031);
+    expect(levelValue(162, 1621, 60, 'Premature')).toBe(1032);
+    // Premature at Lv2: step 1/99 → 51/5000 (50.505 → 51) against Standard's 101/10000, so
+    // 0 → 50000 gives 510 against 505.
+    expect(levelValue(0, 50_000, 2)).toBe(505);
+    expect(levelValue(0, 50_000, 2, 'Premature')).toBe(510);
+    const lateBloom = student({
+      weapon: { ...NO_WEAPON_STATS, attack1: 162, attack100: 1621, levelUpType: 'LateBloom' },
+    });
+    expect(calculateStats(lateBloom, state({ star: 5, weaponStar: 4 })).stats.attack).toBe(1031);
+  });
+
   it('raises its terrain from weapon ★3', () => {
     const terrain = (weaponStar: number) =>
       calculateStats(s, state({ star: 5, weaponStar })).terrain;
@@ -515,6 +534,7 @@ describe('worked students', () => {
       attack100: 1621,
       maxHp1: 821,
       maxHp100: 8205,
+      levelUpType: 'LateBloom',
     },
     gear: {
       statTypes: ['EnhanceExplosionRate_Base'],
@@ -544,16 +564,16 @@ describe('worked students', () => {
   it('히나 at the maximum', () => {
     // Lv90 step 0.8990: HP 2258 + 17312 × 0.899 = 17821.49 → 17821, × 1.35 = 24058.35 → 24059;
     // attack 2314 × 1.53 = 3540.42 → 3541; defense 440.499 → 440; healing 3902 × 1.445
-    // = 5638.39 → 5639. Weapon Lv60 step 0.5960: attack 1031.56 → 1032, HP 5221.86 → 5222.
+    // = 5638.39 → 5639. Weapon (LateBloom) Lv60 step 8939/15000: attack 1031.48 → 1031, HP 5221.37 → 5221.
     // Bond 50: attack 4×3 + 5×4 + 5×5 + 5×6 + 10×2 + 10×2 + 10×4 = 167; HP 5×49 + 5×59 + 10×10 +
     // 10×15 + 10×26 = 1050. 능력 개방 25: HP 17821 × 5% = 891.05 → 891, attack 115.7 → 116,
-    // healing 195.1 → 195. Equipment T10: HP (24059 + 13000 + 1050 + 5222 + 891) × 1.15 =
-    // 50855.3 → 50855; attack (3541 + 167 + 1032 + 116) × 1.5 = 7284; critical 199 + 150 + 480;
+    // healing 195.1 → 195. Equipment T10: HP (24059 + 13000 + 1050 + 5221 + 891) × 1.15 =
+    // 50854.15 → 50854; attack (3541 + 167 + 1031 + 116) × 1.5 = 7282.5 → 7283; critical 199 + 150 + 480;
     // critical damage 20000 + 2000 + 2600; CC resist 100 × 1.36. Terrain 시가지 S → SS.
     expect(calculateStats(hina, maxGrowthState(hina))).toEqual({
       stats: {
-        maxHp: 50855,
-        attack: 7284,
+        maxHp: 50854,
+        attack: 7283,
         defense: 440,
         heal: 5834,
         accuracy: 99,

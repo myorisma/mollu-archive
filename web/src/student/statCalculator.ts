@@ -37,6 +37,11 @@ export const GAME_RULES = {
    * still adds is BOND_STAT_MAX_RANK.
    */
   BOND_ROW_FROM: [1, 5, 10, 15, 20, 30, 40],
+  /**
+   * SchaleDB game-rule numbers: the level line's step (level − 1) / 99 is rounded to a multiple of
+   * 1 / this, per `StatLevelUpType` (Standard: 4 decimals). Students are Standard.
+   */
+  LEVEL_STEPS: { Standard: 10_000, LateBloom: 15_000, Premature: 5_000 } as Record<string, number>,
   BOND_STAT_MAX_RANK: 50,
   /** SchaleDB game-rule numbers (config `StatLimit.Student`): the clamp of each total. */
   STAT_MIN_MAX: {
@@ -141,11 +146,6 @@ export type CalculatorStudent = {
     defensePenetration1: number | null;
     defensePenetration100: number | null;
   };
-  /**
-   * The 고유 무기's stats grow on the same linear level line as the student's. The detail also
-   * keeps SchaleDB's `StatLevelUpType`; the curves of `LateBloom` and `Premature` are not known to
-   * us, so they are not read and those few weapons use the linear line too.
-   */
   weapon: {
     adaptationTerrain: Terrain | null;
     adaptationValue: number | null;
@@ -155,6 +155,8 @@ export type CalculatorStudent = {
     maxHp100: number | null;
     heal1: number | null;
     heal100: number | null;
+    /** SchaleDB's `StatLevelUpType`; null or unknown counts as Standard (GAME_RULES.LEVEL_STEPS). */
+    levelUpType: string | null;
   } | null;
   gear: {
     statTypes: readonly string[];
@@ -304,9 +306,11 @@ export function calculateStats(
 
   const weapon = student.weapon;
   if (weapon && state.weaponStar > 0) {
-    flat.attack += levelValue(n(weapon.attack1), n(weapon.attack100), state.weaponLevel);
-    flat.maxHp += levelValue(n(weapon.maxHp1), n(weapon.maxHp100), state.weaponLevel);
-    flat.heal += levelValue(n(weapon.heal1), n(weapon.heal100), state.weaponLevel);
+    const weaponLevel = (v1: number | null, v100: number | null) =>
+      levelValue(n(v1), n(v100), state.weaponLevel, weapon.levelUpType);
+    flat.attack += weaponLevel(weapon.attack1, weapon.attack100);
+    flat.maxHp += weaponLevel(weapon.maxHp1, weapon.maxHp100);
+    flat.heal += weaponLevel(weapon.heal1, weapon.heal100);
   }
 
   // 능력 개방 counts only at Lv90 with a 고유 무기, as in 몰루로그 (the game opens it there).
@@ -336,11 +340,19 @@ export function calculateStats(
 
 /**
  * The value at `level` on the line from the Lv1 to the Lv100 value: the step `(level − 1) / 99`
- * is rounded to 4 decimals, the value half up. In integers, so 0.5 never drifts.
+ * is rounded half up to the level-up type's steps (Standard: 4 decimals), the value half up. In
+ * integers, so 0.5 never drifts.
  */
-export function levelValue(v1: number, v100: number, level: number): number {
-  const step = roundHalfUpDiv((level - 1) * 10_000, 99);
-  return roundHalfUpDiv(v1 * 10_000 + (v100 - v1) * step, 10_000);
+export function levelValue(
+  v1: number,
+  v100: number,
+  level: number,
+  levelUpType: string | null = 'Standard',
+): number {
+  const steps =
+    GAME_RULES.LEVEL_STEPS[levelUpType ?? 'Standard'] ?? GAME_RULES.LEVEL_STEPS.Standard;
+  const step = roundHalfUpDiv((level - 1) * steps, 99);
+  return roundHalfUpDiv(v1 * steps + (v100 - v1) * step, steps);
 }
 
 /** The ★ bonus: the level value times (1 + the summed ★ rates), rounded up. */
