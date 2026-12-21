@@ -647,7 +647,11 @@ function StackPart({
   const fromLink =
     from === null ? null : <Link to={`${LIST}/${from}`}>{nameOf(from) ?? '지난 기록'}</Link>;
   let prefillLine: ReactNode = null;
-  if (record?.startStackTyped && fromLink) {
+  // The previous record of the scope may have no end stack (value null): then nothing was filled,
+  // the field stays empty, and only the ask for the game's number shows.
+  if (prefill.value == null) {
+    prefillLine = `게임의 ${colour} 숫자를 적어 주세요.`;
+  } else if (record?.startStackTyped && fromLink) {
     prefillLine = (
       <>
         직접 고친 값이에요. 지난 기록 {fromLink}의 끝 스택은{' '}
@@ -658,8 +662,6 @@ function StackPart({
     prefillLine = <>시작 스택은 지난 기록 {fromLink}의 끝 스택에서 채웠어요. 다르면 고쳐 주세요.</>;
   } else if (prefill.value === 0) {
     prefillLine = '이 스택의 첫 기록이라 0에서 시작해요.';
-  } else if (prefill.value == null) {
-    prefillLine = `게임의 ${colour} 숫자를 적어 주세요.`;
   }
 
   const manual = manualShown(page, form);

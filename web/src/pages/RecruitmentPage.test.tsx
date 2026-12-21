@@ -606,6 +606,36 @@ describe('the form, after review', () => {
     expect(screen.getByText(/직접 고친 값이에요/).textContent).toContain('의 끝 스택은 45예요.');
   });
 
+  it('claims no fill when the last record of the scope has no end stack', async () => {
+    const fresh = banner({ id: 3, pickups: [{ id: 7, name: '코토네' }] });
+    serve({
+      'GET /api/v1/me/recruitment/records/3': () =>
+        Response.json(
+          recordPage({ banner: fresh, record: null, prefill: { value: null, fromBannerId: 2 } }),
+        ),
+    });
+    await open('/me/recruitment/3');
+    const start = screen.getByRole('textbox', { name: '시작 스택' }) as HTMLInputElement;
+    expect(start.value).toBe('');
+    fireEvent.change(start, { target: { value: '40' } });
+    const main = screen.getByRole('main').textContent ?? '';
+    expect(main).not.toContain('null');
+    expect(main).not.toContain('채웠어요');
+    expect(screen.getByText('게임의 파란 숫자를 적어 주세요.')).toBeTruthy();
+  });
+
+  it('says nothing of a previous end stack it does not know on a typed record', async () => {
+    const typed = record({ banner: SAVED.banner, startStackTyped: true, startStack: 50 });
+    serve({
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(recordPage({ record: typed, prefill: { value: null, fromBannerId: 2 } })),
+    });
+    await open('/me/recruitment/1');
+    const main = screen.getByRole('main').textContent ?? '';
+    expect(main).not.toContain('null');
+    expect(main).not.toContain('직접 고친 값이에요');
+  });
+
   it('sends one DELETE however often 삭제 is pressed', async () => {
     const slow = held();
     const server = serve({
