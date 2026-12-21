@@ -224,6 +224,22 @@ describe('dragging a card', () => {
     expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
   });
 
+  // Review 351: moved within its place, then held while the page scrolled: still where it is.
+  it('lands where its place was drawn when moved within it, then held while the page scrolled', async () => {
+    await openEditor();
+    document.elementFromPoint = () => document.querySelector('.edit-steps');
+    await pickUp(STEP);
+    document.getElementById('card-s1')?.closest('li')?.setAttribute('data-dnd-dragging', '');
+    await call('onDragMove', { operation: operation(STEP), to: { x: 10, y: 10 } });
+    await call('onDragMove', { operation: operation(STEP), to: { x: 10, y: 14 } });
+    const moved = boxesMovedDown();
+    scrollUnderPointer();
+    await dropAt(STEP, 10, 14);
+    moved.mockRestore();
+
+    expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
+  });
+
   // QA 351: a jump the library handled but React had not drawn, let go at once, is not still.
   it('lands where it was let go after a move not drawn yet', async () => {
     await openEditor();
@@ -336,6 +352,20 @@ describe('dragging a block', () => {
     },
   );
 
+  it('lands where its place was drawn when moved within it, then held while the page scrolled', async () => {
+    await openEditor();
+    await chooseFirstCard();
+    await pickUp(BLOCK);
+    await pointAt('s2');
+    await call('onDragMove', { operation: operation(BLOCK), to: { x: 10, y: 14 } });
+    const s4 = document.getElementById('card-s4') as HTMLElement;
+    document.elementFromPoint = () => s4;
+    scrollUnderPointer();
+    await dropAt(BLOCK, 10, 14);
+
+    expect(shown()).toEqual(['s1:x', 's2:b3,b4,b1', 's3:', 's4:x,x']);
+  });
+
   it('lands where it was let go after a move not drawn yet', async () => {
     await openEditor();
     await chooseFirstCard();
@@ -437,6 +467,17 @@ describe('dragging a palette chip', () => {
 
     expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 1번째에 추가했습니다.');
     expect(shown()).toHaveLength(5);
+  });
+
+  it('lands where its bar was drawn when moved within its place, then held while the page scrolled', async () => {
+    await openEditor();
+    await carry({ x: 10, y: -10 });
+    await palette('onDragMove', { operation: chip(), to: { x: 10, y: -14 } });
+    document.elementFromPoint = () => document.body;
+    scrollUnderPointer();
+    await letGo(10, -14);
+
+    expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 1번째에 추가했습니다.');
   });
 
   it('lands where it was let go after a move not drawn yet', async () => {
