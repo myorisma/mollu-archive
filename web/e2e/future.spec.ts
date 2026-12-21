@@ -1,5 +1,7 @@
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
+import type { ForecastItem } from '../src/api';
 import { item, pickup, sampleForecast, student } from '../src/testing/forecastFixtures';
+import { whiteBossArt, wordsUnder45 } from './contrast';
 import { expectFits } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -1292,6 +1294,72 @@ for (const width of [1280, 390, 320]) {
         drawn.art.right - 0.5,
       );
     }
+  });
+}
+
+// 52.1, 5.8 (2026-12-21): over a near-white picture the colored type words and the season chip of
+// a boss card pass 4.5:1, on the home, the wide and the small 미래시 cards. The long name pushes the
+// chip right, past the line 1 band. The text shadow is left out of the measure.
+for (const [path, width] of [
+  ['/', 1280],
+  ['/future', 1280],
+  ['/future', 390],
+  ['/future', 320],
+] as const) {
+  test(`at ${width} the boss cards of ${path} keep the type and season words at 4.5:1 over a white picture`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await whiteBossArt(page);
+    const raid = (
+      group: 'ongoing' | 'upcoming',
+      kind: 'total_assault' | 'grand_assault',
+      assault: Pick<NonNullable<ForecastItem['assault']>, 'armorTypes' | 'attackType'>,
+    ) =>
+      item({
+        group,
+        state: 'confirmed',
+        kind,
+        startsAt: group === 'ongoing' ? '2026-12-01T02:00:00Z' : '2026-12-10T02:00:00Z',
+        endsAt: group === 'ongoing' ? '2026-12-08T02:00:00Z' : '2026-12-17T02:00:00Z',
+        assault: {
+          bossKey: 'test',
+          bossName: '시험보스나 FX Mk.0',
+          season: 88,
+          terrain: 'street',
+          portraitUrl: '/images/bosses/banner/test.png',
+          lobbyBgUrl: '/images/bosses/lobby-bg/test/street.png',
+          portraitFace: { x: 50, y: 50, scale: 1 },
+          ...assault,
+        },
+      });
+    // Every type color; 진행 중 has the small cards at 1280, the next ones the wide cards.
+    const forecast = sampleForecast({
+      items: [
+        raid('ongoing', 'total_assault', { armorTypes: ['elastic'], attackType: 'mystic' }),
+        raid('ongoing', 'grand_assault', {
+          armorTypes: ['light', 'heavy', 'special'],
+          attackType: 'pierce',
+        }),
+        raid('upcoming', 'total_assault', { armorTypes: ['elastic'], attackType: 'explosion' }),
+        raid('upcoming', 'grand_assault', {
+          armorTypes: ['light', 'heavy', 'special'],
+          attackType: 'mystic',
+        }),
+      ],
+    });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(path);
+    const cards = page.locator('.future-card.is-boss');
+    await expect(cards.first()).toBeVisible();
+    expect(await cards.count()).toBeGreaterThanOrEqual(2);
+    const under: string[] = [];
+    for (const [index, card] of (await cards.all()).entries()) {
+      await expect(card.locator('.future-season')).toBeVisible();
+      for (const word of await wordsUnder45(page, card)) under.push(`card ${index + 1}: ${word}`);
+    }
+    expect(under).toEqual([]);
   });
 }
 
