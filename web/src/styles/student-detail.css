@@ -1024,6 +1024,18 @@
   }
 }
 
+/* From 88rem: facts 26rem · 소개 up to 40rem · 좋아하는 선물 the rest, 16px apart; the gift groups
+   stack in their column (68.8 "프로필 on a wide screen"). */
+@container sd (inline-size >= 88rem) {
+  .sd-profile {
+    grid-template-columns: 26rem minmax(0, 40rem) minmax(0, 1fr);
+  }
+
+  .sd-profile-side {
+    display: contents;
+  }
+}
+
 .sd-profile-side {
   display: grid;
   gap: var(--space-4);
@@ -1059,36 +1071,69 @@
   align-items: center;
 }
 
+/* 소개 (68.8): the text capped at about 40–45 Korean characters a line. */
 .sd-intro {
+  max-inline-size: 40em;
   margin: 0 0 var(--space-3);
 }
 
+/* The gift groups (68.8): under 56rem, groups after the first have 16px above and a 1px --line
+   rule; from 56rem each is a panel, side by side where two fit. */
 .sd-gift-group + .sd-gift-group {
   margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
 }
 
+@container sd (inline-size >= 56rem) {
+  .sd-gift-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .sd-gift-group,
+  .sd-gift-group + .sd-gift-group {
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-m);
+    background: var(--fog);
+  }
+}
+
+/* A grade's h3 (68.8): the face 28px, the word, the count; one line. The top grade's word pink. */
 .page .sd-gift-grade {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   margin: 0 0 var(--space-2);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
+  color: var(--ink-deep);
+  font-size: var(--size-sm);
+  white-space: nowrap;
 }
 
-.page .sd-gift-grade.is-best,
-.page .sd-gift-grade.is-love {
-  color: var(--stack-limited);
+.page .sd-gift-grade.is-best {
+  color: var(--gift-best);
 }
 
 .sd-gift-face {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
 }
 
 .sd-gift-count {
   color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* From 88rem the gift groups stack in their column (after the 56rem grid, so it wins). */
+@container sd (inline-size >= 88rem) {
+  .sd-gift-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .sd-gifts {

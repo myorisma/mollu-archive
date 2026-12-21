@@ -61,20 +61,22 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
         {groups.length > 0 && (
           <section className="sd-card" aria-labelledby="sd-gifts-title">
             <h2 id="sd-gifts-title">좋아하는 선물</h2>
-            {groups.map((group) => (
-              <div key={group.grade} className="sd-gift-group">
-                <h3 className={`sd-gift-grade is-${group.grade}`}>
-                  <GradeFace url={GRADE_FACES[group.grade]} />
-                  {group.label}
-                  <span className="sd-gift-count">{group.gifts.length}개</span>
-                </h3>
-                <ul className="sd-gifts">
-                  {group.gifts.map((gift) => (
-                    <GiftTile key={gift.id} gift={gift} />
-                  ))}
-                </ul>
-              </div>
-            ))}
+            <div className="sd-gift-groups">
+              {groups.map((group) => (
+                <div key={group.grade} className="sd-gift-group">
+                  <h3 className={`sd-gift-grade is-${group.grade}`}>
+                    <GradeFace url={GRADE_FACES[group.grade]} />
+                    {group.label}
+                    <span className="sd-gift-count">{group.gifts.length}개</span>
+                  </h3>
+                  <ul className="sd-gifts">
+                    {group.gifts.map((gift) => (
+                      <GiftTile key={gift.id} gift={gift} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           </section>
         )}
       </div>

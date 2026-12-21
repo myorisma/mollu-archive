@@ -16,6 +16,12 @@ const FORM_1 = detailStudent(96_001, '세리나(크리스마스)', {
   portraitUrl: null,
   imageUrl: null,
   recruitKind: 'limited',
+  favoriteGifts: [
+    { id: 1, name: '가짜 선물 하나', grade: 'best', iconUrl: null },
+    { id: 2, name: '가짜 선물 둘', grade: 'love', iconUrl: null },
+    { id: 3, name: '가짜 선물 셋', grade: 'love', iconUrl: null },
+    { id: 4, name: '가짜 선물 넷', grade: 'like', iconUrl: null },
+  ],
 });
 const FORM_2 = detailStudent(96_002, '세리나(크리스마스)', {
   formNo: 2,
