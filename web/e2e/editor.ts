@@ -320,28 +320,64 @@ export async function hideAriaReflection(page: Page): Promise<void> {
   }, ARIA_ELEMENT_PROPERTIES);
 }
 
+/** How long [animationsEnded] waits before it fails, naming what is still running. */
+const ANIMATION_WAIT_MS = 5000;
+
 /**
  * Waits until no animation or transition that ends is running: axe would read a toast half faded
- * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
- * that causes it, so two frames pass before each look.
+ * in, or a link still on its way to the dark theme's colour. Before every look it waits two
+ * animation frames (raced against 1s, so a page that draws none does not hang) and flushes style,
+ * because a new element's animation, or a transition after a change, is not listed by
+ * getAnimations() until a rendering update (WebKit in CI: a toast read mid fade-in, run
+ * 50715521710). Running and pending ones count. It is done at the second look in a row with none,
+ * 40ms apart, and fails after [ANIMATION_WAIT_MS], naming what still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    for (;;) {
-      await frame();
-      await frame();
-      const running = document
+  // A page behind another one is not drawn, so its animations do not move on.
+  await page.bringToFront();
+  const still = await page.evaluate(async (limit) => {
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    // A change of the page starts its transitions at the next style update: force one before a look.
+    const flush = () => {
+      getComputedStyle(document.body).color;
+      document.body.getBoundingClientRect();
+    };
+    const running = () => {
+      flush();
+      return document
         .getAnimations()
         .filter(
           (animation) =>
-            animation.playState === 'running' &&
+            (animation.playState === 'running' || animation.pending) &&
             animation.effect?.getComputedTiming().endTime !== Infinity,
         );
-      if (running.length === 0) return;
-      await Promise.allSettled(running.map((animation) => animation.finished));
+    };
+    const describe = (animation: Animation) => {
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      const name =
+        animation instanceof CSSAnimation
+          ? animation.animationName
+          : animation instanceof CSSTransition
+            ? animation.transitionProperty
+            : animation.id;
+      return `${target?.tagName.toLowerCase()}.${target?.getAttribute('class')} ${name}`;
+    };
+    const deadline = performance.now() + limit;
+    // Two frames before each look, so a look follows a rendering update: in the WebKit of CI a new
+    // element's CSS animation is not listed by getAnimations() until one (a toast, seen mid fade-in
+    // by axe, CI run 50715521710). The page is in front, so they come at once; the 1s keeps a page
+    // that draws none from hanging.
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    for (let quiet = 0; quiet < 2; ) {
+      await Promise.race([frame().then(frame), pause(1000)]);
+      await pause(40);
+      if (running().length === 0) quiet++;
+      else if (performance.now() > deadline) return running().map(describe);
+      else quiet = 0;
     }
-  });
+    return [];
+  }, ANIMATION_WAIT_MS);
+  expect(still, `animations still running after ${ANIMATION_WAIT_MS}ms`).toEqual([]);
 }
 
 /**
