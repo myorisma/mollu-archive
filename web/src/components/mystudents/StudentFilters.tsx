@@ -44,28 +44,40 @@ export type FilterState = {
   setFilter: (filter: StudentFilter) => void;
   order: SortOrder;
   setOrder: (order: SortOrder) => void;
-  view: ViewMode;
-  setView: (view: ViewMode) => void;
-  /** 몰루로그에서 가져오기 (67.4), the focus back to [opener]; false when it cannot open now. */
-  openImport: (opener: HTMLButtonElement | null) => boolean;
+  /** The orders offered; all four when left out (학생부 has 최신순 and 이름순, direction.md 68.1). */
+  orders?: readonly SortOrder[];
+  /** 보기 방식 and the 보유 group: 내 학생's; 학생부 has neither, nobody owns a student there (68.1). */
+  view?: ViewMode;
+  setView?: (view: ViewMode) => void;
+  /**
+   * 몰루로그에서 가져오기 (67.4), the focus back to [opener]; false when it cannot open now. No link
+   * when left out (학생부).
+   */
+  openImport?: (opener: HTMLButtonElement | null) => boolean;
 };
 
-const ATTACK_TYPES: readonly Student['attackType'][] = [
+export const ATTACK_TYPES: readonly Student['attackType'][] = [
   'explosion',
   'pierce',
   'mystic',
   'sonic',
   'chemical',
 ];
-const DEFENSE_TYPES: readonly Student['defenseType'][] = [
+export const DEFENSE_TYPES: readonly Student['defenseType'][] = [
   'light',
   'heavy',
   'special',
   'elastic',
   'composite',
 ];
-const TACTIC_ROLES: readonly TacticRole[] = ['dealer', 'tanker', 'healer', 'supporter', 'vehicle'];
-const POSITIONS: readonly { value: Position; en: string; ko: string }[] = [
+export const TACTIC_ROLES: readonly TacticRole[] = [
+  'dealer',
+  'tanker',
+  'healer',
+  'supporter',
+  'vehicle',
+];
+export const POSITIONS: readonly { value: Position; en: string; ko: string }[] = [
   { value: 'front', en: 'FRONT', ko: '앞' },
   { value: 'middle', en: 'MIDDLE', ko: '중간' },
   { value: 'back', en: 'BACK', ko: '뒤' },
@@ -75,7 +87,7 @@ const OWNERSHIP: readonly { value: Ownership; label: string }[] = [
   { value: 'missing', label: '미보유' },
 ];
 
-const CLASSES: readonly { value: Student['role']; en: string; ko: string }[] = [
+export const CLASSES: readonly { value: Student['role']; en: string; ko: string }[] = [
   { value: 'striker', en: 'STRIKER', ko: '스트라이커' },
   { value: 'special', en: 'SPECIAL', ko: '스페셜' },
 ];
@@ -141,7 +153,7 @@ function RoleIcon({ role }: { role: TacticRole }) {
  * (not in the 표 view), 클래스, 공격 타입, 방어 타입, 포지션, 역할.
  */
 export function FilterGroups({ state, withView }: { state: FilterState; withView: boolean }) {
-  const { filter, setFilter, order, setOrder, view, setView } = state;
+  const { filter, setFilter, order, setOrder, orders = SORT_ORDERS, view, setView } = state;
   const searchId = useId();
   const set = (part: Partial<StudentFilter>) => setFilter({ ...filter, ...part });
   return (
@@ -162,7 +174,7 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
           onClear={() => set({ query: '' })}
         />
       </div>
-      {withView && (
+      {withView && view && setView && (
         <fieldset className="mys-group">
           <legend className="mys-legend">보기 방식</legend>
           <ViewPlate view={view} setView={setView} />
@@ -170,7 +182,7 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
       )}
       <Group
         legend="정렬"
-        parts={SORT_ORDERS.map((value) => ({
+        parts={orders.map((value) => ({
           value,
           label:
             value === 'star' ? (
@@ -381,7 +393,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
 
   return (
     <div className="mys-top">
-      <ViewPlate view={state.view} setView={state.setView} />
+      {state.view && state.setView && <ViewPlate view={state.view} setView={state.setView} />}
       <div ref={box} className="mys-dropdown-box">
         <button
           ref={button}
@@ -396,11 +408,13 @@ export function DropdownFilters({ state }: { state: FilterState }) {
         <ResetAction state={state} focusNext={() => button.current?.focus()} />
         <div id={panelId} className="mys-dropdown" hidden={!open}>
           <FilterGroups state={state} withView={false} />
-          <ImportLink
-            onPress={() => {
-              if (state.openImport(button.current)) setOpen(false);
-            }}
-          />
+          {state.openImport && (
+            <ImportLink
+              onPress={() => {
+                if (state.openImport?.(button.current)) setOpen(false);
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -427,11 +441,13 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
       {open && (
         <Sheet onClose={() => setOpen(false)} returnFocus={button}>
           <FilterGroups state={state} withView />
-          <ImportLink
-            onPress={() => {
-              if (state.openImport(button.current)) setOpen(false);
-            }}
-          />
+          {state.openImport && (
+            <ImportLink
+              onPress={() => {
+                if (state.openImport?.(button.current)) setOpen(false);
+              }}
+            />
+          )}
           <p className="mys-sheet-foot">
             <button
               type="button"

@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { fetchStudents, type Student, type StudentList } from '../api';
+import {
+  DropdownFilters,
+  type FilterState,
+  SheetFilters,
+  SidePanel,
+} from '../components/mystudents/StudentFilters';
+import { PortraitName, PortraitPicture } from '../components/StudentPortrait';
+import { errorMessage } from '../errorMessages';
+import {
+  defaultSort,
+  EMPTY_FILTER,
+  filterCount,
+  type SortOrder,
+  type StudentFilter,
+} from '../myStudents';
+import {
+  BOOK_ORDERS,
+  BOOK_PATH,
+  bookCountLine,
+  bookQuery,
+  filterBook,
+  parseBook,
+  sortBook,
+} from '../studentBook';
+import { useArrivalFocus } from '../useArrivalFocus';
+import { useFilterPlace } from './MyStudentsPage';
+
+const TITLE = '학생부';
+
+/**
+ * `/students` (spec 7 "학생부"; Step 12 plan 5.1; direction.md 68.1): every student, Japan-only ones
+ * too, as 내 학생's grid of portrait cards with its filters and sorts less what is about the member.
+ * Open to everyone. A card is a link to the student's detail. The filters and the order live in
+ * the address, replaced as they change, so Back from a detail finds the same grid.
+ */
+export function StudentBookPage() {
+  const [data, setData] = useState<StudentList | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 다시 시도 (attempt) asks again
+  useEffect(() => {
+    const controller = new AbortController();
+    setFailed(null);
+    fetchStudents(controller.signal)
+      .then(setData)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setFailed(error);
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  // Until the list says otherwise, some student has a 출시일 (the default order is 최신순).
+  const defaultOrder = defaultSort(data?.anyReleasedOn ?? true);
+  const { filter, order, setBoth } = useAddressFilter(defaultOrder);
+  const state: FilterState = {
+    filter,
+    setFilter: (next) => setBoth(next, order),
+    order,
+    setOrder: (next) => setBoth(filter, next),
+    orders: BOOK_ORDERS,
+  };
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  useArrivalFocus(heading);
+  const box = useRef<HTMLDivElement>(null);
+  const count = useRef<HTMLParagraphElement>(null);
+  const place = useFilterPlace(box, false);
+  const shown = useMemo(
+    () => (data ? sortBook(filterBook(data.students, filter), order) : []),
+    [data, filter, order],
+  );
+  const line = bookCountLine(shown, order);
+
+  return (
+    <div className="mys">
+      <title>{`${TITLE} · 몰루 아카이브`}</title>
+      <h1 ref={heading} tabIndex={-1}>
+        {TITLE}
+      </h1>
+      <p className="mys-lead">학생을 누르면 학생 정보와 이 학생이 쓰인 택틱을 볼 수 있습니다.</p>
+      <div ref={box} className={`mys-body is-${place}`}>
+        <div className="mys-main">
+          {place === 'dropdown' && <DropdownFilters state={state} />}
+          {/* The count line keeps its height while loading (68.1 "States"). */}
+          <p ref={count} className="mys-count" aria-live="polite" tabIndex={-1}>
+            {data && (
+              <>
+                <span className="mys-count-n">{line.count}</span>{' '}
+                <span className="mys-count-detail">{line.detail}</span>
+              </>
+            )}
+          </p>
+          {data ? (
+            shown.length === 0 ? (
+              <div className="list-empty">
+                <p className="list-empty-title">조건에 맞는 학생이 없습니다.</p>
+                {filterCount(filter, false) > 0 && (
+                  <p>
+                    <button
+                      type="button"
+                      className="text-action"
+                      onClick={() => {
+                        count.current?.focus();
+                        state.setFilter(EMPTY_FILTER);
+                      }}
+                    >
+                      필터 초기화
+                    </button>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <ul className="mys-grid" aria-label="학생 목록">
+                {shown.map((student) => (
+                  <BookCard key={student.id} student={student} />
+                ))}
+              </ul>
+            )
+          ) : failed ? (
+            <div role="alert" className="error">
+              <p>{errorMessage(failed, '학생 목록을 불러오지 못했습니다.')}</p>
+              <p>
+                <button
+                  type="button"
+                  className="text-action"
+                  onClick={() => setAttempt(attempt + 1)}
+                >
+                  다시 시도
+                </button>
+              </p>
+            </div>
+          ) : (
+            <p role="status">불러오는 중입니다.</p>
+          )}
+        </div>
+        {place === 'side' && (
+          <div className="mys-side">
+            <SidePanel state={state} />
+          </div>
+        )}
+        {place === 'sheet' && <SheetFilters state={state} shown={shown.length} />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The filter and the order, kept in the address with replace (68.1). The page holds what was
+ * last written, so typing in the name field never waits on the router; an address it did not
+ * write (the menu's 학생부 pressed on a filtered page) is read again.
+ */
+function useAddressFilter(defaultOrder: SortOrder) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [search, setSearch] = useState(location.search);
+  const written = useRef(location.search);
+  if (location.search !== written.current) {
+    written.current = location.search;
+    setSearch(location.search);
+  }
+  const { filter, order } = parseBook(search, defaultOrder);
+  const setBoth = (nextFilter: StudentFilter, nextOrder: SortOrder) => {
+    const query = bookQuery(nextFilter, nextOrder, defaultOrder);
+    const next = query === '' ? '' : `?${query}`;
+    written.current = next;
+    setSearch(next);
+    navigate(`${BOOK_PATH}${next}`, { replace: true });
+  };
+  return { filter, order, setBoth };
+}
+
+/**
+ * One student (68.1 "Card"): 내 학생's portrait card in colour with no star band, the whole card a
+ * link to the detail. A Japan-only student gets the pickup band "일본" over the portrait's foot,
+ * after the name in the DOM: the link reads "안나, 일본".
+ */
+function BookCard({ student }: { student: Student }) {
+  return (
+    <li className="portrait portrait-small mys-card">
+      <Link className="mys-card-button book-card" to={`${BOOK_PATH}/${student.id}`}>
+        <PortraitPicture collectionUrl={student.collectionUrl} imageUrl={student.imageUrl} />
+        <PortraitName name={student.name} />
+        {!student.releasedGlobal && (
+          <>
+            <span className="visually-hidden">, </span>
+            <span className="portrait-badge">
+              <span>일본</span>
+            </span>
+          </>
+        )}
+      </Link>
+    </li>
+  );
+}

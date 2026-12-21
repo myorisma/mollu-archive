@@ -1,0 +1,7 @@
+/* 학생부 (direction.md 68.1) ------------------------------------------------------------------------ */
+
+/* The page is 내 학생's (my-students.css); a card is a link, whose hover turns the name
+   --link-hover. The costume line keeps its muted colour. */
+.book-card:hover .portrait-base {
+  color: var(--link-hover);
+}

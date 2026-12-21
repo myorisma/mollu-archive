@@ -34,6 +34,7 @@ import { PrivacyPage } from './pages/PrivacyPage';
 import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ReferencesPage } from './pages/ReferencesPage';
+import { StudentBookPage } from './pages/StudentBookPage';
 import { TacticListPage } from './pages/TacticListPage';
 import { TacticPage } from './pages/TacticPage';
 import { TacticPopupPage } from './pages/TacticPopupPage';
@@ -123,6 +124,7 @@ export const routes: RouteObject[] = [
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
       // Reached from the home only; no menu item (spec 7).
       { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
+      { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
       { path: 'tactics', caseSensitive: true, element: <TacticListPage /> },
       { path: 'tactics/new', caseSensitive: true, element: <NewTacticPage /> },
       { path: 'tactics/:publicId', caseSensitive: true, element: <TacticRoute /> },
