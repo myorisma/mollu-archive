@@ -325,11 +325,12 @@ const ANIMATION_WAIT_MS = 5000;
 
 /**
  * Waits until no animation or transition that ends is running: axe would read a toast half faded
- * in, or a link still on its way to the dark theme's colour. One can start a frame after the change
- * that causes it, and one not yet drawn is `pending`, not running (a slow machine, WebKit): so it
- * looks every 40ms, counts the pending too, and is done at the second look in a row with none. It
- * polls with timers, which run in every page, and not for ever: after [ANIMATION_WAIT_MS] it fails
- * naming what still runs.
+ * in, or a link still on its way to the dark theme's colour. Before every look it waits two
+ * animation frames (raced against 1s, so a page that draws none does not hang) and flushes style,
+ * because a new element's animation, or a transition after a change, is not listed by
+ * getAnimations() until a rendering update (WebKit in CI: a toast read mid fade-in, run
+ * 50715521710). Running and pending ones count. It is done at the second look in a row with none,
+ * 40ms apart, and fails after [ANIMATION_WAIT_MS], naming what still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
   // A page behind another one is not drawn, so its animations do not move on.
