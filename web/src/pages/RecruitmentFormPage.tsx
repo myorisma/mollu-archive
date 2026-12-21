@@ -386,6 +386,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
  */
 const periods = new Map<number, Promise<RecruitmentBanner[]>>();
 
+/** Test-only: forgets every period, so one test's banners never answer another's. */
+export function forgetPeriodsForTests() {
+  periods.clear();
+}
+
 async function findPeriod(periodId: number): Promise<RecruitmentBanner[]> {
   for (let page = 0; ; page++) {
     const found = await fetchRecruitmentBanners({ page });

@@ -16,11 +16,13 @@ import {
 } from '../testing/fakeServer';
 import { banner, record } from '../testing/recruitmentFixtures';
 import { doneToast } from '../testing/toasts';
+import { forgetPeriodsForTests } from './RecruitmentFormPage';
 
 afterEach(() => {
   cleanup();
   clearCsrfCookie();
   vi.unstubAllGlobals();
+  forgetPeriodsForTests();
 });
 
 function student(id: number, name: string, starGrade = 3): Student {
