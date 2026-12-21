@@ -191,7 +191,20 @@ export async function signUp(page: Page, subject: string, name: string): Promise
   });
   const sent = (request: Request) => request.url().endsWith('/api/v1/signup');
   page.on('request', (request) => sent(request) && asked.push('sent'));
-  page.on('response', (response) => sent(response.request()) && asked.push(`${response.status()}`));
+  page.on('response', async (response) => {
+    if (!sent(response.request())) return;
+    // The answer's body (which login waits, whether sign-up is open) and whether the SESSION cookie
+    // went with the request: a 200 with no login waiting is told apart from a cookie that was lost.
+    const headers: Record<string, string> = await response
+      .request()
+      .allHeaders()
+      .catch(() => ({}));
+    const cookie = headers.cookie ?? '';
+    const body = await response.text().catch(() => '?');
+    asked.push(
+      `${response.status()} (SESSION cookie sent: ${/(^|; )SESSION=/.test(cookie)}) ${body}`,
+    );
+  });
   page.on(
     'requestfailed',
     (request) => sent(request) && asked.push(`failed: ${request.failure()?.errorText}`),

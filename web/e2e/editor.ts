@@ -362,10 +362,13 @@ async function animationsEnded(page: Page): Promise<void> {
       return `${target?.tagName.toLowerCase()}.${target?.getAttribute('class')} ${name}`;
     };
     const deadline = performance.now() + limit;
-    // Two frames first, as long as the page draws any (a page behind another one does not).
+    // Two frames before each look, so a look follows a rendering update: in the WebKit of CI a new
+    // element's CSS animation is not listed by getAnimations() until one (a toast, seen mid fade-in
+    // by axe, CI run 50715521710). The page is in front, so they come at once; the 1s keeps a page
+    // that draws none from hanging.
     const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    await Promise.race([frame().then(frame), pause(100)]);
     for (let quiet = 0; quiet < 2; ) {
+      await Promise.race([frame().then(frame), pause(1000)]);
       await pause(40);
       if (running().length === 0) quiet++;
       else if (performance.now() > deadline) return running().map(describe);
