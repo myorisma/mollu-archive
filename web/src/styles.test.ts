@@ -607,6 +607,9 @@ describe('the type', () => {
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
       '.rr-values small: var(--size-2xs)',
+      '.rr-stat-table thead th: var(--size-2xs)',
+      '.rr-stat-table small: var(--size-2xs)',
+      '.rr-stat-chips li: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).

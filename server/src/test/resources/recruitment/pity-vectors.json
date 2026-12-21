@@ -1,0 +1,334 @@
+{
+  "_comment": "The 천장 rule of recruitment record plan 5.2 to 5.4 (derive) and the per-record warnings of 5.3, as test vectors. The server is the reference: RecruitmentPityVectorsTest checks RecruitmentPity against this file, and the screen's port (web/src/recruitmentPity.ts) is checked against the same file by recruitmentPity.test.ts, so the two cannot drift apart. s start stack, n all pulls, e end stack, k copies of this banner's pickup, others the ★3 entries that are not this banner's pickup (null: students not named). A derive expect of null is manual (k ≥ 2 beyond the bound).",
+  "derive": [
+    {
+      "name": "the official example: stack 58, a 10-pull with the pickup on the 3rd, leaves 7",
+      "s": 58,
+      "n": 10,
+      "e": 7,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "natural"
+        ],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 0, the pulls cross 100",
+      "s": 90,
+      "n": 20,
+      "e": 110,
+      "k": 0,
+      "expect": {
+        "tags": [],
+        "halfFailures": 1
+      }
+    },
+    {
+      "name": "k = 0, the last pull is the 100th",
+      "s": 99,
+      "n": 1,
+      "e": 100,
+      "k": 0,
+      "expect": {
+        "tags": [],
+        "halfFailures": 1
+      }
+    },
+    {
+      "name": "k = 0, below 100",
+      "s": 10,
+      "n": 20,
+      "e": 30,
+      "k": 0,
+      "expect": {
+        "tags": [],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 0, already past 100 at the start",
+      "s": 120,
+      "n": 10,
+      "e": 130,
+      "k": 0,
+      "expect": {
+        "tags": [],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 0, ends on 99",
+      "s": 0,
+      "n": 99,
+      "e": 99,
+      "k": 0,
+      "expect": {
+        "tags": [],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 1, c = 100 is 반천장",
+      "s": 37,
+      "n": 70,
+      "e": 7,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "half"
+        ],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 1, c = 200 is 천장",
+      "s": 150,
+      "n": 60,
+      "e": 10,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "ceiling"
+        ],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 1, c = 200 after crossing 100 is 천장 with a 반천장 실패",
+      "s": 90,
+      "n": 120,
+      "e": 10,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "ceiling"
+        ],
+        "halfFailures": 1
+      }
+    },
+    {
+      "name": "k = 1, crossed 100 before the pickup",
+      "s": 45,
+      "n": 70,
+      "e": 7,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "natural"
+        ],
+        "halfFailures": 1
+      }
+    },
+    {
+      "name": "k = 1, E of 100 or more adds a 반천장 실패",
+      "s": 10,
+      "n": 105,
+      "e": 100,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "natural"
+        ],
+        "halfFailures": 1
+      }
+    },
+    {
+      "name": "k = 1, a failure before and one after the pickup",
+      "s": 90,
+      "n": 160,
+      "e": 100,
+      "k": 1,
+      "expect": {
+        "tags": [
+          "natural"
+        ],
+        "halfFailures": 2
+      }
+    },
+    {
+      "name": "k = 2 within the bound, E of 100 or more",
+      "s": 0,
+      "n": 150,
+      "e": 120,
+      "k": 2,
+      "expect": {
+        "tags": [
+          "natural",
+          "natural"
+        ],
+        "halfFailures": 1
+      }
+    },
+    {
+      "name": "k = 2, bound 29",
+      "s": 10,
+      "n": 30,
+      "e": 10,
+      "k": 2,
+      "expect": {
+        "tags": [
+          "natural",
+          "natural"
+        ],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 2, bound 99 is still auto",
+      "s": 80,
+      "n": 30,
+      "e": 10,
+      "k": 2,
+      "expect": {
+        "tags": [
+          "natural",
+          "natural"
+        ],
+        "halfFailures": 0
+      }
+    },
+    {
+      "name": "k = 2, bound 100 is manual",
+      "s": 81,
+      "n": 30,
+      "e": 10,
+      "k": 2,
+      "expect": null
+    },
+    {
+      "name": "k = 3, i − 1 of 100 or more is manual",
+      "s": 0,
+      "n": 120,
+      "e": 10,
+      "k": 3,
+      "expect": null
+    }
+  ],
+  "warnings": [
+    {
+      "name": "the official example has none",
+      "s": 58,
+      "n": 10,
+      "e": 7,
+      "k": 1,
+      "others": 0,
+      "expect": []
+    },
+    {
+      "name": "k ≥ 1, E above N − k",
+      "s": 10,
+      "n": 10,
+      "e": 9,
+      "k": 2,
+      "others": 1,
+      "expect": [
+        {
+          "code": "endStackRange",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "name": "k = 1, the pickup past 200",
+      "s": 190,
+      "n": 30,
+      "e": 10,
+      "k": 1,
+      "others": 2,
+      "expect": [
+        {
+          "code": "pastCeiling",
+          "value": 210
+        }
+      ]
+    },
+    {
+      "name": "k = 0, E must be S + N",
+      "s": 10,
+      "n": 20,
+      "e": 25,
+      "k": 0,
+      "others": 0,
+      "expect": [
+        {
+          "code": "endStackNoPickup",
+          "value": 30
+        }
+      ]
+    },
+    {
+      "name": "k = 0, E = S + N may exceed N",
+      "s": 50,
+      "n": 10,
+      "e": 60,
+      "k": 0,
+      "others": 0,
+      "expect": []
+    },
+    {
+      "name": "k = 0, 200 guarantees the pickup",
+      "s": 150,
+      "n": 50,
+      "e": 199,
+      "k": 0,
+      "others": 1,
+      "expect": [
+        {
+          "code": "endStackNoPickup",
+          "value": 200
+        },
+        {
+          "code": "ceilingMissed"
+        }
+      ]
+    },
+    {
+      "name": "a derived 반천장 실패 with no other ★3",
+      "s": 45,
+      "n": 70,
+      "e": 7,
+      "k": 1,
+      "others": 0,
+      "expect": [
+        {
+          "code": "halfFailureWithoutOther",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "a derived 반천장 실패 with another ★3",
+      "s": 45,
+      "n": 70,
+      "e": 7,
+      "k": 1,
+      "others": 1,
+      "expect": []
+    },
+    {
+      "name": "students not named: nothing to check",
+      "s": 45,
+      "n": 70,
+      "e": 7,
+      "k": 1,
+      "others": null,
+      "expect": []
+    },
+    {
+      "name": "k = 0 crossing 100 with no other ★3",
+      "s": 90,
+      "n": 20,
+      "e": 110,
+      "k": 0,
+      "others": 0,
+      "expect": [
+        {
+          "code": "halfFailureWithoutOther",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 // 내 모집 기록 (recruitment record plan; direction.md 63): the words and numbers the list and the
-// form show, from what the API gives. The pity rule itself is the server's: nothing here derives
-// a tag or a warning.
+// form show, from what the API gives. The form's live result (63.6) runs the port of the server's
+// 천장 rule (recruitmentPity.ts) on what is typed; the saved record is still the server's.
 import type {
   RecruitmentBanner,
   RecruitmentPeriodRecords,
@@ -9,6 +9,7 @@ import type {
   RecruitmentWarning,
   StackPrefill,
 } from './api';
+import { type Derived, derive, pityWarnings } from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
 
 export type BannerType = RecruitmentBanner['type'];
@@ -99,7 +100,17 @@ export function savedText(updatedAt: string): string {
   return `${dayText(updatedAt)} 기록`;
 }
 
-const count = (value: number) => value.toLocaleString('ko-KR');
+export const count = (value: number) => value.toLocaleString('ko-KR');
+
+/** "3.66%" of 통계 (63.3); null with nothing to divide by. */
+export function rateText(part: number, whole: number): string | null {
+  return whole > 0 ? `${((part / whole) * 100).toFixed(2)}%` : null;
+}
+
+/** 픽업 1명당: the pulls with named students per pickup copy, "—" with none. */
+export function perPickupText(namedPulls: number, pickups: number): string {
+  return pickups > 0 ? `${count(Math.round((namedPulls / pickups) * 10) / 10)}회` : '—';
+}
 
 /** The period's mileage (plan 4.3), from 2026-11-10 only. */
 export function mileageText(period: RecruitmentPeriodRecords): string | null {
@@ -316,7 +327,7 @@ export function formOf(
       students: [],
       startStack: text(prefill.value),
       endStack: '',
-      halfFailures: '0',
+      halfFailures: '',
       memo: '',
       ownChoice: false,
     };
@@ -327,14 +338,20 @@ export function formOf(
     freePulls: text(record.freePulls),
     star3Count: text(record.star3Count),
     studentsUnnamed: record.studentsUnnamed,
+    // A tag or count the rule gave stays the rule's (empty), so it follows what is typed; the
+    // member's own ones, and the values a 직접 고르기 pin froze, stay as saved.
     students: record.students.map((student) => ({
       studentId: student.studentId,
       kind: student.kind,
-      pityTag: student.pityTag ?? null,
+      pityTag:
+        student.tagSource === 'manual' || record.ownChoice ? (student.pityTag ?? null) : null,
     })),
     startStack: text(record.startStack ?? prefill.value),
     endStack: text(record.endStack),
-    halfFailures: text(record.halfFailures),
+    halfFailures:
+      record.ownChoice || record.halfFailures !== (record.derivedHalfFailures ?? 0)
+        ? text(record.halfFailures)
+        : '',
     memo: record.memo ?? '',
     ownChoice: record.ownChoice,
   };
@@ -407,7 +424,7 @@ export function requestOf(
         })),
     startStack: stack === 'full' ? optional(form.startStack) : null,
     endStack: stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null,
-    manualHalfFailures: manual ? numberOf(form.halfFailures) : null,
+    manualHalfFailures: manual ? optional(form.halfFailures) : null,
     memo: form.memo === '' ? null : form.memo,
     ownChoice: form.ownChoice,
   };
@@ -417,10 +434,193 @@ export function requestOf(
  * The chips again after a banner change: each student is a pickup of the new banner or not, and no
  * tag stays (a tag on a student who is no pickup is refused by the server).
  */
-export function rekind(students: FormStudent[], pickupIds: number[]): FormStudent[] {
+export function rekind(
+  students: FormStudent[],
+  pickupIds: number[],
+  otherPickupIds: number[] = [],
+): FormStudent[] {
   return students.map((student) => ({
     studentId: student.studentId,
-    kind: pickupIds.includes(student.studentId) ? 'pickup' : 'other',
+    kind: kindOf(student.studentId, pickupIds, otherPickupIds),
     pityTag: null,
   }));
+}
+
+/** 63.4 row 4: this banner's pickup, another banner's pickup of the same period, or any ★3. */
+export function kindOf(
+  studentId: number,
+  pickupIds: number[],
+  otherPickupIds: number[],
+): StudentKind {
+  if (pickupIds.includes(studentId)) return 'pickup';
+  return otherPickupIds.includes(studentId) ? 'otherPickup' : 'other';
+}
+
+// The live result (63.6; plan 5.4, 12.7): what the server would make of what is typed now.
+
+export type Live = {
+  start: number | null;
+  end: number | null;
+  pulls: number;
+  /** Copies of this banner's pickup student. */
+  k: number;
+  reason: ManualReason | null;
+  derived: Derived | null;
+  warnings: RecruitmentWarning[];
+};
+
+/** Warnings that look at the member's other records: kept as the server last gave them. */
+const ACROSS: RecruitmentWarning['code'][] = [
+  'missingRecord',
+  'sameScopeInPeriod',
+  'otherScopeEnd',
+];
+
+/**
+ * The server's evaluation of one record (RecruitmentBook.evaluate) on the typed form. [star3Pickups]
+ * counts the banner's pickups whose first grade is ★3; [saved] is the record as last saved.
+ */
+export function liveOf({
+  banner,
+  star3Pickups,
+  form,
+  prefill,
+  pityAuto,
+  saved,
+}: {
+  banner: RecruitmentBanner;
+  star3Pickups: number;
+  form: RecordForm;
+  prefill: StackPrefill;
+  pityAuto: boolean;
+  saved: RecruitmentRecord | null | undefined;
+}): Live {
+  const stack = bannerStack(banner);
+  const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
+  // An empty start stack is stored as the prefill, as the server does (startStackOf).
+  const start =
+    stack !== 'full'
+      ? null
+      : form.startStack === ''
+        ? (prefill.value ?? null)
+        : Number(form.startStack);
+  const end = stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null;
+  const students = form.studentsUnnamed ? [] : form.students;
+  const k = students.filter((student) => student.kind === 'pickup').length;
+  const base: ManualReason | null =
+    stack === 'before'
+      ? 'beforeRule'
+      : stack === 'endOnly'
+        ? 'straddlesRule'
+        : stack === 'none'
+          ? 'noScope'
+          : star3Pickups > 1
+            ? 'twoPickups'
+            : form.studentsUnnamed
+              ? 'studentsUnnamed'
+              : start === null
+                ? 'noStartStack'
+                : end === null
+                  ? 'noEndStack'
+                  : null;
+  const derived =
+    base === null && start !== null && end !== null ? derive(start, pulls, end, k) : null;
+  const own = form.ownChoice || saved?.manualReason === 'ownChoice';
+  const reason: ManualReason | null =
+    base ??
+    (derived === null ? 'pickupsBeyondBound' : !pityAuto ? 'settingOff' : own ? 'ownChoice' : null);
+
+  const warnings: RecruitmentWarning[] = [];
+  if (!form.studentsUnnamed && numberOf(form.star3Count) !== students.length) {
+    warnings.push({ code: 'star3CountMismatch', value: students.length });
+  }
+  if (
+    stack === 'full' &&
+    star3Pickups === 1 &&
+    !form.studentsUnnamed &&
+    start !== null &&
+    end !== null
+  ) {
+    warnings.push(...pityWarnings(start, pulls, end, k, students.length - k));
+  }
+  const typed = stack === 'full' && form.startStack !== '' && start !== prefill.value;
+  if (typed && prefill.value != null && prefill.fromBannerId != null) {
+    warnings.push({
+      code: 'startStackDiffers',
+      bannerId: prefill.fromBannerId,
+      value: prefill.value,
+    });
+  }
+  for (const warning of saved?.warnings ?? []) {
+    if (!ACROSS.includes(warning.code)) continue;
+    // The other scope's number matched the end stack as saved; it says nothing of a new one.
+    if (warning.code === 'otherScopeEnd' && warning.value !== end) continue;
+    warnings.push(warning);
+  }
+  return { start, end, pulls, k, reason, derived, warnings };
+}
+
+/** The 반천장 실패 count now: the member's own when manual and typed, else the rule's. */
+export function liveHalfFailures(live: Live, form: RecordForm): number {
+  if (live.reason !== null && form.halfFailures !== '') return numberOf(form.halfFailures);
+  return live.derived?.halfFailures ?? 0;
+}
+
+/** The result tags of the typed form (63.4 row 5): own tags when manual, the rule's otherwise. */
+export function liveTags(live: Live, form: RecordForm): ResultTag[] {
+  if (form.studentsUnnamed) {
+    const failures = liveHalfFailures(live, form);
+    return failures > 0 ? [{ kind: 'halfFail', text: `반천장 실패 ${failures}` }] : [];
+  }
+  const pickups = form.students.filter((student) => student.kind === 'pickup');
+  const tags: ResultTag[] = pickups.flatMap((student, index) => {
+    const tag =
+      (live.reason !== null ? student.pityTag : null) ?? live.derived?.tags[index] ?? null;
+    return tag ? [TAG_TEXT[tag]] : [];
+  });
+  if (pickups.length === 0) tags.push({ kind: 'noPickup', text: '픽업 못 얻음' });
+  const failures = liveHalfFailures(live, form);
+  if (failures > 0) tags.push({ kind: 'halfFail', text: `반천장 실패 ${failures}` });
+  return tags;
+}
+
+const topicOf = (word: string) => copulaOf(word, '은', '는');
+const CROSSED = '픽업이 아닌 ★3이 나와 반천장 실패 1이에요.';
+
+/**
+ * 63.6 "Auto result": one plain sentence of how the rule read the pulls, [name] being the pickup
+ * student's. Null when the result is manual.
+ */
+export function resultSentence(live: Live, name: string): string | null {
+  const { start: s, end: e, pulls: n, k, derived } = live;
+  if (live.reason !== null || derived === null || s === null || e === null) return null;
+  const HALF = 100;
+  if (k === 0) {
+    const head = `스택 ${s}에서 ${n}번 모집하는 동안 픽업이 나오지 않아 끝 스택이 ${copulaOf(String(s + n), '이에요', '예요')}.`;
+    return derived.halfFailures > 0
+      ? `${head} ${HALF - s}번째 모집이 100번째였고 ${CROSSED}`
+      : head;
+  }
+  const i = n - e;
+  const c = s + i;
+  let head: string;
+  if (k >= 2) {
+    head = `스택 ${s}에서 픽업이 ${k}번 나왔고, 그 사이 스택이 100에 닿지 않아 모두 그냥 나옴이에요. 마지막 픽업 뒤`;
+  } else {
+    const tag = derived.tags[0];
+    if (s < HALF && HALF < c) {
+      head = `스택 ${s}에서 ${HALF - s}번째 모집이 100번째였고 ${CROSSED} ${topicOf(name)} ${i}번째(스택 ${c})에 ${tag === 'ceiling' ? '천장으로 ' : ''}나왔어요.`;
+    } else if (tag === 'half') {
+      head = `스택 ${s}에서 ${i}번째 모집이 100번째였고, 그때 ${subjectOf(name)} 나왔어요.`;
+    } else if (tag === 'ceiling') {
+      head = `스택 ${s}에서 ${i}번째 모집이 200번째였고, 그때 ${subjectOf(name)} 천장으로 나왔어요.`;
+    } else {
+      head = `스택 ${s}에서 ${i}번째 모집(스택 ${c})에 ${subjectOf(name)} 나왔어요.`;
+    }
+  }
+  const tail = `남은 ${e}번으로 끝 스택 ${withOf(String(e))} 맞아요.`;
+  const sentence = `${head} ${tail}`;
+  return e >= HALF
+    ? `${sentence} 남은 모집의 100번째에 픽업이 아닌 ★3이 나와 반천장 실패가 1 늘어요.`
+    : sentence;
 }

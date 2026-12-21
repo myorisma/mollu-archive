@@ -1,0 +1,244 @@
+import { describe, expect, it } from 'vitest';
+import type { RecruitmentBanner, StackPrefill } from './api';
+import {
+  formOf,
+  type Live,
+  liveHalfFailures,
+  liveOf,
+  liveTags,
+  type RecordForm,
+  rekind,
+  resultSentence,
+} from './recruitment';
+import { banner, record } from './testing/recruitmentFixtures';
+
+// The form's live result (direction.md 63.5, 63.6; plan 5.4, 12.7): what the server would derive
+// from what is typed now, before any save.
+
+const PICKUP = { studentId: 101, kind: 'pickup' as const, pityTag: null };
+const OTHER = { studentId: 7, kind: 'other' as const, pityTag: null };
+
+function form(over: Partial<RecordForm> = {}): RecordForm {
+  return {
+    ...formOf(null, { value: null }),
+    gemPulls: '10',
+    star3Count: '1',
+    students: [PICKUP],
+    startStack: '58',
+    endStack: '7',
+    ...over,
+  };
+}
+
+function live(
+  typed: Partial<RecordForm> = {},
+  over: {
+    banner?: RecruitmentBanner;
+    star3Pickups?: number;
+    prefill?: StackPrefill;
+    pityAuto?: boolean;
+    saved?: Parameters<typeof liveOf>[0]['saved'];
+  } = {},
+): Live {
+  return liveOf({
+    banner: over.banner ?? banner(),
+    star3Pickups: over.star3Pickups ?? 1,
+    form: form(typed),
+    prefill: over.prefill ?? { value: null },
+    pityAuto: over.pityAuto ?? true,
+    saved: over.saved ?? null,
+  });
+}
+
+describe('the live result', () => {
+  it('reads the official example as the server does: 그냥 나옴, no warning', () => {
+    const result = live();
+    expect(result).toMatchObject({ start: 58, end: 7, pulls: 10, k: 1, reason: null });
+    expect(result.derived).toEqual({ tags: ['natural'], halfFailures: 0 });
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('takes the prefill for an empty start stack, as the server stores it', () => {
+    expect(live({ startStack: '' }, { prefill: { value: 58, fromBannerId: 2 } }).start).toBe(58);
+    expect(live({ startStack: '' }).reason).toBe('noStartStack');
+  });
+
+  it('gives the manual reasons in the server order', () => {
+    const before = banner({ startsAt: '2026-10-01T02:00:00Z', endsAt: '2026-10-15T01:59:00Z' });
+    const straddling = banner({ startsAt: '2026-11-01T02:00:00Z' });
+    expect(live({}, { banner: before }).reason).toBe('beforeRule');
+    expect(live({}, { banner: straddling }).reason).toBe('straddlesRule');
+    expect(live({}, { banner: banner({ stackScope: 'none' }) }).reason).toBe('noScope');
+    expect(live({}, { star3Pickups: 2 }).reason).toBe('twoPickups');
+    expect(live({ studentsUnnamed: true }).reason).toBe('studentsUnnamed');
+    expect(live({ endStack: '' }).reason).toBe('noEndStack');
+    const twice = { students: [PICKUP, PICKUP], star3Count: '2' };
+    expect(live({ ...twice, startStack: '81', gemPulls: '30', endStack: '10' }).reason).toBe(
+      'pickupsBeyondBound',
+    );
+    expect(live({}, { pityAuto: false }).reason).toBe('settingOff');
+    expect(live({ ownChoice: true }).reason).toBe('ownChoice');
+    const pinned = record({ pityMode: 'manual', manualReason: 'ownChoice' });
+    expect(live({}, { saved: pinned }).reason).toBe('ownChoice');
+    // The setting comes before the member's own values, as on the server.
+    expect(live({ ownChoice: true }, { pityAuto: false }).reason).toBe('settingOff');
+  });
+
+  it('follows the typing: a saved manual record with its end stack now typed is auto again', () => {
+    const noEnd = record({ pityMode: 'manual', manualReason: 'noEndStack', endStack: null });
+    expect(live({}, { saved: noEnd }).reason).toBeNull();
+  });
+
+  it('warns as the server would, from what is typed', () => {
+    // ★3 수 against the chips, then the rule's own warnings with the other ★3 counted.
+    expect(live({ star3Count: '2', endStack: '10' }).warnings).toEqual([
+      { code: 'star3CountMismatch', value: 1 },
+      { code: 'endStackRange', value: 9 },
+    ]);
+    expect(
+      live({ startStack: '45', gemPulls: '70', endStack: '7', students: [PICKUP] }).warnings,
+    ).toEqual([{ code: 'halfFailureWithoutOther', value: 1 }]);
+    expect(
+      live({
+        startStack: '45',
+        gemPulls: '70',
+        endStack: '7',
+        students: [PICKUP, OTHER],
+        star3Count: '2',
+      }).warnings,
+    ).toEqual([]);
+    // No rule warning where the rule does not apply.
+    expect(live({ studentsUnnamed: true, endStack: '10' }).warnings).toEqual([]);
+    expect(live({ endStack: '10' }, { star3Pickups: 2 }).warnings).toEqual([]);
+  });
+
+  it('warns of a typed start stack against the last end, and keeps the saved warnings of other records', () => {
+    const prefill = { value: 37, fromBannerId: 2 };
+    expect(live({ startStack: '45', gemPulls: '70' }, { prefill }).warnings).toContainEqual({
+      code: 'startStackDiffers',
+      bannerId: 2,
+      value: 37,
+    });
+    expect(live({ startStack: '37', gemPulls: '70' }, { prefill }).warnings).toEqual([]);
+    const saved = record({
+      warnings: [
+        { code: 'endStackRange', value: 3 },
+        { code: 'missingRecord', bannerId: 4 },
+        { code: 'sameScopeInPeriod', bannerId: 5 },
+        { code: 'otherScopeEnd', bannerId: 6, value: 7 },
+      ],
+    });
+    expect(live({}, { saved }).warnings).toEqual([
+      { code: 'missingRecord', bannerId: 4 },
+      { code: 'sameScopeInPeriod', bannerId: 5 },
+      { code: 'otherScopeEnd', bannerId: 6, value: 7 },
+    ]);
+    // The other scope's number matched the end stack as saved; a new end stack does not.
+    expect(live({ endStack: '6' }, { saved }).warnings).not.toContainEqual(
+      expect.objectContaining({ code: 'otherScopeEnd' }),
+    );
+  });
+});
+
+describe('the live tags', () => {
+  it('are the derived ones while auto', () => {
+    const typed = form({ startStack: '37', gemPulls: '70' });
+    const result = live({ startStack: '37', gemPulls: '70' });
+    expect(liveTags(result, typed)).toEqual([{ kind: 'half', text: '반천장 성공' }]);
+    const crossed = form({ startStack: '45', gemPulls: '70', students: [PICKUP, OTHER] });
+    expect(
+      liveTags(live({ startStack: '45', gemPulls: '70', students: [PICKUP, OTHER] }), crossed),
+    ).toEqual([
+      { kind: 'natural', text: '그냥 나옴' },
+      { kind: 'halfFail', text: '반천장 실패 1' },
+    ]);
+  });
+
+  it('take the member’s own tag and count when manual, the derived ones otherwise', () => {
+    const typed = { startStack: '37', gemPulls: '70' };
+    const result = live(typed, { pityAuto: false });
+    expect(liveTags(result, form(typed))).toEqual([{ kind: 'half', text: '반천장 성공' }]);
+    const own = form({
+      ...typed,
+      students: [{ ...PICKUP, pityTag: 'ceiling' }],
+      halfFailures: '2',
+    });
+    expect(liveTags(result, own)).toEqual([
+      { kind: 'ceiling', text: '천장' },
+      { kind: 'halfFail', text: '반천장 실패 2' },
+    ]);
+    expect(liveHalfFailures(result, form(typed))).toBe(0);
+    expect(liveHalfFailures(result, own)).toBe(2);
+  });
+
+  it('say 픽업 못 얻음 with no pickup, and nothing of students not named', () => {
+    const none = { students: [OTHER], startStack: '90', gemPulls: '20', endStack: '110' };
+    expect(liveTags(live(none), form(none))).toEqual([
+      { kind: 'noPickup', text: '픽업 못 얻음' },
+      { kind: 'halfFail', text: '반천장 실패 1' },
+    ]);
+    const unnamed = { studentsUnnamed: true, students: [] };
+    expect(liveTags(live(unnamed), form(unnamed))).toEqual([]);
+  });
+});
+
+describe('the result sentence', () => {
+  const NAME = '학생가(수영복)';
+  const sentence = (typed: Partial<RecordForm>) => resultSentence(live(typed), NAME);
+
+  it('says how the rule read the pulls (63.6 examples)', () => {
+    expect(sentence({ startStack: '37', gemPulls: '70' })).toBe(
+      '스택 37에서 63번째 모집이 100번째였고, 그때 학생가(수영복)이 나왔어요. 남은 7번으로 끝 스택 7과 맞아요.',
+    );
+    expect(sentence({ startStack: '45', gemPulls: '70', students: [PICKUP, OTHER] })).toBe(
+      '스택 45에서 55번째 모집이 100번째였고 픽업이 아닌 ★3이 나와 반천장 실패 1이에요. 학생가(수영복)은 63번째(스택 108)에 나왔어요. 남은 7번으로 끝 스택 7과 맞아요.',
+    );
+  });
+
+  it('reads the official example, 천장, no pickup and two pickups', () => {
+    expect(sentence({})).toBe(
+      '스택 58에서 3번째 모집(스택 61)에 학생가(수영복)이 나왔어요. 남은 7번으로 끝 스택 7과 맞아요.',
+    );
+    expect(sentence({ startStack: '150', gemPulls: '60', endStack: '10' })).toBe(
+      '스택 150에서 50번째 모집이 200번째였고, 그때 학생가(수영복)이 천장으로 나왔어요. 남은 10번으로 끝 스택 10과 맞아요.',
+    );
+    expect(sentence({ students: [OTHER], startStack: '90', gemPulls: '20', endStack: '110' })).toBe(
+      '스택 90에서 20번 모집하는 동안 픽업이 나오지 않아 끝 스택이 110이에요. 10번째 모집이 100번째였고 픽업이 아닌 ★3이 나와 반천장 실패 1이에요.',
+    );
+    expect(
+      sentence({
+        students: [PICKUP, PICKUP],
+        star3Count: '2',
+        startStack: '10',
+        gemPulls: '30',
+        endStack: '10',
+      }),
+    ).toBe(
+      '스택 10에서 픽업이 2번 나왔고, 그 사이 스택이 100에 닿지 않아 모두 그냥 나옴이에요. 마지막 픽업 뒤 남은 10번으로 끝 스택 10과 맞아요.',
+    );
+  });
+
+  it('adds the 반천장 실패 of an end stack past 100', () => {
+    expect(
+      sentence({ startStack: '10', gemPulls: '105', endStack: '100', students: [PICKUP, OTHER] }),
+    ).toBe(
+      '스택 10에서 5번째 모집(스택 15)에 학생가(수영복)이 나왔어요. 남은 100번으로 끝 스택 100과 맞아요. 남은 모집의 100번째에 픽업이 아닌 ★3이 나와 반천장 실패가 1 늘어요.',
+    );
+  });
+
+  it('says nothing when the result is manual', () => {
+    expect(resultSentence(live({}, { pityAuto: false }), NAME)).toBeNull();
+  });
+});
+
+describe('the kinds', () => {
+  it('marks another banner’s pickup of the same period as 픽업 외 (63.4)', () => {
+    expect(
+      rekind([OTHER, PICKUP, { studentId: 9, kind: 'other', pityTag: null }], [101], [7]),
+    ).toEqual([
+      { studentId: 7, kind: 'otherPickup', pityTag: null },
+      { studentId: 101, kind: 'pickup', pityTag: null },
+      { studentId: 9, kind: 'other', pityTag: null },
+    ]);
+  });
+});

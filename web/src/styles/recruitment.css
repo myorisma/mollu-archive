@@ -1052,3 +1052,129 @@
   margin-top: var(--space-3);
   justify-content: flex-end;
 }
+
+/* The live result's sentence (63.6 "Auto result"). */
+.rr-result-sentence {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+}
+
+/* The list's side under 64rem: its parts join the column, the stacks first, then the records,
+   통계 and the setting (63.3). */
+@container rr (inline-size < 64rem) {
+  .rr-list-side {
+    display: contents;
+  }
+
+  .rr-list-side ~ * {
+    order: 1;
+  }
+
+  .rr-list-side > .rr-stats {
+    order: 2;
+  }
+
+  .rr-list-side > .rr-setting {
+    order: 3;
+  }
+}
+
+/* 통계 (63.3): the table, then the four values and the three chips under hairlines. */
+.rr-stats {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.rr-stats .rr-surface-head {
+  margin: 0;
+}
+
+.rr-stat-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.rr-stat-table th,
+.rr-stat-table td {
+  padding: var(--space-1) 0;
+  text-align: end;
+  vertical-align: top;
+}
+
+.rr-stat-table thead th {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+}
+
+.rr-stat-table tbody th {
+  text-align: start;
+  font-size: var(--size-xs);
+}
+
+.rr-stat-table strong,
+.rr-stat-table small {
+  display: block;
+  white-space: nowrap;
+}
+
+.rr-stat-table strong {
+  font-size: var(--size-sm);
+}
+
+.rr-stat-table small {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-stat-values,
+.rr-stat-chips {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.rr-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  list-style: none;
+}
+
+.rr-stat-chips li {
+  padding: 2px var(--space-2);
+  border-radius: 4px;
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+/* The setting (63.7): a quiet group, the toggle wrapping under the text when narrow. */
+.rr-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+}
+
+.rr-setting-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.page .rr-setting-name {
+  margin: 0;
+  font-size: var(--size-sm);
+}
+
+.rr-setting .hint {
+  margin: 0;
+  font-size: var(--size-xs);
+}
