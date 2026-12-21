@@ -1175,6 +1175,20 @@ export interface components {
             kind: "divider";
             label: string;
         };
+        EquipmentSlotResponse: {
+            category: string;
+            tiers: components["schemas"]["EquipmentTierResponse"][];
+        };
+        EquipmentTierResponse: {
+            iconUrl?: string | null;
+            /** Format: int32 */
+            maxLevel?: number | null;
+            name?: string | null;
+            statTypes: string[];
+            statValues: number[][];
+            /** Format: int32 */
+            tier: number;
+        };
         EventEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -1207,6 +1221,14 @@ export interface components {
              */
             type: "ex";
             variant?: string | null;
+        };
+        FavoriteGiftResponse: {
+            /** @enum {string} */
+            grade: "best" | "love" | "like";
+            iconUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            name?: string | null;
         };
         FindCardPictureRequest: {
             url: string;
@@ -1491,6 +1513,9 @@ export interface components {
             common: components["schemas"]["CommonIcons"];
             gacha: components["schemas"]["GachaIcons"];
             role: components["schemas"]["RoleIcons"];
+            school: {
+                [key: string]: string | null;
+            };
             spec: components["schemas"]["SpecIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];
             tacticRole: components["schemas"]["TacticRoleIcons"];
@@ -2249,16 +2274,27 @@ export interface components {
             frameNext?: string | null;
         };
         Step: components["schemas"]["CardStep"] | components["schemas"]["DividerStep"];
+        StudentAltResponse: {
+            /** Format: int32 */
+            id: number;
+            imageUrl?: string | null;
+            name: string;
+        };
         StudentDetailResponse: {
             aliases: string[];
+            alts: components["schemas"]["StudentAltResponse"][];
             /** @enum {string} */
             attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
+            club?: string | null;
             collectionUrl?: string | null;
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
+            equipment: components["schemas"]["EquipmentSlotResponse"][];
             exTags: components["schemas"]["StudentExTag"][];
+            favoriteGifts: components["schemas"]["FavoriteGiftResponse"][];
             /** Format: int32 */
             formNo?: number | null;
+            gear?: components["schemas"]["StudentGearResponse"] | null;
             hasUniqueItem: boolean;
             /** Format: int32 */
             id: number;
@@ -2269,17 +2305,27 @@ export interface components {
             portraitUrl?: string | null;
             /** @enum {string|null} */
             position?: "front" | "middle" | "back" | null;
+            profile?: components["schemas"]["StudentProfileResponse"] | null;
+            /** @enum {string|null} */
+            recruitKind?: "regular" | "limited" | "welfare" | "fes" | "archive" | null;
             releasedGlobal: boolean;
             releasedJp: boolean;
             /** Format: date */
             releasedOn?: string | null;
             /** @enum {string} */
             role: "striker" | "special";
+            school?: string | null;
+            schoolEmblemUrl?: string | null;
             shortAliases: string[];
+            skills: components["schemas"]["StudentSkillResponse"][];
             /** Format: int32 */
             starGrade?: number | null;
+            stats?: components["schemas"]["StudentStats"] | null;
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
+            terrain?: components["schemas"]["TerrainAptitudes"] | null;
+            weapon?: components["schemas"]["StudentWeaponResponse"] | null;
+            weaponType?: string | null;
         };
         StudentExTag: {
             /** Format: int64 */
@@ -2293,6 +2339,15 @@ export interface components {
             number?: number | null;
             /** Format: int32 */
             order: number;
+        };
+        StudentGearResponse: {
+            bondRanks: number[];
+            iconUrl?: string | null;
+            name?: string | null;
+            releasedGlobal: boolean;
+            releasedJp: boolean;
+            statTypes: string[];
+            statValues: number[][];
         };
         StudentListResponse: {
             anyReleasedOn: boolean;
@@ -2310,6 +2365,17 @@ export interface components {
             studentId: number;
             /** Format: int32 */
             tacticCount: number;
+        };
+        StudentProfileResponse: {
+            age?: string | null;
+            birthday?: string | null;
+            designer?: string | null;
+            height?: string | null;
+            hobby?: string | null;
+            illustrator?: string | null;
+            intro?: string | null;
+            schoolYear?: string | null;
+            voiceActor?: string | null;
         };
         StudentResponse: {
             aliases: string[];
@@ -2330,16 +2396,74 @@ export interface components {
             name: string;
             /** @enum {string|null} */
             position?: "front" | "middle" | "back" | null;
+            /** @enum {string|null} */
+            recruitKind?: "regular" | "limited" | "welfare" | "fes" | "archive" | null;
             releasedGlobal: boolean;
             releasedJp: boolean;
             /** Format: date */
             releasedOn?: string | null;
             /** @enum {string} */
             role: "striker" | "special";
+            school?: string | null;
             /** Format: int32 */
             starGrade?: number | null;
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
+            terrain?: components["schemas"]["TerrainAptitudes"] | null;
+            weaponType?: string | null;
+        };
+        StudentSkillResponse: {
+            cost: number[];
+            description?: string | null;
+            iconUrl?: string | null;
+            /** @enum {string} */
+            kind: "normal" | "ex" | "basic" | "basicPlus" | "enhanced" | "enhancedPlus" | "sub";
+            name?: string | null;
+            parameters?: string[][] | null;
+            /** Format: int32 */
+            range?: number | null;
+        };
+        StudentStats: {
+            /** Format: int32 */
+            accuracy?: number | null;
+            /** Format: int32 */
+            ammoCost?: number | null;
+            /** Format: int32 */
+            ammoCount?: number | null;
+            /** Format: int32 */
+            attack1?: number | null;
+            /** Format: int32 */
+            attack100?: number | null;
+            bondStatTypes: string[];
+            bondStatValues: number[][];
+            /** Format: int32 */
+            critical?: number | null;
+            /** Format: int32 */
+            criticalDamage?: number | null;
+            /** Format: int32 */
+            defense1?: number | null;
+            /** Format: int32 */
+            defense100?: number | null;
+            /** Format: int32 */
+            defensePenetration1?: number | null;
+            /** Format: int32 */
+            defensePenetration100?: number | null;
+            /** Format: int32 */
+            dodge?: number | null;
+            /** Format: int32 */
+            heal1?: number | null;
+            /** Format: int32 */
+            heal100?: number | null;
+            /** Format: int32 */
+            maxHp1?: number | null;
+            /** Format: int32 */
+            maxHp100?: number | null;
+            /** Format: int32 */
+            range?: number | null;
+            /** Format: int32 */
+            regenCost?: number | null;
+            /** Format: int32 */
+            stability?: number | null;
         };
         StudentStatsResponse: {
             /** Format: int32 */
@@ -2377,6 +2501,29 @@ export interface components {
             kind: "student";
             /** Format: int32 */
             studentId: number;
+        };
+        StudentWeaponResponse: {
+            /** @enum {string|null} */
+            adaptationTerrain?: "street" | "outdoor" | "indoor" | null;
+            /** Format: int32 */
+            adaptationValue?: number | null;
+            /** Format: int32 */
+            attack1?: number | null;
+            /** Format: int32 */
+            attack100?: number | null;
+            description?: string | null;
+            /** Format: int32 */
+            heal1?: number | null;
+            /** Format: int32 */
+            heal100?: number | null;
+            imageUrl?: string | null;
+            levelUpType?: string | null;
+            /** Format: int32 */
+            maxHp1?: number | null;
+            /** Format: int32 */
+            maxHp100?: number | null;
+            name?: string | null;
+            type?: string | null;
         };
         SuspendedMemberResponse: {
             displayName: string;
@@ -2596,6 +2743,14 @@ export interface components {
             startsAt: string;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
+        TerrainAptitudes: {
+            /** @enum {string} */
+            indoor: "d" | "c" | "b" | "a" | "s" | "ss";
+            /** @enum {string} */
+            outdoor: "d" | "c" | "b" | "a" | "s" | "ss";
+            /** @enum {string} */
+            street: "d" | "c" | "b" | "a" | "s" | "ss";
+        };
         TerrainIcons: {
             indoor?: string | null;
             outdoor?: string | null;
@@ -4948,7 +5103,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One student: the list item plus the full-body picture and the short aliases. */
+            /** @description One student: the list item plus the full-body picture, the short aliases and the detail blocks. */
             200: {
                 headers: {
                     [name: string]: unknown;
