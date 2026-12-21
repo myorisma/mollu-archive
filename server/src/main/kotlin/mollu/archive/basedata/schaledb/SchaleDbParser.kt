@@ -22,7 +22,8 @@ import java.time.MonthDay
  * Reads the SchaleDB files into normalized facts (plan step 3, section 2).
  *
  * Only the fields we use are read; every other field is ignored, so new SchaleDB fields do not
- * break the import and no original texts are carried along. A bad entry fails on its own (see
+ * break the import and no original texts are carried along but those spec 11.1 allows (the
+ * recruit line, the student detail text of [SchaleDbDetailParser]). A bad entry fails on its own (see
  * [ParseResult]). A file that cannot be read as a whole throws [SchaleDbFileException].
  *
  * Region slots are trusted only after `config.Regions` is checked: slot 0 must be Japan and slot 1
@@ -53,21 +54,25 @@ class SchaleDbParser(
             )
         }
         val seasonLists = seasonLists(raidSeasons)
+        val details = SchaleDbDetailParser(config, files.items, files.equipment)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
-            students = parseStudents(students),
+            students = parseStudents(students, details),
             bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists)),
             seasons = parseSeasons(seasonLists),
             schedule =
-                SchaleDbScheduleParser.parse(
-                    config,
-                    raids,
-                    files.events,
-                    files.localization,
-                    files.items,
-                    welfareStudents(students),
-                ),
+                SchaleDbScheduleParser
+                    .parse(
+                        config,
+                        raids,
+                        files.events,
+                        files.localization,
+                        files.items,
+                        welfareStudents(students),
+                    ).let { it.copy(problems = it.problems + details.problems()) },
+            equipmentProblem = details.equipmentProblem,
+            giftsRead = details.giftsUsable,
         )
     }
 
@@ -146,7 +151,10 @@ class SchaleDbParser(
     // -----------------------------------------------------------------------------------------
 
     /** The file is an object keyed by student ID. Only the values are read. */
-    private fun parseStudents(students: JsonNode): ParseResult<Int, SchaleDbStudent> {
+    private fun parseStudents(
+        students: JsonNode,
+        details: SchaleDbDetailParser,
+    ): ParseResult<Int, SchaleDbStudent> {
         val entries =
             students.properties().map { (name, node) ->
                 Entry(node, label = "students[\"$name\"]", key = { node.requireInt("Id") })
@@ -186,6 +194,7 @@ class SchaleDbParser(
                         ?.let { Position.fromSchaleDb(it.stringValue()) },
                 officialLine = node.officialLine(),
                 birthday = node.birthday(),
+                detail = details.detail(node),
             )
         }
     }

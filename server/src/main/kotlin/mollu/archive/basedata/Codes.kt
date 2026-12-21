@@ -171,6 +171,30 @@ enum class Terrain(
 }
 
 /**
+ * A student's terrain aptitude (`StreetBattleAdaptation`, `OutdoorBattleAdaptation`,
+ * `IndoorBattleAdaptation`; Step 12 plan A4.1). The columns keep SchaleDB's number; this is the
+ * one place that turns it into a rank. Checked against the data on 2026-12-21: the base numbers
+ * run 0–4 and never 5, and every 고유 무기 `AdaptationValue` added to its terrain's number stays
+ * at most 5 (221 of 284 reach exactly 5), so 5 is SS, reached only through the weapon, and 0 is D.
+ */
+enum class TerrainAptitude(
+    override val code: String,
+    val schaleDb: Int,
+) : BaseDataCode {
+    D("d", 0),
+    C("c", 1),
+    B("b", 2),
+    A("a", 3),
+    S("s", 4),
+    SS("ss", 5),
+    ;
+
+    companion object {
+        fun fromSchaleDb(value: Int): TerrainAptitude? = entries.firstOrNull { it.schaleDb == value }
+    }
+}
+
+/**
  * Schedule region. [schaleDb] is `config.Regions[].Name`; [schaleDbIndex] is the position in
  * `RaidSeasons`, `IsReleased` and `MaxDifficulty`. Index 2 (China) is not read.
  */

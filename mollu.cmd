@@ -32,6 +32,8 @@ if /i "%~1"=="event-pictures" goto gradle_eventPictures
 if /i "%~1"=="event-pictures-fill" goto gradle_fillEventPictures
 if /i "%~1"=="raid-pictures" goto gradle_raidPictures
 if /i "%~1"=="raid-pictures-fill" goto gradle_fillRaidPictures
+if /i "%~1"=="detail-pictures" goto gradle_detailPictures
+if /i "%~1"=="detail-pictures-fill" goto gradle_fillDetailPictures
 if /i "%~1"=="card-picture-worker" goto gradle_cardPictureWorker
 if /i "%~1"=="clean-card-pictures" goto gradle_cleanCardPictures
 if /i "%~1"=="recruitment-banners" goto gradle_importRecruitmentBanners
@@ -232,6 +234,24 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain fillRaidPictures
 exit /b %ERRORLEVEL%
 
+:gradle_detailPictures
+rem The kind (school, weapon, skill, equipment, gear or gift) and the folder (<code>.png each) are
+rem required. Without a store it uploads to storage\assets and records the pictures in the dev database;
+rem with s3://<bucket>/ it only uploads.
+if "%~2"=="" goto usage
+if "%~3"=="" goto usage
+if "%~4"=="" goto gradle_detailPictures_dev
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadDetailPictures "-PdetailPictureKind=%~2" "-PdetailPictureSource=%~3" "-PdetailPictureStore=%~4"
+exit /b %ERRORLEVEL%
+
+:gradle_detailPictures_dev
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadDetailPictures fillDetailPictures "-PdetailPictureKind=%~2" "-PdetailPictureSource=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_fillDetailPictures
+call "%GRADLE%" -p "%ROOT%server" --console=plain fillDetailPictures
+exit /b %ERRORLEVEL%
+
 :gradle_cardPictureWorker
 call "%GRADLE%" -p "%ROOT%server" --console=plain cardPictureWorker
 exit /b %ERRORLEVEL%
@@ -296,6 +316,8 @@ echo   event-pictures ^<banner^|enter^|main^|logo^|key_art^> ^<folder^> [store] 
 echo   event-pictures-fill ^<banner^|enter^|main^|logo^|key_art^>  Record the uploaded event pictures in the dev database
 echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map^|main-volume^> ^<folder^> [store]  Upload the future schedule's card pictures or the home's main story volume banners of one kind from a local folder (^<name^>.png each, the multi floor raid background lobby-bg.webp; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
+echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^> ^<folder^> [store]  Upload the student detail pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)
 echo   clean-card-pictures  Remove old unsaved card pictures and stray files, and purge old removed rows
 echo   recruitment-banners  Load the reviewed recruitment banner file into the dev database after import

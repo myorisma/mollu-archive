@@ -450,7 +450,8 @@ class SchaleDbScheduleParserTest {
         val schedule = parse(welfare("""{"80003": {"Id": 80003, "Category": "Material", "Name": "가짜 재료"}}"""))
 
         assertNull(schedule.welfareEvents)
-        assertEquals(listOf("welfare_student"), schedule.problems.map { it.source })
+        // This items file has no gift either: the student detail's problem (SchaleDbDetailParserTest).
+        assertEquals(listOf("welfare_student"), schedule.problems.map { it.source } - SchaleDbDetailParser.GIFTS)
     }
 
     @Test
@@ -475,6 +476,6 @@ class SchaleDbScheduleParserTest {
         val schedule = parse(welfare("""{"1": {"Id": 1, "EventId": 903, "EventBonus": {"Jp": [[91018, 2000]]}}}"""))
 
         assertEquals(emptyMap(), schedule.welfareEvents)
-        assertEquals(emptyList(), schedule.problems)
+        assertEquals(emptyList(), schedule.problems.filter { it.source != SchaleDbDetailParser.GIFTS })
     }
 }

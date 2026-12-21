@@ -3,7 +3,7 @@ package mollu.archive.basedata.schaledb
 /**
  * The made-up SchaleDB files in `src/test/resources/basedata/schaledb/` (plan step 3, section 7).
  * A variant replaces one file with a file from `variants/`, for example
- * `files(students = "students-changed.min.json")`. The two optional files can also be replaced by
+ * `files(students = "students-changed.min.json")`. The optional files can also be replaced by
  * [OptionalFile.Unavailable].
  */
 object SchaleDbFixtures {
@@ -16,6 +16,7 @@ object SchaleDbFixtures {
         events: OptionalFile? = null,
         localization: OptionalFile? = null,
         items: OptionalFile? = null,
+        equipment: OptionalFile? = null,
     ): SchaleDbFiles =
         SchaleDbFiles(
             config = read(config?.let { "variants/$it" } ?: "config.min.json"),
@@ -24,6 +25,7 @@ object SchaleDbFixtures {
             events = events ?: optional("events.min.json"),
             localization = localization ?: optional("localization.min.json"),
             items = items ?: optional("items.min.json"),
+            equipment = equipment ?: optional("equipment.min.json"),
         )
 
     /** A fixture as an optional file: `events.min.json` or `variants/<name>`. */
@@ -46,4 +48,5 @@ fun SchaleDbFiles.copy(
     events: OptionalFile = this.events,
     localization: OptionalFile = this.localization,
     items: OptionalFile = this.items,
-): SchaleDbFiles = SchaleDbFiles(config, students, raids, events, localization, items)
+    equipment: OptionalFile = this.equipment,
+): SchaleDbFiles = SchaleDbFiles(config, students, raids, events, localization, items, equipment)

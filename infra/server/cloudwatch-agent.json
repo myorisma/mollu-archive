@@ -109,6 +109,21 @@
             "log_stream_name": "{instance_id}/event-logo"
           },
           {
+            "file_path": "/var/log/mollu-copy/event-key-art.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/event-key-art"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/raid-pictures.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/raid-pictures"
+          },
+          {
+            "file_path": "/var/log/mollu-copy/detail-pictures.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/detail-pictures"
+          },
+          {
             "file_path": "/var/log/mollu-copy/card-picture-worker.log",
             "log_group_name": "/mollu/prod/app",
             "log_stream_name": "{instance_id}/card-picture-worker"

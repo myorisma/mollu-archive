@@ -1,0 +1,348 @@
+package mollu.archive.basedata.images
+
+import mollu.archive.assets.AssetKeys
+import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.AssetStoreException
+import mollu.archive.assets.ClassImageUpload
+import mollu.archive.assets.DetailPicture
+import mollu.archive.assets.DetailPictureKind
+import mollu.archive.assets.DetailPictureUpload
+import mollu.archive.assets.LocalFolderAssetStore
+import mollu.archive.assets.TestPng
+import mollu.archive.basedata.BaseDataCli
+import mollu.archive.basedata.BaseDataCommand
+import mollu.archive.basedata.BaseDataDbTest
+import mollu.archive.jooq.tables.records.DetailPicturesRecord
+import mollu.archive.jooq.tables.references.DETAIL_PICTURES
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.io.TempDir
+import org.springframework.beans.factory.annotation.Autowired
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
+import kotlin.io.path.writeBytes
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The student detail pictures in two steps (Step 12 plan A8, `detail_pictures`): the upload from a
+ * made-up local folder (tiny PNG files, no game image) into a temporary local folder store, then the
+ * server fill against the test database. The codes are made up too.
+ */
+class DetailPictureFillTest : BaseDataDbTest() {
+    @Autowired
+    lateinit var filler: DetailPictureFiller
+
+    @TempDir
+    lateinit var root: Path
+
+    @TempDir
+    lateinit var folder: Path
+
+    lateinit var store: LocalFolderAssetStore
+
+    private val lines = mutableListOf<String>()
+
+    /** One made-up code per kind, in the shape of the kind's code. */
+    private val codes =
+        mapOf(
+            DetailPictureKind.SCHOOL to "FakeSchool",
+            DetailPictureKind.WEAPON to "Fake_Weapon_01",
+            DetailPictureKind.SKILL to "Fake_SkillIcon_01",
+            DetailPictureKind.EQUIPMENT to "Hat_T10",
+            DetailPictureKind.GEAR to "91001",
+            DetailPictureKind.GIFT to "99001",
+        )
+
+    @BeforeEach
+    fun emptyTable() {
+        store = LocalFolderAssetStore(root)
+        lines.clear()
+        dsl.execute("truncate table detail_pictures, operation_flags")
+    }
+
+    private fun sha256(bytes: ByteArray) = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    /** Writes each picture's file into the folder and returns the pictures. */
+    private fun folder(
+        kind: DetailPictureKind,
+        vararg codes: String,
+    ): List<DetailPicture> =
+        codes.mapIndexed { index, code ->
+            val bytes = TestPng.bytes(index + 20 + kind.ordinal * 10)
+            val picture = DetailPicture(kind, code, sha256(bytes))
+            folder.resolve(picture.fileName).writeBytes(bytes)
+            picture
+        }
+
+    private fun upload(
+        kind: DetailPictureKind,
+        pictures: List<DetailPicture>,
+    ) = DetailPictureUpload.run(kind, folder, store, { lines += it }, pictures)
+
+    private fun row(
+        kind: DetailPictureKind,
+        code: String,
+    ): DetailPicturesRecord? =
+        dsl
+            .selectFrom(DETAIL_PICTURES)
+            .where(DETAIL_PICTURES.KIND.eq(kind.value), DETAIL_PICTURES.CODE.eq(code))
+            .fetchOne()
+
+    @Test
+    fun `every kind goes under its own prefix, and the fill makes its row with the code as SchaleDB spells it`() {
+        val known = DetailPictureKind.entries.associateWith { folder(it, codes.getValue(it)) }
+        for ((kind, pictures) in known) assertEquals(0, upload(kind, pictures), lines.toString())
+
+        val result = filler.run(store) { known.getValue(it) }
+
+        assertEquals(0, result.exitCode, result.toString())
+        for (kind in DetailPictureKind.entries) {
+            assertEquals(1, result.filled(kind), kind.value)
+            val code = codes.getValue(kind)
+            val row = assertNotNull(row(kind, code), kind.value)
+            val key = row.storageKey!!
+            assertTrue(Regex("^${kind.prefix}${code.lowercase()}-[0-9a-f]{12}\\.png$").matches(key), key)
+            assertEquals(listOf(key), store.list(kind.prefix))
+            assertTrue(AssetKeys.matchesContent(key, store.read(key)!!))
+            assertEquals(ClassImageUpload.RECORDED_SOURCE, row.sourceUrl)
+            assertEquals(ClassImageUpload.RECORDED_SOURCE, row.copiedFrom)
+            assertFalse(row.takenDown!!)
+        }
+        assertEquals(1, filler.run(store) { known.getValue(it) }.unchanged(DetailPictureKind.SKILL))
+
+        // Uploading the same files again writes nothing new.
+        lines.clear()
+        assertEquals(0, upload(DetailPictureKind.WEAPON, known.getValue(DetailPictureKind.WEAPON)))
+        assertEquals(1, lines.count { "already in" in it }, lines.toString())
+    }
+
+    @Test
+    fun `a kind without pins uploads nothing, and a file not in the pins is never uploaded`() {
+        for (kind in DetailPictureKind.entries) {
+            folder(kind, codes.getValue(kind))
+            lines.clear()
+            assertEquals(1, upload(kind, emptyList()), kind.value)
+            assertTrue("add the SHA-256 pins first" in lines.single(), lines.toString())
+        }
+
+        val pinned = folder(DetailPictureKind.GIFT, "99001")
+        folder.resolve("99001.png").writeBytes(TestPng.bytes(3))
+        lines.clear()
+        assertEquals(1, upload(DetailPictureKind.GIFT, pinned))
+        assertTrue("was changed" in lines.single(), lines.toString())
+        assertEquals(emptyList(), DetailPictureKind.entries.flatMap { store.list(it.prefix) })
+    }
+
+    @Test
+    fun `a wrong object, two objects or a code the code does not know are not recorded`() {
+        val weapons = folder(DetailPictureKind.WEAPON, "Fake_Weapon_01", "Fake_Weapon_02")
+        upload(DetailPictureKind.WEAPON, weapons.take(1))
+        store.put("students/weapon/fake_weapon_02-000000000000.png", TestPng.bytes(3), "image/png")
+        store.put(
+            AssetKeys.uiIcon(AssetPrefixes.STUDENT_WEAPON, "fake_weapon_03", TestPng.bytes(4)),
+            TestPng.bytes(4),
+            "image/png",
+        )
+        store.put(
+            AssetKeys.uiIcon(AssetPrefixes.STUDENT_WEAPON, "fake_weapon_01", TestPng.bytes(6)),
+            TestPng.bytes(6),
+            "image/png",
+        )
+
+        val result = filler.run(store) { if (it == DetailPictureKind.WEAPON) weapons else emptyList() }
+
+        assertEquals(2, result.exitCode, result.toString())
+        assertEquals(
+            mapOf(
+                "Fake_Weapon_02" to StudentIconFailureReason.CONTENT_MISMATCH,
+                "fake_weapon_03" to StudentIconFailureReason.SOURCE_NOT_ALLOWED,
+                "Fake_Weapon_01" to StudentIconFailureReason.AMBIGUOUS_FILE,
+            ),
+            result.failures.associate { it.code to it.reason },
+        )
+        assertEquals(0, dsl.fetchCount(DETAIL_PICTURES))
+    }
+
+    @Test
+    fun `a taken down row is never written, and a takedown flag stops its kind only`() {
+        val skills = folder(DetailPictureKind.SKILL, "Fake_SkillIcon_01", "Fake_SkillIcon_02")
+        val schools = folder(DetailPictureKind.SCHOOL, "FakeSchool")
+        upload(DetailPictureKind.SKILL, skills)
+        upload(DetailPictureKind.SCHOOL, schools)
+        dsl.execute(
+            "insert into detail_pictures (kind, code, taken_down, created_at, updated_at) " +
+                "values ('skill', 'Fake_SkillIcon_02', true, now(), now())",
+        )
+        val known = mapOf(DetailPictureKind.SKILL to skills, DetailPictureKind.SCHOOL to schools)
+
+        val result = filler.run(store) { known[it].orEmpty() }
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(
+            listOf(1, 1),
+            listOf(result.filled(DetailPictureKind.SKILL), result.takenDown(DetailPictureKind.SKILL)),
+        )
+        assertNull(row(DetailPictureKind.SKILL, "Fake_SkillIcon_02")!!.storageKey)
+
+        dsl.execute("truncate table detail_pictures")
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'students/skill-icon/', 'test', now())",
+        )
+        val stopped = filler.run(store) { known[it].orEmpty() }
+        assertEquals(1, stopped.exitCode)
+        assertTrue("taken down" in stopped.error(DetailPictureKind.SKILL)!!)
+        assertEquals(1, stopped.filled(DetailPictureKind.SCHOOL), "the other kinds still run")
+        assertNull(row(DetailPictureKind.SKILL, "Fake_SkillIcon_01"))
+    }
+
+    @Test
+    fun `a taken down row spelled in another case does not take the key of the pinned code`() {
+        val skills = folder(DetailPictureKind.SKILL, "Fake_SkillIcon_01")
+        upload(DetailPictureKind.SKILL, skills)
+        dsl.execute(
+            "insert into detail_pictures (kind, code, taken_down, created_at, updated_at) " +
+                "values ('skill', 'FAKE_SKILLICON_01', true, now(), now())",
+        )
+
+        val result = filler.run(store) { if (it == DetailPictureKind.SKILL) skills else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(1, result.filled(DetailPictureKind.SKILL), result.toString())
+        assertEquals(1, result.takenDown(DetailPictureKind.SKILL), result.toString())
+        assertNotNull(row(DetailPictureKind.SKILL, "Fake_SkillIcon_01")!!.storageKey)
+        assertNull(row(DetailPictureKind.SKILL, "FAKE_SKILLICON_01")!!.storageKey)
+    }
+
+    @Test
+    fun `a row with an older key gets the new key`() {
+        val weapons = folder(DetailPictureKind.WEAPON, "Fake_Weapon_01")
+        upload(DetailPictureKind.WEAPON, weapons)
+        val old = "students/weapon/fake_weapon_01-000000000000.png"
+        dsl.execute(
+            "insert into detail_pictures (kind, code, storage_key, source_url, copied_from, created_at, updated_at) " +
+                "values ('weapon', 'Fake_Weapon_01', '$old', '${ClassImageUpload.RECORDED_SOURCE}', " +
+                "'${ClassImageUpload.RECORDED_SOURCE}', now(), now())",
+        )
+
+        val result = filler.run(store) { if (it == DetailPictureKind.WEAPON) weapons else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(1, result.filled(DetailPictureKind.WEAPON))
+        assertEquals(
+            store.list(DetailPictureKind.WEAPON.prefix),
+            listOf(row(DetailPictureKind.WEAPON, "Fake_Weapon_01")!!.storageKey),
+        )
+    }
+
+    @Test
+    fun `a takedown flag on a parent prefix stops every kind under it`() {
+        val known = DetailPictureKind.entries.associateWith { folder(it, codes.getValue(it)) }
+        for ((kind, pictures) in known) upload(kind, pictures)
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) " +
+                "values ('assets_taken_down', 'items/', 'test', now())",
+        )
+
+        val result = filler.run(store) { known.getValue(it) }
+
+        assertEquals(1, result.exitCode, result.toString())
+        val items = setOf(DetailPictureKind.EQUIPMENT, DetailPictureKind.GEAR, DetailPictureKind.GIFT)
+        for (kind in DetailPictureKind.entries) {
+            if (kind in items) {
+                assertTrue("taken down" in result.error(kind)!!, kind.value)
+                assertNull(row(kind, codes.getValue(kind)), kind.value)
+            } else {
+                assertNull(result.error(kind), kind.value)
+                assertEquals(1, result.filled(kind), kind.value)
+            }
+        }
+    }
+
+    @Test
+    fun `a stray key under a prefix is left alone`() {
+        val gifts = folder(DetailPictureKind.GIFT, "99001")
+        upload(DetailPictureKind.GIFT, gifts)
+        store.put("items/gift/99001.png", TestPng.bytes(5), "image/png")
+
+        val result = filler.run(store) { if (it == DetailPictureKind.GIFT) gifts else emptyList() }
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(1, result.filled(DetailPictureKind.GIFT))
+        assertEquals(emptyList(), result.failures)
+        assertTrue(
+            Regex("^items/gift/99001-[0-9a-f]{12}\\.png$").matches(row(DetailPictureKind.GIFT, "99001")!!.storageKey!!),
+        )
+    }
+
+    @Test
+    fun `the prefixes take PNG only, the codes keep their shape, and the fill is a command`() {
+        assertEquals(BaseDataCommand.FILL_DETAIL_PICTURES, BaseDataCli.parse(arrayOf("fill-detail-pictures")))
+        assertEquals(
+            listOf(
+                "ui/school/",
+                "students/weapon/",
+                "students/skill-icon/",
+                "items/equipment/",
+                "items/gear/",
+                "items/gift/",
+            ),
+            DetailPictureKind.entries.map { it.prefix },
+        )
+        for (kind in DetailPictureKind.entries) {
+            assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[kind.prefix], kind.value)
+            assertEquals(kind.prefix, AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png"))
+            assertThrows<AssetStoreException>(kind.value) {
+                AssetPrefixes.checkContentType("${kind.prefix}x-000000000000.webp", "image/webp")
+            }
+            assertEquals(kind, DetailPictureKind.of(kind.value))
+        }
+        assertNull(DetailPictureKind.of("items"))
+
+        // The database keeps each kind's keys under its own prefix (V57 detail_pictures_key_check).
+        val wrong =
+            assertThrows<Exception> {
+                dsl.execute(
+                    "insert into detail_pictures (kind, code, storage_key, created_at, updated_at) " +
+                        "values ('gift', '99001', 'items/gear/99001-000000000000.png', now(), now())",
+                )
+            }
+        assertTrue("detail_pictures_key_check" in wrong.message.orEmpty(), wrong.message)
+
+        val emblem = DetailPicture(DetailPictureKind.SCHOOL, "FakeSchool", "0".repeat(64))
+        val key = emblem.key(TestPng.bytes(1))
+        assertTrue(Regex("^ui/school/fakeschool-[0-9a-f]{12}\\.png$").matches(key), key)
+        assertEquals("FakeSchool.png", emblem.fileName)
+        assertTrue(emblem.isFile(key))
+        assertFalse(emblem.isFile(key.replace("/fakeschool-", "/fakeschools-")))
+        assertEquals("fakeschool", DetailPicture.nameOf(DetailPictureKind.SCHOOL, key))
+        assertNull(DetailPicture.nameOf(DetailPictureKind.WEAPON, key))
+        for ((kind, bad) in listOf(
+            DetailPictureKind.EQUIPMENT to "Hat_T11",
+            DetailPictureKind.EQUIPMENT to "Hat1",
+            DetailPictureKind.GEAR to "0",
+            DetailPictureKind.GIFT to "Fake",
+            DetailPictureKind.SCHOOL to "Fake_School",
+            DetailPictureKind.SKILL to "fake-icon",
+        )) {
+            assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
+        }
+    }
+
+    @Test
+    fun `every kind is pinned and no two codes of a kind share a key`() {
+        // Two codes may pin the same bytes: two students can share one weapon picture. Their keys
+        // still differ, since the key starts with the code.
+        for (kind in DetailPictureKind.entries) {
+            val pictures = kind.pictures
+            assertTrue(pictures.isNotEmpty(), kind.value)
+            assertEquals(pictures.size, pictures.map { it.code.lowercase() }.toSet().size, kind.value)
+            assertTrue(pictures.all { Regex("[0-9a-f]{64}").matches(it.sha256) }, kind.value)
+        }
+    }
+}

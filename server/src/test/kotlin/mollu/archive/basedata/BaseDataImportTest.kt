@@ -443,6 +443,7 @@ class BaseDataImportTest : BaseDataDbTest() {
                     files.events,
                     files.localization,
                     files.items,
+                    files.equipment,
                 )
             }
 
@@ -737,11 +738,7 @@ class BaseDataImportTest : BaseDataDbTest() {
     /** Every base data row, to show that a failed run changed nothing. */
     private fun snapshot(): List<List<Map<String, Any?>>> =
         listOf(
-            dsl
-                .selectFrom(STUDENTS)
-                .orderBy(STUDENTS.ID)
-                .fetch()
-                .intoMaps(),
+            studentRows(),
             dsl
                 .selectFrom(BOSSES)
                 .orderBy(BOSSES.KEY)
