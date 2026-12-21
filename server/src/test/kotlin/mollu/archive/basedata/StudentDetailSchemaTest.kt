@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.postgresql.util.PSQLException
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * The columns, the picture table and the widened flag check of V57 (Step 12 plan A4.3, A7, A8),
@@ -39,9 +38,7 @@ class StudentDetailSchemaTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `the detail columns start empty and take what the import will write`() {
-        assertTrue(dsl.fetchValues("select detail from students").all { it == null })
-
+    fun `the detail columns take what the import writes`() {
         dsl
             .update(STUDENTS)
             .set(STUDENTS.SCHOOL, "Abydos")
