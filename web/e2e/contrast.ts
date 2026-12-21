@@ -81,6 +81,7 @@ export async function wordContrasts(
     }
     return found;
   });
+  if (words.length === 0) throw new Error('the card has no type or season words');
   const quiet = '.ig-text * { text-shadow: none !important; }';
   const written = await shotWith(page, quiet);
   const bare = await shotWith(
@@ -127,7 +128,9 @@ export async function wordContrasts(
           );
         };
         const word = luminance((color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
-        let contrast = 21;
+        // No letter found reads 0: a shot that misses the words must not pass.
+        let contrast = 0;
+        let found = false;
         for (let row = 0; row < h; row++) {
           for (let column = 0; column < w; column++) {
             let near = false;
@@ -141,7 +144,9 @@ export async function wordContrasts(
             const at = (row * w + column) * 4;
             const behind = luminance([b[at], b[at + 1], b[at + 2]]);
             const [dark, light] = [word, behind].sort((p, q) => p - q);
-            contrast = Math.min(contrast, (light + 0.05) / (dark + 0.05));
+            const ratio = (light + 0.05) / (dark + 0.05);
+            contrast = found ? Math.min(contrast, ratio) : ratio;
+            found = true;
           }
         }
         return { text, contrast: Math.round(contrast * 100) / 100 };
