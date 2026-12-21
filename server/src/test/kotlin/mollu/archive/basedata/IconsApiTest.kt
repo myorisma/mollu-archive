@@ -24,6 +24,7 @@ class IconsApiTest : BaseDataDbTest() {
 
     @AfterEach
     fun restore() {
+        dsl.execute("truncate table detail_pictures")
         saved.forEach {
             dsl.execute(
                 "update ui_icons set storage_key = ?, taken_down = ? where kind = ? and code = ?",
