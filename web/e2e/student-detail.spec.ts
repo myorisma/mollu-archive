@@ -50,7 +50,8 @@ const cutLines = (lines: Locator) =>
       .filter((e) => {
         const range = document.createRange();
         range.selectNodeContents(e);
-        const rects = Array.from(range.getClientRects());
+        // Visually hidden words (1px boxes) are not drawn lines.
+        const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 1);
         const tops = new Set(rects.map((rect) => Math.round(rect.top)));
         return tops.size > 1 || e.scrollWidth > e.clientWidth + 1;
       })
