@@ -93,9 +93,9 @@ const BLOCK_SENSORS = [
 ];
 
 /**
- * How far a pointer let go may be from where it was last followed and still count as held still
- * (QA 343): its drop is then the place drawn on the screen, which a scroll under the pointer may
- * have run ahead of before React drew it again.
+ * How far a pointer let go may be from the point the place on the screen was read at and still
+ * count as held still (QA 343): its drop is then that place, which a scroll under the pointer may
+ * have run ahead of before React drew it again. A move not drawn yet is not still (QA 351).
  */
 const STILL = 2;
 
@@ -147,10 +147,13 @@ export function useStepsDrag(options: Options) {
   const carried = useRef<Dragged | null>(null);
   const size = useRef({ width: 0, height: 0 });
   const point = useRef<Point | null>(null);
+  // The point the place last shown was read at.
+  const shownFrom = useRef<Point | null>(null);
 
   function show(preview: DragPreview) {
     if (now.current && samePreview(now.current.preview, preview)) return;
     now.current = { preview, size: size.current };
+    shownFrom.current = point.current;
     setView(now.current);
   }
 
@@ -180,10 +183,12 @@ export function useStepsDrag(options: Options) {
   }
 
   useScrollFollow(view !== null, followPointer);
-  // What React last put on the screen.
+  // What React last put on the screen, and the pointer's point it was read at.
   const drawn = useRef(view);
+  const drawnFrom = useRef<Point | null>(null);
   useLayoutEffect(() => {
     drawn.current = view;
+    drawnFrom.current = shownFrom.current;
   }, [view]);
   // The release already read: the spoken text reads it before the handler.
   const released = useRef<Event | null>(null);
@@ -196,7 +201,7 @@ export function useStepsDrag(options: Options) {
     const at = event.canceled ? null : releasePoint(event);
     if (!at || !carried.current || event.nativeEvent === released.current) return;
     released.current = event.nativeEvent ?? null;
-    if (isStill(at, point.current)) {
+    if (isStill(at, drawnFrom.current)) {
       if (drawn.current) now.current = drawn.current;
       return;
     }
@@ -513,12 +518,15 @@ export function usePaletteDrop(options: {
   latest.current = options;
   const now = useRef<NewBlockView | null>(null);
   const point = useRef<Point | null>(null);
+  // The point the place last shown was read at.
+  const shownFrom = useRef<Point | null>(null);
   const refused = useRef<NewBlockPlace | null>(null);
   const started = useRef(false);
 
   function show(next: NewBlockView | null) {
     if (JSON.stringify(next) === JSON.stringify(now.current)) return;
     now.current = next;
+    shownFrom.current = point.current;
     setView(next);
   }
 
@@ -546,10 +554,12 @@ export function usePaletteDrop(options: {
     });
   }
   useScrollFollow(carrying, follow);
-  // What React last put on the screen.
+  // What React last put on the screen, and the pointer's point it was read at.
   const drawn = useRef(view);
+  const drawnFrom = useRef<Point | null>(null);
   useLayoutEffect(() => {
     drawn.current = view;
+    drawnFrom.current = shownFrom.current;
   }, [view]);
 
   function finish(item: PaletteItem | null) {
@@ -582,10 +592,10 @@ export function usePaletteDrop(options: {
         point.current = at;
         move.current();
       },
-      // Let go where it was last followed, the chip lands where its place was drawn (STILL).
+      // Let go where the place drawn was read, the chip lands there (STILL).
       release: (at) => {
         if (!started.current) return;
-        if (isStill(at, point.current)) {
+        if (isStill(at, drawnFrom.current)) {
           now.current = drawn.current;
           return;
         }
