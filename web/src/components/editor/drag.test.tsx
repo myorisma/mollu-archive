@@ -135,6 +135,20 @@ const release = (x: number, y: number) =>
 const dropAt = (data: { kind: string; stepId: string; blockId?: string }, x: number, y: number) =>
   call('onDragEnd', { operation: operation(data), canceled: false, nativeEvent: release(x, y) });
 
+/**
+ * The page scrolls under a still pointer (the library's auto-scroll) and the steps follow it, but
+ * React has not drawn the new place yet when the mouse is let go: the scroll is sent outside act().
+ */
+const scrollUnderPointer = () => window.dispatchEvent(new Event('scroll'));
+
+/** Every box drawn 100px down, as after a scroll: a point at 10 is above them all. */
+function boxesMovedDown() {
+  const box = { x: 0, y: 100, top: 100, bottom: 110, left: 0, right: 0, width: 0, height: 10 };
+  return vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockReturnValue({ ...box, toJSON: () => box } as DOMRect);
+}
+
 const typeTitle = (title: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: '택틱 제목' }), {
     target: { value: title },
@@ -186,6 +200,22 @@ describe('dragging a card', () => {
     document.getElementById('card-s1')?.closest('li')?.setAttribute('data-dnd-dragging', '');
     await call('onDragMove', { operation: operation(STEP), to: { x: 10, y: -10 } });
     await dropAt(STEP, 10, 10);
+
+    expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
+  });
+
+  // QA 343: let go while the page scrolls by itself, the card lands where its place was drawn.
+  it('lands where its place was drawn when the page scrolled under a still pointer', async () => {
+    await openEditor();
+    document.elementFromPoint = () => document.querySelector('.edit-steps');
+    await pickUp(STEP);
+    document.getElementById('card-s1')?.closest('li')?.setAttribute('data-dnd-dragging', '');
+    await call('onDragMove', { operation: operation(STEP), to: { x: 10, y: 10 } });
+    expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
+    const moved = boxesMovedDown();
+    scrollUnderPointer();
+    await dropAt(STEP, 10, 10);
+    moved.mockRestore();
 
     expect(shown()).toEqual(['s2:x,x', 's3:', 's4:x,x', 's1:x,x']);
   });
@@ -258,10 +288,36 @@ describe('dragging a block', () => {
     await pointAt('s2');
     const s4 = document.getElementById('card-s4') as HTMLElement;
     document.elementFromPoint = () => s4;
-    await dropAt(BLOCK, 10, 10);
+    await dropAt(BLOCK, 30, 30);
 
     expect(shown()).toEqual(['s1:x', 's2:x,x', 's3:', 's4:b5,b6,b1']);
   });
+
+  // QA 343: the page scrolled under a still pointer, and the steps followed it before React drew
+  // them. A pointer let go within 2px of where it was is still: the place drawn is the drop's.
+  it.each([
+    ['at the same point', 10, 10, 's2'],
+    ['a pixel and a half off', 11.5, 9, 's2'],
+    ['3px off, moved', 13, 10, 's4'],
+  ])(
+    'lands in the card drawn when the page scrolled under a pointer let go %s',
+    async (_, x, y, to) => {
+      await openEditor();
+      await chooseFirstCard();
+      await pickUp(BLOCK);
+      await pointAt('s2');
+      const s4 = document.getElementById('card-s4') as HTMLElement;
+      document.elementFromPoint = () => s4;
+      scrollUnderPointer();
+      await dropAt(BLOCK, x, y);
+
+      expect(shown()).toEqual(
+        to === 's2'
+          ? ['s1:x', 's2:b3,b4,b1', 's3:', 's4:x,x']
+          : ['s1:x', 's2:x,x', 's3:', 's4:b5,b6,b1'],
+      );
+    },
+  );
 
   it('keeps it chosen when it was the chosen block', async () => {
     await openEditor();
@@ -338,6 +394,19 @@ describe('dragging a palette chip', () => {
     expect(shown().slice(0, 4)).toEqual(AS_IT_IS);
     expect(shown()).toHaveLength(5);
     expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 5번째에 추가했습니다.');
+  });
+
+  // QA 343: the page scrolled the steps off the box under a still pointer before React drew it.
+  it('lands where its bar was drawn when the page scrolled under a still pointer', async () => {
+    await openEditor();
+    await carry({ x: 10, y: -10 });
+    expect(document.querySelectorAll('.step-new-slot')).toHaveLength(1);
+    document.elementFromPoint = () => document.body;
+    scrollUnderPointer();
+    await letGo(10, -10);
+
+    expect(spoken()).toBe('끌어 온 블록 블록을 새 카드에 담아 1번째에 추가했습니다.');
+    expect(shown()).toHaveLength(5);
   });
 
   it('is not lost when the last frame was still off the steps box', async () => {
