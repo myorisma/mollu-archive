@@ -1,7 +1,11 @@
 package mollu.archive.basedata
 
 import mollu.archive.jooq.tables.references.STUDENTS
+import org.jooq.ExecuteContext
+import org.jooq.ExecuteListener
 import org.jooq.JSON
+import org.jooq.impl.DefaultExecuteListenerProvider
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -11,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -56,6 +61,20 @@ class StudentDetailApiTest : BaseDataDbTest() {
             "gear" to "$ID" to "items/gear/f.png",
             "gift" to "5001" to "items/gift/g.png",
         ).forEach { (kindCode, key) -> picture(kindCode.first, kindCode.second, key) }
+    }
+
+    @AfterEach
+    fun clearPictures() {
+        dsl.execute("truncate table detail_pictures")
+    }
+
+    @Test
+    fun `the list reads no detail blob`() {
+        val statements = statementsOf { getJson("/api/v1/students") }
+        assertTrue(statements.any { "\"students\"" in it }, "the list reads students: $statements")
+        statements.forEach {
+            assertTrue("\"detail\"" !in it && "\"favor_alts\"" !in it, "no detail columns in: $it")
+        }
     }
 
     @Test
@@ -235,6 +254,26 @@ class StudentDetailApiTest : BaseDataDbTest() {
     }
 
     // -----------------------------------------------------------------------------------------
+
+    /** The SQL of every statement jOOQ runs during [block]. */
+    private fun statementsOf(block: () -> Unit): List<String> {
+        val configuration = dsl.configuration()
+        val before = configuration.executeListenerProviders()
+        val sql = CopyOnWriteArrayList<String>()
+        val listener =
+            object : ExecuteListener {
+                override fun executeStart(ctx: ExecuteContext) {
+                    ctx.sql()?.let(sql::add)
+                }
+            }
+        configuration.set(*before, DefaultExecuteListenerProvider(listener))
+        try {
+            block()
+        } finally {
+            configuration.set(*before)
+        }
+        return sql
+    }
 
     private fun picture(
         kind: String,
