@@ -16,7 +16,7 @@ import {
 } from '../../recruitment';
 import { Dropdown } from '../Dropdown';
 import { IgField } from '../IgField';
-import { ChipFace, EventBand, ScopeLabel, scopeClass } from './RecordParts';
+import { ChipFace, Dotted, EventBand, ScopeLabel, scopeClass } from './RecordParts';
 
 const SEARCH_DELAY_MS = 300;
 
@@ -214,8 +214,13 @@ function PickRow({
         </span>
         <EventBand banner={banner} small />
         <span className="rr-pick-meta">
-          <ScopeLabel scope={scopeOf(banner)} /> · {TYPE_LABELS[banner.type]}
-          {banner.rerun && ' · 복각'}
+          <Dotted
+            parts={[
+              <ScopeLabel key="scope" scope={scopeOf(banner)} />,
+              TYPE_LABELS[banner.type],
+              ...(banner.rerun ? ['복각'] : []),
+            ]}
+          />
         </span>
       </span>
       {banner.recorded && <span className="rr-recorded">✓ 기록함</span>}
