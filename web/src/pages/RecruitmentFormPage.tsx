@@ -20,6 +20,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
 import {
   ChipFace,
+  Dotted,
   EventBand,
   KIND_WORDS,
   ResultTags,
@@ -427,8 +428,12 @@ function ChosenBanner({
         </span>
         <EventBand banner={banner} />
         <span className="rr-pick-meta">
-          <ScopeLabel scope={scopeOf(banner)} />
-          {banner.rerun && ' · 복각'}
+          <Dotted
+            parts={[
+              <ScopeLabel key="scope" scope={scopeOf(banner)} />,
+              ...(banner.rerun ? ['복각'] : []),
+            ]}
+          />
         </span>
         {/* The period on its own line, so no "·" is left at a line's end (63.5). */}
         <span className="rr-pick-meta rr-nowrap">{periodText(banner.startsAt, banner.endsAt)}</span>

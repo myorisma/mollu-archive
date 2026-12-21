@@ -14,6 +14,7 @@ import {
 import { useFace } from '../StudentFace';
 import { portraitPicture } from '../StudentPortrait';
 import {
+  Dotted,
   EventBand,
   ResultTags,
   ScopeLabel,
@@ -76,7 +77,9 @@ export function RecordCard({
         </p>
         <p className="rr-pulls">
           <span className="rr-pulls-total">{totalPulls(record)}회</span>
-          <span>{pullSplit(record)}</span>
+          <span>
+            <Dotted parts={pullSplit(record).split(' · ')} />
+          </span>
           <span>{gemsText(record.gemPulls)}</span>
         </p>
         <StarChips record={record} students={students} />

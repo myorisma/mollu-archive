@@ -13,6 +13,7 @@ import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
 import { RecordCard } from '../components/recruitment/RecordCard';
+import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
@@ -346,7 +347,11 @@ function Records({ data }: { data: Loaded }) {
           <div key={period.id} className="rr-period">
             <p className="rr-period-head">
               <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
-              {mileage && <span className="rr-period-mileage">{mileage}</span>}
+              {mileage && (
+                <span className="rr-period-mileage">
+                  <Dotted parts={mileage.split(' · ')} />
+                </span>
+              )}
             </p>
             <div className="rr-cards">
               {period.records.map((record) => (

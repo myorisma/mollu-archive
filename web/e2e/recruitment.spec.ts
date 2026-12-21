@@ -194,7 +194,11 @@ async function expectEllipsis(page: Page, what: string): Promise<number> {
 /** No line of the banner's meta ends in a lone "·" (63.5 "chosen banner"). */
 async function expectNoTrailingDot(page: Page, what: string): Promise<void> {
   const ends = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.rr-pick-meta')].flatMap((meta) => {
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '.rr-pick-meta, .rr-card-meta, .rr-pulls, .rr-period-head, .rr-chip',
+      ),
+    ].flatMap((meta) => {
       // The text of each drawn line: the words grouped by their top.
       const lines = new Map<number, string>();
       const walk = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
@@ -263,6 +267,7 @@ test('the list shows the stacks and the cards, names on one line from 320 to 192
   for (const width of [320, 390, 1280, 1440, 1920]) {
     await expectFits(page, width, `list ${width}`);
     await expectOneLine(page, `list ${width}`);
+    await expectNoTrailingDot(page, `list ${width}`);
     // From 64rem of content the stacks are a side column on the right (63.3).
     const side = await main.locator('.rr-side').boundingBox();
     const records = await main.locator('.rr-records').boundingBox();
@@ -300,13 +305,13 @@ test('a new record: pick a banner, type the pulls, save, back on the list', asyn
   await page.goto('/me/recruitment/new');
   const main = page.getByRole('main');
   await expect(main.getByRole('radio')).toHaveCount(3);
-  for (const width of [390, 1440]) {
+  for (const width of [320, 390, 1440]) {
     await expectFits(page, width, `picker ${width}`);
     await expectOneLine(page, `picker ${width}`);
+    await expectNoTrailingDot(page, `picker ${width}`);
   }
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await expectEllipsis(page, 'picker 390')).toBeGreaterThan(0);
-  await expectNoTrailingDot(page, 'picker 390');
   // The arrow keys move along the list; they pick nothing (63.5).
   await main.getByRole('radio').first().focus();
   await page.keyboard.press('ArrowDown');
@@ -319,7 +324,7 @@ test('a new record: pick a banner, type the pulls, save, back on the list', asyn
   await main.getByRole('textbox', { name: /^끝 스택/ }).fill('37');
   await main.getByRole('button', { name: '저장' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment$/);
-  await expect(page.getByText('기록을 저장했습니다.').first()).toBeAttached();
+  await expect(page.getByText('기록을 저장했습니다.').first()).toBeVisible();
   expect(sent).toHaveLength(1);
   expect(sent[0].method).toBe('PUT');
   expect(sent[0].url).toMatch(/\/records\/3$/);
@@ -355,5 +360,6 @@ test('an existing record opens from its card, edits at every width, and deletes 
   const dialog = page.getByRole('dialog', { name: '기록 삭제' });
   await dialog.getByRole('button', { name: '삭제' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment$/);
+  await expect(page.getByText('기록을 삭제했습니다.').first()).toBeVisible();
   expect(sent.map((each) => each.method)).toEqual(['DELETE']);
 });
