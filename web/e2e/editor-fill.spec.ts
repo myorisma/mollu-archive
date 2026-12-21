@@ -243,7 +243,7 @@ async function toastLayout(page: Page) {
       const down = own.top < box.bottom - 0.5 && own.bottom > box.top + 0.5;
       return {
         name: button.textContent,
-        height: own.height,
+        height: Math.round(own.height),
         overText: across && down,
         beside: down,
       };
