@@ -1,0 +1,355 @@
+package mollu.archive.basedata.schaledb
+
+import mollu.archive.basedata.EquipmentName
+import mollu.archive.basedata.EquipmentSlot
+import mollu.archive.basedata.EquipmentTier
+import mollu.archive.basedata.FavoriteGift
+import mollu.archive.basedata.GearText
+import mollu.archive.basedata.GiftGrade
+import mollu.archive.basedata.GiftName
+import mollu.archive.basedata.ProfileText
+import mollu.archive.basedata.Region
+import mollu.archive.basedata.SkillKind
+import mollu.archive.basedata.SkillText
+import mollu.archive.basedata.StudentDetail
+import mollu.archive.basedata.StudentDetailText
+import mollu.archive.basedata.StudentGear
+import mollu.archive.basedata.StudentProfile
+import mollu.archive.basedata.StudentSkill
+import mollu.archive.basedata.StudentStats
+import mollu.archive.basedata.StudentWeapon
+import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.TerrainAptitude
+import mollu.archive.basedata.WeaponText
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+
+/**
+ * Reads the student detail's fields (Step 12 plan A4.1) from the student file, with the tables it
+ * needs from `config.min.json`, `items.min.json` and `equipment.min.json`. Everything is lenient:
+ * a field of another shape is null or empty and never fails the student, as `SearchTags` is.
+ *
+ * The output is our own shape ([StudentDetail]); SchaleDB's field names stay in this file.
+ */
+internal class SchaleDbDetailParser(
+    config: JsonNode,
+    items: OptionalFile,
+    equipment: OptionalFile,
+) {
+    /** `CommonFavorItemTags`: tags every student counts. */
+    private val commonGiftTags: Set<String> = config.field("CommonFavorItemTags").strings().toSet()
+
+    /** `Regions[Jp].GearBondReq`. Japan, as for [SchaleDbStudent.hasUniqueItem]. */
+    private val gearBondRanks: List<Int> =
+        config
+            .field("Regions")
+            ?.get(Region.JP.schaleDbIndex)
+            ?.field("GearBondReq")
+            .ints()
+
+    /** The gifts of `items.min.json`; null when the file could not be read. */
+    private val gifts: List<Gift>? = readGifts(items)
+
+    private val equipmentRead: Pair<Map<String, List<Tier>>?, String?> = readEquipment(equipment)
+
+    /** Why the equipment file could not be used; null when it was. */
+    val equipmentProblem: String? = equipmentRead.second
+
+    val giftsRead: Boolean = gifts != null
+
+    private val tiersByCategory: Map<String, List<Tier>> = equipmentRead.first.orEmpty()
+
+    fun detail(node: JsonNode): SchaleDbStudentDetail {
+        val skills = node.field("Skills")?.takeIf { it.isObject }
+        val presentSkills =
+            SkillKind.entries.mapNotNull { kind ->
+                skills?.field(kind.schaleDb)?.takeIf { it.isObject }?.let {
+                    kind to
+                        it
+                }
+            }
+        val weapon = node.field("Weapon")?.takeIf { it.isObject && !it.isEmpty }
+        val gear = node.field("Gear")?.takeIf { it.isObject && !it.isEmpty }
+        val categories = node.field("Equipment").strings()
+        val studentGifts = gifts?.let { favoriteGifts(node, it) }
+        return SchaleDbStudentDetail(
+            school = node.text("School", MAX_SCHOOL),
+            club = node.text("Club", MAX_CLUB),
+            weaponType = node.text("WeaponType", MAX_WEAPON_TYPE),
+            streetAdaptation = node.adaptation("StreetBattleAdaptation"),
+            outdoorAdaptation = node.adaptation("OutdoorBattleAdaptation"),
+            indoorAdaptation = node.adaptation("IndoorBattleAdaptation"),
+            favorAlts = node.field("FavorAlts").ints().distinct(),
+            detail =
+                StudentDetail(
+                    stats = node.stats(),
+                    weapon = weapon?.let { node.weapon(it) },
+                    gear = gear?.gear(),
+                    skills =
+                        presentSkills.map { (kind, skill) ->
+                            StudentSkill(
+                                kind = kind,
+                                cost = skill.field("Cost").ints(),
+                                range = skill.int("Range"),
+                                icon = skill.text("Icon", MAX_CODE),
+                            )
+                        },
+                    equipment = categories.map { EquipmentSlot(it, tiersByCategory[it].orEmpty().map(Tier::tier)) },
+                    profile =
+                        StudentProfile(
+                            schoolYear = node.text("SchoolYear", MAX_FACT),
+                            age = node.text("CharacterAge", MAX_FACT),
+                            height = node.text("CharHeightMetric", MAX_FACT),
+                            birthday = node.text("Birthday", MAX_FACT),
+                            voiceActor = node.text("CharacterVoice", MAX_FACT),
+                            designer = node.text("Designer", MAX_FACT),
+                            illustrator = node.text("Illustrator", MAX_FACT),
+                        ),
+                    favoriteGifts = studentGifts?.map { FavoriteGift(it.first.id, it.second) }.orEmpty(),
+                    text =
+                        StudentDetailText(
+                            skills =
+                                presentSkills.map { (kind, skill) ->
+                                    SkillText(
+                                        kind = kind,
+                                        name = skill.text("Name", MAX_TEXT),
+                                        description = skill.text("Desc", MAX_TEXT),
+                                        parameters =
+                                            skill
+                                                .field(
+                                                    "Parameters",
+                                                )?.takeIf { it.isArray }
+                                                ?.values()
+                                                ?.map { it.strings() }
+                                                .orEmpty(),
+                                    )
+                                },
+                            weapon = weapon?.let { WeaponText(it.text("Name", MAX_TEXT), it.text("Desc", MAX_TEXT)) },
+                            profile =
+                                ProfileText(
+                                    node.text("ProfileIntroduction", MAX_TEXT),
+                                    node.text("Hobby", MAX_TEXT),
+                                ),
+                            equipment =
+                                categories.flatMap { category ->
+                                    tiersByCategory[category].orEmpty().mapNotNull { tier ->
+                                        tier.name?.let { EquipmentName(category, tier.tier.tier, it) }
+                                    }
+                                },
+                            gear = gear?.let { GearText(it.text("Name", MAX_TEXT)) },
+                            gifts = studentGifts?.mapNotNull { (gift, _) -> gift.name?.let { GiftName(gift.id, it) } },
+                        ),
+                ),
+        )
+    }
+
+    private fun JsonNode.stats() =
+        StudentStats(
+            maxHp1 = int("MaxHP1"),
+            maxHp100 = int("MaxHP100"),
+            attack1 = int("AttackPower1"),
+            attack100 = int("AttackPower100"),
+            defense1 = int("DefensePower1"),
+            defense100 = int("DefensePower100"),
+            heal1 = int("HealPower1"),
+            heal100 = int("HealPower100"),
+            accuracy = int("AccuracyPoint"),
+            dodge = int("DodgePoint"),
+            critical = int("CriticalPoint"),
+            criticalDamage = int("CriticalDamageRate"),
+            stability = int("StabilityPoint"),
+            range = int("Range"),
+            regenCost = int("RegenCost"),
+            ammoCount = int("AmmoCount"),
+            ammoCost = int("AmmoCost"),
+            defensePenetration1 = int("DefensePenetration1"),
+            defensePenetration100 = int("DefensePenetration100"),
+            bondStatTypes = field("FavorStatType").strings(),
+            bondStatValues = field("FavorStatValue").intLists(),
+        )
+
+    private fun JsonNode.weapon(weapon: JsonNode) =
+        StudentWeapon(
+            imageCode = text("WeaponImg", MAX_CODE),
+            adaptationTerrain = weapon.text("AdaptationType", MAX_CODE)?.let(Terrain::fromSchaleDb),
+            adaptationValue = weapon.int("AdaptationValue"),
+            attack1 = weapon.int("AttackPower1"),
+            attack100 = weapon.int("AttackPower100"),
+            maxHp1 = weapon.int("MaxHP1"),
+            maxHp100 = weapon.int("MaxHP100"),
+            heal1 = weapon.int("HealPower1"),
+            heal100 = weapon.int("HealPower100"),
+            levelUpType = weapon.text("StatLevelUpType", MAX_CODE),
+        )
+
+    private fun JsonNode.gear(): StudentGear {
+        val released = field("Released")?.takeIf { it.isArray }
+
+        fun slot(region: Region) = released?.get(region.schaleDbIndex)?.takeIf { it.isBoolean }?.booleanValue() == true
+        return StudentGear(
+            releasedJp = slot(Region.JP),
+            releasedGlobal = slot(Region.GLOBAL),
+            statTypes = field("StatType").strings(),
+            statValues = field("StatValue").intLists(),
+            bondRanks = gearBondRanks,
+        )
+    }
+
+    /** A number 0–5 ([TerrainAptitude]); any other value is none. */
+    private fun JsonNode.adaptation(name: String): Int? = int(name)?.takeIf { TerrainAptitude.fromSchaleDb(it) != null }
+
+    // -----------------------------------------------------------------------------------------
+    // Favourite gifts
+    // -----------------------------------------------------------------------------------------
+
+    private class Gift(
+        val id: Int,
+        val name: String?,
+        val tags: Set<String>,
+    )
+
+    /**
+     * The gifts with at least one of the student's own tags (`FavorItemTags`, `FavorItemUniqueTags`),
+     * in file order. The grade counts the gift's tags that are the student's or common
+     * (`CommonFavorItemTags`): two or more is [GiftGrade.LOVE], one [GiftGrade.LIKE]. A gift that
+     * only common tags match (one every student gets) is not listed.
+     */
+    private fun favoriteGifts(
+        node: JsonNode,
+        gifts: List<Gift>,
+    ): List<Pair<Gift, GiftGrade>> {
+        val own = (node.field("FavorItemTags").strings() + node.field("FavorItemUniqueTags").strings()).toSet()
+        if (own.isEmpty()) return emptyList()
+        return gifts.mapNotNull { gift ->
+            if (gift.tags.none { it in own }) return@mapNotNull null
+            val count = gift.tags.count { it in own || it in commonGiftTags }
+            gift to if (count >= 2) GiftGrade.LOVE else GiftGrade.LIKE
+        }
+    }
+
+    /** `Category` `Favor` entries of the items file. Null when the file is not there or not an object. */
+    private fun readGifts(items: OptionalFile): List<Gift>? {
+        val root = (items as? OptionalFile.Read)?.let { readObject(it.bytes) } ?: return null
+        return root
+            .values()
+            .filter { it.isObject && it.field("Category")?.takeIf { c -> c.isString }?.stringValue() == FAVOR_CATEGORY }
+            .mapNotNull { item ->
+                val id = item.int("Id") ?: return@mapNotNull null
+                Gift(id, item.text("Name", MAX_TEXT), item.field("Tags").strings().toSet())
+            }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Equipment tiers
+    // -----------------------------------------------------------------------------------------
+
+    private class Tier(
+        val tier: EquipmentTier,
+        val name: String?,
+    )
+
+    /**
+     * The equipment itself (tiers 1 upward with stats), by category and in tier order; blueprints
+     * and the like (no `StatType`) are left out. A file that cannot be read or has no such entry is
+     * a problem: the import then keeps what is stored.
+     */
+    private fun readEquipment(equipment: OptionalFile): Pair<Map<String, List<Tier>>?, String?> {
+        val bytes =
+            when (equipment) {
+                is OptionalFile.Read -> equipment.bytes
+                is OptionalFile.Unavailable -> return null to equipment.reason
+            }
+        val root = readObject(bytes) ?: return null to "equipment: not a JSON object"
+        val tiers =
+            root
+                .values()
+                .filter { it.isObject }
+                .mapNotNull { item ->
+                    val category = item.text("Category", MAX_CODE) ?: return@mapNotNull null
+                    val tier = item.int("Tier")?.takeIf { it >= 1 } ?: return@mapNotNull null
+                    val statTypes = item.field("StatType").strings()
+                    if (statTypes.isEmpty()) return@mapNotNull null
+                    category to
+                        Tier(
+                            EquipmentTier(tier, item.int("MaxLevel"), statTypes, item.field("StatValue").intLists()),
+                            item.text("Name", MAX_TEXT),
+                        )
+                }
+        if (tiers.isEmpty()) return null to "equipment: no equipment with a tier and stats"
+        val byCategory =
+            tiers
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, list) -> list.distinctBy { it.tier.tier }.sortedBy { it.tier.tier } }
+        return byCategory to null
+    }
+
+    private fun readObject(bytes: ByteArray): JsonNode? =
+        try {
+            SchaleDbParser.mapper.readTree(bytes)?.takeIf { it.isObject }
+        } catch (_: JacksonException) {
+            null
+        }
+
+    companion object {
+        private const val FAVOR_CATEGORY = "Favor"
+
+        /** `students.school`, `club`, `weapon_type` (V57). */
+        private const val MAX_SCHOOL = 32
+        private const val MAX_CLUB = 64
+        private const val MAX_WEAPON_TYPE = 16
+
+        /** A code such as an icon name. */
+        private const val MAX_CODE = 100
+
+        /** A profile fact such as "17세". */
+        private const val MAX_FACT = 100
+
+        /** A name or a description; the longest skill description is a few hundred characters. */
+        private const val MAX_TEXT = 2000
+
+        private fun JsonNode?.field(name: String): JsonNode? = this?.get(name)?.takeUnless { it.isNull }
+
+        private fun JsonNode.int(name: String): Int? =
+            field(name)
+                ?.takeIf {
+                    it.isIntegralNumber && it.canConvertToInt()
+                }?.intValue()
+
+        /** Text that is not blank and at most [max] characters, trimmed. */
+        private fun JsonNode.text(
+            name: String,
+            max: Int,
+        ): String? =
+            field(name)
+                ?.takeIf { it.isString }
+                ?.stringValue()
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() && it.length <= max }
+
+        /** The texts of a list; a value that is not text is left out. */
+        private fun JsonNode?.strings(): List<String> =
+            this
+                ?.takeIf { it.isArray }
+                ?.values()
+                ?.filter { it.isString }
+                ?.map { it.stringValue() }
+                .orEmpty()
+
+        /** The whole numbers of a list; any other value is left out. */
+        private fun JsonNode?.ints(): List<Int> =
+            this
+                ?.takeIf { it.isArray }
+                ?.values()
+                ?.filter { it.isIntegralNumber && it.canConvertToInt() }
+                ?.map { it.intValue() }
+                .orEmpty()
+
+        private fun JsonNode?.intLists(): List<List<Int>> =
+            this
+                ?.takeIf { it.isArray }
+                ?.values()
+                ?.filter { it.isArray }
+                ?.map { it.ints() }
+                .orEmpty()
+    }
+}

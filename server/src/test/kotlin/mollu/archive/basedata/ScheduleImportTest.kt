@@ -204,11 +204,7 @@ class ScheduleImportTest : BaseDataDbTest() {
     fun `a failed safety check throws the base data away and keeps the schedule record`(output: CapturedOutput) {
         importerWith().run(ImportTrigger.COMMAND)
         val students =
-            dsl
-                .selectFrom(STUDENTS)
-                .orderBy(STUDENTS.ID)
-                .fetch()
-                .intoMaps()
+            studentRows()
         val observations = observationRows().map { withoutRunFields(it) - "details" }
         val events = gameEvents().map(::withoutRunFields)
         // As if the earlier runs had missed them: the failed run must add them back.
@@ -221,11 +217,7 @@ class ScheduleImportTest : BaseDataDbTest() {
         assertTrue("safety check" in result.errorMessage!!, result.errorMessage)
         assertEquals(
             students,
-            dsl
-                .selectFrom(STUDENTS)
-                .orderBy(STUDENTS.ID)
-                .fetch()
-                .intoMaps(),
+            studentRows(),
             "base data as it was",
         )
         assertEquals(events, gameEvents().map(::withoutRunFields))
