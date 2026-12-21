@@ -213,6 +213,7 @@ describe('the menu items', () => {
     for (const [name, path] of [
       ['학생부', '/students'],
       ['쿠폰', '/coupons'],
+      ['메인 스토리', '/stories/main'],
       ['택틱', '/tactics'],
       ['홈', '/'],
     ] as const) {

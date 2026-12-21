@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { applyDarkTheme } from './theme-attribute';
 
 // 학생부 in the browser (spec 7 "학생부"; Step 12 plan 5.1; direction.md 68.1): every student as a
 // link card, Japan-only ones first and marked 일본, the filters and the order kept in the address
@@ -98,6 +99,7 @@ test('the menu opens 학생부: Japan-only first, marked 일본, every card a li
   });
   await expect(name).toHaveCSS('color', hover);
   expect(rest).not.toBe(hover);
+  await expect(sidePanel(page)).toBeVisible();
   await expect(sidePanel(page).getByRole('button', { name: '★순' })).toHaveCount(0);
   await expect(sidePanel(page).getByText('보유', { exact: true })).toHaveCount(0);
 });
@@ -139,6 +141,34 @@ test('the filters stay in the address through a reload and Back from a card', as
   await expect(cards(page)).toHaveCount(1);
 });
 
+test('the name field keeps every key typed at speed', async ({ page }) => {
+  await serve(page);
+  await page.goto('/students');
+  await expect(cards(page)).toHaveCount(STUDENTS.length);
+  const search = sidePanel(page).getByRole('textbox', { name: '이름 검색' });
+  await search.pressSequentially('학생12학생');
+  await expect(search).toHaveValue('학생12학생');
+  await expect(page).toHaveURL(/\?q=%ED%95%99%EC%83%9D12%ED%95%99%EC%83%9D$/);
+  await search.press('Backspace');
+  await search.press('Backspace');
+  await search.pressSequentially('abc');
+  await expect(search).toHaveValue('학생12abc');
+});
+
+test('학생부 collapses the sidebar where its panel would not fit beside it, as 내 학생', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto('/students');
+  const frame = page.locator('.site-frame');
+  await expect(frame).toHaveAttribute('data-rail', 'true');
+  await expect(sidePanel(page)).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('mollu-archive.nav-collapsed'))).toBe(null);
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await expect(frame).not.toHaveAttribute('data-rail', /.*/);
+});
+
 test('a short alias finds the student, and no match offers 필터 초기화', async ({ page }) => {
   await serve(page);
   await page.goto('/students');
@@ -155,7 +185,7 @@ test('a short alias finds the student, and no match offers 필터 초기화', as
 });
 
 test('loading keeps the panel, a failed load offers 다시 시도', async ({ page }) => {
-  let release: () => void = () => {};
+  let release: (() => void) | undefined;
   let fail = true;
   await page.route('**/api/v1/students', async (route) => {
     if (fail) {
@@ -170,31 +200,40 @@ test('loading keeps the panel, a failed load offers 다시 시도', async ({ pag
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/students');
   await expect(main(page).getByRole('status')).toHaveText('불러오는 중입니다.');
+  // The count line keeps its height, so what comes under it does not move when the grid comes
+  // (68.1 "States").
+  const countBottom = () => count(page).evaluate((e) => e.getBoundingClientRect().bottom);
+  const loadingBottom = await countBottom();
   await expect(sidePanel(page)).toBeVisible();
   await expect.poll(() => typeof release).toBe('function');
-  release();
+  release?.();
   const alert = main(page).getByRole('alert');
   await expect(alert).toBeVisible();
   fail = false;
   await alert.getByRole('button', { name: '다시 시도' }).click();
   await expect(cards(page)).toHaveCount(STUDENTS.length);
+  expect(await countBottom()).toBe(loadingBottom);
 });
 
-test('names are whole and nothing goes past the window, 320 to 1920', async ({ page }) => {
-  await serve(page);
-  for (const width of [1920, 1440, 768, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/students');
-    await expect(cards(page)).toHaveCount(STUDENTS.length);
-    await page.evaluate(() => document.fonts.ready);
-    const lines = main(page).locator('.mys-card :is(.portrait-base, .portrait-costume)');
-    expect(await cutLines(lines), `cut names at ${width}`).toEqual([]);
-    const over = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(over, `sideways overflow at ${width}`).toBeLessThanOrEqual(0);
-    if (width < 640)
-      await expect(main(page).getByRole('button', { name: /^필터 및 정렬/ })).toBeVisible();
-    else if (width >= 1440) await expect(sidePanel(page)).toBeVisible();
-  }
-});
+for (const theme of ['light', 'dark'] as const)
+  test(`names are whole and nothing goes past the window, 320 to 1920, ${theme}`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serve(page);
+    for (const width of [1920, 1440, 1280, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/students');
+      await expect(cards(page)).toHaveCount(STUDENTS.length);
+      await page.evaluate(() => document.fonts.ready);
+      const lines = main(page).locator('.mys-card :is(.portrait-base, .portrait-costume)');
+      expect(await cutLines(lines), `cut names at ${width} ${theme}`).toEqual([]);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(over, `sideways overflow at ${width}`).toBeLessThanOrEqual(0);
+      if (width < 640)
+        await expect(main(page).getByRole('button', { name: /^필터 및 정렬/ })).toBeVisible();
+      else if (width >= 1440) await expect(sidePanel(page)).toBeVisible();
+    }
+  });

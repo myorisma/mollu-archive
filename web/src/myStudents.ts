@@ -10,6 +10,14 @@ import { matchStudent } from './tactic/studentSearch';
 
 export const MY_STUDENTS_PATH = '/me/students';
 
+/** 학생부 (direction.md 68.1): 내 학생's page without the member, so its filters and sidebar step. */
+export const BOOK_PATH = '/students';
+
+/** The pages with 내 학생's filter panel, which collapse the sidebar where it would not fit (67.1, 68.1). */
+export function hasStudentPanel(path: string): boolean {
+  return path === MY_STUDENTS_PATH || path === BOOK_PATH;
+}
+
 /** The four orders of 67.1 "Sort": 최신순, 이름순, ★순, 모집순. */
 export type SortOrder = 'latest' | 'name' | 'star' | 'recruited';
 

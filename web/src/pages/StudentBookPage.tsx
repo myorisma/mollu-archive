@@ -10,6 +10,7 @@ import {
 import { PortraitName, PortraitPicture } from '../components/StudentPortrait';
 import { errorMessage } from '../errorMessages';
 import {
+  BOOK_PATH,
   defaultSort,
   EMPTY_FILTER,
   filterCount,
@@ -18,7 +19,6 @@ import {
 } from '../myStudents';
 import {
   BOOK_ORDERS,
-  BOOK_PATH,
   bookCountLine,
   bookQuery,
   filterBook,
@@ -91,11 +91,15 @@ export function StudentBookPage() {
           {place === 'dropdown' && <DropdownFilters state={state} />}
           {/* The count line keeps its height while loading (68.1 "States"). */}
           <p ref={count} className="mys-count" aria-live="polite" tabIndex={-1}>
-            {data && (
+            {data ? (
               <>
                 <span className="mys-count-n">{line.count}</span>{' '}
                 <span className="mys-count-detail">{line.detail}</span>
               </>
+            ) : (
+              <span className="mys-count-n" aria-hidden="true">
+                {'\u00a0'}
+              </span>
             )}
           </p>
           {data ? (
@@ -172,7 +176,9 @@ function useAddressFilter(defaultOrder: SortOrder) {
     const next = query === '' ? '' : `?${query}`;
     written.current = next;
     setSearch(next);
-    navigate(`${BOOK_PATH}${next}`, { replace: true });
+    // Drawn at once, not in the router's transition: a render in between would read the old
+    // address as one the page did not write and put the field back (FilteredTactics does the same).
+    navigate(`${BOOK_PATH}${next}`, { replace: true, flushSync: true });
   };
   return { filter, order, setBoth };
 }
