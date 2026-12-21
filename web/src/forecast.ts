@@ -288,7 +288,7 @@ export function studentName(student: { id: number; name?: string | null }): stri
 /**
  * A raid row's card (direction.md 52.1): its look (`boss` with the band's boss pictures, `drill`
  * with the drill ground and enemy art, `arena` on the season's map), line 1's name and season,
- * line 2's types and terrain, the band's pictures and the gradient's terrain (`ground`), and a
+ * line 2's terrain and types, the band's pictures and the gradient's terrain (`ground`), and a
  * drill's rule icons. Null for the other kinds, a row that shows its kind alone, and a drill
  * fallback line.
  */
@@ -608,9 +608,19 @@ function clock(time: string): string {
   return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
 }
 
-/** "12월 22일 04:00까지" (a raid row, 50.4) or "12월 22일까지" (the event, 50.3). */
-export function untilLabel(time: string, now: Date, withClock: boolean): string {
-  return `${dayLabel(time, seoulYear(now))}${withClock ? ` ${clock(time)}` : ''}까지`;
+/** "12월 22일까지" (the event, 50.3). */
+export function untilLabel(time: string, now: Date): string {
+  return `${dayLabel(time, seoulYear(now))}까지`;
+}
+
+/** A home slot's day never says the year: with it the line is too long for a 320px phone. */
+function slotDay(time: string): string {
+  return dayLabel(time, seoul(time).year);
+}
+
+/** "12월 22일 04:00까지" (a home slot, design 62.5). */
+export function slotUntilLabel(time: string): string {
+  return `${slotDay(time)} ${clock(time)}까지`;
 }
 
 /** The kinds of the home's 전투 콘텐츠 slots, in the user's order (spec 4.1, design 62.7). */
@@ -785,9 +795,9 @@ export function timeLeft(end: string, now: Date): string {
   return `${Math.max(1, Math.ceil((new Date(end).getTime() - now.getTime()) / 3_600_000))}시간 남음`;
 }
 
-/** "12월 29일부터" (design 62.5). */
-export function fromLabel(time: string, now: Date): string {
-  return `${dayLabel(time, seoulYear(now))}부터`;
+/** "12월 29일부터" (a home slot, design 62.5). */
+export function slotFromLabel(time: string): string {
+  return `${slotDay(time)}부터`;
 }
 
 /** A pickup group's run once (design 62.7): "12월 8일 ~ 12월 22일 · 4일 남음", or "…부터 · D-4". */

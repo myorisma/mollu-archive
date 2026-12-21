@@ -108,6 +108,9 @@ const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
  */
 const MY_STUDENTS = /[\\/]my-students(-save|-import)?\.spec\.ts$/;
 
+/** 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11). */
+const RECRUITMENT = /[\\/]recruitment\.spec\.ts$/;
+
 /** Signing up, 내 정보 and logging out. */
 const ACCOUNT = /[\\/]account\.spec\.ts$/;
 
@@ -181,6 +184,7 @@ export default defineConfig({
         PASSKEY_ADD,
         ACCOUNT,
         MY_STUDENTS,
+        RECRUITMENT,
         SIDEBAR_PLACE,
         RAIL,
         FONT_METRICS,

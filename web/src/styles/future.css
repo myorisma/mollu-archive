@@ -338,7 +338,7 @@
   text-shadow: none;
 }
 
-/* Line 2 at 12px Bold: 대결전's three types and the terrain fit 15rem (52.1). */
+/* Line 2 at 12px Bold: 대결전's terrain and three types fit 15rem (52.1). */
 .future-card .ig-meta {
   flex-wrap: nowrap;
   font-size: var(--size-2xs);

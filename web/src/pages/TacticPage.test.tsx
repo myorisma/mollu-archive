@@ -91,7 +91,7 @@ describe('TacticPage', () => {
     expect(server.requests()).toContain('GET /api/v1/tactics/a%3Fb');
   });
 
-  it('draws the head band: boss, difficulty and content, the title, type and terrain', async () => {
+  it('draws the head band: boss, difficulty and content, the title, terrain and type', async () => {
     serve(loaded());
     openAt();
 

@@ -46,6 +46,7 @@ import {
   newBlockAt,
   newCardBar,
   overIndex,
+  releasePoint,
   sourceSize,
   stepAt,
   stepDragId,
@@ -162,6 +163,14 @@ export function useStepsDrag(options: Options) {
 
   useScrollFollow(view !== null, followPointer);
 
+  /** The pointer's place at the drop, where it was let go (releasePoint). */
+  function followRelease(event: Pick<DragEndEvent, 'canceled' | 'nativeEvent'>) {
+    const at = event.canceled ? null : releasePoint(event);
+    if (!at || !carried.current) return;
+    point.current = at;
+    followPointer();
+  }
+
   // A list that goes while something is carried gets no drag end.
   useEffect(
     () => () => {
@@ -195,6 +204,7 @@ export function useStepsDrag(options: Options) {
       followPointer();
     },
     onDragEnd: (event: DragEndEvent) => {
+      followRelease(event);
       const thing = carried.current;
       const preview = now.current?.preview;
       if (!thing) return;
@@ -224,7 +234,10 @@ export function useStepsDrag(options: Options) {
         );
         return to === null ? undefined : movedOverText(to);
       },
-      dragend: ({ canceled }) => {
+      dragend: (event) => {
+        // The spoken text comes before the handlers: it reads the place of the release too.
+        followRelease(event);
+        const { canceled } = event;
         const thing = carried.current;
         const preview = now.current?.preview;
         const { steps, names } = latest.current;
@@ -387,9 +400,12 @@ export function PaletteDrag({
       onDragEnd={(event) => {
         const data = event.operation.source?.data as ChipData | undefined;
         const { initial, current } = event.operation.position;
+        const at = event.canceled ? null : releasePoint(event);
+        const end = at ?? current;
         // A finger held past the touch delay starts a drag; let go where it was, it is the tap it
         // was before chips were dragged.
-        const tap = Math.hypot(current.x - initial.x, current.y - initial.y) <= TAP_SLIP;
+        const tap = Math.hypot(end.x - initial.x, end.y - initial.y) <= TAP_SLIP;
+        if (at && !tap) target()?.move(at);
         target()?.end(event.canceled || tap ? null : (data?.item ?? null));
         if (!event.canceled && tap) data?.tap();
       }}

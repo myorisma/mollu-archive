@@ -1,7 +1,7 @@
 # Managed by infra/server/install.sh. Records the home's event key art (events/key-art/, spec 6.2
 # event_pictures, 11.1 v1.207) in event_pictures, with the notice address in the code as its source.
 # It downloads nothing: a person uploads them from a local folder first (mollu event-pictures key_art
-# <folder> s3://<bucket>/, which scales each PNG to a 1600px wide WebP; the private operations guide),
+# <folder> s3://<bucket>/, which scales each PNG to a WebP at most 1600px wide; the private operations guide),
 # and this unit lists events/key-art/ in the asset bucket, checks each object and writes the event's
 # key art row. It needs no other row, so it may run before or after mollu-import. Not enabled and no
 # timer: a person starts it after the upload.

@@ -422,7 +422,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
   });
 
   // 52.1–52.3: the My tactics card's band, a data place; the terrain gradient without pictures.
-  it('draws each boss row as a card: its pictures or the gradient, the season, types and terrain', async () => {
+  it('draws each boss row as a card: its pictures or the gradient, the season, terrain and types', async () => {
     const forecast = sampleForecast();
     const assault = forecast.items.find((each) => each.kind === 'total_assault')?.assault;
     if (!assault) throw new Error('the sample has no 총력전');
