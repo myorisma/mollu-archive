@@ -15,7 +15,6 @@ export function scopeClass(banner: RecruitmentBanner): string {
   return `is-${scopeOf(banner) ?? 'none'}`;
 }
 
-/** "■ 통상 스택", or the muted "스택 없음" with no square (63.2 "No scope"). */
 /**
  * [parts] joined by " · ". Each dot stays with the part after it, so a narrow line breaks only
  * before a dot and never leaves one at a line's end.
@@ -36,6 +35,7 @@ export function Dotted({ parts }: { parts: ReactNode[] }) {
   ));
 }
 
+/** "■ 통상 스택", or the muted "스택 없음" with no square (63.2 "No scope"). */
 export function ScopeLabel({ scope }: { scope: Scope | null }) {
   if (scope === null) return <span className="rr-no-scope">스택 없음</span>;
   return <span className={`rr-scope is-${scope}`}>{SCOPE_LABELS[scope]}</span>;

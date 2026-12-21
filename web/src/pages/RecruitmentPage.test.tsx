@@ -314,6 +314,23 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     expect(screen.queryByText('바꾸는 중')).toBeNull();
   });
 
+  it('shows the saved setting even when the records do not come again', async () => {
+    let calls = 0;
+    serve({
+      'GET /api/v1/me/recruitment': () => (++calls === 1 ? Response.json(list()) : problem(500)),
+      'PUT /api/v1/me/recruitment/settings': () => Response.json({ pityAuto: false }),
+    });
+    await open('/me/recruitment');
+    const group = screen.getByRole('group', { name: '천장 결과 자동 계산' });
+    await click(within(group).getByRole('button', { name: '끔' }));
+    expect(within(group).getByRole('button', { name: '끔' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      '모집 기록을 다시 불러오지 못했습니다. (HTTP 500)',
+    );
+  });
+
   it('keeps the setting and says so when the save fails', async () => {
     serve({
       'PUT /api/v1/me/recruitment/settings': () => problem(500, 'internal'),

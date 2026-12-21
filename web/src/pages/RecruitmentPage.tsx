@@ -121,7 +121,9 @@ function RecruitmentScreen() {
             {!empty && <Stats stats={data.list.stats} />}
             <Setting
               pityAuto={data.list.pityAuto}
-              onSaved={(list) => setData((before) => before && { ...before, list })}
+              onSaved={(update) =>
+                setData((before) => before && { ...before, list: update(before.list) })
+              }
             />
           </div>
           {empty ? <Empty /> : <Records data={data} />}
@@ -254,7 +256,7 @@ function Setting({
   onSaved,
 }: {
   pityAuto: boolean;
-  onSaved: (list: RecruitmentList) => void;
+  onSaved: (update: (list: RecruitmentList) => RecruitmentList) => void;
 }) {
   const id = useId();
   const toast = useToast();
@@ -264,9 +266,18 @@ function Setting({
     setPending(next);
     try {
       await saveRecruitmentSettings(next);
-      onSaved(await fetchRecruitment());
     } catch (error) {
       toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
+      setPending(null);
+      return;
+    }
+    // Saved: the toggle says so even if the recalculated records do not come.
+    onSaved((list) => ({ ...list, pityAuto: next }));
+    try {
+      const list = await fetchRecruitment();
+      onSaved(() => list);
+    } catch (error) {
+      toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
     } finally {
       setPending(null);
     }

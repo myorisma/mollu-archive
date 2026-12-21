@@ -87,6 +87,16 @@
   }
 }
 
+/* The list's side holds 통계 and the setting too: on a short screen it scrolls on its own, so
+   sticking never hides the setting (63.3, 63.7). */
+@container rr (inline-size >= 64rem) {
+  .rr-list-side {
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 @container rr (inline-size >= 84rem) {
   .rr-columns {
     grid-template-columns: minmax(0, 1fr) 25rem;
@@ -1162,6 +1172,11 @@
   padding: var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
+}
+
+/* The plate keeps its size; it goes under the text when the row is narrow. */
+.rr-setting > .segments {
+  flex: 0 0 8rem;
 }
 
 .rr-setting-text {

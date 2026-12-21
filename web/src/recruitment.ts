@@ -525,6 +525,8 @@ export function liveOf({
                   : null;
   const derived =
     base === null && start !== null && end !== null ? derive(start, pulls, end, k) : null;
+  // shortcut: a saved own choice stays manual here until saved, though the server drops own tags
+  // that now equal the rule (its echo check) and may read the record as auto again.
   const own = form.ownChoice || saved?.manualReason === 'ownChoice';
   const reason: ManualReason | null =
     base ??
