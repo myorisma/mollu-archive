@@ -910,14 +910,14 @@ describe('the narrow 미래시 raid card (direction.md 52.1, 2026-12-19)', () =>
     expect(boss.get('mask-image')).toBe('linear-gradient(to right, transparent, #000 4rem)');
   });
 
-  it('puts one .62 navy band behind the words, fading over 1.5rem above them, and shadows the words', () => {
+  it('puts a navy band behind the words, darker under line 2, and shadows the words', () => {
     expect(onlyRule('.future-card .ig-scrim', NARROW).get('background')).toBe('none');
     const band = onlyRule('.future-card:not(.is-square-art) .ig-text::before', NARROW);
     expect(band.get('content')).toBe('""');
     expect(band.get('inset')).toBe('-1.5rem -2rem -2rem');
     expect(band.get('z-index')).toBe('-1');
     expect(band.get('background')).toBe(
-      'linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem)',
+      'linear-gradient(to bottom, transparent, rgb(13 35 66 / 0.62) 1.5rem, rgb(13 35 66 / 0.62) 2.25rem, rgb(13 35 66 / 0.8) 2.75rem)',
     );
     expect(onlyRule('.future-card:not(.is-square-art) .ig-text', NARROW).get('text-shadow')).toBe(
       '0 1px 2px rgb(0 0 0 / 0.85), 0 0 1px rgb(0 0 0 / 0.9)',
@@ -1217,16 +1217,25 @@ describe('the board card like mark (direction.md 5.8 "Line 3", 5.9 "Like mark pl
     expect(onlyRule('.ig-where').get('white-space')).toBe('nowrap');
   });
 
-  it('lays a band of the card gradient behind the row, on the wide card only', () => {
+  it('lays a band of the card gradient behind the row, flat on a phone', () => {
     const band = onlyRule('.ig-meta::after');
     expect(band.get('z-index')).toBe('-1');
-    expect(band.get('background')).toContain('var(--mine-scrim-mid)');
+    // At the gradient's start color: the colored type words pass 4.5:1 over white art (5.8).
+    expect(band.get('background')).toBe(
+      'linear-gradient(to right, transparent, var(--mine-scrim-start) 30%, var(--mine-scrim-start) calc(100% - 3rem), transparent)',
+    );
+    expect(onlyRule('.future-season').get('background')).toBe('rgb(13 35 66 / 0.7)');
     expect(onlyRule('.ig-meta').get('width')).toBe('fit-content');
+    // On a phone the band is flat to 3rem before its end, behind the type words.
     expect(
-      onlyRule('.ig-meta:where(:not(.future-card *))::after', ['@media (width < 40rem)']).get(
-        'content',
+      Object.fromEntries(
+        onlyRule('.ig-meta:where(:not(.future-card *))::after', ['@media (width < 40rem)']),
       ),
-    ).toBe('none');
+    ).toEqual({
+      content: '""',
+      background:
+        'linear-gradient(to right, var(--mine-scrim-start) calc(100% - 3rem), transparent)',
+    });
   });
 
   it('stays in the row at every width: no rule moves it', () => {
