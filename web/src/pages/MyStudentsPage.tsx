@@ -129,7 +129,7 @@ function MyStudentsScreen() {
 }
 
 /** Where the filters go by the width of the main column (67.1): measured on this page's box. */
-function useFilterPlace(box: RefObject<HTMLElement | null>, table: boolean): FilterPlace {
+export function useFilterPlace(box: RefObject<HTMLElement | null>, table: boolean): FilterPlace {
   const phone = useMediaQuery('(width < 40rem)');
   const [width, setWidth] = useState<number | null>(null);
   useLayoutEffect(() => {

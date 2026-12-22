@@ -208,10 +208,12 @@ describe('the menu items', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
     const main = screen.getByRole('main');
 
-    // One 준비 중 page after another: the router keeps the component, the focus still moves.
+    // 학생부, then one 준비 중 page after another: the router keeps the component, the focus
+    // still moves.
     for (const [name, path] of [
       ['학생부', '/students'],
       ['쿠폰', '/coupons'],
+      ['메인 스토리', '/stories/main'],
       ['택틱', '/tactics'],
       ['홈', '/'],
     ] as const) {
@@ -259,7 +261,6 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   const LOGIN = '로그인하면 볼 수 있는 페이지예요';
 
   it.each([
-    ['/students', '학생부'],
     ['/stories/main', '메인 스토리'],
     ['/stories/events', '이벤트 스토리'],
     ['/coupons', '쿠폰'],

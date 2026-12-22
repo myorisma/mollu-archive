@@ -75,7 +75,6 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '학생부',
         // An ID card with a face.
         icon: 'M2.5 4.5h15v11h-15z M7 10a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z M4.5 13c.5-1.4 1.4-2 2.5-2s2 .6 2.5 2 M11.5 8h4 M11.5 11h3',
-        comingSoon: true,
       },
       {
         href: '/stories/main',

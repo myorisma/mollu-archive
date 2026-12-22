@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { MY_STUDENTS_PATH } from './myStudents';
+import { hasStudentPanel } from './myStudents';
 import { isEditorPath } from './siteNav';
 import { storage } from './theme';
 
@@ -86,8 +86,9 @@ export function useMediaQuery(query: string): boolean {
 
 /**
  * Whether the sidebar is the rail on [path]: never below 64rem, where it is the drawer; else the
- * person's choice, else the editor's start below 80rem, else 내 학생's collapse when its filter
- * panel would not fit beside the open sidebar (direction.md 67.1 "Step 1"). Neither is stored.
+ * person's choice, else the editor's start below 80rem, else the collapse of 내 학생 and 학생부 when
+ * their filter panel would not fit beside the open sidebar (direction.md 67.1 "Step 1", 68.1).
+ * Neither is stored.
  */
 export function railFor(
   chosenRail: boolean | null,
@@ -98,7 +99,7 @@ export function railFor(
   return (
     chosenRail ??
     ((isEditorScreen(path) && screen.narrowForEditor) ||
-      (path === MY_STUDENTS_PATH && screen.narrowForPanel === true))
+      (hasStudentPanel(path) && screen.narrowForPanel === true))
   );
 }
 
