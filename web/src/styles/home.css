@@ -823,7 +823,7 @@
   list-style: none;
 }
 
-.home-updates-lines li {
+.home-updates-lines > li {
   display: grid;
   grid-template-columns: 4.5em minmax(0, 1fr);
   gap: var(--space-2);
@@ -831,14 +831,14 @@
   border-top: 1px solid var(--line);
 }
 
-.home-updates-lines time {
+.home-updates-lines > li > time {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 500;
   white-space: nowrap;
 }
 
-.home-updates-lines a {
+.home-updates-lines > li > a {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -854,7 +854,7 @@
   white-space: nowrap;
 }
 
-.home-updates-lines a svg {
+.home-updates-lines > li > a svg {
   flex: none;
 }
 
@@ -867,7 +867,7 @@
 }
 
 /* 업데이트 소식 (71.6): a Korean notice with items is a disclosure that opens into them. */
-.home-updates-lines li.home-note-line {
+.home-updates-lines > li.home-note-line {
   display: block;
 }
 

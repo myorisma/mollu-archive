@@ -126,8 +126,11 @@ const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 /** The rail's fixed flyouts and labels beside its scroll box, in every engine (direction.md 31.2). */
 const RAIL = /[\\/]rail\.spec\.ts$/;
 
-/** 업데이트 소식's notice that opens into its items (direction.md 71.6), in WebKit too. */
-const HOME_UPDATE_NOTE = /[\\/]home-update-note\.spec\.ts$/;
+/**
+ * The home (direction.md 71): its balance and forms, and 업데이트 소식's notice that opens into its
+ * items (71.6), in WebKit too, where the 1440 story form differs (home-balance.spec.ts).
+ */
+const HOME = /[\\/]home(-balance|-update-note)?\.spec\.ts$/;
 
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
@@ -198,7 +201,7 @@ export default defineConfig({
         RECRUITMENT,
         SIDEBAR_PLACE,
         RAIL,
-        HOME_UPDATE_NOTE,
+        HOME,
         FONT_METRICS,
       ],
     },

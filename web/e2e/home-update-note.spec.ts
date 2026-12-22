@@ -222,6 +222,44 @@ for (const theme of ['light', 'dark'] as const) {
         44,
       );
 
+      // Each row is one column inside its kind strip: the top line, the name, the chips and the
+      // sub line all start at the row's content edge and span its width; no rule above a row.
+      const rows = await notes
+        .nth(0)
+        .locator('.home-note-row')
+        .evaluateAll((each) =>
+          each.map((row) => {
+            const style = getComputedStyle(row);
+            const box = row.getBoundingClientRect();
+            const left =
+              box.left +
+              Number.parseFloat(style.borderLeftWidth) +
+              Number.parseFloat(style.paddingLeft);
+            const right = box.right - Number.parseFloat(style.paddingRight);
+            return {
+              top: style.borderTopWidth,
+              parts: [...row.children].map((part) => {
+                const at = part.getBoundingClientRect();
+                return `${part.className}:${Math.round(at.left - left)}:${Math.round(right - at.right)}`;
+              }),
+            };
+          }),
+        );
+      expect(rows).toHaveLength(7);
+      for (const row of rows) {
+        expect(row.top).toBe('0px');
+        for (const part of row.parts) {
+          const [name, left, right] = part.split(':');
+          expect(Number(left), part).toBe(0);
+          // The top line and the name span the row; chips and the sub line may end short.
+          if (name === 'home-note-top') expect(Number(right), part).toBe(0);
+        }
+      }
+      // "공식 공지" is 2xs Bold, 44px tall under a 40rem window and 28px from 40rem.
+      const source = notes.nth(0).locator('.home-note-src');
+      expect(await source.evaluate((link) => getComputedStyle(link).fontSize)).toBe('12px');
+      expect(Math.round((await source.boundingBox())?.height ?? 0)).toBe(width < 640 ? 44 : 28);
+
       const measured = await measure(page);
       console.log(`MEASURE ${width} ${theme}: ${JSON.stringify(measured)}`);
       expect(measured.sideways).toEqual([]);

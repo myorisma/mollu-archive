@@ -47,8 +47,8 @@ export type NoteRow = {
 export type NoteGroup = { key: string; heading: string; rows: NoteRow[] };
 
 export type NoteBody = {
-  /** "12월 22일 11:00 ~ 15:00", or null when the notice has no 점검. */
-  maintenance: string | null;
+  /** Each 점검 window, "12월 22일 11:00 ~ 15:00", in start order; empty when the notice has none. */
+  maintenance: string[];
   groups: NoteGroup[];
 };
 
@@ -168,8 +168,10 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
  */
 export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
   const year = seoulYear(now);
-  const maintenance = item.entries.find((entry) => entry.kind === 'maintenance');
-  const groups = new Map<string, { at: number; heading: string; rows: NoteRow[] }>();
+  const groups = new Map<
+    string,
+    { at: number; after: boolean; heading: string; rows: NoteRow[] }
+  >();
   item.entries.forEach((entry, index) => {
     if (entry.kind === 'maintenance') return;
     const after = entry.afterMaintenance === true;
@@ -178,6 +180,7 @@ export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
     if (!group) {
       group = {
         at: new Date(entry.startsAt).getTime(),
+        after,
         heading: after
           ? `${dayLabel(entry.startsAt, year)} 점검 후부터`
           : `${dayLabel(entry.startsAt, year)} ${clock(entry.startsAt)}부터`,
@@ -188,9 +191,13 @@ export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
     group.rows.push(row(entry, item, index, year));
   });
   return {
-    maintenance: maintenance ? maintenanceText(maintenance, year) : null,
+    // Every 점검 is drawn, as "{n}개" counts each.
+    maintenance: item.entries
+      .filter((entry) => entry.kind === 'maintenance')
+      .map((entry) => maintenanceText(entry, year)),
     groups: [...groups.entries()]
-      .sort(([, a], [, b]) => a.at - b.at)
+      // At the same instant, the group that starts after the 점검 goes first.
+      .sort(([, a], [, b]) => a.at - b.at || Number(b.after) - Number(a.after))
       .map(([key, group]) => ({
         key,
         heading: group.heading,

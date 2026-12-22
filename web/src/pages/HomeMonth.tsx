@@ -161,12 +161,12 @@ function UpdateNote({ notice, open, now }: { notice: UpdateNewsItem; open: boole
         <span className="home-note-count">{notice.entries.length}개</span>
       </summary>
       <div className="home-note-body">
-        {body.maintenance && (
-          <p className="home-note-maint">
+        {body.maintenance.map((window) => (
+          <p key={window} className="home-note-maint">
             <span className="home-note-maint-k">점검</span>
-            <b>{body.maintenance}</b>
+            <b>{window}</b>
           </p>
-        )}
+        ))}
         {body.groups.map((group) => (
           <section key={group.key} className="home-note-group">
             <h5>{group.heading}</h5>
