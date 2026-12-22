@@ -25,7 +25,8 @@ data class ForecastResponse(
     /** The kinds whose forecast is hidden (plan 4.5): "{종류}: 일정 확인 중" at the end of 다가오는 일정. */
     val hiddenKinds: List<ScheduleKind>,
     /**
-     * The rows: `ongoing` (with an end, ending soonest first; then without one, newest first),
+     * The rows: `ongoing` (by kind tier, 기타 last; inside a kind tier, with an end,
+     * ending soonest first, then without one, newest first),
      * and `upcoming` (late forecasts first, oldest first; then by start, a fallback line by its
      * `startsBy`). Nothing that has ended.
      */

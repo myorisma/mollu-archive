@@ -58,29 +58,6 @@ describe('dateCell (43.1)', () => {
     expect(cellText(story)).toBe('11/24부터');
   });
 
-  // Plan 2026-12-22-tactical-challenge-jp-forecast 3.4.
-  it('a running 전술 대회 season: 다음 시즌까지 with no end, 종료 예상 with a predicted end', () => {
-    const season = (endsAt: string | null, endForecast: boolean, late = false) =>
-      item({
-        late,
-        group: 'ongoing',
-        kind: 'tactical_challenge',
-        startsAt: '2026-09-08T02:00:00Z',
-        endsAt,
-        tacticalChallenge: { season: 11, terrain: null, mapKey: null, mapUrl: null, endForecast },
-      });
-    expect(cellText(season(null, false))).toBe('9/8부터|다음 시즌까지');
-    // The predicted next start has passed: the late line, no count.
-    expect(cellText(season(null, false, true))).toBe(
-      '9/8부터|다음 시즌까지|예상보다 늦어지고 있습니다',
-    );
-    expect(cellText(season('2026-12-20T02:00:00Z', true))).toBe('9/8 ~ 12/20|16일 남음|종료 예상');
-    expect(cellText(season('2026-12-20T02:00:00Z', false))).toBe('9/8 ~ 12/20|16일 남음');
-    // Its bar runs to the end of the 8 weeks.
-    const bar = timeline([season(null, false)], NOW).lanes.flatMap((lane) => lane.bars)[0];
-    expect(bar?.after).toBe(true);
-  });
-
   it('a confirmed start: the period, D-N in Korean days, 점검 후', () => {
     const row = item({
       startsAt: '2026-12-08T02:00:00Z',
@@ -357,8 +334,8 @@ describe('timeline (43.5 item 5)', () => {
         startsAt,
         mainStory: { part: 2, volume: 'Vol.1', chapter: 4 },
       });
-    const arena = (startsAt: string, endsAt: string) =>
-      item({ kind: 'tactical_challenge', startsAt, endsAt });
+    const event = (startsAt: string, endsAt: string) =>
+      item({ kind: 'other', label: '시험 일정', startsAt, endsAt });
     // [span]: the mark's measured width (tick and name) as a share of the 8 weeks.
     const other = (items: ForecastItem[], span = 0.1) =>
       timeline(items, NOW, () => span).lanes.find((lane) => lane.label === '기타');
@@ -383,7 +360,7 @@ describe('timeline (43.5 item 5)', () => {
     it('flips beside a bar that would cover the name, before taking a new sub-row', () => {
       const lane = other([
         story('2026-12-15T02:00:00Z'),
-        arena('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
+        event('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
       ]);
       expect(lane?.rows).toBe(1);
       expect(lane?.marks[0]).toMatchObject({ flip: true, row: 0 });
@@ -392,8 +369,8 @@ describe('timeline (43.5 item 5)', () => {
     it('takes a sub-row of its own when neither side is free', () => {
       const lane = other([
         story('2026-12-15T02:00:00Z'),
-        arena('2026-12-10T02:00:00Z', '2026-12-14T02:00:00Z'),
-        arena('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
+        event('2026-12-10T02:00:00Z', '2026-12-14T02:00:00Z'),
+        event('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
       ]);
       expect(lane?.rows).toBe(2);
       expect(lane?.marks[0]).toMatchObject({ flip: false, row: 1 });
@@ -442,25 +419,6 @@ describe('timeline (43.5 item 5)', () => {
         [1, false],
       ]);
     });
-  });
-
-  it('draws a 전술 대회 in the 기타 lane (52.6)', () => {
-    const arena = item({
-      kind: 'tactical_challenge',
-      startsAt: '2026-12-09T02:00:00Z',
-      endsAt: '2026-12-23T02:00:00Z',
-      tacticalChallenge: {
-        season: 12,
-        mapKey: null,
-        terrain: null,
-        mapUrl: null,
-        endForecast: false,
-      },
-    });
-    const { lanes } = timeline([arena], NOW);
-    expect(lanes.find((lane) => lane.label === '기타')?.bars.map((bar) => bar.item)).toEqual([
-      arena,
-    ]);
   });
 
   it('keeps a forecast whose start just passed in the list and the band, with no countdown', () => {
