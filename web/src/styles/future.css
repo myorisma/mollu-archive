@@ -646,7 +646,8 @@
 @container page (inline-size >= 60rem) {
   .future-rows {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 22rem;
+    /* The rows' content ends near 52rem: past that the room goes to the right of the pair. */
+    grid-template-columns: minmax(0, 52rem) 22rem;
     column-gap: var(--space-5);
     align-items: start;
   }
