@@ -344,6 +344,42 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     );
   });
 
+  it('keeps a late forecast pickup as 다음 모집 예정 over the next month, with no countdown', async () => {
+    // 12월 22일 11:01 in Korea: the forecast rerun was due at 11:00, no Korean notice yet.
+    vi.setSystemTime(new Date('2026-12-22T02:01:00Z'));
+    const run = (startsAt: string, endsAt: string, id: number, name: string) =>
+      pickup({ state: 'forecast', startsAt, endsAt, students: [student(id, name)] });
+    stubFetch([
+      item({
+        group: 'upcoming',
+        kind: 'event',
+        state: 'forecast',
+        late: true,
+        startsAt: '2026-12-22T02:00:00Z',
+        endsAt: '2027-01-05T02:00:00Z',
+        event: { eventId: 900, name: '시험이벤트', runType: 'rerun' },
+        pickups: [
+          { ...run('2026-12-22T02:00:00Z', '2027-01-05T02:00:00Z', 1, '가나'), late: true },
+        ],
+      }),
+      item({
+        group: 'upcoming',
+        kind: 'event',
+        state: 'forecast',
+        startsAt: '2027-01-05T02:00:00Z',
+        endsAt: '2027-01-19T02:00:00Z',
+        event: { eventId: 901, name: '다음이벤트', runType: 'first' },
+        pickups: [run('2027-01-05T02:00:00Z', '2027-01-19T02:00:00Z', 2, '다라')],
+      }),
+    ]);
+    render(<App />);
+
+    const pickups = await panel('픽업 학생');
+    expect(said(pickups.querySelector('summary') as HTMLElement)).toBe(
+      '다음 모집 예정 예상 시험이벤트 · 복각 픽업 예상보다 늦어지고 있습니다 가나',
+    );
+  });
+
   it('draws no panel with no pickup running or next', async () => {
     stubFetch([]);
     render(<App />);

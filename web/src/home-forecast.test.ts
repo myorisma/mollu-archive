@@ -5,6 +5,7 @@ import {
   homeSlots,
   homeTactical,
   homeTacticQuery,
+  LATE_LINE,
   mainStoryLines,
   maintenanceLine,
   pickupRunLine,
@@ -14,7 +15,7 @@ import {
   timeLeft,
   untilLabel,
 } from './forecast';
-import { item, student } from './testing/forecastFixtures';
+import { item, pickup, student } from './testing/forecastFixtures';
 
 const assault = {
   bossKey: 'test',
@@ -103,7 +104,7 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(pickupRunLine(next[0], now)).toBe('12월 22일부터 · D-6');
   });
 
-  it('keeps a late forecast pickup out of 현재 픽업: next, with no date or count', () => {
+  it('keeps a late forecast pickup out of 현재 픽업: next, with the late line and no count', () => {
     // The server keeps a forecast whose predicted start has passed as upcoming and late.
     const late = item({
       group: 'upcoming',
@@ -117,15 +118,82 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     const { current, next } = homePickups([late], now);
     expect(current).toEqual([]);
     expect(next.map((group) => group.students[0].id)).toEqual([4]);
-    expect(pickupRunLine(next[0], now)).toBe('');
-    // A dated next group comes before it.
+    expect(pickupRunLine(next[0], now)).toBe(LATE_LINE);
+    // It stays next before a later dated group (plan 5: late forecasts come first).
     const dated = item({
       group: 'upcoming',
       kind: 'pickup',
       startsAt: '2026-12-22T02:00:00Z',
       students: [student(5, '자차')],
     });
-    expect(homePickups([late, dated], now).next.map((group) => group.students[0].id)).toEqual([5]);
+    expect(homePickups([late, dated], now).next.map((group) => group.students[0].id)).toEqual([4]);
+  });
+
+  // The update day: the forecast rerun and its pickup were due at 11:00, maintenance ran until
+  // 15:00, and no Korean notice was in yet. The next month's event must not take its place.
+  it.each([
+    ['a minute after the forecast start', '2026-12-22T02:01:00Z'],
+    ['inside the maintenance', '2026-12-22T05:00:00Z'],
+  ])('keeps a late forecast event pickup as 다음 모집 예정 %s', (_, at) => {
+    const now = new Date(at);
+    const rerun = item({
+      group: 'upcoming',
+      kind: 'event',
+      state: 'forecast',
+      late: true,
+      startsAt: '2026-12-22T02:00:00Z',
+      endsAt: '2027-01-05T02:00:00Z',
+      event: { eventId: 900, name: '시험이벤트', runType: 'rerun' },
+      pickups: [
+        pickup({
+          state: 'forecast',
+          late: true,
+          startsAt: '2026-12-22T02:00:00Z',
+          endsAt: '2027-01-05T02:00:00Z',
+          students: [student(6, '카타')],
+        }),
+      ],
+    });
+    const following = item({
+      group: 'upcoming',
+      kind: 'event',
+      state: 'forecast',
+      startsAt: '2027-01-05T02:00:00Z',
+      endsAt: '2027-01-19T02:00:00Z',
+      event: { eventId: 901, name: '다음이벤트', runType: 'first' },
+      pickups: [
+        pickup({
+          state: 'forecast',
+          startsAt: '2027-01-05T02:00:00Z',
+          endsAt: '2027-01-19T02:00:00Z',
+          students: [student(7, '파하')],
+        }),
+      ],
+    });
+    const { current, next } = homePickups([rerun, following], now);
+    expect(current).toEqual([]);
+    expect(next.map((group) => [group.eventName, group.state, group.late])).toEqual([
+      ['시험이벤트 · 복각', 'forecast', true],
+    ]);
+    // No countdown into the past: the late line, never "D-day" or a negative count.
+    expect(pickupRunLine(next[0], now)).toBe(LATE_LINE);
+  });
+
+  it('keeps a late forecast as its 전투 콘텐츠 slot ahead of the later round', () => {
+    // The server puts late forecasts first in upcoming (plan 5).
+    const late = item({
+      group: 'upcoming',
+      kind: 'grand_assault',
+      state: 'forecast',
+      late: true,
+      startsAt: '2026-12-22T02:00:00Z',
+    });
+    const later = item({
+      group: 'upcoming',
+      kind: 'grand_assault',
+      startsAt: '2027-01-12T02:00:00Z',
+    });
+    expect(homeSlots([late, later])[1]).toEqual({ kind: 'grand_assault', item: late });
   });
 
   it('says what a slot with no card knows and what it misses (62.7 "An item with no card")', () => {
