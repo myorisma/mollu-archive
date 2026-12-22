@@ -138,8 +138,8 @@ async function serve(
           freePulls: 20,
           gemsSpent: 12000,
           mileageTickets: 2,
-          general: { pulls: 140, star3: 1, pickups: 1, namedPulls: 140 },
-          fes: { pulls: 0, star3: 0, pickups: 0, namedPulls: 0 },
+          general: { pulls: 140, star3: 1, pickups: 1, namedPulls: 140, exchanges: 0 },
+          fes: { pulls: 0, star3: 0, pickups: 0, namedPulls: 0, exchanges: 0 },
           ...stats,
         },
       },
@@ -472,7 +472,7 @@ test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   // Design's large counts (63.3): 2,840 pulls, 104 ★3, 192,000 gems, 140회.
-  const pulls = { pulls: 2840, star3: 104, pickups: 40, namedPulls: 2840 };
+  const pulls = { pulls: 2840, star3: 104, pickups: 40, namedPulls: 2840, exchanges: 0 };
   await serve(page, {
     stats: {
       gemsSpent: 192000,

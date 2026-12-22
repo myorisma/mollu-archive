@@ -122,6 +122,41 @@ class RecruitmentController(
         @RequestBody body: RecruitmentRecordRequest,
     ): RecruitmentRecordPage = service.save(memberId(), bannerId, body)
 
+    @PutMapping("/periods/{periodId}/exchanges")
+    @ApiResponse(
+        responseCode = "200",
+        description =
+            "The old rule's exchanges of a period before 2026-11-10 11:00 KST, replaced (empty clears them), with " +
+                "the period's points and warnings.",
+        content = [Content(schema = Schema(implementation = RecruitmentPeriodExchanges::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "`code`: `noExchange`, a period from the rule change; `invalidExchange`, a student who is no pickup " +
+                "of the period, or more than 100; nothing is saved.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `csrf`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `periodNotFound`, no such period or it has not started.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    fun exchanges(
+        @PathVariable periodId: Long,
+        @RequestBody body: RecruitmentExchangesRequest,
+    ): RecruitmentPeriodExchanges = service.exchanges(memberId(), periodId, body)
+
     @DeleteMapping("/records/{bannerId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(responseCode = "204", description = "Deleted; the later start stack prefills follow.")

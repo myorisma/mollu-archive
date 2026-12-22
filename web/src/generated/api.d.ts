@@ -580,6 +580,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/recruitment/periods/{periodId}/exchanges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["exchanges"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/recruitment/records/{bannerId}": {
         parameters: {
             query?: never;
@@ -1995,14 +2011,29 @@ export interface components {
             periods: components["schemas"]["RecruitmentBannerPeriod"][];
         };
         RecruitmentEvent: {
+            bannerUrl?: string | null;
             /** Format: int32 */
             id: number;
             keyArtUrl?: string | null;
             name?: string | null;
         };
+        RecruitmentExchangesRequest: {
+            studentIds: number[];
+        };
+        RecruitmentPeriodExchanges: {
+            canExchange: boolean;
+            checkNeeded: boolean;
+            /** Format: int32 */
+            points: number;
+            /** Format: int32 */
+            pointsLeft: number;
+            students: components["schemas"]["RecruitmentPickup"][];
+            warnings: components["schemas"]["RecruitmentWarning"][];
+        };
         RecruitmentPeriodRecords: {
             /** Format: date-time */
             endsAt: string;
+            exchanges?: components["schemas"]["RecruitmentPeriodExchanges"] | null;
             /** Format: int64 */
             id: number;
             /** Format: int32 */
@@ -2034,7 +2065,7 @@ export interface components {
             /** Format: int32 */
             halfFailures: number;
             /** @enum {string|null} */
-            manualReason?: "beforeRule" | "straddlesRule" | "noScope" | "twoPickups" | "studentsUnnamed" | "noStartStack" | "noEndStack" | "pickupsBeyondBound" | "settingOff" | "ownChoice" | null;
+            manualReason?: "straddlesRule" | "noScope" | "twoPickups" | "studentsUnnamed" | "noStartStack" | "noEndStack" | "pickupsBeyondBound" | "settingOff" | "ownChoice" | null;
             memo?: string | null;
             ownChoice: boolean;
             /** @enum {string} */
@@ -2131,6 +2162,8 @@ export interface components {
         };
         RecruitmentStatsRow: {
             /** Format: int32 */
+            exchanges: number;
+            /** Format: int32 */
             namedPulls: number;
             /** Format: int32 */
             pickups: number;
@@ -2149,7 +2182,7 @@ export interface components {
             /** Format: int64 */
             bannerId?: number | null;
             /** @enum {string} */
-            code: "endStackRange" | "pastCeiling" | "endStackNoPickup" | "ceilingMissed" | "halfFailureWithoutOther" | "star3CountMismatch" | "startStackDiffers" | "missingRecord" | "sameScopeInPeriod" | "otherScopeEnd";
+            code: "endStackRange" | "pastCeiling" | "endStackNoPickup" | "ceilingMissed" | "halfFailureWithoutOther" | "star3CountMismatch" | "startStackDiffers" | "missingRecord" | "sameScopeInPeriod" | "otherScopeEnd" | "exchangesBeyondPoints";
             /** Format: int32 */
             value?: number | null;
         };
@@ -3235,7 +3268,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `bannerExists`, another banner of the notice has this pickup student. */
+            /** @description `code`: `bannerExists`, another banner of the notice has this pickup student; `periodHasExchanges`, the banner leaves a period with members' exchanges for dates with none. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4662,6 +4695,68 @@ export interface operations {
             };
             /** @description `code`: `unauthenticated`. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    exchanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                periodId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecruitmentExchangesRequest"];
+            };
+        };
+        responses: {
+            /** @description The old rule's exchanges of a period before 2026-11-10 11:00 KST, replaced (empty clears them), with the period's points and warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentPeriodExchanges"];
+                };
+            };
+            /** @description `code`: `noExchange`, a period from the rule change; `invalidExchange`, a student who is no pickup of the period, or more than 100; nothing is saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `periodNotFound`, no such period or it has not started. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

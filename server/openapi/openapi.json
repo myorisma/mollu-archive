@@ -355,7 +355,7 @@
                 }
               }
             },
-            "description" : "`code`: `bannerExists`, another banner of the notice has this pickup student."
+            "description" : "`code`: `bannerExists`, another banner of the notice has this pickup student; `periodHasExchanges`, the banner leaves a period with members' exchanges for dates with none."
           }
         },
         "tags" : [ "admin-recruitment-controller" ]
@@ -1904,6 +1904,83 @@
               }
             },
             "description" : "`code`: `unauthenticated`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
+    "/api/v1/me/recruitment/periods/{periodId}/exchanges" : {
+      "put" : {
+        "operationId" : "exchanges",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "periodId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentExchangesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+                }
+              }
+            },
+            "description" : "The old rule's exchanges of a period before 2026-11-10 11:00 KST, replaced (empty clears them), with the period's points and warnings."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `noExchange`, a period from the rule change; `invalidExchange`, a student who is no pickup of the period, or more than 100; nothing is saved."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `periodNotFound`, no such period or it has not started."
           }
         },
         "tags" : [ "recruitment-controller" ]
@@ -6521,6 +6598,9 @@
       "RecruitmentEvent" : {
         "type" : "object",
         "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "id" : {
             "type" : "integer",
             "format" : "int32"
@@ -6534,12 +6614,64 @@
         },
         "required" : [ "id" ]
       },
+      "RecruitmentExchangesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "studentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "studentIds" ]
+      },
+      "RecruitmentPeriodExchanges" : {
+        "type" : "object",
+        "properties" : {
+          "canExchange" : {
+            "type" : "boolean"
+          },
+          "checkNeeded" : {
+            "type" : "boolean"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pointsLeft" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentPickup"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentWarning"
+            }
+          }
+        },
+        "required" : [ "canExchange", "checkNeeded", "points", "pointsLeft", "students", "warnings" ]
+      },
       "RecruitmentPeriodRecords" : {
         "type" : "object",
         "properties" : {
           "endsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "exchanges" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+            }, {
+              "type" : "null"
+            } ]
           },
           "id" : {
             "type" : "integer",
@@ -6614,7 +6746,7 @@
           },
           "manualReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "beforeRule", "straddlesRule", "noScope", "twoPickups", "studentsUnnamed", "noStartStack", "noEndStack", "pickupsBeyondBound", "settingOff", "ownChoice", null ]
+            "enum" : [ "straddlesRule", "noScope", "twoPickups", "studentsUnnamed", "noStartStack", "noEndStack", "pickupsBeyondBound", "settingOff", "ownChoice", null ]
           },
           "memo" : {
             "type" : [ "string", "null" ]
@@ -6870,6 +7002,10 @@
       "RecruitmentStatsRow" : {
         "type" : "object",
         "properties" : {
+          "exchanges" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "namedPulls" : {
             "type" : "integer",
             "format" : "int32"
@@ -6887,7 +7023,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "namedPulls", "pickups", "pulls", "star3" ]
+        "required" : [ "exchanges", "namedPulls", "pickups", "pulls", "star3" ]
       },
       "RecruitmentStudentRequest" : {
         "type" : "object",
@@ -6912,7 +7048,7 @@
           },
           "code" : {
             "type" : "string",
-            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "star3CountMismatch", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd" ]
+            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "star3CountMismatch", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd", "exchangesBeyondPoints" ]
           },
           "value" : {
             "type" : [ "integer", "null" ],

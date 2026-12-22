@@ -173,6 +173,10 @@ describe('the warnings', () => {
       '끝 스택이 한정 스택의 숫자와 같아요.',
       '다른 색 숫자를 읽지 않았나요?',
     ]);
+    expect(warningText({ code: 'exchangesBeyondPoints', value: 1 }, ctx)).toEqual([
+      '모집 포인트로는 1번까지 교환할 수 있어요.',
+      '빠진 모집 기록이 있나요?',
+    ]);
   });
 
   it('read the stack numbers with the right particle', () => {

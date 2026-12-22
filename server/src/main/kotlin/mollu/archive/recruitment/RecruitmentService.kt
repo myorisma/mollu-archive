@@ -10,6 +10,8 @@ import mollu.archive.jooq.tables.references.EVENT_PICTURES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.MEMBER_STUDENTS
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGES
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGE_CHECKS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
@@ -65,11 +67,19 @@ class RecruitmentService(
     private inner class View(
         val banners: Map<Long, Banner>,
         val records: Map<Long, Stored>,
+        exchanged: Set<Int> = emptySet(),
     ) {
-        private val names = studentNames(banners.values.flatMap { it.shownPickupIds }.toSet())
+        private val names = studentNames(banners.values.flatMap { it.shownPickupIds }.toSet() + exchanged)
         private val events = eventNames(banners.values.mapNotNull { it.eventId }.toSet())
         private val collectionDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION)
-        private val keyArts = keyArts(banners.values.mapNotNull { it.eventId }.toSet())
+        private val keyArts = eventPictures(EventPictureKind.KEY_ART, banners.values.mapNotNull { it.eventId }.toSet())
+        private val eventBanners =
+            eventPictures(EventPictureKind.BANNER, banners.values.mapNotNull { it.eventId }.toSet())
+
+        fun pickup(id: Int): RecruitmentPickup {
+            val (name, key) = names.getValue(id)
+            return RecruitmentPickup(id, name, if (collectionDown) null else assets.urlOf(key))
+        }
 
         fun banner(id: Long): RecruitmentBanner {
             val b = banners.getValue(id)
@@ -84,13 +94,14 @@ class RecruitmentService(
                 event =
                     b.eventId?.let {
                         val event = EventIds.eventIdOf(it)
-                        RecruitmentEvent(it, events[event], assets.urlOf(keyArts[event]))
+                        RecruitmentEvent(
+                            it,
+                            events[event],
+                            assets.urlOf(keyArts[event]),
+                            assets.urlOf(eventBanners[event]),
+                        )
                     },
-                pickups =
-                    b.shownPickupIds.map {
-                        val (name, key) = names.getValue(it)
-                        RecruitmentPickup(it, name, if (collectionDown) null else assets.urlOf(key))
-                    },
+                pickups = b.shownPickupIds.map(::pickup),
                 recorded = id in records,
             )
         }
@@ -182,15 +193,20 @@ class RecruitmentService(
     fun list(memberId: Long): RecruitmentResponse {
         val pityAuto = pityAuto(memberId)
         val banners = loadBanners()
-        val stored = loadRecords(memberId, banners)
+        val formOf = oneForm(banners)
+        val stored = loadRecords(memberId, banners, formOf)
+        val exchanges = loadExchanges(memberId, formOf)
+        val checks = exchangeChecks(memberId)
         val book = RecruitmentBook(banners.values.map { it.facts }, stored.map { it.facts }, pityAuto)
-        val view = View(banners, stored.associateBy { it.facts.bannerId })
+        val view = View(banners, stored.associateBy { it.facts.bannerId }, exchanges.values.flatten().toSet())
         val evaluations = book.evaluate()
+        val byPeriod = evaluations.groupBy { banners.getValue(it.facts.bannerId).facts.periodId }
+        val periodBanner = banners.values.associateBy { it.facts.periodId }
         val periods =
-            evaluations
-                .groupBy { banners.getValue(it.facts.bannerId).facts.periodId }
-                .map { (periodId, list) ->
-                    val period = banners.getValue(list.first().facts.bannerId)
+            (byPeriod.keys + exchanges.keys)
+                .map { periodId ->
+                    val list = byPeriod[periodId].orEmpty()
+                    val period = periodBanner.getValue(periodId)
                     val pulls = list.sumOf { it.facts.pulls }
                     RecruitmentPeriodRecords(
                         id = periodId,
@@ -198,6 +214,8 @@ class RecruitmentService(
                         endsAt = period.periodEndsAt,
                         pulls = pulls,
                         mileageTickets = book.mileageTickets(period.periodStartsAt, pulls),
+                        exchanges =
+                            exchangeBlock(view, period, pulls, exchanges[periodId].orEmpty(), periodId in checks),
                         records =
                             list
                                 .sortedWith(
@@ -217,7 +235,7 @@ class RecruitmentService(
                     book.latest(StackScope.REGULAR)?.let { RecruitmentStackNow(it.bannerId, it.endStack) },
                     book.latest(StackScope.SPECIAL)?.let { RecruitmentStackNow(it.bannerId, it.endStack) },
                 ),
-            stats = stats(evaluations, banners, periods),
+            stats = stats(evaluations, banners, periods, exchanges),
             periods = periods,
         )
     }
@@ -226,28 +244,47 @@ class RecruitmentService(
         evaluations: List<Evaluation>,
         banners: Map<Long, Banner>,
         periods: List<RecruitmentPeriodRecords>,
+        exchanges: Map<Long, List<Int>>,
     ): RecruitmentStats {
-        fun row(list: List<Evaluation>): RecruitmentStatsRow {
+        fun row(
+            list: List<Evaluation>,
+            exchanged: Int,
+        ): RecruitmentStatsRow {
             val named = list.filterNot { it.facts.unnamed }
             return RecruitmentStatsRow(
                 pulls = list.sumOf { it.facts.pulls },
                 star3 = list.sumOf { it.facts.star3Count },
                 namedPulls = named.sumOf { it.facts.pulls },
                 pickups = named.sumOf { e -> e.entries.count { it.kind == StudentKind.PICKUP } },
+                exchanges = exchanged,
             )
         }
         val (fes, general) = evaluations.partition { banners.getValue(it.facts.bannerId).facts.type == BannerType.FES }
+        // An exchange counts under the type of the first banner of its period whose pickup it is. One the
+        // screen hides, of a period corrected past the rule change or no pickup any more, does not count.
+        val exchangeTypes =
+            exchanges.flatMap { (periodId, students) ->
+                val periodBanners =
+                    banners.values
+                        .filter { it.facts.periodId == periodId && RecruitmentPity.oldRule(it.periodEndsAt) }
+                        .sortedBy { it.facts.id }
+                students.mapNotNull { student ->
+                    periodBanners.firstOrNull { student in it.facts.pickupIds }?.facts?.type
+                }
+            }
+        val fesExchanges = exchangeTypes.count { it == BannerType.FES }
+        val allExchanges = exchangeTypes.size
         val tags = evaluations.flatMap { e -> e.entries.mapNotNull { it.tag } }
         return RecruitmentStats(
             records = evaluations.size,
-            general = row(general),
-            fes = row(fes),
+            general = row(general, allExchanges - fesExchanges),
+            fes = row(fes, fesExchanges),
             gemsSpent = evaluations.sumOf { it.facts.gemPulls } * GEMS_PER_PULL,
             gemPulls = evaluations.sumOf { it.facts.gemPulls },
             ticketPulls = evaluations.sumOf { it.facts.ticketPulls },
             freePulls = evaluations.sumOf { it.facts.freePulls },
             mileageTickets = periods.sumOf { it.mileageTickets ?: 0 },
-            ceilings = tags.count { it == PityTag.CEILING },
+            ceilings = tags.count { it == PityTag.CEILING } + allExchanges,
             halfSuccesses = tags.count { it == PityTag.HALF },
             halfFailures = evaluations.sumOf { it.halfFailures },
         )
@@ -376,6 +413,90 @@ class RecruitmentService(
         recalculate(memberId, banners, pityAuto)
         return page(memberId, bannerId, banners, pityAuto)
     }
+
+    /**
+     * `PUT /me/recruitment/periods/{periodId}/exchanges` (old-rule plan 3.2): replaces the member's
+     * exchanges of a period before the rule change. Each must be a pickup of the period's banners;
+     * more than the points allow is a warning. Clears the period's "check" mark.
+     */
+    @Transactional
+    fun exchanges(
+        memberId: Long,
+        periodId: Long,
+        body: RecruitmentExchangesRequest,
+    ): RecruitmentPeriodExchanges {
+        lockMember(memberId)
+        val banners = loadBanners()
+        val now = clock.now()
+        val periodBanners = banners.values.filter { it.facts.periodId == periodId && !it.periodStartsAt.isAfter(now) }
+        val period = periodBanners.firstOrNull() ?: throw RecruitmentException(RecruitmentError.PERIOD_NOT_FOUND)
+        check(RecruitmentPity.oldRule(period.periodEndsAt), RecruitmentError.NO_EXCHANGE)
+        val formOf = oneForm(banners)
+        val students = body.studentIds.map(formOf)
+        val pickups = periodBanners.flatMap { it.facts.pickupIds }.toSet()
+        check(students.size <= EXCHANGES_MAX && students.all { it in pickups }, RecruitmentError.INVALID_EXCHANGE)
+
+        val t = RECRUITMENT_EXCHANGES
+        dsl.deleteFrom(t).where(t.USER_ID.eq(memberId), t.PERIOD_ID.eq(periodId)).execute()
+        if (students.isNotEmpty()) {
+            val at = now.atOffset(ZoneOffset.UTC)
+            students
+                .foldIndexed(
+                    dsl.insertInto(t, t.USER_ID, t.PERIOD_ID, t.POSITION, t.STUDENT_ID, t.CREATED_AT),
+                ) { i, insert, id ->
+                    insert.values(memberId, periodId, i.toShort(), id, at)
+                }.execute()
+        }
+        dsl
+            .deleteFrom(RECRUITMENT_EXCHANGE_CHECKS)
+            .where(RECRUITMENT_EXCHANGE_CHECKS.USER_ID.eq(memberId), RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID.eq(periodId))
+            .execute()
+        val pulls =
+            loadRecords(memberId, banners, formOf)
+                .filter { banners.getValue(it.facts.bannerId).facts.periodId == periodId }
+                .sumOf { it.facts.pulls }
+        return exchangeBlock(View(banners, emptyMap(), students.toSet()), period, pulls, students, false)!!
+    }
+
+    /** The old rule's block of [period] (old-rule plan 3.3); null for a period from the rule change. */
+    private fun exchangeBlock(
+        view: View,
+        period: Banner,
+        pulls: Int,
+        students: List<Int>,
+        checkNeeded: Boolean,
+    ): RecruitmentPeriodExchanges? {
+        if (!RecruitmentPity.oldRule(period.periodEndsAt)) return null
+        val result = RecruitmentPity.exchanges(pulls, students.size)
+        return RecruitmentPeriodExchanges(
+            points = pulls,
+            students = students.map(view::pickup),
+            pointsLeft = result.pointsLeft,
+            canExchange = result.canExchange,
+            warnings = listOfNotNull(result.warning),
+            checkNeeded = checkNeeded,
+        )
+    }
+
+    /** The member's exchanges by period, in order, each student as [formOf] keeps it. */
+    private fun loadExchanges(
+        memberId: Long,
+        formOf: (Int) -> Int,
+    ): Map<Long, List<Int>> =
+        dsl
+            .select(RECRUITMENT_EXCHANGES.PERIOD_ID, RECRUITMENT_EXCHANGES.STUDENT_ID)
+            .from(RECRUITMENT_EXCHANGES)
+            .where(RECRUITMENT_EXCHANGES.USER_ID.eq(memberId))
+            .orderBy(RECRUITMENT_EXCHANGES.PERIOD_ID, RECRUITMENT_EXCHANGES.POSITION)
+            .fetch()
+            .groupBy({ it.value1()!! }, { formOf(it.value2()!!) })
+
+    private fun exchangeChecks(memberId: Long): Set<Long> =
+        dsl
+            .select(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID)
+            .from(RECRUITMENT_EXCHANGE_CHECKS)
+            .where(RECRUITMENT_EXCHANGE_CHECKS.USER_ID.eq(memberId))
+            .fetchSet { it.value1()!! }
 
     /** `DELETE /me/recruitment/records/{bannerId}`; the later prefills follow (plan 7). */
     @Transactional
@@ -759,15 +880,18 @@ class RecruitmentService(
             .fetch()
             .associate { it.value1()!! to it.value2() }
 
-    /** The key art storage key per event ID (one picture serves every run, spec 11.1), none when taken down. */
-    private fun keyArts(ids: Set<Int>): Map<Int, String> {
-        if (AssetTakedown.isTakenDown(dsl, EventPictureKind.KEY_ART.prefix)) return emptyMap()
+    /** The [kind] picture's storage key per event ID (one picture serves every run, spec 11.1), none when taken down. */
+    private fun eventPictures(
+        kind: EventPictureKind,
+        ids: Set<Int>,
+    ): Map<Int, String> {
+        if (AssetTakedown.isTakenDown(dsl, kind.prefix)) return emptyMap()
         return dsl
             .select(EVENT_PICTURES.EVENT_ID, EVENT_PICTURES.STORAGE_KEY)
             .from(EVENT_PICTURES)
             .where(
                 EVENT_PICTURES.EVENT_ID.`in`(ids.map(EventIds::eventIdOf)),
-                EVENT_PICTURES.KIND.eq(EventPictureKind.KEY_ART.value),
+                EVENT_PICTURES.KIND.eq(kind.value),
                 EVENT_PICTURES.TAKEN_DOWN.isFalse,
                 EVENT_PICTURES.STORAGE_KEY.isNotNull,
             ).fetch()
@@ -795,6 +919,9 @@ class RecruitmentService(
 
         /** ★3 entries per record: far above any real banner, and it bounds one save. */
         const val STUDENTS_MAX = 100
+
+        /** Exchanges per period: far above any real period, and it bounds one save. */
+        const val EXCHANGES_MAX = 100
         const val PULLS_MAX = 9999
         const val STACK_MAX = 199
         const val HALF_FAILURES_MAX = 99

@@ -49,11 +49,13 @@ enum class StudentKind(
     OTHER("other"),
 }
 
-/** Why a record's tags are manual (plan 5.4; design standard 63.6), the first that applies. */
+/**
+ * Why a record's tags are manual (plan 5.4; design standard 63.6), the first that applies. A banner
+ * before the rule change is never manual: the old rule has no tags to choose (old-rule plan 3.2).
+ */
 enum class ManualReason(
     override val code: String,
 ) : CodeValue {
-    BEFORE_RULE("beforeRule"),
     STRADDLES_RULE("straddlesRule"),
     NO_SCOPE("noScope"),
     TWO_PICKUPS("twoPickups"),
@@ -98,6 +100,9 @@ enum class WarningCode(
 
     /** `bannerId` and `value`: the other scope's latest record and its end stack. */
     OTHER_SCOPE_END("otherScopeEnd"),
+
+    /** On a period block (old-rule plan 3.2), `value`: floor(points / 200), fewer than the exchanges made. */
+    EXCHANGES_BEYOND_POINTS("exchangesBeyondPoints"),
 }
 
 data class RecruitmentWarning(
@@ -209,7 +214,7 @@ class RecruitmentBook(
 
     private fun era(banner: BannerFacts): Era =
         when {
-            !banner.endsAt.isAfter(RecruitmentPity.STACK_START) -> Era.BEFORE
+            RecruitmentPity.oldRule(banner.endsAt) -> Era.BEFORE
             banner.startsAt.isBefore(RecruitmentPity.STACK_START) -> Era.STRADDLING
             else -> Era.STACKED
         }
@@ -280,6 +285,15 @@ class RecruitmentBook(
         stored: RecordFacts? = null,
         keepPin: Boolean = false,
     ): RecordFacts {
+        // The old rule keeps none of the new rule's own values (old-rule plan 3.2).
+        if (era(banner(record)) == Era.BEFORE) {
+            return record.copy(
+                entries = record.entries.map { EntryFacts(it.studentId) },
+                ownHalfFailures = null,
+                ownChoice = false,
+                frozenHalfFailures = null,
+            )
+        }
         val snapshot = stored?.takeIf { keepPin }
         val computed =
             evaluate(
@@ -315,6 +329,7 @@ class RecruitmentBook(
     private fun evaluate(record: RecordFacts): Evaluation {
         val banner = banner(record)
         val era = era(banner)
+        if (era == Era.BEFORE) return oldRule(record, banner)
         val stacked = hasStack(banner)
         val prefill = prefill(record.bannerId, record.createdAt)
         val start =
@@ -326,24 +341,11 @@ class RecruitmentBook(
                 null
             }
         val end = if (stacked) record.endStack else null
-        val samePeriodPickups =
-            banners.values
-                .filter { it.periodId == banner.periodId && it.id != banner.id }
-                .flatMap { it.pickupIds }
-                .toSet()
-        val kinds =
-            record.entries.map {
-                when (it.studentId) {
-                    in banner.pickupIds -> StudentKind.PICKUP
-                    in samePeriodPickups -> StudentKind.OTHER_PICKUP
-                    else -> StudentKind.OTHER
-                }
-            }
+        val kinds = kinds(record, banner)
         val k = kinds.count { it == StudentKind.PICKUP }
         val n = record.pulls
         val baseReason =
             when {
-                era == Era.BEFORE -> ManualReason.BEFORE_RULE
                 era == Era.STRADDLING -> ManualReason.STRADDLES_RULE
                 banner.scope == StackScope.NONE -> ManualReason.NO_SCOPE
                 banner.star3Pickups > 1 -> ManualReason.TWO_PICKUPS
@@ -415,6 +417,62 @@ class RecruitmentBook(
             halfFailures = halfFailures,
             warnings = warnings,
         )
+    }
+
+    /**
+     * A record of a banner before the rule change (old-rule plan 3.2, 3.3): no stack, no 반천장, nothing
+     * manual; every pulled copy of the pickup is 그냥 나옴. The 천장 of then is the period's exchange.
+     */
+    private fun oldRule(
+        record: RecordFacts,
+        banner: BannerFacts,
+    ): Evaluation {
+        val kinds = kinds(record, banner)
+        val warnings =
+            if (!record.unnamed && record.star3Count != record.entries.size) {
+                listOf(RecruitmentWarning(WarningCode.STAR3_COUNT_MISMATCH, value = record.entries.size))
+            } else {
+                emptyList()
+            }
+        return Evaluation(
+            facts = record,
+            startStack = null,
+            endStack = null,
+            prefill = StackPrefill(null, null),
+            mode = PitySource.AUTO,
+            manualReason = null,
+            entries =
+                record.entries.zip(kinds) { entry, kind ->
+                    EvaluatedEntry(
+                        entry.studentId,
+                        kind,
+                        PityTag.NATURAL.takeIf { kind == StudentKind.PICKUP },
+                        PitySource.AUTO,
+                    )
+                },
+            derivedHalfFailures = null,
+            halfFailures = 0,
+            warnings = warnings,
+        )
+    }
+
+    /** What each ★3 entry of [record] is to [banner] (plan 4.1). */
+    private fun kinds(
+        record: RecordFacts,
+        banner: BannerFacts,
+    ): List<StudentKind> {
+        val samePeriodPickups =
+            banners.values
+                .filter { it.periodId == banner.periodId && it.id != banner.id }
+                .flatMap { it.pickupIds }
+                .toSet()
+        return record.entries.map {
+            when (it.studentId) {
+                in banner.pickupIds -> StudentKind.PICKUP
+                in samePeriodPickups -> StudentKind.OTHER_PICKUP
+                else -> StudentKind.OTHER
+            }
+        }
     }
 
     /** Plan 5.3, the warnings that look at the member's other records. */
