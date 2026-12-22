@@ -125,8 +125,17 @@
   --stack-limited: light-dark(#c8346f, #ff8fbe);
   --stack-track: light-dark(#dbe6f2, #0a1829);
   /* The shared tag's tones (components/Tag.tsx): 획득 유형 and the 예정 state. */
-  --tag-fes: #d0336d;
-  --tag-limited: #2670bb;
+  --tag-fes: #ffd83d;
+  --tag-fes-word: #662d16;
+  --tag-fes-edge: light-dark(#b38c00, #ffd83d);
+  --tag-fes-soft: light-dark(
+    color-mix(in srgb, #ffd83d 34%, #fff),
+    color-mix(in srgb, #ffd83d 20%, #11233a)
+  );
+  --tag-fes-soft-edge: light-dark(#e0c040, color-mix(in srgb, #ffd83d 20%, #11233a));
+  --tag-fes-soft-word: light-dark(#662d16, #ffd83d);
+  --tag-limited: #c8346f;
+  --tag-regular: #1a72c9;
   --tag-welfare: #127a5f;
   --tag-archive: #8a4fb0;
   --tag-info: light-dark(#2d4664, #7f9fc6);
@@ -137,6 +146,29 @@
     color-mix(in srgb, #7f9fc6 40%, #fff)
   );
   --tag-info-notch: light-dark(#2d4664, color-mix(in srgb, #7f9fc6 45%, #0b1622));
+  /* The other soft tones the same way: the word 82% over black in light, 40% over white in dark;
+     the notch solid, pulled toward the dark ground in dark (direction.md 69). Colours only inside
+     light-dark(): it takes nothing else (PR 399 QA). */
+  --tag-limited-word: light-dark(
+    color-mix(in srgb, #c8346f 82%, #000),
+    color-mix(in srgb, #c8346f 40%, #fff)
+  );
+  --tag-limited-notch: light-dark(#c8346f, color-mix(in srgb, #c8346f 45%, #0b1622));
+  --tag-regular-word: light-dark(
+    color-mix(in srgb, #1a72c9 82%, #000),
+    color-mix(in srgb, #1a72c9 40%, #fff)
+  );
+  --tag-regular-notch: light-dark(#1a72c9, color-mix(in srgb, #1a72c9 45%, #0b1622));
+  --tag-welfare-word: light-dark(
+    color-mix(in srgb, #127a5f 82%, #000),
+    color-mix(in srgb, #127a5f 40%, #fff)
+  );
+  --tag-welfare-notch: light-dark(#127a5f, color-mix(in srgb, #127a5f 45%, #0b1622));
+  --tag-archive-word: light-dark(
+    color-mix(in srgb, #8a4fb0 82%, #000),
+    color-mix(in srgb, #8a4fb0 40%, #fff)
+  );
+  --tag-archive-notch: light-dark(#8a4fb0, color-mix(in srgb, #8a4fb0 45%, #0b1622));
   --tag-soft-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
   /* 가장 좋아함, the one pink gift grade (direction.md 68.8; contrast measured there). */
   --gift-best: light-dark(#b3305f, #ff9cc0);
@@ -406,9 +438,21 @@
     --stack-regular: #1a72c9;
     --stack-limited: #c8346f;
     --stack-track: #dbe6f2;
+    --tag-fes-edge: #b38c00;
+    --tag-fes-soft: color-mix(in srgb, #ffd83d 34%, #fff);
+    --tag-fes-soft-edge: #e0c040;
+    --tag-fes-soft-word: #662d16;
     --tag-info: #2d4664;
     --tag-info-word: color-mix(in srgb, #2d4664 82%, #000);
     --tag-info-notch: #2d4664;
+    --tag-limited-word: color-mix(in srgb, #c8346f 82%, #000);
+    --tag-limited-notch: #c8346f;
+    --tag-regular-word: color-mix(in srgb, #1a72c9 82%, #000);
+    --tag-regular-notch: #1a72c9;
+    --tag-welfare-word: color-mix(in srgb, #127a5f 82%, #000);
+    --tag-welfare-notch: #127a5f;
+    --tag-archive-word: color-mix(in srgb, #8a4fb0 82%, #000);
+    --tag-archive-notch: #8a4fb0;
     --tag-soft-shine: rgb(255 255 255 / 0.6);
     --gift-best: #b3305f;
     --warn: #8a5300;

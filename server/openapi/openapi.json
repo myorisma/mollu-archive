@@ -284,6 +284,43 @@
         "tags" : [ "admin-recruitment-controller" ]
       }
     },
+    "/api/v1/admin/recruitment/banners/event-proposal" : {
+      "get" : {
+        "operationId" : "eventProposal",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "startsAt",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRecruitmentEventProposal"
+                }
+              }
+            },
+            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`, not the admin."
+          }
+        },
+        "tags" : [ "admin-recruitment-controller" ]
+      }
+    },
     "/api/v1/admin/recruitment/banners/{id}" : {
       "put" : {
         "operationId" : "correct",
@@ -355,7 +392,7 @@
                 }
               }
             },
-            "description" : "`code`: `bannerExists`, another banner of the notice has this pickup student."
+            "description" : "`code`: `bannerExists`, another banner of the notice has this pickup student; `periodHasExchanges`, the banner leaves a period with members' exchanges for dates with none."
           }
         },
         "tags" : [ "admin-recruitment-controller" ]
@@ -1904,6 +1941,83 @@
               }
             },
             "description" : "`code`: `unauthenticated`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
+    "/api/v1/me/recruitment/periods/{periodId}/exchanges" : {
+      "put" : {
+        "operationId" : "exchanges",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "periodId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentExchangesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+                }
+              }
+            },
+            "description" : "The old rule's exchanges of a period before 2026-11-10 11:00 KST, replaced (empty clears them), with the period's points and warnings."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `noExchange`, a period from the rule change; `invalidExchange`, a student who is no pickup of the period, or more than 100; nothing is saved."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `periodNotFound`, no such period or it has not started."
           }
         },
         "tags" : [ "recruitment-controller" ]
@@ -3891,6 +4005,29 @@
         },
         "required" : [ "banners" ]
       },
+      "AdminRecruitmentEventProposal" : {
+        "type" : "object",
+        "properties" : {
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventRun"
+            }
+          },
+          "endedBeforeStart" : {
+            "type" : "boolean"
+          },
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "rule" : {
+            "type" : "string",
+            "enum" : [ "one", "sameDayStart", "ambiguous", "none" ]
+          }
+        },
+        "required" : [ "candidates", "endedBeforeStart", "rule" ]
+      },
       "AdminReport" : {
         "type" : "object",
         "properties" : {
@@ -4562,6 +4699,27 @@
           }
         },
         "required" : [ "kind", "runType", "startsAt" ]
+      },
+      "EventRun" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "endsAt", "eventId", "startsAt" ]
       },
       "ExBlock" : {
         "type" : "object",
@@ -5327,6 +5485,20 @@
         },
         "required" : [ "chapter", "part", "startsAt", "volume" ]
       },
+      "HomeOfficialMarks" : {
+        "type" : "object",
+        "properties" : {
+          "xBlackUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "xWhiteUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "youtubeUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "HomeResponse" : {
         "type" : "object",
         "properties" : {
@@ -5338,6 +5510,9 @@
           },
           "mainStory" : {
             "$ref" : "#/components/schemas/HomeMainStory"
+          },
+          "officialMarks" : {
+            "$ref" : "#/components/schemas/HomeOfficialMarks"
           },
           "tacticalChallengeNext" : {
             "oneOf" : [ {
@@ -5356,7 +5531,20 @@
             }
           }
         },
-        "required" : [ "birthdays", "mainStory", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+      },
+      "HomeStudentFace" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id" ]
       },
       "HomeTacticalChallengeNext" : {
         "type" : "object",
@@ -5397,6 +5585,21 @@
       "HomeUpdateNewsItem" : {
         "type" : "object",
         "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleEntryInput"
+            }
+          },
+          "faces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeStudentFace"
+            }
+          },
+          "names" : {
+            "$ref" : "#/components/schemas/ScheduleNames"
+          },
           "noticeDate" : {
             "type" : "string"
           },
@@ -5407,7 +5610,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "noticeDate", "sourceUrl", "title" ]
+        "required" : [ "entries", "faces", "names", "noticeDate", "sourceUrl", "title" ]
       },
       "HomeUpdateNote" : {
         "type" : "object",
@@ -6521,6 +6724,9 @@
       "RecruitmentEvent" : {
         "type" : "object",
         "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "id" : {
             "type" : "integer",
             "format" : "int32"
@@ -6534,12 +6740,83 @@
         },
         "required" : [ "id" ]
       },
+      "RecruitmentExchangesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "studentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "studentIds" ]
+      },
+      "RecruitmentNewStudents" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyStudent"
+            }
+          },
+          "offered" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "added", "offered" ]
+      },
+      "RecruitmentPeriodExchanges" : {
+        "type" : "object",
+        "properties" : {
+          "canExchange" : {
+            "type" : "boolean"
+          },
+          "checkNeeded" : {
+            "type" : "boolean"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pointsLeft" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentPickup"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentWarning"
+            }
+          }
+        },
+        "required" : [ "canExchange", "checkNeeded", "points", "pointsLeft", "students", "warnings" ]
+      },
       "RecruitmentPeriodRecords" : {
         "type" : "object",
         "properties" : {
           "endsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "exchanges" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+            }, {
+              "type" : "null"
+            } ]
           },
           "id" : {
             "type" : "integer",
@@ -6614,7 +6891,7 @@
           },
           "manualReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "beforeRule", "straddlesRule", "noScope", "twoPickups", "studentsUnnamed", "noStartStack", "noEndStack", "pickupsBeyondBound", "settingOff", "ownChoice", null ]
+            "enum" : [ "straddlesRule", "noScope", "twoPickups", "studentsUnnamed", "noStartStack", "noEndStack", "pickupsBeyondBound", "settingOff", "ownChoice", null ]
           },
           "memo" : {
             "type" : [ "string", "null" ]
@@ -6669,6 +6946,13 @@
           "banner" : {
             "$ref" : "#/components/schemas/RecruitmentBanner"
           },
+          "newStudents" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentNewStudents"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "prefill" : {
             "$ref" : "#/components/schemas/StackPrefill"
           },
@@ -6708,7 +6992,7 @@
             "type" : "boolean"
           },
           "star3Count" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "startStack" : {
@@ -6729,7 +7013,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "freePulls", "gemPulls", "ownChoice", "star3Count", "students", "studentsUnnamed", "ticketPulls" ]
+        "required" : [ "freePulls", "gemPulls", "ownChoice", "students", "studentsUnnamed", "ticketPulls" ]
       },
       "RecruitmentRecordStudent" : {
         "type" : "object",
@@ -6759,6 +7043,10 @@
       "RecruitmentResponse" : {
         "type" : "object",
         "properties" : {
+          "addNewStudents" : {
+            "type" : "string",
+            "enum" : [ "ask", "auto" ]
+          },
           "periods" : {
             "type" : "array",
             "items" : {
@@ -6775,16 +7063,19 @@
             "$ref" : "#/components/schemas/RecruitmentStats"
           }
         },
-        "required" : [ "periods", "pityAuto", "stacks", "stats" ]
+        "required" : [ "addNewStudents", "periods", "pityAuto", "stacks", "stats" ]
       },
       "RecruitmentSettings" : {
         "type" : "object",
         "properties" : {
+          "addNewStudents" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ask", "auto", null ]
+          },
           "pityAuto" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
-        },
-        "required" : [ "pityAuto" ]
+        }
       },
       "RecruitmentStackNow" : {
         "type" : "object",
@@ -6870,6 +7161,10 @@
       "RecruitmentStatsRow" : {
         "type" : "object",
         "properties" : {
+          "exchanges" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "namedPulls" : {
             "type" : "integer",
             "format" : "int32"
@@ -6887,11 +7182,14 @@
             "format" : "int32"
           }
         },
-        "required" : [ "namedPulls", "pickups", "pulls", "star3" ]
+        "required" : [ "exchanges", "namedPulls", "pickups", "pulls", "star3" ]
       },
       "RecruitmentStudentRequest" : {
         "type" : "object",
         "properties" : {
+          "isNew" : {
+            "type" : [ "boolean", "null" ]
+          },
           "pityTag" : {
             "type" : [ "string", "null" ],
             "enum" : [ "natural", "half", "ceiling", null ]
@@ -6912,7 +7210,7 @@
           },
           "code" : {
             "type" : "string",
-            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "star3CountMismatch", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd" ]
+            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd", "exchangesBeyondPoints" ]
           },
           "value" : {
             "type" : [ "integer", "null" ],
@@ -9012,6 +9310,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "itemCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "noticeDate" : {
             "type" : "string"
           },
@@ -9026,7 +9328,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "id", "noticeDate", "region", "sourceUrl", "title" ]
+        "required" : [ "id", "itemCount", "noticeDate", "region", "sourceUrl", "title" ]
       },
       "VisibilityResponse" : {
         "type" : "object",

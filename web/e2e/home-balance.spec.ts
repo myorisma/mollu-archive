@@ -32,6 +32,10 @@ function birthdays(count: number): Home['birthdays'] {
 
 const NOTICE = (server: 'kr' | 'jp', n: number, title: string) => ({
   title,
+  // Titles only here; the notice that opens into its items is home-update-note.spec.ts's.
+  entries: [],
+  names: { students: [], bosses: [], events: [], multiFloorRaids: [] },
+  faces: [],
   noticeDate: `2026-12-0${n}`,
   sourceUrl:
     server === 'kr'
@@ -78,6 +82,7 @@ function home(
     updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
     mainStory: story,
     tacticalChallengeNext: null,
+    officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
   };
 }
 
@@ -116,7 +121,10 @@ async function open(page: Page, data: Home, items: ForecastItem[]): Promise<void
     route.fulfill({ contentType: 'image/svg+xml', body: VOLUME }),
   );
   await page.goto('/');
-  await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible();
+  // The first paint waits on GET /home; under a loaded machine it has taken over 5s.
+  await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.getByRole('region', { name: '전술 대회' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -299,7 +307,9 @@ for (const [width, count, beside] of [
 // title in its title and its link's name.
 for (const [width, form] of [
   [1920, 'tiles'],
-  [1440, 'rows-under'],
+  // The story panel sits at the 21rem edge here (71.4): Chromium puts the name under the picture,
+  // WebKit (a few px wider) beside it. Pinned per engine so a flip in either is still caught.
+  [1440, 'rows-under|webkit:rows'],
   [1366, 'rows-under'],
   [1280, 'rows-under'],
   [1000, 'tiles'],
@@ -308,7 +318,7 @@ for (const [width, form] of [
 ] as const) {
   test(`71.4 and 71.5 at ${width}: ${form}, a plate per server, update lines one line each`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     await open(page, home(8, 'none'), tactical(true));
     const story = page.getByRole('region', { name: '메인 스토리' });
@@ -319,10 +329,13 @@ for (const [width, form] of [
     const rows = await story
       .locator('.home-story-row')
       .evaluateAll((each) => each.map((row) => Math.round(row.getBoundingClientRect().height)));
-    expect((await storyForm(page)).form).toBe(form);
+    const [own, ...engines] = form.split('|');
+    const expected =
+      engines.find((each) => each.startsWith(`${testInfo.project.name}:`))?.split(':')[1] ?? own;
+    expect((await storyForm(page)).form).toBe(expected);
     // Both items the same height (the 16:9 box sets it).
     expect(Math.abs(rows[0] - rows[1])).toBeLessThanOrEqual(1);
-    const lines = await page.locator('.home-updates-lines li').evaluateAll((each) =>
+    const lines = await page.locator('.home-updates-lines > li').evaluateAll((each) =>
       each.map((line) => {
         const title = line.querySelector('.home-updates-title') as HTMLElement;
         return {

@@ -92,16 +92,46 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
       students: [student(3, '마바')],
     });
     const { current, next } = homePickups([event, alone], now);
+    // By end: the stand-alone pickup ends first (12-17, then 12-22 KST).
     expect(current.map((group) => [group.eventName, group.students[0].id])).toEqual([
-      ['시험이벤트', 1],
       [null, 3],
+      ['시험이벤트', 1],
     ]);
     expect(next.map((group) => [group.eventName, group.state])).toEqual([
       ['시험이벤트', 'forecast'],
     ]);
-    expect(pickupRunLine(current[0], now)).toBe('12월 8일 ~ 12월 22일 · 6일 남음');
-    expect(pickupRunLine(current[1], now)).toBe('12월 15일 ~ 12월 17일 · 1일 남음');
+    expect(pickupRunLine(current[1], now)).toBe('12월 8일 ~ 12월 22일 · 6일 남음');
+    expect(pickupRunLine(current[0], now)).toBe('12월 15일 ~ 12월 17일 · 1일 남음');
     expect(pickupRunLine(next[0], now)).toBe('12월 22일부터 · D-6');
+  });
+
+  // The 미래시's kind order (an event's pickups before a stand-alone one, plan 5) is not the
+  // home's (spec 4.1): 현재 픽업 goes by end, soonest first, then no end, newest start first.
+  it('orders 현재 픽업 by end, whatever order the forecast gives', () => {
+    const event = item({
+      group: 'ongoing',
+      kind: 'event',
+      event: { eventId: 900, name: '시험이벤트', runType: 'first' },
+      pickups: [
+        pickup({
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-31T02:00:00Z',
+          students: [student(1, '가나')],
+        }),
+      ],
+    });
+    const alone = (id: number, startsAt: string, endsAt: string | null) =>
+      item({ group: 'ongoing', kind: 'pickup', startsAt, endsAt, students: [student(id, '다라')] });
+    const { current } = homePickups(
+      [
+        event,
+        alone(2, '2026-12-01T02:00:00Z', null),
+        alone(3, '2026-12-12T02:00:00Z', null),
+        alone(4, '2026-12-14T02:00:00Z', '2026-12-24T02:00:00Z'),
+      ],
+      now,
+    );
+    expect(current.map((group) => group.students[0].id)).toEqual([4, 1, 3, 2]);
   });
 
   it('keeps a late forecast pickup out of 현재 픽업: next, with the late line and no count', () => {

@@ -369,9 +369,10 @@ test('at 1920 three 장비 cards are one column, each head on one line, no stat 
   expect(await cutLines(main(page).locator('.sd-item-stat'))).toEqual([]);
 });
 
-// Unchanged elsewhere: four stay 2 × 2 in the 1920 part; at 1440 three and four are one row.
+// Unchanged elsewhere: four stay 2 × 2 in the 1920 part; at 768 and 1440 three are one row, at 1440 four too.
 for (const [width, n, rows] of [
   [1920, 4, 2],
+  [768, 3, 1],
   [1440, 3, 1],
   [1440, 4, 1],
 ] as const) {

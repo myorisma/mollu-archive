@@ -534,6 +534,14 @@
   outline-offset: 0;
 }
 
+/* A small text action inside a notice (direction.md 72.3, 72.7): 44px under a 40rem window (the
+   phone's thumb), 28px from 40rem. */
+@media (width >= 40rem) {
+  .text-action.is-compact {
+    min-height: 28px;
+  }
+}
+
 /* One that cannot act now reads off (51.4): muted, no ground under the pointer. */
 .text-action[aria-disabled="true"] {
   color: var(--ink-muted);

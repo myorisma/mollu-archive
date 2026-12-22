@@ -756,7 +756,8 @@ class ForecastCalculator(
             kept
                 .filter { it.group == ForecastGroup.ONGOING }
                 .sortedWith(
-                    compareBy<Row> { it.span.end == null }
+                    compareBy<Row> { row -> ONGOING_ORDER.indexOfFirst { row.kind in it } }
+                        .thenBy { it.span.end == null }
                         .thenBy { it.span.end }
                         .thenByDescending { if (it.span.end == null) it.span.start else Instant.MIN }
                         .thenBy { it.kind.ordinal },
@@ -1172,6 +1173,22 @@ private data class Anchor(
     /** Rows of one ID starting within this of the round's first are one round. */
     val fold: Duration,
 )
+
+/**
+ * The 진행 중 kind tiers, top first (plan section 5, user 2026-12-22): inside a tier, ending soonest
+ * first, then no end, newest start first. 기타 last is provisional. 점검 and 전술 대회 go with it: the
+ * 미래시 draws neither, and the home finds them by kind, not by place.
+ */
+private val ONGOING_ORDER: List<Set<ScheduleKind>> =
+    listOf(
+        setOf(ScheduleKind.EVENT),
+        setOf(ScheduleKind.PICKUP),
+        setOf(ScheduleKind.MAIN_STORY),
+        setOf(ScheduleKind.TOTAL_ASSAULT, ScheduleKind.GRAND_ASSAULT),
+        setOf(ScheduleKind.TIME_ATTACK),
+        setOf(ScheduleKind.MULTI_FLOOR_RAID),
+        setOf(ScheduleKind.OTHER, ScheduleKind.MAINTENANCE, ScheduleKind.TACTICAL_CHALLENGE),
+    )
 
 /** 제약해제결전 30 = ID 1000002 (호크마) opened in Korea on 2026-12-09 (spec 8). */
 private val MULTI_FLOOR_RAID_ANCHOR =

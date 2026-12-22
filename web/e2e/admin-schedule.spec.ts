@@ -57,6 +57,7 @@ async function clearSchedule(): Promise<void> {
   await withDatabase(async (db) => {
     await db.query(`delete from ${table('schedule_entries')}`);
     await db.query(`delete from ${table('forecast_baselines')}`);
+    await db.query(`delete from ${table('update_notices')}`);
   });
 }
 
@@ -118,6 +119,30 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   await expect(page.getByText('저장한 일정이 없습니다.')).toBeVisible();
 });
 
+test('the update notice list passes axe with its item counts', async ({ page }) => {
+  await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+  await page.goto('/admin/schedule');
+  // One Korean notice with saved items, one with none, and a Japanese one (design 71.6).
+  await page.getByRole('textbox', { name: '초안(JSON)' }).fill(DRAFT);
+  await page.getByRole('button', { name: '미리보기', exact: true }).click();
+  await expect(page.getByRole('table', { name: /미리보기/ })).toBeVisible();
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(shown(page, '저장했습니다. 새 공지의 항목 2개입니다.')).toBeVisible();
+  await withDatabase((db) =>
+    db.query(
+      `insert into ${table('update_notices')} (source_url, region, notice_date, title, created_at, updated_at)
+       values ($1, 'kr', '2026-01-01', '가짜 업데이트 안내', now(), now()),
+              ($2, 'kr', '2026-01-08', '가짜 점검 안내', now(), now()),
+              ($3, 'jp', '2026-01-01', 'テストのお知らせ', now(), now())`,
+      [SOURCE_URL, `${SOURCE_URL}-none`, 'https://bluearchive.jp/news/newsJump/e2e'],
+    ),
+  );
+  await page.reload();
+  await expect(page.getByText('일정 2개')).toBeVisible();
+  await expect(page.getByText('연결된 일정 없음')).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+});
+
 test('a refused draft lists where and why', async ({ page }) => {
   await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
   await page.goto('/admin/schedule');
@@ -141,4 +166,84 @@ test('a member is sent home from the admin screen', async ({ page }) => {
   await page.goto('/admin/schedule');
   await expect(page.getByText('없는 주소라 홈으로 왔어요')).toBeVisible();
   await expect(page).toHaveURL('/');
+});
+
+test('a picked other-region chapter picture keeps its long key on one line at 390', async ({
+  page,
+}) => {
+  const KR_KEY = 'kr-p2-vol2-odysseia-extra-long-made-up-volume-slug-with-many-words-c1-first';
+  const JP_KEY = 'jp-p2-vol2-odysseia-extra-long-made-up-volume-slug-with-many-words-c1-first';
+  // A 320px picture: the widest the made-up art gets.
+  const art = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="72"><rect width="320" height="72" fill="#888"/></svg>',
+  )}`;
+  await withDatabase((db) =>
+    db.query(
+      `insert into ${table('story_pictures')} (name, kind, storage_key, source_url, taken_down, created_at, updated_at)
+       values ($1, 'main_chapter', $3, 'https://example.com/n', false, now(), now()),
+              ($2, 'main_chapter', $4, 'https://example.com/n', false, now(), now())`,
+      [
+        KR_KEY,
+        JP_KEY,
+        `stories/main-chapter/${KR_KEY}-0123456789ab.webp`,
+        `stories/main-chapter/${JP_KEY}-0123456789ab.webp`,
+      ],
+    ),
+  );
+  try {
+    await page.route('**/api/v1/admin/schedule/main-story-pictures', (route) =>
+      route.fulfill({
+        json: [KR_KEY, JP_KEY].map((name) => ({ key: `stories/main-chapter/${name}`, url: art })),
+      }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+    await page.goto('/admin/schedule');
+    const draft = JSON.stringify({
+      sourceUrl: SOURCE_URL,
+      noticeDate: '2026-01-01',
+      entries: [
+        {
+          kind: 'main_story',
+          startsAt: '2026-01-03T11:00+09:00',
+          part: 2,
+          volume: 'Vol.2 가짜 편',
+          chapter: 1,
+          half: 'first',
+        },
+      ],
+    });
+    await page.getByRole('textbox', { name: '초안(JSON)' }).fill(draft);
+    const previewButton = page.getByRole('button', { name: '미리보기', exact: true });
+    await previewButton.click();
+    const group = page.getByRole('group', { name: /그림$/ });
+    await group.getByRole('checkbox', { name: '다른 지역 그림도 보기' }).check();
+    await group.getByRole('radio', { name: new RegExp(JP_KEY) }).check();
+    await expect(previewButton).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(group.getByRole('radio', { name: new RegExp(JP_KEY) })).toBeChecked();
+
+    const option = group.locator('label', { hasText: JP_KEY });
+    const key = option.locator('.schedule-picture-key');
+    await expect(key).toHaveAttribute('title', JP_KEY);
+    const lineCount = await key.evaluate((el) => {
+      const lineHeight = Number.parseFloat(getComputedStyle(el).lineHeight);
+      return Math.round(el.getBoundingClientRect().height / lineHeight);
+    });
+    expect(lineCount).toBe(1);
+    // The key is longer than its row, so it really is cut.
+    expect(await key.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const [optionBox, groupBox] = await Promise.all([option.boundingBox(), group.boundingBox()]);
+    expect(optionBox!.x + optionBox!.width).toBeLessThanOrEqual(
+      groupBox!.x + groupBox!.width + 0.5,
+    );
+    const scroll = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(scroll.scroll).toBeLessThanOrEqual(scroll.client);
+  } finally {
+    await withDatabase((db) =>
+      db.query(`delete from ${table('story_pictures')} where name in ($1, $2)`, [KR_KEY, JP_KEY]),
+    );
+  }
 });

@@ -32,20 +32,71 @@
   font-size: var(--size-2xs);
 }
 
+/* A tag without a glyph has no notch: the body runs the whole plate, with the word side's padding
+   on both ends (direction.md 69). */
+.plate-tag.is-plain {
+  padding: 0 11px;
+}
+
+.plate-tag.is-plain.is-s {
+  padding: 0 9px;
+}
+
 .plate-tag.is-fes {
   --k: var(--tag-fes);
+  --k-soft: var(--tag-fes-soft);
+  --k-word: var(--tag-fes-soft-word);
+  --k-notch: var(--tag-fes-word);
+  isolation: isolate;
+  background: var(--tag-fes-edge);
+  color: var(--tag-fes-word);
+}
+
+.plate-tag.is-fes.is-soft {
+  background: var(--tag-fes-soft-edge);
+  color: var(--k-word);
+}
+
+/* The 1px edge shows on light surfaces only: clip-path cuts borders, so the tag's own ground is the
+   edge colour and this plate sits 1px inside it on the same slanted polygon. In dark the edge and
+   the body are one colour. */
+.plate-tag.is-fes::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    5.8px 1px,
+    calc(100% - 1.26px) 1px,
+    calc(100% - 5.8px) calc(100% - 1px),
+    1.25px calc(100% - 1px)
+  );
+  background:
+    linear-gradient(180deg, var(--shine) 0 var(--band), transparent var(--band)), var(--body);
 }
 
 .plate-tag.is-limited {
   --k: var(--tag-limited);
+  --k-word: var(--tag-limited-word);
+  --k-notch: var(--tag-limited-notch);
+}
+
+.plate-tag.is-regular {
+  --k: var(--tag-regular);
+  --k-word: var(--tag-regular-word);
+  --k-notch: var(--tag-regular-notch);
 }
 
 .plate-tag.is-welfare {
   --k: var(--tag-welfare);
+  --k-word: var(--tag-welfare-word);
+  --k-notch: var(--tag-welfare-notch);
 }
 
 .plate-tag.is-archive {
   --k: var(--tag-archive);
+  --k-word: var(--tag-archive-word);
+  --k-notch: var(--tag-archive-notch);
 }
 
 .plate-tag.is-info {
@@ -79,6 +130,12 @@
 .plate-tag.is-soft .plate-tag-icon {
   background: var(--k-notch);
   color: #fff;
+}
+
+/* 페스: a brown notch with a yellow glyph, soft or solid. */
+.plate-tag.is-fes .plate-tag-icon {
+  background: var(--tag-fes-word);
+  color: var(--tag-fes);
 }
 
 .plate-tag.is-s .plate-tag-icon {

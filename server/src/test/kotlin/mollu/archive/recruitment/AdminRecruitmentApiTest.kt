@@ -3,6 +3,8 @@ package mollu.archive.recruitment
 import jakarta.servlet.http.Cookie
 import mollu.archive.account.Role
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGES
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGE_CHECKS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
@@ -173,7 +175,7 @@ class AdminRecruitmentApiTest : TacticDbTest() {
     fun `a corrected pickup student rewrites the stored pickup flags`() {
         // Before the stack rule: no tags, so only the flag tells the change.
         val old = idOf(body("$STRIKER_9001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
-        saveRecord(old, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $STRIKER_10001}]}""")
+        saveRecord(old, """{"gemPulls": 10, "students": [{"studentId": $STRIKER_10001}]}""")
         assertEquals(false, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PICKUP))
 
         correct(old, body("$STRIKER_10001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
@@ -181,10 +183,66 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PICKUP))
     }
 
+    /**
+     * A correction that moves an old period's only banner to other dates empties the period (old-rule
+     * plan 3.4): the members' exchanges and check marks go with the banner to its new period, after any
+     * already there, never deleted. New dates from the rule change on, where no exchange exists, are refused.
+     */
+    @Test
+    fun `moving an old period's only banner moves the members' exchanges and check marks with it`() {
+        val memberId = insertMember("recruit-exchanger")
+        val exchanger = memberSessionCookie(memberId, Role.MEMBER)
+        val oldTimes = arrayOf("2026-10-01T11:00+09:00", "2026-10-15T10:59+09:00")
+        val newTimes = arrayOf("2026-10-15T11:00+09:00", "2026-10-29T10:59+09:00")
+        val moved = idOf(body("$STRIKER_9001", start = oldTimes[0], end = oldTimes[1]))
+        // The new dates already hold a banner, and the member an exchange there.
+        val there =
+            idOf(
+                body("$STRIKER_10001", start = newTimes[0], end = newTimes[1], source = "https://example.com/notice/2"),
+            )
+        val exchange = { bannerId: Long, student: Int ->
+            val period = dsl.fetchValue(RECRUITMENT_BANNERS.PERIOD_ID, RECRUITMENT_BANNERS.ID.eq(bannerId))!!
+            mockMvc
+                .put("/api/v1/me/recruitment/periods/$period/exchanges") {
+                    cookie(exchanger)
+                    with(mockMvc.withCsrf())
+                    contentType = MediaType.APPLICATION_JSON
+                    content = """{"studentIds": [$student]}"""
+                }.andExpect { status { isOk() } }
+            period
+        }
+        val oldPeriod = exchange(moved, STRIKER_9001)
+        val newPeriod = exchange(there, STRIKER_10001)
+        dsl
+            .insertInto(RECRUITMENT_EXCHANGE_CHECKS)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.USER_ID, memberId)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID, oldPeriod)
+            .execute()
+
+        // To the rule change: refused, and nothing moves.
+        correct(moved, body("$STRIKER_9001", start = "2026-11-10T11:00+09:00", end = "2026-11-24T10:59+09:00"))
+            .andExpect { problem(409, "periodHasExchanges") }
+        assertEquals(oldPeriod, dsl.fetchValue(RECRUITMENT_BANNERS.PERIOD_ID, RECRUITMENT_BANNERS.ID.eq(moved)))
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+
+        correct(moved, body("$STRIKER_9001", start = newTimes[0], end = newTimes[1])).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(STRIKER_10001, STRIKER_9001),
+            dsl
+                .select(RECRUITMENT_EXCHANGES.STUDENT_ID)
+                .from(RECRUITMENT_EXCHANGES)
+                .where(RECRUITMENT_EXCHANGES.PERIOD_ID.eq(newPeriod))
+                .orderBy(RECRUITMENT_EXCHANGES.POSITION)
+                .fetch { it.value1()!! },
+        )
+        assertEquals(newPeriod, dsl.fetchValue(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID))
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_PERIODS, RECRUITMENT_PERIODS.ID.eq(oldPeriod)))
+    }
+
     @Test
     fun `a banner correction keeps each student's NEW`() {
         val old = idOf(body("$STRIKER_9001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
-        saveRecord(old, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $STRIKER_10001}]}""")
+        saveRecord(old, """{"gemPulls": 10, "students": [{"studentId": $STRIKER_10001}]}""")
         assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.IS_NEW))
 
         // The member owns the student now; the rewrite of the correction carries NEW, never derives it.
@@ -212,13 +270,13 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         // c = 100 from the prefill 0: the rule says half, and the member pins it.
         saveRecord(
             later,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "ownChoice": true,
+            """{"gemPulls": 100, "endStack": 0, "ownChoice": true,
                "students": [{"studentId": $STRIKER_10001}]}""",
         )
         // The other member sets ceiling of their own.
         for (json in listOf(
             """{"gemPulls": 10, "endStack": 0}""",
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_10001, "pityTag": "ceiling"}]}""",
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_10001, "pityTag": "ceiling"}]}""",
         )) {
             mockMvc
                 .put("/api/v1/me/recruitment/records/${if (json.contains("students")) later else earlier}") {
@@ -254,7 +312,7 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         val banner = idOf(body("$STRIKER_10001, $SPECIAL_20001"))
         saveRecord(
             banner,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_10001}]}""",
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_10001}]}""",
         ).andExpect {
             jsonPath("$.record.pityMode") { value("auto") }
             jsonPath("$.record.students[0].pityTag") { value("half") }

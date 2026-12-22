@@ -319,6 +319,142 @@ describe('AdminSchedulePage', () => {
     expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(draft);
   });
 
+  describe('the main chapter picture picker', () => {
+    const KR_C1 = 'stories/main-chapter/kr-p2-vol2-fake-c1';
+    const JP_C1 = 'stories/main-chapter/jp-p2-vol2-fake-c1';
+    const picture = (key: string) => ({ key, url: `/images/${key}-0.webp` });
+    const entry = (more: Record<string, unknown> = {}) => ({
+      kind: 'main_story' as const,
+      startsAt: '2026-01-02T11:00+09:00',
+      part: 2,
+      volume: 'Vol.2 가짜 편',
+      chapter: 1,
+      ...more,
+    });
+    const GROUP = '2부 Vol.2 가짜 편 1장 그림';
+
+    async function previewOne(
+      region: 'kr' | 'jp',
+      pictures: { key: string; url: string }[],
+      more: Record<string, unknown> = {},
+      preview: Answer = (request) =>
+        Response.json({
+          notice: { ...NOTICE, region, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        }),
+    ) {
+      const server = serve({
+        'GET /api/v1/admin/schedule/main-story-pictures': () => Response.json(pictures),
+        'POST /api/v1/admin/schedule/preview': preview,
+      });
+      render(<App />);
+      await screen.findByRole('textbox', { name: '초안(JSON)' });
+      const draft = { sourceUrl: URL_1, noticeDate: '2026-01-01', entries: [entry(more)] };
+      fireEvent.change(draftField(), { target: { value: JSON.stringify(draft) } });
+      fireEvent.click(button('미리보기'));
+      const group = await screen.findByRole('group', { name: GROUP });
+      return { server, group };
+    }
+    const names = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent);
+
+    it('keeps a clicked choice selected while its preview is on the way', async () => {
+      let release: (answer: Response) => void = () => {};
+      let calls = 0;
+      const { group } = await previewOne('kr', [picture(KR_C1)], {}, (request) => {
+        calls += 1;
+        const answer = Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        });
+        if (calls === 1) return answer;
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        }).then(() => answer);
+      });
+      const radio = within(group).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' });
+      fireEvent.click(radio);
+      await waitFor(() => expect(calls).toBe(2));
+      expect((radio as HTMLInputElement).checked).toBe(true);
+      expect(
+        (within(group).getByRole('radio', { name: '그림 없음' }) as HTMLInputElement).checked,
+      ).toBe(false);
+      release(new Response());
+      await waitFor(() => expect(draftField().value).toContain(KR_C1));
+      expect((radio as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('shows only the own region by default, the other one behind the checkbox with its region named', async () => {
+      const { group } = await previewOne('kr', [picture(JP_C1), picture(KR_C1)]);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1']);
+      const check = within(group).getByRole('checkbox', {
+        name: '다른 지역 그림도 보기',
+      }) as HTMLInputElement;
+      expect(check.checked).toBe(false);
+      fireEvent.click(check);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
+    });
+
+    it('gives a JP entry the JP pictures and labels the Korean ones', async () => {
+      const { group } = await previewOne('jp', [picture(KR_C1), picture(JP_C1)]);
+      expect(names(group)).toEqual(['그림 없음', 'jp-p2-vol2-fake-c1']);
+      fireEvent.click(within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' }));
+      expect(names(group)).toEqual(['그림 없음', 'jp-p2-vol2-fake-c1', 'kr-p2-vol2-fake-c1 한국']);
+    });
+
+    it('starts with the checkbox on when the entry uses the other region picture', async () => {
+      const { group } = await previewOne('kr', [picture(KR_C1), picture(JP_C1)], {
+        pictureKey: JP_C1,
+      });
+      const check = within(group).getByRole('checkbox', {
+        name: '다른 지역 그림도 보기',
+      }) as HTMLInputElement;
+      expect(check.checked).toBe(true);
+      const used = within(group).getByRole('radio', { name: /jp-p2-vol2-fake-c1/ });
+      expect((used as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('keeps the picked other-region picture listed and selected when the checkbox is turned off', async () => {
+      const { group } = await previewOne('kr', [picture(KR_C1), picture(JP_C1)], {
+        pictureKey: JP_C1,
+      });
+      const check = within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' });
+      fireEvent.click(check);
+      expect((check as HTMLInputElement).checked).toBe(false);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
+      const used = within(group).getByRole('radio', { name: /jp-p2-vol2-fake-c1/ });
+      expect((used as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('says so above the checkbox when the region has no picture', async () => {
+      const { group } = await previewOne('kr', [picture(JP_C1)]);
+      expect(names(group)).toEqual(['그림 없음']);
+      const line = within(group).getByText('이 지역 그림이 아직 없어요.');
+      const check = within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' });
+      expect(line.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('shows the error and keeps the last answer when the preview of a pick fails', async () => {
+      let calls = 0;
+      const { group } = await previewOne('kr', [picture(KR_C1)], {}, (request) => {
+        calls += 1;
+        if (calls === 2) return problem(500);
+        return Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        });
+      });
+      fireEvent.click(within(group).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        '미리보기를 불러오지 못했습니다.',
+      );
+      // The pick is not shown as made: no preview of it came back.
+      expect(screen.queryByRole('radio', { checked: true, name: 'kr-p2-vol2-fake-c1' })).toBeNull();
+    });
+  });
+
   it('leaves a draft it cannot rewrite exactly as it is, and says so on a pick', async () => {
     const story =
       '{"kind":"main_story","startsAt":"2026-01-03T11:00+09:00","part":2,"volume":"Vol.2 가짜 편","chapter":1.0}';
@@ -582,6 +718,7 @@ describe('AdminSchedulePage update notices', () => {
     region: 'kr',
     noticeDate: '2026-12-03',
     sourceUrl: URL_1,
+    itemCount: 3,
   };
 
   function section(): HTMLElement {
@@ -596,6 +733,37 @@ describe('AdminSchedulePage update notices', () => {
     });
     fireEvent.change(area.getByRole('textbox', { name: '공지 주소' }), { target: { value: url } });
   }
+
+  it("shows each Korean notice's schedule item count, and says when none is linked", async () => {
+    serve({
+      'GET /api/v1/admin/schedule/notices': () =>
+        Response.json([
+          STORED,
+          { ...STORED, id: 8, title: '주소가 다른 공지', sourceUrl: `${URL_1}/`, itemCount: 0 },
+          {
+            ...STORED,
+            id: 9,
+            title: '日本',
+            region: 'jp',
+            sourceUrl: 'https://bluearchive.jp/news/newsJump/1',
+            itemCount: 0,
+          },
+        ]),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      STORED.title,
+    );
+    const rows = [...section().querySelectorAll('.update-notice-row')];
+    expect(
+      rows.map((row) => row.querySelector('.update-notice-count')?.textContent ?? null),
+    ).toEqual([
+      '일정 3개',
+      '연결된 일정 없음',
+      // Japanese notices stay titles only on the home: no count.
+      null,
+    ]);
+  });
 
   it('says a stored address is taken, naming the stored notice', async () => {
     serve({

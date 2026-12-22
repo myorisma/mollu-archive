@@ -2,6 +2,7 @@ package mollu.archive.basedata.images
 
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.AssetStore
 import mollu.archive.assets.ClassImageUpload
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.TestPng
@@ -479,6 +480,202 @@ class ClassImageFillTest : BaseDataDbTest() {
         val rows = dsl.fetchValues("select code from ui_icons where kind = 'gift-grade'").toSet()
         assertEquals(setOf("best", "love", "like"), rows)
         assertEquals(rows, UiIconKind.GIFT_GRADE.codes.toSet())
+    }
+
+    private fun brandRows() =
+        dsl.execute(
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
+                "where kind = 'brand'",
+        )
+
+    /** Spec 11.1, design standard 74: the official marks go up under brand/ and fill-ui-sprites records them. */
+    @Test
+    fun `the brand marks are uploaded under brand and the sprite fill records them`() {
+        brandRows()
+        val pictures =
+            listOf("x-black", "x-white", "youtube").mapIndexed { index, code ->
+                val bytes = TestPng.bytes(60 + index)
+                folder.resolve("$code.png").writeBytes(bytes)
+                ClassImageUpload.Picture(code, sha256(bytes))
+            }
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, store, { lines += it }, pictures, UiIconKind.BRAND),
+            lines.toString(),
+        )
+        assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
+        val keys = store.list(AssetPrefixes.BRAND)
+        assertEquals(3, keys.size, keys.toString())
+        assertTrue(
+            keys.all { Regex("^brand/(x-black|x-white|youtube)-[0-9a-f]{12}\\.png$").matches(it) },
+            keys.toString(),
+        )
+
+        val result = filler.run(store, pictures, UiIconKind.BRAND)
+
+        assertEquals(listOf(0, 3), listOf(result.exitCode, result.copied), result.toString())
+        val rows =
+            dsl
+                .selectFrom(UI_ICONS)
+                .where(UI_ICONS.KIND.eq("brand"))
+                .fetch()
+                .associate { it.code to it.storageKey }
+        assertEquals(keys.toSet(), rows.values.toSet())
+        brandRows()
+    }
+
+    @Test
+    fun `the brand upload refuses a file that is not the owner's one and writes nothing`() {
+        val wrong = TestPng.bytes(70)
+        listOf("x-black", "x-white", "youtube").forEach { folder.resolve("$it.png").writeBytes(wrong) }
+
+        assertEquals(
+            1,
+            ClassImageUpload.run(
+                folder,
+                store,
+                { lines += it },
+                ClassImageUpload.picturesOf(UiIconKind.BRAND),
+                UiIconKind.BRAND,
+            ),
+        )
+        assertTrue(lines.any { it.contains("x-black.png was changed") }, lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.BRAND))
+    }
+
+    @Test
+    fun `fill-ui-sprites also fills brand, and a takedown of brand skips it`() {
+        brandRows()
+        assertEquals(0, filler.runUiSprites(store))
+
+        // A file that is not the pinned one is a failure of the sprite command.
+        val bytes = TestPng.bytes(71)
+        store.put(AssetKeys.uiIcon(AssetPrefixes.BRAND, "youtube", bytes), bytes, "image/png")
+        assertEquals(2, filler.runUiSprites(store))
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'brand/', 'test', now())",
+        )
+        assertEquals(0, filler.runUiSprites(store))
+    }
+
+    /** Made-up SVG text, nothing from any owner. */
+    private fun svg(body: String = """<path d="M0 0L10 10" fill="white"/>""") =
+        """<svg width="10" height="10" viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg">$body</svg>"""
+            .toByteArray()
+
+    /** Spec 11.1, design standard 74: the dark theme's X mark is the owner's SVG, stored as image/svg+xml. */
+    @Test
+    fun `the white X mark is an SVG, uploaded under an svg key with the svg type and filled`() {
+        brandRows()
+        val bytes = svg()
+        folder.resolve("x-white.svg").writeBytes(bytes)
+        val pictures = listOf(ClassImageUpload.Picture("x-white", sha256(bytes), ImageFormat.SVG))
+        val types = mutableMapOf<String, String>()
+        val recording =
+            object : AssetStore by store {
+                override fun put(
+                    key: String,
+                    bytes: ByteArray,
+                    contentType: String,
+                ) {
+                    types[key] = contentType
+                    store.put(key, bytes, contentType)
+                }
+            }
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, recording, { lines += it }, pictures, UiIconKind.BRAND),
+            lines.toString(),
+        )
+        val key = store.list(AssetPrefixes.BRAND).single()
+        assertTrue(Regex("^brand/x-white-[0-9a-f]{12}\\.svg$").matches(key), key)
+        assertEquals(mapOf(key to "image/svg+xml"), types)
+
+        val result = filler.run(store, pictures, UiIconKind.BRAND)
+
+        assertEquals(listOf(0, 1), listOf(result.exitCode, result.copied), result.toString())
+        assertEquals(
+            key,
+            dsl.fetchValue("select storage_key from ui_icons where kind = 'brand' and code = 'x-white'"),
+        )
+        brandRows()
+    }
+
+    @Test
+    fun `the white X pin is the owner's SVG, so a PNG for x-white is refused`() {
+        val white = ClassImageUpload.picturesOf(UiIconKind.BRAND).filter { it.code == "x-white" }
+        assertEquals(ImageFormat.SVG, white.single().format)
+        // A PNG file is not looked for, and a PNG saved as the SVG is refused.
+        folder.resolve("x-white.png").writeBytes(TestPng.bytes(72))
+        assertEquals(1, ClassImageUpload.run(folder, store, { lines += it }, white, UiIconKind.BRAND))
+        assertTrue(lines.any { it.contains("x-white.svg is missing") }, lines.toString())
+        folder.resolve("x-white.svg").writeBytes(TestPng.bytes(72))
+        assertEquals(1, ClassImageUpload.run(folder, store, { lines += it }, white, UiIconKind.BRAND))
+        folder.resolve("x-white.svg").writeBytes(svg())
+        assertEquals(1, ClassImageUpload.run(folder, store, { lines += it }, white, UiIconKind.BRAND))
+        assertTrue(lines.last().contains("x-white.svg was changed"), lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.BRAND))
+    }
+
+    @Test
+    fun `an SVG with a script or an event attribute is refused even when it is the pinned file`() {
+        for (body in listOf(
+            "<script>alert(1)</script>",
+            """<path d="M0 0" onload="alert(1)"/>""",
+            """<a href="javascript:alert(1)"><path d="M0 0"/></a>""",
+            """<foreignObject><div/></foreignObject>""",
+        )) {
+            val bytes = svg(body)
+            folder.resolve("x-white.svg").writeBytes(bytes)
+            val pinned = listOf(ClassImageUpload.Picture("x-white", sha256(bytes), ImageFormat.SVG))
+            lines.clear()
+            assertEquals(1, ClassImageUpload.run(folder, store, { lines += it }, pinned, UiIconKind.BRAND), body)
+            assertTrue(lines.single().contains("x-white.svg"), lines.toString())
+        }
+        assertEquals(emptyList(), store.list(AssetPrefixes.BRAND))
+    }
+
+    @Test
+    fun `the brand pins are the owners' files, and the rows are in the migration`() {
+        assertEquals(
+            listOf(
+                "x-black" to "391a3a86f40e253b584defa5f284c7402a2175a705ebb2b4b9460112fc92dc77",
+                "x-white" to "dd46f96b6f47fcd33683b79ddfaf3daca1d4f8aeba3c0f2bde1584c69cc699d4",
+                "youtube" to "1027b1b0517727adb9697155a270744381c3ce9b047b1c8bd8a9389dc7d07a83",
+            ),
+            ClassImageUpload.picturesOf(UiIconKind.BRAND).map { it.code to it.sha256 },
+        )
+        val rows = dsl.fetchValues("select code from ui_icons where kind = 'brand'").toSet()
+        assertEquals(setOf("x-black", "x-white", "youtube"), rows)
+        assertEquals(rows, UiIconKind.BRAND.codes.toSet())
+    }
+
+    /** The migration widens the key check to brand/ and nothing else (plan 2026-12-22 home official marks 2). */
+    @Test
+    fun `the storage key check takes ui and brand keys and still refuses any other prefix`() {
+        brandRows()
+        dsl.execute(
+            "update ui_icons set storage_key = 'brand/x-black-0123456789ab.png' where kind = 'brand' and code = 'x-black'",
+        )
+        dsl.execute(
+            "update ui_icons set storage_key = 'ui/gift-grade/best-0123456789ab.png' where kind = 'gift-grade' and code = 'best'",
+        )
+        for (key in listOf("students/icon/1-0123456789ab.png", "brandx/x-white.png", "xbrand/x-white.png")) {
+            val failure =
+                runCatching {
+                    dsl.execute("update ui_icons set storage_key = '$key' where kind = 'brand' and code = 'x-white'")
+                }.exceptionOrNull()
+            assertTrue(
+                generateSequence(failure) { it.cause }.any { "ui_icons_storage_key_check" in (it.message ?: "") },
+                "$key: $failure",
+            )
+        }
+        brandRows()
+        dsl.execute("update ui_icons set storage_key = null where kind = 'gift-grade' and code = 'best'")
     }
 
     @Test

@@ -369,6 +369,20 @@ tasks.register<JavaExec>("uploadUiGiftGrade") {
     providers.gradleProperty("giftGradeStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu brand-marks <folder> [store]`: uploads the official X and YouTube marks (x-black.png,
+// x-white.svg and youtube.png at the folder's top, the owners' files renamed) into brand/ of the asset
+// store (spec 11.1, design standard 74), as uploadUiGiftGrade. -PbrandFolder=<folder> is required.
+tasks.register<JavaExec>("uploadBrandMarks") {
+    description = "Uploads the official X and YouTube marks from a local folder (-PbrandFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=brand")
+    providers.gradleProperty("brandFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("brandStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database
 // (fill-ui-sprites, the 준비 중 clip too; production runs the unit mollu-fill-ui-sprites).
 tasks.register<BootRun>("fillUiSprites") {
@@ -618,6 +632,17 @@ tasks.register<BootRun>("importRecruitmentBanners") {
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
     args("import-recruitment-banners")
+}
+
+// `mollu recruitment-event-proposal`: writes the banner to event proposal of the banner file from the
+// development database to storage/recruitment-event-proposal.md (old rule and banner pictures plan 4.3).
+tasks.register<BootRun>("proposeRecruitmentEvents") {
+    description = "Writes the proposed event run of every banner in recruitment-banners.json, for review."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("propose-recruitment-events")
 }
 
 tasks.bootJar {

@@ -2,8 +2,10 @@ package mollu.archive.schedule
 
 import io.swagger.v3.oas.annotations.media.Schema
 import mollu.archive.jooq.tables.records.UpdateNoticesRecord
+import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.UPDATE_NOTICES
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -28,6 +30,11 @@ data class UpdateNoticeView(
     /** `YYYY-MM-DD`. */
     val noticeDate: String,
     val sourceUrl: String,
+    /**
+     * The schedule entries saved under the same address and region (plan 5.1): 0 shows an address
+     * that does not match its draft's, so the home draws a plain title line.
+     */
+    val itemCount: Int,
 )
 
 /**
@@ -48,7 +55,7 @@ class UpdateNotices(
             .selectFrom(UPDATE_NOTICES)
             .orderBy(UPDATE_NOTICES.NOTICE_DATE.desc(), UPDATE_NOTICES.CREATED_AT.desc(), UPDATE_NOTICES.ID.desc())
             .fetch()
-            .map(::view)
+            .let(::views)
 
     /** The latest [limit] of [region], in the order of [list]. */
     fun latest(
@@ -61,7 +68,7 @@ class UpdateNotices(
             .orderBy(UPDATE_NOTICES.NOTICE_DATE.desc(), UPDATE_NOTICES.CREATED_AT.desc(), UPDATE_NOTICES.ID.desc())
             .limit(limit)
             .fetch()
-            .map(::view)
+            .let(::views)
 
     fun create(
         request: UpdateNoticeRequest,
@@ -80,7 +87,7 @@ class UpdateNotices(
                 .set(UPDATE_NOTICES.UPDATED_AT, now.atOffset(ZoneOffset.UTC))
                 .returning()
                 .fetchOne()!!
-        return view(record)
+        return views(listOf(record)).single()
     }
 
     fun update(
@@ -104,7 +111,7 @@ class UpdateNotices(
                 .where(UPDATE_NOTICES.ID.eq(id))
                 .returning()
                 .fetchOne()!!
-        return view(record)
+        return views(listOf(record)).single()
     }
 
     fun delete(id: Long) {
@@ -155,17 +162,31 @@ class UpdateNotices(
                 }
             }
         val taken = dsl.selectFrom(UPDATE_NOTICES).where(condition).fetchOne() ?: return
-        throw ScheduleException(ScheduleProblemCode.UPDATE_NOTICE_DUPLICATE, existing = view(taken))
+        throw ScheduleException(ScheduleProblemCode.UPDATE_NOTICE_DUPLICATE, existing = views(listOf(taken)).single())
     }
 
-    private fun view(record: UpdateNoticesRecord): UpdateNoticeView =
-        UpdateNoticeView(
-            id = record.id!!,
-            title = record.title!!,
-            region = ScheduleRegion.fromCode(record.region!!)!!,
-            noticeDate = record.noticeDate!!.toString(),
-            sourceUrl = record.sourceUrl!!,
-        )
+    /** [records] as views, with their schedule entries counted in one grouped query. */
+    private fun views(records: List<UpdateNoticesRecord>): List<UpdateNoticeView> {
+        if (records.isEmpty()) return emptyList()
+        val counts =
+            dsl
+                .select(SCHEDULE_ENTRIES.SOURCE_URL, SCHEDULE_ENTRIES.REGION, DSL.count())
+                .from(SCHEDULE_ENTRIES)
+                .where(SCHEDULE_ENTRIES.SOURCE_URL.`in`(records.map { it.sourceUrl }))
+                .groupBy(SCHEDULE_ENTRIES.SOURCE_URL, SCHEDULE_ENTRIES.REGION)
+                .fetch()
+                .associate { (it.value1()!! to it.value2()!!) to it.value3()!! }
+        return records.map { record ->
+            UpdateNoticeView(
+                id = record.id!!,
+                title = record.title!!,
+                region = ScheduleRegion.fromCode(record.region!!)!!,
+                noticeDate = record.noticeDate!!.toString(),
+                sourceUrl = record.sourceUrl!!,
+                itemCount = counts[record.sourceUrl to record.region] ?: 0,
+            )
+        }
+    }
 
     companion object {
         /** `update_notices.title` (V60), in UTF-16 units as the other texts count them. */

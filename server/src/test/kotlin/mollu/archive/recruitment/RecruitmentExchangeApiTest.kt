@@ -1,0 +1,360 @@
+package mollu.archive.recruitment
+
+import jakarta.servlet.http.Cookie
+import mollu.archive.account.Role
+import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGES
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGE_CHECKS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.security.SecurityProblems
+import mollu.archive.security.problem
+import mollu.archive.security.withCsrf
+import mollu.archive.tactic.TacticDbTest
+import mollu.archive.tactic.TacticTestData
+import mollu.archive.tactic.TacticTestData.FORM_DEALER
+import mollu.archive.tactic.TacticTestData.FORM_TANKER
+import mollu.archive.tactic.TacticTestData.SPECIAL_20001
+import mollu.archive.tactic.TacticTestData.SPECIAL_20002
+import mollu.archive.tactic.TacticTestData.STRIKER_10001
+import mollu.archive.tactic.TacticTestData.STRIKER_9001
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.put
+import java.time.OffsetDateTime
+import kotlin.test.assertEquals
+
+/**
+ * The old rule before 2026-11-10 11:00 KST (old-rule plan 3): 1 모집 포인트 per pull, one pool per
+ * period over the banners open together, 200 points per exchange of one pickup student of the
+ * period, no cap. Made-up banners and students only.
+ */
+class RecruitmentExchangeApiTest : TacticDbTest() {
+    private lateinit var member: Cookie
+    private var memberId = 0L
+    private var oldPeriod = 0L
+    private var oldPickup = 0L
+    private var oldFes = 0L
+    private var newPeriod = 0L
+    private var newBanner = 0L
+
+    @BeforeEach
+    fun banners() {
+        dsl.execute("truncate recruitment_periods, game_events, event_pictures restart identity cascade")
+        // Two banners open together: one pool of points.
+        oldPeriod = period("2026-10-27T02:00:00Z", "2026-11-10T02:00:00Z")
+        oldPickup = banner(oldPeriod, "pickup", "regular", STRIKER_9001)
+        oldFes = banner(oldPeriod, "fes", "special", SPECIAL_20001)
+        newPeriod = period("2026-11-10T02:00:00Z", "2026-11-24T02:00:00Z")
+        newBanner = banner(newPeriod, "pickup", "regular", STRIKER_10001)
+        memberId = insertMember("exchange-subject")
+        member = memberSessionCookie(memberId, Role.MEMBER)
+    }
+
+    private fun period(
+        start: String,
+        end: String,
+    ): Long =
+        dsl
+            .insertInto(RECRUITMENT_PERIODS)
+            .set(RECRUITMENT_PERIODS.STARTS_AT, OffsetDateTime.parse(start))
+            .set(RECRUITMENT_PERIODS.ENDS_AT, OffsetDateTime.parse(end))
+            .returningResult(RECRUITMENT_PERIODS.ID)
+            .fetchSingle()
+            .value1()!!
+
+    private fun banner(
+        period: Long,
+        type: String,
+        scope: String,
+        student: Int,
+    ): Long {
+        val at = OffsetDateTime.parse("2026-10-01T00:00:00Z")
+        return dsl
+            .insertInto(RECRUITMENT_BANNERS)
+            .set(RECRUITMENT_BANNERS.PERIOD_ID, period)
+            .set(RECRUITMENT_BANNERS.TYPE, type)
+            .set(RECRUITMENT_BANNERS.RERUN, false)
+            .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, student)
+            .set(RECRUITMENT_BANNERS.STACK_SCOPE, scope)
+            .set(RECRUITMENT_BANNERS.SOURCE_URL, "https://example.com/notice/$period/$student")
+            .set(RECRUITMENT_BANNERS.CREATED_AT, at)
+            .set(RECRUITMENT_BANNERS.UPDATED_AT, at)
+            .returningResult(RECRUITMENT_BANNERS.ID)
+            .fetchSingle()
+            .value1()!!
+    }
+
+    private fun save(
+        bannerId: Long,
+        body: String,
+    ) = mockMvc.put("/api/v1/me/recruitment/records/$bannerId") {
+        cookie(member)
+        with(mockMvc.withCsrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = body
+    }
+
+    private fun exchange(
+        periodId: Long,
+        vararg students: Int,
+    ) = mockMvc.put("/api/v1/me/recruitment/periods/$periodId/exchanges") {
+        cookie(member)
+        with(mockMvc.withCsrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = """{"studentIds": [${students.joinToString()}]}"""
+    }
+
+    private fun pulls(n: Int) = """{"gemPulls": $n}"""
+
+    @Test
+    fun `a visitor gets 401 and a write without the token 403`() {
+        mockMvc
+            .put("/api/v1/me/recruitment/periods/$oldPeriod/exchanges") {
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"studentIds": []}"""
+            }.andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+        mockMvc
+            .put("/api/v1/me/recruitment/periods/$oldPeriod/exchanges") {
+                cookie(member)
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"studentIds": []}"""
+            }.andExpect { problem(403, SecurityProblems.CSRF) }
+    }
+
+    @Test
+    fun `the banners of a period share one pool - 400 points allow two exchanges, a third warns`() {
+        save(oldPickup, pulls(250)).andExpect { status { isOk() } }
+        save(oldFes, pulls(150)).andExpect { status { isOk() } }
+        // Either banner's pickup, the same one twice too.
+        exchange(oldPeriod, SPECIAL_20001, STRIKER_9001).andExpect {
+            status { isOk() }
+            jsonPath("$.points") { value(400) }
+            jsonPath("$.students.length()") { value(2) }
+            jsonPath("$.students[0].id") { value(SPECIAL_20001) }
+            jsonPath("$.students[1].id") { value(STRIKER_9001) }
+            jsonPath("$.pointsLeft") { value(0) }
+            jsonPath("$.canExchange") { value(false) }
+            jsonPath("$.warnings.length()") { value(0) }
+        }
+        // No cap, but a third at 400 is beyond floor(400 / 200): a warning, saved all the same.
+        exchange(oldPeriod, SPECIAL_20001, STRIKER_9001, STRIKER_9001).andExpect {
+            status { isOk() }
+            jsonPath("$.students.length()") { value(3) }
+            jsonPath("$.warnings[0].code") { value("exchangesBeyondPoints") }
+            jsonPath("$.warnings[0].value") { value(2) }
+            jsonPath("$.pointsLeft") { value(0) }
+        }
+    }
+
+    @Test
+    fun `399 points allow one exchange, and the leftover counts toward the next`() {
+        save(oldPickup, """{"gemPulls": 300, "ticketPulls": 90, "freePulls": 9}""").andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect {
+            status { isOk() }
+            jsonPath("$.points") { value(399) }
+            // The leftover, 399 − 200: it turned into 기동석 조각 at the period's end.
+            jsonPath("$.pointsLeft") { value(199) }
+            jsonPath("$.canExchange") { value(false) }
+            jsonPath("$.warnings.length()") { value(0) }
+        }
+        exchange(oldPeriod, STRIKER_9001, STRIKER_9001).andExpect {
+            jsonPath("$.warnings[0].code") { value("exchangesBeyondPoints") }
+            jsonPath("$.warnings[0].value") { value(1) }
+            jsonPath("$.pointsLeft") { value(0) }
+        }
+    }
+
+    @Test
+    fun `the first exchange with fewer than 200 points warns, and 200 exactly does not`() {
+        save(oldPickup, pulls(199)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect {
+            status { isOk() }
+            jsonPath("$.warnings[0].code") { value("exchangesBeyondPoints") }
+            jsonPath("$.warnings[0].value") { value(0) }
+        }
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.points") { value(200) }
+            jsonPath("$.periods[0].exchanges.warnings.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `before any exchange the period offers one at 200 points, and an empty list clears them`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.canExchange") { value(true) }
+            jsonPath("$.periods[0].exchanges.pointsLeft") { value(200) }
+        }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        exchange(oldPeriod).andExpect {
+            status { isOk() }
+            jsonPath("$.students.length()") { value(0) }
+            jsonPath("$.canExchange") { value(true) }
+        }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+    }
+
+    @Test
+    fun `an exchange of a student who is no pickup of the period is refused, and nothing is saved`() {
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        // Another period's pickup is not this period's.
+        exchange(oldPeriod, STRIKER_10001).andExpect { problem(400, "invalidExchange") }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20002).andExpect { problem(400, "invalidExchange") }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+    }
+
+    @Test
+    fun `a period from 2026-11-10 11 00 has no exchange, and the one ending at that minute has`() {
+        save(newBanner, """{"gemPulls": 200, "endStack": 10}""").andExpect { status { isOk() } }
+        exchange(newPeriod, STRIKER_10001).andExpect { problem(400, "noExchange") }
+        exchange(999_999).andExpect { problem(404, "periodNotFound") }
+        save(oldPickup, pulls(10)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            // Newest first: the new-rule period, then the old one ending at 02:00Z exactly.
+            jsonPath("$.periods[0].id") { value(newPeriod) }
+            jsonPath("$.periods[0].exchanges") { value(null) }
+            jsonPath("$.periods[1].id") { value(oldPeriod) }
+            jsonPath("$.periods[1].exchanges.points") { value(10) }
+            jsonPath("$.periods[1].mileageTickets") { value(null) }
+        }
+    }
+
+    @Test
+    fun `an old record has no stack, its pulled pickups are 그냥 나옴, and a sent tag or count is dropped`() {
+        save(
+            oldPickup,
+            """{"gemPulls": 300, "startStack": 40, "endStack": 7, "manualHalfFailures": 2,
+               "ownChoice": true,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}, {"studentId": $STRIKER_9001}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.startStack") { value(null) }
+            jsonPath("$.record.endStack") { value(null) }
+            jsonPath("$.record.pityMode") { value("auto") }
+            jsonPath("$.record.manualReason") { value(null) }
+            jsonPath("$.record.ownChoice") { value(false) }
+            jsonPath("$.record.halfFailures") { value(0) }
+            jsonPath("$.record.derivedHalfFailures") { value(null) }
+            jsonPath("$.record.students[0].pityTag") { value("natural") }
+            jsonPath("$.record.students[0].tagSource") { value("auto") }
+            jsonPath("$.record.students[1].pityTag") { value("natural") }
+            jsonPath("$.record.warnings.length()") { value(0) }
+        }
+    }
+
+    @Test
+    fun `the stats count an exchange as 천장, by its banner's type, and leave it out of the ★3 figures`() {
+        save(oldPickup, """{"gemPulls": 400, "students": [{"studentId": $STRIKER_9001}]}""")
+            .andExpect { status { isOk() } }
+        exchange(oldPeriod, SPECIAL_20001, STRIKER_9001).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.stats.ceilings") { value(2) }
+            jsonPath("$.stats.halfSuccesses") { value(0) }
+            jsonPath("$.stats.halfFailures") { value(0) }
+            jsonPath("$.stats.general.star3") { value(1) }
+            jsonPath("$.stats.general.pickups") { value(1) }
+            jsonPath("$.stats.general.exchanges") { value(1) }
+            jsonPath("$.stats.fes.star3") { value(0) }
+            jsonPath("$.stats.fes.exchanges") { value(1) }
+        }
+    }
+
+    @Test
+    fun `an exchange of the other 폼 is kept as the 폼 the banner names`() {
+        TacticTestData.insertForms(dsl)
+        val forms = banner(oldPeriod, "pickup", "regular", FORM_DEALER)
+        save(forms, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, FORM_TANKER).andExpect {
+            status { isOk() }
+            jsonPath("$.students[0].id") { value(FORM_DEALER) }
+        }
+        assertEquals(FORM_DEALER, dsl.fetchValue(RECRUITMENT_EXCHANGES.STUDENT_ID))
+    }
+
+    @Test
+    fun `a period with exchanges and no record stays listed, and a saved exchange clears the check mark`() {
+        dsl
+            .insertInto(RECRUITMENT_EXCHANGE_CHECKS)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.USER_ID, memberId)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID, oldPeriod)
+            .execute()
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods.length()") { value(1) }
+            jsonPath("$.periods[0].records.length()") { value(0) }
+            jsonPath("$.periods[0].exchanges.points") { value(0) }
+            jsonPath("$.periods[0].exchanges.checkNeeded") { value(false) }
+            jsonPath("$.stats.ceilings") { value(1) }
+        }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGE_CHECKS))
+    }
+
+    @Test
+    fun `the check mark stays when the last record goes, and an empty list saved clears it`() {
+        dsl
+            .insertInto(RECRUITMENT_EXCHANGE_CHECKS)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.USER_ID, memberId)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID, oldPeriod)
+            .execute()
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.checkNeeded") { value(true) }
+        }
+        mockMvc
+            .delete("/api/v1/me/recruitment/records/$oldPickup") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+            }.andExpect { status { isNoContent() } }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_EXCHANGE_CHECKS))
+        exchange(oldPeriod).andExpect {
+            status { isOk() }
+            jsonPath("$.checkNeeded") { value(false) }
+        }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGE_CHECKS))
+    }
+
+    @Test
+    fun `the stats leave out exchanges the screen hides after a banner correction`() {
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect { status { isOk() } }
+        // The fes banner's pickup corrected to another student: that exchange is no pickup of the period.
+        dsl
+            .update(RECRUITMENT_BANNERS)
+            .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, SPECIAL_20002)
+            .where(RECRUITMENT_BANNERS.ID.eq(oldFes))
+            .execute()
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.stats.ceilings") { value(1) }
+            jsonPath("$.stats.general.exchanges") { value(1) }
+            jsonPath("$.stats.fes.exchanges") { value(0) }
+        }
+        // The period's end corrected past the change: no exchange block, none counted.
+        dsl
+            .update(RECRUITMENT_PERIODS)
+            .set(RECRUITMENT_PERIODS.ENDS_AT, OffsetDateTime.parse("2026-11-10T02:00:01Z"))
+            .where(RECRUITMENT_PERIODS.ID.eq(oldPeriod))
+            .execute()
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges") { value(null) }
+            jsonPath("$.stats.ceilings") { value(0) }
+            jsonPath("$.stats.general.exchanges") { value(0) }
+        }
+    }
+
+    @Test
+    fun `a member sees only their own exchanges`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        val other = memberSessionCookie(insertMember("other-exchange"), Role.MEMBER)
+        mockMvc.get("/api/v1/me/recruitment") { cookie(other) }.andExpect {
+            jsonPath("$.periods.length()") { value(0) }
+            jsonPath("$.stats.ceilings") { value(0) }
+        }
+    }
+}

@@ -990,11 +990,12 @@ class ForecastCalculatorTest {
 
         assertEquals(
             listOf(
-                ForecastGroup.ONGOING to "ends sooner",
-                ForecastGroup.ONGOING to "starts now",
-                // Without an end, newest start first; 9-2 started 14 days ago and is gone.
+                // The main story tier comes before 기타 (plan section 5, 2026-12-22). Without an
+                // end, newest start first; 9-2 started 14 days ago and is gone.
                 ForecastGroup.ONGOING to "Vol.9-3",
                 ForecastGroup.ONGOING to "Vol.9-1",
+                ForecastGroup.ONGOING to "ends sooner",
+                ForecastGroup.ONGOING to "starts now",
                 ForecastGroup.UPCOMING to "later",
             ),
             items.map { item ->
@@ -1005,6 +1006,46 @@ class ForecastCalculatorTest {
                         else -> "?"
                     }
             },
+        )
+    }
+
+    @Test
+    fun `ongoing goes by kind tier first, then ending soonest inside a tier`() {
+        val entries =
+            listOf(
+                // Ends soonest of all, but 기타 is the last tier.
+                other("기타", "2027-01-01T12:00", "2027-01-11T12:00"),
+                entry(raid(30, Terrain.STREET, ArmorType.LIGHT), "2027-01-02T12:00", "2027-01-12T12:00"),
+                entry(timeAttack(14, DungeonType.ESCORT), "2027-01-03T12:00", "2027-01-13T12:00"),
+                entry(
+                    GrandAssaultDetails("binah", Terrain.STREET, listOf(ArmorType.LIGHT)),
+                    "2027-01-04T12:00",
+                    "2027-01-15T12:00",
+                ),
+                entry(TotalAssaultDetails("hod", Terrain.OUTDOOR), "2027-01-05T12:00", "2027-01-14T12:00"),
+                entry(MainStoryDetails(2, "Vol.9", 1), "2027-01-05T12:00", null),
+                // Not the events' start, so not nested in one.
+                entry(pickup(PickupRunType.FIRST, 501), "2027-01-06T12:00", "2027-01-16T12:00"),
+                entry(EventDetails(101, EventRunType.FIRST), "2027-01-01T12:00", "2027-01-20T12:00"),
+                entry(EventDetails(102, EventRunType.FIRST), "2027-01-02T12:00", "2027-01-17T12:00"),
+            )
+
+        val items = calculate(now = kst("2027-01-10T12:00"), entries = entries).items
+
+        assertTrue(items.all { it.group == ForecastGroup.ONGOING })
+        assertEquals(
+            listOf(
+                ScheduleKind.EVENT to 102,
+                ScheduleKind.EVENT to 101,
+                ScheduleKind.PICKUP to null,
+                ScheduleKind.MAIN_STORY to null,
+                ScheduleKind.TOTAL_ASSAULT to null,
+                ScheduleKind.GRAND_ASSAULT to null,
+                ScheduleKind.TIME_ATTACK to null,
+                ScheduleKind.MULTI_FLOOR_RAID to null,
+                ScheduleKind.OTHER to null,
+            ),
+            items.map { it.kind to (it.details as? EventDetails)?.eventId },
         )
     }
 

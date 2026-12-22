@@ -823,7 +823,7 @@
   list-style: none;
 }
 
-.home-updates-lines li {
+.home-updates-lines > li {
   display: grid;
   grid-template-columns: 4.5em minmax(0, 1fr);
   gap: var(--space-2);
@@ -831,14 +831,14 @@
   border-top: 1px solid var(--line);
 }
 
-.home-updates-lines time {
+.home-updates-lines > li > time {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 500;
   white-space: nowrap;
 }
 
-.home-updates-lines a {
+.home-updates-lines > li > a {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -854,7 +854,7 @@
   white-space: nowrap;
 }
 
-.home-updates-lines a svg {
+.home-updates-lines > li > a svg {
   flex: none;
 }
 
@@ -864,6 +864,221 @@
   border-top: 1px solid var(--line);
   color: var(--ink-muted);
   font-size: var(--size-xs);
+}
+
+/* 업데이트 소식 (71.6): a Korean notice with items is a disclosure that opens into them. */
+.home-updates-lines > li.home-note-line {
+  display: block;
+}
+
+.home-note > summary {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr) auto auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.home-note > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron: 7px, 2px strokes, down when closed and up when open. */
+.home-note > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.home-note[open] > summary::after {
+  transform: rotate(-135deg) translateY(-2px);
+}
+
+.home-note > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.home-note > summary time {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.home-note-title {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-note-count {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+}
+
+.home-note-body {
+  display: grid;
+  gap: 8px;
+  padding: 2px 0 12px;
+}
+
+.home-note-maint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--kind-pickup) 14%, var(--paper));
+  font-size: var(--size-xs);
+}
+
+.home-note-maint-k {
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--kind-pickup) 35%, var(--ink));
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.home-note-group {
+  display: grid;
+  gap: 4px;
+}
+
+.home-note-group h5 {
+  margin: 6px 0 0;
+  padding-bottom: 2px;
+  border-bottom: 1px dashed var(--line);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.home-note-rows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.home-note-row) {
+  --kc: var(--ink-muted);
+}
+
+.home-note-row {
+  display: grid;
+  gap: 3px;
+  padding: 6px 0 8px 10px;
+  border-left: 3px solid var(--kc);
+}
+
+/* Kind, run and until on one top line; it wraps (the end drops) rather than cutting. */
+.home-note-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.home-note-kind {
+  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-note-run {
+  padding: 0 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.home-note-until {
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* One line: a wrapped name is a defect; a long one ends in "…" and its title holds it whole. */
+.home-note-name {
+  overflow: hidden;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-note-sub {
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 500;
+  word-break: keep-all;
+}
+
+.home-note-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.home-note-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--size-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-note-face img,
+.home-note-noface {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--mist);
+}
+
+.home-note-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 2.75rem;
+}
+
+.home-note-src svg {
+  width: 12px;
+  height: 12px;
+}
+
+@media (width >= 40rem) {
+  .home-note-src {
+    line-height: 1.75rem;
+  }
 }
 
 /* 이번 달 생일 (62.4): base forms only, so the name keeps one line (no costume line under it). */
@@ -1029,6 +1244,12 @@
     align-items: stretch;
   }
 
+  /* While a 업데이트 소식 notice is open (71.6) the balance rule is waived: the right stack grows and
+     the left column keeps its own height instead of stretching its last panel to match. */
+  .home-battle-row:has(> .home-stack .home-note[open]) > .home-left {
+    align-self: start;
+  }
+
   .home-battle-row > :is(.home-left, .home-stack) {
     display: flex;
     flex-direction: column;
@@ -1057,9 +1278,11 @@
     min-height: 8rem;
   }
 
+  /* The blocks stay together; the height left over sits under 일본 (a stretched gap between them
+     was QA's finding on 71.5). */
   .home-stack > .home-updates .home-updates-cols {
     flex: 1 1 auto;
-    align-content: space-between;
+    align-content: start;
   }
 
   .home-bottom-row {

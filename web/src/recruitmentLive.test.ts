@@ -15,8 +15,8 @@ import { banner, record } from './testing/recruitmentFixtures';
 // The form's live result (direction.md 63.5, 63.6; plan 5.4, 12.7): what the server would derive
 // from what is typed now, before any save.
 
-const PICKUP = { studentId: 101, kind: 'pickup' as const, pityTag: null };
-const OTHER = { studentId: 7, kind: 'other' as const, pityTag: null };
+const PICKUP = { studentId: 101, kind: 'pickup' as const, pityTag: null, isNew: false };
+const OTHER = { studentId: 7, kind: 'other' as const, pityTag: null, isNew: false };
 
 function form(over: Partial<RecordForm> = {}): RecordForm {
   return {
@@ -63,10 +63,24 @@ describe('the live result', () => {
     expect(live({ startStack: '' }).reason).toBe('noStartStack');
   });
 
+  it('reads a banner before the rule change by the old rule: no stack, every pickup 그냥 나옴', () => {
+    const before = banner({ startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' });
+    const typed = {
+      students: [{ ...PICKUP, pityTag: 'ceiling' as const }, PICKUP, OTHER],
+      star3Count: '3',
+    };
+    const result = live({ ...typed, halfFailures: '2', ownChoice: true }, { banner: before });
+    expect(result).toMatchObject({ start: null, end: null, reason: null, k: 2 });
+    expect(result.derived).toEqual({ tags: ['natural', 'natural'], halfFailures: 0 });
+    expect(result.warnings).toEqual([]);
+    expect(liveTags(result, form({ ...typed, halfFailures: '2' }))).toEqual([
+      { kind: 'natural', text: '그냥 나옴' },
+      { kind: 'natural', text: '그냥 나옴' },
+    ]);
+  });
+
   it('gives the manual reasons in the server order', () => {
-    const before = banner({ startsAt: '2026-10-01T02:00:00Z', endsAt: '2026-10-15T01:59:00Z' });
     const straddling = banner({ startsAt: '2026-11-01T02:00:00Z' });
-    expect(live({}, { banner: before }).reason).toBe('beforeRule');
     expect(live({}, { banner: straddling }).reason).toBe('straddlesRule');
     expect(live({}, { banner: banner({ stackScope: 'none' }) }).reason).toBe('noScope');
     expect(live({}, { star3Pickups: 2 }).reason).toBe('twoPickups');
@@ -108,9 +122,8 @@ describe('the live result', () => {
   });
 
   it('warns as the server would, from what is typed', () => {
-    // ★3 수 against the chips, then the rule's own warnings with the other ★3 counted.
+    // No ★3 count warning any more: the count is the students picked (direction.md 72.2).
     expect(live({ star3Count: '2', endStack: '10' }).warnings).toEqual([
-      { code: 'star3CountMismatch', value: 1 },
       { code: 'endStackRange', value: 9 },
     ]);
     expect(
@@ -256,11 +269,15 @@ describe('the result sentence', () => {
 describe('the kinds', () => {
   it('marks another banner’s pickup of the same period as 픽업 외 (63.4)', () => {
     expect(
-      rekind([OTHER, PICKUP, { studentId: 9, kind: 'other', pityTag: null }], [101], [7]),
+      rekind(
+        [OTHER, PICKUP, { studentId: 9, kind: 'other', pityTag: null, isNew: true }],
+        [101],
+        [7],
+      ),
     ).toEqual([
-      { studentId: 7, kind: 'otherPickup', pityTag: null },
-      { studentId: 101, kind: 'pickup', pityTag: null },
-      { studentId: 9, kind: 'other', pityTag: null },
+      { studentId: 7, kind: 'otherPickup', pityTag: null, isNew: false },
+      { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
+      { studentId: 9, kind: 'other', pityTag: null, isNew: true },
     ]);
   });
 });

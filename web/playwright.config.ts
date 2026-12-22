@@ -127,6 +127,12 @@ const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 const RAIL = /[\\/]rail\.spec\.ts$/;
 
 /**
+ * The home (direction.md 71): its balance and forms, and 업데이트 소식's notice that opens into its
+ * items (71.6), in WebKit too, where the 1440 story form differs (home-balance.spec.ts).
+ */
+const HOME = /[\\/]home(-balance|-update-note)?\.spec\.ts$/;
+
+/**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
  * main release (`gradlew e2eRelease`, `mollu e2e-release`). The run for each pull request
  * (`gradlew e2e`) keeps to Chromium and WebKit, so it stays shorter. The flag is inherited by the
@@ -140,6 +146,9 @@ const withFirefox = process.env.MOLLU_E2E_FIREFOX === '1';
  * and with the overrides taken out of the CSS (metadata.fontOverride, read by the spec).
  */
 const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
+
+/** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
+const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -195,7 +204,9 @@ export default defineConfig({
         RECRUITMENT,
         SIDEBAR_PLACE,
         RAIL,
+        HOME,
         FONT_METRICS,
+        TAG_COLOURS,
       ],
     },
     {

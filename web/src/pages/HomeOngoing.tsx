@@ -229,7 +229,14 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
         {current.length > 0 && (
           <div className="home-pickups-now">
             <p className="home-pickups-title">현재 픽업</p>
-            <div className="home-pickups-scroll">
+            {/* biome-ignore lint/a11y/useSemanticElements: a scroll box for the groups */}
+            <div
+              className="home-pickups-scroll"
+              role="group"
+              aria-label="현재 픽업 목록"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the groups
+              tabIndex={0}
+            >
               {current.map((group) => (
                 <div className="home-pickup-group" key={groupKey(group)}>
                   <GroupLine group={group} now={now} />

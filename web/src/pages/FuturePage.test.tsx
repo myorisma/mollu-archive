@@ -502,34 +502,53 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(container.querySelector('.future-drill-icon')).toBeNull();
   });
 
-  // 52.6: confirmed 전술 대회 rows on the map, the terrain alone, no boss picture.
-  it('draws a 전술 대회 card on its map with its season and terrain', async () => {
-    const forecast = sampleForecast();
-    forecast.items.push(
+  // Plan 5 (user 2026-12-22 "미래시에는 빼자. 홈에서 보이니까"): no 전술 대회 row, card or bar on
+  // the 미래시; the forecast still carries the seasons, and the home's 전술 대회 panel draws them.
+  it('draws no 전술 대회 season, while the home still shows it', async () => {
+    const season = (group: 'ongoing' | 'upcoming', number: number, startsAt: string) =>
       item({
-        group: 'ongoing',
+        group,
         kind: 'tactical_challenge',
-        startsAt: '2026-12-01T02:00:00Z',
-        endsAt: '2026-12-15T02:00:00Z',
+        startsAt,
+        endsAt: null,
         tacticalChallenge: {
-          season: 12,
+          season: number,
           mapKey: 'Outdoor_02',
           terrain: 'outdoor',
-          mapUrl: '/images/raids/arena-map/outdoor_02.png',
+          mapUrl: null,
           endForecast: false,
         },
-      }),
+      });
+    const forecast = sampleForecast();
+    forecast.items.push(
+      season('ongoing', 12, '2026-12-01T02:00:00Z'),
+      season('upcoming', 13, '2026-12-15T02:00:00Z'),
     );
-    stubFetch(json(forecast));
+    const home = {
+      birthdays: [],
+      updateNotes: [],
+      updateNews: { kr: [], jp: [] },
+      mainStory: { kr: null, jp: null },
+      tacticalChallengeNext: null,
+    };
+    stubFetch(json(forecast), { '/api/v1/home': () => Response.json(home) });
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    const card = container.querySelector('.future-card.is-arena') as HTMLElement;
-    expect(card.querySelector('.ig-top')?.textContent).toBe('전술 대회시즌 12');
-    expect(card.querySelector('.ig-meta')?.textContent).toBe('야외');
-    expect((card.querySelector('.ig-bg') as HTMLElement).style.backgroundImage).toBe(
-      'url("/images/raids/arena-map/outdoor_02.png")',
-    );
+    expect(container.querySelector('.future-card.is-arena')).toBeNull();
+    expect(screen.queryAllByText(/전술 대회/)).toHaveLength(0);
+    expect(screen.queryAllByText('다음 시즌까지')).toHaveLength(0);
+    const bars = [...container.querySelectorAll('.future-bar')].map((bar) => bar.textContent);
+    expect(bars.length).toBeGreaterThan(0);
+    expect(bars.some((text) => text?.includes('전술 대회'))).toBe(false);
+
+    cleanup();
+    openAt('/');
+    render(<App />);
+    const panel = await screen.findByRole('region', { name: '전술 대회' });
+    const [running, next] = within(panel).getAllByRole('listitem');
+    expect(running.textContent).toContain('시즌 12');
+    expect(next.textContent).toContain('시즌 13');
   });
 
   // Spec 4.1 (user 2026-12-15 "1"): the home has the maintenance line, so the 미래시 draws no

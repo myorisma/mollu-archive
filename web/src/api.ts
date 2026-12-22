@@ -606,9 +606,15 @@ export function saveMyStudents(students: readonly MyStudentInput[]): Promise<MyS
   return sendJson<MyStudents>('PUT', '/api/v1/me/students', { students });
 }
 
-/** Adds students not owned yet at their initial grade, 모집한 날 today (a grey card's press). */
-export function addMyStudents(studentIds: readonly number[]): Promise<MyStudents> {
-  return sendJson<MyStudents>('POST', '/api/v1/me/students/add', { studentIds });
+/**
+ * Adds students not owned yet: by default at their initial grade, 모집한 날 today (a grey card's
+ * press); the record's New students at ★3 on the banner's start (old-rule plan 7.3).
+ */
+export function addMyStudents(
+  studentIds: readonly number[],
+  values: { star?: number; recruitedOn?: string } = {},
+): Promise<MyStudents> {
+  return sendJson<MyStudents>('POST', '/api/v1/me/students/add', { studentIds, ...values });
 }
 
 /**
@@ -1014,6 +1020,8 @@ export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
 export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
 export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
 export type RecruitmentRecordRequest = components['schemas']['RecruitmentRecordRequest'];
+export type RecruitmentSettings = components['schemas']['RecruitmentSettings'];
+export type AddNewStudents = RecruitmentList['addNewStudents'];
 export type RecruitmentWarning = components['schemas']['RecruitmentWarning'];
 export type StackPrefill = components['schemas']['StackPrefill'];
 
@@ -1062,9 +1070,18 @@ export function saveRecruitmentRecord(
   );
 }
 
-/** 천장 결과 자동 계산 (63.7): saved, and every record recalculated. */
-export function saveRecruitmentSettings(pityAuto: boolean): Promise<{ pityAuto: boolean }> {
-  return sendJson<{ pityAuto: boolean }>('PUT', '/api/v1/me/recruitment/settings', { pityAuto });
+/**
+ * 천장 결과 자동 계산 (63.7; every record recalculated) and New 학생을 내 학생에 (72.6): only the
+ * values given change.
+ */
+export function saveRecruitmentSettings(
+  settings: RecruitmentSettings,
+): Promise<Required<RecruitmentSettings>> {
+  return sendJson<Required<RecruitmentSettings>>(
+    'PUT',
+    '/api/v1/me/recruitment/settings',
+    settings,
+  );
 }
 
 export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {
