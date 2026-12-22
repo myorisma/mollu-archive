@@ -177,11 +177,11 @@ describe('학생부 redo groups (Step 12 plan A2.1 item 3)', () => {
       at(8, null),
     ]);
     expect(chips).toEqual([
-      { value: 'Abydos', label: '아비도스' },
-      { value: 'Trinity', label: '트리니티' },
-      { value: 'Odyssey', label: '오디세이아' },
-      { value: 'Sakugawa', label: '사쿠가와 중학교' },
-      { value: 'ETC', label: '그 외' },
+      { value: 'Abydos', label: '아비도스', full: '아비도스' },
+      { value: 'Trinity', label: '트리니티', full: '트리니티' },
+      { value: 'Odyssey', label: '오디세이아', full: '오디세이아' },
+      { value: 'Sakugawa', label: '사쿠가와', full: '사쿠가와 중학교' },
+      { value: 'ETC', label: '그 외', full: '그 외' },
     ]);
     expect(bookSchools([at(1, 'Gehenna')]).map((chip) => chip.value)).toEqual(['Gehenna']);
   });
@@ -240,5 +240,8 @@ describe('학생부 redo groups (Step 12 plan A2.1 item 3)', () => {
     );
     expect(parseBook(`?${query}`, 'latest').filter).toEqual(filter);
     expect(parseBook('?terrain=sea&rank=sss&school=Nowhere', 'latest').filter).toEqual(EMPTY_BOOK);
+    expect(parseBook('?terrain=sea&terrain=indoor&terrain=street', 'latest').filter.terrain).toBe(
+      'indoor',
+    );
   });
 });

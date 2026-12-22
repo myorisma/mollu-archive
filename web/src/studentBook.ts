@@ -66,8 +66,14 @@ const SCHOOL_NAMES: Readonly<Record<string, string>> = {
   Arius: '아리우스',
   Highlander: '하이랜더',
   WildHunt: '와일드헌트',
-  Tokiwadai: '토키와다이 중학교',
+  Tokiwadai: '토키와다이',
   Odyssey: '오디세이아',
+  Sakugawa: '사쿠가와',
+};
+
+/** The full names of the schools whose chip draws a shorter one (the chip's title and name). */
+const SCHOOL_FULL_NAMES: Readonly<Record<string, string>> = {
+  Tokiwadai: '토키와다이 중학교',
   Sakugawa: '사쿠가와 중학교',
 };
 const MOCK_ORDER = Object.keys(SCHOOL_NAMES).slice(0, 13);
@@ -76,7 +82,8 @@ const MOCK_ORDER = Object.keys(SCHOOL_NAMES).slice(0, 13);
 const schoolValue = (school: string | null | undefined) =>
   school == null ? null : Object.hasOwn(SCHOOL_NAMES, school) ? school : OTHER_SCHOOL;
 
-export type SchoolChip = { value: string; label: string };
+/** [label] is drawn on one line; [full] is the name to read, the same unless the label is short. */
+export type SchoolChip = { value: string; label: string; full: string };
 
 /**
  * The 학교 chips of [students] (data-driven): every school with a student, the mock's 13 first in
@@ -95,7 +102,10 @@ export function bookSchools(students: readonly Student[]): SchoolChip[] {
         rank(a) - rank(b) ||
         (rank(a) === 0 ? MOCK_ORDER.indexOf(a) - MOCK_ORDER.indexOf(b) : a.localeCompare(b)),
     )
-    .map((value) => ({ value, label: SCHOOL_NAMES[value] ?? '그 외' }));
+    .map((value) => {
+      const label = SCHOOL_NAMES[value] ?? '그 외';
+      return { value, label, full: SCHOOL_FULL_NAMES[value] ?? label };
+    });
 }
 
 /** 무기 종류 (68.1): drawn in English, the Korean for screen readers. */
@@ -242,8 +252,10 @@ export function parseBook(
     const asked = query.getAll(key);
     filter[field] = values.filter((value) => asked.includes(value));
   }
-  // One terrain at a time: the first the address names.
-  filter.terrain = TERRAINS.find((each) => each === query.get('terrain')) ?? null;
+  // One terrain at a time: the first known one the address names.
+  filter.terrain =
+    query.getAll('terrain').find((each): each is Terrain => TERRAINS.some((t) => t === each)) ??
+    null;
   const sort = query.get('sort');
   const order = BOOK_ORDERS.find((each) => each === sort) ?? defaultOrder;
   return { filter: filter as BookFilter, order };
