@@ -1,7 +1,7 @@
 /* The shared tag (direction "1 판", user 2026-12-22; components/Tag.tsx): the site's slanted plate
    in small, a darker notch holding the icon, a highlight on the top half. Solid for a category,
    soft for a state. */
-.tag {
+.plate-tag {
   --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
   position: relative;
   display: inline-flex;
@@ -21,46 +21,46 @@
   white-space: nowrap;
 }
 
-.tag.is-s {
+.plate-tag.is-s {
   height: 18px;
   padding: 0 9px 0 7px;
   font-size: var(--size-2xs);
 }
 
-.tag.is-fes {
+.plate-tag.is-fes {
   --k: var(--tag-fes);
 }
 
-.tag.is-limited {
+.plate-tag.is-limited {
   --k: var(--tag-limited);
 }
 
-.tag.is-welfare {
+.plate-tag.is-welfare {
   --k: var(--tag-welfare);
 }
 
-.tag.is-archive {
+.plate-tag.is-archive {
   --k: var(--tag-archive);
 }
 
-.tag.is-info {
+.plate-tag.is-info {
   --k: var(--tag-info);
 }
 
-.tag.is-soft {
+.plate-tag.is-soft {
   background: linear-gradient(180deg, rgb(255 255 255 / 0.3) 0 46%, transparent 54%), var(--k-soft);
   color: color-mix(in srgb, var(--k) 70%, var(--ink));
 }
 
-.tag-word,
-.tag-icon {
+.plate-tag-word,
+.plate-tag-icon {
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 /* The notch: a parallelogram whose middle is its box middle, so the 12px glyph box sits centred. */
-.tag-icon {
+.plate-tag-icon {
   box-sizing: border-box;
   width: 28px;
   margin: 0 7px 0 -9px;
@@ -68,28 +68,28 @@
   background: color-mix(in srgb, var(--k) 62%, #000);
 }
 
-.tag.is-soft .tag-icon {
+.plate-tag.is-soft .plate-tag-icon {
   background: var(--k);
   color: #fff;
 }
 
-.tag.is-s .tag-icon {
+.plate-tag.is-s .plate-tag-icon {
   width: 22px;
   margin: 0 5px 0 -7px;
 }
 
-.tag-icon svg {
+.plate-tag-icon svg {
   width: 11px;
   height: 11px;
 }
 
-.tag.is-s .tag-icon svg {
+.plate-tag.is-s .plate-tag-icon svg {
   width: 9px;
   height: 9px;
 }
 
 @media (forced-colors: active) {
-  .tag {
+  .plate-tag {
     border: 1px solid CanvasText;
     clip-path: none;
   }

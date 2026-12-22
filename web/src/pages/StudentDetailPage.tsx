@@ -30,6 +30,7 @@ import { useFace, usePicture } from '../components/StudentFace';
 import { ProfileTab } from '../components/student/ProfileTab';
 import { SkillTab, WeaponTab } from '../components/student/SkillTab';
 import { StatTab } from '../components/student/StatTab';
+import { ZoomFrame } from '../components/student/ZoomFrame';
 import { KindTag, SoonTag } from '../components/Tag';
 import { errorMessage } from '../errorMessages';
 import {
@@ -142,10 +143,15 @@ function StudentDetailView({ id }: { id: number }) {
         </p>
       ) : (
         <div className="sd-parts">
-          {/* Part 1, the student: sticky on a wide screen only while it fits the window.
-              shortcut: what else fills part 1 waits for the next mocks; the header as is. */}
+          {/* Part 1, the student: sticky on a wide screen only while it fits the window. */}
           <div ref={part1} className={wide && fits ? 'sd-part1 is-sticky' : 'sd-part1'}>
-            <Header profile={profile.data} currentId={id} tab={asked} heading={heading} />
+            <Header
+              profile={profile.data}
+              currentId={id}
+              tab={asked}
+              heading={heading}
+              wide={wide}
+            />
           </div>
           {wide && <div className="sd-part2">{statTab}</div>}
           <div className="sd-part3">
@@ -323,17 +329,19 @@ function Header({
   currentId,
   tab,
   heading,
+  wide,
 }: {
   profile: Profile;
   currentId: number;
   tab: Tab;
   heading: RefObject<HTMLHeadingElement | null>;
+  wide: boolean;
 }) {
   const { student, other } = profile;
   const costumes = costumeFaces(student);
   return (
     <div className="sd-header">
-      <Pictures student={student} heading={heading} />
+      <Pictures student={student} heading={heading} wide={wide} />
       <div className="sd-identity">
         <StudentHeading student={student} heading={heading} />
         <Aliases aliases={student.shortAliases} />
@@ -372,19 +380,20 @@ function Header({
 function Pictures({
   student,
   heading,
+  wide,
 }: {
   student: StudentDetail;
   heading: RefObject<HTMLHeadingElement | null>;
+  wide: boolean;
 }) {
-  // Starts at 상반신 on every student (5.11, plan 5.2), the other 폼's too.
-  const [chosen, setChosen] = useState<{ id: number; view: PictureView }>({
-    id: student.id,
-    view: 'upper',
-  });
+  // Starts at 상반신 on every student (5.11, plan 5.2), the other 폼's too; on a wide screen at
+  // 전신 (user 2026-12-22).
+  const opening: PictureView = wide ? 'full' : 'upper';
+  const [chosen, setChosen] = useState<{ id: number; view: PictureView } | null>(null);
   const upper = useFace(student.collectionUrl);
   const full = useFace(student.portraitUrl);
   const { view, both } = pictureView(
-    chosen.id === student.id ? chosen.view : 'upper',
+    chosen?.id === student.id ? chosen.view : opening,
     upper.src !== null,
     full.src !== null,
   );
@@ -399,12 +408,10 @@ function Pictures({
           onChange={(next) => setChosen({ id: student.id, view: next })}
         />
       )}
-      {view === 'full' ? (
-        <img
+      {view === 'full' && full.src ? (
+        <ZoomFrame
           key={full.src}
-          className="sd-full"
-          src={full.src ?? undefined}
-          alt=""
+          src={full.src}
           onError={() => {
             // Missing for this visit (plan 5.3): back to 상반신, the switch goes, and a focus that
             // was on it goes to the name.

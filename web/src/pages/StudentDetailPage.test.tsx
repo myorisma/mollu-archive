@@ -431,6 +431,9 @@ describe('wide screen (user 2026-12-22)', () => {
     expect(screen.getByRole('heading', { name: '능력치' })).toBeTruthy();
     // 능력치 is in view: no growth line pointing to it.
     expect(screen.queryByRole('button', { name: /능력치에서 바꾸기/ })).toBeNull();
+    // It opens at 전신, in the zoom frame.
+    expect(screen.getByRole('radio', { name: '전신' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('group', { name: '전신 그림, 100%' })).toBeTruthy();
   });
 
   it('keeps the student part sticky only while it fits the window', async () => {

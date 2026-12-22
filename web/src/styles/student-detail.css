@@ -111,10 +111,8 @@
   min-width: 5.5rem;
 }
 
-/* The pictures' frame (68.2): 2px --line-strong, 8px corners, --face-ground behind. Never scaled
-   up: the full body has only its maximums, the upper body its original 200×226.
-   shortcut: the 전신 default zoom (fit by height) waits for the next mocks; plain fit for now. */
-.sd-full,
+/* The pictures' frame (68.2): 2px --line-strong, 8px corners, --face-ground behind. The upper
+   body is never scaled up, its original 200×226. */
 .sd-upper {
   display: block;
   border: 2px solid var(--line-strong);
@@ -122,13 +120,97 @@
   background: var(--face-ground);
 }
 
-.sd-full {
+/* The 전신 frame (user 2026-12-22): fixed, 18 × 24rem; the part's width on a wide screen and its
+   height leaving the name to 다른 의상 on a 1080 screen; the whole width on a phone. */
+.sd-zoom {
+  position: relative;
   box-sizing: border-box;
-  width: auto;
-  max-width: min(26rem, 100%);
-  height: auto;
-  max-height: min(60vh, 36rem);
-  object-fit: contain;
+  width: 18rem;
+  height: 24rem;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--face-ground);
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.sd.is-wide .sd-pictures,
+.sd.is-wide .sd-zoom {
+  width: 100%;
+}
+
+.sd.is-wide .sd-zoom {
+  height: min(30rem, max(18rem, 100vh - 34rem));
+}
+
+@container sd (inline-size < 40rem) {
+  .sd-pictures,
+  .sd-zoom {
+    width: 100%;
+  }
+
+  .sd-zoom {
+    height: min(26rem, 70vh);
+  }
+}
+
+.sd-zoom.is-cut {
+  touch-action: none;
+  cursor: grab;
+}
+
+.sd-zoom.is-cut:active {
+  cursor: grabbing;
+}
+
+.sd-zoom:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sd-zoom img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  transform-origin: center;
+}
+
+.sd-zoom-tools {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sd-zoom-tools button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sd-zoom-tools button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sd-zoom-tools svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .sd-upper {

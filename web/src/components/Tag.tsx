@@ -64,15 +64,15 @@ export function Tag({
   size?: 'm' | 's';
 }) {
   return (
-    <span className={`tag is-${tone} is-${look} is-${size}`}>
+    <span className={`plate-tag is-${tone} is-${look} is-${size}`}>
       {glyph && (
-        <span className="tag-icon" aria-hidden="true">
+        <span className="plate-tag-icon" aria-hidden="true">
           <svg viewBox="0 0 12 12" width="12" height="12">
             {GLYPHS[glyph]}
           </svg>
         </span>
       )}
-      <span className="tag-word">{children}</span>
+      <span className="plate-tag-word">{children}</span>
     </span>
   );
 }

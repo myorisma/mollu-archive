@@ -519,7 +519,7 @@ describe('the type', () => {
       // The label tabs on skill pieces and a palette row's kind tag (direction.md 4.2, 5.8).
       '.label-tab: var(--size-2xs)',
       // The shared tag's small size (components/Tag.tsx).
-      '.tag.is-s: var(--size-2xs)',
+      '.plate-tag.is-s: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
       // The fallback text of a missing picture and the longest names under a card (direction.md 44.2).

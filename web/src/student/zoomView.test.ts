@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { clampView, fitOf, homeView, isCut, maxScale, WHOLE, zoomAbout } from './zoomView';
+
+// The 전신 frame's view math, on made-up sizes: a 400 × 600 frame and a 1000 × 2000 picture, so the
+// whole fit is 0.3 CSS px per picture px (the height decides).
+
+const FRAME = { w: 400, h: 600 };
+const PICTURE = { w: 1000, h: 2000 };
+
+describe('the 전신 view', () => {
+  it('fits the whole picture and zooms to 3× at most, never past one picture pixel', () => {
+    expect(fitOf(FRAME, PICTURE)).toBe(0.3);
+    expect(maxScale(FRAME, PICTURE)).toBe(3);
+    // A small picture: 1 / fit is under 3.
+    expect(maxScale(FRAME, { w: 200, h: 400 })).toBe(1);
+    expect(fitOf({ w: 0, h: 0 }, PICTURE)).toBe(0);
+  });
+
+  it('opens on the whole picture without a box', () => {
+    expect(homeView(FRAME, PICTURE)).toEqual(WHOLE);
+    expect(isCut(WHOLE, FRAME, PICTURE)).toBe(false);
+  });
+
+  it('opens with a box filling the height, centred on it', () => {
+    // The student is the middle half of the height, right of centre.
+    const view = homeView(FRAME, PICTURE, { x: 500, y: 500, w: 400, h: 1000 });
+    expect(view.scale).toBeCloseTo(1.84);
+    // The box centre (700, 1000) would move 110 px left; the picture, 552 px wide, has 76 to spare.
+    expect(view.x).toBeCloseTo(-76);
+    expect(view.y).toBeCloseTo(0);
+    expect(isCut(view, FRAME, PICTURE)).toBe(true);
+  });
+
+  it('keeps no gap beside a cut picture and none at all at the whole fit', () => {
+    expect(clampView({ scale: 1, x: 50, y: -50 }, FRAME, PICTURE)).toEqual(WHOLE);
+    const zoomed = clampView({ scale: 2, x: 1000, y: 1000 }, FRAME, PICTURE);
+    // At 2× the picture is 600 × 1200: 100 px to spare each side, 300 above and below.
+    expect(zoomed).toEqual({ scale: 2, x: 100, y: 300 });
+  });
+
+  it('zooms about a point, keeping it in place', () => {
+    const view = zoomAbout(WHOLE, 2, { x: 0, y: 100 }, FRAME, PICTURE);
+    expect(view).toEqual({ scale: 2, x: 0, y: -100 });
+    expect(zoomAbout(view, 10, { x: 0, y: 0 }, FRAME, PICTURE).scale).toBe(3);
+    expect(zoomAbout(view, 0.1, { x: 0, y: 0 }, FRAME, PICTURE)).toEqual(WHOLE);
+  });
+});
