@@ -45,7 +45,11 @@ data class ForecastItemResponse(
     val afterMaintenance: Boolean,
     /** A forecast's Japan start it was worked out from. Null when confirmed and for a fallback line. */
     val jpStartsAt: Instant?,
-    /** A forecast whose estimated start has passed and that has not opened in Korea. */
+    /**
+     * A forecast whose estimated start has passed and that has not opened in Korea; or the open
+     * 전술 대회 season without an entered end whose predicted next start has passed (the running
+     * season, which the 미래시 marks "예상보다 늦어지고 있습니다").
+     */
     val late: Boolean,
     /** `event` only. */
     val event: ForecastEventResponse?,
