@@ -95,15 +95,11 @@ export function withPictureKeys(
 export type Anchor = { eventId?: number; pickupStudents?: number[] };
 
 /**
- * The draft text with the anchor of each `tactical_challenge` entry of [season] set to [anchor]
- * (undefined: none), as [withPictureKeys] rewrites it: the text as it is when nothing changes, null
- * when the rewrite would not keep the text's own values.
+ * The draft text with the anchor of its [nth] `tactical_challenge` entry by start (as the preview
+ * lists them) set to [anchor] (undefined: none), as [withPictureKeys] rewrites it: the text as it
+ * is when nothing changes, null when the rewrite would not keep the text's own values.
  */
-export function withAnchor(
-  text: string,
-  season: number,
-  anchor: Anchor | undefined,
-): string | null {
+export function withAnchor(text: string, nth: number, anchor: Anchor | undefined): string | null {
   let draft: { entries?: unknown };
   try {
     draft = JSON.parse(text);
@@ -112,15 +108,13 @@ export function withAnchor(
   }
   if (!Array.isArray(draft?.entries)) return text;
   const exact = minified(text) === JSON.stringify(draft);
-  let changed = false;
-  for (const entry of draft.entries) {
-    if (entry?.kind !== 'tactical_challenge' || entry.season !== season) continue;
-    if (JSON.stringify(entry.anchor) === JSON.stringify(anchor)) continue;
-    if (anchor === undefined) delete entry.anchor;
-    else entry.anchor = anchor;
-    changed = true;
-  }
-  if (!changed) return text;
+  // The preview sorts the entries by start, keeping the draft's order on a tie (a stable sort).
+  const entry = draft.entries
+    .filter((e) => e?.kind === 'tactical_challenge')
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[nth];
+  if (!entry || JSON.stringify(entry.anchor) === JSON.stringify(anchor)) return text;
+  if (anchor === undefined) delete entry.anchor;
+  else entry.anchor = anchor;
   return exact ? JSON.stringify(draft, null, 2) : null;
 }
 
@@ -406,9 +400,9 @@ function DraftSection({
         <AnchorPicks
           entries={preview.answer.notice.entries}
           names={preview.answer.names}
-          onPick={(season, anchor) => {
+          onPick={(nth, anchor) => {
             if (busy) return;
-            const next = withAnchor(text, season, anchor);
+            const next = withAnchor(text, nth, anchor);
             if (next === null) {
               setAnchorNote(true);
               return;
@@ -589,7 +583,7 @@ function AnchorPicks({
 }: {
   entries: ScheduleNotice['entries'];
   names: ScheduleNames;
-  onPick: (season: number, anchor: Anchor | undefined) => void;
+  onPick: (nth: number, anchor: Anchor | undefined) => void;
 }) {
   const [items, setItems] = useState<ForecastItem[]>([]);
   const seasons = entries.filter(
@@ -611,13 +605,14 @@ function AnchorPicks({
   const options = anchorOptions(items, entries, names);
   return (
     <div className="schedule-pictures">
-      {seasons.map((season) => (
+      {seasons.map((season, nth) => (
         <AnchorPick
-          key={season.season}
+          // biome-ignore lint/suspicious/noArrayIndexKey: the entries are fixed per preview, and two may share a season.
+          key={nth}
           season={season.season}
           value={season.anchor}
           options={options}
-          onPick={(anchor) => onPick(season.season, anchor)}
+          onPick={(anchor) => onPick(nth, anchor)}
         />
       ))}
     </div>

@@ -1323,7 +1323,7 @@ class ForecastCalculatorTest {
     }
 
     @Test
-    fun `a pickup anchor matches the first Korean pickup of exactly its students after the Japanese start`() {
+    fun `a pickup anchor matches the first Korean start after the Japanese one whose pickups hold its students`() {
         val now = kst("2026-12-15T12:00")
         val korean = tactical(11, "2026-09-08T11:00")
         val japan =
@@ -1341,20 +1341,19 @@ class ForecastCalculatorTest {
         // The first run, before the Japanese start, does not count; the rerun after it does.
         assertEquals(kst("2026-12-20T11:00"), next(first, rerun))
         assertNull(next(first))
-        // Two rows at the same start: none.
-        val twin =
-            entry(
-                pickup(PickupRunType.RERUN, 501, 502),
-                "2026-12-20T11:00",
-                "2027-01-03T11:00",
-                url = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=9",
-            )
-        assertNull(next(first, rerun, twin))
-        // The students split over two rows: none.
+        // Students split over two rows at one start (two banners opening together) count as one.
+        assertEquals(
+            kst("2026-12-20T11:00"),
+            next(
+                entry(pickup(PickupRunType.RERUN, 501), "2026-12-20T11:00", "2027-01-03T11:00"),
+                entry(pickup(PickupRunType.RERUN, 502, 503), "2026-12-20T11:00", "2027-01-03T11:00"),
+            ),
+        )
+        // Split over two starts: none.
         assertNull(
             next(
                 entry(pickup(PickupRunType.RERUN, 501), "2026-12-20T11:00", "2027-01-03T11:00"),
-                entry(pickup(PickupRunType.RERUN, 502), "2026-12-20T11:00", "2027-01-03T11:00"),
+                entry(pickup(PickupRunType.RERUN, 502), "2026-12-27T11:00", "2027-01-10T11:00"),
             ),
         )
     }
@@ -1389,6 +1388,78 @@ class ForecastCalculatorTest {
                     it.state == ForecastState.FORECAST
             }
         assertEquals(kst("2027-01-10T11:00"), next.span!!.start)
+    }
+
+    @Test
+    fun `a pickup anchor of two Japanese banners matches their forecast pickups under the update's event`() {
+        val result =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                // Event lag 101 days: the Japanese event and its two pickups of 10-01 come to Korea 01-10.
+                events = borrowedLag101() + run(300, jp = "2026-10-01T11:00"),
+                entries =
+                    listOf(
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(
+                            19,
+                            "2026-10-01T11:00",
+                            anchor = TacticalChallengeAnchor(pickupStudents = listOf(503, 504)),
+                        ),
+                        entry(
+                            pickup(PickupRunType.FIRST, 503),
+                            "2026-10-01T11:00",
+                            "2026-10-15T11:00",
+                            region = EntryRegion.JP,
+                            url = JP_NOTICE,
+                        ),
+                        entry(
+                            pickup(PickupRunType.FIRST, 504),
+                            "2026-10-01T11:00",
+                            "2026-10-15T11:00",
+                            region = EntryRegion.JP,
+                            url = JP_NOTICE,
+                        ),
+                    ),
+            )
+        // The 미래시 shows the two banners as one pickup under the event, as the admin picker offers them.
+        val event = result.items.single { (it.details as? EventDetails)?.eventId == 300 }
+        assertEquals(
+            listOf(503, 504),
+            event.pickups
+                .single()
+                .students
+                .map { it.studentId },
+        )
+        val next =
+            result.items.single {
+                it.kind == ScheduleKind.TACTICAL_CHALLENGE &&
+                    it.state == ForecastState.FORECAST
+            }
+        assertEquals(kst("2027-01-10T11:00"), next.span!!.start)
+    }
+
+    @Test
+    fun `a rerun anchor (10000 + the event ID) takes the Korean start of the event's rerun`() {
+        fun next(eventId: Int): Instant? =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                // Event 300 ran first in Korea 12-20; its rerun comes to Korea 01-10 (both confirmed).
+                events =
+                    borrowedLag101() +
+                        run(300, jp = "2026-03-01T11:00", global = "2026-12-20T11:00") +
+                        run(300, jp = "2026-10-01T11:00", global = "2027-01-10T11:00", runType = EventRunType.RERUN),
+                entries =
+                    listOf(
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(19, "2026-10-01T11:00", anchor = TacticalChallengeAnchor(eventId = eventId)),
+                    ),
+            ).items
+                .singleOrNull { it.kind == ScheduleKind.TACTICAL_CHALLENGE && it.state == ForecastState.FORECAST }
+                ?.span
+                ?.start
+
+        assertEquals(kst("2027-01-10T11:00"), next(10300))
+        assertEquals(kst("2026-12-20T11:00"), next(300))
     }
 
     private fun calculate(

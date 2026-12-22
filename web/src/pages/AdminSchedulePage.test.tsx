@@ -575,24 +575,39 @@ describe('the 전술 대회 anchor pick', () => {
     });
 
   it('writes exactly one anchor into the season, or none', () => {
-    expect(JSON.parse(withAnchor(draft(), 20, { eventId: 10844 }) ?? '').entries[0].anchor).toEqual(
-      {
-        eventId: 10844,
-      },
-    );
+    expect(JSON.parse(withAnchor(draft(), 0, { eventId: 10844 }) ?? '').entries[0].anchor).toEqual({
+      eventId: 10844,
+    });
     expect(
-      JSON.parse(withAnchor(draft({ eventId: 10844 }), 20, { pickupStudents: [10001] }) ?? '')
+      JSON.parse(withAnchor(draft({ eventId: 10844 }), 0, { pickupStudents: [10001] }) ?? '')
         .entries[0].anchor,
     ).toEqual({ pickupStudents: [10001] });
     expect(
-      JSON.parse(withAnchor(draft({ eventId: 1 }), 20, undefined) ?? '').entries[0],
+      JSON.parse(withAnchor(draft({ eventId: 1 }), 0, undefined) ?? '').entries[0],
     ).not.toHaveProperty('anchor');
-    // Another season, or no change: the text as it is.
-    expect(withAnchor(draft(), 21, { eventId: 1 })).toBe(draft());
+    // No such entry, or no change: the text as it is.
+    expect(withAnchor(draft(), 1, { eventId: 1 })).toBe(draft());
+    expect(withAnchor(draft({ eventId: 1 }), 0, { eventId: 1 })).toBe(draft({ eventId: 1 }));
     // A text the rewrite would not keep (a repeated field): null.
     expect(
-      withAnchor(draft().replace('"season":20', '"season":20,"season":20'), 20, { eventId: 1 }),
+      withAnchor(draft().replace('"season":20', '"season":20,"season":20'), 0, { eventId: 1 }),
     ).toBeNull();
+  });
+
+  it('writes the nth season by start only, when two entries share a season', () => {
+    const two = JSON.stringify({
+      sourceUrl: JP_URL,
+      noticeDate: '2026-10-01',
+      region: 'jp',
+      entries: [
+        { ...season(), startsAt: '2026-10-08T11:00+09:00' },
+        { ...season(), startsAt: '2026-10-01T11:00+09:00' },
+      ],
+    });
+    // The preview lists 10-01 first: its second pick is the draft's first entry.
+    const entries = JSON.parse(withAnchor(two, 1, { eventId: 1 }) ?? '').entries;
+    expect(entries[0].anchor).toEqual({ eventId: 1 });
+    expect(entries[1]).not.toHaveProperty('anchor');
   });
 
   it('offers the 미래시 events and pickups and the draft pickups, a rerun by its own ID', () => {

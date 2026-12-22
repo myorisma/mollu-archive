@@ -249,8 +249,9 @@ class ForecastCalculator(
      * The Korean start (confirmed or 예상) of a Japanese season's anchor (plan 2026-12-22 3.1):
      * the Korean row of its event run; or for pickup students, the forecast pickup row derived
      * from the Japanese pickup of the same update (its Japan start within an hour of the season's),
-     * else the first Korean pickup row starting after the Japanese season. Only rows whose students
-     * are exactly the anchor's count; two at the first start give none.
+     * else the first Korean pickup start after the Japanese season. The pickup rows of one start
+     * count together, as the 미래시 merges them (two banners opening together): they must hold all
+     * the anchor's students.
      */
     private fun anchorStart(japan: StoredEntry): Instant? {
         val anchor = (japan.details as TacticalChallengeDetails).anchor ?: return null
@@ -260,20 +261,27 @@ class ForecastCalculator(
             return rows.filter { it.kind == ScheduleKind.EVENT && it.eventKey == key }.minOfOrNull { it.span.start }
         }
         val students = anchor.pickupStudents?.toSet() ?: return null
-        val same =
-            rows.filter { r ->
-                r.kind == ScheduleKind.PICKUP && r.spanOrNull != null &&
-                    r.students.map { it.studentId }.toSet() == students
-            }
+        val pickups = rows.filter { it.kind == ScheduleKind.PICKUP && it.spanOrNull != null }
         val derived =
-            same.filter { r ->
+            pickups.filter { r ->
                 r.state == ForecastState.FORECAST &&
                     r.jpStart?.let { Duration.between(japan.span.start, it).abs() <= EVENT_PICKUP_WINDOW } == true
             }
-        val candidates = derived.ifEmpty { same.filter { it.span.start > japan.span.start } }
-        val first = candidates.minOfOrNull { it.span.start } ?: return null
-        return first.takeIf { candidates.count { it.span.start == first } == 1 }
+        return firstHolding(derived, students)
+            ?: firstHolding(pickups.filter { it.span.start > japan.span.start }, students)
     }
+
+    /** The first start whose pickup rows together hold all [students]. */
+    private fun firstHolding(
+        pickups: List<Row>,
+        students: Set<Int>,
+    ): Instant? =
+        pickups
+            .groupBy { it.span.start }
+            .toSortedMap()
+            .entries
+            .firstOrNull { (_, rs) -> rs.flatMap { r -> r.students.map { it.studentId } }.containsAll(students) }
+            ?.key
 
     /** Main story chapters pair by part, volume, chapter and half with the Japan items of Japan notices (4.1). */
     private fun mainStory() {
