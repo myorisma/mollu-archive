@@ -228,16 +228,6 @@
   min-width: 0;
 }
 
-/* The stack's width sizes the 메인 스토리 banner (71.4). */
-.home-stack {
-  container: home-stack / inline-size;
-}
-
-/* No main story and no notes: no empty grid cell. */
-.home-stack:empty {
-  display: none;
-}
-
 .home-grid {
   margin-top: 24px;
 }
@@ -1053,6 +1043,18 @@
   .home-left > :last-child .home-slots {
     flex: 1 1 auto;
     grid-auto-rows: 1fr;
+  }
+
+  /* Each slot fills its grown row, and the dashed "일정 없음" (or TBD) box takes the rest of it. */
+  .home-left > :last-child .home-slot {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-left > :last-child .home-slot-none {
+    flex: 1 0 auto;
+    height: auto;
+    min-height: 8rem;
   }
 
   .home-stack > .home-updates .home-updates-cols {

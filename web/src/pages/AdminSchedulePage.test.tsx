@@ -605,6 +605,34 @@ describe('AdminSchedulePage update notices', () => {
     );
   });
 
+  it('names the notice the 409 carries when the list on the screen does not have it', async () => {
+    serve({
+      // A list from before someone else stored the address.
+      'GET /api/v1/admin/schedule/notices': () => Response.json([]),
+      'POST /api/v1/admin/schedule/notices': () =>
+        Response.json(
+          {
+            title: 'Conflict',
+            status: 409,
+            code: 'updateNoticeDuplicate',
+            existing: { ...STORED, title: '다른 사람이 올린 안내' },
+          },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      '등록한 업데이트 소식이 없습니다.',
+    );
+    fill('다른 제목');
+    fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+
+    const alert = await within(section()).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '저장하지 못했습니다. 이미 등록된 공지 주소입니다: 2026-12-03 다른 사람이 올린 안내. 고치려면 목록에서 수정을 눌러 주세요.',
+    );
+  });
+
   it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {
     const sent: unknown[] = [];
     const server = serve({

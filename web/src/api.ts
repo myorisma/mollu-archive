@@ -127,6 +127,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
   code?: unknown;
   errors?: unknown;
   currentRevision?: unknown;
+  existing?: unknown;
 };
 
 /**
@@ -189,6 +190,8 @@ export type TacticRefusal = {
   errors?: readonly TacticError[];
   /** The tactic's revision now, which a `revisionConflict` carries when the server knows it. */
   currentRevision?: number | null;
+  /** The stored notice an `updateNoticeDuplicate` names. */
+  existing?: UpdateNotice | null;
 };
 
 /**
@@ -201,6 +204,8 @@ export class ApiError extends Error {
   readonly code: string | null;
   readonly errors: readonly TacticError[];
   readonly currentRevision: number | null;
+  /** The stored update notice of a 409 `updateNoticeDuplicate`, or null. */
+  readonly existing: UpdateNotice | null;
   /** The seconds a 429 says to wait (`Retry-After`), or null. */
   readonly retryAfter: number | null;
 
@@ -216,6 +221,7 @@ export class ApiError extends Error {
     this.code = code;
     this.errors = refusal.errors ?? [];
     this.currentRevision = refusal.currentRevision ?? null;
+    this.existing = refusal.existing ?? null;
     this.retryAfter = retryAfter;
   }
 }
@@ -232,6 +238,17 @@ function tacticErrors(value: unknown): TacticError[] {
   );
 }
 
+/** A problem's `existing` when it has the shape of an [UpdateNotice], else null. */
+function updateNoticeOf(value: unknown): UpdateNotice | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const notice = value as Record<string, unknown>;
+  return typeof notice.title === 'string' &&
+    typeof notice.noticeDate === 'string' &&
+    typeof notice.sourceUrl === 'string'
+    ? (value as UpdateNotice)
+    : null;
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   let code: string | null = null;
   const refusal: TacticRefusal = {};
@@ -243,6 +260,7 @@ async function toApiError(response: Response): Promise<ApiError> {
       if (Number.isSafeInteger(problem.currentRevision)) {
         refusal.currentRevision = problem.currentRevision as number;
       }
+      refusal.existing = updateNoticeOf(problem.existing);
     } catch {
       // Not readable: the status alone.
     }

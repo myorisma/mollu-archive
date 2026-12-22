@@ -163,6 +163,18 @@ function measure(page: Page) {
         .map((each) => each.textContent);
     return {
       left: bottom('.home-left > :last-child'),
+      // How far each dashed "일정 없음" box ends above its slot's padding edge (71.2: it fills).
+      emptyGap: [...document.querySelectorAll('.home-left > :last-child .home-slot-none')].map(
+        (box) => {
+          const slot = box.closest('.home-slot') as HTMLElement;
+          const style = getComputedStyle(slot);
+          const inner =
+            slot.getBoundingClientRect().bottom -
+            Number.parseFloat(style.paddingBottom) -
+            Number.parseFloat(style.borderBottomWidth);
+          return Math.round(inner - box.getBoundingClientRect().bottom);
+        },
+      ),
       right: bottom('.home-stack > :last-child'),
       sideways: [...document.querySelectorAll('.home-panel')]
         .filter((each) => each.scrollWidth > each.clientWidth)
@@ -199,6 +211,10 @@ for (const theme of THEMES) {
           );
           expect(measured.left, each.name).toBeGreaterThan(0);
           expect(measured.right, each.name).toBe(measured.left);
+          expect(
+            measured.emptyGap.filter((gap) => Math.abs(gap) > 1),
+            each.name,
+          ).toEqual([]);
           expect(measured.sideways, each.name).toEqual([]);
           expect(measured.names, each.name).toEqual([]);
           await page.unrouteAll({ behavior: 'wait' });

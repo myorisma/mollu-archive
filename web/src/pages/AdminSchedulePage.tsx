@@ -896,7 +896,8 @@ function noticeErrorLine(error: ScheduleError): string {
 
 /**
  * The problem of an update notice's save. A duplicate names the stored notice of that address,
- * from the list on the screen, so the admin edits that one instead (plan 3.2).
+ * the one the 409 carries, else the list on the screen's, so the admin edits that one instead
+ * (plan 3.2).
  */
 function noticeProblemOf(
   error: unknown,
@@ -905,7 +906,7 @@ function noticeProblemOf(
   sourceUrl: string,
 ): Problem {
   if (error instanceof ApiError && error.code === 'updateNoticeDuplicate') {
-    const same = stored.find((notice) => notice.sourceUrl === sourceUrl);
+    const same = error.existing ?? stored.find((notice) => notice.sourceUrl === sourceUrl);
     return {
       message: same
         ? `${failed} 이미 등록된 공지 주소입니다: ${same.noticeDate} ${same.title}. 고치려면 목록에서 수정을 눌러 주세요.`

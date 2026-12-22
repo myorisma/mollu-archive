@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.assertEquals
@@ -119,8 +120,31 @@ class AdminUpdateNoticesApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `the newest date allowed is today in Korea, not in UTC`() {
+        val notices = UpdateNotices(dsl)
+
+        fun save(
+            date: String,
+            now: String,
+            url: String,
+        ): String =
+            try {
+                notices.create(UpdateNoticeRequest("제목", ScheduleRegion.KR, date, url), Instant.parse(now))
+                "saved"
+            } catch (refused: ScheduleException) {
+                refused.errors.orEmpty().joinToString { "${it.reason.code} ${it.path}" }
+            }
+        // 23:59:59 on 12월 4일 in Korea: the 4th is today, the 5th is ahead.
+        assertEquals("saved", save("2026-12-04", "2026-12-04T14:59:59Z", KR_URL))
+        assertEquals("futureDate /noticeDate", save("2026-12-05", "2026-12-04T14:59:59Z", KR_URL_2))
+        // 00:00 on 12월 5일 in Korea, still the 4th in UTC: the 5th is today, the 6th is ahead.
+        assertEquals("saved", save("2026-12-05", "2026-12-04T15:00:00Z", KR_URL_2))
+        assertEquals("futureDate /noticeDate", save("2026-12-06", "2026-12-04T15:00:00Z", KR_URL_3))
+    }
+
+    @Test
     fun `the check refuses every broken field at once`() {
-        val tomorrow = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(2).toString()
+        val tomorrow = LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(1).toString()
         assertEquals(
             listOf("invalidSourceUrl /sourceUrl", "futureDate /noticeDate", "invalidText /title"),
             // A Japanese address on a Korean notice, a date ahead of today, a title over 200.
@@ -219,6 +243,7 @@ class AdminUpdateNoticesApiTest : TacticDbTest() {
         const val NOTICES = "/api/v1/admin/schedule/notices"
         const val KR_URL = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1"
         const val KR_URL_2 = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=2"
+        const val KR_URL_3 = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3"
         const val JP_URL = "https://bluearchive.jp/news/newsJump/1"
     }
 }

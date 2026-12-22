@@ -114,9 +114,10 @@ export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
                         target="_blank"
                         rel="noopener noreferrer"
                         title={notice.title}
-                        lang={server.lang}
                       >
-                        <span className="home-updates-title">{notice.title}</span>
+                        <span className="home-updates-title" lang={server.lang}>
+                          {notice.title}
+                        </span>
                         <ExternalIcon />
                         <span className="visually-hidden"> (새 탭)</span>
                       </a>
