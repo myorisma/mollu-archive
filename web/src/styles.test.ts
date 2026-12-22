@@ -511,6 +511,8 @@ describe('the type', () => {
       // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
       '.inquiry-kind: 11px',
       '.nav-badge: 11px',
+      // The student detail's variant at 0.75em of the name (direction.md 68.2).
+      '.sd-variant: 0.75em',
       // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
       '.rr-event-line: 13px',
       '.rr-band-tab: 13px',
@@ -525,6 +527,8 @@ describe('the type', () => {
       '.face-tile::after: var(--size-2xs)',
       // The label tabs on skill pieces and a palette row's kind tag (direction.md 4.2, 5.8).
       '.label-tab: var(--size-2xs)',
+      // The shared tag's small size (components/Tag.tsx).
+      '.plate-tag.is-s: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
       // The fallback text of a missing picture and the longest names under a card (direction.md 44.2).
@@ -595,6 +599,12 @@ describe('the type', () => {
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // The student detail: a costume's name without its face, a skill's kind line (direction.md
+      // 68.6, 68.7); a gift's name and grade word (68.8).
+      '.sd-costume-name: var(--size-2xs)',
+      '.sd-skill-kind: var(--size-2xs)',
+      '.page .sd-gift-grade: var(--size-2xs)',
+      '.sd-gift-name: var(--size-2xs)',
       // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
       '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',
       '.rr-gauge-foot: var(--size-2xs)',
