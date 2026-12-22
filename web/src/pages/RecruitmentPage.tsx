@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
   type AddNewStudents,
@@ -94,7 +94,16 @@ function RecruitmentScreen() {
   }, [attempt]);
 
   const empty = data !== null && data.list.periods.length === 0;
-  const added = (useLocation().state as SavedState | null)?.added ?? [];
+  // Read once, then dropped from the address: a reload does not bring the notice back.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [added] = useState(() => (location.state as SavedState | null)?.added ?? []);
+  useEffect(() => {
+    const state = location.state as SavedState | null;
+    if (state?.added) {
+      navigate(location.pathname, { replace: true, state: { savedBanner: state.savedBanner } });
+    }
+  }, [location, navigate]);
   return (
     <div className="rr-page">
       <title>{`${TITLE} · 몰루 아카이브`}</title>

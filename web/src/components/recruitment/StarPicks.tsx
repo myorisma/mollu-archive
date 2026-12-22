@@ -29,6 +29,7 @@ export function StarPicks({
   onAdd,
   onRemove,
   onNew,
+  savedNew = [],
 }: {
   /** The picker's ★3 students, one per linked pair. */
   students: readonly Student[];
@@ -40,11 +41,13 @@ export function StarPicks({
   onAdd: (studentId: number) => void;
   onRemove: (studentId: number) => void;
   onNew: (studentId: number, isNew: boolean) => void;
+  /** Students saved New on this record: owned since by its own add, so no notice on reopening. */
+  savedNew?: readonly number[];
 }) {
   const tiles = groupCopies(picks);
   const byId = useMemo(() => new Map(students.map((each) => [each.id, each])), [students]);
   // "그대로 두기": the owned student's notice goes until its New is turned off and on again.
-  const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
+  const [kept, setKept] = useState<ReadonlySet<number>>(() => new Set(savedNew));
   const conflicts = tiles.filter(
     (tile) => tile.isNew && owned.has(tile.studentId) && !kept.has(tile.studentId),
   );
@@ -85,10 +88,13 @@ export function StarPicks({
                 }}
               >
                 <PortraitPicture collectionUrl={known?.collectionUrl} imageUrl={known?.imageUrl} />
-                <PortraitName name={name} />
-                {/* Read as the visible words: "{name}, ×n, 한 명 빼기" (no aria-label: WCAG 2.5.3). */}
+                <PortraitName name={name} silent />
+                {/* One hidden block reads "{name}, {n}명, 한 명 빼기": the visible name first (WCAG
+                    2.5.3), no aria-label, no separator a browser would add between blocks. */}
+                <span className="visually-hidden">
+                  {tile.count >= 2 ? `${name}, ${tile.count}명, 한 명 빼기` : `${name}, 한 명 빼기`}
+                </span>
                 {tile.count >= 2 && <PortraitCount count={tile.count} />}
-                <span className="visually-hidden">, 한 명 빼기</span>
               </button>
               <button
                 type="button"
@@ -218,8 +224,10 @@ function Picker({
     const buttons = [...(grid.current?.querySelectorAll<HTMLButtonElement>('.rr-tile') ?? [])];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (at < 0) return;
-    const top = buttons[0]?.offsetTop ?? 0;
-    const perRow = Math.max(1, buttons.filter((each) => each.offsetTop === top).length);
+    // Each li is the offsetParent, so offsetTop is the same for all: compare the drawn tops.
+    const top = (each: HTMLElement) => Math.round(each.getBoundingClientRect().top);
+    const first = buttons[0] ? top(buttons[0]) : 0;
+    const perRow = Math.max(1, buttons.filter((each) => top(each) === first).length);
     const step: Record<string, number> = {
       ArrowLeft: -1,
       ArrowRight: 1,
@@ -287,9 +295,9 @@ function Picker({
                 }}
               >
                 <PortraitPicture collectionUrl={each.collectionUrl} imageUrl={each.imageUrl} />
-                <PortraitName name={each.name} />
-                {count >= 1 && <PortraitCount count={count} />}{' '}
-                <span className="visually-hidden">추가</span>
+                <PortraitName name={each.name} silent />
+                <span className="visually-hidden">{`${each.name} 추가`}</span>
+                {count >= 1 && <PortraitCount count={count} />}
                 {owned.has(each.id) && (
                   <span className="rr-owned" aria-hidden="true">
                     내 학생

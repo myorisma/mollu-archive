@@ -602,10 +602,6 @@ const MORE = Array.from({ length: 30 }, (_, i) =>
   ),
 );
 
-/** A picker tile picked once, "{name}, ×1 추가"; a browser may space around the tag's box. */
-const addedOnce = (name: string) =>
-  new RegExp(`^${name.replace(/[()]/g, (paren) => `\\${paren}`)}\\s*,\\s*×1\\s*추가$`);
-
 /** How many tiles share the first row of a list, and the names cut in it. */
 async function rowOf(page: Page, list: string): Promise<{ perRow: number; cut: string[] }> {
   return page.locator(list).evaluate((ul) => {
@@ -634,7 +630,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // An owned student set New brings the notice with its two text actions (72.3).
     await grid.getByRole('button', { name: `${MORE[0].name} 추가` }).click();
     // A second copy of this banner's pickup: its chosen tile shows ×2 beside the 픽업 mark.
-    await grid.getByRole('button', { name: addedOnce(LONG_STUDENT) }).click();
+    await grid.getByRole('button', { name: `${LONG_STUDENT} 추가` }).click();
     await main.getByRole('button', { name: `${MORE[0].name} New 표시` }).click();
     const keep = main.getByRole('button', { name: '그대로 두기' });
     await expect(keep).toBeVisible();
@@ -701,6 +697,42 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('ArrowDown in the ★3 grid moves one row, ArrowUp back (72.3)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, { more: MORE });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/recruitment/1');
+  const grid = page.getByRole('main').getByRole('list', { name: '★3 학생' });
+  const tiles = grid.locator('.rr-tile');
+  const { perRow } = await rowOf(page, '.rr-spick-grid');
+  expect(perRow).toBeGreaterThan(1);
+  await tiles.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(tiles.nth(perRow)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(tiles.first()).toBeFocused();
+});
+
+test('the New 학생을 내 학생에 help opens on screen at 390 and Esc closes it (72.5)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/me/recruitment/1');
+  const settings = page.getByRole('main').getByRole('region', { name: '설정' });
+  const help = settings.getByRole('button', { name: 'New 학생을 내 학생에 도움말' });
+  await help.click();
+  const bubble = settings.getByRole('note');
+  await expect(bubble).toBeVisible();
+  const box = await bubble.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 390, 'inside the window').toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(bubble).toBeHidden();
+});
 
 test('바로 추가 brings the added notice and 되돌리기 to the top of the list (72.7)', async ({
   page,

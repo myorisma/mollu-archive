@@ -572,8 +572,8 @@ describe('the form', () => {
     const tile = within(grid).getByRole('button', { name: '두폼가 추가' });
     expect(tile.closest('li')?.className).toContain('rr-spick-pickup');
     await click(tile);
-    await click(within(grid).getByRole('button', { name: '두폼가, ×1 추가' }));
-    const chosen = screen.getByRole('button', { name: '두폼가, ×2, 한 명 빼기' }).closest('li');
+    await click(within(grid).getByRole('button', { name: '두폼가 추가' }));
+    const chosen = screen.getByRole('button', { name: '두폼가, 2명, 한 명 빼기' }).closest('li');
     expect(chosen?.className).toContain('rr-spick-pickup');
     await click(screen.getByRole('button', { name: '저장' }));
     const put = server.sent.find((request) => request.method === 'PUT');
@@ -989,7 +989,7 @@ describe('the form, live (63.6)', () => {
   it('asks for the tags when two pickups leave the rule unsure', async () => {
     serve({ 'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()) });
     await open('/me/recruitment/1');
-    await click(screen.getByRole('button', { name: '학생가(수영복), ×1 추가' }));
+    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
     await type('시작 스택', '90');
     expect(
       screen.getByText('이 배너에서 픽업이 2번 나와 어느 쪽이 100번째였는지 알 수 없어요.'),

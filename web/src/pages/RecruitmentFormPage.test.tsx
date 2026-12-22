@@ -155,12 +155,12 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     expect(screen.queryByRole('textbox', { name: /★3 수/ })).toBeNull();
 
     await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '코토네, ×1 추가' }));
+    await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '미카 추가' }));
     expect(tally().textContent).toBe('★3 3명');
     const tiles = within(chosen()).getAllByRole('button', { name: /한 명 빼기$/ });
     expect(tiles).toEqual(
-      ['코토네, ×2, 한 명 빼기', '미카, 한 명 빼기'].map((name) =>
+      ['코토네, 2명, 한 명 빼기', '미카, 한 명 빼기'].map((name) =>
         within(chosen()).getByRole('button', { name }),
       ),
     );
@@ -170,11 +170,13 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
       button.querySelector('.rr-count-badge .plate-tag')?.className;
     expect(tagOf(tiles[0])).toBe('plate-tag is-info is-soft is-s');
     expect(within(tiles[0]).getByText('×2')).toBeTruthy();
+    // The tag is seen, not read: the name says "{n}명" (design 72.3, review item 9).
+    expect(tiles[0].querySelector('.rr-count-badge')?.getAttribute('aria-hidden')).toBe('true');
     expect(tagOf(tiles[1])).toBeUndefined();
     const grid = screen.getByRole('list', { name: '★3 학생' });
-    const pickerKoto = within(grid).getByRole('button', { name: '코토네, ×2 추가' });
+    const pickerKoto = within(grid).getByRole('button', { name: '코토네 추가' });
     expect(tagOf(pickerKoto)).toBe('plate-tag is-info is-soft is-s');
-    expect(tagOf(within(grid).getByRole('button', { name: '미카, ×1 추가' }))).toBe(
+    expect(tagOf(within(grid).getByRole('button', { name: '미카 추가' }))).toBe(
       'plate-tag is-info is-soft is-s',
     );
     expect(
@@ -228,6 +230,39 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     expect(
       screen.getByRole('button', { name: '코토네 추가' }).getAttribute('aria-disabled'),
     ).toBeNull();
+  });
+
+  it('refuses more picks than pulls at save, at the picks, and sends nothing (review FIX 2)', async () => {
+    const server = serve();
+    await open('/me/recruitment/3');
+    type('청휘석', '10');
+    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await click(screen.getByRole('button', { name: '미카 추가' }));
+    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    type('청휘석', '2');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const error = screen.getByText('고른 ★3 학생은 모집 수보다 많을 수 없어요.');
+    expect(document.activeElement).toBe(error);
+    expect(putOf(server)).toBeUndefined();
+  });
+
+  it('does not warn on reopening for a New student the record itself put in 내 학생 (review FIX 3)', async () => {
+    const saved = record({
+      banner: banner({ id: 3, recorded: true }),
+      star3Count: 1,
+      students: [{ studentId: 7, kind: 'other', pityTag: null, tagSource: 'auto', isNew: true }],
+    });
+    serve({
+      'GET /api/v1/me/recruitment/records/3': () => Response.json(page({ record: saved })),
+      'GET /api/v1/me/students': () => Response.json({ students: [mine(7)] }),
+    });
+    await open('/me/recruitment/3');
+    expect(screen.queryByText(/이미 내 학생에 있어요/)).toBeNull();
+    // Turned off and on again in this edit: now it is a choice to check.
+    const corner = screen.getByRole('button', { name: '코토네 New 표시' });
+    await click(corner);
+    await click(corner);
+    expect(screen.getByText(/이미 내 학생에 있어요/)).toBeTruthy();
   });
 
   it('stops at the pulls with a quiet line', async () => {
@@ -346,6 +381,10 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     await open('/me/recruitment/3');
     expect(tally().textContent).toBe('★3 3명');
     expect(screen.getByText('저장된 수')).toBeTruthy();
+    // 저장할 내용 says the same count as the head (review minor 6).
+    const summary = screen.getByRole('heading', { name: '저장할 내용' }).closest('section, aside');
+    expect(summary?.textContent).toContain('3명');
+    expect(summary?.textContent).not.toContain('1명');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     expect(tally().textContent).toBe('★3 2명');
     expect(screen.queryByText('저장된 수')).toBeNull();
@@ -427,6 +466,13 @@ describe('설정 and the old rule (72.6)', () => {
       'true',
     );
     expect(within(settings).getByRole('button', { name: '천장 계산 도움말' })).toBeTruthy();
+    // Help text 4 (72.5, approved): beside the setting, ending at its example.
+    await click(within(settings).getByRole('button', { name: 'New 학생을 내 학생에 도움말' }));
+    const note = within(settings).getByRole('note');
+    expect(note.textContent).toContain('그림 왼쪽 위를 누르거나 N 키로 켜고 꺼요.');
+    expect(note.textContent).toContain(
+      '예: 처음 나온 학생 → New 켜짐 → 저장 → 내 학생에 ★3으로 추가',
+    );
     expect(screen.getByRole('button', { name: '나온 ★3 도움말' })).toBeTruthy();
   });
 });
@@ -482,16 +528,39 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     expect(router.state.location.pathname).toBe('/me/recruitment');
   });
 
+  it('says the setting failed on its own when the add went through (review minor 5)', async () => {
+    serve({
+      ...saving({ offered: [7], added: [] }),
+      'POST /api/v1/me/students/add': () => Response.json({ students: [mine(7)] }),
+      'PUT /api/v1/me/recruitment/settings': () => new Response(null, { status: 500 }),
+    });
+    const router = await open('/me/recruitment/3');
+    type('청휘석', '10');
+    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await click(screen.getByRole('button', { name: '저장' }));
+    await click(
+      screen.getByRole('checkbox', { name: '앞으로 모든 모집 기록에서 묻지 않고 바로 추가' }),
+    );
+    await click(screen.getByRole('button', { name: '추가' }));
+    expect(screen.queryByText(/내 학생에 추가하지 못했습니다/)).toBeNull();
+    expect(screen.getByText(/바로 추가로 바꾸지 못했습니다/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/me/recruitment');
+  });
+
   it('건너뛰기 adds nothing, does not switch, and opens the list', async () => {
     const server = serve(saving({ offered: [7], added: [] }));
     const router = await open('/me/recruitment/3');
     type('청휘석', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '저장' }));
+    // The question is read once: its state leaves the address at once (review minor 4).
+    expect(router.state.location.state?.ask).toBeUndefined();
     await click(screen.getByRole('button', { name: '건너뛰기' }));
     expect(server.sent.some((request) => request.method === 'POST')).toBe(false);
     expect(server.sent.some((request) => request.url.endsWith('/settings'))).toBe(false);
     expect(router.state.location.pathname).toBe('/me/recruitment');
+    // Back does not return to the question: the list replaced the record's entry.
+    expect(router.state.historyAction).toBe('REPLACE');
   });
 
   it('with 바로 추가 opens the list with the notice, and 되돌리기 removes only the unchanged rows', async () => {
@@ -517,6 +586,8 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     // 미카 was edited since the add (T2): kept.
     expect(deletes.map((request) => request.url)).toEqual(['/api/v1/me/students/7']);
     expect(screen.queryByText(/내 학생에 추가했어요/)).toBeNull();
+    // Read once: a reload does not bring the notice back (review minor 4).
+    expect(router.state.location.state?.added).toBeUndefined();
   });
 
   it('with nothing to offer opens the list as before', async () => {

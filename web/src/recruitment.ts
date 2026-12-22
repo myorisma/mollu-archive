@@ -378,6 +378,7 @@ export type FieldName =
   | 'ticketPulls'
   | 'freePulls'
   | 'star3Count'
+  | 'students'
   | 'startStack'
   | 'endStack';
 
@@ -396,6 +397,10 @@ export function validate(form: RecordForm, stack: BannerStack | null): FieldErro
   const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
   if (form.studentsUnnamed && numberOf(form.star3Count) > pulls) {
     errors.push({ field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' });
+  }
+  // Named picks: the server takes no more copies than pulls (plan 6.1).
+  if (!form.studentsUnnamed && form.students.length > pulls) {
+    errors.push({ field: 'students', text: '고른 ★3 학생은 모집 수보다 많을 수 없어요.' });
   }
   const stacks: FieldName[] =
     stack === 'full' ? ['startStack', 'endStack'] : stack === 'endOnly' ? ['endStack'] : [];

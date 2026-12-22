@@ -260,6 +260,19 @@ describe('the form', () => {
       { field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' },
       { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },
     ]);
+    // Named picks past the pulls (review FIX 2).
+    const three = [101, 7, 8].map((studentId) => ({
+      studentId,
+      kind: 'other' as const,
+      pityTag: null,
+      isNew: false,
+    }));
+    expect(
+      validate(
+        { ...form, gemPulls: '2', studentsUnnamed: false, endStack: '', students: three },
+        'full',
+      ),
+    ).toEqual([{ field: 'students', text: '고른 ★3 학생은 모집 수보다 많을 수 없어요.' }]);
     // With students named the count is theirs: nothing to refuse.
     expect(validate({ ...form, gemPulls: '2', studentsUnnamed: false }, 'full')).toEqual([
       { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },

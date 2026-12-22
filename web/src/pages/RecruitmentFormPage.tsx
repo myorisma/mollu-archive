@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccount } from '../account';
 import {
@@ -147,7 +148,15 @@ const fieldId = (field: FieldName) => `rr-field-${field}`;
 
 function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const navigate = useNavigate();
-  const askState = (useLocation().state as AskState | null)?.ask ?? null;
+  const location = useLocation();
+  // Read once: a reload or Back must not ask again (review minor 4).
+  const [askState, setAskState] = useState<AskState['ask'] | null>(null);
+  useEffect(() => {
+    const ask = (location.state as AskState | null)?.ask;
+    if (!ask) return;
+    setAskState(ask);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location, navigate]);
   const toast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -324,7 +333,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     if (busy) return;
     const stack = page ? bannerStack(page.banner) : null;
     const found = validate(form, stack);
-    setErrors(found);
+    // Drawn at once, so an error that shows only when refused (the picks) can take the focus.
+    flushSync(() => setErrors(found));
     if (found.length > 0) {
       document.getElementById(fieldId(found[0].field))?.focus();
       return;
@@ -442,7 +452,10 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               busy={busy}
               asked={askState}
               onAnswered={() =>
-                navigate(LIST, { state: { savedBanner: page?.banner.id } satisfies SavedState })
+                navigate(LIST, {
+                  replace: true,
+                  state: { savedBanner: page?.banner.id } satisfies SavedState,
+                })
               }
               onDeleted={() => {
                 toast('done', '기록을 삭제했습니다.');
@@ -704,6 +717,16 @@ const TERMS = {
   example: '예: 스택 100에서 픽업이 나오면 반천장, 120에서 나오면 그냥 나옴이에요.',
 };
 
+/** Help text 4 (72.5, approved 2026-12-22): New and 내 학생, beside the setting. */
+const NEW_HELP = {
+  lines: [
+    'New는 이 모집에서 처음 얻은 학생 표시예요. 내 학생에 없는 학생은 처음부터 켜져 있어요.',
+    '그림 왼쪽 위를 누르거나 N 키로 켜고 꺼요.',
+    '매번 묻기: 저장한 뒤 New 학생을 내 학생에 추가할지 물어요. 바로 추가: 묻지 않고 저장할 때 추가하고, 되돌리기로 취소할 수 있어요.',
+  ],
+  example: '예: 처음 나온 학생 → New 켜짐 → 저장 → 내 학생에 ★3으로 추가',
+};
+
 /** Help text 2 (72.5): the rule before 2026-11-10, its example with the banner's pickup. */
 const oldRule = (name: string) => ({
   lines: [
@@ -832,7 +855,16 @@ function StarPart({
               students: setNew(before.students, studentId, isNew),
             }))
           }
+          savedNew={(page.record?.students ?? [])
+            .filter((each) => each.isNew)
+            .map((each) => each.studentId)}
         />
+      )}
+      {errorOf('students') && (
+        // The focus target of a save refused for too many picks (plan 6.1).
+        <p id={fieldId('students')} className="hint error" tabIndex={-1}>
+          {errorOf('students')}
+        </p>
       )}
     </section>
   );
@@ -904,9 +936,14 @@ function SettingsPart({
           </div>
         )}
         {!form.studentsUnnamed && (
-          <div className="rr-setting-row">
-            <span className="rr-setting-label" id={addId}>
-              New 학생을 내 학생에
+          <div className="rr-setting-row has-help">
+            <span className="rr-setting-label">
+              <span id={addId}>New 학생을 내 학생에</span>
+              <InlineHelp
+                label="New 학생을 내 학생에"
+                lines={NEW_HELP.lines}
+                example={NEW_HELP.example}
+              />
             </span>
             <TogglePlate<AddNewStudents>
               role="group"
@@ -1325,7 +1362,8 @@ function Summary({
         <div>
           <dt>★3</dt>
           <dd>
-            {star3Of(form)}명 <small>픽업 {pickupCount}</small>
+            {storedCount(page?.record ?? null, form) ?? star3Of(form)}명{' '}
+            <small>픽업 {pickupCount}</small>
           </dd>
         </div>
         <div>
@@ -1412,13 +1450,20 @@ function AddConfirm({
     setSending(true);
     try {
       await addMyStudents(studentIds, { star: 3, recruitedOn });
-      if (always) await saveRecruitmentSettings({ addNewStudents: 'auto' });
     } catch (error) {
       setSending(false);
       toast('error', `내 학생에 추가하지 못했습니다.${httpText(error)}`);
       return;
     }
     toast('done', '내 학생에 추가했습니다.');
+    if (always) {
+      try {
+        await saveRecruitmentSettings({ addNewStudents: 'auto' });
+      } catch (error) {
+        // The add went through; only the setting failed (review minor 5).
+        toast('error', `설정을 바로 추가로 바꾸지 못했습니다.${httpText(error)}`);
+      }
+    }
     onAnswered();
   }
   return (
