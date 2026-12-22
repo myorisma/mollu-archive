@@ -130,6 +130,12 @@ class IconsController(
                     pickup = url(UiIconKind.GACHA, "pickup"),
                     new = url(UiIconKind.GACHA, "new"),
                 ),
+            giftGrade =
+                GiftGradeIcons(
+                    best = url(UiIconKind.GIFT_GRADE, "best"),
+                    love = url(UiIconKind.GIFT_GRADE, "love"),
+                    like = url(UiIconKind.GIFT_GRADE, "like"),
+                ),
         )
     }
 }
@@ -165,6 +171,8 @@ data class IconsResponse(
      * `ui/school/` is taken down.
      */
     val school: Map<String, String?>,
+    /** The favourite gifts' grade faces, best to like (design standard 68.8). */
+    val giftGrade: GiftGradeIcons,
 )
 
 data class TerrainIcons(
@@ -260,4 +268,11 @@ data class GachaIcons(
     val pickup: String?,
     /** "New", the sticker on a 신규 pickup student; the text "New" when it is null or fails. */
     val new: String?,
+)
+
+/** The three gift-grade faces: each is null without a picture or under a takedown. */
+data class GiftGradeIcons(
+    val best: String?,
+    val love: String?,
+    val like: String?,
 )
