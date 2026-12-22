@@ -315,6 +315,11 @@ export function startFakeOidc(port = 0): Promise<Server> {
   }
 
   const server = createServer((request, response) => {
+    // No connection is kept for the next request. Node closes an idle one after 6 s (keepAliveTimeout
+    // and its buffer), while the JAR's HTTP client keeps it for 30 s and does not send a POST again
+    // on a connection the other end has just closed: a /token call at that moment failed the login
+    // (`?login=error`) when two logins came about 6 s apart.
+    response.setHeader('Connection', 'close');
     handle(request, response).catch((error: unknown) => {
       console.error('fake-oidc:', error);
       if (!response.headersSent) sendJson(response, 500, { error: 'server_error' });
