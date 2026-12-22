@@ -416,6 +416,18 @@ describe('AdminSchedulePage', () => {
       expect((used as HTMLInputElement).checked).toBe(true);
     });
 
+    it('keeps the picked other-region picture listed and selected when the checkbox is turned off', async () => {
+      const { group } = await previewOne('kr', [picture(KR_C1), picture(JP_C1)], {
+        pictureKey: JP_C1,
+      });
+      const check = within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' });
+      fireEvent.click(check);
+      expect((check as HTMLInputElement).checked).toBe(false);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
+      const used = within(group).getByRole('radio', { name: /jp-p2-vol2-fake-c1/ });
+      expect((used as HTMLInputElement).checked).toBe(true);
+    });
+
     it('says so above the checkbox when the region has no picture', async () => {
       const { group } = await previewOne('kr', [picture(JP_C1)]);
       expect(names(group)).toEqual(['그림 없음']);

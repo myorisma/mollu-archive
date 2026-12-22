@@ -521,9 +521,9 @@ function ChapterPicture({
       url: picture.url,
       label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
     })),
-    ...(showOther
+    ...(pictures.some((picture) => isOther(picture.key) && (showOther || picture.key === shown))
       ? pictures
-          .filter((picture) => isOther(picture.key))
+          .filter((picture) => isOther(picture.key) && (showOther || picture.key === shown))
           .map((picture) => ({
             key: picture.key,
             url: picture.url,
