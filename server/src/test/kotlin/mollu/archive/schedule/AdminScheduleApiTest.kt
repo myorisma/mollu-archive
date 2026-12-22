@@ -243,7 +243,7 @@ class AdminScheduleApiTest : TacticDbTest() {
         assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
     }
 
-    /** Spec 6.2 v1.185: a 전술대항전 entry has a season from 1 and, optionally, one of the twelve map keys. */
+    /** Spec 6.2 v1.185: a 전술 대회 entry has a season from 1 and, optionally, one of the twelve map keys. */
     @Test
     fun `a tactical challenge entry takes a season and an optional map key of the twelve`() {
         val bad =

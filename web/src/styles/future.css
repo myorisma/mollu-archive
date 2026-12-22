@@ -399,7 +399,7 @@
   }
 }
 
-/* 전술대항전 (52.6): the season's map, centred, fading out at its left under the ground and the
+/* 전술 대회 (52.6): the season's map, centred, fading out at its left under the ground and the
    scrim; no boss picture. */
 .future-card.is-arena .ig-art {
   display: none;
@@ -590,7 +590,7 @@
     font-size: 1.125rem;
   }
 
-  /* 전술대항전 stacked (52.1, 52.6): no art box; the season's map fills the card, here whole and
+  /* 전술 대회 stacked (52.1, 52.6): no art box; the season's map fills the card, here whole and
      not faded at its left. */
   .future-card.is-arena .ig-bg:not(.is-fallback) {
     mask-image: none;
