@@ -17,6 +17,7 @@ import mollu.archive.basedata.images.UiIconCopier
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
 import mollu.archive.recruitment.RecruitmentBannerImport
+import mollu.archive.recruitment.RecruitmentEventProposal
 import org.slf4j.LoggerFactory
 import org.springframework.boot.Banner
 import org.springframework.boot.WebApplicationType
@@ -147,6 +148,12 @@ enum class BaseDataCommand(
      * 9 step 5). Sends no request. Run after the import (the pickup students must be there).
      */
     IMPORT_RECRUITMENT_BANNERS("import-recruitment-banners"),
+
+    /**
+     * Writes the banner to event proposal of every row of the banner file, for a person to check
+     * against the notices (old rule and banner pictures plan 4.3). Sends no request, writes no banner.
+     */
+    PROPOSE_RECRUITMENT_EVENTS("propose-recruitment-events"),
 }
 
 /**
@@ -259,6 +266,10 @@ object BaseDataCli {
 
                 BaseDataCommand.IMPORT_RECRUITMENT_BANNERS -> {
                     it.getBean(RecruitmentBannerImport::class.java).run()
+                }
+
+                BaseDataCommand.PROPOSE_RECRUITMENT_EVENTS -> {
+                    it.getBean(RecruitmentEventProposal::class.java).run()
                 }
             }
         }

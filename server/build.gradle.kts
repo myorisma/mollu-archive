@@ -634,6 +634,17 @@ tasks.register<BootRun>("importRecruitmentBanners") {
     args("import-recruitment-banners")
 }
 
+// `mollu recruitment-event-proposal`: writes the banner to event proposal of the banner file from the
+// development database to storage/recruitment-event-proposal.md (old rule and banner pictures plan 4.3).
+tasks.register<BootRun>("proposeRecruitmentEvents") {
+    description = "Writes the proposed event run of every banner in recruitment-banners.json, for review."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("propose-recruitment-events")
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
     // The WebP encoder loads a native library: `java -jar` reads this as --enable-native-access.

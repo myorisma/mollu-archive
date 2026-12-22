@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.security.SecurityConfig
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
@@ -15,8 +16,10 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.time.OffsetDateTime
 
 /**
  * The recruitment banner admin API (recruitment record plan 7; spec 7 `/admin/recruitment/banners`):
@@ -29,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController
 @PreAuthorize("hasRole('${SecurityConfig.ADMIN}')")
 class AdminRecruitmentController(
     private val banners: RecruitmentBanners,
+    private val proposal: RecruitmentEventProposal,
 ) {
     @GetMapping
     @ApiResponse(
@@ -107,6 +111,24 @@ class AdminRecruitmentController(
         @PathVariable id: Long,
         @RequestBody body: RecruitmentBannerInput,
     ): AdminRecruitmentBanner = banners.correct(id, body)
+
+    @GetMapping("/event-proposal")
+    @ApiResponse(
+        responseCode = "200",
+        description =
+            "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures " +
+                "plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts " +
+                "that day. A proposal only: the person checks it against the notice.",
+        content = [Content(schema = Schema(implementation = AdminRecruitmentEventProposal::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden`, not the admin.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    fun eventProposal(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) startsAt: OffsetDateTime,
+    ): AdminRecruitmentEventProposal = proposal.propose(startsAt)
 
     private companion object {
         const val PROBLEM = MediaType.APPLICATION_PROBLEM_JSON_VALUE
