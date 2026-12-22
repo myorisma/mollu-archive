@@ -2,6 +2,7 @@ package mollu.archive.schedule
 
 import io.swagger.v3.oas.annotations.media.Schema
 import mollu.archive.jooq.tables.records.UpdateNoticesRecord
+import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.UPDATE_NOTICES
 import org.jooq.DSLContext
 import java.time.Instant
@@ -28,6 +29,11 @@ data class UpdateNoticeView(
     /** `YYYY-MM-DD`. */
     val noticeDate: String,
     val sourceUrl: String,
+    /**
+     * The schedule entries saved under the same address and region (plan 5.1): 0 shows an address
+     * that does not match its draft's, so the home draws a plain title line.
+     */
+    val itemCount: Int,
 )
 
 /**
@@ -165,6 +171,11 @@ class UpdateNotices(
             region = ScheduleRegion.fromCode(record.region!!)!!,
             noticeDate = record.noticeDate!!.toString(),
             sourceUrl = record.sourceUrl!!,
+            itemCount =
+                dsl.fetchCount(
+                    SCHEDULE_ENTRIES,
+                    SCHEDULE_ENTRIES.SOURCE_URL.eq(record.sourceUrl).and(SCHEDULE_ENTRIES.REGION.eq(record.region)),
+                ),
         )
 
     companion object {

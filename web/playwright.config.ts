@@ -126,6 +126,9 @@ const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 /** The rail's fixed flyouts and labels beside its scroll box, in every engine (direction.md 31.2). */
 const RAIL = /[\\/]rail\.spec\.ts$/;
 
+/** 업데이트 소식's notice that opens into its items (direction.md 71.6), in WebKit too. */
+const HOME_UPDATE_NOTE = /[\\/]home-update-note\.spec\.ts$/;
+
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
  * main release (`gradlew e2eRelease`, `mollu e2e-release`). The run for each pull request
@@ -195,6 +198,7 @@ export default defineConfig({
         RECRUITMENT,
         SIDEBAR_PLACE,
         RAIL,
+        HOME_UPDATE_NOTE,
         FONT_METRICS,
       ],
     },

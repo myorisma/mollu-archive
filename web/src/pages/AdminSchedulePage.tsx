@@ -1306,6 +1306,19 @@ function UpdateNoticesSection() {
                 <ExternalIcon />
                 {notice.title}
               </a>{' '}
+              {/* The home opens a Korean notice into the items under its address (design 71.6):
+                  0 shows an address that does not match its draft's. */}
+              {notice.region === 'kr' && (
+                <>
+                  <span
+                    className={
+                      notice.itemCount > 0 ? 'update-notice-count' : 'update-notice-count is-none'
+                    }
+                  >
+                    {notice.itemCount > 0 ? `일정 ${notice.itemCount}개` : '연결된 일정 없음'}
+                  </span>{' '}
+                </>
+              )}
               <button
                 type="button"
                 className="text-action"

@@ -596,6 +596,15 @@ describe('the type', () => {
       '.home-story-title: var(--size-2xs)',
       '.home-story-text small: var(--size-2xs)',
       '.home-updates-board: var(--size-2xs)',
+      // 업데이트 소식's open notice: the count, the 점검 plate, each row's top line and sub line,
+      // and "공식 공지" (direction.md 71.6).
+      '.home-note-count: var(--size-2xs)',
+      '.home-note-maint-k: var(--size-2xs)',
+      '.home-note-kind: var(--size-2xs)',
+      '.home-note-run: var(--size-2xs)',
+      '.home-note-until: var(--size-2xs)',
+      '.home-note-sub: var(--size-2xs)',
+      '.home-note-src: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
       '.home-links dt: var(--size-2xs)',
@@ -1182,6 +1191,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.account-state.is-linked::before',
     // The home's face chips, 28px round (direction.md 62.3).
     '.home-chip img, .home-chip-none',
+    // 업데이트 소식's pickup face chips, 24px round (direction.md 71.6).
+    '.home-note-face img, .home-note-noface',
     // The toast's 20px round mark (direction.md 65.4).
     '.toast-mark',
     // 내 모집 기록's round faces and the warnings' round "!" (direction.md 63.4, 63.5, 63.6).

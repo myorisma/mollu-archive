@@ -34,7 +34,7 @@ class AdminUpdateNoticesApiTest : TacticDbTest() {
 
     @BeforeEach
     fun clearNotices() {
-        dsl.execute("truncate table update_notices restart identity")
+        dsl.execute("truncate table update_notices, schedule_entries restart identity")
         adminId = insertMember(TEST_ADMIN_SUBJECT, role = "admin")
     }
 
@@ -102,6 +102,35 @@ class AdminUpdateNoticesApiTest : TacticDbTest() {
         assertEquals(listOf(JP_URL, KR_URL), listed.map { it["sourceUrl"].asString() })
         assertEquals(listOf("jp", "kr"), listed.map { it["region"].asString() })
         assertEquals("メンテナンスのお知らせ", listed[0]["title"].asString())
+    }
+
+    @Test
+    fun `the list counts each notice's schedule entries under the same address and region`() {
+        create(notice(KR_URL, title = "일정 둘")).andExpect { status { isCreated() } }
+        create(notice(KR_URL_2, title = "일정 없음", date = "2026-12-02")).andExpect { status { isCreated() } }
+        create(notice(JP_URL, region = "jp", title = "日本", date = "2026-12-03")).andExpect { status { isCreated() } }
+        entry(KR_URL, "kr")
+        entry(KR_URL, "kr")
+        // The same address in the other region, and one that differs by a trailing "/": not counted.
+        entry(KR_URL, "jp")
+        entry("$KR_URL_2/", "kr")
+        entry(JP_URL, "jp")
+
+        val counts = list().associate { it["sourceUrl"].asString() to it["itemCount"].asInt() }
+        assertEquals(mapOf(KR_URL to 2, KR_URL_2 to 0, JP_URL to 1), counts)
+    }
+
+    private fun entry(
+        url: String,
+        region: String,
+    ) {
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values (?, date '2026-12-01', ?, 'maintenance', " +
+                "timestamptz '2026-12-02T02:00:00Z', timestamptz '2026-12-02T06:00:00Z', false, '{}'::jsonb, now())",
+            url,
+            region,
+        )
     }
 
     @Test

@@ -186,7 +186,7 @@ function HomeBody({
           <div className="home-stack">
             {home && <HomeMainStory story={home.mainStory} now={now} />}
             <HomeNews />
-            {home && <HomeUpdates news={home.updateNews} />}
+            {home && <HomeUpdates news={home.updateNews} now={now} />}
           </div>
         </div>
         <div className="home-bottom-row">

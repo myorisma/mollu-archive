@@ -42,6 +42,89 @@ const birthday = (id: number, day: number, name: string) => ({
   imageUrl: null,
 });
 
+type NewsItem = Home['updateNews']['kr'][number];
+type Entry = NewsItem['entries'][number];
+
+const NO_NAMES: NewsItem['names'] = { students: [], bosses: [], events: [], multiFloorRaids: [] };
+
+function plain(title: string, noticeDate: string, path: string): NewsItem {
+  return {
+    title,
+    noticeDate,
+    sourceUrl: `https://example.com/${path}`,
+    entries: [],
+    names: NO_NAMES,
+    faces: [],
+  };
+}
+
+const NOTE_TITLE = '12/22(화) 가짜 업데이트 상세 안내';
+// 12월 22일 11:00 ~ 15:00 in Korea, then the items; typed out of the kind order on purpose.
+const AFTER = { startsAt: '2026-12-22T15:00+09:00', afterMaintenance: true } as const;
+const UNTIL = '2027-01-05T10:59+09:00';
+const NOTE_ENTRIES: Entry[] = [
+  { kind: 'maintenance', startsAt: '2026-12-22T11:00+09:00', endsAt: '2026-12-22T15:00+09:00' },
+  { kind: 'pickup', ...AFTER, endsAt: UNTIL, studentIds: [1], runType: 'first' },
+  { kind: 'pickup', ...AFTER, endsAt: UNTIL, studentIds: [2, 3], runType: 'rerun' },
+  {
+    kind: 'main_story',
+    ...AFTER,
+    part: 2,
+    volume: 'Vol.2 가짜 편',
+    chapter: 1,
+    half: 'second',
+    chapterTitle: '가짜 부제',
+  },
+  { kind: 'event', ...AFTER, endsAt: UNTIL, eventId: 801, runType: 'rerun' },
+  {
+    kind: 'time_attack',
+    ...AFTER,
+    endsAt: '2026-12-29T03:59+09:00',
+    dungeonType: 'shooting',
+    terrain: 'outdoor',
+    armorTypes: ['special'],
+  },
+  {
+    kind: 'grand_assault',
+    startsAt: '2026-12-29T11:00+09:00',
+    endsAt: UNTIL,
+    bossKey: 'fake',
+    terrain: 'street',
+    armorTypes: ['light', 'elastic'],
+  },
+  { kind: 'event', startsAt: '2026-12-29T11:00+09:00', eventId: 802, runType: 'permanent' },
+];
+
+const NOTE_NEWS: NewsItem[] = [
+  {
+    ...plain(NOTE_TITLE, '2026-12-21', 'kr/3'),
+    entries: NOTE_ENTRIES,
+    names: {
+      students: [
+        { id: 1, name: '가짜학생가' },
+        { id: 2, name: '가짜학생나' },
+        { id: 3, name: '가짜학생다' },
+      ],
+      bosses: [{ key: 'fake', name: '가짜보스' }],
+      events: [
+        { id: 801, name: '가짜 여름 이벤트' },
+        { id: 802, name: '가짜 상시 이벤트' },
+      ],
+      multiFloorRaids: [],
+    },
+    faces: [
+      { id: 1, imageUrl: '/images/students/icon/1.webp' },
+      { id: 2, imageUrl: null },
+      { id: 3, imageUrl: null },
+    ],
+  },
+  {
+    ...plain('가짜 업데이트 공지', '2026-12-07', 'kr/2'),
+    entries: [{ kind: 'other', startsAt: '2026-12-08T15:00+09:00', label: '가짜 항목' }],
+  },
+  plain('가짜 밸런스 패치 안내', '2026-12-05', 'kr/1'),
+];
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   // 12월 16일 12:00 in Korea.
@@ -80,20 +163,10 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     stubFetch({
       updateNews: {
         kr: [
-          {
-            title: '12/22(화) 업데이트 상세 안내',
-            noticeDate: '2026-12-21',
-            sourceUrl: 'https://example.com/kr/2',
-          },
-          { title: long, noticeDate: '2026-12-14', sourceUrl: 'https://example.com/kr/1' },
+          plain('12/22(화) 업데이트 상세 안내', '2026-12-21', 'kr/2'),
+          plain(long, '2026-12-14', 'kr/1'),
         ],
-        jp: [
-          {
-            title: 'テストのお知らせ',
-            noticeDate: '2026-12-08',
-            sourceUrl: 'https://example.com/jp/1',
-          },
-        ],
+        jp: [plain('テストのお知らせ', '2026-12-08', 'jp/1')],
       },
     });
     render(<App />);
@@ -145,7 +218,7 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     stubFetch({
       updateNews: {
         kr: [],
-        jp: [{ title: 'テスト', noticeDate: '2026-12-08', sourceUrl: 'https://example.com/jp/1' }],
+        jp: [plain('テスト', '2026-12-08', 'jp/1')],
       },
     });
     render(<App />);
@@ -165,6 +238,87 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     expect(within(block).getAllByText('아직 올린 공지가 없습니다.')).toHaveLength(2);
     // 게임 업데이트 노트 is gone (design 71.1).
     expect(screen.queryByRole('heading', { name: '게임 업데이트 노트' })).toBeNull();
+  });
+
+  it('opens the newest Korean notice with items into its 점검 line and start groups, rows in kind order', async () => {
+    stubFetch({ updateNews: { kr: NOTE_NEWS, jp: [plain('テスト', '2026-12-08', 'jp/1')] } });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '업데이트 소식' });
+    const korea = within(block).getByRole('region', { name: /^한국\s?서버$/ });
+    const notes = [...korea.querySelectorAll('details')];
+    // Two notices with items; the plain one stays a title link.
+    expect(notes).toHaveLength(2);
+    expect(notes.map((note) => note.open)).toEqual([true, false]);
+    const summary = notes[0].querySelector('summary') as HTMLElement;
+    expect(summary.querySelector('time')?.textContent).toBe('12월 21일');
+    // The title is plain text in the summary, whole in its title; the count counts the 점검 too.
+    expect(summary.querySelector('a')).toBeNull();
+    expect(summary.querySelector('.home-note-title')?.getAttribute('title')).toBe(NOTE_TITLE);
+    expect(summary.querySelector('.home-note-count')?.textContent).toBe('8개');
+    expect(notes[1].querySelector('.home-note-count')?.textContent).toBe('1개');
+
+    expect(notes[0].querySelector('.home-note-maint')?.textContent).toBe(
+      '점검12월 22일 11:00 ~ 15:00',
+    );
+    const groups = [...notes[0].querySelectorAll('.home-note-group')];
+    expect(groups.map((group) => group.querySelector('h5')?.textContent)).toEqual([
+      '12월 22일 점검 후부터',
+      '12월 29일 11:00부터',
+    ]);
+    const rows = (group: Element) =>
+      [...group.querySelectorAll('.home-note-row')].map((row) =>
+        [
+          ...row.querySelectorAll(
+            '.home-note-kind, .home-note-run, .home-note-until, .home-note-name, .home-note-face, .home-note-sub',
+          ),
+        ]
+          .map((part) => part.textContent)
+          .join('|'),
+      );
+    // The 미래시 kind order, not the order the admin typed them.
+    expect(rows(groups[0])).toEqual([
+      '이벤트|복각|~ 2027년 1월 5일|가짜 여름 이벤트',
+      '메인 스토리|2부 Vol.2 가짜 편 1장 후반|「가짜 부제」',
+      '종합전술시험|~ 12월 29일|사격 시험|야외 · 특수장갑',
+      '픽업|신규|~ 2027년 1월 5일|가짜학생가',
+      '픽업|복각|~ 2027년 1월 5일|가짜학생나|가짜학생다',
+    ]);
+    expect(rows(groups[1])).toEqual([
+      '이벤트|상시|가짜 상시 이벤트',
+      '대결전|~ 2027년 1월 5일|가짜보스|시가지 · 경장갑 · 탄력장갑',
+    ]);
+    // A face chip: the picture is decoration, the name follows.
+    const face = notes[0].querySelector('.home-note-face img') as HTMLImageElement;
+    expect(face.getAttribute('alt')).toBe('');
+    expect(face.getAttribute('src')).toBe('/images/students/icon/1.webp');
+    const link = within(notes[0]).getByRole('link', { name: /^공식 공지\s?\(새 탭\)$/ });
+    expect(link.getAttribute('href')).toBe(NOTE_NEWS[0].sourceUrl);
+    expect(link.getAttribute('target')).toBe('_blank');
+
+    // The notice without items: the 71.5 line, no count, no chevron.
+    const lines = [...korea.querySelectorAll('.home-updates-lines > li')];
+    expect(lines[2].querySelector('details')).toBeNull();
+    expect(
+      within(lines[2] as HTMLElement)
+        .getByRole('link')
+        .getAttribute('href'),
+    ).toBe(NOTE_NEWS[2].sourceUrl);
+    // Japanese notices stay titles only.
+    const japan = within(block).getByRole('region', { name: /^일본\s?서버$/ });
+    expect(japan.querySelector('details')).toBeNull();
+  });
+
+  it('keeps every notice closed once the last start of the newest one has passed', async () => {
+    // 12월 29일 11:00 in Korea: the last start.
+    vi.setSystemTime(new Date('2026-12-29T02:00:00Z'));
+    stubFetch({ updateNews: { kr: NOTE_NEWS, jp: [] } });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '업데이트 소식' });
+    const notes = [...block.querySelectorAll('details')];
+    expect(notes.map((note) => note.open)).toEqual([false, false]);
+    // A press opens one; it is a native disclosure.
+    fireEvent.click(notes[1].querySelector('summary') as HTMLElement);
+    expect(notes[1].open).toBe(true);
   });
 
   it('draws no 이번 달 생일 without a birthday', async () => {

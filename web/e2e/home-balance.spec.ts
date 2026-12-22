@@ -32,6 +32,10 @@ function birthdays(count: number): Home['birthdays'] {
 
 const NOTICE = (server: 'kr' | 'jp', n: number, title: string) => ({
   title,
+  // Titles only here; the notice that opens into its items is home-update-note.spec.ts's.
+  entries: [],
+  names: { students: [], bosses: [], events: [], multiFloorRaids: [] },
+  faces: [],
   noticeDate: `2026-12-0${n}`,
   sourceUrl:
     server === 'kr'
@@ -299,7 +303,8 @@ for (const [width, count, beside] of [
 // title in its title and its link's name.
 for (const [width, form] of [
   [1920, 'tiles'],
-  [1440, 'rows-under'],
+  // The story panel sits at the 21rem edge here (71.4), so the engines may pick either row form.
+  [1440, 'rows-under|rows'],
   [1366, 'rows-under'],
   [1280, 'rows-under'],
   [1000, 'tiles'],
@@ -319,7 +324,7 @@ for (const [width, form] of [
     const rows = await story
       .locator('.home-story-row')
       .evaluateAll((each) => each.map((row) => Math.round(row.getBoundingClientRect().height)));
-    expect((await storyForm(page)).form).toBe(form);
+    expect(form.split('|')).toContain((await storyForm(page)).form);
     // Both items the same height (the 16:9 box sets it).
     expect(Math.abs(rows[0] - rows[1])).toBeLessThanOrEqual(1);
     const lines = await page.locator('.home-updates-lines li').evaluateAll((each) =>
