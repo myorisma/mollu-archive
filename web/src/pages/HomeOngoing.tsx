@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
@@ -213,6 +213,38 @@ function Chip({ student }: { student: ForecastItem['students'][number] }) {
   );
 }
 
+/**
+ * 현재 픽업's side scroll of the groups, named. A tab stop only while the groups overflow it
+ * (axe scrollable-region-focusable): one group that fits has nothing to scroll. Measured again when
+ * the box or a group resizes; a new set of groups mounts a new box.
+ */
+function PickupsScroll({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const measure = () => setOverflows(element.scrollWidth > element.clientWidth);
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    for (const each of [element, ...element.children]) observer?.observe(each);
+    return () => observer?.disconnect();
+  }, []);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a scroll box for the groups
+    <div
+      ref={box}
+      className="home-pickups-scroll"
+      role="group"
+      aria-label="현재 픽업 목록"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the groups
+      tabIndex={overflows ? 0 : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 const groupKey = (group: PickupGroup) => `${group.startsAt}-${group.students[0]?.id ?? ''}`;
 
 /**
@@ -229,21 +261,14 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
         {current.length > 0 && (
           <div className="home-pickups-now">
             <p className="home-pickups-title">현재 픽업</p>
-            {/* biome-ignore lint/a11y/useSemanticElements: a scroll box for the groups */}
-            <div
-              className="home-pickups-scroll"
-              role="group"
-              aria-label="현재 픽업 목록"
-              // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the groups
-              tabIndex={0}
-            >
+            <PickupsScroll key={current.map(groupKey).join(' ')}>
               {current.map((group) => (
                 <div className="home-pickup-group" key={groupKey(group)}>
                   <GroupLine group={group} now={now} />
                   <PickupPortraits students={group.students} />
                 </div>
               ))}
-            </div>
+            </PickupsScroll>
           </div>
         )}
         {next.length > 0 && (
