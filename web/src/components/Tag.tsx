@@ -6,7 +6,7 @@ import { RECRUIT_KIND_LABELS } from '../labels';
 // notch holding the icon. `solid` for a category (한정, 페스 …), `soft` for a state (예정). The word
 // always carries the meaning; the colour and the icon only help.
 
-export type TagTone = 'fes' | 'limited' | 'welfare' | 'archive' | 'info';
+export type TagTone = 'fes' | 'limited' | 'regular' | 'welfare' | 'archive' | 'info';
 type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon';
 
 /** Each glyph is drawn centred on (6, 6) in a 12 × 12 box. */
@@ -64,7 +64,7 @@ export function Tag({
   size?: 'm' | 's';
 }) {
   return (
-    <span className={`plate-tag is-${tone} is-${look} is-${size}`}>
+    <span className={`plate-tag is-${tone} is-${look} is-${size}${glyph ? '' : ' is-plain'}`}>
       {glyph && (
         <span className="plate-tag-icon" aria-hidden="true">
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
