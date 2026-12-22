@@ -313,6 +313,11 @@ describe('the 미래시 kind colour', () => {
       'color-mix(in srgb, var(--kc) 35%, var(--ink))',
     );
   });
+
+  // Review of PR 377: "전술 대회" has a space, and the kind word sits in a flex row (.future-kind).
+  it('keeps the kind word on one line', () => {
+    expect(onlyRule('.future-k').get('white-space')).toBe('nowrap');
+  });
 });
 
 describe('the color tokens', () => {

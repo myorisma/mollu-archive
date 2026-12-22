@@ -115,6 +115,24 @@ class ScheduleJsonTest {
         }
     }
 
+    @Test
+    fun `a tactical challenge anchor writes only its one field and an old season reads without it`() {
+        for (anchor in listOf(
+            TacticalChallengeAnchor(eventId = 10300),
+            TacticalChallengeAnchor(pickupStudents = listOf(501, 502)),
+        )) {
+            val details = TacticalChallengeDetails(20, null, anchor)
+            assertEquals(details, ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, ScheduleJson.write(details)))
+        }
+        assertEquals(
+            """{"season":20,"mapKey":null,"anchor":{"eventId":10300}}""",
+            ScheduleJson.write(TacticalChallengeDetails(20, null, TacticalChallengeAnchor(eventId = 10300))),
+        )
+        assertEquals("""{"season":3,"mapKey":null}""", ScheduleJson.write(TacticalChallengeDetails(3, null)))
+        val old = """{"season": 3, "mapKey": null}"""
+        assertNull((ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, old) as TacticalChallengeDetails).anchor)
+    }
+
     /** Home plan 3a: a maintenance window is its period only, so its details are empty. */
     @Test
     fun `a maintenance window has no details`() {

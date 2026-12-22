@@ -9,7 +9,13 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { Baselines, ScheduleList, ScheduleNotice, SchedulePreview } from '../api';
+import type {
+  Baselines,
+  ForecastItem,
+  ScheduleList,
+  ScheduleNotice,
+  SchedulePreview,
+} from '../api';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -20,6 +26,8 @@ import {
   type Sent,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { item, sampleForecast } from '../testing/forecastFixtures';
+import { anchorOptions, withAnchor } from './AdminSchedulePage';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
@@ -545,5 +553,184 @@ describe('AdminSchedulePage', () => {
     render(<App />);
     expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+});
+
+// Plan 2026-12-22-tactical-challenge-jp-forecast 3.4 "Admin".
+describe('the 전술 대회 anchor pick', () => {
+  const JP_URL = 'https://bluearchive.jp/news/newsJump/1';
+  const season = (anchor?: { eventId?: number; pickupStudents?: number[] }) => ({
+    kind: 'tactical_challenge',
+    startsAt: '2026-10-01T11:00+09:00',
+    season: 20,
+    mapKey: null,
+    ...(anchor ? { anchor } : {}),
+  });
+  const draft = (anchor?: { eventId?: number; pickupStudents?: number[] }) =>
+    JSON.stringify({
+      sourceUrl: JP_URL,
+      noticeDate: '2026-10-01',
+      region: 'jp',
+      entries: [season(anchor)],
+    });
+
+  it('writes exactly one anchor into the season, or none', () => {
+    expect(JSON.parse(withAnchor(draft(), 0, { eventId: 10844 }) ?? '').entries[0].anchor).toEqual({
+      eventId: 10844,
+    });
+    expect(
+      JSON.parse(withAnchor(draft({ eventId: 10844 }), 0, { pickupStudents: [10001] }) ?? '')
+        .entries[0].anchor,
+    ).toEqual({ pickupStudents: [10001] });
+    expect(
+      JSON.parse(withAnchor(draft({ eventId: 1 }), 0, undefined) ?? '').entries[0],
+    ).not.toHaveProperty('anchor');
+    // No such entry, or no change: the text as it is.
+    expect(withAnchor(draft(), 1, { eventId: 1 })).toBe(draft());
+    expect(withAnchor(draft({ eventId: 1 }), 0, { eventId: 1 })).toBe(draft({ eventId: 1 }));
+    // A text the rewrite would not keep (a repeated field): null.
+    expect(
+      withAnchor(draft().replace('"season":20', '"season":20,"season":20'), 0, { eventId: 1 }),
+    ).toBeNull();
+  });
+
+  it('writes the nth season by start only, when two entries share a season', () => {
+    const two = JSON.stringify({
+      sourceUrl: JP_URL,
+      noticeDate: '2026-10-01',
+      region: 'jp',
+      entries: [
+        { ...season(), startsAt: '2026-10-08T11:00+09:00' },
+        { ...season(), startsAt: '2026-10-01T11:00+09:00' },
+      ],
+    });
+    // The preview lists 10-01 first: its second pick is the draft's first entry.
+    const entries = JSON.parse(withAnchor(two, 1, { eventId: 1 }) ?? '').entries;
+    expect(entries[0].anchor).toEqual({ eventId: 1 });
+    expect(entries[1]).not.toHaveProperty('anchor');
+  });
+
+  it('offers the 미래시 events and pickups and the draft pickups, a rerun by its own ID', () => {
+    const options = anchorOptions(
+      [
+        item({
+          kind: 'event',
+          startsAt: '2026-12-20T02:00:00Z',
+          event: { eventId: 844, name: '시험이벤트', runType: 'rerun' },
+          pickups: [
+            {
+              state: 'forecast',
+              startsAt: '2026-12-20T02:00:00Z',
+              endsAt: null,
+              afterMaintenance: false,
+              late: false,
+              students: [{ id: 10002, name: '학생나', runType: 'first' }],
+            },
+          ],
+        } as Partial<ForecastItem>),
+      ],
+      [
+        {
+          kind: 'pickup',
+          startsAt: '2026-10-01T11:00+09:00',
+          endsAt: '2026-10-15T11:00+09:00',
+          afterMaintenance: false,
+          studentIds: [10001],
+          runType: 'first',
+          eventBound: null,
+        },
+      ],
+      NAMES,
+    );
+    expect(options.map((option) => [option.label, option.anchor])).toEqual([
+      ['기준 없음', undefined],
+      ['픽업 · 시로코 · 이 초안 2026년 10월 1일 (목) 11:00', { pickupStudents: [10001] }],
+      ['이벤트 · 시험이벤트 · 복각 · 한국 12/20', { eventId: 10844 }],
+      ['픽업 · 학생나 · 한국 12/20', { pickupStudents: [10002] }],
+    ]);
+  });
+
+  it('previews the draft again with the picked anchor', async () => {
+    const jpNotice = (anchor?: { eventId?: number }) =>
+      ({
+        sourceUrl: JP_URL,
+        noticeDate: '2026-10-01',
+        region: 'jp',
+        savedAt: null,
+        entries: [{ ...season(anchor), endsAt: null, afterMaintenance: false }],
+      }) as ScheduleNotice;
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) => {
+        const anchor = (request.body as { entries: { anchor?: { eventId?: number } }[] }).entries[0]
+          .anchor;
+        return Response.json({ notice: jpNotice(anchor), names: NAMES });
+      },
+      'GET /api/v1/forecast': () =>
+        Response.json(
+          sampleForecast({
+            items: [
+              item({
+                kind: 'event',
+                startsAt: '2026-12-20T02:00:00Z',
+                event: { eventId: 900, name: '시험이벤트', runType: 'first' },
+              } as Partial<ForecastItem>),
+            ],
+          }),
+        ),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: draft() } });
+    fireEvent.click(button('미리보기'));
+
+    const pick = await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+    expect(
+      (within(pick).getByRole('radio', { name: '기준 없음' }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.click(await within(pick).findByRole('radio', { name: /시험이벤트/ }));
+    await waitFor(() =>
+      expect(
+        (
+          within(screen.getByRole('group', { name: '전술 대회 시즌 20 기준' })).getByRole('radio', {
+            name: /시험이벤트/,
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
+    const sent = server.sent.filter((request) => request.url.endsWith('/preview'));
+    const last = sent.at(-1);
+    expect(((last as Sent).body as { entries: { anchor?: unknown }[] }).entries[0].anchor).toEqual({
+      eventId: 900,
+    });
+    expect(screen.getByRole('table', { name: /미리보기/ }).textContent).toContain(
+      '기준 이벤트 900 (900)',
+    );
+  });
+
+  it('hides the picks once the draft is edited, until the next preview', async () => {
+    serve({
+      'POST /api/v1/admin/schedule/preview': () =>
+        Response.json({
+          notice: {
+            sourceUrl: JP_URL,
+            noticeDate: '2026-10-01',
+            region: 'jp',
+            savedAt: null,
+            entries: [{ ...season(), endsAt: null, afterMaintenance: false }],
+          },
+          names: NAMES,
+        }),
+      'GET /api/v1/forecast': () => Response.json(sampleForecast({ items: [] })),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: draft() } });
+    fireEvent.click(button('미리보기'));
+    await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+
+    fireEvent.change(draftField(), { target: { value: `${draft()} ` } });
+    expect(screen.queryByRole('group', { name: '전술 대회 시즌 20 기준' })).toBeNull();
+    fireEvent.click(button('미리보기'));
+    await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
   });
 });

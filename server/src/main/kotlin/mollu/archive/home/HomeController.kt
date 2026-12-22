@@ -7,12 +7,15 @@ import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.RaidPictureKind
 import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.schedule.ForecastCalculator
+import mollu.archive.schedule.ForecastSource
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryDetails
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.MainStoryPictures
 import mollu.archive.schedule.ScheduleEntries
 import mollu.archive.schedule.ScheduleEntryInput
+import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleNames
 import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.schedule.TacticalChallengeDetails
@@ -24,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import io.swagger.v3.oas.annotations.media.Content as MediaContent
@@ -36,7 +38,10 @@ data class HomeResponse(
     val updateNotes: List<HomeUpdateNote>,
     /** The latest main story chapter per region (spec 8, 11.1 v1.210). */
     val mainStory: HomeMainStory,
-    /** The predicted next 전술 대회 season; null when a confirmed one is entered or it cannot be worked out (spec 4.1). */
+    /**
+     * The predicted next 전술 대회 season, from the Japanese season's anchor (plan 2026-12-22 3.2);
+     * null when a confirmed one is to start or it cannot be worked out.
+     */
     val tacticalChallengeNext: HomeTacticalChallengeNext?,
 )
 
@@ -123,7 +128,7 @@ class HomeService(
             birthdays(now),
             updateNotes(entries, rows),
             mainStory(rows, now),
-            tacticalChallengeNext(rows, now),
+            tacticalChallengeNext(now),
         )
     }
 
@@ -217,30 +222,20 @@ class HomeService(
     }
 
     /**
-     * Spec 4.1: no prediction while a confirmed season starts after [now], or with fewer than two
-     * confirmed seasons. Otherwise the last start plus the interval between the last two starts, the
-     * season after the last; rolled forward by that interval (and one season each time) until it is
-     * after [now], so it is never a past date (AI pick, 2026-12-18).
+     * The 미래시's predicted next 전술 대회 season (plan 2026-12-22-tactical-challenge-jp-forecast
+     * 3.2): from the Japanese season's anchor, never the interval of the Korean seasons. Null when
+     * the 미래시 has none.
      */
-    private fun tacticalChallengeNext(
-        rows: List<ScheduleEntries.Stored>,
-        now: Instant,
-    ): HomeTacticalChallengeNext? {
-        val seasons =
-            rows
-                .filter { it.region == ScheduleRegion.KR && it.details is TacticalChallengeDetails }
-                .map { (it.details as TacticalChallengeDetails).season to it.startsAt.toInstant() }
-                .sortedBy { it.second }
-                .distinctBy { it.first }
-        if (seasons.size < 2 || seasons.last().second.isAfter(now)) return null
-        val (lastSeason, lastStart) = seasons.last()
-        val interval = Duration.between(seasons[seasons.size - 2].second, lastStart)
-        if (interval <= Duration.ZERO) return null
-        val behind = Duration.between(lastStart + interval, now)
-        val steps = if (behind.isNegative) 0L else behind.dividedBy(interval) + 1
+    private fun tacticalChallengeNext(now: Instant): HomeTacticalChallengeNext? {
+        val item =
+            ForecastCalculator(ForecastSource(dsl).read(now))
+                .calculate()
+                .items
+                .firstOrNull { it.kind == ScheduleKind.TACTICAL_CHALLENGE && it.state == ForecastState.FORECAST }
+                ?: return null
         return HomeTacticalChallengeNext(
-            season = lastSeason + 1 + steps.toInt(),
-            startsAt = lastStart + interval.multipliedBy(1 + steps),
+            season = (item.details as TacticalChallengeDetails).season,
+            startsAt = item.span!!.start,
             state = ForecastState.FORECAST,
         )
     }
