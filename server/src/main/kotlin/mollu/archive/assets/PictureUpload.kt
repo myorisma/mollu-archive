@@ -127,8 +127,11 @@ object PictureUpload {
             store.checkWritable(prefix)
             val listed = store.list(prefix).toSet()
             for ((picture, key, bytes) in checked) {
-                val same = key in listed && store.read(key)?.contentEquals(bytes) == true
-                if (same) {
+                // A source pin names the source, not the WebP made from it: a key already there is
+                // served as immutable, so it is never written over. A changed picture is a new source.
+                if (picture.pinsSource && key in listed) {
+                    out("${picture.name}: $key is kept in $store (a key made from a pinned source is never replaced)")
+                } else if (key in listed && store.read(key)?.contentEquals(bytes) == true) {
                     out("${picture.name}: $key is already in $store")
                 } else {
                     store.put(key, bytes, picture.stored.contentType)

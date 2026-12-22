@@ -135,13 +135,39 @@ class StoryPictureFillTest : BaseDataDbTest() {
         assertEquals(jpNotice, row("jp-p1-vol4-test-c3")!!.sourceUrl)
         assertEquals(2, filler.run(StoryPictureKind.MAIN_CHAPTER, store, pictures).unchanged)
 
-        // Uploading the same files again writes nothing new.
+        // Uploading the same files again keeps both keys.
         lines.clear()
         assertEquals(0, upload(pictures))
-        assertEquals(2, lines.count { "already in" in it }, lines.toString())
+        assertEquals(2, lines.count { "is kept" in it }, lines.toString())
 
         assertEquals(BaseDataCommand.FILL_STORY_MAIN_CHAPTER, BaseDataCli.parse(arrayOf("fill-story-main-chapter")))
         assertEquals(StoryPictureKind.MAIN_CHAPTER, StoryPictureKind.of("main_chapter"))
+    }
+
+    @Test
+    fun `an uploaded key is kept even when the WebP made from the same source now differs`() {
+        val png = picture("png", 3)
+        folder.resolve("kr-p2-vol2-test-c2.png").writeBytes(png)
+        val pictures =
+            listOf(
+                StoryPicture(
+                    StoryPictureKind.MAIN_CHAPTER,
+                    "kr-p2-vol2-test-c2",
+                    sha256(png),
+                    "https://forum.nexon.com/bluearchive/board_view?thread=2",
+                ),
+            )
+        assertEquals(0, upload(pictures), lines.toString())
+        val key = store.list(AssetPrefixes.STORY_MAIN_CHAPTER).single()
+        // What an older encoder made from the same source: the key is served as immutable, so it stays.
+        val earlier = store.read(key)!! + byteArrayOf(0)
+        store.put(key, earlier, "image/webp")
+
+        lines.clear()
+        assertEquals(0, upload(pictures), lines.toString())
+
+        assertTrue(store.read(key)!!.contentEquals(earlier))
+        assertTrue(lines.any { "$key is kept" in it }, lines.toString())
     }
 
     @Test
