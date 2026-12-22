@@ -408,13 +408,13 @@ class AdminScheduleApiTest : TacticDbTest() {
                 story(""","volumeOriginal":"${"가".repeat(41)}"""") to "invalidText /entries/0/volumeOriginal",
                 story(""","chapterTitleOriginal":"$long"""") to "invalidText /entries/0/chapterTitleOriginal",
                 // An older volume picture, one not filled, one taken down, one not uploaded (spec 11.1).
-                story(""","pictureKey":"stories/main-volume/vol-4"""") to "invalidValue /entries/0/pictureKey",
+                story(""","pictureKey":"stories/main-volume/vol-4"""") to "unknownPicture /entries/0/pictureKey",
                 story(""","pictureKey":"stories/main-chapter/kr-p2-vol2-test-c2"""") to
-                    "invalidValue /entries/0/pictureKey",
+                    "unknownPicture /entries/0/pictureKey",
                 story(""","pictureKey":"stories/main-chapter/kr-p2-vol2-test-c3"""") to
-                    "invalidValue /entries/0/pictureKey",
+                    "unknownPicture /entries/0/pictureKey",
                 story(""","pictureKey":"stories/main-chapter/kr-p2-vol2-test-c9"""") to
-                    "invalidValue /entries/0/pictureKey",
+                    "unknownPicture /entries/0/pictureKey",
                 story(""","half":"middle"""") to "invalidValue /entries/0/half",
             )
         val partZero = story("").replace(""""part":2""", """"part":0""")

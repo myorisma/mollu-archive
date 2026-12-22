@@ -130,8 +130,8 @@ class ScheduleDraftCheck(
                 if (entry.chapterTitleOriginal?.let { MainStoryDetails.isText(it, title) } == false) {
                     refuse(ScheduleReason.INVALID_TEXT, "$at/chapterTitleOriginal")
                 }
-                if (entry.pictureKey != null && entry.pictureKey !in known.volumePictures) {
-                    refuse(ScheduleReason.INVALID_VALUE, "$at/pictureKey")
+                if (entry.pictureKey != null && entry.pictureKey !in known.chapterPictures) {
+                    refuse(ScheduleReason.UNKNOWN_PICTURE, "$at/pictureKey")
                 }
             }
 
@@ -347,8 +347,8 @@ class ScheduleDraftCheck(
         val events: Set<Int>,
         val timeAttacks: Map<Int, TimeAttackDetails>,
         val multiFloorRaids: Map<Int, MultiFloorRaidDetails>,
-        /** The uploaded main story volume pictures' keys (spec 8 v1.219). */
-        val volumePictures: Set<String>,
+        /** The uploaded, not taken down main story chapter key art's keys (spec 11.1). */
+        val chapterPictures: Set<String>,
     )
 
     private fun lookups(entries: List<ScheduleEntryInput>): Known {
@@ -410,7 +410,7 @@ class ScheduleDraftCheck(
                 },
             timeAttacks = recorded(ScheduleKind.TIME_ATTACK, timeAttackIds),
             multiFloorRaids = recorded(ScheduleKind.MULTI_FLOOR_RAID, raidIds),
-            volumePictures =
+            chapterPictures =
                 if (entries.none { it is ScheduleEntryInput.MainStory && it.pictureKey != null }) {
                     emptySet()
                 } else {
