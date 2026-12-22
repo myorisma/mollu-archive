@@ -6,7 +6,16 @@ import { RECRUIT_KIND_LABELS } from '../labels';
 // notch holding the icon. `solid` for a category (한정, 페스 …), `soft` for a state (예정). The word
 // always carries the meaning; the colour and the icon only help.
 
-export type TagTone = 'fes' | 'limited' | 'regular' | 'welfare' | 'archive' | 'info';
+export type TagTone =
+  | 'fes'
+  | 'limited'
+  | 'regular'
+  | 'welfare'
+  | 'archive'
+  | 'info'
+  | 'good'
+  | 'bad'
+  | 'muted';
 type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon';
 
 /** Each glyph is drawn centred on (6, 6) in a 12 × 12 box. */

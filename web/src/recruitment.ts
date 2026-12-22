@@ -201,6 +201,34 @@ export function bannerMatches(banner: RecruitmentBanner, query: string): boolean
   );
 }
 
+/** A period's records under one event (63.4 "Grouped by event"); [event] null for 이벤트 없는 모집. */
+export type EventGroup = {
+  event: RecruitmentRecord['banner']['event'];
+  records: RecruitmentRecord[];
+};
+
+/** The records by event, each group where its first record comes. */
+export function eventGroups(records: readonly RecruitmentRecord[]): EventGroup[] {
+  const groups = new Map<number | null, EventGroup>();
+  for (const record of records) {
+    const event = record.banner.event ?? null;
+    const key = event?.id ?? null;
+    const group = groups.get(key);
+    if (group) group.records.push(record);
+    else groups.set(key, { event, records: [record] });
+  }
+  return [...groups.values()];
+}
+
+/** A record's ★3 as tiles, one per student with its copies (63.4 "Result row"): this banner's pickup first. */
+export function resultTiles(record: RecruitmentRecord): PickTile[] {
+  const tiles = groupCopies(record.students);
+  return [
+    ...tiles.filter((tile) => tile.kind === 'pickup'),
+    ...tiles.filter((tile) => tile.kind !== 'pickup'),
+  ];
+}
+
 /** The periods with only their matching records; a period with none goes. */
 export function filterPeriods(
   periods: RecruitmentPeriodRecords[],
@@ -476,7 +504,9 @@ export function rekind(
 export type PickTile = { studentId: number; count: number; isNew: boolean; kind: StudentKind };
 
 /** The chosen list: one tile per student, in the order first added. */
-export function groupCopies(students: readonly FormStudent[]): PickTile[] {
+export function groupCopies(
+  students: readonly Pick<FormStudent, 'studentId' | 'isNew' | 'kind'>[],
+): PickTile[] {
   const tiles = new Map<number, PickTile>();
   for (const each of students) {
     const tile = tiles.get(each.studentId);
@@ -486,7 +516,11 @@ export function groupCopies(students: readonly FormStudent[]): PickTile[] {
   return [...tiles.values()];
 }
 
-const pick = ({ studentId, isNew, kind }: FormStudent) => ({ studentId, isNew, kind });
+const pick = ({ studentId, isNew, kind }: Pick<FormStudent, 'studentId' | 'isNew' | 'kind'>) => ({
+  studentId,
+  isNew,
+  kind,
+});
 
 /** One more copy; a student already picked keeps its New, a new one takes [isNew] (the default). */
 export function addCopy(

@@ -9,12 +9,16 @@ const css = ['tokens.css', 'tag.css']
   .map((file) => readFileSync(new URL(`../src/styles/${file}`, import.meta.url), 'utf8'))
   .join('\n');
 
-const TONES = {
-  limited: '#c8346f',
-  regular: '#1a72c9',
-  welfare: '#127a5f',
-  archive: '#8a4fb0',
-} as const;
+// Each tone's colour in light and dark; muted has one per theme (direction.md 69).
+const TONES: Record<string, { light: string; dark: string }> = {
+  limited: { light: '#c8346f', dark: '#c8346f' },
+  regular: { light: '#1a72c9', dark: '#1a72c9' },
+  welfare: { light: '#127a5f', dark: '#127a5f' },
+  archive: { light: '#8a4fb0', dark: '#8a4fb0' },
+  good: { light: '#1b7a50', dark: '#1b7a50' },
+  bad: { light: '#c0392f', dark: '#c0392f' },
+  muted: { light: '#66707e', dark: '#9aa3b0' },
+};
 
 function rgb(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -48,7 +52,8 @@ for (const scheme of ['light', 'dark'] as const) {
         .locator(`[data-tone="${tone}"]`)
         .evaluate((el) => getComputedStyle(el).color);
       expect(word, `${tone} is not the inherited colour`).not.toBe('rgb(1, 2, 3)');
-      const want = scheme === 'light' ? mix(colour, 82, '#000000') : mix(colour, 40, '#ffffff');
+      const want =
+        scheme === 'light' ? mix(colour.light, 82, '#000000') : mix(colour.dark, 40, '#ffffff');
       const got =
         word
           .match(/[\d.]+/g)

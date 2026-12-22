@@ -105,6 +105,26 @@
   --k-notch: var(--tag-info-notch);
 }
 
+/* The recruitment results and the scope 스택 없음 (direction.md 63.4, 69): soft only here. */
+.plate-tag.is-good {
+  --k: var(--tag-good);
+  --k-word: var(--tag-good-word);
+  --k-notch: var(--tag-good-notch);
+}
+
+.plate-tag.is-bad {
+  --k: var(--tag-bad);
+  --k-word: var(--tag-bad-word);
+  --k-notch: var(--tag-bad-notch);
+}
+
+/* Soft only, as info: white on its dark colour would fail (69). */
+.plate-tag.is-muted {
+  --k: var(--tag-muted);
+  --k-word: var(--tag-muted-word);
+  --k-notch: var(--tag-muted-notch);
+}
+
 .plate-tag.is-soft {
   --shine: var(--tag-soft-shine);
   --body: var(--k-soft);

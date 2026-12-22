@@ -152,7 +152,7 @@ describe('the list', () => {
     expect(
       within(card).getByRole('link', { name: '학생가(수영복) 기록 편집' }).getAttribute('href'),
     ).toBe('/me/recruitment/1');
-    expect(card.textContent).toContain('시험 이벤트 픽업');
+    expect(main.querySelector('.rr-event-head')?.textContent).toBe('시험 이벤트');
     expect(card.textContent).toContain('70회');
     expect(card.textContent).toContain('청휘석 50 · 티켓 10 · 무료 10');
     expect(card.textContent).toContain('반천장 성공');
@@ -223,6 +223,158 @@ describe('the list', () => {
 function recordPage(over: Partial<RecruitmentRecordPage> = {}): RecruitmentRecordPage {
   return { banner: SAVED.banner, record: SAVED, prefill: { value: 37, fromBannerId: 2 }, ...over };
 }
+
+describe('the record card (63.4, 2026-12-22 rework)', () => {
+  const copy = (studentId: number, kind: 'pickup' | 'otherPickup' | 'other', isNew = false) => ({
+    studentId,
+    kind,
+    pityTag: kind === 'pickup' ? ('half' as const) : null,
+    tagSource: 'auto' as const,
+    isNew,
+  });
+  const EVENT = { id: 5, name: '시험 이벤트' };
+  const records = [
+    record({
+      banner: banner({ id: 1, recorded: true, event: EVENT, rerun: true }),
+      students: [copy(7, 'other'), copy(101, 'pickup', true), copy(7, 'other')],
+      star3Count: 3,
+    }),
+    record({
+      banner: banner({
+        id: 2,
+        recorded: true,
+        type: 'special_pickup',
+        stackScope: 'special',
+        pickups: [{ id: 7, name: '코토네' }],
+      }),
+      students: [],
+      star3Count: 0,
+      halfFailures: 1,
+    }),
+    record({
+      banner: banner({
+        id: 3,
+        recorded: true,
+        type: 'fes',
+        stackScope: 'special',
+        event: EVENT,
+        pickups: [{ id: 7, name: '코토네' }],
+      }),
+      students: [{ ...copy(7, 'pickup'), pityTag: 'ceiling' }],
+    }),
+    record({
+      banner: banner({
+        id: 4,
+        recorded: true,
+        type: 'recollect',
+        stackScope: 'none',
+        pickups: [{ id: 7, name: '코토네' }],
+      }),
+      students: [{ ...copy(7, 'pickup'), pityTag: 'natural' }],
+    }),
+  ];
+  const serveCards = () =>
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [{ ...list().periods[0], records }] })),
+    });
+  const tags = (element: Element) =>
+    [...element.querySelectorAll('.plate-tag')].map(
+      (tag) =>
+        `${tag.textContent} ${[...tag.classList].filter((c) => c !== 'plate-tag').join(' ')}`,
+    );
+
+  it('groups the records of a period under their event, the rest under 이벤트 없는 모집', async () => {
+    serveCards();
+    await open('/me/recruitment');
+    const heads = [...document.querySelectorAll('.rr-event-head')];
+    expect(heads.map((head) => head.textContent)).toEqual(['시험 이벤트', '이벤트 없는 모집']);
+    expect(heads[0].getAttribute('title')).toBe('시험 이벤트');
+    const groups = [...document.querySelectorAll('.rr-event-group')];
+    expect(
+      groups.map((group) => [...group.querySelectorAll('article h3')].map((h) => h.textContent)),
+    ).toEqual([
+      ['학생가(수영복)', '코토네'],
+      ['코토네', '코토네'],
+    ]);
+  });
+
+  it('shows the kinds, the scopes and the results as shared tags with no glyph, and no 복각', async () => {
+    serveCards();
+    await open('/me/recruitment');
+    // Grouped by event, so not in the order served: each by its banner.
+    const [first, second, third, fourth] = [1, 2, 3, 4].map(
+      (id) => document.getElementById(`record-${id}`) as HTMLElement,
+    );
+    expect(first.querySelector('.plate-tag-icon')).toBeNull();
+    expect(tags(first)).toEqual([
+      '통상 is-regular is-solid is-s is-plain',
+      '통상 스택 is-info is-soft is-s is-plain',
+      '반천장 성공 is-good is-soft is-s is-plain',
+      '×2 is-info is-soft is-s is-plain',
+    ]);
+    expect(first.textContent).not.toContain('복각');
+    expect(tags(second)).toEqual([
+      '한정 is-limited is-solid is-s is-plain',
+      '한정 스택 is-limited is-soft is-s is-plain',
+      '픽업 못 얻음 is-bad is-soft is-s is-plain',
+      '반천장 실패 1 is-bad is-soft is-s is-plain',
+      '★3 없음 is-muted is-soft is-s is-plain',
+    ]);
+    expect(tags(third).slice(0, 3)).toEqual([
+      '페스 is-fes is-solid is-s is-plain',
+      '한정 스택 is-limited is-soft is-s is-plain',
+      '천장 is-info is-soft is-s is-plain',
+    ]);
+    expect(tags(fourth).slice(0, 3)).toEqual([
+      '리콜렉트 is-archive is-solid is-s is-plain',
+      '스택 없음 is-muted is-soft is-s is-plain',
+      '그냥 나옴 is-muted is-soft is-s is-plain',
+    ]);
+  });
+
+  it('shows every ★3 as a portrait, the pickup first with Pick Up! and New, a copy as ×n', async () => {
+    serveCards();
+    await open('/me/recruitment');
+    const card = screen.getAllByRole('article')[0];
+    const tiles = within(card).getByRole('list', { name: '★3 3명' });
+    const items = within(tiles).getAllByRole('listitem');
+    expect(
+      items.map((item) => item.querySelector('.portrait-name')?.getAttribute('title')),
+    ).toEqual(['학생가(수영복)', '코토네']);
+    expect(items[0].textContent).toContain('Pick Up!');
+    expect(items[0].querySelector('.pickup-new')).not.toBeNull();
+    expect(items[1].textContent).not.toContain('Pick Up!');
+    expect(items[1].querySelector('.pickup-new')).toBeNull();
+    expect(items[1].textContent).toContain('×2');
+    // No 픽업 / 픽업 외 band any more.
+    expect(card.querySelector('.portrait-badge')).toBeNull();
+    // The left portrait wears the banner kind's rim.
+    expect(card.querySelector('.rr-left')?.closest('.rr-card')?.classList).toContain(
+      'rr-kind-regular',
+    );
+  });
+
+  it('says 학생은 적지 않음 with the count as a muted tag', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              {
+                ...list().periods[0],
+                records: [record({ studentsUnnamed: true, students: [], star3Count: 2 })],
+              },
+            ],
+          }),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(tags(screen.getByRole('article')).at(-1)).toBe(
+      '학생은 적지 않음 · ★3 2명 is-muted is-soft is-s is-plain',
+    );
+  });
+});
 
 describe('the list, 통계 and the setting (63.3, 63.7)', () => {
   const stats = {
