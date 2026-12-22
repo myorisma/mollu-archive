@@ -764,9 +764,10 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
 }
 
 /**
- * 픽업 학생 (design 62.7): the confirmed groups running now, and the next group (the earliest start
- * after now; those sharing it), a group with no Korean date, or a late forecast, only when no other
- * is dated.
+ * 픽업 학생 (design 62.7): the confirmed groups running now, and the next group, the earliest start
+ * (those sharing it) of: the confirmed upcoming groups, else the late forecasts (predicted start
+ * passed with no Korean notice; they stay next as in the 미래시, plan 5), else the other forecasts;
+ * else a group with no Korean date.
  */
 export function homePickups(
   items: readonly ForecastItem[],
@@ -779,7 +780,10 @@ export function homePickups(
     (group) => started(group) && (group.endsAt === null || new Date(group.endsAt) > now),
   );
   const ahead = groups.filter((group) => !started(group));
-  const dated = ahead.filter((group) => group.startsAt !== null && !group.late);
+  const withStart = ahead.filter((group) => group.startsAt !== null);
+  const confirmed = withStart.filter((group) => group.state === 'confirmed');
+  const late = withStart.filter((group) => group.late);
+  const dated = confirmed.length > 0 ? confirmed : late.length > 0 ? late : withStart;
   if (dated.length === 0) return { current, next: ahead.slice(0, 1) };
   const first = Math.min(...dated.map((group) => new Date(group.startsAt as string).getTime()));
   return {
@@ -800,10 +804,14 @@ export function slotFromLabel(time: string): string {
   return `${slotDay(time)}부터`;
 }
 
-/** A pickup group's run once (design 62.7): "12월 8일 ~ 12월 22일 · 4일 남음", or "…부터 · D-4". */
+/**
+ * A pickup group's run once (design 62.7): "12월 8일 ~ 12월 22일 · 4일 남음", or "…부터 · D-4"; a
+ * late forecast the 미래시's late line (direction.md 5.14), never a count into the past.
+ */
 export function pickupRunLine(group: PickupGroup, now: Date): string {
   const year = seoulYear(now);
-  if (!group.startsAt || group.late) return '';
+  if (!group.startsAt) return '';
+  if (group.late) return LATE_LINE;
   if (new Date(group.startsAt) > now)
     return `${dayLabel(group.startsAt, year)}부터 · ${dDay(group.startsAt, now)}`;
   if (!group.endsAt) return `${dayLabel(group.startsAt, year)}부터`;

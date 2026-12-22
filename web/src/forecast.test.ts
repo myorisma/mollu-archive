@@ -297,6 +297,31 @@ describe('timeline (43.5 item 5)', () => {
       arena,
     ]);
   });
+
+  it('keeps a forecast whose start just passed in the list and the band, with no countdown', () => {
+    // The update day: due at 11:00, now 11:01 with no Korean notice; a later round follows.
+    const now = new Date('2026-12-22T02:01:00Z');
+    const late = item({
+      kind: 'event',
+      state: 'forecast',
+      late: true,
+      startsAt: '2026-12-22T02:00:00Z',
+      endsAt: '2027-01-05T02:00:00Z',
+      event: { eventId: 900, name: '시험이벤트', runType: 'rerun' },
+    });
+    const following = item({
+      kind: 'event',
+      state: 'forecast',
+      startsAt: '2027-01-05T02:00:00Z',
+      endsAt: '2027-01-19T02:00:00Z',
+      event: { eventId: 901, name: '다음이벤트', runType: 'first' },
+    });
+    const forecast = sampleForecast({ items: [late, following], hiddenKinds: [] });
+    expect(groupForecast(forecast).upcoming).toEqual([late, following]);
+    expect(cellText(late, now)).toBe('12/22 ~ 1/5|예상보다 늦어지고 있습니다');
+    const bars = timeline(forecast.items, now).lanes.flatMap((lane) => lane.bars);
+    expect(bars.map((bar) => bar.item)).toEqual([late, following]);
+  });
 });
 
 describe('placeInRows (43.3 sub-rows)', () => {
