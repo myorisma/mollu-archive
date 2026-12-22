@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App, routes } from '../App';
-import type { BookStudent } from '../studentBook';
+import type { Student } from '../api';
 import { fakeServer, notLoggedIn, settle, signupStatus } from '../testing/fakeServer';
 
 afterEach(() => {
   cleanup();
 });
 
-function student(id: number, name: string, changes: Partial<BookStudent> = {}): BookStudent {
+function student(id: number, name: string, changes: Partial<Student> = {}): Student {
   return {
     id,
     name,

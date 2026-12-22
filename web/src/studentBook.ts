@@ -22,22 +22,10 @@ import {
 // and the order kept in the address.
 
 /** A terrain aptitude, SS to D (Step 12 plan A6.1: `ss` … `d`). */
-export type Rank = 'ss' | 's' | 'a' | 'b' | 'c' | 'd';
+export type Rank = NonNullable<Student['terrain']>['street'];
 
 /** 획득 유형 (spec 6.2 `recruit_kind`). */
-export type RecruitKind = 'regular' | 'limited' | 'fes' | 'welfare' | 'archive';
-
-/**
- * shortcut: the list fields of Step 12 plan A6.1 until the generated `StudentResponse` has them
- * (PR S4); replace with `Student` from `api.ts` then. Each is null until the import has it.
- */
-export type BookStudent = Student & {
-  /** SchaleDB `School` code. */
-  school?: string | null;
-  weaponType?: string | null;
-  terrain?: Record<Terrain, Rank> | null;
-  recruitKind?: RecruitKind | null;
-};
+export type RecruitKind = NonNullable<Student['recruitKind']>;
 
 /** The redo's groups (A2.1 item 3): none pressed in a group is every value; AND across groups. */
 export type BookFilter = StudentFilter & {
@@ -99,7 +87,7 @@ export type SchoolChip = { value: string; label: string };
  * The 학교 chips of [students] (data-driven): every school with a student, the mock's 13 first in
  * its order, then the rest by code, 그 외 last.
  */
-export function bookSchools(students: readonly BookStudent[]): SchoolChip[] {
+export function bookSchools(students: readonly Student[]): SchoolChip[] {
   const present = new Set<string>();
   for (const student of students) {
     const value = schoolValue(student.school);
@@ -157,7 +145,7 @@ const inGroup = <T>(values: readonly T[], value: T | null | undefined) =>
  * 지형 적성 (A2.1): a terrain and ranks, one of those ranks there; a terrain alone, S or better
  * there; ranks alone, one of them on any terrain.
  */
-function terrainMatches(student: BookStudent, terrain: Terrain | null, ranks: readonly Rank[]) {
+function terrainMatches(student: Student, terrain: Terrain | null, ranks: readonly Rank[]) {
   if (terrain === null && ranks.length === 0) return true;
   const aptitude = student.terrain;
   if (!aptitude) return false;
@@ -167,9 +155,9 @@ function terrainMatches(student: BookStudent, terrain: Terrain | null, ranks: re
 }
 
 /** The students that match [filter]; nobody is owned here, so no 보유 group. */
-export function filterBook<S extends BookStudent>(students: readonly S[], filter: BookFilter): S[] {
+export function filterBook<S extends Student>(students: readonly S[], filter: BookFilter): S[] {
   return filterStudents(students, NO_ONE, filter).filter(
-    (student: BookStudent) =>
+    (student: Student) =>
       inGroup(filter.schools, schoolValue(student.school)) &&
       inGroup(filter.weaponTypes, student.weaponType) &&
       inGroup(filter.recruitKinds, student.recruitKind) &&

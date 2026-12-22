@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { Student } from './api';
 import {
   BOOK_ORDERS,
   type BookFilter,
-  type BookStudent,
   bookCountLine,
   bookFilterCount,
   bookQuery,
@@ -16,7 +16,7 @@ import {
 
 const EMPTY_FILTER = EMPTY_BOOK;
 
-function student(id: number, name: string, changes: Partial<BookStudent> = {}): BookStudent {
+function student(id: number, name: string, changes: Partial<Student> = {}): Student {
   return {
     id,
     name,
@@ -42,7 +42,7 @@ const JP_NEW = student(20, '자차', { releasedGlobal: false, defenseType: 'heav
 const SHORT = student(4, '카타(수영복)', { aliases: ['수카타'] });
 const ALL = [OLD, NEW, NO_DATE, JP_OLD, JP_NEW, SHORT];
 
-const names = (list: readonly BookStudent[]) => list.map((each) => each.name);
+const names = (list: readonly Student[]) => list.map((each) => each.name);
 
 describe('학생부 orders (direction.md 68.1)', () => {
   it('offers 최신순 and 이름순 only', () => {
@@ -135,7 +135,7 @@ describe('the 학생부 address (68.1 "Filter state in the address")', () => {
 
 describe('학생부 redo groups (Step 12 plan A2.1 item 3)', () => {
   const aptitude = (street: string, outdoor: string, indoor: string) =>
-    ({ street, outdoor, indoor }) as BookStudent['terrain'];
+    ({ street, outdoor, indoor }) as Student['terrain'];
   const A = student(101, '가', {
     school: 'Abydos',
     weaponType: 'SG',

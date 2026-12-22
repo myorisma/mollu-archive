@@ -22,20 +22,16 @@ import { Group } from './StudentFilters';
 // `book-filters`): 학교, 무기 종류, 지형 적성, 획득 유형.
 
 /**
- * shortcut: `GET /icons` `school` (school code → emblem address or null; plan A8 `ui/school/`):
- * replace with generated IconsResponse.school after S4. A school without one shows its short name.
- * shortcut: the aptitude mood icons have no address in `GET /icons`; a rank shows its word alone.
+ * shortcut: the aptitude mood icons have no address in `GET /icons`; until they do, a rank shows
+ * its word alone.
  */
-type BookIcons = Icons & {
-  school?: Partial<Record<string, string | null>>;
-  aptitude?: Partial<Record<Rank, string | null>>;
-};
+type BookIcons = Icons & { aptitude?: Partial<Record<Rank, string | null>> };
 
 const useBookIcons = () => useIcons() as BookIcons | null;
 
-/** A school's emblem as a mask in the part's text colour (68.1), or nothing. */
+/** A school's emblem (`GET /icons` `school`) as a mask in the part's text colour (68.1), or nothing. */
 function SchoolEmblem({ school }: { school: string }) {
-  const url = usePicture(useBookIcons()?.school?.[school]);
+  const url = usePicture(useIcons()?.school?.[school]);
   if (!url) return null;
   return <span className="game-icon is-large" style={maskStyle(url)} aria-hidden="true" />;
 }
