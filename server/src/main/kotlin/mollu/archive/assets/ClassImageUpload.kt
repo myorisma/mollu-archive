@@ -150,7 +150,8 @@ fun main(args: Array<String>) {
         }
     if (unknown.isNotEmpty() || folder == null || kind == null) {
         System.err.println(
-            "Usage: --folder=<local folder with a <code>.png per picture> [--kind=class|sprite|coming-soon|gacha|gift-grade] " +
+            "Usage: --folder=<local folder with a <code>.png per picture> " +
+                "[--kind=class|sprite|coming-soon|gacha|gift-grade] " +
                 "[--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)

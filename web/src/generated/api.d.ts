@@ -1395,6 +1395,11 @@ export interface components {
             new?: string | null;
             pickup?: string | null;
         };
+        GiftGradeIcons: {
+            best?: string | null;
+            like?: string | null;
+            love?: string | null;
+        };
         GimmickBlock: {
             /** Format: int64 */
             gimmickId: number;
@@ -1512,6 +1517,7 @@ export interface components {
             comingSoon: components["schemas"]["ComingSoonIcons"];
             common: components["schemas"]["CommonIcons"];
             gacha: components["schemas"]["GachaIcons"];
+            giftGrade: components["schemas"]["GiftGradeIcons"];
             role: components["schemas"]["RoleIcons"];
             school: {
                 [key: string]: string | null;
