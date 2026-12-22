@@ -225,6 +225,19 @@ describe('능력치 (68.7)', () => {
     expect(screen.queryByText('Lv90·고유 무기 ★1부터 적용')).toBeNull();
   });
 
+  it('draws no tier stepper for a slot without tiers', async () => {
+    serve({
+      'GET /api/v1/students/101': () =>
+        Response.json({
+          ...FORM_1,
+          equipment: FORM_1.equipment.map((slot, i) => (i === 0 ? { ...slot, tiers: [] } : slot)),
+        }),
+    });
+    await open('/students/101');
+    expect(screen.queryByRole('textbox', { name: '모자' })).toBeNull();
+    expect(document.body.textContent).not.toContain('Infinity');
+  });
+
   it('counts the equipment tier in the stats', async () => {
     serve();
     await open('/students/101');
@@ -338,6 +351,19 @@ describe('스킬 and 고유 무기 (68.7)', () => {
     expect(screen.getByText('★2').closest('li')?.className).not.toContain('is-reached');
   });
 
+  it('names a level stepper by the skill kind when the skill names are hidden', async () => {
+    serve({
+      'GET /api/v1/students/101': () =>
+        Response.json({
+          ...FORM_1,
+          skills: FORM_1.skills.map((skill) => ({ ...skill, name: null })),
+        }),
+    });
+    await open('/students/101?tab=skill');
+    expect(screen.getByRole('button', { name: '기본 스킬 레벨 낮추기' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^null / })).toBeNull();
+  });
+
   it('shows the weapon type as text without its picture, and the description as paragraphs', async () => {
     serve();
     await open('/students/101?tab=weapon');
@@ -391,6 +417,47 @@ describe('프로필 (68.8)', () => {
     expect(gifts.querySelector('img')).toBeNull();
   });
 
+  it('puts the grade faces from GET /icons on the tiles and the legend, the word then hidden', async () => {
+    serve({
+      'GET /api/v1/icons': () =>
+        Response.json({
+          terrain: { street: null, outdoor: null, indoor: null },
+          type: { attack: null, defense: null },
+          role: { striker: null, special: null },
+          spec: { star: null, weaponStar: null },
+          startSkill: { button: null, frameHand: null, frameNext: null },
+          tacticRole: { dealer: null, tanker: null, healer: null, supporter: null, vehicle: null },
+          card: { roleTab: null, assist: null, digits: null, ground: null },
+          common: { undo: null },
+          block: { manualControl: null },
+          button: { subPattern: null },
+          comingSoon: {},
+          gacha: {},
+          school: {},
+          giftGrade: { best: '/assets/g-best.webp', love: null, like: '/assets/g-like.webp' },
+        }),
+      'GET /api/v1/students/101': () =>
+        Response.json({
+          ...FORM_1,
+          favoriteGifts: [
+            { id: 1, name: '선물 하나', grade: 'best', iconUrl: null },
+            { id: 2, name: '선물 둘', grade: 'love', iconUrl: null },
+          ],
+        }),
+    });
+    await open('/students/101?tab=profile');
+    const gifts = screen.getByRole('region', { name: '좋아하는 선물' });
+    const [best, love] = within(gifts.querySelector('.sd-gifts') as HTMLElement).getAllByRole(
+      'listitem',
+    );
+    expect(best.querySelector('.sd-gift-face')?.getAttribute('src')).toBe('/assets/g-best.webp');
+    // With a face the word is hidden text; without one (아주 좋아함) it shows.
+    expect(best.querySelector('.visually-hidden')?.textContent).toBe(', 가장 좋아함');
+    expect(love.querySelector('.sd-gift-face')).toBeNull();
+    expect(love.querySelector('.sd-gift-grade')?.textContent).toBe('아주 좋아함');
+    expect(gifts.querySelectorAll('.sd-gift-legend .sd-gift-face')).toHaveLength(1);
+  });
+
   it('shows the name alone for a taken-down picture and nothing for taken-down text', async () => {
     withGifts({ profile: { ...FORM_1.profile, intro: null } });
     await open('/students/101?tab=profile');
@@ -427,6 +494,37 @@ function sized(width: number, height: number, part: number) {
 }
 
 describe('wide screen (user 2026-12-22)', () => {
+  it('follows the new student part after a failed 폼 load and 다시 시도', async () => {
+    sized(1600, 1000, 600);
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(node: Element) {
+          observed.push(node);
+        }
+        disconnect() {}
+      },
+    );
+    let fail = false;
+    serve({
+      'GET /api/v1/students/102': () =>
+        fail ? Response.json({}, { status: 500 }) : Response.json(FORM_2),
+    });
+    await open('/students/101');
+    fail = true;
+    await click(
+      within(screen.getByRole('group', { name: '폼' })).getByRole('link', { name: /폼 2/ }),
+    );
+    fail = false;
+    await click(screen.getByRole('button', { name: '다시 시도' }));
+    const part1 = document.querySelector('.sd-part1');
+    expect(part1).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // The observer follows the part drawn after the retry, not the one the error took away.
+    expect(observed.filter((node) => node.classList.contains('sd-part1')).at(-1)).toBe(part1);
+  });
+
   it('draws 능력치 beside the tabs from 96rem, the tabs starting at 스킬', async () => {
     sized(1600, 1000, 600);
     await openServed('/students/101');

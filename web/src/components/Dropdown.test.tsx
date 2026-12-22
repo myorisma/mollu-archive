@@ -27,22 +27,4 @@ describe('Dropdown', () => {
     fireEvent.mouseMove(options[2]);
     expect(box.getAttribute('aria-activedescendant')).toBe(options[2].id);
   });
-
-  it('has no empty row without [empty]: every row is a value', () => {
-    render(
-      <Dropdown
-        label="모자"
-        value={2}
-        options={[
-          { value: 1, label: 'T1' },
-          { value: 2, label: 'T2' },
-        ]}
-        onChange={() => {}}
-      />,
-    );
-    const box = screen.getByRole('combobox', { name: '모자' });
-    expect(box.textContent).toBe('T2');
-    fireEvent.keyDown(box, { key: 'ArrowDown' });
-    expect(screen.getAllByRole('option').map((each) => each.textContent)).toEqual(['T1', 'T2']);
-  });
 });

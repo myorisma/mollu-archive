@@ -156,8 +156,12 @@
 }
 
 .sd-zoom.is-cut {
-  touch-action: none;
   cursor: grab;
+}
+
+/* Room to move up and down: one finger pans the picture, not the page (68.13). */
+.sd-zoom.is-pan {
+  touch-action: none;
 }
 
 .sd-zoom.is-cut:active {
@@ -199,7 +203,7 @@
   cursor: pointer;
 }
 
-.sd-zoom-tools button:disabled {
+.sd-zoom-tools button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
 }
@@ -221,7 +225,15 @@
 
 /* The base name and the variant each on one line (rules.md 5); the line breaks only between. */
 .page .sd-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   margin: 0;
+}
+
+/* The space between the name and its variant, kept as a flex item. */
+.sd-name > [aria-hidden="true"]:not([class]) {
+  white-space: pre;
 }
 
 .sd-base,
@@ -238,9 +250,9 @@
 /* The tags (user 2026-12-22): 12px after the name, 6px apart, on the name's middle. */
 .sd-tags {
   display: inline-flex;
+  align-self: center;
   gap: 6px;
   margin-left: 12px;
-  vertical-align: 0.2em;
 }
 
 /* The aliases (68.11): a quiet line 6px under the name (the block's 12px gap less 6px). */
@@ -1077,9 +1089,13 @@
   white-space: nowrap;
 }
 
-.page .sd-gift-grade.is-best,
-.page .sd-gift-grade.is-love {
-  color: var(--stack-limited);
+.page .sd-gift-grade.is-best {
+  color: var(--gift-best);
+}
+
+.page .sd-gift-grade.is-love,
+.page .sd-gift-grade.is-like {
+  color: var(--ink-deep);
 }
 
 .sd-gift-grade > .sd-gift-face {

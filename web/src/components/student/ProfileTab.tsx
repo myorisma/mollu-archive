@@ -1,7 +1,7 @@
 import type { FavoriteGift, StudentDetail } from '../../api';
 import { schoolName } from '../../studentBook';
 import { GIFT_GRADES, giftLabel, giftsInOrder, paragraphs } from '../../studentDetail';
-import { maskStyle } from '../GameIcons';
+import { maskStyle, useIcons } from '../GameIcons';
 import { useFace, usePicture } from '../StudentFace';
 
 // The student detail's 프로필 tab (direction.md 68.8). A row whose value is missing is left out.
@@ -24,6 +24,8 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
     ['취미', profile?.hobby],
   ];
   const gifts = giftsInOrder(student.favoriteGifts);
+  // Each grade's cafe face (68.14, `GET /icons` giftGrade), on the tiles and in the legend.
+  const faces = useIcons()?.giftGrade ?? {};
   return (
     <div className="sd-profile">
       <section className="sd-card" aria-labelledby="sd-profile-title">
@@ -70,7 +72,7 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
                 return (
                   count > 0 && (
                     <li key={grade} className={`sd-gift-grade is-${grade}`}>
-                      <GradeFace url={GRADE_FACES[grade]} />
+                      <GradeFace url={faces[grade]} />
                       {label} <b>{count}</b>
                     </li>
                   )
@@ -79,7 +81,7 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
             </ul>
             <ul className="sd-gifts">
               {gifts.map((gift) => (
-                <GiftTile key={gift.id} gift={gift} />
+                <GiftTile key={gift.id} gift={gift} faceUrl={faces[gift.grade]} />
               ))}
             </ul>
           </section>
@@ -88,14 +90,6 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
     </div>
   );
 }
-
-/**
- * Each grade's cafe face (68.14), on the tiles and in the legend.
- *
- * shortcut: no source yet; the addresses come from `GET /icons` giftGrade (PR 372). Until then
- * every tile shows its grade word.
- */
-const GRADE_FACES: Partial<Record<FavoriteGift['grade'], string | null>> = {};
 
 /** A grade's face, only when it has an address and loads (alt "": the word says it). */
 function GradeFace({ url }: { url: string | null | undefined }) {
@@ -115,9 +109,9 @@ function SchoolEmblem({ url }: { url: string | null | undefined }) {
  * A gift (68.14): its icon with the grade's face on it, its name; the grade word is hidden text
  * (", 좋아함") while the face shows, and shown while there is none.
  */
-function GiftTile({ gift }: { gift: FavoriteGift }) {
+function GiftTile({ gift, faceUrl }: { gift: FavoriteGift; faceUrl: string | null | undefined }) {
   const icon = useFace(gift.iconUrl);
-  const face = useFace(GRADE_FACES[gift.grade]);
+  const face = useFace(faceUrl);
   return (
     <li className="sd-gift">
       <span className="sd-gift-pic">

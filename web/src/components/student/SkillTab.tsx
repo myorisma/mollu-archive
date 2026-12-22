@@ -161,7 +161,7 @@ function SkillItem({
           <p className="sd-skill-level">
             <span aria-hidden="true">Lv.</span>
             <GrowthField
-              label={`${row.skill.name} 레벨`}
+              label={`${row.skill.name ?? kindLabel} 레벨`}
               labelHidden
               value={level}
               min={1}

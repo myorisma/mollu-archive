@@ -138,6 +138,8 @@
   );
   --tag-info-notch: light-dark(#2d4664, color-mix(in srgb, #7f9fc6 45%, #0b1622));
   --tag-soft-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
+  /* 가장 좋아함, the one pink gift grade (direction.md 68.8; contrast measured there). */
+  --gift-best: light-dark(#b3305f, #ff9cc0);
   --warn: light-dark(#8a5300, #f2b14a);
   --warn-ground: light-dark(#fff4dc, #33260f);
 
@@ -396,6 +398,7 @@
     --tag-info-word: color-mix(in srgb, #2d4664 82%, #000);
     --tag-info-notch: #2d4664;
     --tag-soft-shine: rgb(255 255 255 / 0.6);
+    --gift-best: #b3305f;
     --warn: #8a5300;
     --warn-ground: #fff4dc;
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);

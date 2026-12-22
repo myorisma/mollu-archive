@@ -101,8 +101,9 @@ function StudentDetailView({ id }: { id: number }) {
 
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocusOnData(heading, student !== null);
-  const part1 = useRef<HTMLDivElement>(null);
-  const fits = useFitsWindow(part1, wide && student !== null);
+  // In state, not a ref: an error branch takes the part away and a retry draws a new one.
+  const [part1, setPart1] = useState<HTMLDivElement | null>(null);
+  const fits = useFitsWindow(part1, wide);
 
   if (profile.failed instanceof ApiError && profile.failed.status === 404) {
     return <GoHome notice="missing" />;
@@ -144,7 +145,7 @@ function StudentDetailView({ id }: { id: number }) {
       ) : (
         <div className="sd-parts">
           {/* Part 1, the student: sticky on a wide screen only while it fits the window. */}
-          <div ref={part1} className={wide && fits ? 'sd-part1 is-sticky' : 'sd-part1'}>
+          <div ref={setPart1} className={wide && fits ? 'sd-part1 is-sticky' : 'sd-part1'}>
             <Header
               profile={profile.data}
               currentId={id}
@@ -211,17 +212,22 @@ const STICKY_TOP = 16;
  * page (user 2026-12-22). Its 전신 frame takes the height left after the rest of it, 288–480px, set
  * as --zoom-h (68.13). Followed as either resizes.
  */
-function useFitsWindow(element: RefObject<HTMLElement | null>, active: boolean): boolean {
+function useFitsWindow(node: HTMLElement | null, active: boolean): boolean {
   const [fits, setFits] = useState(false);
   useLayoutEffect(() => {
-    const node = element.current;
     if (!active || !node || typeof ResizeObserver === 'undefined') return;
+    let frameId = 0;
     const check = () => {
       const frame = node.querySelector<HTMLElement>('.sd-zoom');
       if (frame) {
         const rest = node.offsetHeight - frame.offsetHeight;
-        const height = Math.min(480, Math.max(288, window.innerHeight - STICKY_TOP * 2 - rest));
-        node.style.setProperty('--zoom-h', `${height}px`);
+        const height = `${Math.min(480, Math.max(288, window.innerHeight - STICKY_TOP * 2 - rest))}px`;
+        // Set in the next frame, not inside the observer's callback: resizing the observed part
+        // there would be a "ResizeObserver loop". Only a new value is set, so it settles.
+        if (node.style.getPropertyValue('--zoom-h') !== height) {
+          cancelAnimationFrame(frameId);
+          frameId = requestAnimationFrame(() => node.style.setProperty('--zoom-h', height));
+        }
       }
       setFits(node.offsetHeight + STICKY_TOP * 2 <= window.innerHeight);
     };
@@ -230,10 +236,11 @@ function useFitsWindow(element: RefObject<HTMLElement | null>, active: boolean):
     observer.observe(node);
     window.addEventListener('resize', check);
     return () => {
+      cancelAnimationFrame(frameId);
       observer.disconnect();
       window.removeEventListener('resize', check);
     };
-  }, [element, active]);
+  }, [node, active]);
   return fits;
 }
 

@@ -164,6 +164,20 @@ describe('growth state', () => {
     // A row with a star below 5 closes the weapon.
     expect(growthFromMyStudent(calc, max, { star: 3 }).weaponStar).toBe(0);
   });
+
+  it('takes the member weapon level with "내 학생 값"; a star change makes it follow the star again', () => {
+    const max = maxGrowth(calc);
+    const mine = growthFromMyStudent(calc, max, { star: 5, weaponStar: 3, weaponLevel: 35 });
+    expect(mine.weaponLevel).toBe(35);
+    expect(weaponStateLine(true, mine)).toBe('고유 무기 ★3 · Lv.35');
+    // Another control keeps it; a star change goes back to the star's cap.
+    expect(resolveGrowth(calc, { ...mine, level: 80 }).weaponLevel).toBe(35);
+    expect(
+      resolveGrowth(calc, { ...mine, weaponStar: 4, weaponLevel: undefined }).weaponLevel,
+    ).toBe(60);
+    // Without a weapon level the star's cap, as before.
+    expect(growthFromMyStudent(calc, max, { star: 5, weaponStar: 3 }).weaponLevel).toBe(50);
+  });
 });
 
 describe('stats and items', () => {
@@ -228,8 +242,6 @@ describe('skills', () => {
     const one = resolveGrowth(calculatorStudent(student), { ...max, weaponStar: 1 });
     expect(skillRows(student, one)[3].skill.name).toBe('가짜 강화');
   });
-
-  it('reads the level as "Lv.7" and at the top "Lv.10 (M)"', () => {});
 
   it('fills the numbers for the level and marks the buff words', () => {
     expect(describeSkill('<b:Atk> <?1> 증가', [['10%', '20%', '30%']], 2)).toEqual([

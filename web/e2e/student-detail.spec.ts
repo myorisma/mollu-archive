@@ -136,3 +136,138 @@ for (const width of [320, 390, 768, 1440, 1920]) {
     ).toBe(true);
   });
 }
+
+// A made-up 전신 picture, tall and narrow (500 × 1000), drawn as an SVG by the test.
+const FULL_PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="1000"><rect width="500" height="1000" fill="#7aa"/><circle cx="250" cy="200" r="120" fill="#355"/></svg>';
+const FULL = detailStudent(96_010, '세리나(크리스마스)', {
+  formNo: 1,
+  linkedStudentId: 96_002,
+  alts: [
+    { id: 96_011, name: '하나에(크리스마스)', imageUrl: null },
+    { id: 96_012, name: '세리나(수영복)', imageUrl: null },
+    { id: 96_013, name: '하나에(수영복)', imageUrl: null },
+  ],
+  collectionUrl: null,
+  portraitUrl: '/assets/e2e-made-up/full-96010.svg',
+  imageUrl: null,
+  recruitKind: 'limited',
+});
+const LONG_NAMES = [
+  detailStudent(96_020, '미사카 미코토', { recruitKind: 'welfare' }),
+  detailStudent(96_021, '세리나(크리스마스)', { releasedGlobal: false, recruitKind: 'limited' }),
+  detailStudent(96_022, '후우카(새해)', {
+    recruitKind: 'limited',
+    shortAliases: ['새후우카', '정후우카', '신후우카', '설후우카', '떡후우카', '복후우카'],
+  }),
+];
+
+async function serveMore(page: Page): Promise<void> {
+  await serve(page);
+  await page.route('**/api/v1/students/96010', (route) => route.fulfill({ json: FULL }));
+  for (const each of LONG_NAMES) {
+    await page.route(`**/api/v1/students/${each.id}`, (route) => route.fulfill({ json: each }));
+  }
+  await page.route('**/assets/e2e-made-up/full-96010.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: FULL_PICTURE }),
+  );
+}
+
+for (const height of [1080, 900, 768]) {
+  test(`at 1920 × ${height} the student part sticks while it fits, else scrolls whole`, async ({
+    page,
+  }) => {
+    await serveMore(page);
+    await page.setViewportSize({ width: 1920, height });
+    await page.goto('/students/96010');
+    const part1 = main(page).locator('.sd-part1');
+    await expect(main(page).getByRole('group', { name: /^전신 그림/ })).toBeVisible();
+    // Room to scroll, whatever the parts' heights.
+    await page.evaluate(() => {
+      document.body.style.paddingBottom = '2000px';
+    });
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    const box = await part1.boundingBox();
+    if (!box) throw new Error('no student part');
+    if (box.height + 32 <= height) {
+      await expect(part1).toHaveClass(/is-sticky/);
+      expect(Math.round(box.y)).toBe(16);
+    } else {
+      // Taller than the window: it scrolls with the page, never cut off by a stuck top.
+      await expect(part1).not.toHaveClass(/is-sticky/);
+      expect(box.y).toBeLessThan(16);
+    }
+    // The 전신 frame keeps within 288–480px.
+    const frame = await main(page).locator('.sd-zoom').boundingBox();
+    expect(frame?.height).toBeGreaterThanOrEqual(288);
+    expect(frame?.height).toBeLessThanOrEqual(480);
+  });
+}
+
+test('the 전신 frame zooms by button, key and Ctrl + wheel, and pans a cut picture', async ({
+  page,
+}) => {
+  await serveMore(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/students/96010');
+  const frame = main(page).getByRole('group', { name: /^전신 그림/ });
+  await expect(frame).toHaveAccessibleName('전신 그림, 100%');
+  const img = frame.locator('img');
+  await expect(img).toBeVisible();
+  // 처음 크기 and 축소 stay focusable at their limit.
+  await expect(frame.getByRole('button', { name: '처음 크기' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await frame.getByRole('button', { name: '확대' }).click();
+  await expect(frame).toHaveAccessibleName('전신 그림, 150%');
+  await expect(frame).toHaveClass(/is-cut/);
+  // Drag moves the cut picture.
+  const before = await img.evaluate((e) => e.style.transform);
+  const at = await frame.boundingBox();
+  if (!at) throw new Error('no frame');
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + 30, at.y + at.height / 2 + 30, { steps: 3 });
+  await page.mouse.up();
+  expect(await img.evaluate((e) => e.style.transform)).not.toBe(before);
+  // 0 goes back; + zooms; Ctrl + wheel zooms at the pointer.
+  await frame.focus();
+  await page.keyboard.press('0');
+  await expect(frame).toHaveAccessibleName('전신 그림, 100%');
+  await page.keyboard.press('+');
+  await expect(frame).toHaveAccessibleName('전신 그림, 150%');
+  await page.keyboard.press('0');
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  await expect(frame).toHaveAccessibleName('전신 그림, 125%');
+});
+
+for (const each of LONG_NAMES) {
+  test(`the name row of ${each.name} stays one line at 390, its tags on the name's middle`, async ({
+    page,
+  }) => {
+    await serveMore(page);
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.goto(`/students/${each.id}`);
+    const base = main(page).locator('.sd-base');
+    await expect(base).toBeVisible();
+    expect(
+      await cutLines(main(page).locator('.sd-base, .sd-variant, .sd-tags .plate-tag')),
+    ).toEqual([]);
+    const name = await base.boundingBox();
+    for (const tag of await main(page).locator('.sd-tags .plate-tag').all()) {
+      const box = await tag.boundingBox();
+      if (!name || !box) throw new Error('no box');
+      // On the name's row, centred on it.
+      expect(Math.abs(box.y + box.height / 2 - (name.y + name.height / 2))).toBeLessThanOrEqual(2);
+    }
+    // Six aliases may wrap, but nothing runs past the window sideways.
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+}

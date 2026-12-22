@@ -12,6 +12,7 @@ import {
   fitOf,
   homeView,
   isCut,
+  isCutUpDown,
   maxScale,
   type Size,
   type View,
@@ -24,6 +25,7 @@ import {
 // scrolls the page.
 
 const STEP = 1.5;
+const WHEEL_NOTCH = 1.25;
 
 export function ZoomFrame({
   src,
@@ -46,6 +48,8 @@ export function ZoomFrame({
   const fit = fitOf(frame, picture);
   const home = homeView(frame, picture, box);
   const cut = isCut(view, frame, picture);
+  // One finger scrolls the page until the picture can move up and down (68.13).
+  const pans = isCutUpDown(view, frame, picture);
   const max = maxScale(frame, picture);
 
   useLayoutEffect(() => {
@@ -63,8 +67,9 @@ export function ZoomFrame({
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new size goes home
   useEffect(() => setView(home), [homeKey]);
 
-  const zoom = (scale: number, point = { x: 0, y: 0 }) =>
-    setView((now) => zoomAbout(now, scale, point, frame, picture));
+  // By a ratio of the scale at the time it applies, so two steps in one frame both count.
+  const zoomBy = (ratio: number, point = { x: 0, y: 0 }) =>
+    setView((now) => zoomAbout(now, now.scale * ratio, point, frame, picture));
   const fromCentre = (clientX: number, clientY: number) => {
     const rect = frameRef.current?.getBoundingClientRect();
     return rect
@@ -72,17 +77,18 @@ export function ZoomFrame({
       : { x: 0, y: 0 };
   };
 
-  // Ctrl + wheel zooms about the pointer; React's wheel listener is passive, so a native one.
-  const latest = useRef({ view, zoom, fromCentre });
-  latest.current = { view, zoom, fromCentre };
+  // Ctrl + wheel zooms about the pointer, × 1.25 per wheel notch (100), less for a trackpad's
+  // pinch; React's wheel listener is passive, so a native one.
+  const latest = useRef({ zoomBy, fromCentre });
+  latest.current = { zoomBy, fromCentre };
   useEffect(() => {
     const node = frameRef.current;
     if (!node) return;
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
-      const { view: now, zoom: to, fromCentre: at } = latest.current;
-      to(now.scale * (event.deltaY < 0 ? 1.25 : 0.8), at(event.clientX, event.clientY));
+      const { zoomBy: by, fromCentre: at } = latest.current;
+      by(WHEEL_NOTCH ** (-event.deltaY / 100), at(event.clientX, event.clientY));
     };
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);
@@ -93,11 +99,17 @@ export function ZoomFrame({
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest('button')) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (cut || pointers.current.size > 1) event.currentTarget.setPointerCapture?.(event.pointerId);
+    // Captured, so the release reaches the frame wherever it happens.
+    event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const before = pointers.current.get(event.pointerId);
     if (!before) return;
+    // A mouse with no button down was released where the frame did not hear it.
+    if (event.pointerType === 'mouse' && event.buttons === 0) {
+      pointers.current.delete(event.pointerId);
+      return;
+    }
     const now = { x: event.clientX, y: event.clientY };
     if (pointers.current.size === 2) {
       const [a0, b0] = [...pointers.current.values()];
@@ -106,7 +118,7 @@ export function ZoomFrame({
         const was = Math.hypot(a0.x - b0.x, a0.y - b0.y);
         const is = Math.hypot(now.x - other.x, now.y - other.y);
         if (was > 0) {
-          zoom(view.scale * (is / was), fromCentre((now.x + other.x) / 2, (now.y + other.y) / 2));
+          zoomBy(is / was, fromCentre((now.x + other.x) / 2, (now.y + other.y) / 2));
         }
       }
     } else if (cut) {
@@ -124,6 +136,8 @@ export function ZoomFrame({
     pointers.current.delete(event.pointerId);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Ctrl + / − / 0 is the browser's own zoom (WCAG 1.4.4).
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [40, 0],
       ArrowRight: [-40, 0],
@@ -131,8 +145,8 @@ export function ZoomFrame({
       ArrowDown: [0, -40],
     };
     const move = moves[event.key];
-    if (event.key === '+' || event.key === '=') zoom(view.scale * STEP);
-    else if (event.key === '-') zoom(view.scale / STEP);
+    if (event.key === '+' || event.key === '=') zoomBy(STEP);
+    else if (event.key === '-') zoomBy(1 / STEP);
     else if (event.key === '0') setView(home);
     else if (move && cut) {
       setView((was) =>
@@ -146,11 +160,14 @@ export function ZoomFrame({
     Math.abs(view.scale - home.scale) < 0.001 &&
     Math.abs(view.x - home.x) < 0.5 &&
     Math.abs(view.y - home.y) < 0.5;
+  // At a limit a button stays focusable, marked aria-disabled, so pressing it keeps the focus.
+  const atMax = view.scale >= max - 0.001;
+  const atWhole = view.scale <= 1.001;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a picture with its tools, not a form group
     <div
       ref={frameRef}
-      className={cut ? 'sd-zoom is-cut' : 'sd-zoom'}
+      className={['sd-zoom', cut && 'is-cut', pans && 'is-pan'].filter(Boolean).join(' ')}
       role="group"
       aria-label={`전신 그림, ${Math.round(view.scale * 100)}%`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys zoom and move the picture
@@ -180,8 +197,8 @@ export function ZoomFrame({
         <button
           type="button"
           aria-label="확대"
-          disabled={view.scale >= max - 0.001}
-          onClick={() => zoom(view.scale * STEP)}
+          aria-disabled={atMax}
+          onClick={() => atMax || zoomBy(STEP)}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 3v10M3 8h10" />
@@ -190,8 +207,8 @@ export function ZoomFrame({
         <button
           type="button"
           aria-label="축소"
-          disabled={view.scale <= 1.001}
-          onClick={() => zoom(view.scale / STEP)}
+          aria-disabled={atWhole}
+          onClick={() => atWhole || zoomBy(1 / STEP)}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M3 8h10" />
@@ -200,8 +217,8 @@ export function ZoomFrame({
         <button
           type="button"
           aria-label="처음 크기"
-          disabled={atHome}
-          onClick={() => setView(home)}
+          aria-disabled={atHome}
+          onClick={() => atHome || setView(home)}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" />

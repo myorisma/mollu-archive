@@ -134,6 +134,9 @@ export type SkillLevels = { ex: number; basic: number; enhanced: number; sub: nu
 /** The page's one growth state: the calculator's and the skill levels. */
 export type PageGrowth = Required<GrowthState> & { skills: SkillLevels };
 
+/** A state to resolve: without a weapon level, the level follows the star. */
+type GrowthInput = Omit<PageGrowth, 'weaponLevel'> & { weaponLevel?: number };
+
 const TOP_SKILLS: SkillLevels = {
   ex: TACTIC_LIMITS.EX_SKILL_MAX,
   basic: TACTIC_LIMITS.SKILL_MAX,
@@ -245,11 +248,14 @@ export function maxGrowth(student: CalculatorStudent | null): PageGrowth {
   return { ...resolveGrowthState(of, maxGrowthState(of)), skills: { ...TOP_SKILLS } };
 }
 
-/** The state clamped to the limits and to what the student has; the weapon level follows ★. */
-export function resolveGrowth(student: CalculatorStudent | null, state: PageGrowth): PageGrowth {
+/**
+ * The state clamped to the limits and to what the student has. The weapon level is not a control:
+ * it follows the star (its cap, plan A2.2) unless "내 학생 값" brought the member's own, which stays
+ * until the stars change (main, 2026-12-22); a star change passes `weaponLevel: undefined`.
+ */
+export function resolveGrowth(student: CalculatorStudent | null, state: GrowthInput): PageGrowth {
   const of = student ?? EMPTY_STUDENT;
-  // The weapon level is not a control: it follows the star as in the game (plan A2.2, AI).
-  const resolved = resolveGrowthState(of, { ...state, weaponLevel: undefined });
+  const resolved = resolveGrowthState(of, state);
   const clampSkill = (value: number, max: number) =>
     Math.max(1, Math.min(max, Math.trunc(value) || 1));
   return {
@@ -264,7 +270,7 @@ export function resolveGrowth(student: CalculatorStudent | null, state: PageGrow
 }
 
 /** Whether [state] is the maximum ("최대로" is off then). */
-export function isMaxGrowth(student: CalculatorStudent | null, state: PageGrowth): boolean {
+export function isMaxGrowth(student: CalculatorStudent | null, state: GrowthInput): boolean {
   return JSON.stringify(maxGrowth(student)) === JSON.stringify(resolveGrowth(student, state));
 }
 
@@ -284,6 +290,8 @@ export function growthFromMyStudent(
     star: keep(spec.star, current.star),
     // A row with a star and no weapon star has the weapon closed.
     weaponStar: spec.weaponStar ?? (spec.star != null ? 0 : current.weaponStar),
+    // The member's weapon level, or the star's cap.
+    weaponLevel: spec.weaponLevel ?? undefined,
     bond: keep(spec.bondRank, current.bond),
     potential: {
       maxHp: keep(spec.potential?.maxHp, current.potential.maxHp),

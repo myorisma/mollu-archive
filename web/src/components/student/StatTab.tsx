@@ -181,8 +181,10 @@ function GrowthCard({
             onPick={(value) => {
               // The group's empty value (the lit last star pressed again) keeps the state.
               if (value === '') return;
-              if (value.startsWith('w')) set({ star: 5, weaponStar: Number(value.slice(1)) });
-              else set({ star: Number(value), weaponStar: 0 });
+              // A star change makes the weapon level follow the star again.
+              if (value.startsWith('w')) {
+                set({ star: 5, weaponStar: Number(value.slice(1)), weaponLevel: undefined });
+              } else set({ star: Number(value), weaponStar: 0, weaponLevel: undefined });
             }}
           />
           {weaponLine && <p className="sd-muted">{weaponLine}</p>}
@@ -267,16 +269,19 @@ function EquipmentTile({
           <span className="sd-item-slot" aria-hidden="true">
             {label}
           </span>
-          <GrowthField
-            label={label}
-            labelHidden
-            inner="T"
-            small
-            value={tier}
-            min={Math.min(...tiers)}
-            max={Math.max(...tiers)}
-            onChange={onTier}
-          />
+          {/* A slot without tiers (no data) has nothing to step. */}
+          {tiers.length > 0 && (
+            <GrowthField
+              label={label}
+              labelHidden
+              inner="T"
+              small
+              value={tier}
+              min={Math.min(...tiers)}
+              max={Math.max(...tiers)}
+              onChange={onTier}
+            />
+          )}
         </span>
         {current?.name && <span className="sd-item-name">{current.name}</span>}
         <StatLines

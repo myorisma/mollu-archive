@@ -47,6 +47,11 @@ export function isCut(view: View, frame: Size, picture: Size): boolean {
   );
 }
 
+/** Whether [view] cuts the picture at the top or the bottom: then it can move up and down. */
+export function isCutUpDown(view: View, frame: Size, picture: Size): boolean {
+  return picture.h * fitOf(frame, picture) * view.scale > frame.h + 0.5;
+}
+
 /**
  * The opening view (68.13): with [box] the box fills 92% of the frame's height, centred on its
  * middle up and down and on its mass (centerX, else its middle) sideways; the sides may be cut.

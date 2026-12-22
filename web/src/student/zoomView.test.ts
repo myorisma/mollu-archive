@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { clampView, fitOf, homeView, isCut, maxScale, WHOLE, zoomAbout } from './zoomView';
+import {
+  clampView,
+  fitOf,
+  homeView,
+  isCut,
+  isCutUpDown,
+  maxScale,
+  WHOLE,
+  zoomAbout,
+} from './zoomView';
 
 // The 전신 frame's view math, on made-up sizes: a 400 × 600 frame and a 1000 × 2000 picture, so the
 // whole fit is 0.3 CSS px per picture px (the height decides).
@@ -55,5 +64,13 @@ describe('the 전신 view', () => {
     expect(view).toEqual({ scale: 2, x: 0, y: -100 });
     expect(zoomAbout(view, 10, { x: 0, y: 0 }, FRAME, PICTURE).scale).toBe(3);
     expect(zoomAbout(view, 0.1, { x: 0, y: 0 }, FRAME, PICTURE)).toEqual(WHOLE);
+  });
+
+  it('tells a cut at the top or bottom from a cut at the sides only', () => {
+    const square = { w: 2000, h: 2000 };
+    // 400 × 400 whole in 400 × 600; × 1.5 cuts the sides only, × 2 the top and bottom too.
+    expect(isCut({ ...WHOLE, scale: 1.5 }, FRAME, square)).toBe(true);
+    expect(isCutUpDown({ ...WHOLE, scale: 1.5 }, FRAME, square)).toBe(false);
+    expect(isCutUpDown({ ...WHOLE, scale: 2 }, FRAME, square)).toBe(true);
   });
 });

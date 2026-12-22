@@ -5,8 +5,7 @@ import { useSelectOnly } from './useSelectOnly';
  * The site dropdown (direction.md 40.2): a pick from a list of words, in place of a native select
  * (40.4). A select-only combobox in the boss picker's family, with its keys (useSelectOnly): the
  * focus stays on the box, arrows on the closed box only open the list, and a pick commits on
- * Enter, Space, Tab or a press. [empty] is the first row, the value null ("전체", "제한 없음");
- * without it every row is a value.
+ * Enter, Space, Tab or a press. [empty] is the first row, the value null ("전체", "제한 없음").
  */
 export function Dropdown<T extends string | number>({
   label,
@@ -19,15 +18,14 @@ export function Dropdown<T extends string | number>({
   label: string;
   labelHidden?: boolean;
   value: T | null;
-  empty?: string;
+  empty: string;
   options: readonly { value: T; label: string }[];
   onChange: (value: T | null) => void;
 }) {
   const id = useId();
   const labelId = `${id}-label`;
   const listId = `${id}-list`;
-  const rows: readonly { value: T | null; label: string }[] =
-    empty === undefined ? options : [{ value: null, label: empty }, ...options];
+  const rows = [{ value: null, label: empty }, ...options];
   const pickedIndex = Math.max(
     0,
     rows.findIndex((row) => row.value === value),
