@@ -9,7 +9,8 @@ import javax.imageio.stream.MemoryCacheImageInputStream
 /**
  * The opaque bounding box of a full-body picture (`students.portrait_box`), in picture pixels: the
  * smallest rectangle around every pixel whose alpha is above [ALPHA_THRESHOLD], and [centerX], the
- * horizontal mass center of those pixels. The student detail fits its frame to the box's height and
+ * horizontal mass center of those pixels. All in edge coordinates: pixel i covers i to i + 1, so the
+ * box runs from x to x + w and a symmetric shape centers on x + w / 2. The student detail fits its frame to the box's height and
  * centers it on [centerX].
  */
 data class PortraitBox(
@@ -39,7 +40,7 @@ data class PortraitBox(
         /**
          * The box of a WebP picture, decoded with TwelveMonkeys' pure Java reader (as card pictures):
          * the whole picture when it has no alpha channel, null when no pixel is opaque enough.
-         * [centerX] is the plain mean x of the opaque pixels, rounded. Throws [PortraitBoxException]
+         * [centerX] is the plain mean of the opaque pixels' centers (index + 0.5), rounded. Throws [PortraitBoxException]
          * when the bytes cannot be decoded.
          */
         fun measure(bytes: ByteArray): PortraitBox? {
@@ -74,7 +75,7 @@ data class PortraitBox(
                 minY,
                 maxX - minX + 1,
                 maxY - minY + 1,
-                Math.round(sumX.toDouble() / count).toInt(),
+                Math.round(sumX.toDouble() / count + 0.5).toInt(),
             )
         }
 

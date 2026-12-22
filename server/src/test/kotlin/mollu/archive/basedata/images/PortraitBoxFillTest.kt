@@ -2,6 +2,7 @@ package mollu.archive.basedata.images
 
 import mollu.archive.assets.AssetKeys
 import mollu.archive.assets.AssetStore
+import mollu.archive.assets.AssetStoreException
 import mollu.archive.assets.LocalFolderAssetStore
 import mollu.archive.assets.StudentArtKind
 import mollu.archive.assets.TestWebp
@@ -90,17 +91,17 @@ class PortraitBoxFillTest : BaseDataDbTest() {
 
     @Test
     fun `missing boxes are filled, a box that is there stays, and a second run reads nothing`() {
-        portrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15)))
-        portrait(91002, TestPortrait.webp(40, 60, PortraitBox(1, 1, 11, 10, 6)))
-        portrait(91003, TestPortrait.webp(40, 60, PortraitBox(2, 2, 9, 8, 6)))
+        portrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 20, 30, 15)))
+        portrait(91002, TestPortrait.webp(40, 60, PortraitBox(1, 1, 10, 10, 6)))
+        portrait(91003, TestPortrait.webp(40, 60, PortraitBox(2, 2, 8, 8, 6)))
         setBox(91003, 9, 9, 9, 9, 9)
 
         val first = filler.run(store)
 
         assertEquals(0, first.exitCode, first.toString())
         assertEquals(listOf(2, 1), listOf(first.filled, first.unchanged), first.toString())
-        assertEquals(listOf<Short?>(5, 7, 21, 30, 15), box(91001))
-        assertEquals(listOf<Short?>(1, 1, 11, 10, 6), box(91002))
+        assertEquals(listOf<Short?>(5, 7, 20, 30, 15), box(91001))
+        assertEquals(listOf<Short?>(1, 1, 10, 10, 6), box(91002))
         assertEquals(listOf<Short?>(9, 9, 9, 9, 9), box(91003), "a box that is there stays")
         assertTrue((91004..91020).all { box(it) == null }, "no key, no box")
 
@@ -120,7 +121,7 @@ class PortraitBoxFillTest : BaseDataDbTest() {
             .set(STUDENTS.PORTRAIT_KEY, "students/portrait/91002-0123456789ab.webp")
             .where(STUDENTS.ID.eq(91002))
             .execute()
-        portrait(91003, TestPortrait.webp(40, 60, PortraitBox(2, 2, 9, 8, 6)))
+        portrait(91003, TestPortrait.webp(40, 60, PortraitBox(2, 2, 8, 8, 6)))
 
         val result = filler.run(store)
 
@@ -129,13 +130,33 @@ class PortraitBoxFillTest : BaseDataDbTest() {
         assertEquals(1, result.filled)
         assertNull(box(91001))
         assertNull(box(91002))
-        assertEquals(listOf<Short?>(2, 2, 9, 8, 6), box(91003))
+        assertEquals(listOf<Short?>(2, 2, 8, 8, 6), box(91003))
         assertTrue("Portrait box fill: student 91001" in output.all, output.all)
     }
 
     @Test
+    fun `a store that fails mid-run reports what was already filled`(output: CapturedOutput) {
+        portrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 20, 30, 15)))
+        val broken = portrait(91002, TestPortrait.webp(40, 60, PortraitBox(1, 1, 10, 10, 6)))
+        portrait(91003, TestPortrait.webp(40, 60, PortraitBox(2, 2, 8, 8, 6)))
+        val failing =
+            object : AssetStore by store {
+                override fun read(key: String): ByteArray? =
+                    if (key == broken) throw AssetStoreException("read failed") else store.read(key)
+            }
+
+        val result = filler.run(failing)
+
+        assertEquals(1, result.exitCode, result.toString())
+        assertEquals(1, result.filled, result.toString())
+        assertEquals(listOf<Short?>(5, 7, 20, 30, 15), box(91001))
+        assertNull(box(91003), "the run stops at the failing read")
+        assertTrue("Portrait box fill failed: asset store: read failed (filled 1," in output.all, output.all)
+    }
+
+    @Test
     fun `a taken-down prefix stops the fill before any read`() {
-        portrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15)))
+        portrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 20, 30, 15)))
         takeDown("students/portrait/")
         val reads = mutableListOf<String>()
 
@@ -154,8 +175,8 @@ class PortraitBoxFillTest : BaseDataDbTest() {
 
     @Test
     fun `clearing the key by hand clears the box`() {
-        portrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15)))
-        setBox(91001, 5, 7, 21, 30, 15)
+        portrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 20, 30, 15)))
+        setBox(91001, 5, 7, 20, 30, 15)
 
         dsl.execute("update students set portrait_key = null, portrait_copied_from = null where id = 91001")
 
