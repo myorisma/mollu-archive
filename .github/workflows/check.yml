@@ -113,6 +113,16 @@ jobs:
       - name: Install WebKit
         working-directory: web
         run: npx playwright install --with-deps webkit
+      # WebKit's first page on a new machine takes 10-20 s (caches on disk; a later browser on the
+      # same machine does not pay it again). Paid here, it no longer eats the first test's 30 s.
+      - name: Warm up WebKit
+        working-directory: web
+        run: >-
+          node -e "const { webkit } = require('@playwright/test'); (async () => {
+          for (const time of ['First', 'Second']) { const start = Date.now();
+          const browser = await webkit.launch(); const page = await browser.newPage();
+          await page.setContent('<p>몰루 warm</p>'); await browser.close();
+          console.log(time + ' WebKit page in ' + (Date.now() - start) + ' ms'); } })();"
       - name: Browser tests
         timeout-minutes: 35
         working-directory: web
