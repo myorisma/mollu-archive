@@ -13,12 +13,14 @@ import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryDetails
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.MainStoryPictures
+import mollu.archive.schedule.PickupDetails
 import mollu.archive.schedule.ScheduleEntries
 import mollu.archive.schedule.ScheduleEntryInput
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleNames
 import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.schedule.TacticalChallengeDetails
+import mollu.archive.schedule.UpdateNoticeView
 import mollu.archive.schedule.UpdateNotices
 import mollu.archive.schedule.entryView
 import org.jooq.DSLContext
@@ -100,6 +102,21 @@ data class HomeUpdateNewsItem(
     /** `YYYY-MM-DD`. */
     val noticeDate: String,
     val sourceUrl: String,
+    /**
+     * The schedule entries saved under the same address and region, by start, as the admin
+     * schedule view shows them (plan 5.1); empty for a notice without any and for every `jp` item.
+     */
+    val entries: List<ScheduleEntryInput>,
+    /** What [entries] point at, as the admin schedule view resolves it. */
+    val names: ScheduleNames,
+    /** The faces of the students [entries] pick up, for the face chips (design 71.6). */
+    val faces: List<HomeStudentFace>,
+)
+
+data class HomeStudentFace(
+    val id: Int,
+    /** Null when the icon is missing or taken down; the chip keeps its circle and the name. */
+    val imageUrl: String?,
 )
 
 data class HomeUpdateNote(
@@ -146,7 +163,7 @@ class HomeService(
         return HomeResponse(
             birthdays(now),
             updateNotes(entries, rows),
-            updateNews(),
+            updateNews(entries, rows),
             mainStory(rows, now),
             tacticalChallengeNext(now),
             officialMarks(dsl, assets),
@@ -205,13 +222,54 @@ class HomeService(
             }
     }
 
-    /** Plan 2026-12-22-home-update-news 3.3: per server the latest [NEWS] by notice date, then the later entered. */
-    private fun updateNews(): HomeUpdateNews {
+    /**
+     * Plan 2026-12-22-home-update-news 3.3: per server the latest [NEWS] by notice date, then the later
+     * entered. Each Korean notice carries the schedule entries saved under its address (plan 5.1);
+     * Japanese ones stay titles only.
+     */
+    private fun updateNews(
+        entries: ScheduleEntries,
+        rows: List<ScheduleEntries.Stored>,
+    ): HomeUpdateNews {
         val notices = UpdateNotices(dsl)
+        val kr =
+            notices.latest(ScheduleRegion.KR, NEWS).map { notice ->
+                updateNewsItem(
+                    notice,
+                    rows.filter { it.region == ScheduleRegion.KR && it.sourceUrl == notice.sourceUrl },
+                    entries,
+                )
+            }
+        val jp = notices.latest(ScheduleRegion.JP, NEWS).map { updateNewsItem(it, emptyList(), entries) }
+        return HomeUpdateNews(kr, jp)
+    }
 
-        fun of(region: ScheduleRegion) =
-            notices.latest(region, NEWS).map { HomeUpdateNewsItem(it.title, it.noticeDate, it.sourceUrl) }
-        return HomeUpdateNews(of(ScheduleRegion.KR), of(ScheduleRegion.JP))
+    /** [notice] with [linked], its entries in start order (the order [ScheduleEntries.read] gives). */
+    private fun updateNewsItem(
+        notice: UpdateNoticeView,
+        linked: List<ScheduleEntries.Stored>,
+        entries: ScheduleEntries,
+    ) = HomeUpdateNewsItem(
+        title = notice.title,
+        noticeDate = notice.noticeDate,
+        sourceUrl = notice.sourceUrl,
+        entries = linked.map { entryView(it.startsAt, it.endsAt, it.afterMaintenance, it.details) },
+        names = entries.names(linked.map { it.details }),
+        faces = faces(linked.flatMap { (it.details as? PickupDetails)?.studentIds.orEmpty() }.distinct()),
+    )
+
+    /** The icons of [ids], in that order, as the birthdays' (none while the icons are taken down). */
+    private fun faces(ids: List<Int>): List<HomeStudentFace> {
+        if (ids.isEmpty()) return emptyList()
+        val takenDown = AssetPrefixes.STUDENT_ICON in AssetTakedown.takenDownOf(dsl, listOf(AssetPrefixes.STUDENT_ICON))
+        val keys =
+            dsl
+                .select(STUDENTS.ID, STUDENTS.IMAGE_KEY)
+                .from(STUDENTS)
+                .where(STUDENTS.ID.`in`(ids))
+                .fetch()
+                .associate { it.value1()!! to it.value2() }
+        return ids.filter { it in keys }.map { HomeStudentFace(it, if (takenDown) null else assets.urlOf(keys[it])) }
     }
 
     /**

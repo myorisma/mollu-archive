@@ -57,6 +57,7 @@ async function clearSchedule(): Promise<void> {
   await withDatabase(async (db) => {
     await db.query(`delete from ${table('schedule_entries')}`);
     await db.query(`delete from ${table('forecast_baselines')}`);
+    await db.query(`delete from ${table('update_notices')}`);
   });
 }
 
@@ -116,6 +117,30 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   await dialog.getByRole('button', { name: '삭제' }).click();
   await expect(shown(page, '공지 2026-01-01의 항목 2개를 삭제했습니다.')).toBeVisible();
   await expect(page.getByText('저장한 일정이 없습니다.')).toBeVisible();
+});
+
+test('the update notice list passes axe with its item counts', async ({ page }) => {
+  await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+  await page.goto('/admin/schedule');
+  // One Korean notice with saved items, one with none, and a Japanese one (design 71.6).
+  await page.getByRole('textbox', { name: '초안(JSON)' }).fill(DRAFT);
+  await page.getByRole('button', { name: '미리보기', exact: true }).click();
+  await expect(page.getByRole('table', { name: /미리보기/ })).toBeVisible();
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(shown(page, '저장했습니다. 새 공지의 항목 2개입니다.')).toBeVisible();
+  await withDatabase((db) =>
+    db.query(
+      `insert into ${table('update_notices')} (source_url, region, notice_date, title, created_at, updated_at)
+       values ($1, 'kr', '2026-01-01', '가짜 업데이트 안내', now(), now()),
+              ($2, 'kr', '2026-01-08', '가짜 점검 안내', now(), now()),
+              ($3, 'jp', '2026-01-01', 'テストのお知らせ', now(), now())`,
+      [SOURCE_URL, `${SOURCE_URL}-none`, 'https://bluearchive.jp/news/newsJump/e2e'],
+    ),
+  );
+  await page.reload();
+  await expect(page.getByText('일정 2개')).toBeVisible();
+  await expect(page.getByText('연결된 일정 없음')).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
 });
 
 test('a refused draft lists where and why', async ({ page }) => {

@@ -399,15 +399,10 @@ class RecruitmentPityTest {
     }
 
     @Test
-    fun `a ★3 count that differs from the students named is a warning`() {
+    fun `a stored ★3 count that differs from the students named warns no more`() {
         val evaluation =
             RecruitmentBook(all, listOf(record(3, 70, 7, pickup, start = 37, typed = true).copy(star3Count = 2)), true)
-        assertEquals(
-            listOf(
-                RecruitmentWarning(WarningCode.STAR3_COUNT_MISMATCH, value = 1),
-            ),
-            evaluation.evaluate()[0].warnings,
-        )
+        assertEquals(emptyList(), evaluation.evaluate()[0].warnings)
     }
 
     @Test
