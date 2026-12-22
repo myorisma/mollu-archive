@@ -26,6 +26,8 @@ class ScheduleJsonTest {
                     "仮の題",
                     "stories/main-volume/vol-4",
                 ),
+                // From 2026-12-22 a chapter key art (spec 11.1); the older volume key above still reads.
+                MainStoryDetails(2, "Vol.2 가짜 편", 1, pictureKey = "stories/main-chapter/kr-p2-vol2-test-c1"),
                 TimeAttackDetails(1, DungeonType.ESCORT, Terrain.INDOOR, listOf(ArmorType.HEAVY)),
                 TimeAttackDetails(null, DungeonType.SHOOTING, Terrain.STREET, listOf(ArmorType.LIGHT)),
                 MultiFloorRaidDetails(1000001, Terrain.OUTDOOR, listOf(ArmorType.SPECIAL), "테스트층보스"),
@@ -115,6 +117,24 @@ class ScheduleJsonTest {
         }
     }
 
+    @Test
+    fun `a tactical challenge anchor writes only its one field and an old season reads without it`() {
+        for (anchor in listOf(
+            TacticalChallengeAnchor(eventId = 10300),
+            TacticalChallengeAnchor(pickupStudents = listOf(501, 502)),
+        )) {
+            val details = TacticalChallengeDetails(20, null, anchor)
+            assertEquals(details, ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, ScheduleJson.write(details)))
+        }
+        assertEquals(
+            """{"season":20,"mapKey":null,"anchor":{"eventId":10300}}""",
+            ScheduleJson.write(TacticalChallengeDetails(20, null, TacticalChallengeAnchor(eventId = 10300))),
+        )
+        assertEquals("""{"season":3,"mapKey":null}""", ScheduleJson.write(TacticalChallengeDetails(3, null)))
+        val old = """{"season": 3, "mapKey": null}"""
+        assertNull((ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, old) as TacticalChallengeDetails).anchor)
+    }
+
     /** Home plan 3a: a maintenance window is its period only, so its details are empty. */
     @Test
     fun `a maintenance window has no details`() {
@@ -193,6 +213,8 @@ class ScheduleJsonTest {
                 ScheduleKind.MAIN_STORY to """{"part": 0, "volume": "Vol.1", "chapter": 1}""",
                 ScheduleKind.MAIN_STORY to """{"part": 1, "volume": "Vol.1", "chapter": 1, "half": "middle"}""",
                 ScheduleKind.MAIN_STORY to """{"part": 1, "volume": "Vol.1", "chapter": 1, "pictureKey": "events/x"}""",
+                ScheduleKind.MAIN_STORY to
+                    """{"part": 1, "volume": "Vol.1", "chapter": 1, "pictureKey": "stories/main-chapter/Bad"}""",
                 ScheduleKind.MAIN_STORY to """{"volume": 9, "chapter": 1}""",
                 ScheduleKind.MAIN_STORY to """{"volume": "Vol.1"}""",
                 ScheduleKind.EVENT to """{"eventId": 1, "runType": "later"}""",

@@ -6,18 +6,10 @@ import type {
   ForecastPickup,
   ForecastStudent,
   HomeBirthday,
-  HomeUpdateNote,
-  ScheduleEntry,
   Terrain,
 } from './api';
 import type { BandBoss } from './components/tactic/ArtBand';
-import {
-  DRILL_NAMES,
-  DUNGEON_LABELS,
-  KIND_LABELS,
-  RECRUIT_KIND_LABELS,
-  TERRAIN_LABELS,
-} from './labels';
+import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { type ChapterName, mainStoryLabel, mainStoryOriginal } from './scheduleText';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
@@ -44,6 +36,10 @@ export const INTRO_KEEP = '1~3주 어긋날';
 export const FALLBACK_NOTE = '일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.';
 export const FALLBACK_LATE = '예상이 지났음';
 export const LATE_LINE = '예상보다 늦어지고 있습니다';
+/** A running 전술 대회 season with no end: it runs until the next one starts (plan 2026-12-22 3.3). */
+export const OPEN_SEASON = '다음 시즌까지';
+/** A running 전술 대회 season whose end is the predicted next season's start (3.4, AI pick). */
+export const END_GUESS = '종료 예상';
 export const WITH_EVENT = '이벤트와 같이 시작';
 
 const SEOUL = new Intl.DateTimeFormat('en-US', {
@@ -159,6 +155,12 @@ export function dateCell(item: ForecastItem, now: Date): DateCell {
   const lines: DatePart[] = [];
   if (item.group === 'ongoing') {
     if (item.endsAt) lines.push({ text: daysLeft(item.endsAt, now), now: true });
+    else if (item.kind === 'tactical_challenge') {
+      lines.push({ text: OPEN_SEASON, now: true });
+      // Its predicted next start has passed with no Korean season yet (design 5.14).
+      if (item.late) lines.push({ text: LATE_LINE });
+    }
+    if (item.endsAt && item.tacticalChallenge?.endForecast) lines.push({ text: END_GUESS });
     return { main, lines };
   }
   if (item.late) lines.push({ text: LATE_LINE });
@@ -515,7 +517,9 @@ export function timeline(
       )
       .map((item) => {
         const start = seoulDay(item.startsAt as string);
-        const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
+        // A running 전술 대회 season with no end is drawn open to the span's end (2026-12-22 3.4).
+        const open = item.kind === 'tactical_challenge' && item.group === 'ongoing';
+        const end = item.endsAt ? seoulDay(item.endsAt) : open ? first + WEEKS * 7 + 1 : start + 14;
         return {
           item,
           from: place(start),
@@ -707,8 +711,8 @@ function slotDay(time: string): string {
 }
 
 /** "12월 22일 04:00까지" (a home slot, design 62.5). */
-export function slotUntilLabel(time: string): string {
-  return `${slotDay(time)} ${clock(time)}까지`;
+export function slotUntilLabel(time: string, withClock = true): string {
+  return withClock ? `${slotDay(time)} ${clock(time)}까지` : `${slotDay(time)}까지`;
 }
 
 /** The kinds of the home's 전투 콘텐츠 slots, in the user's order (spec 4.1, design 62.7). */
@@ -804,7 +808,13 @@ function predictedSeason(next: TacticalNext): ForecastItem {
     students: [],
     timeAttacks: [],
     welfareStudents: [],
-    tacticalChallenge: { season: next.season, terrain: null, mapKey: null, mapUrl: null },
+    tacticalChallenge: {
+      season: next.season,
+      terrain: null,
+      mapKey: null,
+      mapUrl: null,
+      endForecast: false,
+    },
   } as ForecastItem;
 }
 
@@ -980,72 +990,6 @@ export function homeBirthdays(birthdays: readonly HomeBirthday[], now: Date): Ho
   });
   views.sort((a, b) => a.day - b.day || a.id - b.id);
   return views.map(({ left: _left, ...view }) => view);
-}
-
-/** One notice of 게임 업데이트 노트 (direction.md 50.5, home plan 5.1), as its lines. */
-export type UpdateNoteView = { date: string; maintenance: string[]; lines: string[] };
-
-function noteWhat(entry: ScheduleEntry, names: HomeUpdateNote['names']): string {
-  switch (entry.kind) {
-    case 'event': {
-      const name = names.events.find((event) => event.id === entry.eventId)?.name;
-      return `${name ?? '이벤트'}${entry.runType === 'rerun' ? ' 복각' : ''}`;
-    }
-    case 'pickup':
-      return entry.studentIds
-        .map((id) => names.students.find((student) => student.id === id)?.name ?? `학생 ${id}`)
-        .join(', ');
-    case 'total_assault':
-    case 'grand_assault':
-      return `${names.bosses.find((boss) => boss.key === entry.bossKey)?.name ?? entry.bossKey} ${TERRAIN_LABELS[entry.terrain]}`;
-    case 'multi_floor_raid':
-      return (
-        names.multiFloorRaids.find((raid) => raid.id === entry.multiFloorRaidId)?.bossName ?? ''
-      );
-    case 'time_attack':
-      return `${DUNGEON_LABELS[entry.dungeonType]} ${TERRAIN_LABELS[entry.terrain]}`;
-    case 'main_story':
-      return mainStoryLabel(entry);
-    case 'tactical_challenge':
-      return `시즌 ${entry.season}`;
-    case 'other':
-      return entry.label;
-    case 'maintenance':
-      return '';
-  }
-}
-
-/**
- * A notice's lines (home plan 5.1): its date, each maintenance window first ("점검 12월 8일 03:00 ~
- * 08:00"), then one line per entry built from the facts entered: the kind, what it names and its
- * period ("12월 8일 ~ 12월 22일", "12월 8일부터" without an end).
- */
-export function updateNote(note: HomeUpdateNote, now: Date): UpdateNoteView {
-  const year = seoulYear(now);
-  const maintenance: string[] = [];
-  const lines: string[] = [];
-  for (const entry of note.entries) {
-    if (entry.kind === 'maintenance') {
-      const end = entry.endsAt
-        ? sameDay(entry.startsAt, entry.endsAt)
-          ? clock(entry.endsAt)
-          : `${dayLabel(entry.endsAt, year)} ${clock(entry.endsAt)}`
-        : '';
-      maintenance.push(
-        `점검 ${dayLabel(entry.startsAt, year)} ${clock(entry.startsAt)}${end ? ` ~ ${end}` : ''}`,
-      );
-      continue;
-    }
-    const what = noteWhat(entry, note.names);
-    const period = entry.endsAt
-      ? `${dayLabel(entry.startsAt, year)} ~ ${dayLabel(entry.endsAt, year)}`
-      : `${dayLabel(entry.startsAt, year)}부터`;
-    // 50.5: an 기타 entry is its own label ("{label} · period"); the others lead with their kind.
-    const head =
-      entry.kind === 'other' && what ? what : `${KIND_LABELS[entry.kind]}${what ? ` ${what}` : ''}`;
-    lines.push(`${head} · ${period}`);
-  }
-  return { date: dayLabel(note.noticeDate, year), maintenance, lines };
 }
 
 /** A region's latest main story chapter as `GET /home` sends it (spec 8 `mainStory`). */

@@ -58,6 +58,29 @@ describe('dateCell (43.1)', () => {
     expect(cellText(story)).toBe('11/24부터');
   });
 
+  // Plan 2026-12-22-tactical-challenge-jp-forecast 3.4.
+  it('a running 전술 대회 season: 다음 시즌까지 with no end, 종료 예상 with a predicted end', () => {
+    const season = (endsAt: string | null, endForecast: boolean, late = false) =>
+      item({
+        late,
+        group: 'ongoing',
+        kind: 'tactical_challenge',
+        startsAt: '2026-09-08T02:00:00Z',
+        endsAt,
+        tacticalChallenge: { season: 11, terrain: null, mapKey: null, mapUrl: null, endForecast },
+      });
+    expect(cellText(season(null, false))).toBe('9/8부터|다음 시즌까지');
+    // The predicted next start has passed: the late line, no count.
+    expect(cellText(season(null, false, true))).toBe(
+      '9/8부터|다음 시즌까지|예상보다 늦어지고 있습니다',
+    );
+    expect(cellText(season('2026-12-20T02:00:00Z', true))).toBe('9/8 ~ 12/20|16일 남음|종료 예상');
+    expect(cellText(season('2026-12-20T02:00:00Z', false))).toBe('9/8 ~ 12/20|16일 남음');
+    // Its bar runs to the end of the 8 weeks.
+    const bar = timeline([season(null, false)], NOW).lanes.flatMap((lane) => lane.bars)[0];
+    expect(bar?.after).toBe(true);
+  });
+
   it('a confirmed start: the period, D-N in Korean days, 점검 후', () => {
     const row = item({
       startsAt: '2026-12-08T02:00:00Z',
@@ -426,7 +449,13 @@ describe('timeline (43.5 item 5)', () => {
       kind: 'tactical_challenge',
       startsAt: '2026-12-09T02:00:00Z',
       endsAt: '2026-12-23T02:00:00Z',
-      tacticalChallenge: { season: 12, mapKey: null, terrain: null, mapUrl: null },
+      tacticalChallenge: {
+        season: 12,
+        mapKey: null,
+        terrain: null,
+        mapUrl: null,
+        endForecast: false,
+      },
     });
     const { lanes } = timeline([arena], NOW);
     expect(lanes.find((lane) => lane.label === '기타')?.bars.map((bar) => bar.item)).toEqual([
@@ -744,7 +773,13 @@ describe('raidCard (direction.md 52)', () => {
       raidCard(
         item({
           kind: 'tactical_challenge',
-          tacticalChallenge: { season: 12, mapKey, terrain, mapUrl: '/map.png' },
+          tacticalChallenge: {
+            season: 12,
+            mapKey,
+            terrain,
+            mapUrl: '/map.png',
+            endForecast: false,
+          },
         }),
       );
     expect(arena('Indoor_02', 'indoor')).toEqual({

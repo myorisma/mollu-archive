@@ -180,6 +180,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/schedule/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listUpdateNotices"];
+        put?: never;
+        post: operations["createUpdateNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/schedule/notices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateUpdateNotice"];
+        post?: never;
+        delete: operations["deleteUpdateNotice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/schedule/preview": {
         parameters: {
             query?: never;
@@ -1353,6 +1385,7 @@ export interface components {
             runType: "first" | "rerun";
         };
         ForecastTacticalChallengeResponse: {
+            endForecast: boolean;
             mapKey?: string | null;
             mapUrl?: string | null;
             /** Format: int32 */
@@ -1494,6 +1527,7 @@ export interface components {
             birthdays: components["schemas"]["HomeBirthday"][];
             mainStory: components["schemas"]["HomeMainStory"];
             tacticalChallengeNext?: components["schemas"]["HomeTacticalChallengeNext"] | null;
+            updateNews: components["schemas"]["HomeUpdateNews"];
             updateNotes: components["schemas"]["HomeUpdateNote"][];
         };
         HomeTacticalChallengeNext: {
@@ -1503,6 +1537,15 @@ export interface components {
             startsAt: string;
             /** @enum {string} */
             state: "confirmed" | "forecast";
+        };
+        HomeUpdateNews: {
+            jp: components["schemas"]["HomeUpdateNewsItem"][];
+            kr: components["schemas"]["HomeUpdateNewsItem"][];
+        };
+        HomeUpdateNewsItem: {
+            noticeDate: string;
+            sourceUrl: string;
+            title: string;
         };
         HomeUpdateNote: {
             entries: components["schemas"]["ScheduleEntryInput"][];
@@ -2150,6 +2193,7 @@ export interface components {
             code: string;
             detail: string;
             errors?: components["schemas"]["ScheduleError"][] | null;
+            existing?: components["schemas"]["UpdateNoticeView"] | null;
             /** Format: int32 */
             status: number;
             title: string;
@@ -2173,7 +2217,7 @@ export interface components {
         ScheduleError: {
             path: string;
             /** @enum {string} */
-            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
+            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "futureDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "unknownPicture" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "anchorNotForRegion" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
         };
         ScheduleEventName: {
             /** Format: int32 */
@@ -2744,8 +2788,14 @@ export interface components {
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
         };
+        TacticalChallengeAnchor: {
+            /** Format: int32 */
+            eventId?: number | null;
+            pickupStudents?: number[] | null;
+        };
         TacticalChallengeEntry: {
             afterMaintenance?: boolean | null;
+            anchor?: components["schemas"]["TacticalChallengeAnchor"] | null;
             /** Format: date-time */
             endsAt?: string | null;
             /**
@@ -2840,6 +2890,26 @@ export interface components {
             namecardLine?: string | null;
             /** @enum {string|null} */
             namecardLineMode?: "official" | "custom" | "hidden" | null;
+        };
+        UpdateNoticeRequest: {
+            /**
+             * Format: date
+             * @example 2026-01-01
+             */
+            noticeDate: string;
+            /** @enum {string} */
+            region: "kr" | "jp";
+            sourceUrl: string;
+            title: string;
+        };
+        UpdateNoticeView: {
+            /** Format: int64 */
+            id: number;
+            noticeDate: string;
+            /** @enum {string} */
+            region: "kr" | "jp";
+            sourceUrl: string;
+            title: string;
         };
         VisibilityResponse: {
             /** Format: date-time */
@@ -3405,7 +3475,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key. */
+            /** @description The uploaded main story chapter key art a main story entry's `pictureKey` may name, by key. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3421,6 +3491,186 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listUpdateNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The update notices of the home's 업데이트 소식: the newest notice date first, then the later entered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateNoticeView"][];
+                };
+            };
+            /** @description `code`: `forbidden`. Not the admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createUpdateNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateNoticeView"];
+                };
+            };
+            /** @description `code`: `updateNoticeRejected`, with `errors`. Nothing changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `updateNoticeDuplicate`, with the stored notice of that address as `existing`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+        };
+    };
+    updateUpdateNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateNoticeView"];
+                };
+            };
+            /** @description `code`: `updateNoticeRejected`, with `errors`. Nothing changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `updateNoticeNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+            /** @description `code`: `updateNoticeDuplicate`: another notice has that address, as `existing`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
+                };
+            };
+        };
+    };
+    deleteUpdateNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `code`: `forbidden` (not the admin) or `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `updateNoticeNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ScheduleAdminProblem"];
                 };
             };
         };
@@ -3880,7 +4130,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술 대회 season. */
+            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the predicted next 전술 대회 season. */
             200: {
                 headers: {
                     [name: string]: unknown;

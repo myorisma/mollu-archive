@@ -8,9 +8,11 @@ import type {
   RecruitmentRecordRequest,
   RecruitmentWarning,
   StackPrefill,
+  Student,
 } from './api';
 import { type Derived, derive, pityWarnings } from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
+import { costumeFirst } from './tactic/studentSearch';
 
 export type BannerType = RecruitmentBanner['type'];
 export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
@@ -444,6 +446,56 @@ export function rekind(
     kind: kindOf(student.studentId, pickupIds, otherPickupIds),
     pityTag: null,
   }));
+}
+
+/**
+ * The kept 폼 of each two-폼 student (`linkedStudentId`; a link on one 폼 alone is enough): the one a
+ * started banner names (`releasedOn`), else the lower ID. The server keeps records under the same
+ * ID (RecruitmentForms), and compares a banner's pickups as it, so a pick of either 폼 is the pickup.
+ */
+export function keptIdOf(students: readonly Student[]): (studentId: number) => number {
+  const byId = new Map(students.map((student) => [student.id, student]));
+  const other = new Map<number, Student>();
+  for (const student of students) {
+    const linked = student.linkedStudentId == null ? undefined : byId.get(student.linkedStudentId);
+    if (linked === undefined || linked.id === student.id) continue;
+    other.set(student.id, linked);
+    if (!other.has(linked.id)) other.set(linked.id, student);
+  }
+  const released = (student: Student) => student.releasedOn != null;
+  return (studentId) => {
+    const self = byId.get(studentId);
+    const pair = other.get(studentId);
+    if (self === undefined || pair === undefined) return studentId;
+    if (released(self) === released(pair)) return Math.min(self.id, pair.id);
+    return released(self) ? self.id : pair.id;
+  };
+}
+
+/**
+ * One entry per student ([keptIdOf]), carrying the other 폼's name (also costume first) and aliases,
+ * so the search finds it by either 폼.
+ */
+export function oneFormPerStudent(students: readonly Student[]): Student[] {
+  const keptId = keptIdOf(students);
+  const hidden = new Map<number, Student[]>();
+  for (const student of students) {
+    const kept = keptId(student.id);
+    if (kept !== student.id) hidden.set(kept, [...(hidden.get(kept) ?? []), student]);
+  }
+  return students
+    .filter((student) => keptId(student.id) === student.id)
+    .map((student) => {
+      const others = hidden.get(student.id);
+      if (others === undefined) return student;
+      const terms = others.flatMap((other) => {
+        const swapped = costumeFirst(other.name);
+        const names =
+          other.name === student.name ? [] : [other.name, ...(swapped ? [swapped] : [])];
+        return [...names, ...other.aliases];
+      });
+      return { ...student, aliases: [...student.aliases, ...terms] };
+    });
 }
 
 /** 63.4 row 4: this banner's pickup, another banner's pickup of the same period, or any ★3. */

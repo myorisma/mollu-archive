@@ -115,6 +115,13 @@
   font-weight: 500;
 }
 
+/* /news with no entries (direction.md 73): one line under the h1, xs --ink-muted, 12px above. */
+.news-empty {
+  margin-top: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
 /* The cookies' values are whole paragraphs: below 30rem a value column beside the names would be
    too narrow, so each name stands above its value and only the line between the rows is left
    (direction.md 5.5). The range form ends exactly at 30rem, with no 29.99rem max-width edge. */

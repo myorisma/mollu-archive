@@ -220,18 +220,12 @@
 .home-grid,
 .home-battle-row,
 .home-bottom-row,
-.home-bottom-side,
 .home-left,
 .home-stack {
   display: grid;
   gap: 24px;
   align-content: start;
   min-width: 0;
-}
-
-/* No main story and no notes: no empty grid cell. */
-.home-stack:empty {
-  display: none;
 }
 
 .home-grid {
@@ -590,43 +584,157 @@
   mask-image: linear-gradient(to right, transparent, #000 4rem);
 }
 
-/* 메인 스토리 (62.8): one volume banner, then a line per region. */
-.home-story-art {
-  display: block;
-  max-width: 100%;
-  height: clamp(72px, 7cqi, 96px);
-  object-fit: contain;
-  object-position: left;
+/* The server tag (design 69, soft, size s; 71.4, 71.5): 한국 info, 일본 warn. The home's own copy
+   until the shared tag of 69 reaches the code. */
+.home-server-tag {
+  --k: var(--server-tag-kr);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 9px 0 7px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  background:
+    linear-gradient(180deg, var(--server-tag-shine) 0 3px, transparent 3px),
+    color-mix(in srgb, var(--k) 16%, var(--surface));
+  color: var(--server-tag-kr-word);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
-.home-story-lines {
+.home-server-tag.is-jp {
+  --k: var(--server-tag-jp);
+  color: var(--server-tag-jp-word);
+}
+
+/* 메인 스토리 (71.4): one item per server, the chapter key art (or its plate) in a 16:9 box and the
+   text. The panel's content width picks the form: two tiles (picture on top) from 28rem; under
+   that, one tile per server on a one-column home and rows (7rem picture) on a two-column one,
+   with the name under the picture and tag below 21rem. */
+.home-story {
+  container: home-story / inline-size;
+}
+
+.home-story-rows {
   display: grid;
-  gap: 10px;
-  margin: var(--space-3) 0 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.home-story-lines li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-width: 0;
+.home-story-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
 }
 
-.home-story-region {
-  flex: none;
-  padding: 1px 6px;
+.home-story-pic {
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
   border-radius: 4px;
   background: var(--mist);
-  font-size: 11px;
+}
+
+.home-story-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.home-story-plate {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: linear-gradient(135deg, var(--mist), var(--fog));
+  color: var(--ink-muted);
+  line-height: 1.1;
+}
+
+.home-story-plate small {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.home-story-plate b {
+  color: var(--ink);
+  font-size: var(--size-xl);
   font-weight: 700;
   white-space: nowrap;
 }
 
+@container home-story (inline-size >= 28rem) {
+  .home-story-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container home (inline-size >= 60rem) {
+  @container home-story (inline-size < 28rem) {
+    .home-story-rows {
+      gap: 12px;
+    }
+
+    .home-story-row {
+      grid-template-columns: 7rem minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+    }
+
+    .home-story-plate b {
+      font-size: var(--size-lg);
+    }
+  }
+
+  @container home-story (inline-size < 21rem) {
+    .home-story-row {
+      grid-template-rows: auto auto;
+      row-gap: 4px;
+    }
+
+    .home-story-row > .home-story-pic {
+      grid-row: 1 / span 2;
+    }
+
+    .home-story-row > .home-story-text {
+      display: contents;
+    }
+
+    .home-story-tags {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: end;
+    }
+
+    .home-story-text > small {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
+    }
+
+    .home-story-text > :is(b, .home-story-title, .home-story-original) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 .home-story-text {
   display: grid;
+  gap: 3px;
   min-width: 0;
+}
+
+.home-story-tags {
+  display: flex;
+  gap: 6px;
 }
 
 .home-story-text :is(b, .home-story-title, .home-story-original) {
@@ -662,60 +770,100 @@
   white-space: nowrap;
 }
 
-.home-story-link {
-  display: inline-block;
-  margin-top: var(--space-3);
+/* 업데이트 소식 (71.5): a block per server, side by side from a 34rem panel, else stacked. */
+.home-updates {
+  container: home-updates / inline-size;
+}
+
+.home-updates-cols {
+  display: grid;
+  gap: 16px;
+}
+
+@container home-updates (inline-size >= 34rem) {
+  .home-updates-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+.home-updates-server {
+  min-width: 0;
+}
+
+.home-updates-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.home-updates-head h4 {
+  margin: 0;
+  line-height: 1;
+}
+
+.home-updates-board {
   font-size: var(--size-2xs);
   font-weight: 700;
+  line-height: 2.75rem;
+  white-space: nowrap;
 }
 
-/* 게임 업데이트 노트 (50.5): one notice per entry on a 3px rule, names kept whole. */
-.home-notes-panel {
-  display: flex;
-  flex-direction: column;
+@media (width >= 40rem) {
+  .home-updates-board {
+    line-height: 1.75rem;
+  }
 }
 
-.home-notes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+.home-updates-lines {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.home-note {
-  padding-left: var(--space-3);
-  border-left: 3px solid var(--line-strong);
-  font-size: var(--size-sm);
-  word-break: keep-all;
+.home-updates-lines li {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+  border-top: 1px solid var(--line);
 }
 
-.home-note p {
-  margin: 0;
+.home-updates-lines time {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.home-note-date,
-.home-note-maintenance {
-  font-weight: 700;
-}
-
-.home-note-lines {
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.home-note-link {
-  display: inline-block;
-  margin-top: var(--space-1);
+.home-updates-lines a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
   font-size: var(--size-xs);
   font-weight: 700;
+  line-height: 2.75rem;
 }
 
-.home-notes-scroll:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.home-updates-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-updates-lines a svg {
+  flex: none;
+}
+
+.home-updates-empty {
+  margin: 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
 /* 이번 달 생일 (62.4): base forms only, so the name keeps one line (no costume line under it). */
@@ -835,9 +983,11 @@
   white-space: nowrap;
 }
 
-/* From 60rem of content (62.7): the hero side by side, two-column panels and fixed heights. The
-   right stack is exactly as tall as the left column: it adds nothing to the row's height (contain:
-   size) and the notes take the rest, scrolling inside and fading out at the foot. */
+/* From 60rem of content (62.7, 71.2, 71.3): the hero side by side and two-column panels. In the
+   battle row both columns end together: the row is as tall as the taller column and each column's
+   last panel takes the rest (전술 대회's slots grow, 업데이트 소식 spreads its servers apart). In
+   the bottom row 이번 달 생일 is as wide as its cards and 공식 링크 takes the rest, dropping under at
+   full width when less than 22rem is left. */
 @container home (inline-size >= 60rem) {
   .home-hero.is-keyArt,
   .home-hero.is-banner {
@@ -879,32 +1029,63 @@
     align-items: stretch;
   }
 
-  .home-battle-row:has(> .home-left) > .home-stack {
+  .home-battle-row > :is(.home-left, .home-stack) {
     display: flex;
     flex-direction: column;
-    contain: size;
   }
 
-  .home-stack > .home-notes-panel {
-    flex: 1 1 0;
-    min-height: 230px;
+  .home-battle-row > :is(.home-left, .home-stack) > :last-child {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
   }
 
-  .home-stack .home-notes-scroll {
-    flex: 1 1 0;
-    min-height: 0;
-    padding-bottom: 28px;
-    overflow: auto;
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+  .home-left > :last-child .home-slots {
+    flex: 1 1 auto;
+    grid-auto-rows: 1fr;
+  }
+
+  /* Each slot fills its grown row, and the dashed "일정 없음" (or TBD) box takes the rest of it. */
+  .home-left > :last-child .home-slot {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .home-left > :last-child .home-slot-none {
+    flex: 1 0 auto;
+    height: auto;
+    min-height: 8rem;
+  }
+
+  .home-stack > .home-updates .home-updates-cols {
+    flex: 1 1 auto;
+    align-content: space-between;
   }
 
   .home-bottom-row {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
   }
 
-  /* 소식 and 공식 링크 keep the 1fr column with no birthdays this month (62.7). */
-  .home-bottom-row > .home-bottom-side {
-    grid-column: 2;
+  .home-bottom-row > .home-birthdays {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .home-bottom-row > .home-links {
+    flex: 1000 1 22rem;
+  }
+
+  .home-birthdays .portraits {
+    gap: 8px 6px;
+  }
+}
+
+/* Under 90rem of content (1440): 64px birthday portraits, so the largest month stays one row. */
+@container home (60rem <= inline-size < 90rem) {
+  .home-birthdays .portrait-list {
+    --portrait-width: 4rem;
   }
 }
 

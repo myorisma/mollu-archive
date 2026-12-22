@@ -45,7 +45,11 @@ data class ForecastItemResponse(
     val afterMaintenance: Boolean,
     /** A forecast's Japan start it was worked out from. Null when confirmed and for a fallback line. */
     val jpStartsAt: Instant?,
-    /** A forecast whose estimated start has passed and that has not opened in Korea. */
+    /**
+     * A forecast whose estimated start has passed and that has not opened in Korea; or the open
+     * 전술 대회 season without an entered end whose predicted next start has passed (the running
+     * season, which the 미래시 marks "예상보다 늦어지고 있습니다").
+     */
     val late: Boolean,
     /** `event` only. */
     val event: ForecastEventResponse?,
@@ -92,6 +96,11 @@ data class ForecastTacticalChallengeResponse(
      * `Contents_Image_Arena`, the first the store has; null when none is there or taken down.
      */
     val mapUrl: String?,
+    /**
+     * True when the row's `endsAt` is the predicted next season's start (예상), so the season has no
+     * entered end and no confirmed next season (plan 2026-12-22 3.3). False otherwise.
+     */
+    val endForecast: Boolean = false,
 )
 
 data class ForecastEventResponse(

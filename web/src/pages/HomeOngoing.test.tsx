@@ -13,6 +13,7 @@ function stubFetch(
   const home: Home = {
     birthdays: [],
     updateNotes: notes,
+    updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
     tacticalChallengeNext,
   };
@@ -188,7 +189,13 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
           group: 'ongoing',
           kind: 'tactical_challenge',
           endsAt: '2026-12-23T19:00:00Z',
-          tacticalChallenge: { season: 12, terrain: 'street', mapKey: null, mapUrl: null },
+          tacticalChallenge: {
+            season: 12,
+            terrain: 'street',
+            mapKey: null,
+            mapUrl: null,
+            endForecast: false,
+          },
         }),
       ],
       [],
@@ -202,6 +209,63 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
     expect(running).toContain('시즌 12');
     expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
     expect(next).toContain('시즌 13');
+  });
+
+  // Plan 2026-12-22-tactical-challenge-jp-forecast 3.4.
+  it('writes 다음 시즌까지 for a 전술 대회 season with no end, and 예상 for a predicted end', async () => {
+    const season = (endsAt: string | null, endForecast: boolean, late = false) =>
+      item({
+        late,
+        group: 'ongoing',
+        kind: 'tactical_challenge',
+        startsAt: '2026-09-08T02:00:00Z',
+        endsAt,
+        tacticalChallenge: { season: 11, terrain: null, mapKey: null, mapUrl: null, endForecast },
+      });
+    stubFetch([season(null, false)]);
+    render(<App />);
+    let [running, next] = within(await panel('전술 대회'))
+      .getAllByRole('listitem')
+      .map(said);
+    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
+    expect(running).not.toMatch(/남음|오늘/);
+    expect(next).toBe('전술 대회 일정 없음');
+    cleanup();
+
+    // The predicted next start has passed: still 다음 시즌까지, no count.
+    stubFetch([season(null, false, true)]);
+    render(<App />);
+    [running] = within(await panel('전술 대회'))
+      .getAllByRole('listitem')
+      .map(said);
+    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
+    expect(running).not.toMatch(/남음|오늘|늦어지고/);
+    cleanup();
+
+    stubFetch([
+      season('2026-12-24T02:00:00Z', true),
+      item({
+        group: 'upcoming',
+        kind: 'tactical_challenge',
+        state: 'forecast',
+        startsAt: '2026-12-24T02:00:00Z',
+        endsAt: null,
+        tacticalChallenge: {
+          season: 12,
+          terrain: null,
+          mapKey: null,
+          mapUrl: null,
+          endForecast: false,
+        },
+      }),
+    ]);
+    render(<App />);
+    [running, next] = within(await panel('전술 대회'))
+      .getAllByRole('listitem')
+      .map(said);
+    expect(running).toMatch(/^12월 24일까지 예상 8일 남음 전술 대회 /);
+    expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
+    expect(next).toContain('시즌 12');
   });
 });
 

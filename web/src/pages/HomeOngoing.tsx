@@ -14,6 +14,7 @@ import {
   homeTacticQuery,
   kindTone,
   type MaintenanceLine,
+  OPEN_SEASON,
   type PickupGroup,
   pickupRunLine,
   raidCard,
@@ -273,8 +274,22 @@ function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
   if (item?.group === 'ongoing' && item.endsAt)
     return (
       <p className="home-slot-date">
-        <b>{slotUntilLabel(item.endsAt)}</b>{' '}
+        {/* A predicted end has no known hour. */}
+        <b>{slotUntilLabel(item.endsAt, !item.tacticalChallenge?.endForecast)}</b>{' '}
+        {item.tacticalChallenge?.endForecast && (
+          <>
+            <Guess />{' '}
+          </>
+        )}
         <small className="is-now">{timeLeft(item.endsAt, now)}</small>
+      </p>
+    );
+  // A 전술 대회 season with no end runs until the next one starts (plan 2026-12-22 3.4); no count,
+  // also once its predicted next start has passed.
+  if (item?.group === 'ongoing' && item.kind === 'tactical_challenge')
+    return (
+      <p className="home-slot-date">
+        <b>{OPEN_SEASON}</b>
       </p>
     );
   if (item?.group === 'upcoming' && item.startsAt && !item.late)

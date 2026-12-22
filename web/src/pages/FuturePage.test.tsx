@@ -516,6 +516,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
           mapKey: 'Outdoor_02',
           terrain: 'outdoor',
           mapUrl: '/images/raids/arena-map/outdoor_02.png',
+          endForecast: false,
         },
       }),
     );

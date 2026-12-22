@@ -179,6 +179,8 @@
   color: color-mix(in srgb, var(--kc) 35%, var(--ink));
   font-size: var(--size-2xs);
   font-weight: 700;
+  /* "전술 대회" has a space: one line in the flex row, as .future-next-badge. */
+  white-space: nowrap;
 }
 
 .future-row.k-other .future-k {
@@ -487,12 +489,13 @@
 
 .pickup-new.is-text {
   width: auto;
-  color: #ffe23a;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--focus);
+  color: var(--paper);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
-  -webkit-text-stroke: 3px #1c3d6b;
-  paint-order: stroke fill;
 }
 
 /* In a column under 34rem, the side-by-side card's need (52.1, 2026-12-19), the card stacks: the
@@ -643,7 +646,8 @@
 @container page (inline-size >= 60rem) {
   .future-rows {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 22rem;
+    /* The rows' content ends near 52rem: past that the room goes to the right of the pair. */
+    grid-template-columns: minmax(0, 52rem) 22rem;
     column-gap: var(--space-5);
     align-items: start;
   }
