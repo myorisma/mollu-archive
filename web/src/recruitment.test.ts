@@ -19,7 +19,6 @@ import {
   removeCopy,
   requestOf,
   resultTags,
-  SCOPE_BANNERS,
   savedText,
   setNew,
   stackDistance,
@@ -69,7 +68,6 @@ describe('the banner', () => {
       recollect: '리콜렉트',
       encore: '앙코르',
     });
-    expect(SCOPE_BANNERS).toEqual({ regular: '통상', special: '한정 · 페스' });
   });
 
   it('is called by its students and type', () => {

@@ -38,12 +38,6 @@ export const TYPE_ORDER: readonly BannerType[] = [
 
 export const SCOPE_LABELS: Record<Scope, string> = { regular: '통상 스택', special: '한정 스택' };
 
-/** Which banners a scope holds (63.2), under its gauge. */
-export const SCOPE_BANNERS: Record<Scope, string> = {
-  regular: '통상',
-  special: '한정 · 페스',
-};
-
 export const TAG_LABELS: Record<PityTag, string> = {
   natural: '그냥 나옴',
   half: '반천장',

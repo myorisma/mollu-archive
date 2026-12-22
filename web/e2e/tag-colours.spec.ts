@@ -14,6 +14,8 @@ const TONES = {
   regular: '#1a72c9',
   welfare: '#127a5f',
   archive: '#8a4fb0',
+  good: '#1b7a50',
+  bad: '#c0392f',
 } as const;
 
 function rgb(hex: string): [number, number, number] {

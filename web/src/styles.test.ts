@@ -537,6 +537,12 @@ describe('the type', () => {
       // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
       '.rr-event-line: 13px',
       '.rr-band-tab: 13px',
+      // 통계 layout b: the summary values 17px, a card's name 15px, its rates 19px and the result
+      // counts 18px, all Bold (direction.md 63.3).
+      '.rr-stat-sum dd: 17px',
+      '.rr-stat-head h3: 15px',
+      '.rr-stat-figures strong: 19px',
+      '.rr-stat-results dd: 18px',
     ]);
     // The 12px is for the faces' names and their bubble, a chip name's bracket, the form badge, the
     // palette's note on the boss's gimmicks, the editor's copy warning, the
@@ -658,9 +664,6 @@ describe('the type', () => {
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
       '.rr-values small: var(--size-2xs)',
-      '.rr-stat-table thead th: var(--size-2xs)',
-      '.rr-stat-table small: var(--size-2xs)',
-      '.rr-stat-chips li: var(--size-2xs)',
       '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
@@ -2965,6 +2968,8 @@ describe('the shared tag tones', () => {
       ['regular', '#1a72c9'],
       ['welfare', '#127a5f'],
       ['archive', '#8a4fb0'],
+      ['good', '#1b7a50'],
+      ['bad', '#c0392f'],
     ]) {
       expect(onlyRule(`.plate-tag.is-${tone}`).get('--k-word')).toBe(`var(--tag-${tone}-word)`);
       expect(onlyRule(`.plate-tag.is-${tone}`).get('--k-notch')).toBe(`var(--tag-${tone}-notch)`);
@@ -2986,6 +2991,8 @@ describe('the shared tag tones', () => {
     ['regular', '#1a72c9'],
     ['welfare', '#127a5f'],
     ['archive', '#8a4fb0'],
+    ['good', '#1b7a50'],
+    ['bad', '#c0392f'],
   ])('reads the soft %s word on its soft body at 4.5:1 in both themes', (tone, colour) => {
     expect(tokens('light').get(`--tag-${tone}`)).toBe(colour);
     for (const [theme, word] of [

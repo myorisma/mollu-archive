@@ -138,6 +138,9 @@
   --tag-regular: #1a72c9;
   --tag-welfare: #127a5f;
   --tag-archive: #8a4fb0;
+  /* The recruitment results (direction.md 69): 반천장 성공 good, 반천장 실패 bad. */
+  --tag-good: #1b7a50;
+  --tag-bad: #c0392f;
   --tag-info: light-dark(#2d4664, #7f9fc6);
   /* A soft tag (direction.md 69): its word, its notch and its lit band per theme; only 예정 (info)
      is soft so far. */
@@ -169,6 +172,16 @@
     color-mix(in srgb, #8a4fb0 40%, #fff)
   );
   --tag-archive-notch: light-dark(#8a4fb0, color-mix(in srgb, #8a4fb0 45%, #0b1622));
+  --tag-good-word: light-dark(
+    color-mix(in srgb, #1b7a50 82%, #000),
+    color-mix(in srgb, #1b7a50 40%, #fff)
+  );
+  --tag-good-notch: light-dark(#1b7a50, color-mix(in srgb, #1b7a50 45%, #0b1622));
+  --tag-bad-word: light-dark(
+    color-mix(in srgb, #c0392f 82%, #000),
+    color-mix(in srgb, #c0392f 40%, #fff)
+  );
+  --tag-bad-notch: light-dark(#c0392f, color-mix(in srgb, #c0392f 45%, #0b1622));
   --tag-soft-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
   /* 가장 좋아함, the one pink gift grade (direction.md 68.8; contrast measured there). */
   --gift-best: light-dark(#b3305f, #ff9cc0);
@@ -453,6 +466,10 @@
     --tag-welfare-notch: #127a5f;
     --tag-archive-word: color-mix(in srgb, #8a4fb0 82%, #000);
     --tag-archive-notch: #8a4fb0;
+    --tag-good-word: color-mix(in srgb, #1b7a50 82%, #000);
+    --tag-good-notch: #1b7a50;
+    --tag-bad-word: color-mix(in srgb, #c0392f 82%, #000);
+    --tag-bad-notch: #c0392f;
     --tag-soft-shine: rgb(255 255 255 / 0.6);
     --gift-best: #b3305f;
     --warn: #8a5300;

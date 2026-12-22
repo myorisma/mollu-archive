@@ -99,6 +99,18 @@
   --k-notch: var(--tag-archive-notch);
 }
 
+.plate-tag.is-good {
+  --k: var(--tag-good);
+  --k-word: var(--tag-good-word);
+  --k-notch: var(--tag-good-notch);
+}
+
+.plate-tag.is-bad {
+  --k: var(--tag-bad);
+  --k-word: var(--tag-bad-word);
+  --k-notch: var(--tag-bad-notch);
+}
+
 .plate-tag.is-info {
   --k: var(--tag-info);
   --k-word: var(--tag-info-word);

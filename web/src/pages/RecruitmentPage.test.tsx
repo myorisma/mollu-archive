@@ -145,6 +145,13 @@ describe('the list', () => {
     expect(within(stacks).getByRole('img', { name: '한정 스택 0/200' })).toBeTruthy();
     expect(stacks.textContent).toContain('반천장까지 93');
     expect(stacks.textContent).toContain('기록이 없어요');
+    // The scopes' banners as solid small tags, not words (63.2, 2026-12-22).
+    expect(
+      [...stacks.querySelectorAll('.rr-gauge-foot .plate-tag.is-solid.is-s')].map(
+        (tag) => tag.textContent,
+      ),
+    ).toEqual(['통상', '한정', '페스']);
+    expect(stacks.querySelector('.rr-gauge-to')?.textContent).toBe('반천장까지 93');
 
     expect(main.textContent).toContain('12월 8일 ~ 12월 22일');
     expect(main.textContent).toContain('기록한 모집 100회 · 마일리지 티켓 1장');
@@ -243,45 +250,54 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     const withExchanges = { ...stats, general: { ...stats.general, exchanges: 2 } };
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats: withExchanges })) });
     await open('/me/recruitment');
-    const table = within(screen.getByRole('region', { name: '통계' })).getByRole('table');
-    const general = within(table).getByRole('row', { name: /^일반/ });
+    const general = screen.getByRole('region', { name: '일반 확률' });
     // 1,400 named pulls over 12 pulled and 2 exchanged pickups.
-    expect(within(general).getAllByRole('cell').at(-1)?.textContent).toBe('100회');
+    expect([...general.querySelectorAll('dd')].at(-1)?.textContent).toBe('100회');
   });
 
-  it('shows the table, the four values and the three chips', async () => {
+  it('shows the summary, the two group cards and the three results (layout b)', async () => {
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats })) });
     await open('/me/recruitment');
     const surface = screen.getByRole('region', { name: '통계' });
     expect(within(surface).getByText('기록 3개')).toBeTruthy();
-    const table = within(surface).getByRole('table');
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((cell) => cell.textContent),
-    ).toEqual(['모집', '★3', '픽업 ★3', '픽업 1명당']);
-    const general = within(table).getByRole('row', { name: /^일반/ });
-    expect(within(general).getByRole('rowheader').textContent).toBe('일반');
-    expect(
-      within(general)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent),
-    ).toEqual(['1,450', '533.66%', '120.86%', '116.7회']);
-    const fes = within(table).getByRole('row', { name: /^페스/ });
-    expect(
-      within(fes)
-        .getAllByRole('cell')
-        .map((cell) => cell.textContent),
-    ).toEqual(['200', '00.00%', '0', '—']);
-    expect(surface.textContent).toContain('쓴 청휘석192,000 1,600회');
-    expect(surface.textContent).toContain('쓴 티켓30회');
-    expect(surface.textContent).toContain('무료 모집20회');
-    expect(surface.textContent).toContain('마일리지로 받은 10회 티켓4장 기록한 모집만');
-    expect(
-      within(surface)
-        .getAllByRole('listitem')
-        .map((chip) => chip.textContent),
-    ).toEqual(['천장 1', '반천장 성공 2', '반천장 실패 1']);
+    // 총 모집 횟수 is 일반 and 페스 added on the client.
+    const sum = [...surface.querySelectorAll('.rr-stat-sum > div')].map((d) => d.textContent);
+    expect(sum).toEqual(['총 모집 횟수1,650회', '쓴 청휘석192,000 1,600회']);
+    expect(surface.textContent).not.toContain('쓴 티켓');
+    expect(surface.textContent).not.toContain('무료 모집');
+    expect(surface.textContent).not.toContain('마일리지');
+    expect(within(surface).queryByRole('table')).toBeNull();
+
+    const cards = [...surface.querySelectorAll('section')];
+    expect(cards.map((card) => card.querySelector('h3')?.textContent)).toEqual([
+      '일반 확률',
+      '페스 확률',
+    ]);
+    const general = within(surface).getByRole('region', { name: '일반 확률' });
+    const tags = (card: HTMLElement) =>
+      [...card.querySelectorAll('.plate-tag.is-solid.is-s')].map((tag) => tag.textContent);
+    expect(tags(general)).toEqual(['통상', '한정']);
+    expect(general.textContent).toContain('1,450회 모집');
+    const figures = (card: HTMLElement) =>
+      [...card.querySelectorAll('dl > div')].map((d) => d.textContent);
+    expect(figures(general)).toEqual(['★33.66%53명', '픽업 ★30.86%12명', '픽업 1명당116.7회']);
+    const fes = within(surface).getByRole('region', { name: '페스 확률' });
+    expect(tags(fes)).toEqual(['페스']);
+    expect(fes.textContent).toContain('200회 모집');
+    expect(figures(fes)).toEqual(['★30.00%0명', '픽업 ★3—0명', '픽업 1명당—']);
+
+    // 반천장 성공, 반천장 실패, 천장 in that order, each a soft tag over "n회" (user 2026-12-22).
+    const results = [...surface.querySelectorAll('.rr-stat-results > div')];
+    expect(results.map((d) => d.textContent)).toEqual([
+      '반천장 성공2회',
+      '반천장 실패1회',
+      '천장1회',
+    ]);
+    expect(results.map((d) => d.querySelector('.plate-tag')?.className)).toEqual([
+      'plate-tag is-good is-soft is-s is-plain',
+      'plate-tag is-bad is-soft is-s is-plain',
+      'plate-tag is-info is-soft is-s is-plain',
+    ]);
   });
 
   it('hides 통계 with no record', async () => {
