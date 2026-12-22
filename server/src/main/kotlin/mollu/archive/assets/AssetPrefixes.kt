@@ -60,6 +60,14 @@ object AssetPrefixes {
     const val UI_GIFT_GRADE = "ui/gift-grade/"
 
     /**
+     * The official X and YouTube marks of the home's 공식 링크 (spec 11.1, design standard 74): the
+     * owners' PNG files, unmodified, uploaded and filled as the UI sprites ([ClassImageUpload] with the
+     * brand kind); the server role may only read and list it. Its own prefix, so that a takedown of
+     * the marks touches no game picture and the other way round.
+     */
+    const val BRAND = "brand/"
+
+    /**
      * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
      * ([BossBannerUpload]); the server role may only read and list it (Terraform's
      * `local.asset_read_only_prefixes`).
@@ -172,6 +180,7 @@ object AssetPrefixes {
             UI_COMING_SOON to setOf("video/mp4"),
             UI_GACHA to setOf("image/png"),
             UI_GIFT_GRADE to setOf("image/png"),
+            BRAND to setOf("image/png"),
             BOSS_BANNER to setOf("image/png"),
             BOSS_INSANE to setOf("image/png"),
             BOSS_LOBBY_BG to setOf("image/png"),

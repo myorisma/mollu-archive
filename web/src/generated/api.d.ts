@@ -1491,9 +1491,15 @@ export interface components {
             volume: string;
             volumeOriginal?: string | null;
         };
+        HomeOfficialMarks: {
+            xBlackUrl?: string | null;
+            xWhiteUrl?: string | null;
+            youtubeUrl?: string | null;
+        };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
             mainStory: components["schemas"]["HomeMainStory"];
+            officialMarks: components["schemas"]["HomeOfficialMarks"];
             tacticalChallengeNext?: components["schemas"]["HomeTacticalChallengeNext"] | null;
             updateNotes: components["schemas"]["HomeUpdateNote"][];
         };

@@ -43,6 +43,8 @@ data class HomeResponse(
      * null when a confirmed one is to start or it cannot be worked out.
      */
     val tacticalChallengeNext: HomeTacticalChallengeNext?,
+    /** The official X and YouTube marks of 공식 링크 (spec 8, design standard 74.2). */
+    val officialMarks: HomeOfficialMarks,
 )
 
 data class HomeMainStory(
@@ -129,6 +131,7 @@ class HomeService(
             updateNotes(entries, rows),
             mainStory(rows, now),
             tacticalChallengeNext(now),
+            officialMarks(dsl, assets),
         )
     }
 

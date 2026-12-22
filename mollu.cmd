@@ -25,6 +25,7 @@ if /i "%~1"=="ui-sprites-fill" goto gradle_fillUiSprites
 if /i "%~1"=="coming-soon" goto gradle_uploadComingSoon
 if /i "%~1"=="ui-gacha" goto gradle_uploadUiGacha
 if /i "%~1"=="ui-gift-grade" goto gradle_uploadUiGiftGrade
+if /i "%~1"=="brand-marks" goto gradle_uploadBrandMarks
 if /i "%~1"=="boss-banners" goto gradle_uploadBossBanners
 if /i "%~1"=="boss-banners-fill" goto gradle_fillBossBanners
 if /i "%~1"=="boss-art" goto gradle_bossArt
@@ -178,6 +179,17 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain uploadUiGiftGrade "-PgiftGradeFolder=%~2"
 exit /b %ERRORLEVEL%
 
+:gradle_uploadBrandMarks
+rem The local folder (with x-black.png, x-white.png and youtube.png) is required; the store is storage\assets by default, or s3://<bucket>/.
+if "%~2"=="" goto usage
+if "%~3"=="" goto gradle_uploadBrandMarks_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBrandMarks "-PbrandFolder=%~2" "-PbrandStore=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_uploadBrandMarks_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBrandMarks "-PbrandFolder=%~2"
+exit /b %ERRORLEVEL%
+
 :gradle_uploadBossBanners
 rem The local folder (with a <boss key>.png per banner) is required; the store is storage\assets by default, or s3://<bucket>/.
 if "%~2"=="" goto usage
@@ -328,10 +340,11 @@ echo   student-art ^<collection^|portrait^> [all^|source]  Copy the upper-body o
 echo   class-images ^<folder^> [store]  Upload the striker and special lettering from a local folder (striker.png, special.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   class-images-fill  Record the uploaded lettering in the dev database
 echo   ui-sprites ^<folder^> [store]  Upload the formation card and undo pictures from a local folder (^<code^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   ui-sprites-fill  Record the uploaded formation card and undo pictures, the coming-soon clip, the pickup zone pictures and the gift-grade faces in the dev database
+echo   ui-sprites-fill  Record the uploaded formation card and undo pictures, the coming-soon clip, the pickup zone pictures, the gift-grade faces and the official X and YouTube marks in the dev database
 echo   coming-soon ^<folder^> [store]  Upload the coming-soon clip from a local folder (soon-video.mp4) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gacha ^<folder^> [store]  Upload the future page pickup zone pictures from a local folder (pickup.png, new.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gift-grade ^<folder^> [store]  Upload the student detail gift-grade faces from a local folder (best.png, love.png, like.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
+echo   brand-marks ^<folder^> [store]  Upload the home official X and YouTube marks from a local folder (x-black.png, x-white.png, youtube.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners-fill  Record the uploaded boss banners in the dev database
 echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)

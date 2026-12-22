@@ -11,6 +11,7 @@ function stubFetch(changes: Partial<Home>) {
     updateNotes: [],
     mainStory: { kr: null, jp: null },
     tacticalChallengeNext: null,
+    officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     ...changes,
   };
   const answers: Record<string, () => Response> = {
