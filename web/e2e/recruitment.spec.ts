@@ -359,12 +359,12 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
   await expect(heads.first()).toHaveAttribute('title', LONG_EVENT);
 
   const stats = main.getByRole('region', { name: '통계' });
-  await expect(stats.getByRole('row', { name: /^일반/ })).toContainText('0.71%');
-  await expect(stats.getByText('반천장 성공 1')).toBeVisible();
-  // The chips start at the surface's text edge, like the table above them.
-  const chipStart = (await stats.locator('.rr-stat-chips li').first().boundingBox())?.x;
-  const tableStart = (await stats.locator('.rr-stat-table').boundingBox())?.x;
-  expect(chipStart).toBe(tableStart);
+  await expect(stats.getByRole('region', { name: '일반 확률' })).toContainText('0.71%');
+  await expect(stats.locator('.rr-stat-results > div').first()).toHaveText('반천장 성공1회');
+  // The results start at the surface's text edge, like the summary box above them.
+  const resultStart = (await stats.locator('.rr-stat-results').boundingBox())?.x;
+  const sumStart = (await stats.locator('.rr-stat-sum').boundingBox())?.x;
+  expect(resultStart).toBe(sumStart);
   // The setting saves on change (63.7).
   await main
     .getByRole('group', { name: '천장 결과 자동 계산' })
@@ -509,6 +509,10 @@ test('the stack field labels stay on one line on a phone', async ({ page }) => {
   }
 });
 
+/** 통계's labels, heads and values (63.3 layout b): each one line at every width. */
+const STAT_TEXTS =
+  '.rr-stats :is(dt, h3, .rr-stat-pulls, .plate-tag, strong, small, .rr-stat-sum dd, .rr-stat-results dd)';
+
 /** Every match on one line: its text boxes all overlap (63.3, 63.5). */
 async function linesOf(page: Page, selector: string): Promise<string[]> {
   return page.locator(selector).evaluateAll((cells) =>
@@ -523,7 +527,7 @@ async function linesOf(page: Page, selector: string): Promise<string[]> {
   );
 }
 
-test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in each pull field', async ({
+test('large counts fit on a phone: 통계 on one line, and 9999 in each pull field', async ({
   page,
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
@@ -543,24 +547,14 @@ test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/me/recruitment');
     const stats = page.getByRole('main').getByRole('region', { name: '통계' });
-    await expect(stats.getByRole('row', { name: /^일반/ })).toContainText('2,840');
-    const lines = await linesOf(page, '.rr-stat-table th, .rr-stat-values dt');
+    await expect(stats.getByRole('region', { name: '일반 확률' })).toContainText('2,840');
+    const lines = await linesOf(page, STAT_TEXTS);
     expect
       .soft(
         lines.filter((line) => !line.endsWith(': 1')),
         `통계 at ${width}`,
       )
       .toEqual([]);
-    // The header texts keep at least the 8px cell padding between them.
-    const gaps = await page.locator('.rr-stat-table thead th').evaluateAll((cells) => {
-      const boxes = cells.map((cell) => {
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        return range.getBoundingClientRect();
-      });
-      return boxes.slice(1).map((box, i) => Math.round(box.left - boxes[i].right));
-    });
-    expect.soft(Math.min(...gaps), `header gaps at ${width}: ${gaps}`).toBeGreaterThanOrEqual(8);
     expect
       .soft(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -598,6 +592,124 @@ test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in
       .toBeLessThanOrEqual(width);
   }
 });
+
+// Large made-up counts: five-digit pulls, a seven-digit gem total, three-digit results; then the
+// widest figure in each column: 100.00% for ★3 and 픽업 ★3, and a four-digit 픽업 1명당 (1,426.7회).
+const WIDE_STATS = [
+  {
+    total: '15,680회',
+    stats: {
+      ceilings: 12,
+      halfSuccesses: 120,
+      halfFailures: 34,
+      gemsSpent: 1920000,
+      gemPulls: 16000,
+      general: { pulls: 12840, star3: 1104, pickups: 140, namedPulls: 12840, exchanges: 0 },
+      fes: { pulls: 2840, star3: 204, pickups: 40, namedPulls: 2840, exchanges: 0 },
+    },
+  },
+  {
+    total: '15,680회',
+    stats: {
+      ceilings: 12,
+      halfSuccesses: 120,
+      halfFailures: 34,
+      gemsSpent: 1920000,
+      gemPulls: 16000,
+      general: { pulls: 12840, star3: 12840, pickups: 9, namedPulls: 12840, exchanges: 0 },
+      fes: { pulls: 2840, star3: 2840, pickups: 2840, namedPulls: 2840, exchanges: 0 },
+    },
+  },
+];
+
+for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`통계 layout b fits on one line from 320 to 1440, and the stack foot shows its tags (set ${set + 1}, ${scheme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await signUp(page, MEMBER_SUBJECT, '모집회원');
+      await serve(page, { stats: counts });
+      // 63.3 names 324 (the half row at 40rem, not built yet: its own check comes with the mid-width
+      // layout), 358 (a 390 phone) and 360 (the side column at 1440). Here the one-column surface is
+      // the viewport less 47px, so 371 gives a 324px surface too; 320 is the narrowest phone.
+      for (const width of [320, 324, 358, 360, 371, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/me/recruitment');
+        const main = page.getByRole('main');
+        const stats = main.getByRole('region', { name: '통계' });
+        await expect(stats.locator('.rr-stat-sum')).toContainText(total);
+        // Widths only mean something in the site font; the fallback is wider until it loads.
+        await page.evaluate(() => document.fonts.ready);
+        const at = `set ${set + 1} ${scheme} ${width} (surface ${Math.round((await stats.boundingBox())?.width ?? 0)})`;
+        // scrollX, not scrollWidth: Chromium's 15px scrollbar hides up to 15px of overflow (QA 12-23).
+        const sideways = await page.evaluate(() => {
+          window.scrollTo(9999, window.scrollY);
+          const x = window.scrollX;
+          window.scrollTo(0, window.scrollY);
+          return x;
+        });
+        expect.soft(sideways, `no sideways scroll at ${at}`).toBe(0);
+        const lines = await linesOf(page, STAT_TEXTS);
+        expect.soft(lines.length, `texts at ${at}`).toBeGreaterThan(20);
+        expect
+          .soft(
+            lines.filter((line) => !line.endsWith(': 1')),
+            `one line at ${at}`,
+          )
+          .toEqual([]);
+        // Nothing runs past its cell or past the padding of its box.
+        const over = await stats.evaluate((surface) => {
+          const out: string[] = [];
+          const cells = surface.querySelectorAll<HTMLElement>(
+            '.rr-stat-sum > div, .rr-stat-head, .rr-stat-figures > div, .rr-stat-results > div',
+          );
+          for (const cell of cells) {
+            if (cell.scrollWidth > cell.clientWidth) out.push(`cell ${cell.textContent}`);
+          }
+          for (const box of surface.querySelectorAll<HTMLElement>('.rr-stat-sum, .rr-stat-card')) {
+            const style = getComputedStyle(box);
+            const right =
+              box.getBoundingClientRect().right -
+              Number.parseFloat(style.paddingRight) -
+              Number.parseFloat(style.borderRightWidth);
+            for (const text of box.querySelectorAll<HTMLElement>('dd, h3, .rr-stat-pulls')) {
+              const range = document.createRange();
+              range.selectNodeContents(text);
+              if (range.getBoundingClientRect().right > right + 0.5)
+                out.push(`box ${text.textContent}`);
+            }
+          }
+          return out;
+        });
+        expect.soft(over, `overflow at ${at}`).toEqual([]);
+        // Under 22rem of list the result columns take their content width, not equal thirds.
+        if (width === 320) {
+          const tracks = await stats
+            .locator('.rr-stat-results')
+            .first()
+            .evaluate((row) =>
+              getComputedStyle(row)
+                .gridTemplateColumns.split(' ')
+                .map((track) => Number.parseFloat(track)),
+            );
+          // Equal thirds differ by a rounding; content widths differ by the [천장] tag's ~35px.
+          expect
+            .soft(
+              Math.max(...tracks) - Math.min(...tracks),
+              `content-width results at ${at}: ${tracks}`,
+            )
+            .toBeGreaterThan(5);
+        }
+        // The stack panel's foot: [통상] under 통상 스택, [한정][페스] under 한정 스택 (63.2).
+        const stacks = main.getByRole('region', { name: '모집 스택' });
+        const tags = stacks.locator('.rr-gauge-foot .plate-tag');
+        await expect(tags).toHaveText(['통상', '한정', '페스']);
+        for (const tag of await tags.all()) await expect(tag).toBeVisible();
+        await expect(stacks.locator('.rr-gauge-to').first()).toBeVisible();
+      }
+    });
+  }
 
 test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
   page,
@@ -715,15 +827,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const height = (await main.getByRole('button', { name }).boundingBox())?.height ?? 0;
         expect.soft(Math.round(height), `${name} at ${width}`).toBe(width < 640 ? 44 : 28);
       }
-      // The New corner is a 44px press area under 40rem (rules: every control), while the drawn
-      // sticker keeps its size (PR 400 QA).
-      if (width < 640) {
-        const corner = main.getByRole('button', { name: `${MORE[0].name} New 표시` });
-        const hit = await corner.boundingBox();
-        expect
-          .soft(Math.round(hit?.height ?? 0), `New corner at ${width}`)
-          .toBeGreaterThanOrEqual(44);
-      }
+      await expectNewCorner(page, width);
       // The "?" opens its bubble inside the window, right under the button even when the head
       // wraps (PR 400 QA: 54px below it at 390).
       const help = main.getByRole('button', { name: '나온 ★3 도움말' });
@@ -743,7 +847,48 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape');
       await expect(bubble).toBeHidden();
     }
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expectNewCorner(page, 768);
   });
+}
+
+/**
+ * The New corner is a 44px press area at every width (rules: every control; design ruling on PR
+ * 403), while the drawn sticker stays where it was: 7px left of and 10px above the tile (PR 400 QA).
+ */
+async function expectNewCorner(page: Page, width: number) {
+  const corner = page.getByRole('main').getByRole('button', { name: `${MORE[0].name} New 표시` });
+  const hit = await corner.boundingBox();
+  expect
+    .soft(Math.round(hit?.width ?? 0), `New corner width at ${width}`)
+    .toBeGreaterThanOrEqual(44);
+  expect
+    .soft(Math.round(hit?.height ?? 0), `New corner height at ${width}`)
+    .toBeGreaterThanOrEqual(44);
+  // The whole box presses it: nothing covers its middle or its four corners (taken at the
+  // rounding's centre, as the rounded-off tips take no press).
+  await corner.scrollIntoViewIfNeeded();
+  const covered = await corner.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const r = Number.parseFloat(getComputedStyle(button).borderTopLeftRadius) || 1;
+    const points = [
+      [box.left + box.width / 2, box.top + box.height / 2],
+      [box.left + r, box.top + r],
+      [box.right - r, box.top + r],
+      [box.left + r, box.bottom - r],
+      [box.right - r, box.bottom - r],
+    ];
+    return points
+      .filter(([x, y]) => !button.contains(document.elementFromPoint(x, y)))
+      .map(([x, y]) => `${Math.round(x - box.left)},${Math.round(y - box.top)}`);
+  });
+  expect.soft(covered, `New corner hit area at ${width}`).toEqual([]);
+  const sticker = await corner.evaluate((button) => {
+    const tile = ((button as HTMLElement).offsetParent as HTMLElement).getBoundingClientRect();
+    const drawn = button.querySelector('.pickup-new')?.getBoundingClientRect();
+    return drawn ? [Math.round(drawn.x - tile.x), Math.round(drawn.y - tile.y)] : null;
+  });
+  expect.soft(sticker, `New sticker at ${width}`).toEqual([-7, -10]);
 }
 
 test('ArrowDown in the ★3 grid moves one row, ArrowUp back (72.3)', async ({ page }) => {

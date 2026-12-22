@@ -203,6 +203,21 @@
   font-size: var(--size-2xs);
 }
 
+/* The list's foot (63.2): the scope's banners as tags, the distance to the next mark in the scope
+   colour. */
+.rr-gauge-tags {
+  display: flex;
+  align-self: center;
+  gap: 6px;
+}
+
+.rr-gauge-to {
+  color: var(--scope);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .rr-gauge-value {
   color: var(--scope);
   font-size: var(--size-2xl);
@@ -1057,94 +1072,143 @@
   font-size: var(--size-xs);
 }
 
-/* 통계 (63.3): the table, then the four values and the three chips under hairlines. */
+/* 통계, layout b (63.3): the summary box, the 일반 and 페스 cards, the three results. Every label,
+   head and value one line, down to 324px of surface. */
 .rr-stats {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .rr-stats .rr-surface-head {
   margin: 0;
 }
 
-/* Every cell one line, columns as wide as their text, 8px between cells (63.3). */
-.rr-stat-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: auto;
+.rr-stats :is(dl, dd) {
+  margin: 0;
 }
 
-.rr-stat-table th,
-.rr-stat-table td {
-  padding: var(--space-1) 0;
-  text-align: end;
-  vertical-align: top;
+.rr-stats :is(dt, dd, .rr-stat-head) {
   white-space: nowrap;
 }
 
-.rr-stat-table tr > * + * {
-  padding-inline-start: var(--space-2);
-}
-
-.rr-stat-table thead th {
+.rr-stats :is(dt, small, .rr-stat-pulls) {
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
   font-weight: 500;
 }
 
-.rr-stat-table tbody th {
-  text-align: start;
-  font-size: var(--size-xs);
+.rr-stats dd {
+  font-variant-numeric: tabular-nums;
 }
 
-.rr-stat-table strong,
-.rr-stat-table small {
-  display: block;
-  white-space: nowrap;
-}
-
-.rr-stat-table strong {
-  font-size: var(--size-sm);
-}
-
-.rr-stat-table small {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-}
-
-.rr-stat-values,
-.rr-stat-chips {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-
-/* Labels stay on one line; a phone under 20rem takes one value per row (63.3). */
-.rr-stat-values dt {
-  white-space: nowrap;
-}
-
-@container rr (inline-size < 20rem) {
-  .rr-stat-values {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.rr-stat-chips {
-  display: flex;
-  flex-wrap: wrap;
+/* Two columns sharing the room, each at least as wide as its value: a seven-digit gem total takes
+   more than half. */
+.rr-stat-sum {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
   gap: var(--space-2);
-  margin: 0;
-  padding-inline: 0;
-  list-style: none;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
 }
 
-.rr-stat-chips li {
-  padding: 2px var(--space-2);
-  border-radius: 4px;
-  background: var(--mist);
+.rr-stat-sum div,
+.rr-stat-figures div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.rr-stat-sum dd {
   color: var(--ink);
-  font-size: var(--size-2xs);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rr-stat-card {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.rr-stat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The base h3's text-wrap: balance turns wrapping back on; this keeps it one line. */
+/* 6px and the head's 6px gap: 12px after the name (direction.md 69 "Spacing"). */
+.rr-stat-head h3 {
+  margin: 0 6px 0 0;
+  font-size: 15px;
   white-space: nowrap;
+}
+
+.rr-stat-pulls {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-stat-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rr-stat-figures dd {
+  display: grid;
+  gap: 2px;
+}
+
+.rr-stat-figures strong {
+  color: var(--ink);
+  font-size: 19px;
+}
+
+/* Narrow (a 320 phone): 16px, so 100.00% and 1,426.7회 fit three equal columns (design, PR 404). */
+.rr-stat-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rr-stat-results div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.rr-stat-results dd {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* After the base stats rules: @container adds no specificity, so the later rule would win. */
+@container rr (inline-size < 22rem) {
+  .rr-stat-figures strong {
+    font-size: var(--size-sm);
+  }
+
+  /* The pull count takes its own line under the name and tags, so the head cannot widen the page. */
+  .rr-stat-head {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .rr-stat-pulls {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  /* Equal thirds are narrower than [반천장 성공] with its count; content-width columns fit. */
+  .rr-stat-results {
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
 }
 
 /* The setting (63.7): a quiet group, the toggle wrapping under the text when narrow. */
@@ -1388,27 +1452,19 @@
 }
 
 /* The New corner (variant S): its own toggle over the sticker; 50 × 44 under a 40rem container. */
+/* A 44px press area at every width (rules: every control). */
 .rr-new-corner {
   position: absolute;
-  top: -10px;
-  left: -8px;
+  top: -14px;
+  left: -12px;
   z-index: 3;
-  width: 48px;
-  height: 30px;
+  width: 50px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-s);
   background: none;
   cursor: pointer;
-}
-
-@container rr (inline-size < 40rem) {
-  .rr-new-corner {
-    top: -14px;
-    left: -12px;
-    width: 50px;
-    height: 44px;
-  }
 }
 
 .rr-new-corner:hover {
@@ -1422,15 +1478,8 @@
 
 /* The sticker sits where the pickup sticker does on the tile (55.3), not where the button is. */
 .rr-new-corner .pickup-new {
-  top: 3px;
-  left: 2px;
-}
-
-@container rr (inline-size < 40rem) {
-  .rr-new-corner .pickup-new {
-    top: 7px;
-    left: 6px;
-  }
+  top: 7px;
+  left: 6px;
 }
 
 .rr-new-slot {

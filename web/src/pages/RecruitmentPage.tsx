@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
@@ -18,6 +18,7 @@ import { IgField } from '../components/IgField';
 import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
+import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
@@ -29,7 +30,6 @@ import {
   periodText,
   perPickupText,
   rateText,
-  SCOPE_BANNERS,
   type Scope,
   stackDistance,
 } from '../recruitment';
@@ -181,14 +181,14 @@ function Stacks({ list }: { list: RecruitmentList }) {
             value={value}
             foot={
               <>
-                <span>{SCOPE_BANNERS[scope]}</span>
-                <span>
-                  {now === null
-                    ? '기록이 없어요'
-                    : value === null
-                      ? '끝 스택을 적지 않았어요'
-                      : stackDistance(value)}
-                </span>
+                <span className="rr-gauge-tags">{SCOPE_TAGS[scope]}</span>
+                {now === null ? (
+                  <span>기록이 없어요</span>
+                ) : value === null ? (
+                  <span>끝 스택을 적지 않았어요</span>
+                ) : (
+                  <span className="rr-gauge-to">{stackDistance(value)}</span>
+                )}
               </>
             }
           />
@@ -201,12 +201,57 @@ function Stacks({ list }: { list: RecruitmentList }) {
 
 type Stats = RecruitmentList['stats'];
 
-/** 통계 (63.3): 일반 and 페스 apart, the four values, then the three result counts. */
+/** The banner kinds a group counts, as solid small tags (63.2, 63.3). */
+const KIND_TAGS = {
+  regular: (
+    <Tag tone="regular" size="s">
+      통상
+    </Tag>
+  ),
+  limited: (
+    <Tag tone="limited" size="s">
+      한정
+    </Tag>
+  ),
+  fes: (
+    <Tag tone="fes" size="s">
+      페스
+    </Tag>
+  ),
+};
+
+/** Which banners a scope holds, under its gauge (63.2). */
+const SCOPE_TAGS: Record<Scope, ReactNode> = {
+  regular: KIND_TAGS.regular,
+  special: (
+    <>
+      {KIND_TAGS.limited}
+      {KIND_TAGS.fes}
+    </>
+  ),
+};
+
+/**
+ * 통계, layout b (63.3): the summary, a card each for 일반 and 페스 (apart, as their rates differ),
+ * then the three result counts.
+ */
 function Stats({ stats }: { stats: Stats }) {
   const id = useId();
-  const rows = [
-    ['일반', stats.general],
-    ['페스', stats.fes],
+  const groups = [
+    [
+      '일반 확률',
+      stats.general,
+      <>
+        {KIND_TAGS.regular}
+        {KIND_TAGS.limited}
+      </>,
+    ],
+    ['페스 확률', stats.fes, KIND_TAGS.fes],
+  ] as const;
+  const results = [
+    ['반천장 성공', 'good', stats.halfSuccesses],
+    ['반천장 실패', 'bad', stats.halfFailures],
+    ['천장', 'info', stats.ceilings],
   ] as const;
   return (
     <section className="surface rr-stats" aria-labelledby={id}>
@@ -214,67 +259,63 @@ function Stats({ stats }: { stats: Stats }) {
         <h2 id={id}>통계</h2>
         <span className="rr-surface-meta">기록 {count(stats.records)}개</span>
       </div>
-      <table className="rr-stat-table">
-        <thead>
-          <tr>
-            <td />
-            <th scope="col">모집</th>
-            <th scope="col">★3</th>
-            <th scope="col">픽업 ★3</th>
-            <th scope="col">픽업 1명당</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([name, row]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>
-                <strong>{count(row.pulls)}</strong>
-              </td>
-              <td>
-                <strong>{count(row.star3)}</strong>
-                <small>{rateText(row.star3, row.pulls)}</small>
-              </td>
-              <td>
-                {/* "학생은 적지 않기" records count in 모집 and ★3 only (plan 6). */}
-                <strong>{count(row.pickups)}</strong>
-                <small>{rateText(row.pickups, row.namedPulls)}</small>
-              </td>
-              <td>
-                {/* An old-rule exchange is a pickup obtained (old-rule plan 3.6). */}
-                <strong>{perPickupText(row.namedPulls, row.pickups + row.exchanges)}</strong>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <dl className="rr-values rr-stat-values">
+      <dl className="rr-stat-sum">
+        <div>
+          <dt>총 모집 횟수</dt>
+          <dd>{count(stats.general.pulls + stats.fes.pulls)}회</dd>
+        </div>
         <div>
           <dt>쓴 청휘석</dt>
           <dd>
             {count(stats.gemsSpent)} <small>{count(stats.gemPulls)}회</small>
           </dd>
         </div>
-        <div>
-          <dt>쓴 티켓</dt>
-          <dd>{count(stats.ticketPulls)}회</dd>
-        </div>
-        <div>
-          <dt>무료 모집</dt>
-          <dd>{count(stats.freePulls)}회</dd>
-        </div>
-        <div>
-          <dt>마일리지로 받은 10회 티켓</dt>
-          <dd>
-            {count(stats.mileageTickets)}장 <small>기록한 모집만</small>
-          </dd>
-        </div>
       </dl>
-      <ul className="rr-stat-chips">
-        <li>천장 {count(stats.ceilings)}</li>
-        <li>반천장 성공 {count(stats.halfSuccesses)}</li>
-        <li>반천장 실패 {count(stats.halfFailures)}</li>
-      </ul>
+      {groups.map(([name, row, tags], index) => (
+        <section key={name} className="rr-stat-card" aria-labelledby={`${id}-${index}`}>
+          <div className="rr-stat-head">
+            <h3 id={`${id}-${index}`}>{name}</h3>
+            {tags}
+            <span className="rr-stat-pulls">{count(row.pulls)}회 모집</span>
+          </div>
+          <dl className="rr-stat-figures">
+            <div>
+              <dt>★3</dt>
+              <dd>
+                <strong>{rateText(row.star3, row.pulls) ?? '—'}</strong>
+                <small>{count(row.star3)}명</small>
+              </dd>
+            </div>
+            <div>
+              {/* "학생은 적지 않기" records count in 모집 and ★3 only (plan 6). */}
+              <dt>픽업 ★3</dt>
+              <dd>
+                <strong>{rateText(row.pickups, row.namedPulls) ?? '—'}</strong>
+                <small>{count(row.pickups)}명</small>
+              </dd>
+            </div>
+            <div>
+              <dt>픽업 1명당</dt>
+              <dd>
+                {/* An old-rule exchange is a pickup obtained (old-rule plan 3.6). */}
+                <strong>{perPickupText(row.namedPulls, row.pickups + row.exchanges)}</strong>
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ))}
+      <dl className="rr-stat-results">
+        {results.map(([word, tone, n]) => (
+          <div key={word}>
+            <dt>
+              <Tag tone={tone} look="soft" size="s">
+                {word}
+              </Tag>
+            </dt>
+            <dd>{count(n)}회</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
