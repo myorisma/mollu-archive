@@ -38,7 +38,10 @@ class RecruitmentService(
 ) {
     /** A banner as loaded: the calculation's facts and what the screen shows. */
     private class Banner(
+        /** The pickups as the calculation compares them: the kept 폼 ([RecruitmentForms]). */
         val facts: BannerFacts,
+        /** The pickups as the banner names them, the 폼 the screen shows with its own name and picture. */
+        val shownPickupIds: List<Int>,
         val periodStartsAt: Instant,
         val periodEndsAt: Instant,
         val rerun: Boolean,
@@ -63,7 +66,7 @@ class RecruitmentService(
         val banners: Map<Long, Banner>,
         val records: Map<Long, Stored>,
     ) {
-        private val names = studentNames(banners.values.flatMap { it.facts.pickupIds }.toSet())
+        private val names = studentNames(banners.values.flatMap { it.shownPickupIds }.toSet())
         private val events = eventNames(banners.values.mapNotNull { it.eventId }.toSet())
         private val collectionDown = AssetTakedown.isTakenDown(dsl, AssetPrefixes.STUDENT_COLLECTION)
         private val keyArts = keyArts(banners.values.mapNotNull { it.eventId }.toSet())
@@ -84,7 +87,7 @@ class RecruitmentService(
                         RecruitmentEvent(it, events[event], assets.urlOf(keyArts[event]))
                     },
                 pickups =
-                    b.facts.pickupIds.map {
+                    b.shownPickupIds.map {
                         val (name, key) = names.getValue(it)
                         RecruitmentPickup(it, name, if (collectionDown) null else assets.urlOf(key))
                     },
@@ -586,7 +589,7 @@ class RecruitmentService(
 
     /**
      * Every banner, its pickups as [RecruitmentForms] keeps them, so a pickup and a record of either 폼
-     * are the same student. The kept 폼 is the same over these banners as over the stored ones.
+     * are the same student; the screen still shows the 폼 the banner names. The kept 폼 is the same over these banners as over the stored ones.
      */
     private fun loadBanners(): Map<Long, Banner> {
         val stored = storedBanners()
@@ -594,6 +597,7 @@ class RecruitmentService(
         return stored.mapValues { (_, banner) ->
             Banner(
                 banner.facts.copy(pickupIds = banner.facts.pickupIds.map(formOf)),
+                banner.shownPickupIds,
                 banner.periodStartsAt,
                 banner.periodEndsAt,
                 banner.rerun,
@@ -641,6 +645,7 @@ class RecruitmentService(
                             pickupIds = listOfNotNull(r.value7(), r.value8()),
                             star3Pickups = listOfNotNull(r.value7(), r.value8()).count { it !in belowStar3 },
                         ),
+                        shownPickupIds = listOfNotNull(r.value7(), r.value8()),
                         periodStartsAt = startsAt,
                         periodEndsAt = endsAt,
                         rerun = r.value9()!!,
