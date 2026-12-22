@@ -14,6 +14,7 @@ import {
   homeTacticQuery,
   kindTone,
   type MaintenanceLine,
+  OPEN_SEASON,
   type PickupGroup,
   pickupRunLine,
   raidCard,
@@ -273,8 +274,22 @@ function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
   if (item?.group === 'ongoing' && item.endsAt)
     return (
       <p className="home-slot-date">
-        <b>{slotUntilLabel(item.endsAt)}</b>{' '}
+        {/* A predicted end has no known hour. */}
+        <b>{slotUntilLabel(item.endsAt, !item.tacticalChallenge?.endForecast)}</b>{' '}
+        {item.tacticalChallenge?.endForecast && (
+          <>
+            <Guess />{' '}
+          </>
+        )}
         <small className="is-now">{timeLeft(item.endsAt, now)}</small>
+      </p>
+    );
+  // A 전술 대회 season with no end runs until the next one starts (plan 2026-12-22 3.4); no count,
+  // also once its predicted next start has passed.
+  if (item?.group === 'ongoing' && item.kind === 'tactical_challenge')
+    return (
+      <p className="home-slot-date">
+        <b>{OPEN_SEASON}</b>
       </p>
     );
   if (item?.group === 'upcoming' && item.startsAt && !item.late)
@@ -370,7 +385,7 @@ export function HomeBattle({ items, now }: { items: ForecastItem[]; now: Date })
   );
 }
 
-/** 전술대항전 (design 62.7): two fixed slots, the running season and the next one. */
+/** 전술 대회 (design 62.7): two fixed slots, the running season and the next one. */
 export function HomeTactical({
   items,
   predicted,
@@ -382,7 +397,7 @@ export function HomeTactical({
 }) {
   const [running, next] = homeTactical(items, predicted);
   return (
-    <HomePanel id="home-tactical" title="전술대항전" note="진행 중과 다음 시즌">
+    <HomePanel id="home-tactical" title="전술 대회" note="진행 중과 다음 시즌">
       <ul className="home-slots">
         <Slot kind="tactical_challenge" item={running} now={now} />
         <Slot kind="tactical_challenge" item={next} now={now} />

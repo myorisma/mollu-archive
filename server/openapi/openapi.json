@@ -1122,7 +1122,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술대항전 season."
+            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술 대회 season."
           }
         },
         "tags" : [ "home-controller" ]
@@ -4856,6 +4856,9 @@
       "ForecastTacticalChallengeResponse" : {
         "type" : "object",
         "properties" : {
+          "endForecast" : {
+            "type" : "boolean"
+          },
           "mapKey" : {
             "type" : [ "string", "null" ]
           },
@@ -4871,7 +4874,7 @@
             "enum" : [ "street", "outdoor", "indoor", null ]
           }
         },
-        "required" : [ "season" ]
+        "required" : [ "endForecast", "season" ]
       },
       "ForecastTimeAttackResponse" : {
         "type" : "object",
@@ -6139,6 +6142,32 @@
         },
         "required" : [ "count", "pictureIds", "reason", "removedAt" ]
       },
+      "PortraitBox" : {
+        "type" : "object",
+        "properties" : {
+          "centerX" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "h" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "w" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "x" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "y" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "centerX", "h", "w", "x", "y" ]
+      },
       "PortraitFace" : {
         "type" : "object",
         "properties" : {
@@ -6993,7 +7022,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
+            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "anchorNotForRegion", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -7444,6 +7473,13 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "portraitBox" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PortraitBox"
+            }, {
+              "type" : "null"
+            } ]
           },
           "portraitUrl" : {
             "type" : [ "string", "null" ]
@@ -8589,11 +8625,34 @@
         },
         "required" : [ "attackType", "hasUniqueItem", "id", "name" ]
       },
+      "TacticalChallengeAnchor" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "pickupStudents" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        }
+      },
       "TacticalChallengeEntry" : {
         "type" : "object",
         "properties" : {
           "afterMaintenance" : {
             "type" : [ "boolean", "null" ]
+          },
+          "anchor" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TacticalChallengeAnchor"
+            }, {
+              "type" : "null"
+            } ]
           },
           "endsAt" : {
             "type" : [ "string", "null" ],

@@ -103,13 +103,14 @@ describe('comingSoonScreens', () => {
     );
     expect(screens).toContain('/me/raids member 이 화면은 준비 중입니다.');
     expect(screens.some((line) => line.startsWith('/me/students '))).toBe(false);
+    expect(screens.some((line) => line.startsWith('/students '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me/recruitment '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/settings '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
-    expect(screens).toHaveLength(9);
+    expect(screens).toHaveLength(8);
   });
 });
 

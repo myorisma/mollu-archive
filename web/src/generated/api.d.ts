@@ -1369,6 +1369,7 @@ export interface components {
             runType: "first" | "rerun";
         };
         ForecastTacticalChallengeResponse: {
+            endForecast: boolean;
             mapKey?: string | null;
             mapUrl?: string | null;
             /** Format: int32 */
@@ -1880,6 +1881,18 @@ export interface components {
             /** Format: date-time */
             removedAt: string;
         };
+        PortraitBox: {
+            /** Format: int32 */
+            centerX: number;
+            /** Format: int32 */
+            h: number;
+            /** Format: int32 */
+            w: number;
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
+        };
         PortraitFace: {
             /** Format: double */
             scale: number;
@@ -2194,7 +2207,7 @@ export interface components {
         ScheduleError: {
             path: string;
             /** @enum {string} */
-            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
+            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "anchorNotForRegion" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
         };
         ScheduleEventName: {
             /** Format: int32 */
@@ -2342,6 +2355,7 @@ export interface components {
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
+            portraitBox?: components["schemas"]["PortraitBox"] | null;
             portraitUrl?: string | null;
             /** @enum {string|null} */
             position?: "front" | "middle" | "back" | null;
@@ -2764,8 +2778,14 @@ export interface components {
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
         };
+        TacticalChallengeAnchor: {
+            /** Format: int32 */
+            eventId?: number | null;
+            pickupStudents?: number[] | null;
+        };
         TacticalChallengeEntry: {
             afterMaintenance?: boolean | null;
+            anchor?: components["schemas"]["TacticalChallengeAnchor"] | null;
             /** Format: date-time */
             endsAt?: string | null;
             /**
@@ -3900,7 +3920,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술대항전 season. */
+            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술 대회 season. */
             200: {
                 headers: {
                     [name: string]: unknown;

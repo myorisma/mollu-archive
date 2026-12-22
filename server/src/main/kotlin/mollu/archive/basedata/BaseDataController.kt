@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
+import mollu.archive.basedata.images.PortraitBox
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_LOBBY_BACKGROUNDS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
@@ -143,6 +144,7 @@ class BaseDataController(
         return StudentDetailResponse(
             student = row.item,
             portraitUrl = row.portraitUrl,
+            portraitBox = row.portraitBox,
             shortAliases = shortAliases,
             schoolEmblemUrl = blocks.schoolEmblemUrl,
             club = r.value1(),
@@ -233,6 +235,11 @@ class BaseDataController(
                         recruitKind = r.recruitKind?.let { code<RecruitKind>(it) },
                     ),
                     portraitUrl = shown(r.portraitKey, AssetPrefixes.STUDENT_PORTRAIT),
+                    // The box only goes with its picture.
+                    portraitBox =
+                        PortraitBox
+                            .ofColumn(r.portraitBox)
+                            .takeIf { shown(r.portraitKey, AssetPrefixes.STUDENT_PORTRAIT) != null },
                 )
             } to releasedOn.isNotEmpty()
     }
@@ -393,6 +400,7 @@ class BaseDataController(
     private class StudentRow(
         val item: StudentResponse,
         val portraitUrl: String?,
+        val portraitBox: PortraitBox?,
     )
 
     /** The three aptitudes, or null unless all three are known. */

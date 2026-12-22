@@ -300,7 +300,7 @@ class ForecastApiTest {
         )
     }
 
-    /** Design standard 52.6: a 전술대항전 entry is a confirmed row with its map, or the stand-ins. */
+    /** Design standard 52.6: a 전술 대회 entry is a confirmed row with its map, or the stand-ins. */
     @Test
     fun `a tactical challenge row carries its season, terrain and map, or the hidden map`() {
         raidPicture("arena-map", "street_02", "png")
@@ -336,6 +336,38 @@ class ForecastApiTest {
                 }.tacticalChallenge!!
                 .mapUrl,
         )
+    }
+
+    /**
+     * Plan 2026-12-22-tactical-challenge-jp-forecast 3.2 to 3.4: the predicted next season is a 예상
+     * row, the running season ends at its start marked as predicted, and the Japanese season is on
+     * no row.
+     */
+    @Test
+    fun `the predicted 전술 대회 season is a 예상 row and the running season ends at its start`() {
+        // Korean season 11 without an end; Japanese season 20 shipped with event 845 (Korea 01-29, 예상).
+        dsl.execute(
+            "insert into schedule_entries (source_url, notice_date, region, kind, starts_at, ends_at, " +
+                "after_maintenance, details, created_at) values " +
+                "('https://forum.nexon.com/bluearchive/board_view?board=1076&thread=2', date '2026-09-01', 'kr', " +
+                "'tactical_challenge', $T, null, true, cast('{\"season\": 11, \"mapKey\": null}' as jsonb), now()), " +
+                "('https://bluearchive.jp/news/newsJump/1', date '2026-10-20', 'jp', 'tactical_challenge', $T, null, " +
+                "false, cast('{\"season\": 20, \"mapKey\": null, \"anchor\": {\"eventId\": 845}}' as jsonb), now())",
+            ts("2026-09-08T11:00"),
+            ts("2026-10-20T11:00"),
+        )
+
+        val rows = forecasts.forecast(now).items.filter { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+        assertEquals(listOf(11, 12), rows.map { it.tacticalChallenge!!.season })
+        val (running, next) = rows
+        assertEquals(ForecastState.CONFIRMED, running.state)
+        assertEquals(kst("2027-01-29T11:00"), running.endsAt)
+        assertEquals(true, running.tacticalChallenge!!.endForecast)
+        assertEquals(ForecastState.FORECAST, next.state)
+        assertEquals(kst("2027-01-29T11:00"), next.startsAt)
+        assertNull(next.endsAt)
+        assertEquals(kst("2026-10-20T11:00"), next.jpStartsAt)
+        assertEquals(false, next.tacticalChallenge!!.endForecast)
     }
 
     /** Design standard 43.5 item 2: a boss row shows the My tactics card's pair, never the Insane art. */
