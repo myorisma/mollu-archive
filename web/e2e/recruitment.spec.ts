@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
+import { applyDarkTheme } from './theme-attribute';
 
 // 내 모집 기록 in the browser (direction.md 63): the list, the form, a save, a delete, and a guest.
 // Made-up data only, served in place of the API; the pictures are a made-up 1×1 picture.
@@ -832,7 +833,8 @@ for (const scheme of ['light', 'dark'] as const) {
     page,
   }) => {
     test.setTimeout(180_000);
-    await page.emulateMedia({ colorScheme: scheme });
+    // Dark is the site's own setting, not the OS's (direction.md 2.6).
+    if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     const pickupId = LONG.pickups[0].id;
     const copy = (studentId: number, kind: string, isNew = false) => ({
@@ -887,16 +889,15 @@ for (const scheme of ['light', 'dark'] as const) {
           sprite.right <= own.right &&
           sprite.top >= own.top &&
           sprite.bottom <= own.bottom;
-        // The sprite's middle is not under ×n, and ×n ends above the sprite but for its tilt.
-        const middle = document.elementFromPoint(
-          sprite.left + sprite.width / 2,
-          sprite.top + sprite.height / 2,
-        );
-        const clear =
-          middle?.classList.contains('rr-pu') === true && count.bottom <= sprite.top + 3;
-        return { inside, clear };
+        // ×n ends above the sprite but for its tilt (the box of a −6° turn is a few px taller),
+        // and does not reach the sprite's middle. Pick Up! takes no pointer, so this is measured.
+        const middleY = sprite.top + sprite.height / 2;
+        const clear = count.bottom <= sprite.top + 3 && count.bottom < middleY;
+        return { inside, clear, gap: Math.round(sprite.top - count.bottom) };
       });
-      expect.soft(place, `Pick Up! and ×n at ${width}`).toEqual({ inside: true, clear: true });
+      expect
+        .soft(place, `Pick Up! and ×n at ${width}`)
+        .toEqual(expect.objectContaining({ inside: true, clear: true }));
     }
   });
 }
