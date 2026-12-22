@@ -116,6 +116,9 @@ jobs:
       # WebKit's first page on a new machine takes 10-20 s (caches on disk; a later browser on the
       # same machine does not pay it again). Paid here, it no longer eats the first test's 30 s.
       - name: Warm up WebKit
+        # A failed or stuck warm-up must not fail the job: the tests still run cold.
+        continue-on-error: true
+        timeout-minutes: 3
         working-directory: web
         run: >-
           node -e "const { webkit } = require('@playwright/test'); (async () => {
