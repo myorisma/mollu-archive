@@ -267,12 +267,31 @@ const cutChips = (page: Page) =>
       all
         .filter((part) => {
           const box = part.getBoundingClientRect();
-          const range = document.createRange();
-          range.selectNodeContents(part);
-          const words = [...range.getClientRects()].filter((rect) => rect.width > 0);
-          const tops = new Set(words.map((rect) => Math.round(rect.top)));
-          const reach = range.getBoundingClientRect();
-          return tops.size > 1 || reach.left < box.left - 0.5 || reach.right > box.right + 0.5;
+          // What is drawn: the emblem and the words, not the name kept for screen readers.
+          const drawn = [...part.querySelectorAll('*')].filter(
+            (each) => !each.closest('.visually-hidden') && each.getClientRects().length > 0,
+          );
+          const rects = drawn
+            .flatMap((each) => [...each.getClientRects()])
+            .filter((rect) => rect.width > 0);
+          const words = [...part.childNodes, ...drawn.flatMap((each) => [...each.childNodes])]
+            .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+            .filter((node) => !node.parentElement?.closest('.visually-hidden'));
+          for (const node of words) {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+          }
+          const tops = new Set(
+            words.flatMap((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return [...range.getClientRects()].map((rect) => Math.round(rect.top));
+            }),
+          );
+          const left = Math.min(...rects.map((rect) => rect.left));
+          const right = Math.max(...rects.map((rect) => rect.right));
+          return tops.size > 1 || left < box.left - 0.5 || right > box.right + 0.5;
         })
         .map((part) => part.textContent),
     );
