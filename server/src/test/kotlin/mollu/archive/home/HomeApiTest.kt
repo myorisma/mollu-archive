@@ -37,8 +37,8 @@ class HomeApiTest {
     @BeforeEach
     fun data() {
         dsl.execute(
-            "truncate table schedule_entries, update_notices, operation_flags, raid_pictures, story_pictures, students " +
-                "restart identity cascade",
+            "truncate table schedule_entries, update_notices, operation_flags, raid_pictures, story_pictures, " +
+                "students restart identity cascade",
         )
     }
 
