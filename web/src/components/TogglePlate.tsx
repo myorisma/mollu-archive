@@ -9,6 +9,8 @@ export type TogglePart<T extends string> = {
   type?: (typeof TYPE_COLORS)[keyof typeof TYPE_COLORS];
   /** For a part with colours of its own: set --part-word and --part-fill on it (plate-controls.css). */
   className?: string;
+  /** The full name of a part whose label is shortened. */
+  title?: string;
 };
 
 /**
@@ -31,7 +33,10 @@ export function TogglePlate<T extends string>({
   onPress: (value: T) => void;
   perRow?: number;
   joinWide?: boolean;
-} & Pick<HTMLAttributes<HTMLSpanElement>, 'role' | 'aria-labelledby' | 'aria-describedby'>) {
+} & Pick<
+  HTMLAttributes<HTMLSpanElement>,
+  'role' | 'aria-label' | 'aria-labelledby' | 'aria-describedby'
+>) {
   const plate = (row: readonly TogglePart<T>[], named: typeof group | null) => (
     <span
       key={row[0]?.value}
@@ -52,6 +57,7 @@ export function TogglePlate<T extends string>({
             .filter(Boolean)
             .join(' ')}
           aria-pressed={isOn(part.value)}
+          title={part.title}
           onClick={() => onPress(part.value)}
         >
           {part.icon}

@@ -502,14 +502,14 @@ class StudentArtCopyTest : BaseDataDbTest() {
 
     @Test
     fun `the portrait copy stores each picture's opaque box with its key`(output: CapturedOutput) {
-        val bytes = TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15))
+        val bytes = TestPortrait.webp(40, 60, PortraitBox(5, 7, 20, 30, 15))
         servePortrait(91001, bytes)
 
         val result = copy(StudentArtKind.PORTRAIT)
 
         assertEquals(0, result.exitCode, result.toString())
         assertEquals(AssetKeys.studentArt(StudentArtKind.PORTRAIT, 91001, bytes), keys(StudentArtKind.PORTRAIT)[91001])
-        assertEquals(listOf<Short?>(5, 7, 21, 30, 15), box(91001))
+        assertEquals(listOf<Short?>(5, 7, 20, 30, 15), box(91001))
         assertNull(box(91002), "bytes the reader cannot decode: the key without a box")
         assertNotNull(keys(StudentArtKind.PORTRAIT)[91002])
         assertTrue("Student portrait copy: no box for student 91002" in output.all, output.all)
@@ -517,13 +517,13 @@ class StudentArtCopyTest : BaseDataDbTest() {
 
     @Test
     fun `a new portrait key replaces the box, or clears it when the new picture has none`() {
-        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15)))
+        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 20, 30, 15)))
         copy(StudentArtKind.PORTRAIT)
-        assertEquals(listOf<Short?>(5, 7, 21, 30, 15), box(91001))
+        assertEquals(listOf<Short?>(5, 7, 20, 30, 15), box(91001))
 
-        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(1, 2, 3, 4, 2)))
+        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(1, 2, 4, 4, 3)))
         assertEquals(0, copy(StudentArtKind.PORTRAIT, all = true).exitCode)
-        assertEquals(listOf<Short?>(1, 2, 3, 4, 2), box(91001))
+        assertEquals(listOf<Short?>(1, 2, 4, 4, 3), box(91001))
 
         val undecodable = TestWebp.bytes(91001, 9)
         servePortrait(91001, undecodable)
@@ -537,12 +537,12 @@ class StudentArtCopyTest : BaseDataDbTest() {
 
     @Test
     fun `the upper-body copy leaves the portrait box alone`() {
-        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15)))
+        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 20, 30, 15)))
         copy(StudentArtKind.PORTRAIT)
 
         copy(StudentArtKind.COLLECTION)
 
-        assertEquals(listOf<Short?>(5, 7, 21, 30, 15), box(91001))
+        assertEquals(listOf<Short?>(5, 7, 20, 30, 15), box(91001))
     }
 
     companion object {

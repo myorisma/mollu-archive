@@ -39,7 +39,7 @@ data class HomeResponse(
     val updateNews: HomeUpdateNews,
     /** The latest main story chapter per region (spec 8, 11.1 v1.210). */
     val mainStory: HomeMainStory,
-    /** The predicted next 전술대항전 season; null when a confirmed one is entered or it cannot be worked out (spec 4.1). */
+    /** The predicted next 전술 대회 season; null when a confirmed one is entered or it cannot be worked out (spec 4.1). */
     val tacticalChallengeNext: HomeTacticalChallengeNext?,
 )
 
@@ -107,7 +107,7 @@ data class HomeUpdateNote(
 
 /**
  * `GET /api/v1/home` (spec 8, home plan 7): the home's birthdays, game update notes, latest main
- * story chapters and predicted next 전술대항전 season. The open items come from `GET /forecast`.
+ * story chapters and predicted next 전술 대회 season. The open items come from `GET /forecast`.
  * Anyone may read it, signed in or not.
  */
 @RestController
@@ -121,7 +121,7 @@ class HomeController(
         description =
             "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update " +
                 "notices per server, the latest main story " +
-                "chapter per region and the predicted next 전술대항전 season.",
+                "chapter per region and the predicted next 전술 대회 season.",
         content = [MediaContent(schema = Schema(implementation = HomeResponse::class))],
     )
     fun home(): HomeResponse = home.home(Instant.now())

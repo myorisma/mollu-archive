@@ -415,7 +415,7 @@
   font-weight: 500;
 }
 
-/* 전투 콘텐츠 and 전술대항전 (62.7): fixed slots, each the date line, the kind tag and the 미래시
+/* 전투 콘텐츠 and 전술 대회 (62.7): fixed slots, each the date line, the kind tag and the 미래시
    card, or a dashed "일정 없음" card of the same height. */
 .home-slots {
   display: grid;
@@ -985,7 +985,7 @@
 
 /* From 60rem of content (62.7, 71.2, 71.3): the hero side by side and two-column panels. In the
    battle row both columns end together: the row is as tall as the taller column and each column's
-   last panel takes the rest (전술대항전's slots grow, 업데이트 소식 spreads its servers apart). In
+   last panel takes the rest (전술 대회's slots grow, 업데이트 소식 spreads its servers apart). In
    the bottom row 이번 달 생일 is as wide as its cards and 공식 링크 takes the rest, dropping under at
    full width when less than 22rem is left. */
 @container home (inline-size >= 60rem) {

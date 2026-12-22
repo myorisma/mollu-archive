@@ -96,7 +96,7 @@ class ScheduleJsonTest {
         }
     }
 
-    /** Spec 6.2 v1.185: a 전술대항전 entry's season and optional map key. */
+    /** Spec 6.2 v1.185: a 전술 대회 entry's season and optional map key. */
     @Test
     fun `a tactical challenge has a season and an optional map key of the twelve`() {
         for (details in listOf(TacticalChallengeDetails(3, "Street_02"), TacticalChallengeDetails(1, null))) {

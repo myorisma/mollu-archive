@@ -81,7 +81,7 @@ function home(
   };
 }
 
-/** The 전술대항전 seasons: both slots filled, or the running one and "일정 없음". */
+/** The 전술 대회 seasons: both slots filled, or the running one and "일정 없음". */
 function tactical(both: boolean): ForecastItem[] {
   const season = (group: 'ongoing' | 'upcoming', number: number, startsAt: string) =>
     item({
@@ -111,7 +111,7 @@ async function open(page: Page, data: Home, items: ForecastItem[]): Promise<void
   );
   await page.goto('/');
   await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible();
-  await expect(page.getByRole('region', { name: '전술대항전' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '전술 대회' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -196,7 +196,7 @@ for (const theme of THEMES) {
       }) => {
         if (theme === 'dark') await applyDarkTheme(page);
         await page.setViewportSize({ width, height: 1000 });
-        // (1) both 전술대항전 slots filled, (2) one filled and one "일정 없음", (4) an empty
+        // (1) both 전술 대회 slots filled, (2) one filled and one "일정 없음", (4) an empty
         // 업데이트 소식 server. (3) 캠페인 is not drawn until its schedule kind exists (62.6).
         const cases = [
           { name: 'both slots', items: tactical(true), empty: 'none' as const },

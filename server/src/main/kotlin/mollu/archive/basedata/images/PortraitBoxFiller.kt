@@ -32,12 +32,7 @@ class PortraitBoxFiller(
 
     /** [store] replaces the one the settings name (tests). */
     fun run(store: AssetStore? = null): PortraitBoxFillResult {
-        val result =
-            try {
-                fill(store)
-            } catch (e: AssetStoreException) {
-                PortraitBoxFillResult(0, 0, emptyList(), "asset store: ${e.message}")
-            }
+        val result = fill(store)
         val counts =
             "filled ${result.filled}, unchanged ${result.unchanged}, failed ${result.failed.size}, exit code ${result.exitCode}"
         if (result.error == null) {
@@ -57,7 +52,12 @@ class PortraitBoxFiller(
                 "the portrait pictures are taken down (an operation_flags ${AssetTakedown.FLAG} row covers $PREFIX)",
             )
         }
-        val store = givenStore ?: AssetStores.open(assets)
+        val store =
+            try {
+                givenStore ?: AssetStores.open(assets)
+            } catch (e: AssetStoreException) {
+                return PortraitBoxFillResult(0, 0, emptyList(), "asset store: ${e.message}")
+            }
         log.info("{} started (store {})", LABEL, store)
         val rows =
             dsl
@@ -80,6 +80,9 @@ class PortraitBoxFiller(
                 try {
                     val bytes = store.read(key) ?: throw PortraitBoxException("$key is not in the store")
                     PortraitBox.measure(bytes) ?: throw PortraitBoxException("no pixel of $key is opaque enough")
+                } catch (e: AssetStoreException) {
+                    // The store itself fails: stop, keeping the counts of what is already written.
+                    return PortraitBoxFillResult(filled, unchanged, failed, "asset store: ${e.message}")
                 } catch (e: PortraitBoxException) {
                     log.warn("{}: student {} failed: {}", LABEL, id, e.message)
                     failed += id
