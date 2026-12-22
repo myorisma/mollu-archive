@@ -73,4 +73,12 @@ describe('the 전신 view', () => {
     expect(isCutUpDown({ ...WHOLE, scale: 1.5 }, FRAME, square)).toBe(false);
     expect(isCutUpDown({ ...WHOLE, scale: 2 }, FRAME, square)).toBe(true);
   });
+
+  it('gives the same view for centerX at the box middle as for no centerX (edge coordinates)', () => {
+    // The server stores centerX in edge coordinates: a symmetric shape gives x + w / 2.
+    const box = { x: 300, y: 500, w: 400, h: 1000 };
+    expect(homeView(FRAME, PICTURE, { ...box, centerX: box.x + box.w / 2 })).toEqual(
+      homeView(FRAME, PICTURE, box),
+    );
+  });
 });

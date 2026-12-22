@@ -35,8 +35,7 @@ export function ZoomFrame({
   src: string;
   /**
    * The student's opaque box in picture pixels: the frame opens fitted to its height, centred on
-   * its mass (centerX).
-   * shortcut: the API's `portraitBox` is not there yet (a server PR adds it); the whole picture.
+   * its mass (centerX); the API's `portraitBox`. Without one, the whole picture.
    */
   box?: Box;
   onError: () => void;

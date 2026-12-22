@@ -277,3 +277,33 @@ for (const each of LONG_NAMES) {
     ).toBe(true);
   });
 }
+
+// With 폼 and 다른 의상 (96001) and without (96020, a short identity block).
+for (const [width, id] of [
+  [390, 96_001],
+  [390, 96_020],
+  [320, 96_020],
+] as const) {
+  test(`no empty band between the tactic link and the tabs at ${width} (${id})`, async ({
+    page,
+  }) => {
+    await serveMore(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/students/${id}`);
+    const link = main(page).locator('.sd-tactic-link');
+    await expect(link).toBeVisible();
+    const gap = await main(page).evaluate((root) => {
+      const linkBox = root.querySelector('.sd-tactic-link')?.getBoundingClientRect();
+      const tabs = root.querySelector('.sd-tabs');
+      if (!linkBox || !tabs) return null;
+      // The space under the link is the tab row's own top margin and nothing more.
+      return (
+        tabs.getBoundingClientRect().top -
+        linkBox.bottom -
+        Number.parseFloat(getComputedStyle(tabs).marginTop)
+      );
+    });
+    expect(gap).not.toBeNull();
+    expect(Math.abs(gap ?? 0)).toBeLessThanOrEqual(1);
+  });
+}
