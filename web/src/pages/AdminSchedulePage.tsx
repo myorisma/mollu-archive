@@ -416,15 +416,17 @@ function DraftSection({
       {preview && (
         <ChapterPictures
           entries={preview.answer.notice.entries}
+          region={preview.answer.notice.region}
           pictures={pictures}
           onPick={(chapter, key) => {
-            if (busy) return;
+            if (busy) return false;
             const next = withPictureKeys(text, (c, current) => (c === chapter ? key : current));
             if (next === null) {
               setPictureNote(true);
-              return;
+              return false;
             }
             void onPreview(next);
+            return true;
           }}
         />
       )}
@@ -444,12 +446,15 @@ function DraftSection({
  */
 function ChapterPictures({
   entries,
+  region,
   pictures,
   onPick,
 }: {
   entries: ScheduleNotice['entries'];
+  region: ScheduleNotice['region'];
   pictures: MainStoryPicture[];
-  onPick: (chapter: string, key: string | undefined) => void;
+  /** True when the pick went on to a new preview (false: nothing changed, the old choice stays). */
+  onPick: (chapter: string, key: string | undefined) => boolean;
 }) {
   const chapters = new Map<string, string | undefined>();
   for (const entry of entries) {
@@ -464,6 +469,7 @@ function ChapterPictures({
           key={chapter}
           chapter={chapter}
           value={key}
+          region={region}
           pictures={pictures}
           onPick={(next) => onPick(chapter, next)}
         />
@@ -472,25 +478,59 @@ function ChapterPictures({
   );
 }
 
+/** The region a chapter picture belongs to, by the `kr-` / `jp-` start of its name; none: both. */
+function pictureRegion(key: string): 'kr' | 'jp' | null {
+  const name = key.slice(key.lastIndexOf('/') + 1);
+  if (name.startsWith('kr-')) return 'kr';
+  if (name.startsWith('jp-')) return 'jp';
+  return null;
+}
+
 function ChapterPicture({
   chapter,
   value,
+  region,
   pictures,
   onPick,
 }: {
   chapter: string;
   value: string | undefined;
+  region: ScheduleNotice['region'];
   pictures: MainStoryPicture[];
-  onPick: (key: string | undefined) => void;
+  onPick: (key: string | undefined) => boolean;
 }) {
   const name = useId();
-  const options: { key: string | undefined; url: string | null; label: string }[] = [
+  // The clicked choice stays selected while the preview is on its way; the preview's answer (value)
+  // replaces it, and a failed preview takes the picker away with the error shown instead.
+  const [clicked, setClicked] = useState<{
+    key: string | undefined;
+    from: string | undefined;
+  } | null>(null);
+  const shown = clicked && clicked.from === value ? clicked.key : value;
+  const isOther = (key: string) => {
+    const own = pictureRegion(key);
+    return own !== null && own !== region;
+  };
+  // Another region's pictures are behind a checkbox (on from the start when the entry already uses one).
+  const [showOther, setShowOther] = useState(value !== undefined && isOther(value));
+  const own = pictures.filter((picture) => !isOther(picture.key));
+  const options: { key: string | undefined; url: string | null; label: string; tag?: string }[] = [
     { key: undefined, url: null, label: '그림 없음' },
-    ...pictures.map((picture) => ({
+    ...own.map((picture) => ({
       key: picture.key,
       url: picture.url,
       label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
     })),
+    ...(showOther
+      ? pictures
+          .filter((picture) => isOther(picture.key))
+          .map((picture) => ({
+            key: picture.key,
+            url: picture.url,
+            label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
+            tag: pictureRegion(picture.key) === 'jp' ? '일본' : '한국',
+          }))
+      : []),
   ];
   // Radios, not a native select (direction.md 40.4); each picture is shown beside its name.
   return (
@@ -501,13 +541,25 @@ function ChapterPicture({
           <input
             type="radio"
             name={name}
-            checked={option.key === value}
-            onChange={() => onPick(option.key)}
+            checked={option.key === shown}
+            onChange={() => {
+              if (onPick(option.key)) setClicked({ key: option.key, from: value });
+            }}
           />
           {option.label}
+          {option.tag && <span className="hint"> {option.tag}</span>}
           {option.url && <img className="schedule-picture" src={option.url} alt="" />}
         </label>
       ))}
+      {own.length === 0 && <p className="hint">이 지역 그림이 아직 없어요.</p>}
+      <label>
+        <input
+          type="checkbox"
+          checked={showOther}
+          onChange={(event) => setShowOther(event.target.checked)}
+        />
+        다른 지역 그림도 보기
+      </label>
     </fieldset>
   );
 }
