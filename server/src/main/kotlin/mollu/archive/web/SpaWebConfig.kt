@@ -1,10 +1,14 @@
 package mollu.archive.web
 
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.LocalFolderAssetStore
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.io.Resource
 import org.springframework.http.CacheControl
+import org.springframework.web.servlet.HandlerInterceptor
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import org.springframework.web.servlet.resource.PathResourceResolver
@@ -59,7 +63,30 @@ class SpaWebConfig(
             .addResolver(SpaFallbackResolver())
     }
 
+    /**
+     * The local store's files are served on the app's own origin, so they get the CSP the CDN sends
+     * (assets.tf, Caddyfile.assets): an asset opened as a document runs nothing (the brand SVG too).
+     */
+    override fun addInterceptors(registry: InterceptorRegistry) {
+        if (!assets.isLocal) return
+        registry
+            .addInterceptor(
+                object : HandlerInterceptor {
+                    override fun preHandle(
+                        request: HttpServletRequest,
+                        response: HttpServletResponse,
+                        handler: Any,
+                    ): Boolean {
+                        response.setHeader("Content-Security-Policy", ASSET_CSP)
+                        return true
+                    }
+                },
+            ).addPathPatterns("${assets.baseUrl}**")
+    }
+
     private companion object {
+        /** The assets host's CSP (CloudFront's response headers policy and Caddy's asset_headers). */
+        const val ASSET_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
         val immutable: CacheControl = CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable()
     }
 }

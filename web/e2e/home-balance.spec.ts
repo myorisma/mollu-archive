@@ -82,6 +82,7 @@ function home(
     updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
     mainStory: story,
     tacticalChallengeNext: null,
+    officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
   };
 }
 

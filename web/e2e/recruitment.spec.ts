@@ -138,8 +138,8 @@ async function serve(
           freePulls: 20,
           gemsSpent: 12000,
           mileageTickets: 2,
-          general: { pulls: 140, star3: 1, pickups: 1, namedPulls: 140 },
-          fes: { pulls: 0, star3: 0, pickups: 0, namedPulls: 0 },
+          general: { pulls: 140, star3: 1, pickups: 1, namedPulls: 140, exchanges: 0 },
+          fes: { pulls: 0, star3: 0, pickups: 0, namedPulls: 0, exchanges: 0 },
           ...stats,
         },
       },
@@ -472,7 +472,7 @@ test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   // Design's large counts (63.3): 2,840 pulls, 104 ★3, 192,000 gems, 140회.
-  const pulls = { pulls: 2840, star3: 104, pickups: 40, namedPulls: 2840 };
+  const pulls = { pulls: 2840, star3: 104, pickups: 40, namedPulls: 2840, exchanges: 0 };
   await serve(page, {
     stats: {
       gemsSpent: 192000,
@@ -560,5 +560,25 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
     }
     expect.soft(seen, `tab order at ${width}`).toEqual([...seen].sort((a, b) => a - b));
     expect.soft(new Set(seen), `the records and the setting at ${width}`).toEqual(new Set([1, 3]));
+  }
+});
+
+// 63.5 on a wide window: the picker's tools row stretched the search to the dropdown's height
+// with its label (about 70px) and let it run the whole row. The search keeps its 44px, ends on the
+// dropdown's foot and stops at 28rem; on a phone it keeps its 44px too.
+test('the picker search is 44px, on the dropdown foot and at most 28rem wide', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment/new');
+  await expect(page.getByRole('main').getByRole('radio')).toHaveCount(3);
+  for (const width of [1920, 1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const search = await page.locator('.rr-picker-tools .rr-search').boundingBox();
+    const box = await page.locator('.rr-picker-tools .dropdown-box').boundingBox();
+    if (!search || !box) throw new Error('the picker tools are not drawn');
+    expect(Math.abs(search.height - 44), `search height at ${width}`).toBeLessThanOrEqual(1);
+    if (width === 390) continue;
+    expect(Math.abs(search.y + search.height - (box.y + box.height))).toBeLessThanOrEqual(1);
+    expect(search.width).toBeLessThanOrEqual(28 * 16 + 0.5);
   }
 });

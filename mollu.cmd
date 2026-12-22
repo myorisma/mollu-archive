@@ -25,6 +25,7 @@ if /i "%~1"=="ui-sprites-fill" goto gradle_fillUiSprites
 if /i "%~1"=="coming-soon" goto gradle_uploadComingSoon
 if /i "%~1"=="ui-gacha" goto gradle_uploadUiGacha
 if /i "%~1"=="ui-gift-grade" goto gradle_uploadUiGiftGrade
+if /i "%~1"=="brand-marks" goto gradle_uploadBrandMarks
 if /i "%~1"=="boss-banners" goto gradle_uploadBossBanners
 if /i "%~1"=="boss-banners-fill" goto gradle_fillBossBanners
 if /i "%~1"=="boss-art" goto gradle_bossArt
@@ -33,12 +34,14 @@ if /i "%~1"=="event-pictures" goto gradle_eventPictures
 if /i "%~1"=="event-pictures-fill" goto gradle_fillEventPictures
 if /i "%~1"=="raid-pictures" goto gradle_raidPictures
 if /i "%~1"=="raid-pictures-fill" goto gradle_fillRaidPictures
+if /i "%~1"=="story-pictures" goto gradle_storyPictures
 if /i "%~1"=="detail-pictures" goto gradle_detailPictures
 if /i "%~1"=="detail-pictures-fill" goto gradle_fillDetailPictures
 if /i "%~1"=="portrait-boxes" goto gradle_fillPortraitBoxes
 if /i "%~1"=="card-picture-worker" goto gradle_cardPictureWorker
 if /i "%~1"=="clean-card-pictures" goto gradle_cleanCardPictures
 if /i "%~1"=="recruitment-banners" goto gradle_importRecruitmentBanners
+if /i "%~1"=="recruitment-event-proposal" goto gradle_proposeRecruitmentEvents
 if /i "%~1"=="restore-test" goto restore_test
 goto usage
 
@@ -178,6 +181,17 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain uploadUiGiftGrade "-PgiftGradeFolder=%~2"
 exit /b %ERRORLEVEL%
 
+:gradle_uploadBrandMarks
+rem The local folder (with x-black.png, x-white.svg and youtube.png) is required; the store is storage\assets by default, or s3://<bucket>/.
+if "%~2"=="" goto usage
+if "%~3"=="" goto gradle_uploadBrandMarks_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBrandMarks "-PbrandFolder=%~2" "-PbrandStore=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_uploadBrandMarks_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBrandMarks "-PbrandFolder=%~2"
+exit /b %ERRORLEVEL%
+
 :gradle_uploadBossBanners
 rem The local folder (with a <boss key>.png per banner) is required; the store is storage\assets by default, or s3://<bucket>/.
 if "%~2"=="" goto usage
@@ -227,6 +241,19 @@ exit /b %ERRORLEVEL%
 :gradle_fillEventPictures
 if "%~2"=="" goto usage
 call "%GRADLE%" -p "%ROOT%server" --console=plain fillEventPictures "-PeventPictureKind=%~2"
+exit /b %ERRORLEVEL%
+
+:gradle_storyPictures
+rem The kind (main_chapter) and the folder (<name>.png or <name>.jpg each) are required. Without a store it
+rem uploads to storage\assets and records the pictures in the dev database; with s3://<bucket>/ it only uploads.
+if "%~2"=="" goto usage
+if "%~3"=="" goto usage
+if "%~4"=="" goto gradle_storyPictures_dev
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadStoryPictures "-PstoryPictureKind=%~2" "-PstoryPictureSource=%~3" "-PstoryPictureStore=%~4"
+exit /b %ERRORLEVEL%
+
+:gradle_storyPictures_dev
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadStoryPictures fillStoryPictures "-PstoryPictureKind=%~2" "-PstoryPictureSource=%~3"
 exit /b %ERRORLEVEL%
 
 :gradle_raidPictures
@@ -287,6 +314,10 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain importRecruitmentBanners
 exit /b %ERRORLEVEL%
 
+:gradle_proposeRecruitmentEvents
+call "%GRADLE%" -p "%ROOT%server" --console=plain proposeRecruitmentEvents
+exit /b %ERRORLEVEL%
+
 :web
 cd /d "%ROOT%web"
 if not exist node_modules call npm ci
@@ -328,10 +359,11 @@ echo   student-art ^<collection^|portrait^> [all^|source]  Copy the upper-body o
 echo   class-images ^<folder^> [store]  Upload the striker and special lettering from a local folder (striker.png, special.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   class-images-fill  Record the uploaded lettering in the dev database
 echo   ui-sprites ^<folder^> [store]  Upload the formation card and undo pictures from a local folder (^<code^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   ui-sprites-fill  Record the uploaded formation card and undo pictures, the coming-soon clip, the pickup zone pictures and the gift-grade faces in the dev database
+echo   ui-sprites-fill  Record the uploaded formation card and undo pictures, the coming-soon clip, the pickup zone pictures, the gift-grade faces and the official X and YouTube marks in the dev database
 echo   coming-soon ^<folder^> [store]  Upload the coming-soon clip from a local folder (soon-video.mp4) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gacha ^<folder^> [store]  Upload the future page pickup zone pictures from a local folder (pickup.png, new.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gift-grade ^<folder^> [store]  Upload the student detail gift-grade faces from a local folder (best.png, love.png, like.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
+echo   brand-marks ^<folder^> [store]  Upload the home official X and YouTube marks from a local folder (x-black.png, x-white.svg, youtube.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners-fill  Record the uploaded boss banners in the dev database
 echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
@@ -340,11 +372,13 @@ echo   event-pictures ^<banner^|enter^|main^|logo^|key_art^> ^<folder^> [store] 
 echo   event-pictures-fill ^<banner^|enter^|main^|logo^|key_art^>  Record the uploaded event pictures in the dev database
 echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map^|main-volume^> ^<folder^> [store]  Upload the future schedule's card pictures or the home's main story volume banners of one kind from a local folder (^<name^>.png each, the multi floor raid background lobby-bg.webp; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
+echo   story-pictures main_chapter ^<folder^> [store]  Upload the home's main story chapter key art from a local folder (^<name^>.png or ^<name^>.jpg each, scaled to a 1600px WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^> ^<folder^> [store]  Upload the student detail pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database
 echo   portrait-boxes [store]  Record the opaque box of each stored full-body picture that has none in the dev database (store: file:^<folder^>, default storage\assets)
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)
 echo   clean-card-pictures  Remove old unsaved card pictures and stray files, and purge old removed rows
 echo   recruitment-banners  Load the reviewed recruitment banner file into the dev database after import
+echo   recruitment-event-proposal  Write the proposed event of every banner in the banner file, for review
 echo   restore-test  Restore the newest production backup into a throwaway local database
 exit /b 1
