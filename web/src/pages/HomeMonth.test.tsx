@@ -132,7 +132,12 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     const jpLink = within(japan).getByRole('link', {
       name: (name) => squeeze(name) === 'テストのお知らせ(새탭)',
     });
-    expect(jpLink.getAttribute('lang')).toBe('ja');
+    // Only the title is Japanese; the hidden " (새 탭)" stays in the page's Korean.
+    expect(jpLink.getAttribute('lang')).toBeNull();
+    expect(jpLink.querySelector('.home-updates-title')?.getAttribute('lang')).toBe('ja');
+    expect(
+      jpLink.querySelector('.visually-hidden')?.closest('[lang]')?.getAttribute('lang'),
+    ).not.toBe('ja');
     expect(within(block).queryByText('아직 올린 공지가 없습니다.')).toBeNull();
   });
 

@@ -106,7 +106,7 @@
 
 /* The default colour of the panel cards and the bars, with no weight: a .k-* class has to win
    over them wherever they sit in the file. */
-:where(.future-bar) {
+:where(.future-bar, .future-mark) {
   --kc: var(--ink-muted);
 }
 
@@ -179,6 +179,8 @@
   color: color-mix(in srgb, var(--kc) 35%, var(--ink));
   font-size: var(--size-2xs);
   font-weight: 700;
+  /* "전술 대회" has a space: one line in the flex row, as .future-next-badge. */
+  white-space: nowrap;
 }
 
 .future-row.k-other .future-k {
@@ -399,7 +401,7 @@
   }
 }
 
-/* 전술대항전 (52.6): the season's map, centred, fading out at its left under the ground and the
+/* 전술 대회 (52.6): the season's map, centred, fading out at its left under the ground and the
    scrim; no boss picture. */
 .future-card.is-arena .ig-art {
   display: none;
@@ -487,12 +489,13 @@
 
 .pickup-new.is-text {
   width: auto;
-  color: #ffe23a;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--focus);
+  color: var(--paper);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
-  -webkit-text-stroke: 3px #1c3d6b;
-  paint-order: stroke fill;
 }
 
 /* In a column under 34rem, the side-by-side card's need (52.1, 2026-12-19), the card stacks: the
@@ -590,7 +593,7 @@
     font-size: 1.125rem;
   }
 
-  /* 전술대항전 stacked (52.1, 52.6): no art box; the season's map fills the card, here whole and
+  /* 전술 대회 stacked (52.1, 52.6): no art box; the season's map fills the card, here whole and
      not faded at its left. */
   .future-card.is-arena .ig-bg:not(.is-fallback) {
     mask-image: none;

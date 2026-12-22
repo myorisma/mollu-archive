@@ -4,6 +4,13 @@ import type { components, operations } from './generated/api';
 
 export type StudentList = components['schemas']['StudentListResponse'];
 export type Student = components['schemas']['StudentResponse'];
+/** One student with the detail blocks (spec 8 `GET /students/{id}`; Step 12 plan A6.2). */
+export type StudentDetail = components['schemas']['StudentDetailResponse'];
+export type StudentSkill = components['schemas']['StudentSkillResponse'];
+export type StudentWeapon = components['schemas']['StudentWeaponResponse'];
+export type EquipmentSlot = components['schemas']['EquipmentSlotResponse'];
+export type StudentGear = components['schemas']['StudentGearResponse'];
+export type FavoriteGift = components['schemas']['FavoriteGiftResponse'];
 export type StudentExTag = components['schemas']['StudentExTag'];
 export type BossList = components['schemas']['BossListResponse'];
 export type Boss = components['schemas']['BossResponse'];
@@ -127,6 +134,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
   code?: unknown;
   errors?: unknown;
   currentRevision?: unknown;
+  existing?: unknown;
 };
 
 /**
@@ -189,6 +197,8 @@ export type TacticRefusal = {
   errors?: readonly TacticError[];
   /** The tactic's revision now, which a `revisionConflict` carries when the server knows it. */
   currentRevision?: number | null;
+  /** The stored notice an `updateNoticeDuplicate` names. */
+  existing?: UpdateNotice | null;
 };
 
 /**
@@ -201,6 +211,8 @@ export class ApiError extends Error {
   readonly code: string | null;
   readonly errors: readonly TacticError[];
   readonly currentRevision: number | null;
+  /** The stored update notice of a 409 `updateNoticeDuplicate`, or null. */
+  readonly existing: UpdateNotice | null;
   /** The seconds a 429 says to wait (`Retry-After`), or null. */
   readonly retryAfter: number | null;
 
@@ -216,6 +228,7 @@ export class ApiError extends Error {
     this.code = code;
     this.errors = refusal.errors ?? [];
     this.currentRevision = refusal.currentRevision ?? null;
+    this.existing = refusal.existing ?? null;
     this.retryAfter = retryAfter;
   }
 }
@@ -232,6 +245,17 @@ function tacticErrors(value: unknown): TacticError[] {
   );
 }
 
+/** A problem's `existing` when it has the shape of an [UpdateNotice], else null. */
+function updateNoticeOf(value: unknown): UpdateNotice | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const notice = value as Record<string, unknown>;
+  return typeof notice.title === 'string' &&
+    typeof notice.noticeDate === 'string' &&
+    typeof notice.sourceUrl === 'string'
+    ? (value as UpdateNotice)
+    : null;
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   let code: string | null = null;
   const refusal: TacticRefusal = {};
@@ -243,6 +267,7 @@ async function toApiError(response: Response): Promise<ApiError> {
       if (Number.isSafeInteger(problem.currentRevision)) {
         refusal.currentRevision = problem.currentRevision as number;
       }
+      refusal.existing = updateNoticeOf(problem.existing);
     } catch {
       // Not readable: the status alone.
     }
@@ -270,6 +295,11 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 /** Every student, in id order. The screen sorts by name itself. */
 export function fetchStudents(signal?: AbortSignal): Promise<StudentList> {
   return getJson<StudentList>('/api/v1/students', signal);
+}
+
+/** @throws ApiError 404 `studentNotFound` for a student the list does not return. */
+export function fetchStudent(id: number, signal?: AbortSignal): Promise<StudentDetail> {
+  return getJson<StudentDetail>(`/api/v1/students/${id}`, signal);
 }
 
 export function fetchBosses(signal?: AbortSignal): Promise<BossList> {

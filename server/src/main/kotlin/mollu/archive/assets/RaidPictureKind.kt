@@ -20,8 +20,8 @@ enum class RaidPictureKind(
     /** A drill rule icon by its icon key. */
     TIMEATTACK_RULE("timeattack-rule", AssetPrefixes.TIMEATTACK_RULE, "Drill rule icon"),
 
-    /** A 전술대항전 map by its key in lower case, and [ARENA_OBSCURED] and [ARENA_TILE]. */
-    ARENA_MAP("arena-map", AssetPrefixes.ARENA_MAP, "전술대항전 map"),
+    /** A 전술 대회 map by its key in lower case, and [ARENA_OBSCURED] and [ARENA_TILE]. */
+    ARENA_MAP("arena-map", AssetPrefixes.ARENA_MAP, "전술 대회 map"),
 
     /**
      * A main story volume banner of the home by our slug (spec 11.1 v1.209): uploaded as `<slug>.png`

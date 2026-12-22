@@ -81,7 +81,7 @@ function home(
   };
 }
 
-/** The 전술대항전 seasons: both slots filled, or the running one and "일정 없음". */
+/** The 전술 대회 seasons: both slots filled, or the running one and "일정 없음". */
 function tactical(both: boolean): ForecastItem[] {
   const season = (group: 'ongoing' | 'upcoming', number: number, startsAt: string) =>
     item({
@@ -89,7 +89,13 @@ function tactical(both: boolean): ForecastItem[] {
       kind: 'tactical_challenge',
       startsAt,
       endsAt: group === 'ongoing' ? '2026-12-09T19:00:00Z' : '2026-12-23T19:00:00Z',
-      tacticalChallenge: { season: number, terrain: 'street', mapKey: null, mapUrl: null },
+      tacticalChallenge: {
+        season: number,
+        terrain: 'street',
+        mapKey: null,
+        mapUrl: null,
+        endForecast: false,
+      },
     });
   return [
     season('ongoing', 12, '2026-11-25T02:00:00Z'),
@@ -111,7 +117,7 @@ async function open(page: Page, data: Home, items: ForecastItem[]): Promise<void
   );
   await page.goto('/');
   await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible();
-  await expect(page.getByRole('region', { name: '전술대항전' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '전술 대회' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -163,6 +169,18 @@ function measure(page: Page) {
         .map((each) => each.textContent);
     return {
       left: bottom('.home-left > :last-child'),
+      // How far each dashed "일정 없음" box ends above its slot's padding edge (71.2: it fills).
+      emptyGap: [...document.querySelectorAll('.home-left > :last-child .home-slot-none')].map(
+        (box) => {
+          const slot = box.closest('.home-slot') as HTMLElement;
+          const style = getComputedStyle(slot);
+          const inner =
+            slot.getBoundingClientRect().bottom -
+            Number.parseFloat(style.paddingBottom) -
+            Number.parseFloat(style.borderBottomWidth);
+          return Math.round(inner - box.getBoundingClientRect().bottom);
+        },
+      ),
       right: bottom('.home-stack > :last-child'),
       sideways: [...document.querySelectorAll('.home-panel')]
         .filter((each) => each.scrollWidth > each.clientWidth)
@@ -184,7 +202,7 @@ for (const theme of THEMES) {
       }) => {
         if (theme === 'dark') await applyDarkTheme(page);
         await page.setViewportSize({ width, height: 1000 });
-        // (1) both 전술대항전 slots filled, (2) one filled and one "일정 없음", (4) an empty
+        // (1) both 전술 대회 slots filled, (2) one filled and one "일정 없음", (4) an empty
         // 업데이트 소식 server. (3) 캠페인 is not drawn until its schedule kind exists (62.6).
         const cases = [
           { name: 'both slots', items: tactical(true), empty: 'none' as const },
@@ -199,6 +217,10 @@ for (const theme of THEMES) {
           );
           expect(measured.left, each.name).toBeGreaterThan(0);
           expect(measured.right, each.name).toBe(measured.left);
+          expect(
+            measured.emptyGap.filter((gap) => Math.abs(gap) > 1),
+            each.name,
+          ).toEqual([]);
           expect(measured.sideways, each.name).toEqual([]);
           expect(measured.names, each.name).toEqual([]);
           await page.unrouteAll({ behavior: 'wait' });

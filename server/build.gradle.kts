@@ -576,6 +576,20 @@ tasks.register<BootRun>("fillDetailPictures") {
     args("fill-detail-pictures")
 }
 
+// `mollu portrait-boxes [store]`: records the opaque box of each stored full-body picture that has
+// none in the development database (fill-portrait-boxes; production runs the unit
+// mollu-fill-portrait-boxes). The store is file:<folder>, storage/assets/ by default.
+tasks.register<BootRun>("fillPortraitBoxes") {
+    description = "Records the opaque box of each stored full-body student picture that has none."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    mustRunAfter("copyStudentArt")
+    args("fill-portrait-boxes")
+    providers.gradleProperty("portraitBoxStore").orNull?.let { args("--mollu.assets.store=$it") }
+}
+
 // Development: carries out the card picture jobs in the spool folder (production runs it as a systemd unit).
 tasks.register<BootRun>("cardPictureWorker") {
     description = "Carries out the card picture jobs in the spool folder."

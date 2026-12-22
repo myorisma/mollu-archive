@@ -1,0 +1,104 @@
+/* The shared tag (direction "1 판", user 2026-12-22; components/Tag.tsx): the site's slanted plate
+   in small (direction.md 69), a darker notch holding the glyph, a lit band across the top. Solid
+   for a category, soft for a state. */
+.plate-tag {
+  --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
+  --shine: rgb(255 255 255 / 0.24);
+  --body: var(--k);
+  --band: 5px;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 11px 0 9px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  background:
+    linear-gradient(180deg, var(--shine) 0 var(--band), transparent var(--band)), var(--body);
+  color: #fff;
+  vertical-align: middle;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.plate-tag.is-s {
+  height: 18px;
+  padding: 0 9px 0 7px;
+  --band: 3px;
+  font-size: var(--size-2xs);
+}
+
+.plate-tag.is-fes {
+  --k: var(--tag-fes);
+}
+
+.plate-tag.is-limited {
+  --k: var(--tag-limited);
+}
+
+.plate-tag.is-welfare {
+  --k: var(--tag-welfare);
+}
+
+.plate-tag.is-archive {
+  --k: var(--tag-archive);
+}
+
+.plate-tag.is-info {
+  --k: var(--tag-info);
+  --k-word: var(--tag-info-word);
+  --k-notch: var(--tag-info-notch);
+}
+
+.plate-tag.is-soft {
+  --shine: var(--tag-soft-shine);
+  --body: var(--k-soft);
+  color: var(--k-word);
+}
+
+.plate-tag-word,
+.plate-tag-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The notch: a parallelogram whose middle is its box middle, so the 12px glyph box sits centred. */
+.plate-tag-icon {
+  box-sizing: border-box;
+  width: 28px;
+  margin: 0 7px 0 -9px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  background: color-mix(in srgb, var(--k) 62%, #000);
+}
+
+.plate-tag.is-soft .plate-tag-icon {
+  background: var(--k-notch);
+  color: #fff;
+}
+
+.plate-tag.is-s .plate-tag-icon {
+  width: 22px;
+  margin: 0 5px 0 -7px;
+}
+
+.plate-tag-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.plate-tag.is-s .plate-tag-icon svg {
+  width: 9px;
+  height: 9px;
+}
+
+@media (forced-colors: active) {
+  .plate-tag {
+    border: 1px solid CanvasText;
+    clip-path: none;
+  }
+}

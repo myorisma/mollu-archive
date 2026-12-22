@@ -12,6 +12,9 @@ import mollu.archive.security.SecurityProblems
 import mollu.archive.security.problem
 import mollu.archive.security.withCsrf
 import mollu.archive.tactic.TacticDbTest
+import mollu.archive.tactic.TacticTestData
+import mollu.archive.tactic.TacticTestData.FORM_DEALER
+import mollu.archive.tactic.TacticTestData.FORM_TANKER
 import mollu.archive.tactic.TacticTestData.SPECIAL_20001
 import mollu.archive.tactic.TacticTestData.STRIKER_10001
 import mollu.archive.tactic.TacticTestData.STRIKER_9001
@@ -355,6 +358,89 @@ class RecruitmentApiTest : TacticDbTest() {
         }
         save(november, body(STRIKER_10001)).andExpect { problem(400, "notStar3") }
         save(november, body(SPECIAL_20001)).andExpect { status { isOk() } }
+    }
+
+    /**
+     * A student with two 폼 is one student here: the 폼 a started banner names. A save of the other
+     * 폼 keeps that one, and a record saved before with the other 폼 reads as it, a pickup in the
+     * 천장 rule and the stats.
+     */
+    @Test
+    fun `the other 폼 of a banner's pickup is the same student, saved and old records alike`() {
+        TacticTestData.insertForms(dsl)
+        // The banner names the higher ID, so the rule is not "the lower ID".
+        val forms = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "fes", "special", FORM_DEALER)
+        val body = { id: Int ->
+            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $id}]}"""
+        }
+        save(forms, body(FORM_TANKER)).andExpect {
+            status { isOk() }
+            jsonPath("$.record.students[0].studentId") { value(FORM_DEALER) }
+            jsonPath("$.record.students[0].kind") { value("pickup") }
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+        }
+        assertEquals(
+            FORM_DEALER,
+            dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.STUDENT_ID, RECRUITMENT_RECORD_STUDENTS.PICKUP.isTrue),
+        )
+
+        // A row an earlier version stored as the other 폼, no pickup.
+        dsl
+            .update(RECRUITMENT_RECORD_STUDENTS)
+            .set(RECRUITMENT_RECORD_STUDENTS.STUDENT_ID, FORM_TANKER)
+            .set(RECRUITMENT_RECORD_STUDENTS.PICKUP, false)
+            .set(RECRUITMENT_RECORD_STUDENTS.PITY_TAG, null as String?)
+            .execute()
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            status { isOk() }
+            jsonPath("$.periods[0].records[0].students[0].studentId") { value(FORM_DEALER) }
+            jsonPath("$.periods[0].records[0].students[0].kind") { value("pickup") }
+            jsonPath("$.periods[0].records[0].students[0].pityTag") { value("half") }
+            jsonPath("$.stats.fes.pickups") { value(1) }
+            jsonPath("$.stats.halfSuccesses") { value(1) }
+        }
+        mockMvc.get("/api/v1/me/recruitment/records/$forms") { cookie(member) }.andExpect {
+            jsonPath("$.record.students[0].studentId") { value(FORM_DEALER) }
+            jsonPath("$.record.students[0].kind") { value("pickup") }
+        }
+    }
+
+    /**
+     * Started banners name both 폼: each banner's pickup still counts on it, whichever 폼 is kept, and
+     * a record holding both 폼 has two entries of one student.
+     */
+    @Test
+    fun `when banners name both 폼, each banner's own pickup still counts, and both 폼 in one record are one student`() {
+        TacticTestData.insertForms(dsl)
+        val dealer = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "fes", "special", FORM_DEALER)
+        val tanker = banner(period("2026-11-04T02:00:00Z", "2026-11-11T02:00:00Z"), "pickup", "none", FORM_TANKER)
+        val both = """{"studentId": $FORM_DEALER}, {"studentId": $FORM_TANKER}"""
+        save(dealer, """{"gemPulls": 100, "star3Count": 2, "endStack": 0, "students": [$both]}""").andExpect {
+            status { isOk() }
+            jsonPath("$.record.students.length()") { value(2) }
+            jsonPath("$.record.students[0].kind") { value("pickup") }
+            jsonPath("$.record.students[1].kind") { value("pickup") }
+        }
+        val kept =
+            dsl.fetchValue(
+                RECRUITMENT_RECORD_STUDENTS.STUDENT_ID,
+                RECRUITMENT_RECORD_STUDENTS.POSITION.eq(0.toShort()),
+            )!!
+        mockMvc.get("/api/v1/me/recruitment/records/$dealer") { cookie(member) }.andExpect {
+            jsonPath("$.banner.pickups[0].id") { value(kept) }
+            jsonPath("$.record.students[0].studentId") { value(kept) }
+            jsonPath("$.record.students[1].studentId") { value(kept) }
+        }
+        save(tanker, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $FORM_DEALER}]}""").andExpect {
+            status { isOk() }
+            jsonPath("$.banner.pickups[0].id") { value(kept) }
+            jsonPath("$.record.students[0].studentId") { value(kept) }
+            jsonPath("$.record.students[0].kind") { value("pickup") }
+        }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.stats.fes.pickups") { value(2) }
+            jsonPath("$.stats.general.pickups") { value(1) }
+        }
     }
 
     @Test

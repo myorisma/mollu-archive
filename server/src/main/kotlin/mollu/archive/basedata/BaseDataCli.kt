@@ -9,6 +9,7 @@ import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
 import mollu.archive.basedata.images.DetailPictureFiller
 import mollu.archive.basedata.images.EventPictureFiller
+import mollu.archive.basedata.images.PortraitBoxFiller
 import mollu.archive.basedata.images.RaidPictureFiller
 import mollu.archive.basedata.images.StoryPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
@@ -109,7 +110,7 @@ enum class BaseDataCommand(
 
     /**
      * Records the 미래시 card pictures (제약해제결전 bosses and background, drill enemies and rule
-     * icons, 전술대항전 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
+     * icons, 전술 대회 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
      * 11.1). Sends no request.
      */
     FILL_RAID_PICTURES("fill-raid-pictures"),
@@ -120,6 +121,12 @@ enum class BaseDataCommand(
      * detail_pictures (Step 12 plan A8). Sends no request.
      */
     FILL_DETAIL_PICTURES("fill-detail-pictures"),
+
+    /**
+     * Measures the opaque box of every stored full-body picture that has none yet (V59) and records
+     * it in `students.portrait_box`. Reads the store, sends no request.
+     */
+    FILL_PORTRAIT_BOXES("fill-portrait-boxes"),
 
     /**
      * Carries out the card picture jobs the web app left in the spool: uploads, copies and deletes
@@ -236,6 +243,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_DETAIL_PICTURES -> {
                     it.getBean(DetailPictureFiller::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FILL_PORTRAIT_BOXES -> {
+                    it.getBean(PortraitBoxFiller::class.java).run().exitCode
                 }
 
                 BaseDataCommand.CARD_PICTURE_WORKER -> {

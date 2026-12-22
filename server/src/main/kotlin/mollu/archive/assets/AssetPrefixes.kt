@@ -134,7 +134,7 @@ object AssetPrefixes {
     /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
-     * drill enemy pictures by type, the drill rule icons by icon key, and the 전술대항전 maps. PNG
+     * drill enemy pictures by type, the drill rule icons by icon key, and the 전술 대회 maps. PNG
      * (the background WebP). Written only by the upload a person runs; the server role may only read
      * and list them.
      */

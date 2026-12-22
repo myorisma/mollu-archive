@@ -98,7 +98,7 @@ class ScheduleJsonTest {
         }
     }
 
-    /** Spec 6.2 v1.185: a 전술대항전 entry's season and optional map key. */
+    /** Spec 6.2 v1.185: a 전술 대회 entry's season and optional map key. */
     @Test
     fun `a tactical challenge has a season and an optional map key of the twelve`() {
         for (details in listOf(TacticalChallengeDetails(3, "Street_02"), TacticalChallengeDetails(1, null))) {
@@ -115,6 +115,24 @@ class ScheduleJsonTest {
         )) {
             assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, json) }
         }
+    }
+
+    @Test
+    fun `a tactical challenge anchor writes only its one field and an old season reads without it`() {
+        for (anchor in listOf(
+            TacticalChallengeAnchor(eventId = 10300),
+            TacticalChallengeAnchor(pickupStudents = listOf(501, 502)),
+        )) {
+            val details = TacticalChallengeDetails(20, null, anchor)
+            assertEquals(details, ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, ScheduleJson.write(details)))
+        }
+        assertEquals(
+            """{"season":20,"mapKey":null,"anchor":{"eventId":10300}}""",
+            ScheduleJson.write(TacticalChallengeDetails(20, null, TacticalChallengeAnchor(eventId = 10300))),
+        )
+        assertEquals("""{"season":3,"mapKey":null}""", ScheduleJson.write(TacticalChallengeDetails(3, null)))
+        val old = """{"season": 3, "mapKey": null}"""
+        assertNull((ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, old) as TacticalChallengeDetails).anchor)
     }
 
     /** Home plan 3a: a maintenance window is its period only, so its details are empty. */
