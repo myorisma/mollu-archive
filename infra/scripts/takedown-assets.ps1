@@ -52,7 +52,7 @@ $batchSize = 1000
 # The asset prefixes the CDN serves, in step with local.asset_served_prefixes (assets.tf), which is
 # also ASSETS_SERVED_PREFIXES in Parameter Store (what the instance mirrors and serves). Under any
 # other prefix every key already answers 404.
-$servedPrefixes = @("students/icon/", "students/collection/", "ui/terrain/", "ui/type/", "ui/class/", "ui/sprite/", "ui/coming-soon/", "ui/gacha/", "ui/gift-grade/", "bosses/banner/", "bosses/banner-insane/", "bosses/lobby-bg/", "events/banner/", "events/enter/", "events/main/", "events/logo/", "events/key-art/", "multi-floor-raids/", "enemies/drill/", "ui/timeattack-rules/", "ui/arena-maps/", "stories/main-volume/", "ui/school/", "students/weapon/", "students/skill-icon/", "items/equipment/", "items/gear/", "items/gift/", "user/card-pictures/")
+$servedPrefixes = @("students/icon/", "students/collection/", "ui/terrain/", "ui/type/", "ui/class/", "ui/sprite/", "ui/coming-soon/", "ui/gacha/", "ui/gift-grade/", "bosses/banner/", "bosses/banner-insane/", "bosses/lobby-bg/", "events/banner/", "events/enter/", "events/main/", "events/logo/", "events/key-art/", "multi-floor-raids/", "enemies/drill/", "ui/timeattack-rules/", "ui/arena-maps/", "stories/main-volume/", "stories/main-chapter/", "ui/school/", "students/weapon/", "students/skill-icon/", "items/equipment/", "items/gear/", "items/gift/", "user/card-pictures/")
 
 function Invoke-Native([string]$Exe, [string[]]$Arguments) {
     $output = & $Exe @Arguments
