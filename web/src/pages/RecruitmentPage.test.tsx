@@ -298,11 +298,13 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     expect(heads.map((head) => head.textContent)).toEqual(['시험 이벤트', '이벤트 없는 모집']);
     expect(heads[0].getAttribute('title')).toBe('시험 이벤트');
     // The grouping is exposed as headings (WCAG 1.3.1): the event an h3, each card name an h4.
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    // In the records only: 통계's group cards have their own h3s.
+    const records = within(document.querySelector<HTMLElement>('.rr-records') as HTMLElement);
+    expect(records.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       '시험 이벤트',
       '이벤트 없는 모집',
     ]);
-    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(4);
+    expect(records.getAllByRole('heading', { level: 4 })).toHaveLength(4);
     const groups = [...document.querySelectorAll('.rr-event-group')];
     expect(
       groups.map((group) => [...group.querySelectorAll('article h4')].map((h) => h.textContent)),
