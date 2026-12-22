@@ -449,8 +449,9 @@ export function rekind(
 
 /**
  * One entry per student: of two linked 폼 (`linkedStudentId`), the one a started banner names
- * (`releasedOn`), else the lower ID, carrying the other's aliases. The server keeps records under
- * the same ID (RecruitmentForms on the server), so a pick counts as the banner's pickup.
+ * (`releasedOn`), else the lower ID, carrying the other's name and aliases. The server keeps
+ * records under the same ID (RecruitmentForms on the server), so a pick counts as the banner's
+ * pickup.
  */
 export function oneFormPerStudent(students: readonly Student[]): Student[] {
   const byId = new Map(students.map((student) => [student.id, student]));
@@ -471,7 +472,10 @@ export function oneFormPerStudent(students: readonly Student[]): Student[] {
     }
     const released = (each: Student) => each.releasedOn != null;
     const first = released(student) === released(other) ? student.id < other.id : released(student);
-    if (first) kept.push({ ...student, aliases: [...student.aliases, ...other.aliases] });
+    if (!first) continue;
+    // The other 폼's own name finds the student too, as one of its aliases.
+    const otherName = other.name === student.name ? [] : [other.name];
+    kept.push({ ...student, aliases: [...student.aliases, ...otherName, ...other.aliases] });
   }
   return kept;
 }

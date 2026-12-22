@@ -332,14 +332,20 @@ describe('oneFormPerStudent', () => {
   });
   const ids = (students: Student[]) => students.map((each) => each.id);
 
-  it('keeps the 폼 a started banner names, with both 폼 aliases', () => {
+  it('keeps the 폼 a started banner names, found by the other 폼’s name and aliases too', () => {
     const kept = oneFormPerStudent([
       student(1, { linkedStudentId: 2 }),
       student(2, { linkedStudentId: 1, releasedOn: '2026-01-01' }),
       student(3),
     ]);
     expect(ids(kept)).toEqual([2, 3]);
-    expect(kept[0].aliases).toEqual(['별칭2', '별칭1']);
+    expect(kept[0].aliases).toEqual(['별칭2', '학생1', '별칭1']);
+    // Two 폼 of one name add no second copy of it.
+    const sameName = oneFormPerStudent([
+      student(1, { name: '무장가', linkedStudentId: 2 }),
+      student(2, { name: '무장가', linkedStudentId: 1, releasedOn: '2026-01-01' }),
+    ]);
+    expect(sameName[0].aliases).toEqual(['별칭2', '별칭1']);
   });
 
   it('keeps the lower ID when banners name both 폼 or neither, and a link on one 폼 is enough', () => {

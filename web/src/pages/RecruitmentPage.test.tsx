@@ -521,6 +521,28 @@ describe('the form', () => {
     expect(put?.body).toMatchObject({ students: [{ studentId: 101 }, { studentId: 202 }] });
   });
 
+  it('finds a student with two 폼 by the hidden 폼’s own name', async () => {
+    // Made-up pair of two names: 302 is the 폼 a started banner named.
+    const pair = [
+      { ...student(301, '변신후'), linkedStudentId: 302 },
+      { ...student(302, '변신전'), linkedStudentId: 301, releasedOn: '2026-01-01' },
+    ];
+    serve({
+      'GET /api/v1/students': () =>
+        Response.json({ students: [...STUDENTS, ...pair], anyReleasedOn: true }),
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '+ 다른 ★3 학생 고르기' }));
+    const dialog = screen.getByRole('dialog', { name: '★3 학생 고르기' });
+    for (const query of ['변신후', '변신전']) {
+      fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: query } });
+      const options = within(dialog).getAllByRole('option');
+      expect(options).toHaveLength(1);
+      expect(options[0].textContent).toContain('변신전');
+    }
+  });
+
   it('shows the warnings and the manual tags as the server gave them, and sends the tags', async () => {
     const two = banner({
       ...SAVED.banner,
