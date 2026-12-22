@@ -179,8 +179,14 @@
   border-left: 0;
 }
 
+/* A forecast dashes its tick alone: border-style on all four sides would draw the other three at
+   their initial width, a dashed box through the name (QA of PR 376). */
 .future-mark.is-forecast {
-  border-style: dashed;
+  border-left-style: dashed;
+}
+
+.future-mark.is-flip.is-forecast {
+  border-right-style: dashed;
 }
 
 .future-mark-label {

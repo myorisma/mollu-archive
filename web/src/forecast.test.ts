@@ -391,6 +391,34 @@ describe('timeline (43.5 item 5)', () => {
     it('is read as the whole name, the day in 월 and 일, and 공개', () => {
       expect(markLabel(story('2027-01-08T02:00:00Z'))).toBe('2부 Vol.1 4장, 1월 8일 공개');
     });
+
+    it('is read as 공개 예상 when it is a forecast (direction.md 43.6)', () => {
+      const forecast = { ...story('2027-01-08T02:00:00Z'), state: 'forecast' as const };
+      expect(markLabel(forecast)).toBe('2부 Vol.1 4장, 1월 8일 공개 예상');
+    });
+
+    it('puts two marks of one day in one sub-row, one name each side of the day', () => {
+      const lane = other([story('2026-12-15T02:00:00Z'), story('2026-12-15T05:00:00Z')]);
+      expect(lane?.rows).toBe(1);
+      expect(lane?.marks.map((mark) => [mark.row, mark.flip])).toEqual([
+        [0, false],
+        [0, true],
+      ]);
+    });
+
+    it('takes a sub-row for a third mark of the same day', () => {
+      const lane = other([
+        story('2026-12-15T02:00:00Z'),
+        story('2026-12-15T05:00:00Z'),
+        story('2026-12-15T08:00:00Z'),
+      ]);
+      expect(lane?.rows).toBe(2);
+      expect(lane?.marks.map((mark) => [mark.row, mark.flip])).toEqual([
+        [0, false],
+        [0, true],
+        [1, false],
+      ]);
+    });
   });
 
   it('draws a 전술대항전 in the 기타 lane (52.6)', () => {

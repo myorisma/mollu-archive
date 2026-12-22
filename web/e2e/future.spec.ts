@@ -2014,6 +2014,55 @@ for (const width of [390, 1440, 1920]) {
   });
 }
 
+// A forecast main story (from the Japan schedule): only the tick is dashed, no box around the name
+// (QA of PR 376: border-style on all four sides drew a 3px dashed box through the name), and it is
+// read as 공개 예상 (direction.md 43.6).
+test('a forecast main story mark dashes its tick alone and is read as 공개 예상', async ({
+  page,
+}) => {
+  const forecast = sampleForecast();
+  for (const [startsAt, chapter] of [
+    ['2026-12-15T02:00:00Z', 2],
+    ['2027-01-20T02:00:00Z', 3],
+  ] as const)
+    forecast.items.push(
+      item({
+        group: 'upcoming',
+        state: 'forecast',
+        kind: 'main_story',
+        startsAt,
+        mainStory: { ...LONG_STORY, chapter },
+      }),
+    );
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+  const marks = timelineOf(page).locator('.future-mark.is-forecast');
+  await expect(marks).toHaveCount(2);
+  await expect(marks.nth(1)).toHaveClass(/is-flip/);
+  await expect.soft(marks.locator('.visually-hidden')).toHaveText([
+    '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개 예상',
+    '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개 예상',
+  ]);
+  const borders = await marks.evaluateAll((all) =>
+    all.map((mark) => {
+      const style = getComputedStyle(mark);
+      return [
+        `${style.borderLeftWidth} ${style.borderLeftStyle}`,
+        `${style.borderRightWidth} ${style.borderRightStyle}`,
+        style.borderTopWidth,
+        style.borderBottomWidth,
+      ];
+    }),
+  );
+  expect.soft(borders).toEqual([
+    ['3px dashed', '0px none', '0px', '0px'],
+    ['0px none', '3px dashed', '0px', '0px'],
+  ]);
+});
+
 test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane names in place', async ({
   page,
 }) => {

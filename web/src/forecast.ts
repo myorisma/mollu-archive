@@ -594,10 +594,14 @@ export function placeMarks(
   return { bars: placed.bars, rows, marks: out };
 }
 
-/** "2부 Vol.1 4장, 1월 8일 공개": a mark read aloud, the whole name and its release day. */
+/**
+ * "2부 Vol.1 4장, 1월 8일 공개": a mark read aloud, the whole name and its release day; "공개 예상"
+ * for a forecast (direction.md 43.6).
+ */
 export function markLabel(item: ForecastItem): string {
   const day = seoul(item.startsAt as string);
-  return `${shortName(item)}, ${day.month}월 ${day.day}일 공개`;
+  const end = item.state === 'forecast' ? '공개 예상' : '공개';
+  return `${shortName(item)}, ${day.month}월 ${day.day}일 ${end}`;
 }
 
 /** What the next round of a kind is: the first upcoming row of it with a start. */
