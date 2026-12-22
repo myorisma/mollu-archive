@@ -10,6 +10,7 @@ import {
 import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { useIcons } from '../components/GameIcons';
+import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
@@ -522,12 +523,10 @@ function FutureTitle({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      <button
+      <HelpButton
         ref={button}
-        type="button"
-        className="future-help-button"
-        aria-label="미래시 안내"
-        aria-expanded={open !== null}
+        label="미래시 도움말"
+        expanded={open !== null}
         aria-controls={id}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse' && !open) setOpen('hover');
@@ -536,9 +535,7 @@ function FutureTitle({ children }: { children: ReactNode }) {
           // A click on a hover's bubble keeps it: it becomes a press (QA of PR 255).
           setOpen(open === null || open === 'hover' ? 'press' : null);
         }}
-      >
-        <span aria-hidden="true">?</span>
-      </button>
+      />
       {open && (
         <div id={id} role="note" className="future-help">
           {INTRO.map((sentence) => {
