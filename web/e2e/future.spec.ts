@@ -543,7 +543,7 @@ for (const width of [320, 390, 1280]) {
     await serveForecast(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
-    await page.getByRole('button', { name: '미래시 안내' }).click();
+    await page.getByRole('button', { name: '미래시 도움말' }).click();
     const bubble = page.getByRole('note');
     await expect(bubble).toBeVisible();
     const box = await bubble.evaluate((element) => {
@@ -579,7 +579,7 @@ for (const width of [390, 1280]) {
     await serveForecast(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
-    const help = page.getByRole('button', { name: '미래시 안내' });
+    const help = page.getByRole('button', { name: '미래시 도움말' });
     await expect(help).toBeVisible();
     const [row, title] = await Promise.all([
       page.locator('.future-title').boundingBox(),
@@ -598,7 +598,7 @@ for (const width of [390, 1280]) {
 test('the intro opens on a click and stays, and on Enter, not on focus', async ({ page }) => {
   await serveForecast(page);
   await page.goto('/future');
-  const help = page.getByRole('button', { name: '미래시 안내' });
+  const help = page.getByRole('button', { name: '미래시 도움말' });
   const note = page.getByRole('note');
   await help.click();
   await expect(note).toBeVisible();
@@ -722,7 +722,6 @@ for (const theme of THEMES) {
         'k-event': token('--sky'),
         'k-total': token('--kind-total'),
         'k-grand': token('--kind-grand'),
-        'k-pickup': token('--kind-pickup'),
       };
       const elements = document.querySelectorAll<HTMLElement>('.future-htl .future-bar');
       const out = [...elements].map((element) => {
@@ -737,11 +736,13 @@ for (const theme of THEMES) {
       probe.remove();
       return out;
     });
-    for (const kind of ['k-event', 'k-total', 'k-grand', 'k-pickup'])
+    for (const kind of ['k-event', 'k-total', 'k-grand'])
       expect(
         found.some((each) => each.kind === kind),
         kind,
       ).toBe(true);
+    // A pickup has no bar (2026-12-22): it stays in the list.
+    expect(await page.locator('.future-htl .future-bar.k-pickup').count()).toBe(0);
     for (const each of found.filter((one) => one.kind !== 'k-other')) {
       expect(each.kc, each.kind).toBe(each.expected);
       expect(each.kc).not.toBe(each.muted);
@@ -762,7 +763,9 @@ for (const width of [390, 1920]) {
         string,
         { name: string; x: number; y: number; w: number; h: number }[]
       >();
-      for (const bar of document.querySelectorAll<HTMLElement>('.future-htl .future-bar')) {
+      for (const bar of document.querySelectorAll<HTMLElement>(
+        '.future-htl .future-bar, .future-htl .future-mark',
+      )) {
         const lane = bar.closest('.future-lane') as HTMLElement;
         const box = bar.getBoundingClientRect();
         const key = String([...(lane.parentElement?.children ?? [])].indexOf(lane));
@@ -936,7 +939,7 @@ for (const width of [1280, 390, 320]) {
 /**
  * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with its
  * terrain and three types, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
- * 전술대항전 on its map. The names are made up but as long as the real ones.
+ * 전술 대회 on its map. The names are made up but as long as the real ones.
  */
 function raidForecast(mapKey: string | null = 'Indoor_02') {
   const forecast = sampleForecast();
@@ -1209,7 +1212,7 @@ for (const theme of THEMES) {
     await expect(portrait.locator('.portrait-shape')).toBeAttached();
     await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
     // The bosses on their terrain gradients with the name faint, the drill on its ground, no rule
-    // tiles, and the 전술대항전 with no key on the street gradient with no terrain chip (52.7).
+    // tiles, and the 전술 대회 with no key on the street gradient with no terrain chip (52.7).
     const cards = page.locator('.future-card');
     await expect(cards.locator('img')).toHaveCount(0);
     await expect(page.locator('.future-card.is-boss .ig-bg.is-fallback')).toHaveCount(3);
@@ -1583,7 +1586,7 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         };
       });
       expect(fit.stacked).toBe(fit.narrow);
-      // Stacked, the art box is the whole card and the words sit in its lower part (전술대항전 has
+      // Stacked, the art box is the whole card and the words sit in its lower part (전술 대회 has
       // no art box).
       if (fit.stacked && !fit.square && !fit.arena)
         expect({ covered: fit.covered, lower: fit.lower }).toEqual({
@@ -1607,11 +1610,11 @@ for (const size of ['1920', '1280', 'edge'] as const) {
   });
 }
 
-// QA of PR 229: a stacked 전술대항전 card shows its map above and behind the words, as tall as the
+// QA of PR 229: a stacked 전술 대회 card shows its map above and behind the words, as tall as the
 // approved sheet's ~150px card at 390 (the old 923:220 strip is its top padding, 52.1), in the
 // 22rem column too.
 for (const width of [1920, 1280, 390, 320]) {
-  test(`at ${width} a stacked 전술대항전 card shows its map above the words`, async ({ page }) => {
+  test(`at ${width} a stacked 전술 대회 card shows its map above the words`, async ({ page }) => {
     await serveForecast(page);
     await serveRaidPictures(page);
     const forecast = raidForecast();
@@ -1856,7 +1859,7 @@ test('at 390 the 미래시 writes a main story with its part and half, uncut', a
 const timelineOf = (page: Page) => page.getByRole('region', { name: '8주 일정' });
 
 // 43.5 item 5: one timeline above a full-width list at every width; it scrolls only under about
-// 48.5rem of box.
+// 49rem of box (the 5rem lane names and 8 weeks of 5.5rem).
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} one 8-week timeline sits above the full-width list`, async ({ page }) => {
     await serveForecast(page);
@@ -1879,9 +1882,26 @@ for (const width of [1920, 1280, 390, 320]) {
       element.scrollWidth,
       element.clientWidth,
     ]);
-    if (client >= 48.5 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
+    if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
+    // The four lanes (2026-12-22), each name on one line in the lane column.
+    await expect(region.locator('.future-lane-name')).toHaveText([
+      '이벤트',
+      '총력전·대결전',
+      '제약해제결전',
+      '기타',
+    ]);
+    const tooWide = await region.locator('.future-lane-name').evaluateAll((names) =>
+      names
+        .filter((name) => {
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          return range.getBoundingClientRect().width > name.getBoundingClientRect().width - 4;
+        })
+        .map((name) => name.textContent),
+    );
+    expect(tooWide, 'lane names with under 4px to spare').toEqual([]);
     if (width >= 1280) {
       // Each name whole where it fits its bar's days, else cut with "…". The bar that began last
       // week is drawn from the first day with a square left end, its label starting "‹ "; its 8
@@ -1908,6 +1928,143 @@ for (const width of [1920, 1280, 390, 320]) {
   });
 }
 
+// A main story is a mark on its release day (user decision 2026-12-22 "공개일만 표시"): the 3px
+// tick and the whole name on one line, one target at least 24px wide; near the right edge the name
+// goes left of the tick. The names are as long as the longest real one (made-up words).
+const LONG_STORY = {
+  part: 1,
+  volume: 'Vol.4 가짜바노그의 토끼 편',
+  chapter: 2,
+  half: 'second',
+} as const;
+for (const width of [390, 1440, 1920]) {
+  test(`at ${width} a main story is a mark with its whole name, flipped near the right edge`, async ({
+    page,
+  }) => {
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'upcoming',
+        kind: 'main_story',
+        startsAt: '2026-12-15T02:00:00Z',
+        mainStory: LONG_STORY,
+      }),
+      item({
+        group: 'upcoming',
+        kind: 'main_story',
+        startsAt: '2027-01-20T02:00:00Z',
+        mainStory: { ...LONG_STORY, chapter: 3 },
+      }),
+    );
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const region = timelineOf(page);
+    const marks = region.locator('.future-mark');
+    await expect(marks).toHaveCount(2);
+    await expect(marks.locator('.visually-hidden')).toHaveText([
+      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개',
+      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개',
+    ]);
+    // Measured once the fonts are in: the right one flips.
+    await expect(marks.nth(1)).toHaveClass(/is-flip/);
+    await expect(marks.nth(0)).not.toHaveClass(/is-flip/);
+    const shapes = await marks.evaluateAll((all) =>
+      all.map((mark) => {
+        // At 390 the timeline scrolls: bring the mark into view for the hit test.
+        mark.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const box = mark.getBoundingClientRect();
+        const name = mark.querySelector('.future-mark-label') as HTMLElement;
+        const label = name.getBoundingClientRect();
+        const track = (mark.parentElement as HTMLElement).getBoundingClientRect();
+        const style = getComputedStyle(mark);
+        // The middle of the name hits the mark: tick and name are one target.
+        const hit = document.elementFromPoint(
+          label.x + label.width / 2,
+          label.y + label.height / 2,
+        );
+        return {
+          flip: mark.classList.contains('is-flip'),
+          width: box.width,
+          nameWidth: name.scrollWidth,
+          cut: name.scrollWidth > name.clientWidth + 0.5,
+          tickLeft: style.borderLeftWidth,
+          tickRight: style.borderRightWidth,
+          nameLeftOfTick: label.right <= box.right - 3 + 0.5,
+          inside: box.left >= track.left - 0.5 && box.right <= track.right + 0.5,
+          hits: hit !== null && mark.contains(hit),
+        };
+      }),
+    );
+    console.log(
+      `mark widths at ${width}: ${shapes.map((each) => `${each.nameWidth}px name, ${each.width.toFixed(1)}px mark`).join('; ')}`,
+    );
+    for (const each of shapes) {
+      expect(each.width).toBeGreaterThanOrEqual(24);
+      expect(each.cut, 'the whole name on one line').toBe(false);
+      expect(each.inside).toBe(true);
+      expect(each.hits).toBe(true);
+    }
+    expect([shapes[0].tickLeft, shapes[0].tickRight]).toEqual(['3px', '0px']);
+    expect([shapes[1].tickLeft, shapes[1].tickRight]).toEqual(['0px', '3px']);
+    expect(shapes[1].nameLeftOfTick).toBe(true);
+    await expectFits(page, width, `the marks at ${width}`);
+  });
+}
+
+// A forecast main story (from the Japan schedule): only the tick is dashed, no box around the name
+// (QA of PR 376: border-style on all four sides drew a 3px dashed box through the name), and it is
+// read as 공개 예상 (direction.md 43.6).
+test('a forecast main story mark dashes its tick alone and is read as 공개 예상', async ({
+  page,
+}) => {
+  const forecast = sampleForecast();
+  for (const [startsAt, chapter] of [
+    ['2026-12-15T02:00:00Z', 2],
+    ['2027-01-20T02:00:00Z', 3],
+  ] as const)
+    forecast.items.push(
+      item({
+        group: 'upcoming',
+        state: 'forecast',
+        kind: 'main_story',
+        startsAt,
+        mainStory: { ...LONG_STORY, chapter },
+      }),
+    );
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+  const marks = timelineOf(page).locator('.future-mark.is-forecast');
+  await expect(marks).toHaveCount(2);
+  await expect(marks.nth(1)).toHaveClass(/is-flip/);
+  await expect
+    .soft(marks.locator('.visually-hidden'))
+    .toHaveText([
+      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개 예상',
+      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개 예상',
+    ]);
+  const borders = await marks.evaluateAll((all) =>
+    all.map((mark) => {
+      const style = getComputedStyle(mark);
+      return [
+        `${style.borderLeftWidth} ${style.borderLeftStyle}`,
+        `${style.borderRightWidth} ${style.borderRightStyle}`,
+        style.borderTopWidth,
+        style.borderBottomWidth,
+      ];
+    }),
+  );
+  expect.soft(borders).toEqual([
+    ['3px dashed', '0px none', '0px', '0px'],
+    ['0px none', '3px dashed', '0px', '0px'],
+  ]);
+});
+
 test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane names in place', async ({
   page,
 }) => {
@@ -1922,12 +2079,12 @@ test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane
   await expect(band).toBeFocused();
   const widths = await band.evaluate((element) => [element.scrollWidth, element.clientWidth]);
   expect(widths[0]).toBeGreaterThan(widths[1]);
-  expect(widths[0]).toBeGreaterThanOrEqual(48.5 * 16 - 1);
-  // The today line is in this week (the first 5.5rem past the 4.5rem names).
+  expect(widths[0]).toBeGreaterThanOrEqual(49 * 16 - 1);
+  // The today line is in this week (the first 5.5rem past the 5rem names).
   const today = await band.locator('.future-today').boundingBox();
   const bandBox = await band.boundingBox();
   if (!today || !bandBox) throw new Error('the timeline is not drawn');
-  expect(today.x - bandBox.x).toBeLessThan(72 + 88 + 2);
+  expect(today.x - bandBox.x).toBeLessThan(80 + 88 + 2);
 
   const name = band.locator('.future-lane-name').first();
   const before = await name.boundingBox();

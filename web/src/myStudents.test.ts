@@ -261,7 +261,7 @@ describe('layout by the main column (direction.md 67.1)', () => {
     expect(filterPlace(2000, 16, true, true)).toBe('sheet');
   });
 
-  it('collapses the sidebar on 내 학생 only, measured as if it were open, and a choice wins', () => {
+  it('collapses the sidebar on 내 학생 and 학생부 only, measured as if it were open, and a choice wins', () => {
     // 1158px window: 1158 - 240 - 64 - 15 = 839 with the sidebar open.
     expect(narrowForPanel(839, 16, false)).toBe(true);
     // Collapsed, the column is 168px wider; measured as if open it still does not fit.
@@ -270,6 +270,9 @@ describe('layout by the main column (direction.md 67.1)', () => {
     const screen = { besidePage: true, narrowForEditor: false, narrowForPanel: true };
     expect(railFor(null, '/me/students', screen)).toBe(true);
     expect(railFor(null, '/me/tactics', screen)).toBe(false);
+    // 학생부 keeps the same step (direction.md 68.1).
+    expect(railFor(null, '/students', screen)).toBe(true);
+    expect(railFor(false, '/students', screen)).toBe(false);
     expect(railFor(false, '/me/students', screen)).toBe(false);
     expect(railFor(null, '/me/students', { ...screen, besidePage: false })).toBe(false);
   });

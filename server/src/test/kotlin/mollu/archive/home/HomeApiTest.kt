@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 /**
  * `GET /api/v1/home` against the test database (spec 8, home plan 4, 5.1, 7): the birthdays of the
  * current Korean month (base forms only), the latest three Korean notices with their entries and
- * names, the latest main story chapter per region and the predicted next 전술대항전 season. Made-up
+ * names, the latest main story chapter per region and the predicted next 전술 대회 season. Made-up
  * students and notices only.
  */
 @SpringBootTest
@@ -160,7 +160,7 @@ class HomeApiTest {
     }
 
     @Test
-    fun `the next 전술대항전 season is predicted from the last two, never in the past`() {
+    fun `the next 전술 대회 season is predicted from the last two, never in the past`() {
         val now = Instant.parse("2026-12-15T03:00:00Z")
         // Fewer than two confirmed seasons: none.
         tactical("thread=1", 10, "2026-11-11T11:00")

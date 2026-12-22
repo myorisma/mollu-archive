@@ -63,7 +63,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('미래시');
     // The intro is behind a "?" beside the title (direction.md 52.8): closed at first, out of
     // the DOM, and the button names it and points at it.
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     expect(help.getAttribute('aria-expanded')).toBe('false');
     expect(main.querySelector('.future-help')).toBeNull();
     expect(help.closest('.future-title')?.querySelector('h1')?.textContent).toBe('미래시');
@@ -81,7 +81,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     // A touch tap: down, up, then the focus and the click.
     fireEvent.pointerDown(help, { pointerType: 'touch' });
     fireEvent.pointerUp(help, { pointerType: 'touch' });
@@ -94,7 +94,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     const note = () => main.querySelector<HTMLElement>('.future-help');
 
     // A mouse hovers (it opens), then clicks at a human pace: the click makes it a press, open.
@@ -116,7 +116,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     const note = () => main.querySelector<HTMLElement>('.future-help');
     act(() => help.focus());
     expect(note()).toBeNull();
@@ -135,7 +135,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     const note = () => main.querySelector<HTMLElement>('.future-help');
 
     // The bubble: a note the button controls, one paragraph per sentence, the words unchanged and
@@ -502,8 +502,8 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(container.querySelector('.future-drill-icon')).toBeNull();
   });
 
-  // 52.6: confirmed 전술대항전 rows on the map, the terrain alone, no boss picture.
-  it('draws a 전술대항전 card on its map with its season and terrain', async () => {
+  // 52.6: confirmed 전술 대회 rows on the map, the terrain alone, no boss picture.
+  it('draws a 전술 대회 card on its map with its season and terrain', async () => {
     const forecast = sampleForecast();
     forecast.items.push(
       item({
@@ -524,7 +524,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     await screen.findByRole('region', { name: '진행 중' });
 
     const card = container.querySelector('.future-card.is-arena') as HTMLElement;
-    expect(card.querySelector('.ig-top')?.textContent).toBe('전술대항전시즌 12');
+    expect(card.querySelector('.ig-top')?.textContent).toBe('전술 대회시즌 12');
     expect(card.querySelector('.ig-meta')?.textContent).toBe('야외');
     expect((card.querySelector('.ig-bg') as HTMLElement).style.backgroundImage).toBe(
       'url("/images/raids/arena-map/outdoor_02.png")',
@@ -602,6 +602,47 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(bars[0].querySelector('.future-bar-label > [aria-hidden="true"]')?.textContent).toBe(
       '‹ ',
     );
+  });
+
+  it('names the four lanes and keeps a pickup out of the timeline but in the list (2026-12-22)', async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+
+    const band = await screen.findByRole('region', { name: '8주 일정' });
+    expect([...band.querySelectorAll('.future-lane-name')].map((name) => name.textContent)).toEqual(
+      ['이벤트', '총력전·대결전', '제약해제결전', '기타'],
+    );
+    expect(band.querySelector('.future-bar.k-pickup')).toBeNull();
+    expect(band.textContent).not.toContain('시험학생라');
+    const list = container.querySelector('.future-rows') as HTMLElement;
+    expect(list.querySelector('.future-row.k-pickup')?.textContent).toContain('시험학생라');
+  });
+
+  it('draws a main story as a mark read as its name and release day (2026-12-22)', async () => {
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'upcoming',
+        kind: 'main_story',
+        startsAt: '2027-01-08T02:00:00Z',
+        mainStory: { part: 2, volume: 'Vol.9 시험 편', chapter: 3, half: 'second' },
+      }),
+    );
+    stubFetch(json(forecast));
+    render(<App />);
+
+    const band = await screen.findByRole('region', { name: '8주 일정' });
+    // One mark: the sample's other main story came out before the span.
+    const marks = band.querySelectorAll('.future-mark');
+    expect(marks).toHaveLength(1);
+    expect(band.querySelector('.future-bar.k-other')?.textContent ?? '').not.toContain('Vol.');
+    const [mark] = marks;
+    expect(mark.querySelector('.visually-hidden')?.textContent).toBe(
+      '2부 Vol.9 시험 편 3장 후반, 1월 8일 공개',
+    );
+    const name = mark.querySelector('.future-mark-label');
+    expect(name?.getAttribute('aria-hidden')).toBe('true');
+    expect(name?.textContent).toBe('2부 Vol.9 시험 편 3장 후반');
   });
 
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {

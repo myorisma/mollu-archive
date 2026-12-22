@@ -79,7 +79,7 @@ describe('App', () => {
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
     expect(source.closest('li')?.textContent).toBe(
-      '학생·보스·시즌·일정 정보와 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정 정보와 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
     );
     // On the references page, no longer in the footer.
     expect(screen.getByRole('main').contains(source)).toBe(true);
@@ -208,10 +208,12 @@ describe('the menu items', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
     const main = screen.getByRole('main');
 
-    // One 준비 중 page after another: the router keeps the component, the focus still moves.
+    // 학생부, then one 준비 중 page after another: the router keeps the component, the focus
+    // still moves.
     for (const [name, path] of [
       ['학생부', '/students'],
       ['쿠폰', '/coupons'],
+      ['메인 스토리', '/stories/main'],
       ['택틱', '/tactics'],
       ['홈', '/'],
     ] as const) {
@@ -259,7 +261,6 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   const LOGIN = '로그인하면 볼 수 있는 페이지예요';
 
   it.each([
-    ['/students', '학생부'],
     ['/stories/main', '메인 스토리'],
     ['/stories/events', '이벤트 스토리'],
     ['/coupons', '쿠폰'],
@@ -600,7 +601,7 @@ describe('App by address', () => {
     }
   });
 
-  it('lists the data source and the font license on the references page, and nothing more', () => {
+  it('lists the data sources and the font license on the references page, and nothing more', () => {
     openAt('/references');
     stubFetch({});
     render(<App />);
@@ -623,7 +624,19 @@ describe('App by address', () => {
     expect(
       within(page).getByRole('link', { name: '폰트 라이선스' }).querySelector('svg'),
     ).toBeNull();
-    expect(within(page).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(page).getAllByRole('listitem')).toHaveLength(4);
+    // The stat calculator's sources (Step 12 plan A5): 몰루로그's code and the 능력 개방 rate.
+    const mollulog = within(page).getByRole('link', { name: '몰루로그' });
+    expect(mollulog.getAttribute('href')).toBe('https://github.com/dtrippers/mollulog');
+    expect(mollulog.closest('li')?.textContent).toBe('학생 능력치 계산식: 몰루로그 (Apache-2.0)');
+    const arca = within(page).getByRole('link', { name: '아카라이브 블루 아카이브 채널' });
+    expect(arca.getAttribute('href')).toBe('https://arca.live/b/bluearchive/117016239');
+    expect(within(page).getByRole('link', { name: '나무위키' }).getAttribute('href')).toBe(
+      'https://namu.wiki/',
+    );
+    expect(arca.closest('li')?.textContent).toBe(
+      '능력 개방 수치: 아카라이브 블루 아카이브 채널, 나무위키',
+    );
     // The unofficial notice stays in the footer, the one place it is in.
     expect(page.textContent).not.toContain('비공식 팬 사이트');
     expect(page.textContent).not.toContain('분류 글자 그림');

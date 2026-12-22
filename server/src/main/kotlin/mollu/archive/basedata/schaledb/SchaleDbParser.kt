@@ -54,7 +54,7 @@ class SchaleDbParser(
             )
         }
         val seasonLists = seasonLists(raidSeasons)
-        val details = SchaleDbDetailParser(config, files.items, files.equipment)
+        val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
@@ -70,9 +70,18 @@ class SchaleDbParser(
                         files.localization,
                         files.items,
                         welfareStudents(students),
-                    ).let { it.copy(problems = it.problems + details.problems()) },
+                    ).let { schedule ->
+                        // One ERROR per unreadable file: no clubs problem when the names already failed.
+                        val extra =
+                            details.problems().filter {
+                                it.source != SchaleDbDetailParser.CLUBS ||
+                                    schedule.eventNames != null
+                            }
+                        schedule.copy(problems = schedule.problems + extra)
+                    },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
+            clubsRead = details.clubsUsable,
         )
     }
 

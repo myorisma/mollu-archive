@@ -181,6 +181,8 @@ describe('the card pictures', () => {
     button: { subPattern: null },
     comingSoon: {},
     gacha: {},
+    school: {},
+    giftGrade: {},
   };
 
   const ALL: Icons = {

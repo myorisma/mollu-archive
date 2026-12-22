@@ -355,6 +355,20 @@ tasks.register<JavaExec>("uploadUiGacha") {
     providers.gradleProperty("gachaStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu ui-gift-grade <folder> [store]`: uploads the three gift-grade faces (best.png, love.png and
+// like.png at the folder's top) into ui/gift-grade/ of the asset store (design standard 68.8), as
+// uploadUiGacha. -PgiftGradeFolder=<folder> is required.
+tasks.register<JavaExec>("uploadUiGiftGrade") {
+    description = "Uploads the gift-grade faces from a local folder (-PgiftGradeFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=gift-grade")
+    providers.gradleProperty("giftGradeFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("giftGradeStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database
 // (fill-ui-sprites, the 준비 중 clip too; production runs the unit mollu-fill-ui-sprites).
 tasks.register<BootRun>("fillUiSprites") {
@@ -524,6 +538,20 @@ tasks.register<BootRun>("fillDetailPictures") {
     workingDir = repoRoot.asFile
     mustRunAfter("uploadDetailPictures")
     args("fill-detail-pictures")
+}
+
+// `mollu portrait-boxes [store]`: records the opaque box of each stored full-body picture that has
+// none in the development database (fill-portrait-boxes; production runs the unit
+// mollu-fill-portrait-boxes). The store is file:<folder>, storage/assets/ by default.
+tasks.register<BootRun>("fillPortraitBoxes") {
+    description = "Records the opaque box of each stored full-body student picture that has none."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    mustRunAfter("copyStudentArt")
+    args("fill-portrait-boxes")
+    providers.gradleProperty("portraitBoxStore").orNull?.let { args("--mollu.assets.store=$it") }
 }
 
 // Development: carries out the card picture jobs in the spool folder (production runs it as a systemd unit).
