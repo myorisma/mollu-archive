@@ -351,6 +351,33 @@ class BaseDataApiTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `one student carries the full-body picture's box only with its URL`() {
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.PORTRAIT_KEY, "students/portrait/91001-0123456789ab.webp")
+            .set(STUDENTS.PORTRAIT_BOX, arrayOf<Short?>(12, 3, 240, 610, 130))
+            .where(STUDENTS.ID.eq(91001))
+            .execute()
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.PORTRAIT_KEY, "students/portrait/91003-0123456789ab.webp")
+            .where(STUDENTS.ID.eq(91003))
+            .execute()
+
+        fun box(id: Int) = getJson("/api/v1/students/$id").get("portraitBox")
+
+        assertEquals(
+            mapOf("x" to 12, "y" to 3, "w" to 240, "h" to 610, "centerX" to 130),
+            box(91001).properties().associate { it.key to it.value.asInt() },
+        )
+        assertTrue(box(91002).isNull, "no key, no box")
+        assertTrue(box(91003).isNull, "a key without a box")
+
+        takeDown("students/portrait/")
+        assertTrue(box(91001).isNull, "no box once the picture is taken down")
+    }
+
+    @Test
     fun `one student carries its short aliases, file then rule then schaledb, each in Korean order`() {
         dsl.deleteFrom(STUDENT_ALIASES).execute()
         listOf(
@@ -939,6 +966,7 @@ class BaseDataApiTest : BaseDataDbTest() {
         val DETAIL_ONLY =
             listOf(
                 "portraitUrl",
+                "portraitBox",
                 "shortAliases",
                 "schoolEmblemUrl",
                 "club",

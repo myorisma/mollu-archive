@@ -6300,6 +6300,32 @@
         },
         "required" : [ "count", "pictureIds", "reason", "removedAt" ]
       },
+      "PortraitBox" : {
+        "type" : "object",
+        "properties" : {
+          "centerX" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "h" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "w" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "x" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "y" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "centerX", "h", "w", "x", "y" ]
+      },
       "PortraitFace" : {
         "type" : "object",
         "properties" : {
@@ -7553,6 +7579,13 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "portraitBox" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PortraitBox"
+            }, {
+              "type" : "null"
+            } ]
           },
           "portraitUrl" : {
             "type" : [ "string", "null" ]

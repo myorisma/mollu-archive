@@ -1906,6 +1906,18 @@ export interface components {
             /** Format: date-time */
             removedAt: string;
         };
+        PortraitBox: {
+            /** Format: int32 */
+            centerX: number;
+            /** Format: int32 */
+            h: number;
+            /** Format: int32 */
+            w: number;
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
+        };
         PortraitFace: {
             /** Format: double */
             scale: number;
@@ -2352,6 +2364,7 @@ export interface components {
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
+            portraitBox?: components["schemas"]["PortraitBox"] | null;
             portraitUrl?: string | null;
             /** @enum {string|null} */
             position?: "front" | "middle" | "back" | null;
