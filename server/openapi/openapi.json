@@ -5404,6 +5404,20 @@
         },
         "required" : [ "chapter", "part", "startsAt", "volume" ]
       },
+      "HomeOfficialMarks" : {
+        "type" : "object",
+        "properties" : {
+          "xBlackUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "xWhiteUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "youtubeUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "HomeResponse" : {
         "type" : "object",
         "properties" : {
@@ -5415,6 +5429,9 @@
           },
           "mainStory" : {
             "$ref" : "#/components/schemas/HomeMainStory"
+          },
+          "officialMarks" : {
+            "$ref" : "#/components/schemas/HomeOfficialMarks"
           },
           "tacticalChallengeNext" : {
             "oneOf" : [ {
@@ -5433,7 +5450,7 @@
             }
           }
         },
-        "required" : [ "birthdays", "mainStory", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
       },
       "HomeTacticalChallengeNext" : {
         "type" : "object",

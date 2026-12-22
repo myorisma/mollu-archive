@@ -53,11 +53,25 @@ enum class UiIconKind(
      * sprites and filled by `fill-ui-sprites`.
      */
     GIFT_GRADE("gift-grade", AssetPrefixes.UI_GIFT_GRADE, listOf("best", "love", "like")),
+
+    /**
+     * The official X marks (black and white) and the YouTube icon of the home's 공식 링크 (spec 11.1,
+     * design standard 74), uploaded like the sprites and filled by `fill-ui-sprites`.
+     */
+    BRAND("brand", AssetPrefixes.BRAND, listOf("x-black", "x-white", "youtube")),
     ;
 
-    /** The largest file of the kind: the clip may be 256 KB (spec 11.1, it measured 121 KB). */
+    /**
+     * The largest file of the kind: the clip may be 256 KB (spec 11.1, it measured 121 KB), an owner's
+     * mark 128 KB (the X files are 101 KB as shipped).
+     */
     val maxBytes: DataSize
-        get() = if (this == COMING_SOON) DataSize.ofKilobytes(256) else MAX_BYTES
+        get() =
+            when (this) {
+                COMING_SOON -> DataSize.ofKilobytes(256)
+                BRAND -> DataSize.ofKilobytes(128)
+                else -> MAX_BYTES
+            }
 
     companion object {
         /** The largest UI picture accepted (spec 12: 64 KB; the pictures measured 1 to 33 KB). */
@@ -173,4 +187,19 @@ enum class SpriteImage(
         "c2efda16adb2e7a286a9af540a339cb64ad2e6857e7cf5928e6f302f5f570af7",
         AssetPrefixes.UI_GIFT_GRADE,
     ),
+
+    /**
+     * The owners' marks of the home's 공식 링크 (spec 11.1), not game pictures: the X logo in black
+     * (`logo-black.png` of the X brand toolkit's logo package) and in white (its `logo.svg`, an SVG
+     * with a white fill, for the dark theme), and the red
+     * YouTube icon (`yt_icon_red_digital.png` of its Core YouTube icon package), each unmodified.
+     */
+    BRAND_X_BLACK("x-black", "391a3a86f40e253b584defa5f284c7402a2175a705ebb2b4b9460112fc92dc77", AssetPrefixes.BRAND),
+    BRAND_X_WHITE(
+        "x-white",
+        "dd46f96b6f47fcd33683b79ddfaf3daca1d4f8aeba3c0f2bde1584c69cc699d4",
+        AssetPrefixes.BRAND,
+        ImageFormat.SVG,
+    ),
+    BRAND_YOUTUBE("youtube", "1027b1b0517727adb9697155a270744381c3ce9b047b1c8bd8a9389dc7d07a83", AssetPrefixes.BRAND),
 }

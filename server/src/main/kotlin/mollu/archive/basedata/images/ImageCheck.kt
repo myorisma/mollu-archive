@@ -60,6 +60,19 @@ enum class ImageFormat(
         "an MP4 ftyp box",
         "mp4",
     ),
+
+    /**
+     * SVG text, with no fixed first bytes, so [hasSignature] is always true. Only the X logo of the
+     * home's 공식 링크 (spec 11.1), uploaded and never copied over HTTP. The guard is its SHA-256 pin,
+     * checked by the upload and the fill; the upload's text check (SvgCheck) is only a second net.
+     */
+    SVG(
+        "image/svg+xml",
+        StudentIconFailureReason.BAD_SIGNATURE,
+        emptyList(),
+        "SVG text",
+        "svg",
+    ),
     ;
 
     private val mediaType: MediaType = MediaType.parseMediaType(contentType)
