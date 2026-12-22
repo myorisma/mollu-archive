@@ -121,6 +121,7 @@ class SecurityConfig {
                 authorize(HttpMethod.PUT, "/api/v1/me/recruitment/records/*", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/recruitment/records/*", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/recruitment/settings", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/me/recruitment/periods/*/exchanges", hasRole(MEMBER))
                 // 내 학생 (spec 8, Step 11l): the member's own students.
                 authorize(HttpMethod.GET, "/api/v1/me/students", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/students", hasRole(MEMBER))
