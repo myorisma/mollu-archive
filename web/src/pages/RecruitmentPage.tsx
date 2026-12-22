@@ -33,6 +33,7 @@ import {
   type Scope,
   stackDistance,
 } from '../recruitment';
+import { objectOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 const TITLE = '내 모집 기록';
@@ -414,7 +415,7 @@ function AddedNotice({ added }: { added: AddedStudent[] }) {
   const names = added.map((each) => each.name).join(', ');
   return (
     <div className="rr-notice rr-added" role="status">
-      <p>{names}을(를) 내 학생에 추가했어요.</p>
+      <p>{objectOf(names)} 내 학생에 추가했어요.</p>
       <p className="rr-notice-actions">
         <button
           type="button"

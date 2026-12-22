@@ -708,12 +708,25 @@ for (const scheme of ['light', 'dark'] as const) {
         const height = (await main.getByRole('button', { name }).boundingBox())?.height ?? 0;
         expect.soft(Math.round(height), `${name} at ${width}`).toBe(width < 640 ? 44 : 28);
       }
-      // The "?" opens its bubble inside the window.
+      // The New corner is a 44px press area under 40rem (rules: every control), while the drawn
+      // sticker keeps its size (PR 400 QA).
+      if (width < 640) {
+        const corner = main.getByRole('button', { name: `${MORE[0].name} New 표시` });
+        const hit = await corner.boundingBox();
+        expect
+          .soft(Math.round(hit?.height ?? 0), `New corner at ${width}`)
+          .toBeGreaterThanOrEqual(44);
+      }
+      // The "?" opens its bubble inside the window, right under the button even when the head
+      // wraps (PR 400 QA: 54px below it at 390).
       const help = main.getByRole('button', { name: '나온 ★3 도움말' });
       await help.click();
       const bubble = main.getByRole('note');
       await expect(bubble).toBeVisible();
       const box = await bubble.boundingBox();
+      const button = await help.boundingBox();
+      const gap = (box?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0));
+      expect.soft(Math.round(gap), `bubble under its button at ${width}`).toBeLessThanOrEqual(12);
       expect
         .soft(
           (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= width,

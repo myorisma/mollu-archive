@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import type { Student } from '../../api';
 import { type FormStudent, groupCopies, type PickTile } from '../../recruitment';
+import { copulaOf } from '../../tactic/particles';
 import { searchStudents } from '../../tactic/studentSearch';
 import { useIcons } from '../GameIcons';
 import { IgField } from '../IgField';
@@ -125,7 +126,10 @@ export function StarPicks({
       )}
       {conflicts.map((tile) => (
         <div key={tile.studentId} className="rr-notice is-warn" role="status">
-          <p>{nameOf(tile.studentId)}은(는) 이미 내 학생에 있어요. 그래도 New로 둘까요?</p>
+          <p>
+            {copulaOf(nameOf(tile.studentId), '은', '는')} 이미 내 학생에 있어요. 그래도 New로
+            둘까요?
+          </p>
           <p className="rr-notice-actions">
             <button
               type="button"
