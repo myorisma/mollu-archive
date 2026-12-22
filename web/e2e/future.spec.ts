@@ -928,9 +928,10 @@ for (const width of [1280, 390, 320]) {
 /**
  * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with its
  * terrain and three types, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
- * 전술 대회 on its map. The names are made up but as long as the real ones.
+ * 전술 대회 on its map, which only the home draws (plan 5, 2026-12-22). The names are made up but as
+ * long as the real ones.
  */
-function raidForecast(mapKey: string | null = 'Indoor_02') {
+function raidForecast() {
   const forecast = sampleForecast();
   const grand = forecast.items.find((each) => each.kind === 'grand_assault')?.assault;
   const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid')?.multiFloorRaid;
@@ -974,8 +975,8 @@ function raidForecast(mapKey: string | null = 'Indoor_02') {
       multiFloorRaid: null,
       tacticalChallenge: {
         season: 12,
-        mapKey,
-        terrain: mapKey ? 'indoor' : null,
+        mapKey: 'Indoor_02',
+        terrain: 'indoor',
         mapUrl: '/images/raids/arena-map/indoor_02.png',
         endForecast: false,
       },
@@ -1029,7 +1030,9 @@ for (const theme of THEMES) {
       await waitForRows(page);
 
       const cards = page.locator('.future-card');
-      await expect(cards).toHaveCount(5);
+      // The 전술 대회 season in the forecast is not drawn on the 미래시 (plan 5, 2026-12-22).
+      await expect(cards).toHaveCount(4);
+      await expect(page.locator('.future-card.is-arena')).toHaveCount(0);
       await expect(page.locator('.future-card.is-boss .ig-top')).toHaveText([
         '세트의 분노시즌 32',
         '시험보스나',
@@ -1062,7 +1065,7 @@ for (const theme of THEMES) {
         if (fit[1]?.what === 'ig-meta')
           expect(fit[1].lines, `line 2 at ${width}`).toBeLessThan(width === 320 ? 60 : 30);
       }
-      // The face point of each picture is inside the art box (52.7); the arena has none.
+      // The face point of each picture is inside the art box (52.7).
       for (const boss of await page.locator('.future-card img.ig-boss').all()) {
         const inside = await boss.evaluate((image) => {
           const box = (image.closest('.ig-art') as HTMLElement).getBoundingClientRect();
@@ -1074,13 +1077,6 @@ for (const theme of THEMES) {
         });
         expect(inside, `${await boss.getAttribute('src')} at ${width}`).toBe(true);
       }
-      // Side by side the arena draws no art box; stacked it gets the strip (52.1, 52.6).
-      const arena = page.locator('.future-card.is-arena');
-      if (
-        (await arena.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h'))).trim() !==
-        'auto'
-      )
-        await expect(arena.locator('.ig-art')).toBeHidden();
       // The rule tiles are read by their names; the art is silent.
       await expect(page.locator('.future-card.is-drill').getByRole('img')).toHaveCount(3);
       await expect(
@@ -1189,7 +1185,7 @@ for (const theme of THEMES) {
     await page.route('**/images/bosses/**', (route) => route.fulfill({ status: 404 }));
     await page.route('**/images/raids/**', (route) => route.fulfill({ status: 404 }));
     await page.route('**/images/students/collection/**', (route) => route.fulfill({ status: 404 }));
-    const forecast = raidForecast(null);
+    const forecast = raidForecast();
     const drill = forecast.items.find((each) => each.kind === 'time_attack')?.timeAttack;
     if (drill) drill.rules = [];
     await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
@@ -1202,14 +1198,11 @@ for (const theme of THEMES) {
     await expect(portrait.locator('.portrait-shape')).toBeAttached();
     await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
     // The bosses on their terrain gradients with the name faint, the drill on its ground, no rule
-    // tiles, and the 전술 대회 with no key on the street gradient with no terrain chip (52.7).
+    // tiles (52.7).
     const cards = page.locator('.future-card');
     await expect(cards.locator('img')).toHaveCount(0);
     await expect(page.locator('.future-card.is-boss .ig-bg.is-fallback')).toHaveCount(3);
     await expect(page.locator('.future-card.is-drill .future-rules')).toHaveCount(0);
-    const arena = page.locator('.future-card.is-arena');
-    await expect(arena.locator('.ig-bg')).toHaveClass('ig-bg is-fallback is-street');
-    await expect(arena.locator('.ig-meta')).toHaveCount(0);
     expect(
       await page
         .locator('.future-card.is-drill .ig-bg')
@@ -1568,7 +1561,6 @@ for (const size of ['1920', '1280', 'edge'] as const) {
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           // 52.3: a square-art card is one block, the words over its art.
           square: element.classList.contains('is-square-art'),
-          arena: element.classList.contains('is-arena'),
           covered: art.top <= box.top + 1.5 && art.bottom >= box.bottom - 1.5,
           lower: text.top >= box.top + box.height / 3,
           lines,
@@ -1576,9 +1568,8 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         };
       });
       expect(fit.stacked).toBe(fit.narrow);
-      // Stacked, the art box is the whole card and the words sit in its lower part (전술 대회 has
-      // no art box).
-      if (fit.stacked && !fit.square && !fit.arena)
+      // Stacked, the art box is the whole card and the words sit in its lower part.
+      if (fit.stacked && !fit.square)
         expect({ covered: fit.covered, lower: fit.lower }).toEqual({
           covered: true,
           lower: true,
@@ -1597,48 +1588,6 @@ for (const size of ['1920', '1280', 'edge'] as const) {
     expect(leftWidth).toBeGreaterThanOrEqual(544);
     await expect(left).not.toHaveCSS('--card-h', 'auto');
     await expectFits(page, width, `the raid cards at ${size}`, { axe: false });
-  });
-}
-
-// QA of PR 229: a stacked 전술 대회 card shows its map above and behind the words, as tall as the
-// approved sheet's ~150px card at 390 (the old 923:220 strip is its top padding, 52.1), in the
-// 22rem column too.
-for (const width of [1920, 1280, 390, 320]) {
-  test(`at ${width} a stacked 전술 대회 card shows its map above the words`, async ({ page }) => {
-    await serveForecast(page);
-    await serveRaidPictures(page);
-    const forecast = raidForecast();
-    // Ongoing, so at 1280 and 1920 it sits in the 22rem column, which stacks.
-    const arena = forecast.items.find((each) => each.kind === 'tactical_challenge');
-    const ongoing = forecast.items.find((each) => each.kind === 'grand_assault');
-    if (!arena || !ongoing) throw new Error('no row');
-    Object.assign(arena, { startsAt: ongoing.startsAt, endsAt: ongoing.endsAt });
-    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/future');
-    await waitForRows(page);
-
-    const card = page.locator('.future-card.is-arena');
-    await expect(card).toHaveCSS('--card-h', 'auto');
-    const fit = await card.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
-      const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
-      // The old strip: 923:220 of the card's inner width, then its 8px gap.
-      const strip = ((box.width - 2) * 220) / 923 + 8;
-      return {
-        fullWidth: ground.width >= box.width - 3,
-        mapBehind: ground.top <= box.top + 1.5 && ground.bottom >= box.bottom - 1.5,
-        under: text.top >= box.top + strip - 0.5,
-        height: box.height,
-        map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
-      };
-    });
-    expect(fit.fullWidth).toBe(true);
-    expect(fit.mapBehind).toBe(true);
-    expect(fit.under).toBe(true);
-    expect(fit.map).toContain('arena-map');
-    expect(fit.height).toBeGreaterThan(100);
   });
 }
 

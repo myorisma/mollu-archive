@@ -109,8 +109,14 @@ export function FuturePage() {
 }
 
 function ForecastGroupsView({ forecast: all, now }: { forecast: Forecast; now: Date }) {
-  // No maintenance row or bar: the home has the maintenance line (spec 4.1, 2026-12-15).
-  const forecast = { ...all, items: all.items.filter((item) => item.kind !== 'maintenance') };
+  // No maintenance row or bar: the home has the maintenance line (spec 4.1, 2026-12-15). No
+  // 전술 대회 either: its seasons are long, and the home's 전술 대회 panel shows them (plan 5, 2026-12-22).
+  const forecast = {
+    ...all,
+    items: all.items.filter(
+      (item) => item.kind !== 'maintenance' && item.kind !== 'tactical_challenge',
+    ),
+  };
   const groups = groupForecast(forecast);
   // The next Total and Grand Assault carry a badge in their own rows (43.5 item 1).
   const next = new Set(

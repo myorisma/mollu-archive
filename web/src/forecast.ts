@@ -38,8 +38,6 @@ export const FALLBACK_LATE = '예상이 지났음';
 export const LATE_LINE = '예상보다 늦어지고 있습니다';
 /** A running 전술 대회 season with no end: it runs until the next one starts (plan 2026-12-22 3.3). */
 export const OPEN_SEASON = '다음 시즌까지';
-/** A running 전술 대회 season whose end is the predicted next season's start (3.4, AI pick). */
-export const END_GUESS = '종료 예상';
 export const WITH_EVENT = '이벤트와 같이 시작';
 
 const SEOUL = new Intl.DateTimeFormat('en-US', {
@@ -155,12 +153,6 @@ export function dateCell(item: ForecastItem, now: Date): DateCell {
   const lines: DatePart[] = [];
   if (item.group === 'ongoing') {
     if (item.endsAt) lines.push({ text: daysLeft(item.endsAt, now), now: true });
-    else if (item.kind === 'tactical_challenge') {
-      lines.push({ text: OPEN_SEASON, now: true });
-      // Its predicted next start has passed with no Korean season yet (design 5.14).
-      if (item.late) lines.push({ text: LATE_LINE });
-    }
-    if (item.endsAt && item.tacticalChallenge?.endForecast) lines.push({ text: END_GUESS });
     return { main, lines };
   }
   if (item.late) lines.push({ text: LATE_LINE });
@@ -517,9 +509,7 @@ export function timeline(
       )
       .map((item) => {
         const start = seoulDay(item.startsAt as string);
-        // A running 전술 대회 season with no end is drawn open to the span's end (2026-12-22 3.4).
-        const open = item.kind === 'tactical_challenge' && item.group === 'ongoing';
-        const end = item.endsAt ? seoulDay(item.endsAt) : open ? first + WEEKS * 7 + 1 : start + 14;
+        const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
         return {
           item,
           from: place(start),
@@ -636,12 +626,10 @@ export function shortName(item: ForecastItem): string {
       return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
       return item.label ?? KIND_LABELS.other;
+    // Neither is drawn on the 미래시 (spec 4.1, plan 5).
     case 'tactical_challenge':
-      return item.tacticalChallenge
-        ? `${KIND_LABELS.tactical_challenge} 시즌 ${item.tacticalChallenge.season}`
-        : KIND_LABELS.tactical_challenge;
     case 'maintenance':
-      return KIND_LABELS.maintenance;
+      return KIND_LABELS[item.kind];
   }
 }
 
