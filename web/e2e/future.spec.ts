@@ -543,7 +543,7 @@ for (const width of [320, 390, 1280]) {
     await serveForecast(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
-    await page.getByRole('button', { name: '미래시 안내' }).click();
+    await page.getByRole('button', { name: '미래시 도움말' }).click();
     const bubble = page.getByRole('note');
     await expect(bubble).toBeVisible();
     const box = await bubble.evaluate((element) => {
@@ -579,7 +579,7 @@ for (const width of [390, 1280]) {
     await serveForecast(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
-    const help = page.getByRole('button', { name: '미래시 안내' });
+    const help = page.getByRole('button', { name: '미래시 도움말' });
     await expect(help).toBeVisible();
     const [row, title] = await Promise.all([
       page.locator('.future-title').boundingBox(),
@@ -598,7 +598,7 @@ for (const width of [390, 1280]) {
 test('the intro opens on a click and stays, and on Enter, not on focus', async ({ page }) => {
   await serveForecast(page);
   await page.goto('/future');
-  const help = page.getByRole('button', { name: '미래시 안내' });
+  const help = page.getByRole('button', { name: '미래시 도움말' });
   const note = page.getByRole('note');
   await help.click();
   await expect(note).toBeVisible();

@@ -1,0 +1,115 @@
+/* The shared help button (user decision 2026-12-22, direction A "버튼 판"): the site's white button
+   plate (.ig-sub) made small: 30 × 28, slanted -10deg, 5px corners, the edge, the foot and the
+   right facet; a bold 17px "?". Open: the blue plate of .ig-ok, pressed 1px. The button is the 44px
+   target; negative block margins keep the row it sits in at its own height. */
+.help-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sub-ink);
+  cursor: pointer;
+}
+
+/* Size s beside a small label: a 28px target, 44px under a 40rem window (a phone's thumb). */
+.help-button.is-s {
+  width: 28px;
+  height: 28px;
+  margin-block: -4px;
+}
+
+@media (width < 40rem) {
+  .help-button.is-s {
+    width: 44px;
+    height: 44px;
+    margin-block: -12px;
+    margin-inline: -8px;
+  }
+}
+
+.help-button:focus-visible {
+  outline: none;
+}
+
+.help-button-face {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-button.is-s .help-button-face {
+  width: 20px;
+  height: 19px;
+  font-size: 12px;
+}
+
+.help-button-face::before,
+.help-button-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  transform: skewX(-10deg);
+}
+
+.help-button-face::before {
+  z-index: -2;
+  background: var(--sub-plate);
+  box-shadow:
+    inset 0 0 0 1px var(--sub-edge),
+    0 2px 0 var(--sub-drop);
+}
+
+.help-button-face::after {
+  z-index: -1;
+  background: linear-gradient(
+    118deg,
+    transparent 62%,
+    rgb(185 203 224 / 0.45) 62% 78%,
+    rgb(185 203 224 / 0.25) 78%
+  );
+}
+
+.help-button.is-s .help-button-face::before,
+.help-button.is-s .help-button-face::after {
+  border-radius: 4px;
+}
+
+.help-button:hover .help-button-face::before {
+  box-shadow:
+    inset 0 0 0 1.5px var(--link),
+    0 2px 0 var(--sub-drop);
+}
+
+.help-button[aria-expanded="true"] .help-button-face {
+  transform: translateY(1px);
+}
+
+.help-button[aria-expanded="true"] .help-button-face::before {
+  background: linear-gradient(90deg, #6fddff 0%, #98efff 50%, #6fddff 100%);
+  box-shadow:
+    inset 0 0 0 1px rgb(10 43 88 / 0.55),
+    0 1px 0 rgb(11 38 72 / 0.72);
+}
+
+.help-button[aria-expanded="true"] .help-button-face::after {
+  opacity: 0;
+}
+
+/* The site's focus ring around the plate, not the 44px box. */
+.help-button:focus-visible .help-button-face {
+  border-radius: 6px;
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}

@@ -63,7 +63,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('미래시');
     // The intro is behind a "?" beside the title (direction.md 52.8): closed at first, out of
     // the DOM, and the button names it and points at it.
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     expect(help.getAttribute('aria-expanded')).toBe('false');
     expect(main.querySelector('.future-help')).toBeNull();
     expect(help.closest('.future-title')?.querySelector('h1')?.textContent).toBe('미래시');
@@ -81,7 +81,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     // A touch tap: down, up, then the focus and the click.
     fireEvent.pointerDown(help, { pointerType: 'touch' });
     fireEvent.pointerUp(help, { pointerType: 'touch' });
@@ -94,7 +94,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     const note = () => main.querySelector<HTMLElement>('.future-help');
 
     // A mouse hovers (it opens), then clicks at a human pace: the click makes it a press, open.
@@ -116,7 +116,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     const note = () => main.querySelector<HTMLElement>('.future-help');
     act(() => help.focus());
     expect(note()).toBeNull();
@@ -135,7 +135,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
-    const help = within(main).getByRole('button', { name: '미래시 안내' });
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
     const note = () => main.querySelector<HTMLElement>('.future-help');
 
     // The bubble: a note the button controls, one paragraph per sentence, the words unchanged and

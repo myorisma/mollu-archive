@@ -33,42 +33,6 @@
   margin: 0;
 }
 
-/* A 44px target that does not grow the title row (52.8: beside the h1, the layout unmoved): the
-   negative block margins leave it 32px of the row, under the h1's 39px line. */
-.future-help-button {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-block: -6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-muted);
-  cursor: pointer;
-}
-
-.future-help-button:hover,
-.future-help-button[aria-expanded="true"] {
-  color: var(--ink);
-}
-
-.future-help-button:focus-visible {
-  outline-offset: -2px;
-}
-
-.future-help-button > span {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1;
-}
-
 .future-help {
   position: absolute;
   z-index: 5;
