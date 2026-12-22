@@ -80,6 +80,8 @@ data class SchaleDbData(
     val equipmentProblem: String? = null,
     /** `items.min.json` gave gifts, so [SchaleDbStudentDetail.detail] has the favourite gifts. */
     val giftsRead: Boolean = true,
+    /** `localization.min.json` gave the club names, so the import writes them; else the stored ones stay. */
+    val clubsRead: Boolean = true,
 )
 
 /**

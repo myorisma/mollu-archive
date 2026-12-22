@@ -178,6 +178,7 @@ class SchaleDbDetailParserTest {
                                 FavoriteGift(70005, GiftGrade.BEST),
                             ),
                         text = fullText,
+                        clubName = "가짜동아리",
                     ),
             )
 
@@ -305,6 +306,51 @@ class SchaleDbDetailParserTest {
             )
 
         assertEquals("equipment: no equipment with a tier and stats", data.equipmentProblem)
+    }
+
+    @Test
+    fun `a club code with no name in the map has no club name, and an unusable file is told`() {
+        val noName =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = SchaleDbFixtures.text("""{"EventName": {}, "Club": {"OtherClub": "다른동아리"}}"""),
+                ),
+            )
+        assertTrue(noName.clubsRead)
+        assertNull(noName.detailOf(91001).detail.clubName)
+
+        val unusable =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = OptionalFile.Unavailable("refused"),
+                ),
+            )
+        assertFalse(unusable.clubsRead)
+        assertNull(unusable.detailOf(91001).detail.clubName)
+    }
+
+    @Test
+    fun `a good localization file without a Club map is a clubs problem, an unusable one is not`() {
+        val noClub =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = SchaleDbFixtures.text("""{"EventName": {"901": "이름"}}"""),
+                ),
+            )
+        assertFalse(noClub.clubsRead)
+        assertEquals(listOf(SchaleDbDetailParser.CLUBS), noClub.schedule.problems.map { it.source })
+
+        val noNames =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = SchaleDbFixtures.text("""{"UI": {}}"""),
+                ),
+            )
+        assertEquals(listOf("eventNames"), noNames.schedule.problems.map { it.source })
     }
 
     @Test
