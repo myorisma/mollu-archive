@@ -2896,14 +2896,25 @@ describe('the shared tag tones', () => {
   });
 
   it('gives every soft tone a word colour, fes its own', () => {
-    expect(onlyRule('.plate-tag').get('--k-word')).toBe(
-      'color-mix(in srgb, var(--k) var(--tag-word-share), var(--tag-word-base))',
-    );
-    expect(tokens('light').get('--tag-word-share')).toBe('82%');
-    expect(tokens('dark').get('--tag-word-share')).toBe('40%');
-    expect(tokens('light').get('--tag-word-base')).toBe('#000');
-    expect(tokens('dark').get('--tag-word-base')).toBe('#fff');
-    expect(FALLBACK.get('--tag-word-share')).toBe('82%');
+    // light-dark() takes colours only, so each tone has its own word and notch token (PR 399 QA;
+    // e2e/tag-colours.spec.ts checks the colour the browser computes).
+    for (const [tone, colour] of [
+      ['limited', '#c8346f'],
+      ['regular', '#1a72c9'],
+      ['welfare', '#127a5f'],
+      ['archive', '#8a4fb0'],
+    ]) {
+      expect(onlyRule(`.plate-tag.is-${tone}`).get('--k-word')).toBe(`var(--tag-${tone}-word)`);
+      expect(onlyRule(`.plate-tag.is-${tone}`).get('--k-notch')).toBe(`var(--tag-${tone}-notch)`);
+      expect(tokens('light').get(`--tag-${tone}-word`)).toBe(
+        `color-mix(in srgb, ${colour} 82%, #000)`,
+      );
+      expect(tokens('dark').get(`--tag-${tone}-word`)).toBe(
+        `color-mix(in srgb, ${colour} 40%, #fff)`,
+      );
+      expect(FALLBACK.get(`--tag-${tone}-word`)).toBe(`color-mix(in srgb, ${colour} 82%, #000)`);
+      expect(tokens('light').get(`--tag-${tone}-notch`)).toBe(colour);
+    }
     expect(onlyRule('.plate-tag.is-fes').get('--k-word')).toBe('var(--tag-fes-soft-word)');
     expect(onlyRule('.plate-tag.is-info').get('--k-word')).toBe('var(--tag-info-word)');
   });

@@ -5,7 +5,6 @@
   --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
   --shine: rgb(255 255 255 / 0.24);
   --body: var(--k);
-  --k-word: color-mix(in srgb, var(--k) var(--tag-word-share), var(--tag-word-base));
   --band: 5px;
   position: relative;
   display: inline-flex;
@@ -78,18 +77,26 @@
 
 .plate-tag.is-limited {
   --k: var(--tag-limited);
+  --k-word: var(--tag-limited-word);
+  --k-notch: var(--tag-limited-notch);
 }
 
 .plate-tag.is-regular {
   --k: var(--tag-regular);
+  --k-word: var(--tag-regular-word);
+  --k-notch: var(--tag-regular-notch);
 }
 
 .plate-tag.is-welfare {
   --k: var(--tag-welfare);
+  --k-word: var(--tag-welfare-word);
+  --k-notch: var(--tag-welfare-notch);
 }
 
 .plate-tag.is-archive {
   --k: var(--tag-archive);
+  --k-word: var(--tag-archive-word);
+  --k-notch: var(--tag-archive-notch);
 }
 
 .plate-tag.is-info {
