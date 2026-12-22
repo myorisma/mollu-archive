@@ -502,8 +502,8 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(container.querySelector('.future-drill-icon')).toBeNull();
   });
 
-  // 52.6: confirmed 전술대항전 rows on the map, the terrain alone, no boss picture.
-  it('draws a 전술대항전 card on its map with its season and terrain', async () => {
+  // 52.6: confirmed 전술 대회 rows on the map, the terrain alone, no boss picture.
+  it('draws a 전술 대회 card on its map with its season and terrain', async () => {
     const forecast = sampleForecast();
     forecast.items.push(
       item({
@@ -525,7 +525,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     await screen.findByRole('region', { name: '진행 중' });
 
     const card = container.querySelector('.future-card.is-arena') as HTMLElement;
-    expect(card.querySelector('.ig-top')?.textContent).toBe('전술대항전시즌 12');
+    expect(card.querySelector('.ig-top')?.textContent).toBe('전술 대회시즌 12');
     expect(card.querySelector('.ig-meta')?.textContent).toBe('야외');
     expect((card.querySelector('.ig-bg') as HTMLElement).style.backgroundImage).toBe(
       'url("/images/raids/arena-map/outdoor_02.png")',

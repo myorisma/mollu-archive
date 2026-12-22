@@ -300,7 +300,7 @@ class ForecastApiTest {
         )
     }
 
-    /** Design standard 52.6: a 전술대항전 entry is a confirmed row with its map, or the stand-ins. */
+    /** Design standard 52.6: a 전술 대회 entry is a confirmed row with its map, or the stand-ins. */
     @Test
     fun `a tactical challenge row carries its season, terrain and map, or the hidden map`() {
         raidPicture("arena-map", "street_02", "png")

@@ -11,7 +11,7 @@ package mollu.archive.assets
  *   방어 Sweeper_Decagram_Taser_White, 호위 Avantgardekun_Millenium_AR), and the one drill background.
  * - [TIMEATTACK_RULE]: every rule icon a drill's highest difficulty uses in SchaleDB's 2026-12-14
  *   data, without the terrain and armor rules, by SchaleDB's icon key.
- * - [ARENA_MAP]: the twelve 전술대항전 maps by their key in lower case, the hidden map and the lobby
+ * - [ARENA_MAP]: the twelve 전술 대회 maps by their key in lower case, the hidden map and the lobby
  *   tile.
  * - [MAIN_VOLUME]: the home's main story volume banners by our slug (spec 11.1 v1.209), by the SHA-256
  *   of the lossless WebP the upload makes; a `main_story` entry names one by its `pictureKey` (v1.219).

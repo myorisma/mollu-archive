@@ -101,7 +101,7 @@ enum class BaseDataCommand(
 
     /**
      * Records the 미래시 card pictures (제약해제결전 bosses and background, drill enemies and rule
-     * icons, 전술대항전 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
+     * icons, 전술 대회 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
      * 11.1). Sends no request.
      */
     FILL_RAID_PICTURES("fill-raid-pictures"),

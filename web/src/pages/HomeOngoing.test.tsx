@@ -70,7 +70,7 @@ afterEach(() => {
 
 const panel = (name: string) => screen.findByRole('region', { name });
 
-describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7)', () => {
+describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)', () => {
   it('links the running 총력전 and 대결전 slots to their filtered tactic list, named by the slot', async () => {
     stubFetch([
       item({ group: 'ongoing', kind: 'total_assault', endsAt: END, assault }),
@@ -137,10 +137,10 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
-    const tactical = await panel('전술대항전');
+    const tactical = await panel('전술 대회');
     expect(within(tactical).getAllByRole('listitem').map(said)).toEqual([
-      '전술대항전 일정 없음',
-      '전술대항전 일정 없음',
+      '전술 대회 일정 없음',
+      '전술 대회 일정 없음',
     ]);
   });
 
@@ -181,7 +181,7 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     expect(said(within(battle).getAllByRole('listitem')[1])).toMatch(/^대결전 예상 /);
   });
 
-  it('draws the running 전술대항전 season and the predicted next one', async () => {
+  it('draws the running 전술 대회 season and the predicted next one', async () => {
     stubFetch(
       [
         item({
@@ -202,11 +202,11 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     );
     render(<App />);
 
-    const tactical = await panel('전술대항전');
+    const tactical = await panel('전술 대회');
     const [running, next] = within(tactical).getAllByRole('listitem').map(said);
-    expect(running).toMatch(/^12월 24일 04:00까지 8일 남음 전술대항전 /);
+    expect(running).toMatch(/^12월 24일 04:00까지 8일 남음 전술 대회 /);
     expect(running).toContain('시즌 12');
-    expect(next).toMatch(/^12월 24일부터 D-8 전술대항전 예상 /);
+    expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
     expect(next).toContain('시즌 13');
   });
 
@@ -222,12 +222,12 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
       });
     stubFetch([season(null, false)]);
     render(<App />);
-    let [running, next] = within(await panel('전술대항전'))
+    let [running, next] = within(await panel('전술 대회'))
       .getAllByRole('listitem')
       .map(said);
-    expect(running).toMatch(/^진행 중 전술대항전 /);
+    expect(running).toMatch(/^진행 중 전술 대회 /);
     expect(running).not.toMatch(/남음|까지/);
-    expect(next).toBe('전술대항전 일정 없음');
+    expect(next).toBe('전술 대회 일정 없음');
     cleanup();
 
     stubFetch([
@@ -248,11 +248,11 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
       }),
     ]);
     render(<App />);
-    [running, next] = within(await panel('전술대항전'))
+    [running, next] = within(await panel('전술 대회'))
       .getAllByRole('listitem')
       .map(said);
-    expect(running).toMatch(/^12월 24일 11:00까지 예상 8일 남음 전술대항전 /);
-    expect(next).toMatch(/^12월 24일부터 D-8 전술대항전 예상 /);
+    expect(running).toMatch(/^12월 24일 11:00까지 예상 8일 남음 전술 대회 /);
+    expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
     expect(next).toContain('시즌 12');
   });
 });

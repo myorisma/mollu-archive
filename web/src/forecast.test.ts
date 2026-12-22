@@ -303,7 +303,7 @@ describe('timeline (43.5 item 5)', () => {
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
   });
 
-  it('draws a 전술대항전 in the 기타 lane (52.6)', () => {
+  it('draws a 전술 대회 in the 기타 lane (52.6)', () => {
     const arena = item({
       kind: 'tactical_challenge',
       startsAt: '2026-12-09T02:00:00Z',
@@ -602,7 +602,7 @@ describe('raidCard (direction.md 52)', () => {
     expect(faces.map((card) => card?.drillGround)).toEqual([null, null, null, null]);
   });
 
-  it('draws a 전술대항전 on its map, the terrain alone, and the street ground without a key', () => {
+  it('draws a 전술 대회 on its map, the terrain alone, and the street ground without a key', () => {
     const arena = (mapKey: string | null, terrain: 'indoor' | null) =>
       raidCard(
         item({
@@ -618,7 +618,7 @@ describe('raidCard (direction.md 52)', () => {
       );
     expect(arena('Indoor_02', 'indoor')).toEqual({
       tone: 'arena',
-      name: '전술대항전',
+      name: '전술 대회',
       season: 12,
       armorTypes: [],
       terrain: 'indoor',
