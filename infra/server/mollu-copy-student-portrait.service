@@ -1,6 +1,6 @@
 # Managed by infra/server/install.sh. Copies the students' full-body pictures (portrait) from
-# SchaleDB into the asset bucket, under students/portrait/ (plan step 4b, sections 4 and 5). They
-# are only kept: the API does not send them and CloudFront does not read that prefix. Not enabled
+# SchaleDB into the asset bucket, under students/portrait/ (plan step 4b, sections 4 and 5).
+# CloudFront serves that prefix for the student detail (step 12). Not enabled
 # and no timer: a person starts it after mollu-import, and "systemctl start" waits until the run
 # ends (the private operations guide).
 #
