@@ -393,6 +393,19 @@ describe('프로필 (68.8)', () => {
     ]);
   });
 
+  it('shows the 동아리 row only with a club name', async () => {
+    withGifts({ clubName: '가짜 동아리' });
+    await open('/students/101?tab=profile');
+    const labels = () =>
+      Array.from(document.querySelectorAll('.sd-facts dt')).map((dt) => dt.textContent);
+    expect(labels().slice(0, 3)).toEqual(['학교', '동아리', '학년']);
+    expect(screen.getByText('가짜 동아리')).toBeTruthy();
+    cleanup();
+    withGifts({ clubName: null });
+    await open('/students/101?tab=profile');
+    expect(labels()).not.toContain('동아리');
+  });
+
   it('lists the gifts in one row 가장 좋아함 → 좋아함, each tile with its grade word', async () => {
     withGifts({
       favoriteGifts: [

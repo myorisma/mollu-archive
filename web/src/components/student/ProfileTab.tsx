@@ -9,11 +9,9 @@ import { useFace, usePicture } from '../StudentFace';
 export function ProfileTab({ student }: { student: StudentDetail }) {
   const profile = student.profile;
   const school = schoolName(student.school) ?? student.school ?? null;
-  // shortcut: 동아리 (spec 7, 68.8) stays out until PR 371 adds `clubName` to the student; then
-  // this reads it. A null name draws no row, as every row here.
-  const clubName: string | null = null;
   const rows: [string, string | null | undefined][] = [
-    ['동아리', clubName],
+    // A null name (no data, or taken down) draws no row, as every row here.
+    ['동아리', student.clubName],
     ['학년', profile?.schoolYear],
     ['나이', profile?.age],
     ['키', profile?.height],

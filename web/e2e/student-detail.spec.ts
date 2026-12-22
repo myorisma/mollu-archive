@@ -182,12 +182,13 @@ for (const height of [1080, 900, 768]) {
     await page.goto('/students/96010');
     const part1 = main(page).locator('.sd-part1');
     await expect(main(page).getByRole('group', { name: /^전신 그림/ })).toBeVisible();
-    // Room to scroll, whatever the parts' heights.
+    // A long part 3, so the grid does not end (and push part 1 up) within the scroll.
     await page.evaluate(() => {
-      document.body.style.paddingBottom = '2000px';
+      const part3 = document.querySelector<HTMLElement>('.sd-part3');
+      if (part3) part3.style.minHeight = '3000px';
+      window.scrollTo(0, 400);
     });
-    await page.mouse.wheel(0, 400);
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
     const box = await part1.boundingBox();
     if (!box) throw new Error('no student part');
     if (box.height + 32 <= height) {
