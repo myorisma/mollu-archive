@@ -108,7 +108,7 @@ test('the menu opens 학생부: 예정 first, marked 예정, every card a link',
   await expect(cards(page).nth(0)).toHaveAccessibleName(/^라마바 ?, 예정$/);
   await expect(cards(page).nth(1)).toHaveAccessibleName(/^가나다 ?, 예정$/);
   await expect(cards(page).nth(0)).toHaveAttribute('href', '/students/95002');
-  await expect(main(page).locator('.portrait-badge')).toHaveText(['예정', '예정']);
+  await expect(main(page).locator('.book-card .plate-tag')).toHaveText(['예정', '예정']);
   // Hover turns the name --link-hover (68.1 "Card").
   const name = cards(page).nth(2).locator('.portrait-base');
   const rest = await name.evaluate((e) => getComputedStyle(e).color);
@@ -324,4 +324,43 @@ test('the 학교 chips keep their words whole with the emblems, in the side pane
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
   }
+});
+
+test('a 학교 chip cuts its drawn name rather than spill when its part is narrower than the name', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/students');
+  await expect(cards(page)).toHaveCount(STUDENTS.length);
+  await main(page)
+    .getByRole('button', { name: /^필터 및 정렬/ })
+    .click();
+  const sheet = page.getByRole('dialog', { name: '필터 및 정렬' });
+  const chip = sheet.getByRole('button', { name: '토키와다이 중학교' });
+  await expect(chip).toBeVisible();
+  // Narrower than any phone: as a fallback font or 1px of rounding would make the name.
+  await sheet.evaluate((e) => {
+    (e as HTMLElement).style.maxWidth = '220px';
+  });
+  const chips = sheet
+    .locator('fieldset')
+    .filter({ has: page.locator('legend', { hasText: /^학교$/ }) })
+    .getByRole('button');
+  const spilled = await chips.evaluateAll((all) =>
+    all
+      .filter((chip) => {
+        const box = chip.getBoundingClientRect();
+        const row = chip.parentElement?.getBoundingClientRect();
+        // The part stays in its row, and nothing is drawn past the part.
+        return !row || box.right > row.right + 0.5 || chip.scrollWidth > chip.clientWidth + 1;
+      })
+      .map((chip) => chip.textContent),
+  );
+  expect(spilled).toEqual([]);
+  // The long name is cut with "…", the full name still its accessible name.
+  expect(
+    await chip.locator('.book-school-label').evaluate((e) => e.scrollWidth > e.clientWidth),
+  ).toBe(true);
+  await expect(chip).toHaveAttribute('title', '토키와다이 중학교');
 });

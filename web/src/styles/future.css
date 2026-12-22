@@ -106,7 +106,7 @@
 
 /* The default colour of the panel cards and the bars, with no weight: a .k-* class has to win
    over them wherever they sit in the file. */
-:where(.future-bar) {
+:where(.future-bar, .future-mark) {
   --kc: var(--ink-muted);
 }
 
@@ -179,6 +179,8 @@
   color: color-mix(in srgb, var(--kc) 35%, var(--ink));
   font-size: var(--size-2xs);
   font-weight: 700;
+  /* "전술 대회" has a space: one line in the flex row, as .future-next-badge. */
+  white-space: nowrap;
 }
 
 .future-row.k-other .future-k {

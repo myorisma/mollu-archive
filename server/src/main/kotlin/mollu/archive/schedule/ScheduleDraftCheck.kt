@@ -48,9 +48,9 @@ data class CheckedNotice(
  * - The notice: the address prefix of its region (`kr` the Korean forum, `jp` the Japanese news
  *   page), its date, one to [MAX_ENTRIES] entries.
  * - A `jp` entry only of the kinds SchaleDB has no Japan date for: main story, time attack, multi
- *   floor raid, pickup.
+ *   floor raid, pickup; and 전술 대회, which alone may carry an `anchor`.
  * - Times in Korean time (`+09:00`), the end after the start; only a main story chapter, an event
- *   made permanent and the other kind may have no end.
+ *   made permanent, a 전술 대회 season and the other kind may have no end.
  * - Students, bosses and events that exist; a boss that has that content.
  * - A time attack or multi floor raid ID that the record has seen must have the record's kind,
  *   terrain and armor type (the input format: "the check is whether kind, terrain and defense
@@ -96,7 +96,7 @@ class ScheduleDraftCheck(
                 if (startsAt != null && endsAt != null && !endsAt.isAfter(startsAt)) {
                     refuse(ScheduleReason.END_NOT_AFTER_START, "$at/endsAt")
                 }
-                checkFields(entry, at, known, starts, startsAt, ::refuse)
+                checkFields(entry, at, region, known, starts, startsAt, ::refuse)
                 if (errors.size > before || startsAt == null) return@mapIndexedNotNull null
                 CheckedEntry(entry.kind, startsAt, endsAt, entry.afterMaintenance ?: false, details(entry, known))
             }
@@ -108,6 +108,7 @@ class ScheduleDraftCheck(
     private fun checkFields(
         entry: ScheduleEntryInput,
         at: String,
+        region: ScheduleRegion,
         known: Known,
         starts: List<OffsetDateTime?>,
         startsAt: OffsetDateTime?,
@@ -137,14 +138,11 @@ class ScheduleDraftCheck(
 
             is ScheduleEntryInput.Event -> {
                 val id = entry.eventId
-                if (id != null && id !in EventIds.EVENT_IDS && id !in EventIds.RERUN_IDS) {
-                    refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/eventId")
-                } else if (id != null) {
+                if (id != null && checkEventId(id, "$at/eventId", known, refuse)) {
                     // A rerun's own ID (10000 + the event ID) names a rerun only.
                     if (id in EventIds.RERUN_IDS && entry.runType != EventRunType.RERUN) {
                         refuse(ScheduleReason.RERUN_ID_NOT_RERUN, "$at/runType")
                     }
-                    if (EventIds.eventIdOf(id) !in known.events) refuse(ScheduleReason.UNKNOWN_EVENT, "$at/eventId")
                 }
             }
 
@@ -183,16 +181,7 @@ class ScheduleDraftCheck(
             }
 
             is ScheduleEntryInput.Pickup -> {
-                if (entry.studentIds.isEmpty()) refuse(ScheduleReason.INVALID_VALUE, "$at/studentIds")
-                if (entry.studentIds.size > MAX_STUDENTS) refuse(ScheduleReason.TOO_MANY, "$at/studentIds")
-                val seen = mutableSetOf<Int>()
-                entry.studentIds.forEachIndexed { i, id ->
-                    when {
-                        id <= 0 -> refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/studentIds/$i")
-                        !seen.add(id) -> refuse(ScheduleReason.DUPLICATE_ID, "$at/studentIds/$i")
-                        id !in known.students -> refuse(ScheduleReason.UNKNOWN_STUDENT, "$at/studentIds/$i")
-                    }
-                }
+                checkStudents(entry.studentIds, "$at/studentIds", known, refuse)
                 if (entry.eventBound == true && startsAt != null) {
                     val events =
                         known.entries.indices.count { other ->
@@ -206,6 +195,27 @@ class ScheduleDraftCheck(
                 if (entry.season <= 0) refuse(ScheduleReason.INVALID_VALUE, "$at/season")
                 if (entry.mapKey != null && entry.mapKey !in TacticalChallengeDetails.MAP_KEYS) {
                     refuse(ScheduleReason.INVALID_VALUE, "$at/mapKey")
+                }
+                val anchor = entry.anchor
+                when {
+                    anchor == null -> {}
+
+                    // Only a Japanese season is the basis of a prediction (plan 2026-12-22 3.1).
+                    region == ScheduleRegion.KR -> {
+                        refuse(ScheduleReason.ANCHOR_NOT_FOR_REGION, "$at/anchor")
+                    }
+
+                    (anchor.eventId == null) == (anchor.pickupStudents == null) -> {
+                        refuse(ScheduleReason.INVALID_VALUE, "$at/anchor")
+                    }
+
+                    anchor.eventId != null -> {
+                        checkEventId(anchor.eventId, "$at/anchor/eventId", known, refuse)
+                    }
+
+                    else -> {
+                        checkStudents(anchor.pickupStudents!!, "$at/anchor/pickupStudents", known, refuse)
+                    }
                 }
             }
 
@@ -223,6 +233,40 @@ class ScheduleDraftCheck(
                 if (!ok) refuse(ScheduleReason.INVALID_TEXT, "$at/label")
             }
         }
+    }
+
+    /** One or more students, at most [MAX_STUDENTS], distinct and known. */
+    private fun checkStudents(
+        ids: List<Int>,
+        path: String,
+        known: Known,
+        refuse: (ScheduleReason, String) -> Unit,
+    ) {
+        if (ids.isEmpty()) refuse(ScheduleReason.INVALID_VALUE, path)
+        if (ids.size > MAX_STUDENTS) refuse(ScheduleReason.TOO_MANY, path)
+        val seen = mutableSetOf<Int>()
+        ids.forEachIndexed { i, id ->
+            when {
+                id <= 0 -> refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$path/$i")
+                !seen.add(id) -> refuse(ScheduleReason.DUPLICATE_ID, "$path/$i")
+                id !in known.students -> refuse(ScheduleReason.UNKNOWN_STUDENT, "$path/$i")
+            }
+        }
+    }
+
+    /** An event's own ID or a rerun's own ID of a known event; false when refused. */
+    private fun checkEventId(
+        id: Int,
+        path: String,
+        known: Known,
+        refuse: (ScheduleReason, String) -> Unit,
+    ): Boolean {
+        if (id !in EventIds.EVENT_IDS && id !in EventIds.RERUN_IDS) {
+            refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, path)
+            return false
+        }
+        if (EventIds.eventIdOf(id) !in known.events) refuse(ScheduleReason.UNKNOWN_EVENT, path)
+        return true
     }
 
     private fun checkBoss(
@@ -322,7 +366,7 @@ class ScheduleDraftCheck(
             }
 
             is ScheduleEntryInput.TacticalChallenge -> {
-                TacticalChallengeDetails(entry.season, entry.mapKey)
+                TacticalChallengeDetails(entry.season, entry.mapKey, entry.anchor)
             }
 
             is ScheduleEntryInput.Maintenance -> {
@@ -352,7 +396,12 @@ class ScheduleDraftCheck(
     )
 
     private fun lookups(entries: List<ScheduleEntryInput>): Known {
-        val studentIds = entries.filterIsInstance<ScheduleEntryInput.Pickup>().flatMap { it.studentIds }.toSet()
+        val anchors = entries.filterIsInstance<ScheduleEntryInput.TacticalChallenge>().mapNotNull { it.anchor }
+        val studentIds =
+            (
+                entries.filterIsInstance<ScheduleEntryInput.Pickup>().flatMap { it.studentIds } +
+                    anchors.flatMap { it.pickupStudents.orEmpty() }
+            ).toSet()
         val bossKeys =
             entries
                 .mapNotNull {
@@ -363,10 +412,10 @@ class ScheduleDraftCheck(
                     }
                 }.toSet()
         val eventIds =
-            entries
-                .filterIsInstance<ScheduleEntryInput.Event>()
-                .mapNotNull { it.eventId }
-                .filter { it in EventIds.EVENT_IDS || it in EventIds.RERUN_IDS }
+            (
+                entries.filterIsInstance<ScheduleEntryInput.Event>().mapNotNull { it.eventId } +
+                    anchors.mapNotNull { it.eventId }
+            ).filter { it in EventIds.EVENT_IDS || it in EventIds.RERUN_IDS }
                 .map(EventIds::eventIdOf)
                 .toSet()
         val timeAttackIds = entries.filterIsInstance<ScheduleEntryInput.TimeAttack>().mapNotNull { it.timeAttackId }
@@ -474,9 +523,18 @@ class ScheduleDraftCheck(
                 ScheduleRegion.JP to "https://bluearchive.jp/news",
             )
 
-        /** The kinds a `jp` entry may have: those SchaleDB has no Japan date for (plan 4.4, 5). */
+        /**
+         * The kinds a `jp` entry may have: those SchaleDB has no Japan date for (plan 4.4, 5), and
+         * 전술 대회, the basis of the Korean next-season prediction (plan 2026-12-22 3.1).
+         */
         val JP_KINDS: Set<ScheduleKind> =
-            setOf(ScheduleKind.MAIN_STORY, ScheduleKind.TIME_ATTACK, ScheduleKind.MULTI_FLOOR_RAID, ScheduleKind.PICKUP)
+            setOf(
+                ScheduleKind.MAIN_STORY,
+                ScheduleKind.TIME_ATTACK,
+                ScheduleKind.MULTI_FLOOR_RAID,
+                ScheduleKind.PICKUP,
+                ScheduleKind.TACTICAL_CHALLENGE,
+            )
 
         fun isSourceUrl(
             url: String,
@@ -506,8 +564,14 @@ class ScheduleDraftCheck(
         private fun mayHaveNoEnd(entry: ScheduleEntryInput): Boolean =
             when (entry) {
                 is ScheduleEntryInput.MainStory -> true
+
                 is ScheduleEntryInput.Event -> entry.runType == EventRunType.PERMANENT
+
                 is ScheduleEntryInput.Other -> true
+
+                // A season runs until the next one starts (plan 2026-12-22 3.3, user decision).
+                is ScheduleEntryInput.TacticalChallenge -> true
+
                 else -> false
             }
     }

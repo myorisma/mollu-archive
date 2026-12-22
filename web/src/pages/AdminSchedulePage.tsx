@@ -16,12 +16,15 @@ import {
   deleteScheduleNotice,
   deleteUpdateNotice,
   editUpdateNotice,
+  type ForecastItem,
   fetchBaselines,
+  fetchForecast,
   fetchMainStoryPictures,
   fetchSchedule,
   fetchUpdateNotices,
   type MainStoryPicture,
   previewSchedule,
+  type ScheduleEntry,
   type ScheduleError,
   type ScheduleList,
   type ScheduleNames,
@@ -39,6 +42,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage } from '../errorMessages';
+import { eventName, shortDay, studentName } from '../forecast';
 import { KIND_LABELS } from '../labels';
 import {
   entryText,
@@ -47,6 +51,7 @@ import {
   REASON_MESSAGES,
   regionText,
   scheduleErrors,
+  timeText,
 } from '../scheduleText';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -89,6 +94,33 @@ export function withPictureKeys(
     changed = true;
   }
   if (!changed) return text;
+  return exact ? JSON.stringify(draft, null, 2) : null;
+}
+
+/** A 전술 대회 anchor as the draft writes it (plan 2026-12-22 3.1). */
+export type Anchor = { eventId?: number; pickupStudents?: number[] };
+
+/**
+ * The draft text with the anchor of its [nth] `tactical_challenge` entry by start (as the preview
+ * lists them) set to [anchor] (undefined: none), as [withPictureKeys] rewrites it: the text as it
+ * is when nothing changes, null when the rewrite would not keep the text's own values.
+ */
+export function withAnchor(text: string, nth: number, anchor: Anchor | undefined): string | null {
+  let draft: { entries?: unknown };
+  try {
+    draft = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(draft?.entries)) return text;
+  const exact = minified(text) === JSON.stringify(draft);
+  // The preview sorts the entries by start, keeping the draft's order on a tie (a stable sort).
+  const entry = draft.entries
+    .filter((e) => e?.kind === 'tactical_challenge')
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[nth];
+  if (!entry || JSON.stringify(entry.anchor) === JSON.stringify(anchor)) return text;
+  if (anchor === undefined) delete entry.anchor;
+  else entry.anchor = anchor;
   return exact ? JSON.stringify(draft, null, 2) : null;
 }
 
@@ -247,6 +279,7 @@ function DraftSection({
   // A volume picked in this draft (그림 없음 too) is never filled again.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [pictureNote, setPictureNote] = useState(false);
+  const [anchorNote, setAnchorNote] = useState(false);
 
   async function onPreview(draft = text, picks = picked) {
     if (busy) return;
@@ -256,6 +289,7 @@ function DraftSection({
       (volume, key) => key ?? (picks.has(volume) ? undefined : last.get(volume)),
     );
     setPictureNote(filled === null);
+    setAnchorNote(false);
     const sent = filled ?? draft;
     setText(sent);
     setBusy(true);
@@ -370,6 +404,27 @@ function DraftSection({
           caption="미리보기"
         />
       )}
+      {/* An edit after the preview hides the picks until the next one: a pick rewrites the previewed text. */}
+      {preview && preview.text === text && preview.answer.notice.region === 'jp' && (
+        <AnchorPicks
+          entries={preview.answer.notice.entries}
+          names={preview.answer.names}
+          onPick={(nth, anchor) => {
+            if (busy) return;
+            const next = withAnchor(text, nth, anchor);
+            if (next === null) {
+              setAnchorNote(true);
+              return;
+            }
+            void onPreview(next);
+          }}
+        />
+      )}
+      {anchorNote && (
+        <p className="hint error">
+          초안을 그대로 다시 쓸 수 없어 기준을 넣지 못했습니다. anchor를 초안에 직접 적어 주세요.
+        </p>
+      )}
       {preview && (
         <VolumePictures
           entries={preview.answer.notice.entries}
@@ -461,6 +516,143 @@ function VolumePicture({
           />
           {option.label}
           {option.url && <img className="schedule-picture" src={option.url} alt="" />}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** An anchor as the preview answers it. */
+type StoredAnchor = { eventId?: number | null; pickupStudents?: number[] | null };
+
+/** One anchor option: what it says and the anchor it writes. */
+type AnchorOption = { label: string; anchor: Anchor | undefined };
+
+function sameAnchor(a: Anchor | undefined, b: StoredAnchor | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  if (a.eventId != null) return a.eventId === b.eventId;
+  const set = new Set(b.pickupStudents ?? []);
+  return (
+    b.eventId == null &&
+    (a.pickupStudents ?? []).length === set.size &&
+    (a.pickupStudents ?? []).every((id) => set.has(id))
+  );
+}
+
+/**
+ * The content a Japanese 전술 대회 season may anchor to (plan 2026-12-22 3.1, 3.4 "Admin"): the
+ * 미래시's events and pickups (the Korean rows the prediction reads), and the pickups of this
+ * draft. A rerun is written by its own ID, 10000 + the event ID.
+ */
+export function anchorOptions(
+  items: readonly ForecastItem[],
+  entries: ScheduleNotice['entries'],
+  names: ScheduleNames,
+): AnchorOption[] {
+  const options: AnchorOption[] = [{ label: '기준 없음', anchor: undefined }];
+  const seen = new Set<string>();
+  const add = (label: string, anchor: Anchor) => {
+    const key = JSON.stringify(anchor);
+    if (seen.has(key)) return;
+    seen.add(key);
+    options.push({ label, anchor });
+  };
+  const pickup = (students: { id: number; name?: string | null }[], when: string) =>
+    add(`픽업 · ${students.map((student) => studentName(student)).join(', ')} · ${when}`, {
+      pickupStudents: students.map((student) => student.id),
+    });
+  for (const entry of entries) {
+    if (entry.kind !== 'pickup') continue;
+    pickup(
+      entry.studentIds.map((id) => ({ id, name: names.students.find((s) => s.id === id)?.name })),
+      `이 초안 ${timeText(entry.startsAt)}`,
+    );
+  }
+  for (const item of items) {
+    const when = item.startsAt ? `한국 ${shortDay(item.startsAt)}` : '한국 날짜 없음';
+    const event = item.event;
+    if (item.kind === 'event' && event?.eventId != null && event.runType !== 'permanent') {
+      const id = event.runType === 'rerun' ? 10000 + event.eventId : event.eventId;
+      add(`이벤트 · ${eventName(event)} · ${when}`, { eventId: id });
+    }
+    if (item.kind === 'pickup' && item.students.length > 0 && !item.startsBy)
+      pickup(item.students, when);
+    for (const nested of item.pickups) {
+      if (nested.students.length > 0) pickup(nested.students, `한국 ${shortDay(nested.startsAt)}`);
+    }
+  }
+  return options;
+}
+
+/** One anchor pick per Japanese 전술 대회 season of the previewed draft; a pick previews it again. */
+function AnchorPicks({
+  entries,
+  names,
+  onPick,
+}: {
+  entries: ScheduleNotice['entries'];
+  names: ScheduleNames;
+  onPick: (nth: number, anchor: Anchor | undefined) => void;
+}) {
+  const [items, setItems] = useState<ForecastItem[]>([]);
+  const seasons = entries.filter(
+    (entry): entry is Extract<ScheduleEntry, { kind: 'tactical_challenge' }> =>
+      entry.kind === 'tactical_challenge',
+  );
+  const wanted = seasons.length > 0;
+  useEffect(() => {
+    if (!wanted) return;
+    const controller = new AbortController();
+    fetchForecast(controller.signal)
+      .then((forecast) => setItems(forecast.items))
+      .catch(() => {
+        // No 미래시: only this draft's pickups are offered; an anchor typed in the draft still works.
+      });
+    return () => controller.abort();
+  }, [wanted]);
+  if (!wanted) return null;
+  const options = anchorOptions(items, entries, names);
+  return (
+    <div className="schedule-pictures">
+      {seasons.map((season, nth) => (
+        <AnchorPick
+          // biome-ignore lint/suspicious/noArrayIndexKey: the entries are fixed per preview, and two may share a season.
+          key={nth}
+          season={season.season}
+          value={season.anchor}
+          options={options}
+          onPick={(anchor) => onPick(nth, anchor)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AnchorPick({
+  season,
+  value,
+  options,
+  onPick,
+}: {
+  season: number;
+  value: StoredAnchor | null | undefined;
+  options: AnchorOption[];
+  onPick: (anchor: Anchor | undefined) => void;
+}) {
+  const name = useId();
+  // Radios as the volume pictures (direction.md 40.4): exactly one event or pickup, or none.
+  return (
+    <fieldset className="schedule-picture-pick">
+      <legend>전술 대회 시즌 {season} 기준</legend>
+      {options.map((option) => (
+        <label key={JSON.stringify(option.anchor) ?? 'none'}>
+          <input
+            type="radio"
+            name={name}
+            checked={sameAnchor(option.anchor, value)}
+            onChange={() => onPick(option.anchor)}
+          />
+          {option.label}
         </label>
       ))}
     </fieldset>

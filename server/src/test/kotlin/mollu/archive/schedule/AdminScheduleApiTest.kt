@@ -269,9 +269,80 @@ class AdminScheduleApiTest : TacticDbTest() {
                 .orderBy(SCHEDULE_ENTRIES.ID)
                 .fetch { it.value1()!!.data() },
         )
+    }
+
+    /**
+     * Plan 2026-12-22-tactical-challenge-jp-forecast 3.1, 3.3: a season may have no end; a Japanese
+     * season may carry an anchor, exactly one of an event and a pickup's students; a Korean one may not.
+     */
+    @Test
+    fun `a tactical challenge season may have no end, and only a Japanese one takes an anchor`() {
+        insertEvent(844, "테스트 이벤트")
+        val open = """{"kind":"tactical_challenge","startsAt":"$START","season":11,"mapKey":null}"""
+        save(draft(KR_URL, entries = listOf(open))).andExpect { status { isOk() } }
+        assertNull(
+            dsl
+                .select(SCHEDULE_ENTRIES.ENDS_AT)
+                .from(SCHEDULE_ENTRIES)
+                .fetchOne()!!
+                .value1(),
+        )
+
+        fun season(anchor: String) =
+            """{"kind":"tactical_challenge","startsAt":"$START","season":20,"mapKey":null,"anchor":$anchor}"""
         assertEquals(
-            listOf("kindNotForRegion /entries/0/kind"),
-            refusals(save(draft(JP_URL, region = "\"jp\"", entries = good.take(1)))),
+            listOf("anchorNotForRegion /entries/0/anchor"),
+            refusals(save(draft(KR_URL_2, entries = listOf(season("""{"eventId":844}"""))))),
+        )
+        val bad =
+            listOf(
+                season("""{"eventId":844,"pickupStudents":[10001]}"""),
+                season("{}"),
+                season("""{"eventId":5555}"""),
+                season("""{"eventId":20000}"""),
+                season("""{"pickupStudents":[10001,10001,99999]}"""),
+                season("""{"pickupStudents":[]}"""),
+            )
+        assertEquals(
+            listOf(
+                "invalidValue /entries/0/anchor",
+                "invalidValue /entries/1/anchor",
+                "unknownEvent /entries/2/anchor/eventId",
+                "numberOutOfRange /entries/3/anchor/eventId",
+                "duplicateId /entries/4/anchor/pickupStudents/1",
+                "unknownStudent /entries/4/anchor/pickupStudents/2",
+                "invalidValue /entries/5/anchor/pickupStudents",
+            ),
+            refusals(save(draft(JP_URL, region = "\"jp\"", entries = bad))),
+        )
+        val good =
+            listOf(
+                season("""{"eventId":10844}"""),
+                season("""{"pickupStudents":[20001,10001]}"""),
+                """{"kind":"tactical_challenge","startsAt":"$START","endsAt":"$END","season":21,"mapKey":null}""",
+            )
+        val response =
+            preview(draft(JP_URL, region = "\"jp\"", entries = good))
+                .andExpect { status { isOk() } }
+                .andReturn()
+                .response
+        val answer = body(response)
+        assertEquals(10844, answer["notice"]["entries"][0]["anchor"]["eventId"].asInt())
+        assertEquals("테스트 이벤트", answer["names"]["events"][0]["name"].asString())
+        assertEquals(listOf(10001, 20001), answer["names"]["students"].items().map { it["id"].asInt() })
+        save(draft(JP_URL, region = "\"jp\"", entries = good)).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(
+                """{"anchor": {"eventId": 10844}, "mapKey": null, "season": 20}""",
+                """{"anchor": {"pickupStudents": [20001, 10001]}, "mapKey": null, "season": 20}""",
+                """{"mapKey": null, "season": 21}""",
+            ),
+            dsl
+                .select(SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .where(SCHEDULE_ENTRIES.REGION.eq("jp"))
+                .orderBy(SCHEDULE_ENTRIES.ID)
+                .fetch { it.value1()!!.data() },
         )
     }
 

@@ -124,6 +124,22 @@
   --stack-regular: light-dark(#1a72c9, #5bbbff);
   --stack-limited: light-dark(#c8346f, #ff8fbe);
   --stack-track: light-dark(#dbe6f2, #0a1829);
+  /* The shared tag's tones (components/Tag.tsx): 획득 유형 and the 예정 state. */
+  --tag-fes: #d0336d;
+  --tag-limited: #2670bb;
+  --tag-welfare: #127a5f;
+  --tag-archive: #8a4fb0;
+  --tag-info: light-dark(#2d4664, #7f9fc6);
+  /* A soft tag (direction.md 69): its word, its notch and its lit band per theme; only 예정 (info)
+     is soft so far. */
+  --tag-info-word: light-dark(
+    color-mix(in srgb, #2d4664 82%, #000),
+    color-mix(in srgb, #7f9fc6 40%, #fff)
+  );
+  --tag-info-notch: light-dark(#2d4664, color-mix(in srgb, #7f9fc6 45%, #0b1622));
+  --tag-soft-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
+  /* 가장 좋아함, the one pink gift grade (direction.md 68.8; contrast measured there). */
+  --gift-best: light-dark(#b3305f, #ff9cc0);
   --warn: light-dark(#8a5300, #f2b14a);
   --warn-ground: light-dark(#fff4dc, #33260f);
   /* The home's server tag (direction.md 69 soft, 71.4, 71.5): 한국 info, 일본 warn, the lit band. */
@@ -390,6 +406,11 @@
     --stack-regular: #1a72c9;
     --stack-limited: #c8346f;
     --stack-track: #dbe6f2;
+    --tag-info: #2d4664;
+    --tag-info-word: color-mix(in srgb, #2d4664 82%, #000);
+    --tag-info-notch: #2d4664;
+    --tag-soft-shine: rgb(255 255 255 / 0.6);
+    --gift-best: #b3305f;
     --warn: #8a5300;
     --warn-ground: #fff4dc;
     --server-tag-kr: #2d4664;

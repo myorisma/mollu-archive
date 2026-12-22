@@ -181,6 +181,8 @@ data class ForecastItem(
      * type; empty otherwise.
      */
     val welfareStudents: List<PickupStudent> = emptyList(),
+    /** A 전술 대회 season whose [span] end is the predicted next season's start, not a confirmed one. */
+    val endForecast: Boolean = false,
 )
 
 data class ForecastResult(

@@ -283,15 +283,19 @@ describe('the 미래시 kind colour', () => {
     const label = onlyRule('.future-bar-label');
     expect([label.get('position'), label.get('left'), label.get('padding-left')]).toEqual([
       'sticky',
-      '4.5rem',
+      'var(--lane-name)',
       '4px',
     ]);
   });
 
-  it('lays the 8 weeks at least 5.5rem each past the 4.5rem names, so it scrolls only when narrow', () => {
-    expect(onlyRule('.future-htl').get('--week')).toBe('max(5.5rem, (100cqi - 4.5rem) / 8)');
+  it('lays the 8 weeks at least 5.5rem each past the 5rem names, so it scrolls only when narrow', () => {
+    // 5rem: "총력전·대결전" (70px) on one line (2026-12-22).
+    expect(onlyRule('.future-htl').get('--lane-name')).toBe('5rem');
+    expect(onlyRule('.future-htl').get('--week')).toBe(
+      'max(5.5rem, (100cqi - var(--lane-name)) / 8)',
+    );
     expect(onlyRule('.future-htl').get('overflow-x')).toBe('auto');
-    expect(onlyRule('.future-weeks').get('width')).toBe('calc(4.5rem + 8 * var(--week))');
+    expect(onlyRule('.future-weeks').get('width')).toBe('calc(var(--lane-name) + 8 * var(--week))');
     expect(onlyRule('.future-timeline').get('container-type')).toBe('inline-size');
   });
 
@@ -308,6 +312,11 @@ describe('the 미래시 kind colour', () => {
     expect(onlyRule('.future-k').get('color')).toBe(
       'color-mix(in srgb, var(--kc) 35%, var(--ink))',
     );
+  });
+
+  // Review of PR 377: "전술 대회" has a space, and the kind word sits in a flex row (.future-kind).
+  it('keeps the kind word on one line', () => {
+    expect(onlyRule('.future-k').get('white-space')).toBe('nowrap');
   });
 });
 
@@ -456,6 +465,10 @@ describe('the type', () => {
     ).toEqual([
       // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
       '.face-tab-layer > .label-tab: 11px',
+      // The shared help button's "?", 17px Bold on its 30 by 28 plate, 12px at size s (2026-12-22,
+      // direction A).
+      '.help-button-face: 17px',
+      '.help-button.is-s .help-button-face: 12px',
       '.fcard-digit: calc(20.8 * var(--fc-ch))',
       // The 명함 꾸미기 pill, 13px Bold, and the swatch names, 11px Bold (direction.md 5.10b).
       '.namecard-decorate > span: 13px',
@@ -498,9 +511,12 @@ describe('the type', () => {
       // The 미래시 timeline's lane names and bar names, 13px Bold (direction.md 43.5 item 5).
       '.future-lane-name: 13px',
       '.future-bar: 13px',
+      '.future-mark: 13px',
       // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
       '.inquiry-kind: 11px',
       '.nav-badge: 11px',
+      // The student detail's variant at 0.75em of the name (direction.md 68.2).
+      '.sd-variant: 0.75em',
       // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
       '.rr-event-line: 13px',
       '.rr-band-tab: 13px',
@@ -515,6 +531,8 @@ describe('the type', () => {
       '.face-tile::after: var(--size-2xs)',
       // The label tabs on skill pieces and a palette row's kind tag (direction.md 4.2, 5.8).
       '.label-tab: var(--size-2xs)',
+      // The shared tag's small size (components/Tag.tsx).
+      '.plate-tag.is-s: var(--size-2xs)',
       // The formation card's variant line, its form plate, a small card's name and a phone's role box (direction.md
       // 5.8 "편성 카드").
       // The fallback text of a missing picture and the longest names under a card (direction.md 44.2).
@@ -589,6 +607,12 @@ describe('the type', () => {
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // The student detail: a costume's name without its face, a skill's kind line (direction.md
+      // 68.6, 68.7); a gift's name and grade word (68.8).
+      '.sd-costume-name: var(--size-2xs)',
+      '.sd-skill-kind: var(--size-2xs)',
+      '.page .sd-gift-grade: var(--size-2xs)',
+      '.sd-gift-name: var(--size-2xs)',
       // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
       '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',
       '.rr-gauge-foot: var(--size-2xs)',
@@ -855,7 +879,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.future-card:not(.is-square-art) .ig-boss top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100))',
       '.future-card:not(.is-square-art) .ig-boss left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
-      '.future-htl --week: max(5.5rem, (100cqi - 4.5rem) / 8)',
+      '.future-htl --week: max(5.5rem, (100cqi - var(--lane-name)) / 8)',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
@@ -1139,8 +1163,6 @@ describe('the rounding (direction.md 4.1)', () => {
     '.portrait-shape::before',
     '.portrait-shape > span',
     '.account-state.is-linked::before',
-    // The 미래시 "?" (direction.md 52.8).
-    '.future-help-button > span',
     // The home's face chips, 28px round (direction.md 62.3).
     '.home-chip img, .home-chip-none',
     // The toast's 20px round mark (direction.md 65.4).
@@ -1158,6 +1180,30 @@ describe('the rounding (direction.md 4.1)', () => {
       (line) => !MARKS.some((mark) => line.startsWith(`${mark}:`)),
     );
     expect(found).toEqual([]);
+  });
+});
+
+describe('the shared help button (2026-12-22, direction A "버튼 판")', () => {
+  it('is a 44px target that keeps its row, a slanted 30 by 28 plate, blue while open', () => {
+    const button = onlyRule('.help-button');
+    expect([button.get('width'), button.get('height'), button.get('margin-block')]).toEqual([
+      '44px',
+      '44px',
+      '-6px',
+    ]);
+    const face = onlyRule('.help-button-face');
+    expect([face.get('width'), face.get('height')]).toEqual(['30px', '28px']);
+    expect(onlyRule('.help-button-face::before, .help-button-face::after').get('transform')).toBe(
+      'skewx(-10deg)',
+    );
+    expect(
+      onlyRule('.help-button[aria-expanded="true"] .help-button-face::before').get('background'),
+    ).toContain('#6fddff');
+    // Size s: a 28px target beside a small label, 44px under a 40rem window.
+    const small = onlyRule('.help-button.is-s');
+    expect([small.get('width'), small.get('height')]).toEqual(['28px', '28px']);
+    const phone = onlyRule('.help-button.is-s', ['@media (width < 40rem)']);
+    expect([phone.get('width'), phone.get('height')]).toEqual(['44px', '44px']);
   });
 });
 

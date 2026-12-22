@@ -89,7 +89,13 @@ function tactical(both: boolean): ForecastItem[] {
       kind: 'tactical_challenge',
       startsAt,
       endsAt: group === 'ongoing' ? '2026-12-09T19:00:00Z' : '2026-12-23T19:00:00Z',
-      tacticalChallenge: { season: number, terrain: 'street', mapKey: null, mapUrl: null },
+      tacticalChallenge: {
+        season: number,
+        terrain: 'street',
+        mapKey: null,
+        mapUrl: null,
+        endForecast: false,
+      },
     });
   return [
     season('ongoing', 12, '2026-11-25T02:00:00Z'),

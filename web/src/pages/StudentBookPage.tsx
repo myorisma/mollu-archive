@@ -8,7 +8,9 @@ import {
   SheetFilters,
   SidePanel,
 } from '../components/mystudents/StudentFilters';
+
 import { PortraitName, PortraitPicture } from '../components/StudentPortrait';
+import { SoonTag } from '../components/Tag';
 import { errorMessage } from '../errorMessages';
 import { BOOK_PATH, defaultSort, type SortOrder } from '../myStudents';
 import {
@@ -24,7 +26,9 @@ import {
   type SchoolChip,
   sortBook,
 } from '../studentBook';
+import { FROM_BOOK } from '../studentDetail';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useScrollPlace } from '../useScrollPlace';
 import { useFilterPlace } from './MyStudentsPage';
 
 const TITLE = '학생부';
@@ -94,6 +98,8 @@ export function StudentBookPage() {
 
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
+  // Back from a detail comes back to the grid's scroll place (68.1).
+  useScrollPlace(data !== null);
   const box = useRef<HTMLDivElement>(null);
   const count = useRef<HTMLParagraphElement>(null);
   const place = useFilterPlace(box, false);
@@ -215,21 +221,23 @@ function useAddressFilter(defaultOrder: SortOrder) {
 
 /**
  * One student (68.1 "Card"): 내 학생's portrait card in colour with no star band, the whole card a
- * link to the detail. A 예정 student (not out in Korea, A2.1) gets the pickup band "예정" over the
- * portrait's foot, after the name in the DOM: the link reads "안나, 예정".
+ * link to the detail. A 예정 student (not out in Korea, A2.1) gets the shared tag "예정" (size s) at
+ * the picture's top left (direction.md 69), after the name in the DOM: the link reads "안나, 예정".
  */
 function BookCard({ student }: { student: Student }) {
   return (
     <li className="portrait portrait-small mys-card">
-      <Link className="mys-card-button book-card" to={`${BOOK_PATH}/${student.id}`}>
+      <Link
+        className="mys-card-button book-card"
+        to={`${BOOK_PATH}/${student.id}`}
+        state={FROM_BOOK}
+      >
         <PortraitPicture collectionUrl={student.collectionUrl} imageUrl={student.imageUrl} />
         <PortraitName name={student.name} />
         {!student.releasedGlobal && (
           <>
             <span className="visually-hidden">, </span>
-            <span className="portrait-badge">
-              <span>예정</span>
-            </span>
+            <SoonTag size="s" />
           </>
         )}
       </Link>

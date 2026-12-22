@@ -92,6 +92,11 @@ data class ForecastTacticalChallengeResponse(
      * `Contents_Image_Arena`, the first the store has; null when none is there or taken down.
      */
     val mapUrl: String?,
+    /**
+     * True when the row's `endsAt` is the predicted next season's start (예상), so the season has no
+     * entered end and no confirmed next season (plan 2026-12-22 3.3). False otherwise.
+     */
+    val endForecast: Boolean = false,
 )
 
 data class ForecastEventResponse(

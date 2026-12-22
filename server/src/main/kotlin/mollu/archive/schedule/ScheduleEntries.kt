@@ -160,7 +160,13 @@ class ScheduleEntries(
 
     /** The names [details] point at. */
     fun names(details: List<ScheduleDetails>): ScheduleNames {
-        val studentIds = details.filterIsInstance<PickupDetails>().flatMap { it.studentIds }.toSet()
+        // A 전술 대회 anchor names an event or a pickup's students too (plan 2026-12-22 3.4 "Admin").
+        val anchors = details.filterIsInstance<TacticalChallengeDetails>().mapNotNull { it.anchor }
+        val studentIds =
+            (
+                details.filterIsInstance<PickupDetails>().flatMap { it.studentIds } +
+                    anchors.flatMap { it.pickupStudents.orEmpty() }
+            ).toSet()
         val bossKeys =
             details
                 .mapNotNull {
@@ -170,7 +176,9 @@ class ScheduleEntries(
                         else -> null
                     }
                 }.toSet()
-        val eventIds = details.filterIsInstance<EventDetails>().mapNotNull { it.eventId }.toSet()
+        val eventIds =
+            (details.filterIsInstance<EventDetails>().mapNotNull { it.eventId } + anchors.mapNotNull { it.eventId })
+                .toSet()
         val students =
             if (studentIds.isEmpty()) {
                 emptyList()

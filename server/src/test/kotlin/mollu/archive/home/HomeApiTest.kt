@@ -37,7 +37,7 @@ class HomeApiTest {
     @BeforeEach
     fun data() {
         dsl.execute(
-            "truncate table schedule_entries, update_notices, operation_flags, raid_pictures, students restart identity cascade",
+            "truncate table schedule_entries, update_notices, game_events, operation_flags, raid_pictures, students restart identity cascade",
         )
     }
 
@@ -160,33 +160,39 @@ class HomeApiTest {
     }
 
     @Test
-    fun `the next 전술 대회 season is predicted from the last two, never in the past`() {
+    fun `the next 전술 대회 season is the 미래시's prediction from the Japanese season's anchor`() {
         val now = Instant.parse("2026-12-15T03:00:00Z")
-        // Fewer than two confirmed seasons: none.
-        tactical("thread=1", 10, "2026-11-11T11:00")
+        // Event 300 opens in Korea on 12-20 (the global schedule).
+        dsl.execute(
+            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
+                "global_ends_at, name, created_at, updated_at) values (300, 'first', " +
+                "timestamptz '2026-09-01T02:00:00Z', timestamptz '2026-09-15T02:00:00Z', " +
+                "timestamptz '2026-12-20T02:00:00Z', timestamptz '2027-01-03T02:00:00Z', null, now(), now())",
+        )
+        // The last two Korean seasons are 10 and 11: no interval rule any more.
+        tactical("thread=1", 10, "2026-03-24T11:00")
+        tactical("thread=2", 11, "2026-09-08T11:00")
         assertNull(home.home(now).tacticalChallengeNext)
 
-        // 10 on 11-11 and 11 on 11-25: 12 on 12-09 has passed, so 13 on 12-23.
-        tactical("thread=2", 11, "2026-11-25T11:00")
+        notice(
+            "thread=3",
+            "2026-09-01",
+            "tactical_challenge",
+            """{"season": 20, "mapKey": null, "anchor": {"eventId": 300}}""",
+            start = "2026-09-01T11:00",
+            end = null,
+            region = "jp",
+        )
         val next = home.home(now).tacticalChallengeNext!!
-        assertEquals(13, next.season)
-        assertEquals(Instant.parse("2026-12-23T02:00:00Z"), next.startsAt)
+        assertEquals(12, next.season)
+        assertEquals(Instant.parse("2026-12-20T02:00:00Z"), next.startsAt)
         assertEquals("forecast", next.state.code)
-        // Exactly at a predicted start it rolls on to the next one.
-        assertEquals(14, home.home(Instant.parse("2026-12-23T02:00:00Z")).tacticalChallengeNext!!.season)
-        // Before 12 starts, 12 is the prediction.
-        assertEquals(12, home.home(Instant.parse("2026-12-01T00:00:00Z")).tacticalChallengeNext!!.season)
+        // At its start it is dropped, not rolled on.
+        assertNull(home.home(Instant.parse("2026-12-20T02:00:00Z")).tacticalChallengeNext)
 
         // A confirmed season that has not started: no prediction.
-        tactical("thread=3", 12, "2026-12-16T11:00")
+        tactical("thread=4", 12, "2026-12-16T11:00")
         assertNull(home.home(now).tacticalChallengeNext)
-    }
-
-    @Test
-    fun `two seasons starting together give no prediction`() {
-        tactical("thread=1", 10, "2026-11-11T11:00")
-        tactical("thread=2", 11, "2026-11-11T11:00")
-        assertNull(home.home(Instant.parse("2026-12-15T03:00:00Z")).tacticalChallengeNext)
     }
 
     @Test
@@ -276,7 +282,14 @@ class HomeApiTest {
         thread: String,
         season: Int,
         start: String,
-    ) = notice(thread, "2026-11-01", "tactical_challenge", """{"season": $season, "mapKey": null}""", start = start)
+    ) = notice(
+        thread,
+        "2026-11-01",
+        "tactical_challenge",
+        """{"season": $season, "mapKey": null}""",
+        start = start,
+        end = null,
+    )
 
     private fun student(
         id: Int,
@@ -304,7 +317,7 @@ class HomeApiTest {
         kind: String,
         details: String,
         start: String = "2026-12-20T11:00",
-        end: String = "2026-12-27T11:00",
+        end: String? = "2026-12-27T11:00",
         region: String = "kr",
     ) {
         dsl.execute(
@@ -315,7 +328,7 @@ class HomeApiTest {
             region,
             kind,
             LocalDateTime.parse(start).atOffset(ZoneOffset.ofHours(9)).toString(),
-            LocalDateTime.parse(end).atOffset(ZoneOffset.ofHours(9)).toString(),
+            end?.let { LocalDateTime.parse(it).atOffset(ZoneOffset.ofHours(9)).toString() },
             details,
         )
     }

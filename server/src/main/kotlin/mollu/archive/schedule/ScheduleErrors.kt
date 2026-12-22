@@ -58,6 +58,9 @@ enum class ScheduleReason(
     /** `eventBound: true` without exactly one event entry of the same start (plan 4.6). */
     NO_EVENT_TO_BIND("noEventToBind"),
 
+    /** A 전술 대회 `anchor` on a `kr` entry (plan 2026-12-22 3.1). */
+    ANCHOR_NOT_FOR_REGION("anchorNotForRegion"),
+
     // The Japan base dates.
     NO_RECORDS("noRecords"),
     NOT_BEFORE_FIRST_RECORDED_DAY("notBeforeFirstRecordedDay"),
