@@ -683,7 +683,8 @@ describe('the 전술 대회 anchor pick', () => {
       ).toBe(true),
     );
     const sent = server.sent.filter((request) => request.url.endsWith('/preview'));
-    expect((sent.at(-1)?.body as { entries: { anchor?: unknown }[] }).entries[0].anchor).toEqual({
+    const last = sent.at(-1);
+    expect(((last as Sent).body as { entries: { anchor?: unknown }[] }).entries[0].anchor).toEqual({
       eventId: 900,
     });
     expect(screen.getByRole('table', { name: /미리보기/ }).textContent).toContain(
