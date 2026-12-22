@@ -5,6 +5,7 @@
   --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
   --shine: rgb(255 255 255 / 0.24);
   --body: var(--k);
+  --k-word: var(--ink);
   --band: 5px;
   position: relative;
   display: inline-flex;
@@ -66,10 +67,10 @@
   inset: 0;
   z-index: -1;
   clip-path: polygon(
-    calc(5px + 1.4px) 1px,
-    calc(100% - 1px) 1px,
-    calc(100% - 5px - 1.4px) calc(100% - 1px),
-    1px calc(100% - 1px)
+    5.8px 1px,
+    calc(100% - 1.26px) 1px,
+    calc(100% - 5.8px) calc(100% - 1px),
+    1.25px calc(100% - 1px)
   );
   background:
     linear-gradient(180deg, var(--shine) 0 var(--band), transparent var(--band)), var(--body);

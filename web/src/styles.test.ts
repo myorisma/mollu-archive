@@ -2895,6 +2895,19 @@ describe('the shared tag tones', () => {
     expect(onlyRule('.plate-tag.is-fes').get('isolation')).toBe('isolate');
   });
 
+  it('gives every soft tone a word colour, fes its own', () => {
+    expect(onlyRule('.plate-tag').get('--k-word')).toBe('var(--ink)');
+    expect(onlyRule('.plate-tag.is-fes').get('--k-word')).toBe('var(--tag-fes-soft-word)');
+    expect(onlyRule('.plate-tag.is-info').get('--k-word')).toBe('var(--tag-info-word)');
+    for (const theme of ['light', 'dark'] as const) {
+      const values = tokens(theme);
+      expect(
+        contrast(values.get('--ink') ?? '', values.get('--surface') ?? ''),
+        theme,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
     expect(onlyRule('.plate-tag.is-regular').get('--k')).toBe('var(--tag-regular)');
     expect(onlyRule('.plate-tag.is-plain').get('padding')).toBe('0 11px');
