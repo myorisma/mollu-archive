@@ -313,11 +313,18 @@ const SETTLE_MS = 150;
  * its scrollend, or after a pause in its steps. Returns the stop. With no step within SETTLE_MS
  * there was no scroll under way: it stops without a call, so a later, unrelated scroll (a focus
  * move, say) is never taken for it.
+ *
+ * Each quiet SETTLE_MS is judged in the next frame, not in the timer: a page busy past SETTLE_MS
+ * (WebKit, as the dock comes) runs the timer before the scroll steps it holds, with scrollY not yet
+ * moved; the frame gets those steps (and the scrollend) first.
  */
 function onScrollSettled(settled: () => void): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => stop(), SETTLE_MS);
+  let moved = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let frame = 0;
   const stop = () => {
     clearTimeout(timer);
+    cancelAnimationFrame(frame);
     window.removeEventListener('scroll', step);
     window.removeEventListener('scrollend', done);
   };
@@ -325,12 +332,20 @@ function onScrollSettled(settled: () => void): () => void {
     stop();
     settled();
   };
-  const step = () => {
+  const wait = () => {
     clearTimeout(timer);
-    timer = setTimeout(done, SETTLE_MS);
+    cancelAnimationFrame(frame);
+    timer = setTimeout(() => {
+      frame = requestAnimationFrame(() => (moved ? done() : stop()));
+    }, SETTLE_MS);
+  };
+  const step = () => {
+    moved = true;
+    wait();
   };
   window.addEventListener('scroll', step, { passive: true });
   window.addEventListener('scrollend', done);
+  wait();
   return stop;
 }
 
