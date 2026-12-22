@@ -35,6 +35,12 @@ describe('errorLine', () => {
     );
   });
 
+  it('tells how to clear a picture that is not an uploaded chapter key art', () => {
+    expect(errorLine({ reason: 'unknownPicture', path: '/entries/0/pictureKey' })).toBe(
+      '항목 1 · pictureKey: 올라간 장 그림이 아닙니다(예전 권 그림 포함). 초안에서 pictureKey 줄을 지우고 미리보기한 뒤 그림을 다시 골라 주세요.',
+    );
+  });
+
   it('names the armor as 방어 타입', () => {
     expect(errorLine({ reason: 'detailsMismatch', path: '/entries/0' })).toBe(
       '항목 1: 기록에 있는 같은 번호와 종류·지형·방어 타입이 다릅니다.',

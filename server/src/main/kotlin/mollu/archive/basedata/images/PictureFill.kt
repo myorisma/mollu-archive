@@ -31,6 +31,12 @@ internal class FillPlace<F>(
     val format: ImageFormat = ImageFormat.PNG,
     /** The row's source address: the neutral value, but the notice address of an event's key art. */
     val source: String = SOURCE,
+    /**
+     * The one key the code allows, for a kind pinned by its uploaded file rather than the stored bytes
+     * (the main story chapter key art): the key is checked instead of the bytes' hashes. Null: the
+     * bytes must match the hash in their key and [sha256].
+     */
+    val expectedKey: String? = null,
 )
 
 /** What one fill did; each kind turns it into its own result. */
@@ -138,6 +144,24 @@ internal fun <F> fillPictures(
                         when {
                             problem != null -> {
                                 fail(problem, "$key failed the ${problem.code} check")
+                            }
+
+                            place.expectedKey != null -> {
+                                if (key != place.expectedKey) {
+                                    fail(
+                                        StudentIconFailureReason.CONTENT_MISMATCH,
+                                        "$key is not the $noun of ${place.name} (expected ${place.expectedKey})",
+                                    )
+                                } else if (current) {
+                                    unchanged++
+                                } else if (place.record(key)) {
+                                    filled++
+                                } else {
+                                    fail(
+                                        StudentIconFailureReason.SOURCE_CHANGED,
+                                        "the $holder was taken down during the run",
+                                    )
+                                }
                             }
 
                             !AssetKeys.matchesContent(key, bytes!!) -> {

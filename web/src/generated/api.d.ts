@@ -2250,7 +2250,7 @@ export interface components {
         ScheduleError: {
             path: string;
             /** @enum {string} */
-            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "futureDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "anchorNotForRegion" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
+            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "futureDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "unknownPicture" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "anchorNotForRegion" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
         };
         ScheduleEventName: {
             /** Format: int32 */
@@ -3508,7 +3508,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key. */
+            /** @description The uploaded main story chapter key art a main story entry's `pictureKey` may name, by key. */
             200: {
                 headers: {
                     [name: string]: unknown;
