@@ -2896,15 +2896,32 @@ describe('the shared tag tones', () => {
   });
 
   it('gives every soft tone a word colour, fes its own', () => {
-    expect(onlyRule('.plate-tag').get('--k-word')).toBe('var(--ink)');
+    expect(onlyRule('.plate-tag').get('--k-word')).toBe(
+      'color-mix(in srgb, var(--k) var(--tag-word-share), var(--tag-word-base))',
+    );
+    expect(tokens('light').get('--tag-word-share')).toBe('82%');
+    expect(tokens('dark').get('--tag-word-share')).toBe('40%');
+    expect(tokens('light').get('--tag-word-base')).toBe('#000');
+    expect(tokens('dark').get('--tag-word-base')).toBe('#fff');
+    expect(FALLBACK.get('--tag-word-share')).toBe('82%');
     expect(onlyRule('.plate-tag.is-fes').get('--k-word')).toBe('var(--tag-fes-soft-word)');
     expect(onlyRule('.plate-tag.is-info').get('--k-word')).toBe('var(--tag-info-word)');
-    for (const theme of ['light', 'dark'] as const) {
-      const values = tokens(theme);
-      expect(
-        contrast(values.get('--ink') ?? '', values.get('--surface') ?? ''),
-        theme,
-      ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([
+    ['limited', '#c8346f'],
+    ['regular', '#1a72c9'],
+    ['welfare', '#127a5f'],
+    ['archive', '#8a4fb0'],
+  ])('reads the soft %s word on its soft body at 4.5:1 in both themes', (tone, colour) => {
+    expect(tokens('light').get(`--tag-${tone}`)).toBe(colour);
+    for (const [theme, word] of [
+      ['light', mix(colour, 82, '#000000')],
+      ['dark', mix(colour, 40, '#ffffff')],
+    ] as const) {
+      const body = mix(colour, 16, tokens(theme).get('--surface') ?? '');
+      console.log(tone, theme, contrast(word, body).toFixed(2));
+      expect(contrast(word, body), `${tone} ${theme}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

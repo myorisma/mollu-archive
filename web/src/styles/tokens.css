@@ -134,6 +134,9 @@
   );
   --tag-fes-soft-edge: light-dark(#e0c040, color-mix(in srgb, #ffd83d 20%, #11233a));
   --tag-fes-soft-word: light-dark(#662d16, #ffd83d);
+  /* A soft tag's word: its colour 82% over black in light, 40% over white in dark (direction.md 69). */
+  --tag-word-share: light-dark(82%, 40%);
+  --tag-word-base: light-dark(#000, #fff);
   --tag-limited: #c8346f;
   --tag-regular: #1a72c9;
   --tag-welfare: #127a5f;
@@ -415,6 +418,8 @@
     --stack-regular: #1a72c9;
     --stack-limited: #c8346f;
     --stack-track: #dbe6f2;
+    --tag-word-share: 82%;
+    --tag-word-base: #000;
     --tag-fes-edge: #b38c00;
     --tag-fes-soft: color-mix(in srgb, #ffd83d 34%, #fff);
     --tag-fes-soft-edge: #e0c040;

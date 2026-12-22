@@ -5,7 +5,7 @@
   --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
   --shine: rgb(255 255 255 / 0.24);
   --body: var(--k);
-  --k-word: var(--ink);
+  --k-word: color-mix(in srgb, var(--k) var(--tag-word-share), var(--tag-word-base));
   --band: 5px;
   position: relative;
   display: inline-flex;
