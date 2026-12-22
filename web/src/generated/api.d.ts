@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/recruitment/banners/event-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["eventProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/recruitment/banners/{id}": {
         parameters: {
             query?: never;
@@ -973,6 +989,13 @@ export interface components {
         AdminRecruitmentBannersResponse: {
             banners: components["schemas"]["AdminRecruitmentBanner"][];
         };
+        AdminRecruitmentEventProposal: {
+            candidates: components["schemas"]["EventRun"][];
+            /** Format: int32 */
+            eventId?: number | null;
+            /** @enum {string} */
+            rule: "one" | "sameDayStart" | "ambiguous" | "none";
+        };
         AdminReport: {
             /** Format: date-time */
             createdAt: string;
@@ -1238,6 +1261,15 @@ export interface components {
              * Format: date-time
              * @example 2026-01-02T15:00+09:00
              */
+            startsAt: string;
+        };
+        EventRun: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            eventId: number;
+            name?: string | null;
+            /** Format: date-time */
             startsAt: string;
         };
         ExBlock: {
@@ -3175,6 +3207,37 @@ export interface operations {
             };
             /** @description `code`: `bannerExists`, the notice has a banner for this pickup student. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    eventProposal: {
+        parameters: {
+            query: {
+                startsAt: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRecruitmentEventProposal"];
+                };
+            };
+            /** @description `code`: `forbidden`, not the admin. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

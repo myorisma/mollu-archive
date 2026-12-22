@@ -39,6 +39,7 @@ if /i "%~1"=="portrait-boxes" goto gradle_fillPortraitBoxes
 if /i "%~1"=="card-picture-worker" goto gradle_cardPictureWorker
 if /i "%~1"=="clean-card-pictures" goto gradle_cleanCardPictures
 if /i "%~1"=="recruitment-banners" goto gradle_importRecruitmentBanners
+if /i "%~1"=="recruitment-event-proposal" goto gradle_proposeRecruitmentEvents
 if /i "%~1"=="restore-test" goto restore_test
 goto usage
 
@@ -287,6 +288,10 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain importRecruitmentBanners
 exit /b %ERRORLEVEL%
 
+:gradle_proposeRecruitmentEvents
+call "%GRADLE%" -p "%ROOT%server" --console=plain proposeRecruitmentEvents
+exit /b %ERRORLEVEL%
+
 :web
 cd /d "%ROOT%web"
 if not exist node_modules call npm ci
@@ -346,5 +351,6 @@ echo   portrait-boxes [store]  Record the opaque box of each stored full-body pi
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)
 echo   clean-card-pictures  Remove old unsaved card pictures and stray files, and purge old removed rows
 echo   recruitment-banners  Load the reviewed recruitment banner file into the dev database after import
+echo   recruitment-event-proposal  Write the proposed event of every banner in the banner file, for review
 echo   restore-test  Restore the newest production backup into a throwaway local database
 exit /b 1
