@@ -535,7 +535,7 @@ describe('the form', () => {
         target: { value: query },
       });
       const tiles = within(grid).getAllByRole('button', { name: /추가$/ });
-      expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual(['변신전 추가']);
+      expect(tiles).toEqual([within(grid).getByRole('button', { name: '변신전 추가' })]);
     }
   });
 

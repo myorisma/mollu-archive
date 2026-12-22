@@ -159,10 +159,11 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     await click(screen.getByRole('button', { name: '미카 추가' }));
     expect(tally().textContent).toBe('★3 3명');
     const tiles = within(chosen()).getAllByRole('button', { name: /한 명 빼기$/ });
-    expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual([
-      '코토네 2명, 한 명 빼기',
-      '미카 1명, 한 명 빼기',
-    ]);
+    expect(tiles).toEqual(
+      ['코토네 2명, 한 명 빼기', '미카 1명, 한 명 빼기'].map((name) =>
+        within(chosen()).getByRole('button', { name }),
+      ),
+    );
     expect(within(chosen()).getByText('×2')).toBeTruthy();
     // The picker tile shows ×n from one copy.
     expect(
@@ -185,10 +186,11 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     await open('/me/recruitment/3');
     type('청휘석', '10');
     const grid = screen.getByRole('list', { name: '★3 학생' });
-    const names = within(grid)
-      .getAllByRole('button', { name: /추가$/ })
-      .map((tile) => tile.getAttribute('aria-label'));
-    expect(names).toEqual(['학생가(수영복) 추가', '코토네 추가', '미카 추가']);
+    expect(within(grid).getAllByRole('button', { name: /추가$/ })).toEqual(
+      ['학생가(수영복) 추가', '코토네 추가', '미카 추가'].map((name) =>
+        within(grid).getByRole('button', { name }),
+      ),
+    );
     expect(within(grid).getAllByRole('listitem')[0].textContent).toContain('픽업');
     await click(screen.getByRole('button', { name: '이 배너 픽업' }));
     expect(within(grid).getAllByRole('button', { name: /추가$/ })).toHaveLength(1);

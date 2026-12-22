@@ -1281,6 +1281,11 @@
   gap: var(--space-2);
 }
 
+/* Up to the pulls' 9999 × 3: five digits. */
+.rr-unnamed .rr-stepper input {
+  width: 5rem;
+}
+
 .rr-unnamed .hint {
   margin: 0;
 }
@@ -1566,6 +1571,12 @@
   font-size: var(--size-2xs);
   font-weight: 700;
   line-height: 1.4;
+}
+
+/* On a chosen tile the New corner holds the top left, so the 픽업 tag sits at the right. */
+.rr-pick > .rr-spick-tag {
+  right: 4px;
+  left: auto;
 }
 
 /* "내 학생" at the picture's top left. */

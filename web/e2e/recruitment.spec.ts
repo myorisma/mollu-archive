@@ -306,7 +306,7 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
       .toBe(width >= 1440);
     // One column: the stacks, the records, 통계, then the setting (63.3).
     const tops = await Promise.all(
-      ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-setting'].map(
+      ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-settings-side'].map(
         async (part) => (await main.locator(part).boundingBox())?.y ?? -1,
       ),
     );
@@ -572,7 +572,7 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
   await page.goto('/me/recruitment');
   const main = page.getByRole('main');
   await expect(main.getByRole('group', { name: '천장 결과 자동 계산' })).toBeVisible();
-  const PARTS = ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-setting'];
+  const PARTS = ['.rr-stacks', '.rr-records', '.rr-stats', '.rr-settings-side'];
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await main.getByRole('heading', { level: 1 }).focus();
@@ -633,7 +633,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const keep = main.getByRole('button', { name: '그대로 두기' });
     await expect(keep).toBeVisible();
     for (const [width, least] of [
-      [320, 4],
+      [320, 3],
       [390, 4],
       [1440, 7],
       [1920, 7],

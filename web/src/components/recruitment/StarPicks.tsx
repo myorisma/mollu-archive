@@ -75,7 +75,6 @@ export function StarPicks({
               <button
                 type="button"
                 className="rr-tile portrait portrait-list"
-                aria-label={`${name} ${tile.count}명, 한 명 빼기`}
                 onClick={() => onRemove(tile.studentId)}
                 onKeyDown={(event) => {
                   if (event.key === 'n' || event.key === 'N') {
@@ -86,6 +85,8 @@ export function StarPicks({
               >
                 <PortraitPicture collectionUrl={known?.collectionUrl} imageUrl={known?.imageUrl} />
                 <PortraitName name={name} />
+                {/* The name read is the visible name and then this (no aria-label: WCAG 2.5.3). */}{' '}
+                <span className="visually-hidden">{tile.count}명, 한 명 빼기</span>
                 {tile.count >= 2 && <CountBadge count={tile.count} />}
               </button>
               <button
@@ -150,7 +151,11 @@ export function StarPicks({
 }
 
 function CountBadge({ count }: { count: number }) {
-  return <span className="rr-count-badge">×{count}</span>;
+  return (
+    <span className="rr-count-badge" aria-hidden="true">
+      ×{count}
+    </span>
+  );
 }
 
 /** The pickup "New" sticker (55.3), or its words on the slanted plate when the picture is missing. */
@@ -281,7 +286,6 @@ function Picker({
               <button
                 type="button"
                 className="rr-tile portrait portrait-list"
-                aria-label={`${each.name} 추가`}
                 aria-disabled={full || undefined}
                 tabIndex={index === current ? 0 : -1}
                 onFocus={() => setActive(index)}
@@ -290,9 +294,13 @@ function Picker({
                 }}
               >
                 <PortraitPicture collectionUrl={each.collectionUrl} imageUrl={each.imageUrl} />
-                <PortraitName name={each.name} />
+                <PortraitName name={each.name} /> <span className="visually-hidden">추가</span>
                 {count >= 1 && <CountBadge count={count} />}
-                {owned.has(each.id) && <span className="rr-owned">내 학생</span>}
+                {owned.has(each.id) && (
+                  <span className="rr-owned" aria-hidden="true">
+                    내 학생
+                  </span>
+                )}
               </button>
             </li>
           );
