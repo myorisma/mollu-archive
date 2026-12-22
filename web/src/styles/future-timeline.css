@@ -1,6 +1,7 @@
 /* The 8 weeks (43.5 item 5): one horizontal timeline at every width, in a --paper box between the
-   intro and the list. The weeks share the box past the lane names (--lane-name, 6rem: "총력전·대결전" on one
-   line), each at least 5.5rem, so the box scrolls sideways only under about 50rem, from this week. */
+   intro and the list. The weeks share the box past the lane names (--lane-name, 5rem: "총력전·대결전"
+   is 70px, one line), each at least 5.5rem, so the box scrolls sideways only under about 49rem, from
+   this week. */
 .future-timeline {
   container-type: inline-size;
   display: grid;
@@ -32,7 +33,7 @@
 }
 
 .future-htl {
-  --lane-name: 6rem;
+  --lane-name: 5rem;
   --week: max(5.5rem, (100cqi - var(--lane-name)) / 8);
   overflow-x: auto;
   padding-bottom: 4px;

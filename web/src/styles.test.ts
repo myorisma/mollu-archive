@@ -288,9 +288,9 @@ describe('the 미래시 kind colour', () => {
     ]);
   });
 
-  it('lays the 8 weeks at least 5.5rem each past the 6rem names, so it scrolls only when narrow', () => {
-    // 6rem: "총력전·대결전" on one line (2026-12-22).
-    expect(onlyRule('.future-htl').get('--lane-name')).toBe('6rem');
+  it('lays the 8 weeks at least 5.5rem each past the 5rem names, so it scrolls only when narrow', () => {
+    // 5rem: "총력전·대결전" (70px) on one line (2026-12-22).
+    expect(onlyRule('.future-htl').get('--lane-name')).toBe('5rem');
     expect(onlyRule('.future-htl').get('--week')).toBe(
       'max(5.5rem, (100cqi - var(--lane-name)) / 8)',
     );

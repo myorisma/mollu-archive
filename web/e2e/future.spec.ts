@@ -1859,7 +1859,7 @@ test('at 390 the 미래시 writes a main story with its part and half, uncut', a
 const timelineOf = (page: Page) => page.getByRole('region', { name: '8주 일정' });
 
 // 43.5 item 5: one timeline above a full-width list at every width; it scrolls only under about
-// 50rem of box (the 6rem lane names and 8 weeks of 5.5rem).
+// 49rem of box (the 5rem lane names and 8 weeks of 5.5rem).
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} one 8-week timeline sits above the full-width list`, async ({ page }) => {
     await serveForecast(page);
@@ -1882,7 +1882,7 @@ for (const width of [1920, 1280, 390, 320]) {
       element.scrollWidth,
       element.clientWidth,
     ]);
-    if (client >= 50 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
+    if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
     // The four lanes (2026-12-22), each name on one line in the lane column.
@@ -1973,6 +1973,8 @@ for (const width of [390, 1440, 1920]) {
     await expect(marks.nth(0)).not.toHaveClass(/is-flip/);
     const shapes = await marks.evaluateAll((all) =>
       all.map((mark) => {
+        // At 390 the timeline scrolls: bring the mark into view for the hit test.
+        mark.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         const box = mark.getBoundingClientRect();
         const name = mark.querySelector('.future-mark-label') as HTMLElement;
         const label = name.getBoundingClientRect();
@@ -2026,12 +2028,12 @@ test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane
   await expect(band).toBeFocused();
   const widths = await band.evaluate((element) => [element.scrollWidth, element.clientWidth]);
   expect(widths[0]).toBeGreaterThan(widths[1]);
-  expect(widths[0]).toBeGreaterThanOrEqual(50 * 16 - 1);
-  // The today line is in this week (the first 5.5rem past the 6rem names).
+  expect(widths[0]).toBeGreaterThanOrEqual(49 * 16 - 1);
+  // The today line is in this week (the first 5.5rem past the 5rem names).
   const today = await band.locator('.future-today').boundingBox();
   const bandBox = await band.boundingBox();
   if (!today || !bandBox) throw new Error('the timeline is not drawn');
-  expect(today.x - bandBox.x).toBeLessThan(96 + 88 + 2);
+  expect(today.x - bandBox.x).toBeLessThan(80 + 88 + 2);
 
   const name = band.locator('.future-lane-name').first();
   const before = await name.boundingBox();

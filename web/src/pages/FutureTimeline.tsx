@@ -13,7 +13,7 @@ type Props = { items: ForecastItem[]; now: Date };
  * the item's name (and its kind and dates for a screen reader; one that began before the span is
  * drawn from the first day with a "‹"; each label stays right of the lane names while it scrolls),
  * a 2px --focus line at today. A main story is a mark on its release day, its whole name beside
- * it where there is room (measured after each draw and resize). Under about 50rem of box it
+ * it where there is room (measured after each draw and resize). Under about 49rem of box it
  * scrolls sideways inside itself; it starts at this week, so at today.
  */
 export function FutureTimeline({ items, now }: Props) {
