@@ -259,13 +259,18 @@ for (const each of LONG_NAMES) {
     expect(
       await cutLines(main(page).locator('.sd-base, .sd-variant, .sd-tags .plate-tag')),
     ).toEqual([]);
-    const name = await base.boundingBox();
-    for (const tag of await main(page).locator('.sd-tags .plate-tag').all()) {
-      const box = await tag.boundingBox();
-      if (!name || !box) throw new Error('no box');
-      // On the name's row, centred on it.
-      expect(Math.abs(box.y + box.height / 2 - (name.y + name.height / 2))).toBeLessThanOrEqual(2);
-    }
+    // Measured in one go, so a scroll between two reads cannot move one box and not the other.
+    const offsets = await main(page).evaluate((root) => {
+      const name = root.querySelector('.sd-base')?.getBoundingClientRect();
+      if (!name) return [];
+      return [...root.querySelectorAll('.sd-tags .plate-tag')].map((tag) => {
+        const box = tag.getBoundingClientRect();
+        return Math.abs(box.top + box.height / 2 - (name.top + name.height / 2));
+      });
+    });
+    expect(offsets.length).toBeGreaterThan(0);
+    // On the name's row, centred on it.
+    for (const offset of offsets) expect(offset).toBeLessThanOrEqual(2);
     // Six aliases may wrap, but nothing runs past the window sideways.
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

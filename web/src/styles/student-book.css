@@ -6,6 +6,19 @@
   color: var(--link-hover);
 }
 
+/* A 학교 chip's drawn name cuts with "…" rather than spill past its part (the full name is in the
+   hidden text and the title). */
+.segments.is-plate > .segment.book-school {
+  min-width: 0;
+}
+
+.book-school-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 예정 (direction.md 69): the shared tag at the picture's top left, 4px in. */
 .book-card > .plate-tag {
   position: absolute;

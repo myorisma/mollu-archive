@@ -61,17 +61,21 @@ export function BookGroups({
         perRow={3}
         parts={schools.map(({ value, label, full }) => ({
           value,
-          // A short label is drawn; the full name is read and shown on hover.
+          // A short label is drawn; the full name is read and shown on hover. The drawn label cuts
+          // with "…" rather than spill if a fallback font or rounding makes it wider than its part.
           label:
             full === label ? (
-              label
+              <span className="book-school-label">{label}</span>
             ) : (
               <>
-                <span aria-hidden="true">{label}</span>
+                <span className="book-school-label" aria-hidden="true">
+                  {label}
+                </span>
                 <span className="visually-hidden">{full}</span>
               </>
             ),
           title: full === label ? undefined : full,
+          className: 'book-school',
           icon: <SchoolEmblem school={value} />,
         }))}
         isOn={(value) => filter.schools.includes(value)}
