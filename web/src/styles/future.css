@@ -489,12 +489,13 @@
 
 .pickup-new.is-text {
   width: auto;
-  color: #ffe23a;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--focus);
+  color: var(--paper);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
-  -webkit-text-stroke: 3px #1c3d6b;
-  paint-order: stroke fill;
 }
 
 /* In a column under 34rem, the side-by-side card's need (52.1, 2026-12-19), the card stacks: the

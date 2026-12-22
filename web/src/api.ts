@@ -122,6 +122,9 @@ export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
 export type Baseline = components['schemas']['BaselineView'];
 export type BaselinesRequest = components['schemas']['BaselinesRequest'];
+// The home's 업데이트 소식 (plan 2026-12-22-home-update-news, 3.2).
+export type UpdateNotice = components['schemas']['UpdateNoticeView'];
+export type UpdateNoticeRequest = components['schemas']['UpdateNoticeRequest'];
 
 /**
  * problem+json as the server writes it: MVC's members, the `code` the screen switches on, and a
@@ -131,6 +134,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
   code?: unknown;
   errors?: unknown;
   currentRevision?: unknown;
+  existing?: unknown;
 };
 
 /**
@@ -138,7 +142,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
  * filters' three (`SecurityProblems`), the account API's (`AccountError`), the tactic read's
  * `tacticNotFound` (plan step 7, section 3.3), and the tactic writes' and the tactic list's
  * (`TacticErrors`, plan step 8, section 4.5), with step 11's `invalidFilter` of the public list and
- * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), the passkeys' three (spec 8), the account settings' five (spec 8, step 13), and the confirmed schedule admin API's three.
+ * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), the passkeys' three (spec 8), the account settings' five (spec 8, step 13), and the confirmed schedule admin API's six (three of them the update notices').
  */
 export type ErrorCode =
   | 'unauthenticated'
@@ -181,6 +185,9 @@ export type ErrorCode =
   | 'scheduleRejected'
   | 'baselinesRejected'
   | 'scheduleNoticeNotFound'
+  | 'updateNoticeRejected'
+  | 'updateNoticeDuplicate'
+  | 'updateNoticeNotFound'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -190,6 +197,8 @@ export type TacticRefusal = {
   errors?: readonly TacticError[];
   /** The tactic's revision now, which a `revisionConflict` carries when the server knows it. */
   currentRevision?: number | null;
+  /** The stored notice an `updateNoticeDuplicate` names. */
+  existing?: UpdateNotice | null;
 };
 
 /**
@@ -202,6 +211,8 @@ export class ApiError extends Error {
   readonly code: string | null;
   readonly errors: readonly TacticError[];
   readonly currentRevision: number | null;
+  /** The stored update notice of a 409 `updateNoticeDuplicate`, or null. */
+  readonly existing: UpdateNotice | null;
   /** The seconds a 429 says to wait (`Retry-After`), or null. */
   readonly retryAfter: number | null;
 
@@ -217,6 +228,7 @@ export class ApiError extends Error {
     this.code = code;
     this.errors = refusal.errors ?? [];
     this.currentRevision = refusal.currentRevision ?? null;
+    this.existing = refusal.existing ?? null;
     this.retryAfter = retryAfter;
   }
 }
@@ -233,6 +245,17 @@ function tacticErrors(value: unknown): TacticError[] {
   );
 }
 
+/** A problem's `existing` when it has the shape of an [UpdateNotice], else null. */
+function updateNoticeOf(value: unknown): UpdateNotice | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const notice = value as Record<string, unknown>;
+  return typeof notice.title === 'string' &&
+    typeof notice.noticeDate === 'string' &&
+    typeof notice.sourceUrl === 'string'
+    ? (value as UpdateNotice)
+    : null;
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   let code: string | null = null;
   const refusal: TacticRefusal = {};
@@ -244,6 +267,7 @@ async function toApiError(response: Response): Promise<ApiError> {
       if (Number.isSafeInteger(problem.currentRevision)) {
         refusal.currentRevision = problem.currentRevision as number;
       }
+      refusal.existing = updateNoticeOf(problem.existing);
     } catch {
       // Not readable: the status alone.
     }
@@ -860,6 +884,34 @@ export function fetchBaselines(signal?: AbortSignal): Promise<Baselines> {
  */
 export function saveBaselines(request: BaselinesRequest): Promise<Baselines> {
   return sendJson<Baselines>('PUT', `${SCHEDULE}/baselines`, request);
+}
+
+/** The update notices, the newest notice date first. */
+export function fetchUpdateNotices(signal?: AbortSignal): Promise<UpdateNotice[]> {
+  return getJson<UpdateNotice[]>(`${SCHEDULE}/notices`, signal);
+}
+
+/**
+ * Adds an update notice.
+ *
+ * @throws ApiError 400 `updateNoticeRejected` with its `errors`, 409 `updateNoticeDuplicate`.
+ */
+export function addUpdateNotice(request: UpdateNoticeRequest): Promise<UpdateNotice> {
+  return sendJson<UpdateNotice>('POST', `${SCHEDULE}/notices`, request);
+}
+
+/**
+ * Replaces an update notice's fields.
+ *
+ * @throws ApiError 400 `updateNoticeRejected`, 409 `updateNoticeDuplicate`, 404 `updateNoticeNotFound`.
+ */
+export function editUpdateNotice(id: number, request: UpdateNoticeRequest): Promise<UpdateNotice> {
+  return sendJson<UpdateNotice>('PUT', `${SCHEDULE}/notices/${id}`, request);
+}
+
+/** @throws ApiError 404 `updateNoticeNotFound`. */
+export async function deleteUpdateNotice(id: number): Promise<void> {
+  await send('DELETE', `${SCHEDULE}/notices/${id}`);
 }
 
 // 그림 지우기 (spec 8; card pictures plan 8, PR 7). Admins only.

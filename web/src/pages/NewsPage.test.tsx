@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
+import { NEWS } from '../news';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { sampleForecast } from '../testing/forecastFixtures';
 
@@ -37,6 +38,7 @@ function stubFetch() {
       Response.json({
         birthdays: [],
         updateNotes: [],
+        updateNews: { kr: [], jp: [] },
         mainStory: { kr: null, jp: null },
         tacticalChallengeNext: null,
       }),
@@ -96,5 +98,19 @@ describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
         .map((each) => each.textContent),
     ).toEqual(['새로 생긴 것', '바뀐 것']);
     expect(within(patch).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('says there is no news under the h1 when there are no entries (design 73)', async () => {
+    stubFetch();
+    openAt('/news');
+    const entries = NEWS.splice(0, NEWS.length);
+    try {
+      render(<App />);
+      const line = await screen.findByText('아직 올린 소식이 없습니다.');
+      expect(line.previousElementSibling?.tagName).toBe('H1');
+      expect(screen.queryAllByRole('region')).toHaveLength(0);
+    } finally {
+      NEWS.push(...entries);
+    }
   });
 });
