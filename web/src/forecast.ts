@@ -862,9 +862,17 @@ export function homePickups(
   const groups = pickupGroups(items).filter((group) => group.students.length > 0);
   const started = (group: PickupGroup) =>
     group.state === 'confirmed' && group.startsAt !== null && new Date(group.startsAt) <= now;
-  const current = groups.filter(
-    (group) => started(group) && (group.endsAt === null || new Date(group.endsAt) > now),
-  );
+  // By end, soonest first, then no end, newest start first: the 미래시's kind order is not the
+  // home's (spec 4.1, plan 5).
+  const time = (at: string | null) =>
+    at === null ? Number.POSITIVE_INFINITY : new Date(at).getTime();
+  const current = groups
+    .filter((group) => started(group) && (group.endsAt === null || new Date(group.endsAt) > now))
+    .sort(
+      (a, b) =>
+        time(a.endsAt) - time(b.endsAt) ||
+        (a.endsAt === null ? time(b.startsAt) - time(a.startsAt) : 0),
+    );
   const ahead = groups.filter((group) => !started(group));
   const withStart = ahead.filter((group) => group.startsAt !== null);
   const confirmed = withStart.filter((group) => group.state === 'confirmed');

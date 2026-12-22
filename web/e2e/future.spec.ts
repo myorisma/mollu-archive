@@ -243,6 +243,42 @@ for (const [width, side] of [
   });
 }
 
+// The 전술 대회 card is the home's alone (plan 5, 2026-12-22): its map behind the whole card, the
+// season and terrain inside it, and none on the 미래시 from the same forecast.
+for (const width of [1280, 390]) {
+  test(`at ${width} the home's 전술 대회 slot draws the season card on its map`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+
+    const card = page.getByRole('region', { name: '전술 대회' }).locator('.future-card.is-arena');
+    await expect(card).toHaveCount(1);
+    await expect(card.locator('.ig-top')).toHaveText('전술 대회시즌 12');
+    await expect(card.locator('.ig-meta')).toHaveText('실내');
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
+      const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+      return {
+        mapBehind: ground.top <= box.top + 1.5 && ground.bottom >= box.bottom - 1.5,
+        fullWidth: ground.width >= box.width - 3,
+        textInside: text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
+        map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
+      };
+    });
+    expect(fit).toMatchObject({ mapBehind: true, fullWidth: true, textInside: true });
+    expect(fit.map).toContain('arena-map');
+
+    await page.goto('/future');
+    await waitForRows(page);
+    await expect(page.locator('.future-card.is-arena')).toHaveCount(0);
+  });
+}
+
 // Direction.md 64.3: with the 공격 타입 chip, line 2 of a home slot wraps between its chips and
 // cuts none, a long boss name included; the card keeps its height.
 for (const width of [1920, 390]) {

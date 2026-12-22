@@ -398,9 +398,10 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
 
     const pickups = await panel('픽업 학생');
     const groups = [...pickups.querySelectorAll('.home-pickups-now .home-pickup-line')].map(said);
+    // By end, soonest first, whatever the forecast's order (spec 4.1).
     expect(groups).toEqual([
-      '시험이벤트 픽업 12월 8일 ~ 12월 22일 · 6일 남음',
       '12월 15일 ~ 12월 17일 · 1일 남음',
+      '시험이벤트 픽업 12월 8일 ~ 12월 22일 · 6일 남음',
     ]);
     const next = pickups.querySelector('details') as HTMLDetailsElement;
     expect(next.open).toBe(false);
