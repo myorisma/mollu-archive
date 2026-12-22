@@ -718,6 +718,7 @@ describe('AdminSchedulePage update notices', () => {
     region: 'kr',
     noticeDate: '2026-12-03',
     sourceUrl: URL_1,
+    itemCount: 3,
   };
 
   function section(): HTMLElement {
@@ -732,6 +733,37 @@ describe('AdminSchedulePage update notices', () => {
     });
     fireEvent.change(area.getByRole('textbox', { name: '공지 주소' }), { target: { value: url } });
   }
+
+  it("shows each Korean notice's schedule item count, and says when none is linked", async () => {
+    serve({
+      'GET /api/v1/admin/schedule/notices': () =>
+        Response.json([
+          STORED,
+          { ...STORED, id: 8, title: '주소가 다른 공지', sourceUrl: `${URL_1}/`, itemCount: 0 },
+          {
+            ...STORED,
+            id: 9,
+            title: '日本',
+            region: 'jp',
+            sourceUrl: 'https://bluearchive.jp/news/newsJump/1',
+            itemCount: 0,
+          },
+        ]),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      STORED.title,
+    );
+    const rows = [...section().querySelectorAll('.update-notice-row')];
+    expect(
+      rows.map((row) => row.querySelector('.update-notice-count')?.textContent ?? null),
+    ).toEqual([
+      '일정 3개',
+      '연결된 일정 없음',
+      // Japanese notices stay titles only on the home: no count.
+      null,
+    ]);
+  });
 
   it('says a stored address is taken, naming the stored notice', async () => {
     serve({

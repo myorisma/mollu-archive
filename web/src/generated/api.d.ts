@@ -1585,6 +1585,11 @@ export interface components {
             updateNews: components["schemas"]["HomeUpdateNews"];
             updateNotes: components["schemas"]["HomeUpdateNote"][];
         };
+        HomeStudentFace: {
+            /** Format: int32 */
+            id: number;
+            imageUrl?: string | null;
+        };
         HomeTacticalChallengeNext: {
             /** Format: int32 */
             season: number;
@@ -1598,6 +1603,9 @@ export interface components {
             kr: components["schemas"]["HomeUpdateNewsItem"][];
         };
         HomeUpdateNewsItem: {
+            entries: components["schemas"]["ScheduleEntryInput"][];
+            faces: components["schemas"]["HomeStudentFace"][];
+            names: components["schemas"]["ScheduleNames"];
             noticeDate: string;
             sourceUrl: string;
             title: string;
@@ -2977,6 +2985,8 @@ export interface components {
         UpdateNoticeView: {
             /** Format: int64 */
             id: number;
+            /** Format: int32 */
+            itemCount: number;
             noticeDate: string;
             /** @enum {string} */
             region: "kr" | "jp";

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Home, HomeBirthday } from '../api';
 import { ExternalIcon } from '../components/icons';
@@ -5,6 +6,7 @@ import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { homeBirthdays, mainStoryLines } from '../forecast';
 import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
+import { type NoteRow, noteBody, openNoteIndex, type UpdateNewsItem } from '../updateNote';
 import { HomePanel } from './HomeOngoing';
 
 /**
@@ -78,8 +80,11 @@ function ServerTag({ server }: { server: 'kr' | 'jp' }) {
  * server tag and "공지 게시판 ›" to its official board, then up to three official notices, newest
  * first, each the date and the title as it is (one line, cut with "…", the whole title in `title`
  * and the link's name), opening in a new tab. A server with none keeps its head and says so.
+ * A Korean notice with schedule items under its address opens into them instead (71.6).
  */
-export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
+export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date }) {
+  // Decided once per load (71.6): a notice whose last start passes while the page is open stays as it is.
+  const [openIndex] = useState(() => openNoteIndex(news.kr, now));
   return (
     <HomePanel id="home-updates" title="업데이트 소식" className="home-updates">
       <div className="home-updates-cols">
@@ -106,23 +111,29 @@ export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
                 <p className="home-updates-empty">아직 올린 공지가 없습니다.</p>
               ) : (
                 <ul className="home-updates-lines">
-                  {notices.map((notice) => (
-                    <li key={notice.sourceUrl}>
-                      <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
-                      <a
-                        href={notice.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={notice.title}
-                      >
-                        <span className="home-updates-title" lang={server.lang}>
-                          {notice.title}
-                        </span>
-                        <ExternalIcon />
-                        <span className="visually-hidden"> (새 탭)</span>
-                      </a>
-                    </li>
-                  ))}
+                  {notices.map((notice, index) =>
+                    server.key === 'kr' && notice.entries.length > 0 ? (
+                      <li key={notice.sourceUrl} className="home-note-line">
+                        <UpdateNote notice={notice} open={index === openIndex} now={now} />
+                      </li>
+                    ) : (
+                      <li key={notice.sourceUrl}>
+                        <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
+                        <a
+                          href={notice.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={notice.title}
+                        >
+                          <span className="home-updates-title" lang={server.lang}>
+                            {notice.title}
+                          </span>
+                          <ExternalIcon />
+                          <span className="visually-hidden"> (새 탭)</span>
+                        </a>
+                      </li>
+                    ),
+                  )}
                 </ul>
               )}
             </section>
@@ -130,6 +141,94 @@ export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
         })}
       </div>
     </HomePanel>
+  );
+}
+
+/**
+ * A Korean notice with items (71.6): a native disclosure whose summary is the date, the official
+ * title as plain text (whole in `title` and in the name), "{n}개" and a chevron; open, the 점검
+ * line, the items grouped under their start, and "공식 공지" to the notice.
+ */
+function UpdateNote({ notice, open, now }: { notice: UpdateNewsItem; open: boolean; now: Date }) {
+  const body = noteBody(notice, now);
+  return (
+    <details className="home-note" open={open}>
+      <summary>
+        <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
+        <span className="home-note-title" title={notice.title}>
+          {notice.title}
+        </span>
+        <span className="home-note-count">{notice.entries.length}개</span>
+      </summary>
+      <div className="home-note-body">
+        {body.maintenance.map((window) => (
+          <p key={window} className="home-note-maint">
+            <span className="home-note-maint-k">점검</span>
+            <b>{window}</b>
+          </p>
+        ))}
+        {body.groups.map((group) => (
+          <section key={group.key} className="home-note-group">
+            <h5>{group.heading}</h5>
+            <ul className="home-note-rows">
+              {group.rows.map((row) => (
+                <UpdateNoteRow key={row.key} row={row} />
+              ))}
+            </ul>
+          </section>
+        ))}
+        <a
+          className="home-note-src"
+          href={notice.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          공식 공지
+          <ExternalIcon />
+          <span className="visually-hidden"> (새 탭)</span>
+        </a>
+      </div>
+    </details>
+  );
+}
+
+function UpdateNoteRow({ row }: { row: NoteRow }) {
+  return (
+    <li className={`home-note-row k-${row.tone}`}>
+      <span className="home-note-top">
+        <span className="home-note-kind">{row.word}</span>
+        {row.run && <span className="home-note-run">{row.run}</span>}
+        {row.until && <span className="home-note-until">{row.until}</span>}
+      </span>
+      {row.name && (
+        <span className="home-note-name" title={row.name}>
+          {row.name}
+        </span>
+      )}
+      {row.students.length > 0 && (
+        <span className="home-note-faces">
+          {row.students.map((student) => (
+            <NoteFace key={student.id} name={student.name} imageUrl={student.imageUrl} />
+          ))}
+        </span>
+      )}
+      {row.sub && <span className="home-note-sub">{row.sub}</span>}
+    </li>
+  );
+}
+
+/** A pickup's face chip: a 24px round face (the --mist circle when missing) and the name. */
+function NoteFace({ name, imageUrl }: { name: string; imageUrl: string | null }) {
+  const face = useFace(imageUrl);
+  return (
+    <span className="home-note-face">
+      {face.src ? (
+        <img src={face.src} alt="" width={24} height={24} onError={face.fail} />
+      ) : (
+        <span className="home-note-noface" />
+      )}
+      {name}
+    </span>
   );
 }
 

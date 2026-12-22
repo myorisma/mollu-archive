@@ -239,6 +239,45 @@ class HomeApiTest {
     }
 
     @Test
+    fun `a Korean update notice carries the entries and names saved under the same address and region`() {
+        student(10001, "시험학생가", null, null, keys = true)
+        student(10002, "시험학생나", null, null)
+        notice("thread=7", "2026-12-08", "pickup", """{"studentIds": [10001, 10002], "runType": "first"}""")
+        notice("thread=7", "2026-12-08", "maintenance", "{}", start = "2026-12-09T03:00", end = "2026-12-09T08:00")
+        // The same address saved as a Japanese draft: not this Korean notice's.
+        notice("thread=7", "2026-12-08", "other", """{"label": "일본 쪽"}""", region = "jp")
+        // A Japanese notice with entries under its own address: still title only.
+        notice("thread=9", "2026-12-08", "other", """{"label": "예측용"}""", region = "jp")
+        updateNotice("kr", "$NOTICE?thread=7", "2026-12-08", "항목 있는 공지")
+        // An address one "/" apart from the entries': a plain notice.
+        updateNotice("kr", "$NOTICE?thread=7/", "2026-12-07", "주소가 다른 공지")
+        updateNotice("jp", "$NOTICE?thread=9", "2026-12-08", "テスト")
+
+        val news = home.home(Instant.parse("2026-12-15T03:00:00Z")).updateNews
+        val linked = news.kr[0]
+        // By start, as the admin schedule view: the maintenance window first.
+        assertEquals(listOf("maintenance", "pickup"), linked.entries.map { it.kind.code })
+        assertEquals("2026-12-09T03:00+09:00", linked.entries[0].startsAt)
+        assertEquals(listOf(10001 to "시험학생가", 10002 to "시험학생나"), linked.names.students.map { it.id to it.name })
+        // The pickup faces: the icon when there is one, else null.
+        assertEquals(
+            listOf(10001 to "/images/students/icon/10001-0123456789ab.webp", 10002 to null),
+            linked.faces.map { it.id to it.imageUrl },
+        )
+        assertEquals(emptyList(), news.kr[1].entries)
+        assertEquals(emptyList(), news.kr[1].faces)
+        assertEquals(emptyList(), news.jp[0].entries)
+        assertEquals(emptyList(), news.jp[0].names.students)
+
+        mockMvc.get("/api/v1/home").andExpect {
+            jsonPath("$.updateNews.kr[0].entries.length()") { value(2) }
+            jsonPath("$.updateNews.kr[0].names.students.length()") { value(2) }
+            jsonPath("$.updateNews.kr[1].entries") { isEmpty() }
+            jsonPath("$.updateNews.jp[0].entries") { isEmpty() }
+        }
+    }
+
+    @Test
     fun `a server with no update notice has an empty list`() {
         mockMvc.get("/api/v1/home").andExpect {
             jsonPath("$.updateNews.kr") { isEmpty() }
