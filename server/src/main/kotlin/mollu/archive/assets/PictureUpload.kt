@@ -29,6 +29,13 @@ class UploadPicture(
      */
     val convert: ((ByteArray) -> ByteArray)? = null,
     val stored: ImageFormat = format,
+    /** The file's check in place of the format's (PNG chunks, MP4 signature); null: the format's. */
+    val check: ((ByteArray) -> String?)? = null,
+    /**
+     * Whether [sha256] is the file's, not the stored result's (the main story chapter key art, spec
+     * 11.1: the pin is the uploaded file's).
+     */
+    val pinsSource: Boolean = false,
 )
 
 /**
@@ -82,6 +89,7 @@ object PictureUpload {
                     }
                 val problem =
                     when {
+                        picture.check != null -> picture.check.invoke(bytes)
                         picture.format == ImageFormat.PNG -> PngChunks.problem(bytes)
                         !picture.format.hasSignature(bytes) -> "is not an ${picture.format.extension.uppercase()} file"
                         else -> null
@@ -104,7 +112,7 @@ object PictureUpload {
                     out("$label failed: $file is larger than $storedMaxBytes once converted (${stored.size} bytes)")
                     return EXIT_FAILED
                 }
-                val hash = AssetKeys.sha256(stored)
+                val hash = AssetKeys.sha256(if (picture.pinsSource) bytes else stored)
                 if (hash != picture.sha256) {
                     out("$label failed: $file was changed (SHA-256 $hash, expected ${picture.sha256})")
                     return EXIT_FAILED

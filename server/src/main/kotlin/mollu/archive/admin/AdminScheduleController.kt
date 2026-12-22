@@ -63,9 +63,9 @@ data class ScheduleListResponse(
     val unreadable: Int,
 )
 
-/** A main story volume picture an entry's `pictureKey` may name (spec 8 v1.219). */
+/** A main story chapter key art an entry's `pictureKey` may name (spec 8, 11.1). */
 data class MainStoryPictureResponse(
-    /** `stories/main-volume/<slug>`, the value of `pictureKey`. */
+    /** `stories/main-chapter/<name>`, the value of `pictureKey`. */
     val key: String,
     val url: String,
 )
@@ -241,7 +241,7 @@ class AdminScheduleController(
     @GetMapping("/main-story-pictures")
     @ApiResponse(
         responseCode = "200",
-        description = "The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key.",
+        description = "The uploaded main story chapter key art a main story entry's `pictureKey` may name, by key.",
     )
     @ApiResponse(
         responseCode = "403",

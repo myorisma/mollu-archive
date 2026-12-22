@@ -3392,7 +3392,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key. */
+            /** @description The uploaded main story chapter key art a main story entry's `pictureKey` may name, by key. */
             200: {
                 headers: {
                     [name: string]: unknown;

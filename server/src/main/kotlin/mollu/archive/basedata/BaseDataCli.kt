@@ -3,12 +3,14 @@ package mollu.archive.basedata
 import mollu.archive.MolluArchiveApplication
 import mollu.archive.assets.BossArtKind
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.assets.StoryPictureKind
 import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
 import mollu.archive.basedata.images.DetailPictureFiller
 import mollu.archive.basedata.images.EventPictureFiller
 import mollu.archive.basedata.images.RaidPictureFiller
+import mollu.archive.basedata.images.StoryPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
 import mollu.archive.picture.CardPictureCleanup
@@ -98,6 +100,12 @@ enum class BaseDataCommand(
      * event_pictures (spec 6.2, 11.1 v1.207). Sends no request.
      */
     FILL_EVENT_KEY_ART("fill-event-key-art"),
+
+    /**
+     * Records the home's main story chapter key art that a person uploaded from a local folder into
+     * story_pictures (spec 6.2, 11.1 "Main story chapter key art"). Sends no request.
+     */
+    FILL_STORY_MAIN_CHAPTER("fill-story-main-chapter"),
 
     /**
      * Records the 미래시 card pictures (제약해제결전 bosses and background, drill enemies and rule
@@ -216,6 +224,10 @@ object BaseDataCli {
 
                 BaseDataCommand.FILL_EVENT_KEY_ART -> {
                     it.getBean(EventPictureFiller::class.java).run(EventPictureKind.KEY_ART).exitCode
+                }
+
+                BaseDataCommand.FILL_STORY_MAIN_CHAPTER -> {
+                    it.getBean(StoryPictureFiller::class.java).run(StoryPictureKind.MAIN_CHAPTER).exitCode
                 }
 
                 BaseDataCommand.FILL_RAID_PICTURES -> {

@@ -482,6 +482,42 @@ tasks.register<BootRun>("fillEventPictures") {
     command?.let { args(it) }
 }
 
+// `mollu story-pictures main_chapter <folder> [store]`: uploads the home's main story chapter key art
+// from a local folder (spec 11.1 "Main story chapter key art") into the asset store, storage/assets/ by
+// default or s3://<bucket>/. No Spring context and no database. -PstoryPictureKind and
+// -PstoryPictureSource are required. Each picture is encoded as WebP through JNI libwebp, which needs
+// native access.
+tasks.register<JavaExec>("uploadStoryPictures") {
+    description =
+        "Uploads the main story chapter key art from a local folder (-PstoryPictureKind, -PstoryPictureSource)."
+    group = "application"
+    mainClass = "mollu.archive.assets.StoryPictureUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    providers.gradleProperty("storyPictureKind").orNull?.let { args("--kind=$it") }
+    providers.gradleProperty("storyPictureSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("storyPictureStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu story-pictures` without a store, after the upload: records the uploaded chapter key art in the
+// development database (fill-story-main-chapter; production runs the unit mollu-fill-story-main-chapter).
+tasks.register<BootRun>("fillStoryPictures") {
+    description = "Records the uploaded main story chapter key art (-PstoryPictureKind)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    mustRunAfter("uploadStoryPictures")
+    val kind = providers.gradleProperty("storyPictureKind").orNull
+    val command = mapOf("main_chapter" to "fill-story-main-chapter")[kind]
+    // Without a known kind there is no command, and the app would start as the web server.
+    doFirst {
+        require(command != null) { "-PstoryPictureKind must be main_chapter: $kind" }
+    }
+    command?.let { args(it) }
+}
+
 // `mollu raid-pictures <kind> <folder> [store]`: uploads the 미래시 card pictures of one kind
 // (multi-floor-raid, drill-enemy, timeattack-rule, arena-map, main-volume) from a local folder (spec 11.1) into the
 // asset store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.

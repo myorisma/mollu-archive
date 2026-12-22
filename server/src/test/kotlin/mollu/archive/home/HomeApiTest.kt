@@ -37,7 +37,7 @@ class HomeApiTest {
     @BeforeEach
     fun data() {
         dsl.execute(
-            "truncate table schedule_entries, operation_flags, raid_pictures, students restart identity cascade",
+            "truncate table schedule_entries, operation_flags, raid_pictures, story_pictures, students restart identity cascade",
         )
     }
 
@@ -97,12 +97,12 @@ class HomeApiTest {
     }
 
     @Test
-    fun `the main story is each region's latest started chapter, with its picture key's picture`() {
+    fun `the main story is each region's latest started chapter, with its chapter key art only`() {
         val now = Instant.parse("2026-12-15T03:00:00Z")
         assertEquals(listOf(null, null), home.home(now).mainStory.let { listOf(it.kr, it.jp) })
 
         // Korea: chapter 2 and 3 start together (the tie goes to 3); chapter 4 has not started.
-        val key = """, "pictureKey": "stories/main-volume/vol-4""""
+        val key = """, "pictureKey": "stories/main-chapter/kr-p2-vol4-test-c3-first""""
         mainStory("thread=1", "Vol.4 카르바노그의 토끼 편", 1, "2026-12-01T11:00")
         mainStory(
             "thread=2",
@@ -112,6 +112,17 @@ class HomeApiTest {
             more = """, "half": "first", "chapterTitle": "가짜 제목"$key""",
         )
         mainStory("thread=2", "Vol.4 카르바노그의 토끼 편", 2, "2026-12-10T11:00", more = key)
+        // Japan's latest has an older volume key: no picture (spec 11.1, design standard 71.4).
+        mainStory(
+            "thread=5",
+            "Vol.9 시험 편",
+            2,
+            "2026-11-02T11:00",
+            region = "jp",
+            more =
+                """, "volumeOriginal": "テスト編", "chapterTitleOriginal": "仮の題"""" +
+                    """, "pictureKey": "stories/main-volume/vol-4"""",
+        )
         mainStory("thread=3", "Vol.4 카르바노그의 토끼 편", 4, "2026-12-20T11:00", more = key)
         // Japan: no picture key, with the originals.
         mainStory(
@@ -125,6 +136,11 @@ class HomeApiTest {
         dsl.execute(
             "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, created_at, updated_at) " +
                 "values ('main-volume', 'vol-4', 'stories/main-volume/vol-4-0123456789ab.webp', 'upload', 'upload', now(), now())",
+        )
+        dsl.execute(
+            "insert into story_pictures (name, kind, storage_key, source_url, created_at, updated_at) values " +
+                "('kr-p2-vol4-test-c3-first', 'main_chapter', " +
+                "'stories/main-chapter/kr-p2-vol4-test-c3-first-0123456789ab.webp', 'https://example.com/n', now(), now())",
         )
 
         val story = home.home(now).mainStory
@@ -142,17 +158,17 @@ class HomeApiTest {
             ),
         )
         assertEquals(Instant.parse("2026-12-10T02:00:00Z"), kr.startsAt)
-        assertEquals("/images/stories/main-volume/vol-4-0123456789ab.webp", kr.pictureUrl)
+        assertEquals("/images/stories/main-chapter/kr-p2-vol4-test-c3-first-0123456789ab.webp", kr.pictureUrl)
         val jp = story.jp!!
         assertEquals(
-            listOf<Any?>("Vol.9 시험 편", 1, null, "テスト編", "仮の題", null),
+            listOf<Any?>("Vol.9 시험 편", 2, null, "テスト編", "仮の題", null),
             listOf(jp.volume, jp.chapter, jp.half, jp.volumeOriginal, jp.chapterTitleOriginal, jp.pictureUrl),
         )
 
         // Taken down: the lines stay, the picture goes.
         dsl.execute(
             "insert into operation_flags (flag, scope, note, set_at) values " +
-                "('assets_taken_down', 'stories/main-volume/', 'test', now())",
+                "('assets_taken_down', 'stories/main-chapter/', 'test', now())",
         )
         val down = home.home(now).mainStory.kr!!
         assertEquals(3, down.chapter)

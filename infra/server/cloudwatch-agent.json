@@ -114,6 +114,11 @@
             "log_stream_name": "{instance_id}/event-key-art"
           },
           {
+            "file_path": "/var/log/mollu-copy/story-main-chapter.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/story-main-chapter"
+          },
+          {
             "file_path": "/var/log/mollu-copy/raid-pictures.log",
             "log_group_name": "/mollu/prod/app",
             "log_stream_name": "{instance_id}/raid-pictures"
