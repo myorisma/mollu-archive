@@ -1140,8 +1140,9 @@
 }
 
 /* The base h3's text-wrap: balance turns wrapping back on; this keeps it one line. */
+/* 6px and the head's 6px gap: 12px after the name (direction.md 69 "Spacing"). */
 .rr-stat-head h3 {
-  margin: 0 2px 0 0;
+  margin: 0 6px 0 0;
   font-size: 15px;
   white-space: nowrap;
 }
@@ -1165,6 +1166,13 @@
 .rr-stat-figures strong {
   color: var(--ink);
   font-size: 19px;
+}
+
+/* Narrow (a 320 phone): 16px, so 100.00% and 1,426.7회 fit three equal columns (design, PR 404). */
+@container rr (inline-size < 22rem) {
+  .rr-stat-figures strong {
+    font-size: var(--size-sm);
+  }
 }
 
 .rr-stat-results {
