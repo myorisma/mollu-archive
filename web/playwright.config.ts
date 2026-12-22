@@ -147,6 +147,9 @@ const withFirefox = process.env.MOLLU_E2E_FIREFOX === '1';
  */
 const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
 
+/** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
+const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -203,6 +206,7 @@ export default defineConfig({
         RAIL,
         HOME,
         FONT_METRICS,
+        TAG_COLOURS,
       ],
     },
     {
