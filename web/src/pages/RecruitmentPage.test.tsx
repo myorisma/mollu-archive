@@ -355,6 +355,30 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     );
   });
 
+  it('draws no 픽업 word in the scope colour on a record with no scope (QA: 3.55:1)', async () => {
+    // With no scope --scope is --line-strong, too pale for words; the 픽업 chip word used it.
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              {
+                ...list().periods[0],
+                records: [
+                  record({ banner: banner({ id: 1, recorded: true, stackScope: 'none' }) }),
+                ],
+              },
+            ],
+          }),
+        ),
+    });
+    await open('/me/recruitment');
+    const card = screen.getByRole('article');
+    expect(card.classList).toContain('is-none');
+    expect(card.querySelector('.rr-chip-word')).toBeNull();
+    expect(card.textContent).not.toContain('픽업');
+  });
+
   it('says 학생은 적지 않음 with the count as a muted tag', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
