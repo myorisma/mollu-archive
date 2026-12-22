@@ -148,6 +148,7 @@ class AssetKeysTest {
                 "ui/timeattack-rules/" to setOf("image/png"),
                 "ui/arena-maps/" to setOf("image/png"),
                 "stories/main-volume/" to setOf("image/webp"),
+                "stories/main-chapter/" to setOf("image/webp"),
                 "ui/school/" to setOf("image/png"),
                 "students/weapon/" to setOf("image/png"),
                 "students/skill-icon/" to setOf("image/png"),
