@@ -140,7 +140,7 @@ class RecruitmentService(
             typeCode?.let { codeValueOf<BannerType>(it) ?: throw RecruitmentException(RecruitmentError.INVALID_FILTER) }
         val now = clock.now()
         val banners = loadBanners().filterValues { !it.periodStartsAt.isAfter(now) }
-        val view = View(banners, loadRecords(memberId).associateBy { it.facts.bannerId })
+        val view = View(banners, loadRecords(memberId, banners).associateBy { it.facts.bannerId })
         val needle = query?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val aliases = if (needle == null) emptyMap() else aliases()
         val shown =
@@ -179,7 +179,7 @@ class RecruitmentService(
     fun list(memberId: Long): RecruitmentResponse {
         val pityAuto = pityAuto(memberId)
         val banners = loadBanners()
-        val stored = loadRecords(memberId)
+        val stored = loadRecords(memberId, banners)
         val book = RecruitmentBook(banners.values.map { it.facts }, stored.map { it.facts }, pityAuto)
         val view = View(banners, stored.associateBy { it.facts.bannerId })
         val evaluations = book.evaluate()
@@ -267,7 +267,9 @@ class RecruitmentService(
         val pityAuto = lockMember(memberId)
         val banners = loadBanners()
         val banner = started(banners, bannerId)
-        val students = if (body.studentsUnnamed) emptyList() else body.students
+        val formOf = oneForm(banners)
+        val students =
+            if (body.studentsUnnamed) emptyList() else body.students.map { it.copy(studentId = formOf(it.studentId)) }
         val pulls = body.gemPulls + body.ticketPulls + body.freePulls
         check(
             listOf(body.gemPulls, body.ticketPulls, body.freePulls).all {
@@ -300,7 +302,8 @@ class RecruitmentService(
             RecruitmentError.INVALID_MEMO,
         )
 
-        val (stored, others) = loadRecords(memberId).map { it.facts }.partition { it.bannerId == bannerId }
+        val (stored, others) =
+            loadRecords(memberId, banners, formOf).map { it.facts }.partition { it.bannerId == bannerId }
         val existing = stored.singleOrNull()
         val now = clock.now()
         val createdAt = existing?.createdAt ?: now
@@ -364,6 +367,7 @@ class RecruitmentService(
                 EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag ?: it.frozenTag, sourceOf(it.ownTag))
             },
             banner.facts.pickupIds,
+            formOf,
             newFor = memberId,
         )
         recalculate(memberId, banners, pityAuto)
@@ -417,7 +421,7 @@ class RecruitmentService(
         pityAuto: Boolean,
     ): RecruitmentRecordPage {
         started(banners, bannerId)
-        val stored = loadRecords(memberId)
+        val stored = loadRecords(memberId, banners)
         val book = RecruitmentBook(banners.values.map { it.facts }, stored.map { it.facts }, pityAuto)
         val view = View(banners, stored.associateBy { it.facts.bannerId })
         val evaluation = book.evaluate().firstOrNull { it.facts.bannerId == bannerId }
@@ -434,7 +438,8 @@ class RecruitmentService(
         banners: Map<Long, Banner>,
         pityAuto: Boolean,
     ) {
-        val stored = loadRecords(memberId).associateBy { it.facts.bannerId }
+        val formOf = oneForm(banners)
+        val stored = loadRecords(memberId, banners, formOf).associateBy { it.facts.bannerId }
         val book = RecruitmentBook(banners.values.map { it.facts }, stored.values.map { it.facts }, pityAuto)
         for (evaluation in book.evaluate()) {
             val record = stored.getValue(evaluation.facts.bannerId)
@@ -463,7 +468,7 @@ class RecruitmentService(
             if (record.tags != entries.map { it.tag to it.source } ||
                 record.pickupFlags != entries.map { it.studentId in pickupIds }
             ) {
-                writeStudents(record.id, entries, pickupIds)
+                writeStudents(record.id, entries, pickupIds, formOf)
             }
         }
     }
@@ -499,6 +504,7 @@ class RecruitmentService(
         recordId: Long,
         entries: List<EvaluatedEntry>,
         pickupIds: List<Int>,
+        formOf: (Int) -> Int,
         newFor: Long? = null,
     ) {
         val t = RECRUITMENT_RECORD_STUDENTS
@@ -508,7 +514,8 @@ class RecruitmentService(
                 .from(t)
                 .where(t.RECORD_ID.eq(recordId))
                 .fetch()
-                .associate { it.value1()!! to it.value2()!! }
+                // A row of the other 폼, saved before, carries its NEW to the one kept now.
+                .associate { formOf(it.value1()!!) to it.value2()!! }
         val added = entries.map { it.studentId }.toSet() - carried.keys
         val owned =
             if (newFor == null || added.isEmpty()) {
@@ -635,7 +642,12 @@ class RecruitmentService(
         stored.startTyped == next.startTyped &&
         (!next.startTyped || stored.startStack == next.startStack)
 
-    private fun loadRecords(memberId: Long): List<Stored> {
+    /** The member's records, each ★3 row read as [formOf] keeps its student. */
+    private fun loadRecords(
+        memberId: Long,
+        banners: Map<Long, Banner>,
+        formOf: (Int) -> Int = oneForm(banners),
+    ): List<Stored> {
         val records = dsl.selectFrom(RECRUITMENT_RECORDS).where(RECRUITMENT_RECORDS.USER_ID.eq(memberId)).fetch()
         val students =
             dsl
@@ -668,7 +680,7 @@ class RecruitmentService(
                         entries =
                             rows.zip(tags) { row, (tag, source) ->
                                 EntryFacts(
-                                    row.studentId!!,
+                                    formOf(row.studentId!!),
                                     tag.takeIf { source == PitySource.MANUAL },
                                     tag.takeIf { source == PitySource.AUTO },
                                 )
@@ -685,6 +697,39 @@ class RecruitmentService(
                 pickupFlags = rows.map { it.pickup!! },
                 newFlags = rows.map { it.isNew!! },
             )
+        }
+    }
+
+    /**
+     * One student ID for the two linked 폼 of a student (`linked_student_id`; a link on one alone is
+     * enough): the one a started banner names, else the lower ID. The record keeps it, so the other
+     * 폼 counts as the banner's pickup, and a row saved before with the other 폼 reads as it. The
+     * screen offers the same one (`oneFormPerStudent`, web/src/recruitment.ts).
+     */
+    private fun oneForm(banners: Map<Long, Banner>): (Int) -> Int {
+        val now = clock.now()
+        val named =
+            banners.values
+                .filterNot { it.periodStartsAt.isAfter(now) }
+                .flatMap { it.facts.pickupIds }
+                .toSet()
+        val pair = mutableMapOf<Int, Int>()
+        dsl
+            .select(STUDENTS.ID, STUDENTS.LINKED_STUDENT_ID)
+            .from(STUDENTS)
+            .where(STUDENTS.LINKED_STUDENT_ID.isNotNull)
+            .fetch()
+            .forEach { (id, other) ->
+                pair[id!!] = other!!
+                pair.putIfAbsent(other, id)
+            }
+        return { id ->
+            val other = pair[id]
+            when {
+                other == null || (id in named) == (other in named) -> minOf(id, other ?: id)
+                id in named -> id
+                else -> other
+            }
         }
     }
 

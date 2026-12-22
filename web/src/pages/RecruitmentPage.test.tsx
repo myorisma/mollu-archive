@@ -481,6 +481,46 @@ describe('the form', () => {
     expect(screen.getByText('1명 중 3명')).toBeTruthy();
   });
 
+  it('offers a student with two 폼 once, as the 폼 a banner names, and saves that ID', async () => {
+    // Made-up pair: 202 is the 폼 a started banner named (releasedOn), 201 the other one.
+    const pair = [
+      {
+        ...student(201, '무장가'),
+        linkedStudentId: 202,
+        aliases: ['방패가'],
+        tacticRole: 'tanker' as const,
+      },
+      {
+        ...student(202, '무장가'),
+        linkedStudentId: 201,
+        aliases: ['총가'],
+        releasedOn: '2026-01-01',
+      },
+    ];
+    const server = serve({
+      'GET /api/v1/students': () =>
+        Response.json({ students: [...STUDENTS, ...pair], anyReleasedOn: true }),
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+      'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '+ 다른 ★3 학생 고르기' }));
+    const dialog = screen.getByRole('dialog', { name: '★3 학생 고르기' });
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '무장가' } });
+    expect(within(dialog).getAllByRole('option')).toHaveLength(1);
+    // The other 폼's alias still finds the student.
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '방패가' } });
+    const options = within(dialog).getAllByRole('option');
+    expect(options).toHaveLength(1);
+    expect(options[0].textContent).not.toContain('탱커');
+    await click(options[0]);
+    expect(screen.getByRole('button', { name: '무장가 빼기' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: '★3 수' }), { target: { value: '2' } });
+    await click(screen.getByRole('button', { name: '저장' }));
+    const put = server.sent.find((request) => request.method === 'PUT');
+    expect(put?.body).toMatchObject({ students: [{ studentId: 101 }, { studentId: 202 }] });
+  });
+
   it('shows the warnings and the manual tags as the server gave them, and sends the tags', async () => {
     const two = banner({
       ...SAVED.banner,
