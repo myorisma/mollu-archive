@@ -18,7 +18,10 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.USERS
+import mollu.archive.mystudents.MyStudentsAddRequest
+import mollu.archive.mystudents.MyStudentsService
 import mollu.archive.schedule.EventIds
+import mollu.archive.schedule.KST
 import mollu.archive.security.AuthClock
 import mollu.archive.tactic.document.codeValueOf
 import org.jooq.DSLContext
@@ -37,6 +40,7 @@ class RecruitmentService(
     private val dsl: DSLContext,
     private val clock: AuthClock,
     private val assets: AssetsProperties,
+    private val myStudents: MyStudentsService,
 ) {
     /** A banner as loaded: the calculation's facts and what the screen shows. */
     private class Banner(
@@ -227,6 +231,7 @@ class RecruitmentService(
                 }.sortedWith(compareByDescending<RecruitmentPeriodRecords> { it.startsAt }.thenByDescending { it.id })
         return RecruitmentResponse(
             pityAuto = pityAuto,
+            addNewStudents = addNewStudents(memberId),
             stacks =
                 RecruitmentStacks(
                     book.latest(StackScope.REGULAR)?.let { RecruitmentStackNow(it.bannerId, it.endStack) },
@@ -309,7 +314,16 @@ class RecruitmentService(
             },
             RecruitmentError.INVALID_PULLS,
         )
-        check(body.star3Count in 0..pulls, RecruitmentError.INVALID_STAR3_COUNT)
+        // The count is typed only with 학생은 적지 않기; otherwise it is the students named (old-rule plan 6.1).
+        check(
+            if (body.studentsUnnamed) {
+                body.star3Count != null && body.star3Count in 0..pulls
+            } else {
+                body.star3Count ==
+                    null
+            },
+            RecruitmentError.INVALID_STAR3_COUNT,
+        )
         check(listOfNotNull(body.startStack, body.endStack).all { it in 0..STACK_MAX }, RecruitmentError.INVALID_STACK)
         check(
             students.size <= minOf(pulls, STUDENTS_MAX) &&
@@ -348,7 +362,7 @@ class RecruitmentService(
                 gemPulls = body.gemPulls,
                 ticketPulls = body.ticketPulls,
                 freePulls = body.freePulls,
-                star3Count = body.star3Count,
+                star3Count = body.star3Count ?: students.size,
                 unnamed = body.studentsUnnamed,
                 startStack = startStack,
                 startTyped = typed,
@@ -393,17 +407,35 @@ class RecruitmentService(
                 .returningResult(RECRUITMENT_RECORDS.ID)
                 .fetchSingle()
                 .value1()!!
-        writeStudents(
-            recordId,
-            facts.entries.map {
-                EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag ?: it.frozenTag, sourceOf(it.ownTag))
-            },
-            banner.facts.pickupIds,
-            formOf,
-            newFor = memberId,
-        )
+        val offered =
+            writeStudents(
+                recordId,
+                facts.entries.map {
+                    EvaluatedEntry(it.studentId, StudentKind.OTHER, it.ownTag ?: it.frozenTag, sourceOf(it.ownTag))
+                },
+                banner.facts.pickupIds,
+                formOf,
+                newFor = memberId,
+                ownNew =
+                    students
+                        .filter { it.isNew != null }
+                        .groupBy { it.studentId }
+                        .mapValues { (_, copies) -> copies.first().isNew!! },
+            )
         recalculate(memberId, banners, pityAuto)
-        return page(memberId, bannerId, banners, pityAuto)
+        val added =
+            if (offered.isNotEmpty() && addNewStudents(memberId) == AddNewStudents.AUTO) {
+                // As the confirmation's 추가 (old-rule plan 7.3): ★3, the banner's Korean start, not after today.
+                val today = now.atOffset(KST).toLocalDate()
+                val recruitedOn = minOf(banner.periodStartsAt.atOffset(KST).toLocalDate(), today)
+                myStudents
+                    .add(memberId, MyStudentsAddRequest(offered, STAR3.toInt(), recruitedOn))
+                    .students
+                    .filter { it.studentId in offered }
+            } else {
+                emptyList()
+            }
+        return page(memberId, bannerId, banners, pityAuto).copy(newStudents = RecruitmentNewStudents(offered, added))
     }
 
     /**
@@ -513,7 +545,8 @@ class RecruitmentService(
         body: RecruitmentSettings,
     ): RecruitmentSettings {
         val before = lockMember(memberId)
-        if (body.pityAuto && !before) {
+        val pityAuto = body.pityAuto ?: before
+        if (pityAuto && !before) {
             // Back on: the 직접 고르기 pins go; tags the member changed stay theirs (plan 4.2).
             dsl
                 .update(RECRUITMENT_RECORDS)
@@ -523,12 +556,23 @@ class RecruitmentService(
         }
         dsl
             .update(USERS)
-            .set(USERS.RECRUITMENT_PITY_AUTO, body.pityAuto)
+            .set(USERS.RECRUITMENT_PITY_AUTO, pityAuto)
+            .set(USERS.RECRUITMENT_ADD_NEW_STUDENTS, (body.addNewStudents ?: addNewStudents(memberId)).code)
             .where(USERS.ID.eq(memberId))
             .execute()
-        recalculate(memberId, loadBanners(), body.pityAuto)
-        return body
+        if (pityAuto != before) recalculate(memberId, loadBanners(), pityAuto)
+        return RecruitmentSettings(pityAuto, addNewStudents(memberId))
     }
+
+    private fun addNewStudents(memberId: Long): AddNewStudents =
+        dsl
+            .select(USERS.RECRUITMENT_ADD_NEW_STUDENTS)
+            .from(USERS)
+            .where(USERS.ID.eq(memberId))
+            .fetchOne()
+            ?.value1()
+            ?.let { codeValueOf<AddNewStudents>(it) }
+            ?: throw AccountException(AccountError.NOT_A_MEMBER)
 
     private fun page(
         memberId: Long,
@@ -613,8 +657,10 @@ class RecruitmentService(
     }
 
     /**
-     * Replaces the record's ★3 rows. NEW is carried by student ID (my students plan 6); only a save,
-     * [newFor] the member, sets it for a student new to the record: not in their 내 학생 now.
+     * Replaces the record's ★3 rows. NEW and "offered" are one per student, on its first row, carried by
+     * student ID (my students plan 6; old-rule plan 7.3). Only a save, [newFor] the member, changes them:
+     * [ownNew] is the member's mark; a student new to the record without one is New when not in their 내
+     * 학생. Returns, on a save, the New students not in 내 학생 and not offered before, now marked offered.
      */
     private fun writeStudents(
         recordId: Long,
@@ -622,33 +668,57 @@ class RecruitmentService(
         pickupIds: List<Int>,
         formOf: (Int) -> Int,
         newFor: Long? = null,
-    ) {
+        ownNew: Map<Int, Boolean> = emptyMap(),
+    ): List<Int> {
         val t = RECRUITMENT_RECORD_STUDENTS
         val carried =
             dsl
-                .select(t.STUDENT_ID, t.IS_NEW)
+                .select(t.STUDENT_ID, t.IS_NEW, t.ADD_OFFERED)
                 .from(t)
                 .where(t.RECORD_ID.eq(recordId))
                 .fetch()
-                // A row of the other 폼, saved before, carries its NEW to the one kept now.
-                .associate { formOf(it.value1()!!) to it.value2()!! }
-        val added = entries.map { it.studentId }.toSet() - carried.keys
+                // A row of the other 폼, saved before, carries its marks to the one kept now.
+                .groupBy({ formOf(it.value1()!!) }, { it.value2()!! to it.value3()!! })
+                .mapValues { (_, rows) -> rows.any { it.first } to rows.any { it.second } }
+        val ids = entries.map { it.studentId }.distinct()
         val owned =
-            if (newFor == null || added.isEmpty()) {
+            if (newFor == null || ids.isEmpty()) {
                 emptySet()
             } else {
                 dsl
                     .select(MEMBER_STUDENTS.STUDENT_ID)
                     .from(MEMBER_STUDENTS)
-                    .where(MEMBER_STUDENTS.USER_ID.eq(newFor), MEMBER_STUDENTS.STUDENT_ID.`in`(added))
+                    .where(MEMBER_STUDENTS.USER_ID.eq(newFor), MEMBER_STUDENTS.STUDENT_ID.`in`(ids))
                     .fetchSet { it.value1()!! }
             }
+        val isNew =
+            ids.associateWith { id ->
+                ownNew[id] ?: carried[id]?.first ?: (newFor != null && id !in owned)
+            }
+        val offered =
+            if (newFor == null) {
+                emptyList()
+            } else {
+                ids.filter { isNew.getValue(it) && it !in owned && carried[it]?.second != true }
+            }
         dsl.deleteFrom(t).where(t.RECORD_ID.eq(recordId)).execute()
-        if (entries.isEmpty()) return
+        if (entries.isEmpty()) return offered
+        val firsts = mutableSetOf<Int>()
         entries
             .foldIndexed(
-                dsl.insertInto(t, t.RECORD_ID, t.POSITION, t.STUDENT_ID, t.PICKUP, t.PITY_TAG, t.TAG_SOURCE, t.IS_NEW),
+                dsl.insertInto(
+                    t,
+                    t.RECORD_ID,
+                    t.POSITION,
+                    t.STUDENT_ID,
+                    t.PICKUP,
+                    t.PITY_TAG,
+                    t.TAG_SOURCE,
+                    t.IS_NEW,
+                    t.ADD_OFFERED,
+                ),
             ) { position, insert, entry ->
+                val first = firsts.add(entry.studentId)
                 insert.values(
                     recordId,
                     position.toShort(),
@@ -656,9 +726,11 @@ class RecruitmentService(
                     entry.studentId in pickupIds,
                     entry.tag?.code,
                     entry.source.code,
-                    carried[entry.studentId] ?: (newFor != null && entry.studentId !in owned),
+                    first && isNew.getValue(entry.studentId),
+                    first && (carried[entry.studentId]?.second == true || entry.studentId in offered),
                 )
             }.execute()
+        return offered
     }
 
     private fun sourceOf(tag: PityTag?): PitySource = if (tag == null) PitySource.AUTO else PitySource.MANUAL

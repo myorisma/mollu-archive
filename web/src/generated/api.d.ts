@@ -1978,6 +1978,10 @@ export interface components {
         RecruitmentExchangesRequest: {
             studentIds: number[];
         };
+        RecruitmentNewStudents: {
+            added: components["schemas"]["MyStudent"][];
+            offered: number[];
+        };
         RecruitmentPeriodExchanges: {
             canExchange: boolean;
             checkNeeded: boolean;
@@ -2043,6 +2047,7 @@ export interface components {
         };
         RecruitmentRecordPage: {
             banner: components["schemas"]["RecruitmentBanner"];
+            newStudents?: components["schemas"]["RecruitmentNewStudents"] | null;
             prefill: components["schemas"]["StackPrefill"];
             record?: components["schemas"]["RecruitmentRecord"] | null;
         };
@@ -2058,7 +2063,7 @@ export interface components {
             memo?: string | null;
             ownChoice: boolean;
             /** Format: int32 */
-            star3Count: number;
+            star3Count?: number | null;
             /** Format: int32 */
             startStack?: number | null;
             students: components["schemas"]["RecruitmentStudentRequest"][];
@@ -2078,13 +2083,17 @@ export interface components {
             tagSource: "auto" | "manual";
         };
         RecruitmentResponse: {
+            /** @enum {string} */
+            addNewStudents: "ask" | "auto";
             periods: components["schemas"]["RecruitmentPeriodRecords"][];
             pityAuto: boolean;
             stacks: components["schemas"]["RecruitmentStacks"];
             stats: components["schemas"]["RecruitmentStats"];
         };
         RecruitmentSettings: {
-            pityAuto: boolean;
+            /** @enum {string|null} */
+            addNewStudents?: "ask" | "auto" | null;
+            pityAuto?: boolean | null;
         };
         RecruitmentStackNow: {
             /** Format: int64 */
@@ -2131,6 +2140,7 @@ export interface components {
             star3: number;
         };
         RecruitmentStudentRequest: {
+            isNew?: boolean | null;
             /** @enum {string|null} */
             pityTag?: "natural" | "half" | "ceiling" | null;
             /** Format: int32 */
@@ -2140,7 +2150,7 @@ export interface components {
             /** Format: int64 */
             bannerId?: number | null;
             /** @enum {string} */
-            code: "endStackRange" | "pastCeiling" | "endStackNoPickup" | "ceilingMissed" | "halfFailureWithoutOther" | "star3CountMismatch" | "startStackDiffers" | "missingRecord" | "sameScopeInPeriod" | "otherScopeEnd" | "exchangesBeyondPoints";
+            code: "endStackRange" | "pastCeiling" | "endStackNoPickup" | "ceilingMissed" | "halfFailureWithoutOther" | "startStackDiffers" | "missingRecord" | "sameScopeInPeriod" | "otherScopeEnd" | "exchangesBeyondPoints";
             /** Format: int32 */
             value?: number | null;
         };

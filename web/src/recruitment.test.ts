@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RecruitmentPeriodRecords, Student } from './api';
 import {
+  addCopy,
   bannerLabel,
   bannerStack,
   digitsOnly,
@@ -8,16 +9,22 @@ import {
   filterPeriods,
   formOf,
   gemsText,
+  groupCopies,
   manualReasonText,
   mileageText,
   oneFormPerStudent,
   periodText,
   pullSplit,
   rekind,
+  removeCopy,
   requestOf,
   resultTags,
   savedText,
+  setNew,
   stackDistance,
+  star3Of,
+  storedCount,
+  switchUnnamed,
   validate,
   warningText,
 } from './recruitment';
@@ -146,7 +153,6 @@ describe('the periods', () => {
 describe('the warnings', () => {
   const ctx = {
     scopeLabel: '통상 스택',
-    star3Count: 3,
     startStack: 45,
     names: (id: number) => (id === 7 ? '코토네 픽업' : null),
   };
@@ -163,10 +169,6 @@ describe('the warnings', () => {
     expect(warningText({ code: 'missingRecord', bannerId: 8 }, ctx)).toEqual([
       '기록하지 않은 배너가 있어요.',
       '그 배너에서도 모집했나요?',
-    ]);
-    expect(warningText({ code: 'star3CountMismatch', value: 2 }, ctx)).toEqual([
-      '★3 수는 3명인데 고른 학생은 2명이에요.',
-      null,
     ]);
     expect(warningText({ code: 'otherScopeEnd', bannerId: 7, value: 28 }, ctx)).toEqual([
       '끝 스택이 한정 스택의 숫자와 같아요.',
@@ -207,14 +209,17 @@ describe('the form', () => {
     const saved = formOf(record({ memo: '메모' }), { value: 0 });
     expect(saved).toMatchObject({
       gemPulls: '50',
-      star3Count: '1',
+      // Named students: the count is theirs, nothing typed (old-rule plan 6.1).
+      star3Count: '',
       startStack: '37',
       endStack: '7',
       memo: '메모',
       // The rule's tag and count stay the rule's, to follow what is typed.
       halfFailures: '',
     });
-    expect(saved.students).toEqual([{ studentId: 101, kind: 'pickup', pityTag: null }]);
+    expect(saved.students).toEqual([
+      { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
+    ]);
     // The member's own tag and count stay as saved.
     const own = formOf(
       record({
@@ -240,6 +245,7 @@ describe('the form', () => {
   it('refuses no banner, numbers past their limits and more ★3 than pulls, in the form order', () => {
     const form = {
       ...formOf(null, { value: null }),
+      studentsUnnamed: true,
       gemPulls: '10000',
       star3Count: '3',
       endStack: '200',
@@ -251,6 +257,10 @@ describe('the form', () => {
     ]);
     expect(validate({ ...form, gemPulls: '2' }, 'full')).toEqual([
       { field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' },
+      { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },
+    ]);
+    // With students named the count is theirs: nothing to refuse.
+    expect(validate({ ...form, gemPulls: '2', studentsUnnamed: false }, 'full')).toEqual([
       { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },
     ]);
     // A banner with no stack ignores its stack fields.
@@ -267,9 +277,8 @@ describe('the form', () => {
       gemPulls: 50,
       ticketPulls: 0,
       freePulls: 10,
-      star3Count: 1,
       studentsUnnamed: false,
-      students: [{ studentId: 101, pityTag: null }],
+      students: [{ studentId: 101, pityTag: null, isNew: false }],
       startStack: 37,
       endStack: 7,
       manualHalfFailures: null,
@@ -281,18 +290,21 @@ describe('the form', () => {
         ...form,
         startStack: '',
         halfFailures: '2',
-        students: [{ studentId: 101, kind: 'pickup', pityTag: 'half' }],
+        students: [{ studentId: 101, kind: 'pickup', pityTag: 'half', isNew: true }],
       },
       'endOnly',
       true,
     );
     expect(manual).toMatchObject({
-      students: [{ studentId: 101, pityTag: 'half' }],
+      students: [{ studentId: 101, pityTag: 'half', isNew: true }],
       startStack: null,
       endStack: 7,
       manualHalfFailures: 2,
     });
-    expect(requestOf({ ...form, studentsUnnamed: true }, 'none', true)).toMatchObject({
+    expect(
+      requestOf({ ...form, studentsUnnamed: true, star3Count: '2' }, 'none', true),
+    ).toMatchObject({
+      star3Count: 2,
       students: [],
       startStack: null,
       endStack: null,
@@ -305,14 +317,14 @@ describe('a banner change', () => {
     expect(
       rekind(
         [
-          { studentId: 7, kind: 'pickup', pityTag: 'half' },
-          { studentId: 101, kind: 'other', pityTag: null },
+          { studentId: 7, kind: 'pickup', pityTag: 'half', isNew: true },
+          { studentId: 101, kind: 'other', pityTag: null, isNew: false },
         ],
         [101],
       ),
     ).toEqual([
-      { studentId: 7, kind: 'other', pityTag: null },
-      { studentId: 101, kind: 'pickup', pityTag: null },
+      { studentId: 7, kind: 'other', pityTag: null, isNew: true },
+      { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
     ]);
   });
 });
@@ -359,5 +371,79 @@ describe('oneFormPerStudent', () => {
     ];
     expect(ids(oneFormPerStudent(both))).toEqual([1]);
     expect(ids(oneFormPerStudent([student(2, { linkedStudentId: 1 }), student(1)]))).toEqual([1]);
+  });
+});
+
+describe('the ★3 picks (direction.md 72.2, 72.3; old-rule plan 6, 6.1, 7.3)', () => {
+  const pick = (studentId: number, isNew = false) => ({
+    studentId,
+    kind: 'other' as const,
+    pityTag: null,
+    isNew,
+  });
+
+  it('groups the copies of a student into one tile, in the order first added', () => {
+    expect(groupCopies([pick(5, true), pick(7), pick(5, true)])).toEqual([
+      { studentId: 5, count: 2, isNew: true, kind: 'other' },
+      { studentId: 7, count: 1, isNew: false, kind: 'other' },
+    ]);
+  });
+
+  it('adds a copy with the tile New it has, and takes the last copy out, New going with the last', () => {
+    const one = addCopy([], 5, 'other', true);
+    expect(one).toEqual([pick(5, true)]);
+    // The member had turned New off: a second copy keeps it off.
+    const two = addCopy(setNew(one, 5, false), 5, 'other', true);
+    expect(groupCopies(two)).toEqual([{ studentId: 5, count: 2, isNew: false, kind: 'other' }]);
+    expect(removeCopy(two, 5)).toEqual([pick(5, false)]);
+    expect(removeCopy(removeCopy(two, 5), 5)).toEqual([]);
+  });
+
+  it('counts the picked copies, or the typed count with the students unnamed', () => {
+    const form = { ...formOf(null, { value: null }), students: [pick(5), pick(5), pick(7)] };
+    expect(star3Of(form)).toBe(3);
+    expect(star3Of({ ...form, studentsUnnamed: true, star3Count: '1' })).toBe(1);
+  });
+
+  it('prefills the typed count on switching on, drops it on switching off, and keeps the students', () => {
+    const form = { ...formOf(null, { value: null }), students: [pick(5), pick(7)] };
+    const on = switchUnnamed(form, true);
+    expect(on).toMatchObject({ studentsUnnamed: true, star3Count: '2' });
+    expect(on.students).toHaveLength(2);
+    const off = switchUnnamed({ ...on, star3Count: '9' }, false);
+    expect(off).toMatchObject({ studentsUnnamed: false, star3Count: '' });
+    expect(off.students).toHaveLength(2);
+  });
+
+  it('sends no ★3 count with named students, and the New mark of each', () => {
+    const form = {
+      ...formOf(null, { value: null }),
+      gemPulls: '10',
+      star3Count: '4',
+      students: [pick(5, true), pick(5, true)],
+    };
+    const named = requestOf(form, 'none', false);
+    expect('star3Count' in named).toBe(false);
+    expect(named.students).toEqual([
+      { studentId: 5, pityTag: null, isNew: true },
+      { studentId: 5, pityTag: null, isNew: true },
+    ]);
+  });
+
+  it('opens New per student from any copy, and shows a stored count that differs until changed', () => {
+    const saved = record({
+      star3Count: 3,
+      students: [
+        { studentId: 101, kind: 'pickup', pityTag: null, tagSource: 'auto', isNew: true },
+        { studentId: 101, kind: 'pickup', pityTag: null, tagSource: 'auto', isNew: false },
+      ],
+    });
+    const form = formOf(saved, { value: 0 });
+    expect(form.students.map((each) => each.isNew)).toEqual([true, true]);
+    expect(storedCount(saved, form)).toBe(3);
+    expect(storedCount(saved, { ...form, students: removeCopy(form.students, 101) })).toBeNull();
+    expect(
+      storedCount(record({ star3Count: 1 }), formOf(record({ star3Count: 1 }), { value: 0 })),
+    ).toBeNull();
   });
 });

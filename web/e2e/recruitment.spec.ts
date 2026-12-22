@@ -99,13 +99,33 @@ type Sent = { method: string; url: string; body: unknown };
 /** Serves the made-up API and keeps every write. */
 async function serve(
   page: Page,
-  { empty = false, stats = {} as Record<string, unknown> } = {},
+  {
+    empty = false,
+    stats = {} as Record<string, unknown>,
+    more = [] as ReturnType<typeof student>[],
+    owned = [] as number[],
+  } = {},
 ): Promise<Sent[]> {
   const sent: Sent[] = [];
-  const students = [LONG, PLAIN, FRESH].map((b) => student(b.pickups[0].id, b.pickups[0].name));
+  const students = [
+    ...[LONG, PLAIN, FRESH].map((b) => student(b.pickups[0].id, b.pickups[0].name)),
+    ...more,
+  ];
   await page.route(`**${ART}`, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
   await page.route('**/api/v1/students', (route) =>
     route.fulfill({ json: { students, anyReleasedOn: false } }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: owned.map((studentId) => ({
+          studentId,
+          spec: { star: 3 },
+          recruitedOn: '2026-12-01',
+          updatedAt: '2026-12-01T00:00:00Z',
+        })),
+      },
+    }),
   );
   await page.route('**/api/v1/me/recruitment', (route) =>
     route.fulfill({
@@ -125,6 +145,7 @@ async function serve(
               },
             ],
         pityAuto: true,
+        addNewStudents: 'ask',
         stacks: empty
           ? { regular: null, special: null }
           : { regular: { bannerId: 1, endStack: 7 }, special: { bannerId: 2, endStack: 77 } },
@@ -524,8 +545,16 @@ test('large counts fit on a phone: 통계 labels on one line, apart, and 9999 in
       expect.soft(fits, `9999 in ${name} at ${width}`).toMatch(/true$/);
     }
     await expect(main.locator('.rr-sum')).toContainText('29997회');
-    // Only the pull row hides its unit: ★3 keeps its own.
-    await expect(main.locator('.rr-star-row .rr-unit')).toBeVisible();
+    // With the students unnamed, the typed ★3 count fits its pull-sized number too (72.2).
+    await main.getByRole('switch', { name: '학생은 적지 않기' }).check();
+    const star3 = main.getByRole('textbox', { name: '★3 학생 수' });
+    await star3.fill('29997');
+    expect
+      .soft(
+        await star3.evaluate((input) => input.scrollWidth <= input.clientWidth),
+        `★3 학생 수 at ${width}`,
+      )
+      .toBe(true);
     expect
       .soft(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -560,5 +589,117 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
     }
     expect.soft(seen, `tab order at ${width}`).toEqual([...seen].sort((a, b) => a - b));
     expect.soft(new Set(seen), `the records and the setting at ${width}`).toEqual(new Set([1, 3]));
+  }
+});
+
+// ---- 나온 ★3 rebuilt (direction.md 72) ----
+
+/** Made-up ★3 students, the names as long as real ones get. */
+const MORE = Array.from({ length: 30 }, (_, i) =>
+  student(
+    80_001 + i,
+    i % 3 === 0 ? `세리나${i}(크리스마스)` : i % 3 === 1 ? `학생${i}` : `미카${i}(수영복)`,
+  ),
+);
+
+/** How many tiles share the first row of a list, and the names cut in it. */
+async function rowOf(page: Page, list: string): Promise<{ perRow: number; cut: string[] }> {
+  return page.locator(list).evaluate((ul) => {
+    const items = [...ul.children] as HTMLElement[];
+    const top = Math.round(items[0].getBoundingClientRect().top);
+    const perRow = items.filter((li) => Math.round(li.getBoundingClientRect().top) === top).length;
+    const cut = [...ul.querySelectorAll<HTMLElement>('.portrait-name')]
+      .filter((name) => name.scrollWidth > name.clientWidth + 1)
+      .map((name) => name.title);
+    return { perRow, cut };
+  });
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the ★3 picker fits, its text actions are big enough, and the help stays on screen (${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await page.emulateMedia({ colorScheme: scheme });
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page, { more: MORE, owned: [MORE[0].id] });
+    await page.goto('/me/recruitment/1');
+    const main = page.getByRole('main');
+    const grid = main.getByRole('list', { name: '★3 학생' });
+    await expect(grid).toBeVisible();
+    // An owned student set New brings the notice with its two text actions (72.3).
+    await grid.getByRole('button', { name: `${MORE[0].name} 추가` }).click();
+    await main.getByRole('button', { name: `${MORE[0].name} New 표시` }).click();
+    const keep = main.getByRole('button', { name: '그대로 두기' });
+    await expect(keep).toBeVisible();
+    for (const [width, least] of [
+      [320, 4],
+      [390, 4],
+      [1440, 7],
+      [1920, 7],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectFits(page, width, `★3 ${scheme} ${width}`);
+      const { perRow, cut } = await rowOf(page, '.rr-spick-grid');
+      expect.soft(perRow, `tiles per row at ${width}`).toBeGreaterThanOrEqual(least);
+      expect.soft(cut, `names whole at ${width}`).toEqual([]);
+      // 44px under a 40rem window, 28px from 40rem (72.3, 72.7).
+      for (const name of ['그대로 두기', 'New 끄기']) {
+        const height = (await main.getByRole('button', { name }).boundingBox())?.height ?? 0;
+        expect.soft(Math.round(height), `${name} at ${width}`).toBe(width < 640 ? 44 : 28);
+      }
+      // The "?" opens its bubble inside the window.
+      const help = main.getByRole('button', { name: '나온 ★3 도움말' });
+      await help.click();
+      const bubble = main.getByRole('note');
+      await expect(bubble).toBeVisible();
+      const box = await bubble.boundingBox();
+      expect
+        .soft(
+          (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= width,
+          `bubble at ${width}`,
+        )
+        .toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(bubble).toBeHidden();
+    }
+  });
+}
+
+test('바로 추가 brings the added notice and 되돌리기 to the top of the list (72.7)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const sent = await serve(page);
+  await page.route('**/api/v1/me/students/*', (route) => {
+    const request = route.request();
+    sent.push({ method: request.method(), url: request.url(), body: null });
+    return route.fulfill({ status: 204 });
+  });
+  // The form hands the list what the save added, as after a save with 바로 추가.
+  await page.goto('/me/recruitment');
+  await page.evaluate(() => {
+    window.history.replaceState(
+      {
+        usr: {
+          added: [
+            { studentId: 90001, name: '세리나(크리스마스)', updatedAt: '2026-12-01T00:00:00Z' },
+          ],
+        },
+        key: 'x',
+        idx: 0,
+      },
+      '',
+    );
+  });
+  await page.reload();
+  const notice = page.getByRole('status').filter({ hasText: '내 학생에 추가했어요.' });
+  await expect(notice).toBeVisible();
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const height =
+      (await notice.getByRole('button', { name: '되돌리기' }).boundingBox())?.height ?? 0;
+    expect.soft(Math.round(height), `되돌리기 at ${width}`).toBe(width < 640 ? 44 : 28);
   }
 });

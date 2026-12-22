@@ -3,6 +3,7 @@ package mollu.archive.recruitment
 import jakarta.servlet.http.Cookie
 import mollu.archive.account.Role
 import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.MEMBER_STUDENTS
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
@@ -133,7 +134,7 @@ class RecruitmentApiTest : TacticDbTest() {
         }
         save(
             november,
-            """{"gemPulls": 100, "star3Count": 2, "endStack": 0,
+            """{"gemPulls": 100, "endStack": 0,
                "students": [{"studentId": $STRIKER_10001}, {"studentId": $STRIKER_9001}], "memo": "메모"}""",
         ).andExpect {
             status { isOk() }
@@ -146,7 +147,6 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.record.pityMode") { value("auto") }
             jsonPath("$.record.halfFailures") { value(0) }
             jsonPath("$.record.memo") { value("메모") }
-            jsonPath("$.record.warnings.length()") { value(0) }
         }
         // The next banner of the scope prefills from it; another value counts as typed.
         save(december, """{"gemPulls": 10, "endStack": 10}""").andExpect {
@@ -162,7 +162,7 @@ class RecruitmentApiTest : TacticDbTest() {
         // Replacing the November record moves the untyped December start along.
         save(
             november,
-            """{"gemPulls": 105, "star3Count": 1, "endStack": 5, "students": [{"studentId": $STRIKER_9001}]}""",
+            """{"gemPulls": 105, "endStack": 5, "students": [{"studentId": $STRIKER_9001}]}""",
         ).andExpect {
             jsonPath("$.record.students[0].pityTag") { value("half") }
             jsonPath("$.record.memo") { value(null) }
@@ -239,7 +239,7 @@ class RecruitmentApiTest : TacticDbTest() {
         // November is not recorded yet, so December's start is unknown and its pickup has no tag.
         save(
             december,
-            """{"gemPulls": 100, "star3Count": 2, "endStack": 0,
+            """{"gemPulls": 100, "endStack": 0,
                "students": [{"studentId": $STRIKER_10001}, {"studentId": $STRIKER_9001}]}""",
         ).andExpect {
             status { isOk() }
@@ -271,7 +271,7 @@ class RecruitmentApiTest : TacticDbTest() {
         // A re-save: the students already in keep theirs; one new to the record is checked now.
         save(
             december,
-            """{"gemPulls": 100, "star3Count": 3, "endStack": 0, "students": [{"studentId": $STRIKER_10001},
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_10001},
                {"studentId": $STRIKER_9001}, {"studentId": $SPECIAL_20001}]}""",
         ).andExpect { status { isOk() } }
         assertEquals(listOf(false, true, true), newFlags(december))
@@ -292,7 +292,7 @@ class RecruitmentApiTest : TacticDbTest() {
     fun `the setting off makes every record manual, with the computed tags carried over`() {
         save(
             november,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]}""",
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]}""",
         )
         mockMvc
             .put("/api/v1/me/recruitment/settings") {
@@ -310,7 +310,7 @@ class RecruitmentApiTest : TacticDbTest() {
         // A tag of the member's own stays manual even with the setting back on.
         save(
             november,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0,
+            """{"gemPulls": 100, "endStack": 0,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "natural"}]}""",
         )
         mockMvc.put("/api/v1/me/recruitment/settings") {
@@ -360,7 +360,7 @@ class RecruitmentApiTest : TacticDbTest() {
     fun `only ★3 students are recorded, and a grade not imported yet passes`() {
         dsl.execute("update students set star_grade = 2 where id = $STRIKER_10001")
         val body = { id: Int ->
-            """{"gemPulls": 10, "star3Count": 1, "endStack": 10, "students": [{"studentId": $id}]}"""
+            """{"gemPulls": 10, "endStack": 10, "students": [{"studentId": $id}]}"""
         }
         save(november, body(STRIKER_10001)).andExpect { problem(400, "notStar3") }
         save(november, body(SPECIAL_20001)).andExpect { status { isOk() } }
@@ -377,7 +377,7 @@ class RecruitmentApiTest : TacticDbTest() {
         // The banner names the higher ID, so the rule is not "the lower ID".
         val forms = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "fes", "special", FORM_DEALER)
         val body = { id: Int ->
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $id}]}"""
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $id}]}"""
         }
         save(forms, body(FORM_TANKER)).andExpect {
             status { isOk() }
@@ -421,7 +421,7 @@ class RecruitmentApiTest : TacticDbTest() {
         val dealer = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "fes", "special", FORM_DEALER)
         val tanker = banner(period("2026-11-04T02:00:00Z", "2026-11-11T02:00:00Z"), "pickup", "none", FORM_TANKER)
         val both = """{"studentId": $FORM_DEALER}, {"studentId": $FORM_TANKER}"""
-        save(dealer, """{"gemPulls": 100, "star3Count": 2, "endStack": 0, "students": [$both]}""").andExpect {
+        save(dealer, """{"gemPulls": 100, "endStack": 0, "students": [$both]}""").andExpect {
             status { isOk() }
             jsonPath("$.record.students.length()") { value(2) }
             jsonPath("$.record.students[0].kind") { value("pickup") }
@@ -437,7 +437,7 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.record.students[0].studentId") { value(kept) }
             jsonPath("$.record.students[1].studentId") { value(kept) }
         }
-        save(tanker, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $FORM_DEALER}]}""").andExpect {
+        save(tanker, """{"gemPulls": 10, "students": [{"studentId": $FORM_DEALER}]}""").andExpect {
             status { isOk() }
             jsonPath("$.banner.pickups[0].id") { value(kept) }
             jsonPath("$.record.students[0].studentId") { value(kept) }
@@ -503,7 +503,7 @@ class RecruitmentApiTest : TacticDbTest() {
         // c = 100: the rule's tag is half and its count 0. The form sends them back unchanged.
         save(
             november,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "manualHalfFailures": 0,
+            """{"gemPulls": 100, "endStack": 0, "manualHalfFailures": 0,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""",
         ).andExpect {
             status { isOk() }
@@ -518,7 +518,7 @@ class RecruitmentApiTest : TacticDbTest() {
     fun `a 반천장 실패 count of the member's own alone makes the record manual`() {
         save(
             november,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "manualHalfFailures": 1,
+            """{"gemPulls": 100, "endStack": 0, "manualHalfFailures": 1,
                "students": [{"studentId": $STRIKER_9001}]}""",
         ).andExpect {
             jsonPath("$.record.manualReason") { value("ownChoice") }
@@ -532,7 +532,7 @@ class RecruitmentApiTest : TacticDbTest() {
     @Test
     fun `a record holds at most 100 students, a memo no NUL, and a far page is empty`() {
         val many = (1..101).joinToString(",") { """{"studentId": $STRIKER_9001}""" }
-        save(november, """{"gemPulls": 9999, "star3Count": 101, "students": [$many]}""").andExpect {
+        save(november, """{"gemPulls": 9999, "students": [$many]}""").andExpect {
             problem(400, "invalidStudents")
         }
         save(november, """{"gemPulls": 1, "memo": "a\u0000b"}""").andExpect { problem(400, "invalidMemo") }
@@ -573,7 +573,7 @@ class RecruitmentApiTest : TacticDbTest() {
 
     @Test
     fun `직접 고르기 keeps the record manual with the rule's values until the setting is turned back on`() {
-        val pinned = """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]"""
+        val pinned = """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]"""
         save(november, "$pinned, \"ownChoice\": true}").andExpect {
             jsonPath("$.record.ownChoice") { value(true) }
             jsonPath("$.record.manualReason") { value("ownChoice") }
@@ -602,7 +602,7 @@ class RecruitmentApiTest : TacticDbTest() {
         // c = 100 from the prefill 0: the rule says half. The member pins it and sets their own count.
         save(
             november,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "manualHalfFailures": 2, "ownChoice": true,
+            """{"gemPulls": 100, "endStack": 0, "manualHalfFailures": 2, "ownChoice": true,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""",
         ).andExpect { jsonPath("$.record.students[0].pityTag") { value("half") } }
         // The earlier record now ends at 30, so the rule would say natural (c = 130).
@@ -629,7 +629,7 @@ class RecruitmentApiTest : TacticDbTest() {
     fun `re-saving a pinned record keeps its snapshot unless its own rule inputs change`() {
         val october = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "pickup", "regular", STRIKER_10001)
         save(october, """{"gemPulls": 10, "endStack": 0}""")
-        val pinned = """"gemPulls": 100, "star3Count": 1, "endStack": 0, "ownChoice": true"""
+        val pinned = """"gemPulls": 100, "endStack": 0, "ownChoice": true"""
         // c = 100 from the prefill 0: the rule says half, and the member pins it.
         save(november, """{$pinned, "students": [{"studentId": $STRIKER_9001, "pityTag": "half"}]}""")
         // The earlier record now ends at 30: the rule would say natural, the pin keeps half.
@@ -654,7 +654,7 @@ class RecruitmentApiTest : TacticDbTest() {
             .andExpect { jsonPath("$.record.students[0].pityTag") { value("natural") } }
         save(
             november,
-            """{"gemPulls": 70, "star3Count": 1, "endStack": 0, "ownChoice": true,
+            """{"gemPulls": 70, "endStack": 0, "ownChoice": true,
                "students": [{"studentId": $STRIKER_9001}]}""",
         ).andExpect {
             jsonPath("$.record.students[0].pityTag") { value("half") }
@@ -668,7 +668,7 @@ class RecruitmentApiTest : TacticDbTest() {
         save(october, """{"gemPulls": 10, "endStack": 0}""")
         // c = 100: the rule says half; the member pins ceiling of their own.
         val pinned =
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "ownChoice": true, "memo": "메모",
+            """{"gemPulls": 100, "endStack": 0, "ownChoice": true, "memo": "메모",
                "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}]}"""
         save(november, pinned)
         // The earlier record now ends at 100, so the rule says ceiling too (c = 200).
@@ -686,7 +686,7 @@ class RecruitmentApiTest : TacticDbTest() {
         save(october, """{"gemPulls": 10, "endStack": 0}""")
         // c = 100: the rule says half; the member sets ceiling (no pin).
         val own =
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "memo": "메모",
+            """{"gemPulls": 100, "endStack": 0, "memo": "메모",
                "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}]}"""
         save(november, own)
         // The earlier record now ends at 100, so the rule says ceiling too (c = 200).
@@ -698,5 +698,139 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.record.students[0].pityTag") { value("ceiling") }
             jsonPath("$.record.students[0].tagSource") { value("manual") }
         }
+    }
+
+    private fun setting(body: String) =
+        mockMvc.put("/api/v1/me/recruitment/settings") {
+            cookie(member)
+            with(mockMvc.withCsrf())
+            contentType = MediaType.APPLICATION_JSON
+            content = body
+        }
+
+    private fun ownedIds(): List<Int> =
+        dsl
+            .select(MEMBER_STUDENTS.STUDENT_ID)
+            .from(MEMBER_STUDENTS)
+            .where(MEMBER_STUDENTS.USER_ID.eq(memberId))
+            .orderBy(MEMBER_STUDENTS.STUDENT_ID)
+            .fetch { it.value1()!! }
+
+    /** Old-rule plan 6.1: the ★3 count is the students named, typed only with 학생은 적지 않기. */
+    @Test
+    fun `the ★3 count is the copies named, and typed only with the students unnamed`() {
+        save(
+            november,
+            """{"gemPulls": 10, "endStack": 8, "students": [{"studentId": $STRIKER_9001}, {"studentId": $STRIKER_9001}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.star3Count") { value(2) }
+        }
+        // A count sent beside the students is a stale client: refused, nothing saved.
+        save(november, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $STRIKER_9001}]}""")
+            .andExpect { problem(400, "invalidStar3Count") }
+        // Unnamed: the count is required, at most the pulls, and no student is kept.
+        save(november, """{"gemPulls": 10, "studentsUnnamed": true}""").andExpect { problem(400, "invalidStar3Count") }
+        save(november, """{"gemPulls": 10, "studentsUnnamed": true, "star3Count": 11}""")
+            .andExpect { problem(400, "invalidStar3Count") }
+        save(
+            november,
+            """{"gemPulls": 10, "studentsUnnamed": true, "star3Count": 3, "students": [{"studentId": $STRIKER_9001}]}""",
+        ).andExpect {
+            status { isOk() }
+            jsonPath("$.record.star3Count") { value(3) }
+            jsonPath("$.record.studentsUnnamed") { value(true) }
+            jsonPath("$.record.students.length()") { value(0) }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+    }
+
+    /** Old-rule plan 7.3: the member sets or clears New; one per student per record. */
+    @Test
+    fun `New is the member's mark when sent, once per student, and an owned student keeps it`() {
+        own(STRIKER_9001)
+        save(
+            december,
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001, "isNew": true},
+               {"studentId": $STRIKER_10001, "isNew": false}, {"studentId": $STRIKER_9001}]}""",
+        ).andExpect { status { isOk() } }
+        assertEquals(listOf(true, false, false), newFlags(december))
+        // Left out on a re-save: kept as stored.
+        save(
+            december,
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001},
+               {"studentId": $STRIKER_10001}, {"studentId": $STRIKER_9001}]}""",
+        ).andExpect { status { isOk() } }
+        assertEquals(listOf(true, false, false), newFlags(december))
+        // Down to one copy keeps it; the last copy gone and back takes the automatic rule again.
+        save(december, """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]}""")
+        assertEquals(listOf(true), newFlags(december))
+        save(december, """{"gemPulls": 100, "endStack": 0}""")
+        save(december, """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]}""")
+        assertEquals(listOf(false), newFlags(december))
+    }
+
+    /** Old-rule plan 7.3: a save offers its New students not in 내 학생, once per record. */
+    @Test
+    fun `a save offers the New students not owned once, and a declined one is not offered on edit`() {
+        own(STRIKER_10001)
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.addNewStudents") { value("ask") }
+        }
+        val body =
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001},
+               {"studentId": $STRIKER_10001, "isNew": true}, {"studentId": $SPECIAL_20001, "isNew": false}]}"""
+        save(december, body).andExpect {
+            status { isOk() }
+            jsonPath("$.newStudents.offered.length()") { value(1) }
+            jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+            jsonPath("$.newStudents.added.length()") { value(0) }
+        }
+        assertEquals(listOf(STRIKER_10001), ownedIds())
+        // Skipped (nothing added): the next save asks nothing.
+        save(december, body).andExpect { jsonPath("$.newStudents.offered.length()") { value(0) } }
+        mockMvc.get("/api/v1/me/recruitment/records/$december") { cookie(member) }.andExpect {
+            jsonPath("$.newStudents") { value(null) }
+        }
+        // A student newly set New is offered on that edit.
+        save(
+            december,
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001},
+               {"studentId": $STRIKER_10001}, {"studentId": $SPECIAL_20001, "isNew": true}]}""",
+        ).andExpect {
+            jsonPath("$.newStudents.offered.length()") { value(1) }
+            jsonPath("$.newStudents.offered[0]") { value(SPECIAL_20001) }
+        }
+    }
+
+    /** Old-rule plan 7.3: 바로 추가 adds at the save, ★3 on the banner's Korean start; ask comes back. */
+    @Test
+    fun `with auto a save adds the New students, the setting returns to ask, and a deleted record keeps them`() {
+        setting("""{"addNewStudents": "auto"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.addNewStudents") { value("auto") }
+            jsonPath("$.pityAuto") { value(true) }
+        }
+        save(november, """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_9001}]}""")
+            .andExpect {
+                status { isOk() }
+                jsonPath("$.newStudents.offered.length()") { value(1) }
+                jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+                jsonPath("$.newStudents.added[0].studentId") { value(STRIKER_9001) }
+                jsonPath("$.newStudents.added[0].spec.star") { value(3) }
+                jsonPath("$.newStudents.added[0].recruitedOn") { value("2026-11-18") }
+            }
+        assertEquals(listOf(STRIKER_9001), ownedIds())
+        setting("""{"addNewStudents": "ask"}""").andExpect { jsonPath("$.addNewStudents") { value("ask") } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.addNewStudents") { value("ask") }
+            jsonPath("$.pityAuto") { value(true) }
+        }
+        mockMvc
+            .delete("/api/v1/me/recruitment/records/$november") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+            }.andExpect { status { isNoContent() } }
+        assertEquals(listOf(STRIKER_9001), ownedIds())
     }
 }

@@ -1,5 +1,7 @@
 package mollu.archive.recruitment
 
+import mollu.archive.mystudents.MyStudent
+import mollu.archive.tactic.document.CodeValue
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.web.ErrorResponseException
@@ -61,7 +63,10 @@ data class RecruitmentRecordStudent(
     val pityTag: PityTag?,
     /** `manual` when the member chose [pityTag]. */
     val tagSource: PitySource,
-    /** NEW: not in 내 학생 when it first entered this record (my students plan 6); never derived again. */
+    /**
+     * NEW: by default not in 내 학생 when it first entered this record (my students plan 6), or as the
+     * member set it (old-rule plan 7.3). One per student per record: only on the student's first entry.
+     */
     val isNew: Boolean,
 )
 
@@ -101,7 +106,31 @@ data class RecruitmentRecordPage(
     val prefill: StackPrefill,
     /** Null when the member has no record of the banner yet. */
     val record: RecruitmentRecord?,
+    /** Only in the answer of a save: the New students offered for 내 학생 (old-rule plan 7.3); null on `GET`. */
+    val newStudents: RecruitmentNewStudents? = null,
 )
+
+/**
+ * After a save (old-rule plan 7.3): the record's New students not in 내 학생 and not offered before for
+ * this record, now marked offered. With [AddNewStudents.ASK] the screen asks; with [AddNewStudents.AUTO]
+ * they are already added ([added], as `POST /me/students/add` with ★3 and the banner's Korean start).
+ */
+data class RecruitmentNewStudents(
+    val offered: List<Int>,
+    /** The 내 학생 rows this save created; empty with [AddNewStudents.ASK]. 되돌리기 deletes the unchanged ones. */
+    val added: List<MyStudent>,
+)
+
+/** The member's "New 학생을 내 학생에" setting (old-rule plan 7.3). */
+enum class AddNewStudents(
+    override val code: String,
+) : CodeValue {
+    /** 매번 묻기 */
+    ASK("ask"),
+
+    /** 바로 추가 */
+    AUTO("auto"),
+}
 
 /**
  * The old rule's block of a period before 2026-11-10 11:00 KST (old-rule plan 3.2, 3.3): its 모집
@@ -179,6 +208,7 @@ data class RecruitmentStacks(
 /** `GET /me/recruitment`. */
 data class RecruitmentResponse(
     val pityAuto: Boolean,
+    val addNewStudents: AddNewStudents,
     val stacks: RecruitmentStacks,
     val stats: RecruitmentStats,
     /** Newest first; only periods with a record. */
@@ -189,6 +219,11 @@ data class RecruitmentStudentRequest(
     val studentId: Int,
     /** The member's own tag, only on this banner's pickup student; null, or the rule's tag, takes the rule's. */
     val pityTag: PityTag? = null,
+    /**
+     * The member's New mark (old-rule plan 7.3); the student's first entry that has one counts. Null on every
+     * entry of a student: kept as stored, or for a student new to the record, New when not in 내 학생.
+     */
+    val isNew: Boolean? = null,
 )
 
 /** `PUT /me/recruitment/records/{bannerId}`. Limits: spec 6.5. */
@@ -196,7 +231,8 @@ data class RecruitmentRecordRequest(
     val gemPulls: Int = 0,
     val ticketPulls: Int = 0,
     val freePulls: Int = 0,
-    val star3Count: Int = 0,
+    /** Only with [studentsUnnamed], then required (0 to the pulls); otherwise the count is the students named. */
+    val star3Count: Int? = null,
     val studentsUnnamed: Boolean = false,
     /** Ignored when [studentsUnnamed]. */
     val students: List<RecruitmentStudentRequest> = emptyList(),
@@ -255,7 +291,10 @@ data class AdminRecruitmentBannersResponse(
 
 /** `PUT /me/recruitment/settings`. */
 data class RecruitmentSettings(
-    val pityAuto: Boolean,
+    /** Left out: unchanged. */
+    val pityAuto: Boolean? = null,
+    /** Left out: unchanged. */
+    val addNewStudents: AddNewStudents? = null,
 )
 
 enum class RecruitmentError(
@@ -274,7 +313,11 @@ enum class RecruitmentError(
     ),
     INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "Unknown banner type."),
     INVALID_PULLS(HttpStatus.BAD_REQUEST, "invalidPulls", "Each pull count is 0 to 9999."),
-    INVALID_STAR3_COUNT(HttpStatus.BAD_REQUEST, "invalidStar3Count", "The ★3 count is 0 to the total pulls."),
+    INVALID_STAR3_COUNT(
+        HttpStatus.BAD_REQUEST,
+        "invalidStar3Count",
+        "The ★3 count is sent only with studentsUnnamed, then 0 to the total pulls.",
+    ),
     INVALID_STACK(HttpStatus.BAD_REQUEST, "invalidStack", "A stack is 0 to 199."),
     INVALID_STUDENTS(
         HttpStatus.BAD_REQUEST,

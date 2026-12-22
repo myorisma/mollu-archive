@@ -1,8 +1,11 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useAccount } from '../account';
 import {
+  type AddNewStudents,
+  addMyStudents,
   deleteRecruitmentRecord,
+  fetchMyStudents,
   fetchRecruitment,
   fetchRecruitmentBanners,
   fetchRecruitmentRecord,
@@ -11,28 +14,30 @@ import {
   type RecruitmentRecordPage,
   type Student,
   saveRecruitmentRecord,
+  saveRecruitmentSettings,
 } from '../api';
 import { ConfirmDialog } from '../components/Dialog';
-import { StudentPicker } from '../components/editor/StudentPicker';
 import { useGameButton } from '../components/GameButton';
 import { GoHome, VisitorGuide } from '../components/Guards';
 import { IgField, IgTextArea } from '../components/IgField';
+import { InlineHelp } from '../components/InlineHelp';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
 import {
   ChipFace,
   Dotted,
   EventBand,
-  KIND_WORDS,
   ResultTags,
   ScopeLabel,
   StackChange,
   scopeClass,
 } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
+import { StarPicks } from '../components/recruitment/StarPicks';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 import {
+  addCopy,
   bannerLabel,
   bannerStack,
   digitsOnly,
@@ -55,18 +60,22 @@ import {
   pickupNames,
   type RecordForm,
   rekind,
+  removeCopy,
   requestOf,
   resultSentence,
   SCOPE_LABELS,
   scopeOf,
+  setNew,
+  star3Of,
+  storedCount,
+  switchUnnamed,
   TAG_LABELS,
   validate,
   warningText,
 } from '../recruitment';
-import { TacticNames } from '../tactic/names';
 import { copulaOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
-import { httpText, type SavedState } from './RecruitmentPage';
+import { type AddedStudent, httpText, type SavedState } from './RecruitmentPage';
 
 const LIST = '/me/recruitment';
 
@@ -103,19 +112,39 @@ export function RecruitmentFormPage() {
 
 type Context = {
   students: Map<number, Student>;
-  /** The picker's students: one per student, of two 폼 the one the banners name. */
-  oneForm: Student[];
-  names: TacticNames;
+  /** The picker's ★3 students: one per student, of two 폼 the one the banners name. */
+  star3: Student[];
+  /** 내 학생, for the New default, the picker's "내 학생" and the owned notice (72.3). */
+  owned: Set<number>;
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
+  /** The old rule's exchanged students by period ID (72.6). */
+  exchanges: Map<number, string[]>;
   /** 천장 결과 자동 계산 (63.7). */
   pityAuto: boolean;
+  /** New 학생을 내 학생에 (72.6). */
+  addNewStudents: AddNewStudents;
 };
+
+/** After a save that has New students to offer (72.7): the question in the save area. */
+export type AskState = { ask?: { studentIds: number[]; recruitedOn: string } };
+
+const KST = 9 * 60 * 60 * 1000;
+const kstDay = (at: number) => new Date(at + KST).toISOString().slice(0, 10);
+
+/** 모집한 날 of an added New student: the banner's Korean start, not after today (plan 7.2). */
+function recruitedOnOf(banner: RecruitmentBanner): string {
+  const start = kstDay(Date.parse(banner.startsAt));
+  const today = kstDay(Date.now());
+  // ISO dates order as text: the earlier of the two.
+  return [start, today].sort()[0];
+}
 
 const fieldId = (field: FieldName) => `rr-field-${field}`;
 
 function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const navigate = useNavigate();
+  const askState = (useLocation().state as AskState | null)?.ask ?? null;
   const toast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
@@ -138,20 +167,28 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     Promise.all([
       fetchStudents(controller.signal),
       fetchRecruitment(controller.signal),
+      fetchMyStudents(controller.signal),
       bannerId === null ? null : fetchRecruitmentRecord(bannerId, controller.signal),
     ])
-      .then(([all, list, opened]) => {
-        const oneForm = oneFormPerStudent(all.students);
+      .then(([all, list, mine, opened]) => {
         setContext({
           students: new Map(all.students.map((student) => [student.id, student])),
-          oneForm,
-          names: new TacticNames(oneForm, []),
+          star3: oneFormPerStudent(all.students).filter((student) => student.starGrade === 3),
+          owned: new Set(mine.students.map((each) => each.studentId)),
           banners: new Map(
             list.periods.flatMap((period) =>
               period.records.map((record) => [record.banner.id, record.banner] as const),
             ),
           ),
+          exchanges: new Map(
+            list.periods.flatMap((period) =>
+              period.exchanges
+                ? [[period.id, period.exchanges.students.map((each) => each.name)] as const]
+                : [],
+            ),
+          ),
           pityAuto: list.pityAuto,
+          addNewStudents: list.addNewStudents,
         });
         if (opened) {
           setPage(opened);
@@ -293,9 +330,34 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     setSaveFailed(null);
     try {
       const manual = live !== null && live.reason !== null;
-      await saveRecruitmentRecord(page.banner.id, requestOf(form, stack, manual));
+      const saved = await saveRecruitmentRecord(page.banner.id, requestOf(form, stack, manual));
+      const offered = saved.newStudents?.offered ?? [];
+      const added = saved.newStudents?.added ?? [];
+      if (added.length === 0 && offered.length > 0) {
+        // 매번 묻기 (72.7): the question in the save area, at the record's own address.
+        setBusy(false);
+        setPage(saved);
+        navigate(`${LIST}/${page.banner.id}`, {
+          replace: true,
+          state: {
+            ask: { studentIds: offered, recruitedOn: recruitedOnOf(page.banner) },
+          } satisfies AskState,
+        });
+        return;
+      }
       toast('done', '기록을 저장했습니다.');
-      navigate(LIST, { state: { savedBanner: page.banner.id } satisfies SavedState });
+      navigate(LIST, {
+        state: {
+          savedBanner: page.banner.id,
+          added: added.map(
+            (each): AddedStudent => ({
+              studentId: each.studentId,
+              name: context?.students.get(each.studentId)?.name ?? '알 수 없는 학생',
+              updatedAt: each.updatedAt,
+            }),
+          ),
+        } satisfies SavedState,
+      });
     } catch (error) {
       setBusy(false);
       setSaveFailed(error);
@@ -362,6 +424,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                 form={form}
                 setForm={setForm}
                 context={context}
+                setContext={setContext}
                 errorOf={errorOf}
               />
             )}
@@ -373,6 +436,10 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
               form={form}
               context={context}
               busy={busy}
+              asked={askState}
+              onAnswered={() =>
+                navigate(LIST, { state: { savedBanner: page?.banner.id } satisfies SavedState })
+              }
               onDeleted={() => {
                 toast('done', '기록을 삭제했습니다.');
                 navigate(LIST);
@@ -526,6 +593,7 @@ function RecordFields({
   form,
   setForm,
   context,
+  setContext,
   errorOf,
 }: {
   page: RecruitmentRecordPage;
@@ -534,6 +602,7 @@ function RecordFields({
   form: RecordForm;
   setForm: SetForm;
   context: Context;
+  setContext: (change: (before: Context | null) => Context | null) => void;
   errorOf: (field: FieldName) => string | null;
 }) {
   const set = (change: Partial<RecordForm>) => setForm((before) => ({ ...before, ...change }));
@@ -585,13 +654,24 @@ function RecordFields({
         context={context}
         errorOf={errorOf}
       />
-      <StackPart
+      {/* No stack part for a banner before 2026-11-10 (72.1); its rule shows in 설정. */}
+      {bannerStack(page.banner) !== 'before' && (
+        <StackPart
+          page={page}
+          live={live}
+          form={form}
+          setForm={setForm}
+          context={context}
+          errorOf={errorOf}
+        />
+      )}
+      <SettingsPart
         page={page}
         live={live}
         form={form}
         setForm={setForm}
         context={context}
-        errorOf={errorOf}
+        setContext={setContext}
       />
       <Part title="메모" meta="나만 봐요">
         <IgTextArea
@@ -609,6 +689,30 @@ function RecordFields({
   );
 }
 
+/** Help text 3 (72.5): the 천장 terms, on 나온 ★3 and 천장 계산. */
+const TERMS = {
+  lines: [
+    '그냥 나옴: 100번째나 200번째가 아닌 모집에서 픽업 학생이 나왔어요.',
+    '반천장: 스택 100번째 모집에서 확정 ★3으로 픽업 학생이 나왔어요.',
+    '반천장 실패: 스택 100번째 모집의 확정 ★3이 픽업이 아닌 학생이었어요. 스택은 이어져서 200에서 픽업이 확정돼요.',
+    '천장: 스택 200에서 픽업 학생이 확정으로 나왔어요.',
+  ],
+  example: '예: 스택 100에서 픽업이 나오면 반천장, 120에서 나오면 그냥 나옴이에요.',
+};
+
+/** Help text 2 (72.5): the rule before 2026-11-10, its example with the banner's pickup. */
+const oldRule = (name: string) => ({
+  lines: [
+    '11월 10일 전 배너는 스택이 없었어요.',
+    '모집 1회마다 모집 포인트 1점이 쌓이고, 200점을 모으면 픽업 학생 한 명과 바꿀 수 있었어요.',
+  ],
+  example: `예: 200회 모집 → 포인트 200점 → ${name} 교환`,
+});
+
+/**
+ * 나온 ★3 (direction.md 72.2, 72.3): the head with the derived "★3 n명" and the 학생은 적지 않기
+ * switch; then the chosen list and the always-open picker, or with the switch on a typed count.
+ */
 function StarPart({
   page,
   otherPickupIds,
@@ -624,111 +728,256 @@ function StarPart({
   context: Context;
   errorOf: (field: FieldName) => string | null;
 }) {
-  const [choosing, setChoosing] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
+  const id = useId();
   const pickupIds = page.banner.pickups.map((pickup) => pickup.id);
-  const add = (studentId: number) =>
-    setForm((before) => ({
-      ...before,
-      students: [
-        ...before.students,
-        { studentId, kind: kindOf(studentId, pickupIds, otherPickupIds), pityTag: null },
-      ],
-    }));
-  const nameOf = (studentId: number) => context.students.get(studentId)?.name ?? '알 수 없는 학생';
+  const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
+  const stored = storedCount(page.record, form);
+  const typed = numberOf(form.star3Count);
+  const setTyped = (value: number) =>
+    setForm((before) => ({ ...before, star3Count: String(Math.max(0, Math.min(value, pulls))) }));
+  const countId = fieldId('star3Count');
+  const error = errorOf('star3Count');
   return (
-    <Part title="나온 ★3">
-      <div className="rr-star-row">
-        <NumberField
-          field="star3Count"
-          label="★3 수"
-          unit="명"
-          value={form.star3Count}
-          onChange={(star3Count) => setForm((before) => ({ ...before, star3Count }))}
-          error={errorOf('star3Count')}
-        />
-        <label className="check">
+    <section className={`surface rr-part rr-star3 ${scopeClass(page.banner)}`} aria-labelledby={id}>
+      <div className="rr-star3-head has-help">
+        <h2 id={id}>나온 ★3</h2>
+        <InlineHelp label="나온 ★3" lines={TERMS.lines} example={TERMS.example} />
+        {!form.studentsUnnamed && (
+          <output className="rr-tally" aria-live="polite">
+            ★3 <strong>{stored ?? star3Of(form)}명</strong>
+          </output>
+        )}
+        {!form.studentsUnnamed && stored !== null && <span className="rr-stored">저장된 수</span>}
+        <label className="rr-switch">
           <input
             type="checkbox"
+            role="switch"
+            aria-checked={form.studentsUnnamed}
             checked={form.studentsUnnamed}
-            onChange={(event) =>
-              setForm((before) => ({ ...before, studentsUnnamed: event.target.checked }))
-            }
+            onChange={(event) => setForm((before) => switchUnnamed(before, event.target.checked))}
           />
           <span>학생은 적지 않기</span>
         </label>
       </div>
-      {!form.studentsUnnamed && (
-        <>
-          <p className="rr-label">
-            어떤 학생이 나왔나요{' '}
-            <span className="rr-quiet">
-              {numberOf(form.star3Count)}명 중 {form.students.length}명
-            </span>
-          </p>
-          <ul className="rr-chips is-form">
-            {form.students.map((entry, index) => {
-              const name = nameOf(entry.studentId);
-              const word = KIND_WORDS[entry.kind];
-              return (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a duplicate is two chips of one student
-                <li key={index} className={`rr-chip is-${entry.kind}`}>
-                  <ChipFace url={context.students.get(entry.studentId)?.imageUrl} size={26} />
-                  <span className="rr-chip-name">{name}</span>
-                  {word && <span className="rr-chip-word">{word}</span>}
-                  <button
-                    type="button"
-                    className="rr-chip-remove"
-                    aria-label={`${name} 빼기`}
-                    onClick={() =>
-                      setForm((before) => ({
-                        ...before,
-                        students: before.students.filter((_, at) => at !== index),
-                      }))
-                    }
-                  >
-                    <span aria-hidden="true">×</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="rr-adds">
-            {page.banner.pickups.map((pickup) => (
+      {form.studentsUnnamed ? (
+        <div className="rr-unnamed">
+          <div className="field">
+            <label htmlFor={countId}>★3 학생 수</label>
+            <span className="rr-stepper">
               <button
-                key={pickup.id}
                 type="button"
-                className="rr-add"
-                onClick={() => add(pickup.id)}
+                aria-label="★3 학생 수 줄이기"
+                onClick={() => setTyped(typed - 1)}
               >
-                <span className="rr-add-shape">
-                  <ChipFace url={context.students.get(pickup.id)?.imageUrl} size={26} />+{' '}
-                  {pickup.name}
-                </span>
+                −
               </button>
-            ))}
-            <button ref={opener} type="button" className="rr-add" onClick={() => setChoosing(true)}>
-              <span className="rr-add-shape">+ 다른 ★3 학생 고르기</span>
-            </button>
+              <input
+                id={countId}
+                inputMode="numeric"
+                autoComplete="off"
+                value={form.star3Count}
+                aria-invalid={error !== null || undefined}
+                aria-describedby={error ? `${countId}-error` : undefined}
+                onChange={(event) =>
+                  setForm((before) => ({ ...before, star3Count: digitsOnly(event.target.value) }))
+                }
+              />
+              <button
+                type="button"
+                aria-label="★3 학생 수 늘리기"
+                onClick={() => setTyped(typed + 1)}
+              >
+                +
+              </button>
+            </span>
+            {error && (
+              <p id={`${countId}-error`} className="hint error">
+                {error}
+              </p>
+            )}
+          </div>
+          <p className="hint">
+            통계에는 수만 들어가요. 누가 나왔는지, New, 내 학생 추가는 기록하지 않아요.
           </p>
-        </>
-      )}
-      {choosing && (
-        <StudentPicker
-          title="★3 학생 고르기"
-          choices={context.oneForm
-            .filter((student) => student.starGrade === 3)
-            .map((student) => ({ student }))}
-          toNamed={(student) => context.names.student(student.id)}
-          onPick={(student) => {
-            setChoosing(false);
-            add(student.id);
-          }}
-          onClose={() => setChoosing(false)}
-          returnFocus={opener}
+        </div>
+      ) : (
+        <StarPicks
+          students={context.star3}
+          picks={form.students}
+          owned={context.owned}
+          pickupIds={pickupIds}
+          limit={pulls}
+          onAdd={(studentId) =>
+            setForm((before) => ({
+              ...before,
+              students: addCopy(
+                before.students,
+                studentId,
+                kindOf(studentId, pickupIds, otherPickupIds),
+                // New by default when the student is not in 내 학생 (old-rule plan 7.3).
+                !context.owned.has(studentId),
+              ),
+            }))
+          }
+          onRemove={(studentId) =>
+            setForm((before) => ({ ...before, students: removeCopy(before.students, studentId) }))
+          }
+          onNew={(studentId, isNew) =>
+            setForm((before) => ({
+              ...before,
+              students: setNew(before.students, studentId, isNew),
+            }))
+          }
         />
       )}
+    </section>
+  );
+}
+
+/**
+ * 설정 (direction.md 72.6): 천장 계산 (or, with the students unnamed, the 반천장 실패 count), New 학생을
+ * 내 학생에, and for a banner before 2026-11-10 the old rule's row with the period's exchange.
+ * The two settings are the member's: saved on change, as on the list.
+ */
+function SettingsPart({
+  page,
+  live,
+  form,
+  setForm,
+  context,
+  setContext,
+}: {
+  page: RecruitmentRecordPage;
+  live: Live;
+  form: RecordForm;
+  setForm: SetForm;
+  context: Context;
+  setContext: (change: (before: Context | null) => Context | null) => void;
+}) {
+  const toast = useToast();
+  const pityId = useId();
+  const addId = useId();
+  const [pending, setPending] = useState(false);
+  const old = bannerStack(page.banner) === 'before';
+  const exchanged = context.exchanges.get(page.banner.periodId) ?? [];
+  async function save(change: { pityAuto?: boolean; addNewStudents?: AddNewStudents }) {
+    if (pending) return;
+    setPending(true);
+    try {
+      await saveRecruitmentSettings(change);
+      setContext((before) => before && { ...before, ...change });
+    } catch (error) {
+      toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Part title="설정">
+      <div className="rr-settings">
+        {!old && (
+          <div className="rr-setting-row has-help">
+            <span className="rr-setting-label">
+              <span id={pityId}>{form.studentsUnnamed ? '반천장 실패' : '천장 계산'}</span>
+              <InlineHelp label="천장 계산" lines={TERMS.lines} example={TERMS.example} />
+            </span>
+            {form.studentsUnnamed ? (
+              <HalfFailures live={live} form={form} setForm={setForm} labelId={pityId} />
+            ) : (
+              <TogglePlate<'auto' | 'own'>
+                role="group"
+                aria-labelledby={pityId}
+                parts={[
+                  { value: 'auto', label: '자동' },
+                  { value: 'own', label: '직접 고름' },
+                ]}
+                isOn={(value) => (value === 'auto') === context.pityAuto}
+                onPress={(value) => {
+                  if ((value === 'auto') !== context.pityAuto) save({ pityAuto: value === 'auto' });
+                }}
+              />
+            )}
+          </div>
+        )}
+        {!form.studentsUnnamed && (
+          <div className="rr-setting-row">
+            <span className="rr-setting-label" id={addId}>
+              New 학생을 내 학생에
+            </span>
+            <TogglePlate<AddNewStudents>
+              role="group"
+              aria-labelledby={addId}
+              parts={[
+                { value: 'ask', label: '매번 묻기' },
+                { value: 'auto', label: '바로 추가' },
+              ]}
+              isOn={(value) => value === context.addNewStudents}
+              onPress={(value) => {
+                if (value !== context.addNewStudents) save({ addNewStudents: value });
+              }}
+            />
+          </div>
+        )}
+        {old && (
+          <div className="rr-old-rule has-help">
+            {exchanged.map((name, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
+              <span key={index} className="rr-exchange-chip">
+                천장 교환: {name}
+              </span>
+            ))}
+            <span className="rr-quiet">11월 10일 이전 규칙</span>
+            <InlineHelp label="11월 10일 이전 규칙" {...oldRule(pickupNames(page.banner))} />
+          </div>
+        )}
+      </div>
     </Part>
+  );
+}
+
+/** The 반천장 실패 count (63.6 "Manual tags"): − field +, 0 to 99. */
+function HalfFailures({
+  live,
+  form,
+  setForm,
+  labelId,
+}: {
+  live: Live;
+  form: RecordForm;
+  setForm: SetForm;
+  labelId: string;
+}) {
+  const failures = liveHalfFailures(live, form);
+  const setFailures = (value: number) =>
+    setForm((before) => ({ ...before, halfFailures: String(Math.max(0, Math.min(value, 99))) }));
+  return (
+    <span className="rr-stepper">
+      <button
+        type="button"
+        aria-label="반천장 실패 줄이기"
+        onClick={() => setFailures(failures - 1)}
+      >
+        −
+      </button>
+      <input
+        inputMode="numeric"
+        aria-labelledby={labelId}
+        value={form.halfFailures === '' ? String(failures) : form.halfFailures}
+        onChange={(event) =>
+          setForm((before) => ({
+            ...before,
+            halfFailures: digitsOnly(event.target.value).slice(0, 2),
+          }))
+        }
+      />
+      <button
+        type="button"
+        aria-label="반천장 실패 늘리기"
+        onClick={() => setFailures(failures + 1)}
+      >
+        +
+      </button>
+    </span>
   );
 }
 
@@ -787,7 +1036,6 @@ function StackPart({
 
   return (
     <Part title="스택" meta={<ScopeLabel scope={scope} />}>
-      {stack === 'before' && <p className="hint">11월 10일 이전 배너라 스택을 적지 않아요.</p>}
       {stack === 'none' && <p className="hint">스택이 없는 배너라 스택을 적지 않아요.</p>}
       {stack === 'endOnly' && (
         <p className="hint">11월 10일에 스택이 생긴 배너라 시작 스택은 적지 않아요.</p>
@@ -846,7 +1094,6 @@ function StackPart({
           {warnings.map((warning, index) => {
             const [line, check] = warningText(warning, {
               scopeLabel,
-              star3Count: numberOf(form.star3Count),
               startStack: live.start,
               names: nameOf,
             });
@@ -904,9 +1151,6 @@ function ManualTags({
         (each, at): FormStudent => (at === index ? { ...each, pityTag } : each),
       ),
     }));
-  const failures = liveHalfFailures(live, form);
-  const setFailures = (value: number) =>
-    setForm((before) => ({ ...before, halfFailures: String(Math.max(0, Math.min(value, 99))) }));
   return (
     <div className={`rr-result-box is-manual ${scopeClass(page.banner)}`}>
       {reason === 'ownChoice' ? (
@@ -949,38 +1193,20 @@ function ManualTags({
             </div>
           );
         })}
-      <div className="rr-manual-row">
-        <span className="rr-manual-name" id="rr-half-failures-label">
-          반천장 실패
-        </span>
-        <span className="rr-stepper">
-          <button
-            type="button"
-            aria-label="반천장 실패 줄이기"
-            onClick={() => setFailures(failures - 1)}
-          >
-            −
-          </button>
-          <input
-            inputMode="numeric"
-            aria-labelledby="rr-half-failures-label"
-            value={form.halfFailures === '' ? String(failures) : form.halfFailures}
-            onChange={(event) =>
-              setForm((before) => ({
-                ...before,
-                halfFailures: digitsOnly(event.target.value).slice(0, 2),
-              }))
-            }
+      {/* With the students unnamed the count sits in 설정 (72.6). */}
+      {!form.studentsUnnamed && (
+        <div className="rr-manual-row">
+          <span className="rr-manual-name" id="rr-half-failures-label">
+            반천장 실패
+          </span>
+          <HalfFailures
+            live={live}
+            form={form}
+            setForm={setForm}
+            labelId="rr-half-failures-label"
           />
-          <button
-            type="button"
-            aria-label="반천장 실패 늘리기"
-            onClick={() => setFailures(failures + 1)}
-          >
-            +
-          </button>
-        </span>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -992,6 +1218,8 @@ function Summary({
   form,
   context,
   busy,
+  asked,
+  onAnswered,
   onDeleted,
 }: {
   page: RecruitmentRecordPage | null;
@@ -999,6 +1227,8 @@ function Summary({
   form: RecordForm;
   context: Context;
   busy: boolean;
+  asked: AskState['ask'] | null;
+  onAnswered: () => void;
   onDeleted: () => void;
 }) {
   const id = useId();
@@ -1010,28 +1240,36 @@ function Summary({
   const deletingNow = useRef(false);
   const deleteOpener = useRef<HTMLButtonElement>(null);
   const toast = useToast();
+  // 72.2: picked students the switch keeps out of the save.
+  const dropped = form.studentsUnnamed ? form.students.length : 0;
   const actions = (
-    <p className="rr-actions">
-      {page?.record && (
-        <button
-          ref={deleteOpener}
-          type="button"
-          className="text-action text-action-danger"
-          aria-disabled={deleting || undefined}
-          onClick={() => {
-            if (!deletingNow.current) setConfirming(true);
-          }}
-        >
-          삭제
-        </button>
+    <>
+      {asked && asked.studentIds.length > 0 && (
+        <AddConfirm asked={asked} context={context} onAnswered={onAnswered} />
       )}
-      <Link className={cancel.className} style={cancel.style} to={LIST}>
-        취소
-      </Link>
-      <button type="submit" className={save.className} style={save.style}>
-        {busy ? '저장하는 중' : '저장'}
-      </button>
-    </p>
+      {dropped > 0 && <p className="rr-dropped">고른 학생 {dropped}명은 저장되지 않아요</p>}
+      <p className="rr-actions">
+        {page?.record && (
+          <button
+            ref={deleteOpener}
+            type="button"
+            className="text-action text-action-danger"
+            aria-disabled={deleting || undefined}
+            onClick={() => {
+              if (!deletingNow.current) setConfirming(true);
+            }}
+          >
+            삭제
+          </button>
+        )}
+        <Link className={cancel.className} style={cancel.style} to={LIST}>
+          취소
+        </Link>
+        <button type="submit" className={save.className} style={save.style}>
+          {busy ? '저장하는 중' : '저장'}
+        </button>
+      </p>
+    </>
   );
   if (page === null || live === null) {
     return (
@@ -1083,7 +1321,7 @@ function Summary({
         <div>
           <dt>★3</dt>
           <dd>
-            {numberOf(form.star3Count)}명 <small>픽업 {pickupCount}</small>
+            {star3Of(form)}명 <small>픽업 {pickupCount}</small>
           </dd>
         </div>
         <div>
@@ -1141,5 +1379,87 @@ function Summary({
         </ConfirmDialog>
       )}
     </section>
+  );
+}
+
+/**
+ * The add-to-내 학생 confirmation (direction.md 72.7; old-rule plan 7.3), in the save area after a
+ * save with New students to offer: 추가 (★3, the banner's start) with the box that turns 바로 추가
+ * on, or 건너뛰기. The server marked them offered at the save, so the question never comes back.
+ */
+function AddConfirm({
+  asked,
+  context,
+  onAnswered,
+}: {
+  asked: NonNullable<AskState['ask']>;
+  context: Context;
+  onAnswered: () => void;
+}) {
+  const id = useId();
+  const add = useGameButton('final', { small: true });
+  const skip = useGameButton('sub', { small: true });
+  const toast = useToast();
+  const [always, setAlways] = useState(false);
+  const [sending, setSending] = useState(false);
+  const { studentIds, recruitedOn } = asked;
+  async function onAdd() {
+    if (sending) return;
+    setSending(true);
+    try {
+      await addMyStudents(studentIds, { star: 3, recruitedOn });
+      if (always) await saveRecruitmentSettings({ addNewStudents: 'auto' });
+    } catch (error) {
+      setSending(false);
+      toast('error', `내 학생에 추가하지 못했습니다.${httpText(error)}`);
+      return;
+    }
+    toast('done', '내 학생에 추가했습니다.');
+    onAnswered();
+  }
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: the question reads as a paragraph, not a legend
+    <div className="rr-ask" role="group" aria-labelledby={id}>
+      <p id={id} className="rr-ask-question">
+        저장했어요. New 학생 {studentIds.length}명을 내 학생에도 추가할까요?
+      </p>
+      <ul className="rr-ask-faces">
+        {studentIds.map((studentId) => {
+          const student = context.students.get(studentId);
+          return (
+            <li key={studentId}>
+              <ChipFace url={student?.imageUrl} size={40} />
+              <span>{student?.name ?? '알 수 없는 학생'}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="rr-ask-actions">
+        <div className="rr-ask-add">
+          <button
+            type="button"
+            className={add.className}
+            style={add.style}
+            aria-disabled={sending || undefined}
+            onClick={onAdd}
+          >
+            추가
+          </button>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={always}
+              onChange={(event) => setAlways(event.target.checked)}
+            />
+            <span>앞으로 모든 모집 기록에서 묻지 않고 바로 추가</span>
+          </label>
+          <span className="rr-ask-note">설정에서 다시 바꿀 수 있어요</span>
+        </div>
+        <button type="button" className={skip.className} style={skip.style} onClick={onAnswered}>
+          건너뛰기
+        </button>
+      </div>
+      <p className="hint">건너뛰면 이 기록에서는 다시 묻지 않아요.</p>
+    </div>
   );
 }

@@ -14,6 +14,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.recruitment.AddNewStudents
 import mollu.archive.recruitment.BannerType
 import mollu.archive.recruitment.ManualReason
 import mollu.archive.recruitment.PitySource
@@ -847,6 +848,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     StudentKind.entries,
                     ManualReason.entries,
                     WarningCode.entries,
+                    // New 학생을 내 학생에 (old-rule plan 7.3).
+                    AddNewStudents.entries,
                     // 제안/문의 (spec 8, Step 11k).
                     InquiryKind.entries,
                     InquiryStatus.entries,

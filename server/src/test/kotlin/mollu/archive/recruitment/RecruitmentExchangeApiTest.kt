@@ -229,7 +229,7 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
     fun `an old record has no stack, its pulled pickups are 그냥 나옴, and a sent tag or count is dropped`() {
         save(
             oldPickup,
-            """{"gemPulls": 300, "star3Count": 2, "startStack": 40, "endStack": 7, "manualHalfFailures": 2,
+            """{"gemPulls": 300, "startStack": 40, "endStack": 7, "manualHalfFailures": 2,
                "ownChoice": true,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}, {"studentId": $STRIKER_9001}]}""",
         ).andExpect {
@@ -250,7 +250,7 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
 
     @Test
     fun `the stats count an exchange as 천장, by its banner's type, and leave it out of the ★3 figures`() {
-        save(oldPickup, """{"gemPulls": 400, "star3Count": 1, "students": [{"studentId": $STRIKER_9001}]}""")
+        save(oldPickup, """{"gemPulls": 400, "students": [{"studentId": $STRIKER_9001}]}""")
             .andExpect { status { isOk() } }
         exchange(oldPeriod, SPECIAL_20001, STRIKER_9001).andExpect { status { isOk() } }
         mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {

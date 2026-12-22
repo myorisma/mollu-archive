@@ -86,9 +86,6 @@ enum class WarningCode(
     /** `value`: the derived 반천장 실패 count. */
     HALF_FAILURE_WITHOUT_OTHER("halfFailureWithoutOther"),
 
-    /** `value`: the number of students named. */
-    STAR3_COUNT_MISMATCH("star3CountMismatch"),
-
     /** `bannerId` and `value`: the previous record's banner and end stack. */
     START_STACK_DIFFERS("startStackDiffers"),
 
@@ -396,9 +393,6 @@ class RecruitmentBook(
             }
 
         val warnings = mutableListOf<RecruitmentWarning>()
-        if (!record.unnamed && record.star3Count != record.entries.size) {
-            warnings += RecruitmentWarning(WarningCode.STAR3_COUNT_MISMATCH, value = record.entries.size)
-        }
         if (era == Era.STACKED && stacked && banner.star3Pickups == 1 && !record.unnamed && start != null &&
             end != null
         ) {
@@ -428,12 +422,6 @@ class RecruitmentBook(
         banner: BannerFacts,
     ): Evaluation {
         val kinds = kinds(record, banner)
-        val warnings =
-            if (!record.unnamed && record.star3Count != record.entries.size) {
-                listOf(RecruitmentWarning(WarningCode.STAR3_COUNT_MISMATCH, value = record.entries.size))
-            } else {
-                emptyList()
-            }
         return Evaluation(
             facts = record,
             startStack = null,
@@ -452,7 +440,7 @@ class RecruitmentBook(
                 },
             derivedHalfFailures = null,
             halfFailures = 0,
-            warnings = warnings,
+            warnings = emptyList(),
         )
     }
 

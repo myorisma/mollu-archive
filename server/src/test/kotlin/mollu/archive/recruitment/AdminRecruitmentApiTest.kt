@@ -173,7 +173,7 @@ class AdminRecruitmentApiTest : TacticDbTest() {
     fun `a corrected pickup student rewrites the stored pickup flags`() {
         // Before the stack rule: no tags, so only the flag tells the change.
         val old = idOf(body("$STRIKER_9001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
-        saveRecord(old, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $STRIKER_10001}]}""")
+        saveRecord(old, """{"gemPulls": 10, "students": [{"studentId": $STRIKER_10001}]}""")
         assertEquals(false, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.PICKUP))
 
         correct(old, body("$STRIKER_10001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
@@ -184,7 +184,7 @@ class AdminRecruitmentApiTest : TacticDbTest() {
     @Test
     fun `a banner correction keeps each student's NEW`() {
         val old = idOf(body("$STRIKER_9001", start = "2026-10-01T11:00+09:00", end = "2026-10-15T10:59+09:00"))
-        saveRecord(old, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $STRIKER_10001}]}""")
+        saveRecord(old, """{"gemPulls": 10, "students": [{"studentId": $STRIKER_10001}]}""")
         assertEquals(true, dsl.fetchValue(RECRUITMENT_RECORD_STUDENTS.IS_NEW))
 
         // The member owns the student now; the rewrite of the correction carries NEW, never derives it.
@@ -212,13 +212,13 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         // c = 100 from the prefill 0: the rule says half, and the member pins it.
         saveRecord(
             later,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "ownChoice": true,
+            """{"gemPulls": 100, "endStack": 0, "ownChoice": true,
                "students": [{"studentId": $STRIKER_10001}]}""",
         )
         // The other member sets ceiling of their own.
         for (json in listOf(
             """{"gemPulls": 10, "endStack": 0}""",
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_10001, "pityTag": "ceiling"}]}""",
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_10001, "pityTag": "ceiling"}]}""",
         )) {
             mockMvc
                 .put("/api/v1/me/recruitment/records/${if (json.contains("students")) later else earlier}") {
@@ -254,7 +254,7 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         val banner = idOf(body("$STRIKER_10001, $SPECIAL_20001"))
         saveRecord(
             banner,
-            """{"gemPulls": 100, "star3Count": 1, "endStack": 0, "students": [{"studentId": $STRIKER_10001}]}""",
+            """{"gemPulls": 100, "endStack": 0, "students": [{"studentId": $STRIKER_10001}]}""",
         ).andExpect {
             jsonPath("$.record.pityMode") { value("auto") }
             jsonPath("$.record.students[0].pityTag") { value("half") }

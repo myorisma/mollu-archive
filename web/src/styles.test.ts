@@ -482,10 +482,10 @@ describe('the type', () => {
     ).toEqual([
       // The label tab on a face, 11px so more of the face shows (direction.md 38.3).
       '.face-tab-layer > .label-tab: 11px',
-      // The shared help button's "?", 17px Bold on its 30 by 28 plate, 12px at size s (2026-12-22,
-      // direction A).
+      // The shared help button's "?" (direction.md 70): 17px Bold on the page help's 30 by 28 plate,
+      // 13px Bold in the inline help's 20px circle.
       '.help-button-face: 17px',
-      '.help-button.is-s .help-button-face: 12px',
+      '.help-button.is-inline .help-button-face: 13px',
       '.fcard-digit: calc(20.8 * var(--fc-ch))',
       // The 명함 꾸미기 pill, 13px Bold, and the swatch names, 11px Bold (direction.md 5.10b).
       '.namecard-decorate > span: 13px',
@@ -642,8 +642,6 @@ describe('the type', () => {
       '.rr-unit: var(--size-2xs)',
       '.rr-label-hint: var(--size-2xs)',
       '.rr-sum: var(--size-2xs)',
-      '.rr-label: var(--size-2xs)',
-      '.rr-add: var(--size-2xs)',
       '.rr-warning-check: var(--size-2xs)',
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
@@ -651,6 +649,13 @@ describe('the type', () => {
       '.rr-stat-table thead th: var(--size-2xs)',
       '.rr-stat-table small: var(--size-2xs)',
       '.rr-stat-chips li: var(--size-2xs)',
+      '.rr-stored: var(--size-2xs)',
+      '.rr-count-badge: var(--size-2xs)',
+      '.rr-new-slot: var(--size-2xs)',
+      '.rr-spick-tag: var(--size-2xs)',
+      '.rr-owned: var(--size-2xs)',
+      '.rr-old-rule .rr-quiet: var(--size-2xs)',
+      '.rr-ask-note: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -1187,6 +1192,10 @@ describe('the rounding (direction.md 4.1)', () => {
     '.rr-chip-face',
     '.rr-pick-face',
     '.rr-warning-mark',
+    // The inline "?" and its focus ring (direction.md 70), and the switch knob (72.2).
+    '.help-button.is-inline .help-button-face',
+    '.help-button.is-inline:focus-visible',
+    '.rr-switch input::after',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -1215,11 +1224,53 @@ describe('the shared help button (2026-12-22, direction A "버튼 판")', () => 
     expect(
       onlyRule('.help-button[aria-expanded="true"] .help-button-face::before').get('background'),
     ).toContain('#6fddff');
-    // Size s: a 28px target beside a small label, 44px under a 40rem window.
-    const small = onlyRule('.help-button.is-s');
-    expect([small.get('width'), small.get('height')]).toEqual(['28px', '28px']);
-    const phone = onlyRule('.help-button.is-s', ['@media (width < 40rem)']);
-    expect([phone.get('width'), phone.get('height')]).toEqual(['44px', '44px']);
+    // The retired 20px plate (size s) is gone (direction.md 70).
+    expect(
+      RULES.some(
+        (rule) => rule.selector.includes('.is-s') && rule.selector.includes('help-button'),
+      ),
+    ).toBe(false);
+  });
+
+  it('draws inline help as a thin 20px circle in a 28px target, 44px under a 40rem window (70)', () => {
+    const inline = onlyRule('.help-button.is-inline');
+    expect([inline.get('width'), inline.get('height'), inline.get('margin-block')]).toEqual([
+      '28px',
+      '28px',
+      '-4px',
+    ]);
+    const phone = onlyRule('.help-button.is-inline', ['@media (width < 40rem)']);
+    expect([
+      phone.get('width'),
+      phone.get('height'),
+      phone.get('margin-block'),
+      phone.get('margin-inline'),
+    ]).toEqual(['44px', '44px', '-12px', '-8px']);
+    const face = onlyRule('.help-button.is-inline .help-button-face');
+    expect([face.get('width'), face.get('height'), face.get('border-radius')]).toEqual([
+      '20px',
+      '20px',
+      '50%',
+    ]);
+    expect(face.get('box-shadow')).toBe('inset 0 0 0 1.5px currentcolor');
+    // No plate, facet or foot in any state.
+    expect(
+      onlyRule(
+        '.help-button.is-inline .help-button-face::before, .help-button.is-inline .help-button-face::after',
+      ).get('content'),
+    ).toBe('none');
+    expect(
+      onlyRule('.help-button.is-inline[aria-expanded="true"] .help-button-face').get('background'),
+    ).toBe('color-mix(in srgb, var(--link) 14%, transparent)');
+  });
+});
+
+describe('the small text actions (direction.md 72.3, 72.7)', () => {
+  it('are 44px tall under a 40rem window and 28px from 40rem', () => {
+    expect(onlyRule('.text-action').get('min-height')).toBe('2.75rem');
+    expect(onlyRule('.text-action.is-compact', ['@media (width >= 40rem)']).get('min-height')).toBe(
+      '28px',
+    );
   });
 });
 

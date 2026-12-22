@@ -524,6 +524,7 @@ function FutureTitle({ children }: { children: ReactNode }) {
     >
       {children}
       <HelpButton
+        kind="page"
         ref={button}
         label="미래시 도움말"
         expanded={open !== null}

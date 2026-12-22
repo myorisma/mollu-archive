@@ -199,7 +199,7 @@ class WithdrawalTest : TacticDbTest() {
                     cookie(memberSessionCookie(member, Role.MEMBER))
                     with(mockMvc.withCsrf())
                     contentType = MediaType.APPLICATION_JSON
-                    content = """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": 9001}], "memo": "비밀"}"""
+                    content = """{"gemPulls": 10, "students": [{"studentId": 9001}], "memo": "비밀"}"""
                 }.andExpect { status { isOk() } }
         }
 
