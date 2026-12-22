@@ -2277,3 +2277,33 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
   ).toHaveCount(0);
   await expectFits(page, 390, 'the pickup zones without pictures', { axe: true });
 });
+
+for (const theme of THEMES) {
+  test(`(${theme}) the text "New" reads at 4.5:1 or more on its own plate`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await servePickups(page, false);
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const ratio = await page
+      .locator('.pickup-new.is-text')
+      .first()
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        const channels = (css: string) =>
+          (css.match(/[\d.]+/g) ?? []).slice(0, 3).map((each) => {
+            const v = Number(each) / 255;
+            return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+        const luminance = (css: string) => {
+          const [r, g, b] = channels(css);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const [high, low] = [luminance(style.color), luminance(style.backgroundColor)].sort(
+          (a, b) => b - a,
+        );
+        return (high + 0.05) / (low + 0.05);
+      });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}
