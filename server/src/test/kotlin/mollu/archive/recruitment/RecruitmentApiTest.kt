@@ -7,6 +7,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
+import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.security.SecurityProblems
 import mollu.archive.security.problem
@@ -433,13 +434,13 @@ class RecruitmentApiTest : TacticDbTest() {
                 RECRUITMENT_RECORD_STUDENTS.POSITION.eq(0.toShort()),
             )!!
         mockMvc.get("/api/v1/me/recruitment/records/$dealer") { cookie(member) }.andExpect {
-            jsonPath("$.banner.pickups[0].id") { value(kept) }
+            jsonPath("$.banner.pickups[0].id") { value(FORM_DEALER) }
             jsonPath("$.record.students[0].studentId") { value(kept) }
             jsonPath("$.record.students[1].studentId") { value(kept) }
         }
         save(tanker, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $FORM_DEALER}]}""").andExpect {
             status { isOk() }
-            jsonPath("$.banner.pickups[0].id") { value(kept) }
+            jsonPath("$.banner.pickups[0].id") { value(FORM_TANKER) }
             jsonPath("$.record.students[0].studentId") { value(kept) }
             jsonPath("$.record.students[0].kind") { value("pickup") }
         }
@@ -447,6 +448,40 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.stats.fes.pickups") { value(2) }
             jsonPath("$.stats.general.pickups") { value(1) }
         }
+    }
+
+    /** A banner shows the 폼 it names, with that 폼's own name and picture, not the kept one. */
+    @Test
+    fun `banners naming both 폼 each show their own 폼's name and picture`() {
+        TacticTestData.insertForms(dsl)
+        for ((id, name) in listOf(FORM_TANKER to "폼학생(방패)", FORM_DEALER to "폼학생(총)")) {
+            dsl
+                .update(STUDENTS)
+                .set(STUDENTS.NAME, name)
+                .set(STUDENTS.COLLECTION_KEY, "students/collection/$id-0123456789ab.webp")
+                .where(STUDENTS.ID.eq(id))
+                .execute()
+        }
+        val dealer = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "fes", "special", FORM_DEALER)
+        val tanker = banner(period("2026-11-04T02:00:00Z", "2026-11-11T02:00:00Z"), "pickup", "none", FORM_TANKER)
+        val shown = listOf(Triple(dealer, FORM_DEALER, "폼학생(총)"), Triple(tanker, FORM_TANKER, "폼학생(방패)"))
+        for ((bannerId, id, name) in shown) {
+            mockMvc.get("/api/v1/me/recruitment/records/$bannerId") { cookie(member) }.andExpect {
+                jsonPath("$.banner.pickups[0].id") { value(id) }
+                jsonPath("$.banner.pickups[0].name") { value(name) }
+                jsonPath("$.banner.pickups[0].collectionUrl") {
+                    value("/images/students/collection/$id-0123456789ab.webp")
+                }
+            }
+        }
+        mockMvc
+            .get("/api/v1/me/recruitment/banners") {
+                cookie(member)
+                param("q", "방패")
+            }.andExpect {
+                jsonPath("$.periods.length()") { value(1) }
+                jsonPath("$.periods[0].banners[0].pickups[0].id") { value(FORM_TANKER) }
+            }
     }
 
     @Test

@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
-import type { Home, HomeBirthday, HomeUpdateNote } from '../api';
+import type { Home, HomeBirthday } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
-import { homeBirthdays, mainStoryLines, updateNote } from '../forecast';
+import { homeBirthdays, mainStoryLines } from '../forecast';
 import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
 import { HomePanel } from './HomeOngoing';
 
@@ -46,104 +46,173 @@ export function HomeBirthdays({ birthdays, now }: { birthdays: HomeBirthday[]; n
   );
 }
 
+/** The two servers of 업데이트 소식 (design 71.5): the tag tone, the official board, the titles' language. */
+export const UPDATE_SERVERS = [
+  {
+    key: 'kr',
+    label: '한국',
+    board: 'https://forum.nexon.com/bluearchive/board_list?board=1076',
+    lang: 'ko',
+  },
+  { key: 'jp', label: '일본', board: 'https://bluearchive.jp/news/newsJump', lang: 'ja' },
+] as const;
+
+/** "M월 D일" of a `YYYY-MM-DD` day, read from the text itself. */
+function monthDay(date: string): string {
+  const [, month, day] = date.split('-').map(Number);
+  return `${month}월 ${day}일`;
+}
+
 /**
- * 게임 업데이트 노트 (direction.md 50.5, 62.7, home plan 5.1): one entry per official notice, newest
- * first as the server sends them: its date, the maintenance window first, the lines built from the
- * facts entered, then the notice's link. From 60rem it takes the rest of the right stack and
- * scrolls inside, ending in a fade. No notice draws no panel.
+ * The server tag (design 69, soft, size s): 한국 info, 일본 warn. Drawn here until the shared tag
+ * of design 69 is in the code; it keeps the same look.
  */
-export function HomeNotes({ notes, now }: { notes: HomeUpdateNote[]; now: Date }) {
-  if (notes.length === 0) return null;
+function ServerTag({ server }: { server: 'kr' | 'jp' }) {
   return (
-    <HomePanel id="home-notes" title="게임 업데이트 노트" className="home-notes-panel">
-      {/* A named region the keyboard can reach, so it scrolls by keys too (62.10). */}
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region takes focus to scroll by keys */}
-      <section className="home-notes-scroll" tabIndex={0} aria-label="게임 업데이트 노트 목록">
-        <ul className="home-notes">
-          {notes.map((note) => {
-            const view = updateNote(note, now);
-            return (
-              <li key={note.sourceUrl} className="home-note">
-                <p className="home-note-date">{view.date}</p>
-                {view.maintenance.map((line) => (
-                  <p key={line} className="home-note-maintenance">
-                    {line}
-                  </p>
-                ))}
-                {view.lines.length > 0 && (
-                  <ul className="home-note-lines">
-                    {view.lines.map((line, index) => (
-                      // Two entries may read the same; their place keeps them apart.
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the lines never move
-                      <li key={index}>{line}</li>
-                    ))}
-                  </ul>
-                )}
+    <span className={`home-server-tag is-${server}`}>{server === 'kr' ? '한국' : '일본'}</span>
+  );
+}
+
+/**
+ * 업데이트 소식 (design 71.5, home update news plan 3.4): one block per server, 한국 then 일본: the
+ * server tag and "공지 게시판 ›" to its official board, then up to three official notices, newest
+ * first, each the date and the title as it is (one line, cut with "…", the whole title in `title`
+ * and the link's name), opening in a new tab. A server with none keeps its head and says so.
+ */
+export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
+  return (
+    <HomePanel id="home-updates" title="업데이트 소식" className="home-updates">
+      <div className="home-updates-cols">
+        {UPDATE_SERVERS.map((server) => {
+          const notices = news[server.key];
+          const headId = `home-updates-${server.key}`;
+          return (
+            <section key={server.key} className="home-updates-server" aria-labelledby={headId}>
+              <div className="home-updates-head">
+                <h4 id={headId}>
+                  <ServerTag server={server.key} />
+                  <span className="visually-hidden"> 서버</span>
+                </h4>
                 <a
-                  className="home-note-link"
-                  href={note.sourceUrl}
+                  className="home-updates-board"
+                  href={server.board}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                 >
-                  <ExternalIcon />
-                  공식 공지 <span className="visually-hidden">(새 탭)</span>
+                  공지 게시판 ›<span className="visually-hidden"> (새 탭)</span>
                 </a>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              </div>
+              {notices.length === 0 ? (
+                <p className="home-updates-empty">아직 올린 공지가 없습니다.</p>
+              ) : (
+                <ul className="home-updates-lines">
+                  {notices.map((notice) => (
+                    <li key={notice.sourceUrl}>
+                      <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
+                      <a
+                        href={notice.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={notice.title}
+                      >
+                        <span className="home-updates-title" lang={server.lang}>
+                          {notice.title}
+                        </span>
+                        <ExternalIcon />
+                        <span className="visually-hidden"> (새 탭)</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
     </HomePanel>
   );
 }
 
-/** The volume banner (design 62.8), decoration; nothing when it fails. */
-function VolumeBanner({ src }: { src: string }) {
-  const picture = useFace(src);
-  if (picture.src === null) return null;
-  return <img className="home-story-art" src={picture.src} alt="" onError={picture.fail} />;
+type Chapter = NonNullable<Home['mainStory']['kr']>;
+
+/**
+ * A row's picture (design 71.4): the chapter's key art in a 16:9 box, whole (`object-fit:
+ * contain`), decoration. With none, or one that fails, a 16:9 plate: "{N}부 {volume's first word}"
+ * small over "{N}장" and its half large, so the row keeps its height. [pictureUrl] is the chapter
+ * key art only; the old volume banners are never drawn on the home (they wait for a story page).
+ */
+export function StoryPicture({ chapter, pictureUrl }: { chapter: Chapter; pictureUrl?: string }) {
+  const picture = useFace(pictureUrl);
+  if (picture.src !== null)
+    return (
+      <span className="home-story-pic">
+        <img src={picture.src} alt="" onError={picture.fail} />
+      </span>
+    );
+  const half = chapter.half === 'first' ? ' 전반' : chapter.half === 'second' ? ' 후반' : '';
+  return (
+    <span className="home-story-pic home-story-plate" aria-hidden="true">
+      <small>
+        {chapter.part}부 {chapter.volume.split(' ')[0]}
+      </small>
+      <b>
+        {chapter.chapter}장{half}
+      </b>
+    </span>
+  );
 }
 
 /**
- * 메인 스토리 (design 62.8, spec 11.1): the Korean latest's volume banner (else the Japanese
- * latest's), then one line per region, 한국 first, one "한국 · 일본" line when both are the same
- * chapter: the name, the chapter title in quotes, the Japanese original, the date. Then the link to
- * the 메인 스토리 page. Neither region draws no panel.
+ * 메인 스토리 (design 71.4, spec 11.1): "전체 보기 ›" to the 메인 스토리 page at the top right, then
+ * one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
+ * the Japanese original and the date. One row with both tags and the Korean picture when both are
+ * the same chapter. `GET /home` has no chapter key art yet (its `pictureUrl` is the old volume
+ * banner), so every row shows the plate until that field is added. Neither region draws no panel.
  */
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
-  // The Japanese latest's picture only when Korea has no entry (62.8).
-  const picture = story.kr ? story.kr.pictureUrl : story.jp?.pictureUrl;
   return (
-    <HomePanel id="home-story" title="메인 스토리" className="home-story">
-      {picture && <VolumeBanner src={picture} />}
-      <ul className="home-story-lines">
-        {lines.map((line) => (
-          <li key={line.region}>
-            <span className="home-story-region">{line.region}</span>
-            <span className="home-story-text">
-              <b title={line.name}>{line.name}</b>
-              {line.title && (
-                <span className="home-story-title" title={line.title}>
-                  “{line.title}”
+    <HomePanel
+      id="home-story"
+      title="메인 스토리"
+      note={<Link to="/stories/main">전체 보기 ›</Link>}
+      className="home-story"
+    >
+      <ul className="home-story-rows">
+        {lines.map((line) => {
+          const servers: ('kr' | 'jp')[] =
+            line.region === '한국' ? ['kr'] : line.region === '일본' ? ['jp'] : ['kr', 'jp'];
+          // The row's own entry; a shared chapter is the Korean one, as mainStoryLines writes it.
+          const chapter = (servers[0] === 'kr' ? story.kr : story.jp) as Chapter;
+          return (
+            <li key={line.region} className="home-story-row">
+              <StoryPicture chapter={chapter} />
+              <span className="home-story-text">
+                <span className="home-story-tags">
+                  {servers.map((server) => (
+                    <ServerTag key={server} server={server} />
+                  ))}
                 </span>
-              )}
-              {line.original && (
-                <span className="home-story-original" lang="ja" title={line.original}>
-                  {line.original}
-                </span>
-              )}
-              <small>
-                <span>{line.date}</span> <span>{line.ago}</span>
-              </small>
-            </span>
-          </li>
-        ))}
+                <b title={line.name}>{line.name}</b>
+                {line.title && (
+                  <span className="home-story-title" title={line.title}>
+                    “{line.title}”
+                  </span>
+                )}
+                {line.original && (
+                  <span className="home-story-original" lang="ja" title={line.original}>
+                    {line.original}
+                  </span>
+                )}
+                <small>
+                  <span>{line.date}</span> · <span>{line.ago}</span>
+                </small>
+              </span>
+            </li>
+          );
+        })}
       </ul>
-      <Link className="home-story-link" to="/stories/main">
-        메인 스토리 ›
-      </Link>
     </HomePanel>
   );
 }
