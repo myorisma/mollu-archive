@@ -91,6 +91,7 @@ object PictureUpload {
                     when {
                         picture.check != null -> picture.check.invoke(bytes)
                         picture.format == ImageFormat.PNG -> PngChunks.problem(bytes)
+                        picture.format == ImageFormat.SVG -> SvgCheck.problem(bytes)
                         !picture.format.hasSignature(bytes) -> "is not an ${picture.format.extension.uppercase()} file"
                         else -> null
                     }

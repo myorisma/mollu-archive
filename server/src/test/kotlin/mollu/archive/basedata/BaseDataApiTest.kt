@@ -16,6 +16,7 @@ import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.recruitment.AddNewStudents
 import mollu.archive.recruitment.BannerType
+import mollu.archive.recruitment.EventMatchRule
 import mollu.archive.recruitment.ManualReason
 import mollu.archive.recruitment.PitySource
 import mollu.archive.recruitment.PityTag
@@ -850,6 +851,7 @@ class BaseDataApiTest : BaseDataDbTest() {
                     WarningCode.entries,
                     // New 학생을 내 학생에 (old-rule plan 7.3).
                     AddNewStudents.entries,
+                    EventMatchRule.entries,
                     // 제안/문의 (spec 8, Step 11k).
                     InquiryKind.entries,
                     InquiryStatus.entries,
