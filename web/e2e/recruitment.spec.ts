@@ -602,6 +602,10 @@ const MORE = Array.from({ length: 30 }, (_, i) =>
   ),
 );
 
+/** A picker tile picked once, "{name}, ×1 추가"; a browser may space around the tag's box. */
+const addedOnce = (name: string) =>
+  new RegExp(`^${name.replace(/[()]/g, (paren) => `\\${paren}`)}\\s*,\\s*×1\\s*추가$`);
+
 /** How many tiles share the first row of a list, and the names cut in it. */
 async function rowOf(page: Page, list: string): Promise<{ perRow: number; cut: string[] }> {
   return page.locator(list).evaluate((ul) => {
@@ -630,7 +634,7 @@ for (const scheme of ['light', 'dark'] as const) {
     // An owned student set New brings the notice with its two text actions (72.3).
     await grid.getByRole('button', { name: `${MORE[0].name} 추가` }).click();
     // A second copy of this banner's pickup: its chosen tile shows ×2 beside the 픽업 mark.
-    await grid.getByRole('button', { name: `${LONG_STUDENT}, ×1 추가` }).click();
+    await grid.getByRole('button', { name: addedOnce(LONG_STUDENT) }).click();
     await main.getByRole('button', { name: `${MORE[0].name} New 표시` }).click();
     const keep = main.getByRole('button', { name: '그대로 두기' });
     await expect(keep).toBeVisible();
