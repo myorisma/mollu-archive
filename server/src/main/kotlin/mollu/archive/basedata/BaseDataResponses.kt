@@ -93,7 +93,9 @@ data class StudentDetailResponse(
     val portraitUrl: String?,
     /**
      * The opaque bounding box of the full-body picture in its pixels (`x`, `y` the top-left corner,
-     * `w`, `h` the size): every pixel with alpha above 24 of 255 lies inside. Null whenever
+     * `w`, `h` the size): every pixel with alpha above 24 of 255 lies inside. `centerX` is the
+     * horizontal mass center of those pixels. All in edge coordinates (pixel i spans i to i + 1), so
+     * a symmetric shape has `centerX` = `x + w / 2`, rounded. Null whenever
      * [portraitUrl] is, and while it is not measured yet.
      */
     val portraitBox: PortraitBox?,
