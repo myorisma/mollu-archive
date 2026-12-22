@@ -1020,10 +1020,13 @@
   white-space: nowrap;
 }
 
+/* One line: a wrapped name is a defect; a long one ends in "…" and its title holds it whole. */
 .home-note-name {
+  overflow: hidden;
   font-size: var(--size-sm);
   font-weight: 700;
-  word-break: keep-all;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .home-note-sub {

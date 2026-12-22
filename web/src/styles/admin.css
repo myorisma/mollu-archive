@@ -257,6 +257,11 @@
   color: var(--ink-muted);
 }
 
+/* The notice title sits in a line of text: Bold, as links inside sentences are (WCAG 1.4.1). */
+.update-notice-row a {
+  font-weight: 700;
+}
+
 /* 업데이트 공지: a Korean notice's schedule items under the same address (design 71.6); 0 warns. */
 .update-notice-count {
   color: var(--ink-muted);

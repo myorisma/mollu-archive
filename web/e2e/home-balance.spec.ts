@@ -121,7 +121,10 @@ async function open(page: Page, data: Home, items: ForecastItem[]): Promise<void
     route.fulfill({ contentType: 'image/svg+xml', body: VOLUME }),
   );
   await page.goto('/');
-  await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible();
+  // The first paint waits on GET /home; under a loaded machine it has taken over 5s.
+  await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.getByRole('region', { name: '전술 대회' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }

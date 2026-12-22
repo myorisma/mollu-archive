@@ -200,7 +200,11 @@ function UpdateNoteRow({ row }: { row: NoteRow }) {
         {row.run && <span className="home-note-run">{row.run}</span>}
         {row.until && <span className="home-note-until">{row.until}</span>}
       </span>
-      {row.name && <span className="home-note-name">{row.name}</span>}
+      {row.name && (
+        <span className="home-note-name" title={row.name}>
+          {row.name}
+        </span>
+      )}
       {row.students.length > 0 && (
         <span className="home-note-faces">
           {row.students.map((student) => (

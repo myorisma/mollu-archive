@@ -2742,11 +2742,12 @@ describe('the links (direction.md 51.2b)', () => {
     ]);
   });
 
-  it('are Bold inside sentences: the agreement, the references and the share window login', () => {
+  it('are Bold inside sentences: the agreement, the references, the share window login and the admin update notices', () => {
     for (const selector of [
       '.agreement .check a',
       '.legal .references a',
       '.share-error .link-button.text-link',
+      '.update-notice-row a',
     ]) {
       expect(onlyRule(selector).get('font-weight'), selector).toBe('700');
     }

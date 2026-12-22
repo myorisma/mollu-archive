@@ -159,7 +159,10 @@ async function open(page: Page, data: Home, at = '2026-12-16T03:00:00Z'): Promis
     route.fulfill({ contentType: 'image/svg+xml', body: FACE }),
   );
   await page.goto('/');
-  await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible();
+  // The first paint waits on GET /home; under a loaded machine it has taken over 5s.
+  await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible({
+    timeout: 15_000,
+  });
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -177,9 +180,8 @@ function measure(page: Page) {
         .filter((each) => each.scrollWidth > each.clientWidth)
         .map((each) => each.querySelector('h3')?.textContent),
       page: document.documentElement.scrollWidth - window.innerWidth,
-      names: cut(
-        '.home-note-name, .home-note-face, .home-note-sub, .home-note-group h5, .home-note-maint b',
-      ),
+      // A row's name may end in "…" (one line, whole in its title; checked below).
+      names: cut('.home-note-face, .home-note-sub, .home-note-group h5, .home-note-maint b'),
       // The space between the 한국 block's end and the 일본 block's start when stacked.
       gap: Math.round(japan.getBoundingClientRect().top - korea.getBoundingClientRect().bottom),
       stacked: japan.getBoundingClientRect().top >= korea.getBoundingClientRect().bottom,
@@ -268,6 +270,37 @@ for (const theme of ['light', 'dark'] as const) {
       expect(measured.names).toEqual([]);
     });
   }
+}
+
+// A wrapped name is a defect: each name is one line, cut with "…" when it does not fit, and the
+// whole name is its title. A 33-character event name and the real-length main story name.
+const LONG_EVENT = '가짜 아비도스 대책위원회의 여름 휴가 대작전 ~끝나지 않는 여름~';
+for (const width of [390, 320]) {
+  test(`71.6 at ${width}: long names stay on one line with the whole name in the title`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const data = home();
+    data.updateNews.kr[0].names.events[0].name = LONG_EVENT;
+    await open(page, data);
+    const names = await page.locator('details[open] .home-note-name').evaluateAll((each) =>
+      each.map((name) => ({
+        title: name.getAttribute('title'),
+        text: name.textContent,
+        lines: Math.round(
+          name.getBoundingClientRect().height /
+            Number.parseFloat(getComputedStyle(name).lineHeight),
+        ),
+      })),
+    );
+    expect(names.map((name) => name.text)).toContain(LONG_EVENT);
+    for (const name of names) {
+      expect(name.lines, name.text ?? '').toBe(1);
+      expect(name.title).toBe(name.text);
+    }
+    expect((await measure(page)).page).toBeLessThanOrEqual(0);
+    expect((await measure(page)).sideways).toEqual([]);
+  });
 }
 
 test('71.6: every notice is closed once the last start has passed, and opens by keyboard', async ({
