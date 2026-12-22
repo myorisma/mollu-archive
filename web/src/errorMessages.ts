@@ -60,6 +60,10 @@ const MESSAGES: Record<ErrorCode, string> = {
   scheduleRejected: '초안에 수정할 곳이 있습니다.',
   baselinesRejected: '일본 기준일에 수정할 곳이 있습니다.',
   scheduleNoticeNotFound: '이미 삭제한 공지입니다.',
+  // The update notices (plan 2026-12-22-home-update-news, 3.2); a duplicate is said with the stored row.
+  updateNoticeRejected: '업데이트 소식에 수정할 곳이 있습니다.',
+  updateNoticeDuplicate: '이미 등록된 공지 주소입니다.',
+  updateNoticeNotFound: '이미 삭제한 업데이트 소식입니다.',
   // A write the admin's suspension refuses (spec 11.3); the presses of 59.5 say theirs with
   // [suspendedText].
   writeSuspended: '글쓰기가 정지된 계정입니다.',

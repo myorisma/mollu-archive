@@ -230,7 +230,8 @@ function Stats({ stats }: { stats: Stats }) {
                 <small>{rateText(row.pickups, row.namedPulls)}</small>
               </td>
               <td>
-                <strong>{perPickupText(row.namedPulls, row.pickups)}</strong>
+                {/* An old-rule exchange is a pickup obtained (old-rule plan 3.6). */}
+                <strong>{perPickupText(row.namedPulls, row.pickups + row.exchanges)}</strong>
               </td>
             </tr>
           ))}

@@ -703,3 +703,23 @@ test('바로 추가 brings the added notice and 되돌리기 to the top of the l
     expect.soft(Math.round(height), `되돌리기 at ${width}`).toBe(width < 640 ? 44 : 28);
   }
 });
+
+// 63.5 on a wide window: the picker's tools row stretched the search to the dropdown's height
+// with its label (about 70px) and let it run the whole row. The search keeps its 44px, ends on the
+// dropdown's foot and stops at 28rem; on a phone it keeps its 44px too.
+test('the picker search is 44px, on the dropdown foot and at most 28rem wide', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment/new');
+  await expect(page.getByRole('main').getByRole('radio')).toHaveCount(3);
+  for (const width of [1920, 1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const search = await page.locator('.rr-picker-tools .rr-search').boundingBox();
+    const box = await page.locator('.rr-picker-tools .dropdown-box').boundingBox();
+    if (!search || !box) throw new Error('the picker tools are not drawn');
+    expect(Math.abs(search.height - 44), `search height at ${width}`).toBeLessThanOrEqual(1);
+    if (width === 390) continue;
+    expect(Math.abs(search.y + search.height - (box.y + box.height))).toBeLessThanOrEqual(1);
+    expect(search.width).toBeLessThanOrEqual(28 * 16 + 0.5);
+  }
+});

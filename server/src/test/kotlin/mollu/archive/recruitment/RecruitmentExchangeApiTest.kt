@@ -320,6 +320,34 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `the stats leave out exchanges the screen hides after a banner correction`() {
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect { status { isOk() } }
+        // The fes banner's pickup corrected to another student: that exchange is no pickup of the period.
+        dsl
+            .update(RECRUITMENT_BANNERS)
+            .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, SPECIAL_20002)
+            .where(RECRUITMENT_BANNERS.ID.eq(oldFes))
+            .execute()
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.stats.ceilings") { value(1) }
+            jsonPath("$.stats.general.exchanges") { value(1) }
+            jsonPath("$.stats.fes.exchanges") { value(0) }
+        }
+        // The period's end corrected past the change: no exchange block, none counted.
+        dsl
+            .update(RECRUITMENT_PERIODS)
+            .set(RECRUITMENT_PERIODS.ENDS_AT, OffsetDateTime.parse("2026-11-10T02:00:01Z"))
+            .where(RECRUITMENT_PERIODS.ID.eq(oldPeriod))
+            .execute()
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges") { value(null) }
+            jsonPath("$.stats.ceilings") { value(0) }
+            jsonPath("$.stats.general.exchanges") { value(0) }
+        }
+    }
+
+    @Test
     fun `a member sees only their own exchanges`() {
         save(oldPickup, pulls(200)).andExpect { status { isOk() } }
         exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }

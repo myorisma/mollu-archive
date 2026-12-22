@@ -12,6 +12,7 @@ import type {
 } from './api';
 import { type Derived, derive, pityWarnings } from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
+import { costumeFirst } from './tactic/studentSearch';
 
 export type BannerType = RecruitmentBanner['type'];
 export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
@@ -529,36 +530,53 @@ export function storedCount(
 }
 
 /**
- * One entry per student: of two linked 폼 (`linkedStudentId`), the one a started banner names
- * (`releasedOn`), else the lower ID, carrying the other's name and aliases. The server keeps
- * records under the same ID (RecruitmentForms on the server), so a pick counts as the banner's
- * pickup.
+ * The kept 폼 of each two-폼 student (`linkedStudentId`; a link on one 폼 alone is enough): the one a
+ * started banner names (`releasedOn`), else the lower ID. The server keeps records under the same
+ * ID (RecruitmentForms), and compares a banner's pickups as it, so a pick of either 폼 is the pickup.
+ */
+export function keptIdOf(students: readonly Student[]): (studentId: number) => number {
+  const byId = new Map(students.map((student) => [student.id, student]));
+  const other = new Map<number, Student>();
+  for (const student of students) {
+    const linked = student.linkedStudentId == null ? undefined : byId.get(student.linkedStudentId);
+    if (linked === undefined || linked.id === student.id) continue;
+    other.set(student.id, linked);
+    if (!other.has(linked.id)) other.set(linked.id, student);
+  }
+  const released = (student: Student) => student.releasedOn != null;
+  return (studentId) => {
+    const self = byId.get(studentId);
+    const pair = other.get(studentId);
+    if (self === undefined || pair === undefined) return studentId;
+    if (released(self) === released(pair)) return Math.min(self.id, pair.id);
+    return released(self) ? self.id : pair.id;
+  };
+}
+
+/**
+ * One entry per student ([keptIdOf]), carrying the other 폼's name (also costume first) and aliases,
+ * so the search finds it by either 폼.
  */
 export function oneFormPerStudent(students: readonly Student[]): Student[] {
-  const byId = new Map(students.map((student) => [student.id, student]));
-  // A link written on one 폼 alone is enough, as in the editor's rules.
-  const pair = new Map<number, Student>();
+  const keptId = keptIdOf(students);
+  const hidden = new Map<number, Student[]>();
   for (const student of students) {
-    const other = student.linkedStudentId == null ? undefined : byId.get(student.linkedStudentId);
-    if (other === undefined || other.id === student.id) continue;
-    pair.set(student.id, other);
-    if (!pair.has(other.id)) pair.set(other.id, student);
+    const kept = keptId(student.id);
+    if (kept !== student.id) hidden.set(kept, [...(hidden.get(kept) ?? []), student]);
   }
-  const kept: Student[] = [];
-  for (const student of students) {
-    const other = pair.get(student.id);
-    if (other === undefined) {
-      kept.push(student);
-      continue;
-    }
-    const released = (each: Student) => each.releasedOn != null;
-    const first = released(student) === released(other) ? student.id < other.id : released(student);
-    if (!first) continue;
-    // The other 폼's own name finds the student too, as one of its aliases.
-    const otherName = other.name === student.name ? [] : [other.name];
-    kept.push({ ...student, aliases: [...student.aliases, ...otherName, ...other.aliases] });
-  }
-  return kept;
+  return students
+    .filter((student) => keptId(student.id) === student.id)
+    .map((student) => {
+      const others = hidden.get(student.id);
+      if (others === undefined) return student;
+      const terms = others.flatMap((other) => {
+        const swapped = costumeFirst(other.name);
+        const names =
+          other.name === student.name ? [] : [other.name, ...(swapped ? [swapped] : [])];
+        return [...names, ...other.aliases];
+      });
+      return { ...student, aliases: [...student.aliases, ...terms] };
+    });
 }
 
 /** 63.4 row 4: this banner's pickup, another banner's pickup of the same period, or any ★3. */

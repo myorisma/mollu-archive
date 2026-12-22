@@ -504,7 +504,6 @@ describe('the type', () => {
       // (direction.md 62.7, 62.8, 62.9).
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
-      '.home-story-region: 11px',
       '.home-story-original: 11px',
       // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
       '.news-kind: 11px',
@@ -590,9 +589,13 @@ describe('the type', () => {
       '.home-guess: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
+      // The home's server tag, the 메인 스토리 plate's part, and the 공지 게시판 link (direction.md 69,
+      // 71.4, 71.5).
+      '.home-server-tag: var(--size-2xs)',
+      '.home-story-plate small: var(--size-2xs)',
       '.home-story-title: var(--size-2xs)',
       '.home-story-text small: var(--size-2xs)',
-      '.home-story-link: var(--size-2xs)',
+      '.home-updates-board: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
       '.home-links dt: var(--size-2xs)',
@@ -888,13 +891,11 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.fcard-card, .fcard-over --fc-ch: 1cqh',
       // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
       '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
-      // The home's hero and volume banner, shares of the home's content width (direction.md 62.2,
-      // 62.8).
+      // The home's hero, shares of the home's content width (direction.md 62.2).
       '.home-hero-name font-size: clamp(1.25rem, 2.2cqi, 2rem)',
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
-      '.home-story-art height: clamp(72px, 7cqi, 96px)',
       // The narrow 미래시 raid card's boss, sized and placed in its art box by the face point (52.1).
       '.future-card:not(.is-square-art) .ig-boss --h: calc(100cqh * var(--s, 1))',
       '.future-card:not(.is-square-art) .ig-boss top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100))',

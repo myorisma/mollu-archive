@@ -344,6 +344,11 @@ enum class RecruitmentError(
         "bannerExists",
         "The source notice already has a banner for this pickup student.",
     ),
+    PERIOD_HAS_EXCHANGES(
+        HttpStatus.CONFLICT,
+        "periodHasExchanges",
+        "The banner is its period's last, and members' exchanges there have no place after 2026-11-10 11:00 KST.",
+    ),
 }
 
 /** Written by Spring MVC's problem+json handling, as [mollu.archive.account.AccountException]. */

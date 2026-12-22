@@ -49,7 +49,10 @@ where o.pity_tag = 'ceiling'
     left join students st on st.id = o.student_id
     where b.period_id = o.period_id
       and (o.student_id in (b.pickup_student_id, b.second_pickup_student_id)
-           or st.linked_student_id in (b.pickup_student_id, b.second_pickup_student_id)));
+           or st.linked_student_id in (b.pickup_student_id, b.second_pickup_student_id)
+           or exists (select 1 from students x
+                      where x.linked_student_id = o.student_id
+                        and x.id in (b.pickup_student_id, b.second_pickup_student_id))));
 
 insert into recruitment_exchanges (user_id, period_id, position, student_id, created_at)
 select user_id, period_id, 0, student_id, now() from lone_ceilings;

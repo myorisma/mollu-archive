@@ -46,6 +46,7 @@ import {
   type FormStudent,
   formOf,
   gemsCount,
+  keptIdOf,
   kindOf,
   type Live,
   liveHalfFailures,
@@ -116,6 +117,8 @@ type Context = {
   star3: Student[];
   /** 내 학생, for the New default, the picker's "내 학생" and the owned notice (72.3). */
   owned: Set<number>;
+  /** A banner's pickup as the kept 폼 ([keptIdOf]), for every comparison with the picks. */
+  keptId: (studentId: number) => number;
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
   /** The old rule's exchanged students by period ID (72.6). */
@@ -175,6 +178,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           students: new Map(all.students.map((student) => [student.id, student])),
           star3: oneFormPerStudent(all.students).filter((student) => student.starGrade === 3),
           owned: new Set(mine.students.map((each) => each.studentId)),
+          keptId: keptIdOf(all.students),
           banners: new Map(
             list.periods.flatMap((period) =>
               period.records.map((record) => [record.banner.id, record.banner] as const),
@@ -205,6 +209,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     if (saveFailed !== null) savePanel.current?.focus();
   }, [saveFailed]);
 
+  // A banner shows the 폼 it names; the chips compare its pickups as the kept 폼.
+  const keep = (ids: number[]) => ids.map(context?.keptId ?? ((id: number) => id));
   // 픽업 외 (63.4): the pickups of the period's other banners, so a chip says it as it is added.
   const [otherPickupIds, setOtherPickupIds] = useState<number[]>([]);
   const chosen = page?.banner ?? null;
@@ -214,10 +220,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     const controller = new AbortController();
     setOtherPickupIds([]);
     periodPickups(chosen)
-      .then((ids) => {
+      .then((named) => {
         if (controller.signal.aborted) return;
+        const ids = keep(named);
         setOtherPickupIds(ids);
-        const pickupIds = chosen.pickups.map((pickup) => pickup.id);
+        const pickupIds = keep(chosen.pickups.map((pickup) => pickup.id));
         setForm((before) => ({
           ...before,
           students: before.students.map((student) => ({
@@ -301,10 +308,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       setPage(opened);
       setForm((before) => ({
         ...before,
-        students: rekind(
-          before.students,
-          opened.banner.pickups.map((pickup) => pickup.id),
-        ),
+        students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
         startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
       }));
       setPicking(false);
@@ -729,7 +733,7 @@ function StarPart({
   errorOf: (field: FieldName) => string | null;
 }) {
   const id = useId();
-  const pickupIds = page.banner.pickups.map((pickup) => pickup.id);
+  const pickupIds = page.banner.pickups.map((pickup) => context.keptId(pickup.id));
   const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
   const stored = storedCount(page.record, form);
   const typed = numberOf(form.star3Count);

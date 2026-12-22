@@ -40,7 +40,9 @@ class AdminScheduleApiTest : TacticDbTest() {
 
     @BeforeEach
     fun clearSchedule() {
-        dsl.execute("truncate table schedule_entries, forecast_baselines, schedule_observations, game_events")
+        dsl.execute(
+            "truncate table schedule_entries, forecast_baselines, schedule_observations, game_events, story_pictures",
+        )
         adminId = insertMember(TEST_ADMIN_SUBJECT, role = "admin")
     }
 
@@ -455,8 +457,16 @@ class AdminScheduleApiTest : TacticDbTest() {
         dsl.execute(
             "insert into raid_pictures (kind, name, storage_key, source_url, copied_from, created_at, updated_at) " +
                 "values ('main-volume', 'vol-4', 'stories/main-volume/vol-4-0123456789ab.webp', 'upload', 'upload', " +
+                "now(), now()) on conflict do nothing",
+        )
+        dsl.execute(
+            "insert into story_pictures (name, kind, storage_key, source_url, taken_down, created_at, updated_at) " +
+                "values ('kr-p2-vol2-test-c1-first', 'main_chapter', " +
+                "'stories/main-chapter/kr-p2-vol2-test-c1-first-0123456789ab.webp', 'https://example.com/n', false, " +
                 "now(), now()), " +
-                "('main-volume', 'vol-5', null, 'upload', 'upload', now(), now())",
+                "('kr-p2-vol2-test-c2', 'main_chapter', null, null, false, now(), now()), " +
+                "('kr-p2-vol2-test-c3', 'main_chapter', " +
+                "'stories/main-chapter/kr-p2-vol2-test-c3-0123456789ab.webp', 'https://example.com/n', true, now(), now())",
         )
         val story = { fields: String ->
             """{"kind":"main_story","startsAt":"$START","part":2,"volume":"Vol.2 가짜 편","chapter":1$fields}"""
@@ -468,8 +478,14 @@ class AdminScheduleApiTest : TacticDbTest() {
                 story(""","chapterTitle":" 앞 공백"""") to "invalidText /entries/0/chapterTitle",
                 story(""","volumeOriginal":"${"가".repeat(41)}"""") to "invalidText /entries/0/volumeOriginal",
                 story(""","chapterTitleOriginal":"$long"""") to "invalidText /entries/0/chapterTitleOriginal",
-                story(""","pictureKey":"stories/main-volume/vol-5"""") to "invalidValue /entries/0/pictureKey",
-                story(""","pictureKey":"stories/main-volume/vol-9"""") to "invalidValue /entries/0/pictureKey",
+                // An older volume picture, one not filled, one taken down, one not uploaded (spec 11.1).
+                story(""","pictureKey":"stories/main-volume/vol-4"""") to "unknownPicture /entries/0/pictureKey",
+                story(""","pictureKey":"stories/main-chapter/kr-p2-vol2-test-c2"""") to
+                    "unknownPicture /entries/0/pictureKey",
+                story(""","pictureKey":"stories/main-chapter/kr-p2-vol2-test-c3"""") to
+                    "unknownPicture /entries/0/pictureKey",
+                story(""","pictureKey":"stories/main-chapter/kr-p2-vol2-test-c9"""") to
+                    "unknownPicture /entries/0/pictureKey",
                 story(""","half":"middle"""") to "invalidValue /entries/0/half",
             )
         val partZero = story("").replace(""""part":2""", """"part":0""")
@@ -479,11 +495,20 @@ class AdminScheduleApiTest : TacticDbTest() {
 
         val full =
             ""","half":"first","chapterTitle":"가짜 제목","volumeOriginal":"仮編",""" +
-                """"chapterTitleOriginal":"仮の題","pictureKey":"stories/main-volume/vol-4""""
+                """"chapterTitleOriginal":"仮の題","pictureKey":"stories/main-chapter/kr-p2-vol2-test-c1-first""""
         save(draft(KR_URL, entries = listOf(story(full)))).andExpect { status { isOk() } }
         val saved = body(mockMvc.get(SCHEDULE) { with(admin()) }.andReturn().response)["notices"][0]["entries"][0]
         assertEquals(
-            listOf("2", "Vol.2 가짜 편", "1", "first", "가짜 제목", "仮編", "仮の題", "stories/main-volume/vol-4"),
+            listOf(
+                "2",
+                "Vol.2 가짜 편",
+                "1",
+                "first",
+                "가짜 제목",
+                "仮編",
+                "仮の題",
+                "stories/main-chapter/kr-p2-vol2-test-c1-first",
+            ),
             listOf(
                 "part",
                 "volume",
@@ -496,10 +521,13 @@ class AdminScheduleApiTest : TacticDbTest() {
             ).map { saved[it].asString() },
         )
 
-        // The admin form's list: the uploaded ones only.
+        // The admin form's list: the uploaded chapter key art only, by name.
         val pictures = body(mockMvc.get("$SCHEDULE/main-story-pictures") { with(admin()) }.andReturn().response)
         assertEquals(
-            listOf("stories/main-volume/vol-4" to "/images/stories/main-volume/vol-4-0123456789ab.webp"),
+            listOf(
+                "stories/main-chapter/kr-p2-vol2-test-c1-first" to
+                    "/images/stories/main-chapter/kr-p2-vol2-test-c1-first-0123456789ab.webp",
+            ),
             pictures.items().map { it["key"].asString() to it["url"].asString() },
         )
     }

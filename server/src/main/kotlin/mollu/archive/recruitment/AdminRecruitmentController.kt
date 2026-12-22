@@ -98,7 +98,9 @@ class AdminRecruitmentController(
     )
     @ApiResponse(
         responseCode = "409",
-        description = "`code`: `bannerExists`, another banner of the notice has this pickup student.",
+        description =
+            "`code`: `bannerExists`, another banner of the notice has this pickup student; " +
+                "`periodHasExchanges`, the banner leaves a period with members' exchanges for dates with none.",
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     fun correct(

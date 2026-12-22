@@ -239,6 +239,16 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     fes: { pulls: 200, star3: 0, pickups: 0, namedPulls: 0, exchanges: 0 },
   };
 
+  it('counts old-rule exchanges as obtained in 픽업 1명당 (old-rule plan 3.6)', async () => {
+    const withExchanges = { ...stats, general: { ...stats.general, exchanges: 2 } };
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats: withExchanges })) });
+    await open('/me/recruitment');
+    const table = within(screen.getByRole('region', { name: '통계' })).getByRole('table');
+    const general = within(table).getByRole('row', { name: /^일반/ });
+    // 1,400 named pulls over 12 pulled and 2 exchanged pickups.
+    expect(within(general).getAllByRole('cell').at(-1)?.textContent).toBe('100회');
+  });
+
   it('shows the table, the four values and the three chips', async () => {
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats })) });
     await open('/me/recruitment');
@@ -537,6 +547,40 @@ describe('the form', () => {
       const tiles = within(grid).getAllByRole('button', { name: /추가$/ });
       expect(tiles).toEqual([within(grid).getByRole('button', { name: '변신전 추가' })]);
     }
+  });
+
+  it('counts the kept 폼 as the pickup of a banner that names the other 폼, picked or added', async () => {
+    // Made-up pair, both named by started banners, so the lower ID is kept; this banner names 402.
+    const pair = [
+      { ...student(401, '두폼가'), linkedStudentId: 402, releasedOn: '2026-01-01' },
+      { ...student(402, '두폼가(변신)'), linkedStudentId: 401, releasedOn: '2026-02-01' },
+    ];
+    const named = banner({ id: 1, pickups: [{ id: 402, name: '두폼가(변신)' }] });
+    const server = serve({
+      'GET /api/v1/students': () =>
+        Response.json({ students: [...STUDENTS, ...pair], anyReleasedOn: true }),
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(
+          recordPage({ banner: named, record: null, prefill: { value: 0, fromBannerId: null } }),
+        ),
+      'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '+ 다른 ★3 학생 고르기' }));
+    const dialog = screen.getByRole('dialog', { name: '★3 학생 고르기' });
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '두폼가' } });
+    await click(within(dialog).getByRole('option', { name: /두폼가/ }));
+    await click(screen.getByRole('button', { name: '+ 두폼가(변신)' }));
+    const chips = screen
+      .getAllByRole('button', { name: '두폼가 빼기' })
+      .map((each) => each.closest('li'));
+    expect(chips).toHaveLength(2);
+    for (const chip of chips) expect(chip?.className).toContain('is-pickup');
+    fireEvent.change(screen.getByRole('textbox', { name: '★3 수' }), { target: { value: '2' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '청휘석' }), { target: { value: '100' } });
+    await click(screen.getByRole('button', { name: '저장' }));
+    const put = server.sent.find((request) => request.method === 'PUT');
+    expect(put?.body).toMatchObject({ students: [{ studentId: 401 }, { studentId: 401 }] });
   });
 
   it('shows the warnings and the manual tags as the server gave them, and sends the tags', async () => {
