@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { Home } from '../api';
@@ -29,6 +29,9 @@ function stubFetch(changes: Partial<Home>) {
   );
 }
 
+/** An accessible name without its spaces: jsdom drops the space a hidden span starts with. */
+const squeeze = (name: string) => name.replace(/\s/g, '');
+
 const birthday = (id: number, day: number, name: string) => ({
   id,
   name,
@@ -37,13 +40,6 @@ const birthday = (id: number, day: number, name: string) => ({
   collectionUrl: null,
   imageUrl: null,
 });
-
-const names = {
-  bosses: [],
-  events: [{ id: 861, name: '시험 이벤트' }],
-  multiFloorRaids: [],
-  students: [],
-};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -58,7 +54,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.md 50.5, 62.4)', () => {
+describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4, 71.5)', () => {
   it('lists the birthdays in calendar order, each with its name, date and D-day, past ones in place', async () => {
     stubFetch({
       birthdays: [birthday(1, 3, '가나'), birthday(2, 19, '다라'), birthday(3, 16, '마바')],
@@ -78,73 +74,104 @@ describe('the home 이번 달 생일 and 게임 업데이트 노트 (direction.m
     expect(within(items[1]).getByText('오늘').className).toBe('birthday-today');
   });
 
-  it('shows each notice with its date, the maintenance first, the lines and its link', async () => {
+  it("shows each server's notices with the official title whole in its name, and the board link", async () => {
+    const long = '(완료) 12/14(월) 임시점검 예정 안내 (12:30~14:30) (추가) 아주 긴 공식 공지 제목';
     stubFetch({
-      birthdays: [],
-      updateNotes: [
-        {
-          noticeDate: '2026-12-08',
-          sourceUrl: 'https://example.com/notice/1',
-          names,
-          entries: [
-            {
-              kind: 'event',
-              eventId: 861,
-              runType: 'first',
-              startsAt: '2026-12-08T11:00:00+09:00',
-              endsAt: '2026-12-22T03:59:00+09:00',
-            } as never,
-            {
-              kind: 'maintenance',
-              startsAt: '2026-12-08T03:00:00+09:00',
-              endsAt: '2026-12-08T08:00:00+09:00',
-            } as never,
-          ],
-        },
-        {
-          noticeDate: '2026-12-01',
-          sourceUrl: 'https://example.com/notice/0',
-          names,
-          entries: [
-            {
-              kind: 'other',
-              label: '시험 행사',
-              startsAt: '2026-12-01T11:00:00+09:00',
-              endsAt: '2026-12-05T03:59:00+09:00',
-            } as never,
-          ],
-        },
-      ],
+      updateNews: {
+        kr: [
+          {
+            title: '12/22(화) 업데이트 상세 안내',
+            noticeDate: '2026-12-21',
+            sourceUrl: 'https://example.com/kr/2',
+          },
+          { title: long, noticeDate: '2026-12-14', sourceUrl: 'https://example.com/kr/1' },
+        ],
+        jp: [
+          {
+            title: 'テストのお知らせ',
+            noticeDate: '2026-12-08',
+            sourceUrl: 'https://example.com/jp/1',
+          },
+        ],
+      },
     });
     render(<App />);
-    const block = await screen.findByRole('region', { name: '게임 업데이트 노트' });
-    const notices = block.querySelectorAll('.home-note');
-    expect(notices).toHaveLength(2);
-    const lines = [...notices[0].querySelectorAll('p, li')].map((each) => each.textContent);
-    expect(lines).toEqual([
-      '12월 8일',
-      '점검 12월 8일 03:00 ~ 08:00',
-      '이벤트 시험 이벤트 · 12월 8일 ~ 12월 22일',
+    const block = await screen.findByRole('region', { name: '업데이트 소식' });
+    const korea = within(block).getByRole('region', { name: /^한국\s?서버$/ });
+    const japan = within(block).getByRole('region', { name: /^일본\s?서버$/ });
+    // 한국 then 일본.
+    expect(korea.compareDocumentPosition(japan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(korea).getByRole('heading', { level: 4 }).textContent).toBe('한국 서버');
+
+    const board = within(korea).getByRole('link', { name: /^공지 게시판 ›\s?\(새 탭\)$/ });
+    expect(board.getAttribute('href')).toBe(
+      'https://forum.nexon.com/bluearchive/board_list?board=1076',
+    );
+    expect(board.getAttribute('target')).toBe('_blank');
+    expect(
+      within(japan)
+        .getByRole('link', { name: /^공지 게시판 ›\s?\(새 탭\)$/ })
+        .getAttribute('href'),
+    ).toBe('https://bluearchive.jp/news/newsJump');
+
+    const lines = within(korea).getAllByRole('listitem');
+    expect(lines.map((line) => line.querySelector('time')?.textContent)).toEqual([
+      '12월 21일',
+      '12월 14일',
     ]);
-    const link = within(notices[0] as HTMLElement).getByRole('link', { name: /공식 공지/ });
-    expect(link.getAttribute('href')).toBe('https://example.com/notice/1');
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.firstElementChild?.matches('svg.external-icon[aria-hidden="true"]')).toBe(true);
-    expect(notices[1].querySelector('.home-note-maintenance')).toBeNull();
+    // The whole official title in the link's name and its title, however it is cut on screen.
+    const cutLink = within(lines[1]).getByRole('link', {
+      name: (name) => squeeze(name) === squeeze(`${long} (새 탭)`),
+    });
+    expect(cutLink.getAttribute('title')).toBe(long);
+    expect(cutLink.getAttribute('href')).toBe('https://example.com/kr/1');
+    expect(cutLink.getAttribute('target')).toBe('_blank');
+    expect(cutLink.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(cutLink.querySelector('svg.external-icon')).not.toBeNull();
+    const jpLink = within(japan).getByRole('link', {
+      name: (name) => squeeze(name) === 'テストのお知らせ(새탭)',
+    });
+    expect(jpLink.getAttribute('lang')).toBe('ja');
+    expect(within(block).queryByText('아직 올린 공지가 없습니다.')).toBeNull();
   });
 
-  it('draws neither block when both are empty', async () => {
+  it("keeps an empty server's head and board link, with one empty line", async () => {
+    stubFetch({
+      updateNews: {
+        kr: [],
+        jp: [{ title: 'テスト', noticeDate: '2026-12-08', sourceUrl: 'https://example.com/jp/1' }],
+      },
+    });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '업데이트 소식' });
+    const korea = within(block).getByRole('region', { name: /^한국\s?서버$/ });
+    expect(within(korea).getByText('아직 올린 공지가 없습니다.')).toBeTruthy();
+    expect(within(korea).getByRole('link', { name: /^공지 게시판 ›\s?\(새 탭\)$/ })).toBeTruthy();
+    expect(within(korea).queryByRole('list')).toBeNull();
+    const japan = within(block).getByRole('region', { name: /^일본\s?서버$/ });
+    expect(within(japan).queryByText('아직 올린 공지가 없습니다.')).toBeNull();
+  });
+
+  it('draws 업데이트 소식 with both empty lines when neither server has a notice', async () => {
+    stubFetch({});
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '업데이트 소식' });
+    expect(within(block).getAllByText('아직 올린 공지가 없습니다.')).toHaveLength(2);
+    // 게임 업데이트 노트 is gone (design 71.1).
+    expect(screen.queryByRole('heading', { name: '게임 업데이트 노트' })).toBeNull();
+  });
+
+  it('draws no 이번 달 생일 without a birthday', async () => {
     stubFetch({});
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '몰루 아카이브' });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/home', expect.anything()));
     expect(screen.queryByRole('heading', { name: '이번 달 생일' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: '게임 업데이트 노트' })).toBeNull();
   });
 });
 
-describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)', () => {
-  it('shows the volume banner and one line per region, then the link to the 메인 스토리 page', async () => {
+describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)', () => {
+  it("shows one row per server, each with a picture box: today's picture first, else the plate", async () => {
     stubFetch({
       mainStory: {
         kr: {
@@ -158,7 +185,7 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
         },
         jp: {
           part: 2,
-          volume: 'Vol.4 시험 편',
+          volume: 'Ex. 시험 편',
           chapter: 4,
           volumeOriginal: '仮の編',
           startsAt: '2026-11-25T02:00:00Z',
@@ -168,24 +195,55 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
     });
     render(<App />);
     const block = await screen.findByRole('region', { name: '메인 스토리' });
-    expect(block.querySelector('.home-story-art')?.getAttribute('src')).toBe(
+    const rows = within(block).getAllByRole('listitem');
+    // The words (the plate is hidden from readers).
+    expect(rows.map((each) => each.querySelector('.home-story-text')?.textContent)).toEqual([
+      '한국2부 Vol.4 시험 편 3장 전반“가짜 제목”12월 9일 업데이트 · 7일 전',
+      '일본2부 Ex. 시험 편 4장仮の編 第4章11월 25일 업데이트 · 21일 전',
+    ]);
+    // Today's one picture in the first row's box, the plate in the other, hidden from readers.
+    expect(rows.every((row) => row.querySelector('.home-story-pic') !== null)).toBe(true);
+    expect(rows[0].querySelector('.home-story-pic img')?.getAttribute('src')).toBe(
       '/images/stories/main-volume/vol-4-abc.webp',
     );
-    expect(
-      within(block)
-        .getAllByRole('listitem')
-        .map((each) => each.textContent),
-    ).toEqual([
-      '한국2부 Vol.4 시험 편 3장 전반“가짜 제목”12월 9일 업데이트 7일 전',
-      '일본2부 Vol.4 시험 편 4장仮の編 第4章11월 25일 업데이트 21일 전',
+    expect(rows[0].querySelector('img')?.getAttribute('alt')).toBe('');
+    const plate = rows[1].querySelector('.home-story-plate');
+    expect(plate?.getAttribute('aria-hidden')).toBe('true');
+    expect(plate?.textContent).toBe('2부Ex.');
+    expect(rows[1].querySelector('img')).toBeNull();
+    expect(rows.map((each) => each.querySelector('.home-server-tag')?.className)).toEqual([
+      'home-server-tag is-kr',
+      'home-server-tag is-jp',
     ]);
     expect(block.querySelector('.home-story-original')?.getAttribute('lang')).toBe('ja');
-    expect(within(block).getByRole('link', { name: '메인 스토리 ›' }).getAttribute('href')).toBe(
+    expect(rows[0].querySelector('b')?.getAttribute('title')).toBe('2부 Vol.4 시험 편 3장 전반');
+    expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
       '/stories/main',
     );
+    expect(within(block).queryByRole('link', { name: '메인 스토리 ›' })).toBeNull();
   });
 
-  it("shows no banner when Korea's latest has none, even if Japan's has one", async () => {
+  it('draws the plate in place of a picture that fails to load', async () => {
+    stubFetch({
+      mainStory: {
+        kr: {
+          part: 1,
+          volume: 'Vol.2 시험 편',
+          chapter: 1,
+          startsAt: '2026-12-09T02:00:00Z',
+          pictureUrl: '/images/stories/main-volume/broken.webp',
+        },
+        jp: null,
+      },
+    });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '메인 스토리' });
+    fireEvent.error(block.querySelector('img') as HTMLImageElement);
+    expect(block.querySelector('img')).toBeNull();
+    expect(block.querySelector('.home-story-plate')?.textContent).toBe('1부Vol.2');
+  });
+
+  it('draws one row with both tags and the Korean picture when both servers are on the same chapter', async () => {
     const chapter = {
       part: 2,
       volume: 'Vol.4 시험 편',
@@ -194,13 +252,47 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 62.8, 62.9)'
     };
     stubFetch({
       mainStory: {
-        kr: { ...chapter, pictureUrl: null },
-        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/vol-4-abc.webp' },
+        kr: { ...chapter, pictureUrl: '/images/stories/main-volume/kr.webp' },
+        jp: { ...chapter, pictureUrl: '/images/stories/main-volume/jp.webp' },
       },
     });
     render(<App />);
     const block = await screen.findByRole('region', { name: '메인 스토리' });
-    expect(block.querySelector('.home-story-art')).toBeNull();
+    const rows = within(block).getAllByRole('listitem');
+    expect(rows).toHaveLength(1);
+    expect([...rows[0].querySelectorAll('.home-server-tag')].map((tag) => tag.textContent)).toEqual(
+      ['한국', '일본'],
+    );
+    expect(rows[0].querySelector('img')?.getAttribute('src')).toBe(
+      '/images/stories/main-volume/kr.webp',
+    );
+  });
+
+  it("keeps today's picture rule: Japan's only when Korea has no entry, never per server", async () => {
+    const chapter = { part: 2, volume: 'Vol.4 시험 편', startsAt: '2026-12-09T02:00:00Z' };
+    stubFetch({
+      mainStory: {
+        kr: { ...chapter, chapter: 3, pictureUrl: null },
+        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/jp.webp' },
+      },
+    });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '메인 스토리' });
+    expect(block.querySelector('img')).toBeNull();
+    expect(block.querySelectorAll('.home-story-plate')).toHaveLength(2);
+    cleanup();
+
+    stubFetch({
+      mainStory: {
+        kr: null,
+        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/jp.webp' },
+      },
+    });
+    render(<App />);
+    const japan = await screen.findByRole('region', { name: '메인 스토리' });
+    expect(japan.querySelector('img')?.getAttribute('src')).toBe(
+      '/images/stories/main-volume/jp.webp',
+    );
   });
 
   it('draws no 메인 스토리 without a chapter, and always the eight official links in new tabs', async () => {

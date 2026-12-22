@@ -97,6 +97,7 @@ describe('App', () => {
         Response.json({
           birthdays: [],
           updateNotes: [],
+          updateNews: { kr: [], jp: [] },
           mainStory: { kr: null, jp: null },
           tacticalChallengeNext: null,
         }),

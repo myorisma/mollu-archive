@@ -353,29 +353,9 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
-// 62.8 (v1.220, layout A): made-up names as long as the longest real ones ("2부 Vol.2 … 편 1장 전반"
-// with its title, "2부 Ex. … 편 3장" with its original, "1부 Vol.4 … 편 3장"). At the panel widths,
-// light and dark, the name, the quoted title and the original each keep one line uncut, and from
-// 60rem the notes under the panel still show one whole notice.
-const STORY_NOTE = (thread: number, day: string) => ({
-  sourceUrl: `https://forum.nexon.com/bluearchive/board_view?thread=${thread}`,
-  noticeDate: `2026-12-${day}`,
-  entries: [
-    {
-      kind: 'maintenance',
-      startsAt: `2026-12-${day}T03:00+09:00`,
-      endsAt: `2026-12-${day}T08:00+09:00`,
-    },
-    { kind: 'other', startsAt: `2026-12-${day}T11:00+09:00`, label: '가짜 출석 행사' },
-    {
-      kind: 'other',
-      startsAt: `2026-12-${day}T11:00+09:00`,
-      endsAt: '2026-12-30T03:59+09:00',
-      label: '가짜 미션 행사',
-    },
-  ],
-  names: { bosses: [], events: [], multiFloorRaids: [], students: [] },
-});
+// 62.8 and 71.4: made-up names as long as the longest real ones ("2부 Vol.2 … 편 1장 전반" with
+// its title, "2부 Ex. … 편 3장" with its original, "1부 Vol.4 … 편 3장"). At the panel widths, light
+// and dark, the name, the quoted title and the original each keep one line uncut.
 const STORY_PICTURE = svg(983, 345, '<path d="M60 0H983L923 345H0Z" fill="#456"/>');
 const LONG_STORIES = {
   half: {
@@ -408,9 +388,7 @@ const LONG_STORIES = {
 };
 for (const theme of THEMES) {
   for (const width of [1920, 1440, 1280, 390]) {
-    test(`at ${width} in ${theme} the home's main story names keep one line, and the notes a notice`, async ({
-      page,
-    }) => {
+    test(`at ${width} in ${theme} the home's main story names keep one line`, async ({ page }) => {
       if (theme === 'dark') await applyDarkTheme(page);
       await serveForecast(page);
       await page.route('**/images/stories/main-volume/**', (route) =>
@@ -422,7 +400,8 @@ for (const theme of THEMES) {
           route.fulfill({
             json: {
               birthdays: [],
-              updateNotes: [STORY_NOTE(3, '18'), STORY_NOTE(2, '11'), STORY_NOTE(1, '04')],
+              updateNotes: [],
+              updateNews: { kr: [], jp: [] },
               mainStory: { kr, jp: LONG_STORIES.original },
               tacticalChallengeNext: null,
             },
@@ -433,7 +412,7 @@ for (const theme of THEMES) {
         await expect(panel.locator('.home-story-original')).toHaveText(
           'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
         );
-        await expect(panel.locator('.home-story-art')).toBeVisible();
+        await expect(panel.locator('.home-story-pic img')).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
         const measured = await page.evaluate(() => {
           const rect = (element: Element | null) => element?.getBoundingClientRect();
@@ -444,26 +423,20 @@ for (const theme of THEMES) {
           ]
             .filter((each) => each.scrollWidth > each.clientWidth)
             .map((each) => each.textContent);
-          const scroll = rect(document.querySelector('.home-notes-scroll'));
-          const note = rect(document.querySelector('.home-note'));
           return {
             cut,
             panel: rect(document.querySelector('.home-story'))?.height ?? 0,
             panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
-            notes: scroll?.height ?? 0,
-            // The scroll area's last 28px are its faded padding (62.7).
-            noteShown: note && scroll ? scroll.bottom - 28 - note.bottom : 0,
-            region: [...document.querySelectorAll('.home-story-region')].map(
+            region: [...document.querySelectorAll('.home-story .home-server-tag')].map(
               (each) => each.textContent,
             ),
           };
         });
         console.log(
-          `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth}), notes ${measured.notes}px, first notice margin ${measured.noteShown}px`,
+          `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth})`,
         );
         expect(measured.region).toEqual(['한국', '일본']);
         expect(measured.cut).toEqual([]);
-        if (width >= 1280) expect(measured.noteShown).toBeGreaterThanOrEqual(0);
         await page.unroute('**/api/v1/home');
       }
     });

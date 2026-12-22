@@ -1,0 +1,235 @@
+import { expect, type Page, test } from '@playwright/test';
+import type { ForecastItem, Home } from '../src/api';
+import { item, sampleForecast } from '../src/testing/forecastFixtures';
+import { applyDarkTheme } from './theme-attribute';
+
+// The home of direction.md 71 (Chromium): both columns of the battle row end at the same pixel,
+// 이번 달 생일 is as wide as its cards with 공식 링크 the rest, 메인 스토리 has one picture per
+// server, and 업데이트 소식 one block per server. Made-up names, titles and pictures only.
+
+const THEMES = ['light', 'dark'] as const;
+
+function svg(width: number, height: number, body: string): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>`;
+}
+
+const FACE = svg(200, 226, '<rect width="200" height="226" fill="#9cc3e6"/>');
+const VOLUME = svg(983, 345, '<path d="M60 0H983L923 345H0Z" fill="#456"/>');
+
+// Base-form names as long as long real ones (four to six syllables).
+const NAMES = ['가짜나루미', '가짜아스나', '가짜시로코', '가짜호시노', '가짜미야코', '가짜카즈사'];
+
+function birthdays(count: number): Home['birthdays'] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: 10001 + index,
+    name: `${NAMES[index % NAMES.length]}${index >= NAMES.length ? index : ''}`,
+    month: 12,
+    day: index + 1,
+    collectionUrl: `/images/students/collection/${10001 + index}.webp`,
+    imageUrl: `/images/students/icon/${10001 + index}.webp`,
+  }));
+}
+
+const NOTICE = (server: 'kr' | 'jp', n: number, title: string) => ({
+  title,
+  noticeDate: `2026-12-0${n}`,
+  sourceUrl:
+    server === 'kr'
+      ? `https://forum.nexon.com/bluearchive/board_view?board=1076&thread=${n}`
+      : `https://bluearchive.jp/news/newsJump/${n}`,
+});
+
+const KR_NEWS = [
+  NOTICE('kr', 3, '12/22(화) 가짜 업데이트 상세 안내'),
+  NOTICE('kr', 2, '12/22(화) 가짜 업데이트 정기점검 예정 안내'),
+  NOTICE('kr', 1, '(완료) 12/14(월) 가짜 임시점검 예정 안내 (12:30~14:30) (추가)'),
+];
+const JP_NEWS = [
+  NOTICE('jp', 3, 'テストメンテナンスのお知らせ（12/9 11:00 - 17:00予定）'),
+  NOTICE('jp', 2, 'テストメンテナンスのお知らせ（11/25 11:00 - 19:00予定）'),
+  NOTICE('jp', 1, '【新規コンテンツ】「テスト試験BETA」について'),
+];
+
+function home(count: number, empty: 'none' | 'jp'): Home {
+  return {
+    birthdays: birthdays(count),
+    updateNotes: [],
+    updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
+    mainStory: {
+      kr: {
+        part: 1,
+        volume: 'Vol.4 가짜바노그의 토끼 편',
+        chapter: 3,
+        startsAt: '2026-12-01T02:00:00Z',
+        pictureUrl: '/images/stories/main-volume/fake-4.webp',
+      },
+      jp: {
+        part: 2,
+        volume: 'Ex. 가짜추적 편',
+        chapter: 3,
+        startsAt: '2026-11-27T02:00:00Z',
+        pictureUrl: null,
+      },
+    },
+    tacticalChallengeNext: null,
+  };
+}
+
+/** The 전술대항전 seasons: both slots filled, or the running one and "일정 없음". */
+function tactical(both: boolean): ForecastItem[] {
+  const season = (group: 'ongoing' | 'upcoming', number: number, startsAt: string) =>
+    item({
+      group,
+      kind: 'tactical_challenge',
+      startsAt,
+      endsAt: group === 'ongoing' ? '2026-12-09T19:00:00Z' : '2026-12-23T19:00:00Z',
+      tacticalChallenge: { season: number, terrain: 'street', mapKey: null, mapUrl: null },
+    });
+  return [
+    season('ongoing', 12, '2026-11-25T02:00:00Z'),
+    ...(both ? [season('upcoming', 13, '2026-12-16T02:00:00Z')] : []),
+  ];
+}
+
+async function open(page: Page, data: Home, items: ForecastItem[]): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-12-04T03:00:00Z'));
+  const forecast = sampleForecast();
+  forecast.items.push(...items);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.route('**/api/v1/home', (route) => route.fulfill({ json: data }));
+  await page.route('**/images/students/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: FACE }),
+  );
+  await page.route('**/images/stories/main-volume/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: VOLUME }),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: '업데이트 소식' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '전술대항전' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The bottoms of both columns, the panels that scroll sideways and the names that are cut. */
+function measure(page: Page) {
+  return page.evaluate(() => {
+    const bottom = (selector: string) =>
+      Math.round(document.querySelector(selector)?.getBoundingClientRect().bottom ?? -1);
+    const cut = (selector: string) =>
+      [...document.querySelectorAll(selector)]
+        .filter((each) => each.scrollWidth > each.clientWidth)
+        .map((each) => each.textContent);
+    return {
+      left: bottom('.home-left > :last-child'),
+      right: bottom('.home-stack > :last-child'),
+      sideways: [...document.querySelectorAll('.home-panel')]
+        .filter((each) => each.scrollWidth > each.clientWidth)
+        .map((each) => each.querySelector('h3')?.textContent),
+      names: [
+        ...cut('.home-birthdays .portrait-name'),
+        ...cut('.home-story-text :is(b, .home-story-title, .home-story-original)'),
+      ],
+    };
+  });
+}
+
+for (const theme of THEMES) {
+  for (const width of [1920, 1440]) {
+    for (const count of [15, 8]) {
+      test(`71.2 at ${width} in ${theme} with ${count} birthdays both columns end together`, async ({
+        page,
+      }) => {
+        if (theme === 'dark') await applyDarkTheme(page);
+        await page.setViewportSize({ width, height: 1000 });
+        // (1) both 전술대항전 slots filled, (2) one filled and one "일정 없음", (4) an empty
+        // 업데이트 소식 server. (3) 캠페인 is not drawn until its schedule kind exists (62.6).
+        const cases = [
+          { name: 'both slots', items: tactical(true), empty: 'none' as const },
+          { name: 'one slot', items: tactical(false), empty: 'none' as const },
+          { name: 'empty server', items: tactical(true), empty: 'jp' as const },
+        ];
+        for (const each of cases) {
+          await open(page, home(count, each.empty), each.items);
+          const measured = await measure(page);
+          console.log(
+            `MEASURE ${width} ${theme} ${count} ${each.name}: left ${measured.left}, right ${measured.right}`,
+          );
+          expect(measured.left, each.name).toBeGreaterThan(0);
+          expect(measured.right, each.name).toBe(measured.left);
+          expect(measured.sideways, each.name).toEqual([]);
+          expect(measured.names, each.name).toEqual([]);
+          await page.unrouteAll({ behavior: 'wait' });
+        }
+      });
+    }
+  }
+}
+
+// 71.3: 이번 달 생일 shows every card in one row; 공식 링크 sits beside it, or under it at full
+// width when less than 22rem is left (1440 with 15).
+for (const [width, count, beside] of [
+  [1920, 15, true],
+  [1920, 8, true],
+  [1440, 15, false],
+  [1440, 8, true],
+] as const) {
+  test(`71.3 at ${width} with ${count} birthdays every card shows in one row`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await open(page, home(count, 'none'), tactical(true));
+    const band = await page.evaluate(() => {
+      const box = (element: Element | null) => element?.getBoundingClientRect();
+      const cards = [...document.querySelectorAll('.home-birthdays .portrait-list')].map(
+        (each) => box(each)?.top,
+      );
+      const panel = box(document.querySelector('.home-birthdays'));
+      const links = box(document.querySelector('.home-links'));
+      return {
+        rows: new Set(cards).size,
+        cards: cards.length,
+        beside: Boolean(panel && links && Math.round(links.top) === Math.round(panel.top)),
+        hidden: [...document.querySelectorAll('.home-birthdays .portrait-list')].filter((each) => {
+          const card = box(each);
+          return !card || !panel || card.right > panel.right + 0.5;
+        }).length,
+      };
+    });
+    expect(band.cards).toBe(count);
+    expect(band.rows).toBe(1);
+    expect(band.hidden).toBe(0);
+    expect(band.beside).toBe(beside);
+  });
+}
+
+// 71.4 and 71.5 at the phone width too: the names whole, each update line 44px tall, a long title
+// cut on one line with the whole title in its title and its link's name.
+for (const width of [1920, 1440, 390]) {
+  test(`71.4 and 71.5 at ${width}: one picture per server, update lines one line each`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await open(page, home(8, 'none'), tactical(true));
+    const story = page.getByRole('region', { name: '메인 스토리' });
+    await expect(story.locator('.home-story-pic img')).toHaveCount(1);
+    await expect(story.locator('.home-story-plate')).toHaveText('2부Ex.');
+    const rows = await story
+      .locator('.home-story-row')
+      .evaluateAll((each) => each.map((row) => Math.round(row.getBoundingClientRect().height)));
+    // The row keeps its height with or without a picture.
+    expect(Math.abs(rows[0] - rows[1])).toBeLessThanOrEqual(1);
+    const lines = await page.locator('.home-updates-lines li').evaluateAll((each) =>
+      each.map((line) => {
+        const title = line.querySelector('.home-updates-title') as HTMLElement;
+        return {
+          height: Math.round(line.getBoundingClientRect().height),
+          oneLine: title.getBoundingClientRect().height < 30,
+        };
+      }),
+    );
+    expect(lines).toHaveLength(6);
+    expect(lines.every((line) => line.height === 44 && line.oneLine)).toBe(true);
+    const long = KR_NEWS[2].title;
+    const link = page.getByRole('link', { name: `${long} (새 탭)` });
+    await expect(link).toHaveAttribute('title', long);
+    await expect(link).toHaveAttribute('target', '_blank');
+    expect((await measure(page)).names).toEqual([]);
+  });
+}
