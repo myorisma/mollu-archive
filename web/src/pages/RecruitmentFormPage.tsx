@@ -41,6 +41,7 @@ import {
   type FormStudent,
   formOf,
   gemsCount,
+  keptIdOf,
   kindOf,
   type Live,
   liveHalfFailures,
@@ -105,6 +106,8 @@ type Context = {
   students: Map<number, Student>;
   /** The picker's students: one per student, of two 폼 the one the banners name. */
   oneForm: Student[];
+  /** A banner's pickup as the kept 폼 ([keptIdOf]), for every comparison with the chips. */
+  keptId: (studentId: number) => number;
   names: TacticNames;
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
@@ -145,6 +148,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         setContext({
           students: new Map(all.students.map((student) => [student.id, student])),
           oneForm,
+          keptId: keptIdOf(all.students),
           names: new TacticNames(oneForm, []),
           banners: new Map(
             list.periods.flatMap((period) =>
@@ -168,6 +172,8 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     if (saveFailed !== null) savePanel.current?.focus();
   }, [saveFailed]);
 
+  // A banner shows the 폼 it names; the chips compare its pickups as the kept 폼.
+  const keep = (ids: number[]) => ids.map(context?.keptId ?? ((id: number) => id));
   // 픽업 외 (63.4): the pickups of the period's other banners, so a chip says it as it is added.
   const [otherPickupIds, setOtherPickupIds] = useState<number[]>([]);
   const chosen = page?.banner ?? null;
@@ -177,10 +183,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     const controller = new AbortController();
     setOtherPickupIds([]);
     periodPickups(chosen)
-      .then((ids) => {
+      .then((named) => {
         if (controller.signal.aborted) return;
+        const ids = keep(named);
         setOtherPickupIds(ids);
-        const pickupIds = chosen.pickups.map((pickup) => pickup.id);
+        const pickupIds = keep(chosen.pickups.map((pickup) => pickup.id));
         setForm((before) => ({
           ...before,
           students: before.students.map((student) => ({
@@ -264,10 +271,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       setPage(opened);
       setForm((before) => ({
         ...before,
-        students: rekind(
-          before.students,
-          opened.banner.pickups.map((pickup) => pickup.id),
-        ),
+        students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
         startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
       }));
       setPicking(false);
@@ -626,7 +630,7 @@ function StarPart({
 }) {
   const [choosing, setChoosing] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  const pickupIds = page.banner.pickups.map((pickup) => pickup.id);
+  const pickupIds = page.banner.pickups.map((pickup) => context.keptId(pickup.id));
   const add = (studentId: number) =>
     setForm((before) => ({
       ...before,
@@ -699,7 +703,7 @@ function StarPart({
                 key={pickup.id}
                 type="button"
                 className="rr-add"
-                onClick={() => add(pickup.id)}
+                onClick={() => add(context.keptId(pickup.id))}
               >
                 <span className="rr-add-shape">
                   <ChipFace url={context.students.get(pickup.id)?.imageUrl} size={26} />+{' '}

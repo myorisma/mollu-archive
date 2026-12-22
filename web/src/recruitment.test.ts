@@ -21,6 +21,7 @@ import {
   validate,
   warningText,
 } from './recruitment';
+import { matchStudent } from './tactic/studentSearch';
 import { banner, record } from './testing/recruitmentFixtures';
 
 describe('dates', () => {
@@ -355,5 +356,14 @@ describe('oneFormPerStudent', () => {
     ];
     expect(ids(oneFormPerStudent(both))).toEqual([1]);
     expect(ids(oneFormPerStudent([student(2, { linkedStudentId: 1 }), student(1)]))).toEqual([1]);
+  });
+
+  it('finds the kept entry by the other 폼’s name with its costume first, too', () => {
+    const kept = oneFormPerStudent([
+      student(1, { name: '변신전(수영복)', linkedStudentId: 2, releasedOn: '2026-01-01' }),
+      student(2, { name: '변신후(수영복)', linkedStudentId: 1 }),
+    ]);
+    expect(matchStudent(kept[0], '변신후')).not.toBeNull();
+    expect(matchStudent(kept[0], '수영복 변신후')).not.toBeNull();
   });
 });
