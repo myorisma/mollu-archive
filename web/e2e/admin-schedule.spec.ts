@@ -171,8 +171,8 @@ test('a member is sent home from the admin screen', async ({ page }) => {
 test('a picked other-region chapter picture keeps its long key on one line at 390', async ({
   page,
 }) => {
-  const KR_KEY = 'kr-p2-vol2-odysseia-c1-first';
-  const JP_KEY = 'jp-p2-vol2-odysseia-c1-first';
+  const KR_KEY = 'kr-p2-vol2-odysseia-extra-long-made-up-volume-slug-with-many-words-c1-first';
+  const JP_KEY = 'jp-p2-vol2-odysseia-extra-long-made-up-volume-slug-with-many-words-c1-first';
   // A 320px picture: the widest the made-up art gets.
   const art = `data:image/svg+xml,${encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="72"><rect width="320" height="72" fill="#888"/></svg>',
@@ -230,6 +230,8 @@ test('a picked other-region chapter picture keeps its long key on one line at 39
       return Math.round(el.getBoundingClientRect().height / lineHeight);
     });
     expect(lineCount).toBe(1);
+    // The key is longer than its row, so it really is cut.
+    expect(await key.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     const [optionBox, groupBox] = await Promise.all([option.boundingBox(), group.boundingBox()]);
     expect(optionBox!.x + optionBox!.width).toBeLessThanOrEqual(
       groupBox!.x + groupBox!.width + 0.5,
