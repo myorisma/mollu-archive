@@ -2278,3 +2278,30 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
   ).toHaveCount(0);
   await expectFits(page, 390, 'the pickup zones without pictures', { axe: true });
 });
+
+// 52.5 at 1920: the rows' content stops near 52rem, so the rows column is held to 52rem and the
+// room left over goes to the right of the pair (rows, 진행 중) instead of an empty right half in
+// every row. Under that the column is the 1fr it was: at 1440 the rows fill up to 진행 중.
+for (const width of [1920, 1440]) {
+  test(`at ${width} the rows column is at most 52rem and 진행 중 sits right after it`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const rows = await page.locator('.future-rows').boundingBox();
+    const left = await page.locator('.future-group:not(.is-ongoing)').first().boundingBox();
+    const right = await page.locator('.future-group.is-ongoing').boundingBox();
+    if (!rows || !left || !right) throw new Error('the groups are not drawn');
+    expect(left.width).toBeLessThanOrEqual(52 * 16 + 0.5);
+    // The gap between the two columns is the grid's own (--space-5), at either width.
+    const gap = right.x - (left.x + left.width);
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThan(40);
+    if (width === 1440) {
+      // Unchanged: the rows column takes all the room 진행 중 leaves.
+      expect(Math.abs(right.x + right.width - (rows.x + rows.width))).toBeLessThan(1);
+    }
+  });
+}
