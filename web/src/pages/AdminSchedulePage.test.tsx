@@ -9,7 +9,13 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { Baselines, ScheduleList, ScheduleNotice, SchedulePreview } from '../api';
+import type {
+  Baselines,
+  ScheduleList,
+  ScheduleNotice,
+  SchedulePreview,
+  UpdateNotice,
+} from '../api';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -86,6 +92,7 @@ function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = (
     'GET /api/v1/icons': () => problem(404),
     'GET /api/v1/admin/schedule': () => Response.json(list()),
     'GET /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    'GET /api/v1/admin/schedule/notices': () => Response.json([]),
     'GET /api/v1/admin/schedule/main-story-pictures': () =>
       Response.json([
         { key: 'stories/main-volume/fake-1', url: '/images/stories/main-volume/fake-1-0.webp' },
@@ -545,5 +552,92 @@ describe('AdminSchedulePage', () => {
     render(<App />);
     expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+});
+
+describe('AdminSchedulePage update notices', () => {
+  const STORED: UpdateNotice = {
+    id: 7,
+    title: '12월 3일 업데이트 안내',
+    region: 'kr',
+    noticeDate: '2026-12-03',
+    sourceUrl: URL_1,
+  };
+
+  function section(): HTMLElement {
+    return screen.getByRole('region', { name: '업데이트 소식' });
+  }
+
+  function fill(title: string, url = URL_1) {
+    const area = within(section());
+    fireEvent.change(area.getByRole('textbox', { name: '제목' }), { target: { value: title } });
+    fireEvent.change(area.getByRole('textbox', { name: '공지 날짜' }), {
+      target: { value: '2026-12-05' },
+    });
+    fireEvent.change(area.getByRole('textbox', { name: '공지 주소' }), { target: { value: url } });
+  }
+
+  it('says a stored address is taken, naming the stored notice', async () => {
+    serve({
+      'GET /api/v1/admin/schedule/notices': () => Response.json([STORED]),
+      'POST /api/v1/admin/schedule/notices': () =>
+        Response.json(
+          {
+            title: 'Conflict',
+            status: 409,
+            detail: 'An update notice of that address is stored.',
+            code: 'updateNoticeDuplicate',
+            existing: STORED,
+          },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      STORED.title,
+    );
+    fill('다른 제목');
+    fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+
+    const alert = await within(section()).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '저장하지 못했습니다. 이미 등록된 공지 주소입니다: 2026-12-03 12월 3일 업데이트 안내. 고치려면 목록에서 수정을 눌러 주세요.',
+    );
+  });
+
+  it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {
+    const sent: unknown[] = [];
+    const server = serve({
+      'POST /api/v1/admin/schedule/notices': (request) => {
+        sent.push(request.body);
+        return Response.json({ ...STORED, id: sent.length }, { status: 201 });
+      },
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      '등록한 업데이트 소식이 없습니다.',
+    );
+    const add = () => fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+
+    fill('');
+    add();
+    expect((await within(section()).findByRole('alert')).textContent).toBe('제목을 입력해 주세요.');
+    fill('가'.repeat(201));
+    add();
+    expect((await within(section()).findByRole('alert')).textContent).toBe(
+      '제목은 200자까지입니다. 지금 201자입니다.',
+    );
+    expect(server.requests()).not.toContain('POST /api/v1/admin/schedule/notices');
+
+    fill('가');
+    add();
+    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    fill('가'.repeat(200));
+    add();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent).toEqual([
+      { title: '가', region: 'kr', noticeDate: '2026-12-05', sourceUrl: URL_1 },
+      { title: '가'.repeat(200), region: 'kr', noticeDate: '2026-12-05', sourceUrl: URL_1 },
+    ]);
   });
 });

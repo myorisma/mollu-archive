@@ -13,6 +13,7 @@ function stubFetch(
   const home: Home = {
     birthdays: [],
     updateNotes: notes,
+    updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
     tacticalChallengeNext,
   };

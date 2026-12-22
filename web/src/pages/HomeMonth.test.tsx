@@ -9,6 +9,7 @@ function stubFetch(changes: Partial<Home>) {
   const home: Home = {
     birthdays: [],
     updateNotes: [],
+    updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
     tacticalChallengeNext: null,
     ...changes,

@@ -37,7 +37,7 @@ class HomeApiTest {
     @BeforeEach
     fun data() {
         dsl.execute(
-            "truncate table schedule_entries, operation_flags, raid_pictures, students restart identity cascade",
+            "truncate table schedule_entries, update_notices, operation_flags, raid_pictures, students restart identity cascade",
         )
     }
 
@@ -190,6 +190,45 @@ class HomeApiTest {
     }
 
     @Test
+    fun `the update news is the latest three notices per server, by notice date then the newest entered`() {
+        // Korea: four notices, two on the same day (the later entered goes first); the oldest is left out.
+        updateNotice("kr", "$NOTICE?thread=1", "2026-12-01", "가장 오래된 공지")
+        updateNotice("kr", "$NOTICE?thread=2", "2026-12-08", "먼저 넣은 같은 날 공지")
+        updateNotice("kr", "$NOTICE?thread=3", "2026-12-08", "나중에 넣은 같은 날 공지")
+        updateNotice("kr", "$NOTICE?thread=4", "2026-12-12", "최신 공지")
+        // Japan: one notice only.
+        updateNotice("jp", "$JP_NEWS/1", "2026-12-10", "テストのお知らせ")
+
+        mockMvc.get("/api/v1/home").andExpect {
+            status { isOk() }
+            jsonPath("$.updateNews.kr.length()") { value(3) }
+            jsonPath("$.updateNews.kr[0].title") { value("최신 공지") }
+            jsonPath("$.updateNews.kr[1].title") { value("나중에 넣은 같은 날 공지") }
+            jsonPath("$.updateNews.kr[2].title") { value("먼저 넣은 같은 날 공지") }
+            jsonPath("$.updateNews.kr[0].noticeDate") { value("2026-12-12") }
+            jsonPath("$.updateNews.kr[0].sourceUrl") { value("$NOTICE?thread=4") }
+            jsonPath("$.updateNews.jp.length()") { value(1) }
+            jsonPath("$.updateNews.jp[0].title") { value("テストのお知らせ") }
+            jsonPath("$.updateNews.jp[0].sourceUrl") { value("$JP_NEWS/1") }
+            // The old notes stay for the maintenance line (plan 3.3).
+            jsonPath("$.updateNotes") { isArray() }
+        }
+    }
+
+    @Test
+    fun `a server with no update notice has an empty list`() {
+        mockMvc.get("/api/v1/home").andExpect {
+            jsonPath("$.updateNews.kr") { isEmpty() }
+            jsonPath("$.updateNews.jp") { isEmpty() }
+        }
+        updateNotice("jp", "$JP_NEWS/2", "2026-12-10", "テスト")
+        mockMvc.get("/api/v1/home").andExpect {
+            jsonPath("$.updateNews.kr") { isEmpty() }
+            jsonPath("$.updateNews.jp.length()") { value(1) }
+        }
+    }
+
+    @Test
     fun `anyone may read the home, signed in or not`() {
         mockMvc.get("/api/v1/home").andExpect {
             status { isOk() }
@@ -198,6 +237,23 @@ class HomeApiTest {
             jsonPath("$.tacticalChallenge") { doesNotExist() }
             jsonPath("$.mainStory") { exists() }
         }
+    }
+
+    /** Each insert later than the one before, so the same notice date goes to the later entered. */
+    private fun updateNotice(
+        region: String,
+        url: String,
+        date: String,
+        title: String,
+    ) {
+        dsl.execute(
+            "insert into update_notices (source_url, region, notice_date, title, created_at, updated_at) " +
+                "values (?, ?, cast(? as date), ?, clock_timestamp(), clock_timestamp())",
+            url,
+            region,
+            date,
+            title,
+        )
     }
 
     private fun mainStory(
@@ -266,5 +322,6 @@ class HomeApiTest {
 
     companion object {
         private const val NOTICE = "https://forum.nexon.com/bluearchive/board_view"
+        private const val JP_NEWS = "https://bluearchive.jp/news/newsJump"
     }
 }
