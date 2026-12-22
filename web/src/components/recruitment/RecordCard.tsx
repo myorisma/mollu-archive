@@ -53,12 +53,12 @@ export function EventRecords({
   return (
     <div className="rr-event-group">
       {name === null ? (
-        <p className="rr-event-head is-none">이벤트 없는 모집</p>
+        <h3 className="rr-event-head is-none">이벤트 없는 모집</h3>
       ) : (
-        <p className="rr-event-head" title={name}>
+        <h3 className="rr-event-head" title={name}>
           <EventArt url={group.event?.keyArtUrl} />
           <span className="rr-event-name">{name}</span>
-        </p>
+        </h3>
       )}
       <div className="rr-cards">
         {group.records.map((record) => (
@@ -108,13 +108,13 @@ export function RecordCard({
       </span>
       <div className="rr-card-text">
         <div className="rr-card-head">
-          <h3
+          <h4
             id={`record-${banner.id}-name`}
             className={name.length >= LONG_NAME ? 'rr-name is-long' : 'rr-name'}
             title={name}
           >
             {name}
-          </h3>
+          </h4>
           <Link
             className="text-action"
             to={`/me/recruitment/${banner.id}`}
@@ -210,6 +210,7 @@ function ResultRow({
                       New
                     </span>
                   ))}
+                {tile.isNew && <span className="visually-hidden">New</span>}
                 {tile.kind === 'pickup' &&
                   (tab.src ? (
                     <img className="rr-pu" src={tab.src} alt="Pick Up!" onError={tab.fail} />

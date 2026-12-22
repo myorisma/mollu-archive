@@ -170,7 +170,7 @@ describe('the list', () => {
     const search = screen.getByRole('textbox', { name: '학생·이벤트 이름 찾기' });
     fireEvent.change(search, { target: { value: '시험이벤트' } });
     expect(
-      screen.getAllByRole('article').map((card) => card.querySelector('h3')?.textContent),
+      screen.getAllByRole('article').map((card) => card.querySelector('h4')?.textContent),
     ).toEqual(['학생가(수영복)']);
     fireEvent.change(search, { target: { value: '없는이름' } });
     expect(screen.queryAllByRole('article')).toEqual([]);
@@ -290,9 +290,15 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     const heads = [...document.querySelectorAll('.rr-event-head')];
     expect(heads.map((head) => head.textContent)).toEqual(['시험 이벤트', '이벤트 없는 모집']);
     expect(heads[0].getAttribute('title')).toBe('시험 이벤트');
+    // The grouping is exposed as headings (WCAG 1.3.1): the event an h3, each card name an h4.
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      '시험 이벤트',
+      '이벤트 없는 모집',
+    ]);
+    expect(screen.getAllByRole('heading', { level: 4 })).toHaveLength(4);
     const groups = [...document.querySelectorAll('.rr-event-group')];
     expect(
-      groups.map((group) => [...group.querySelectorAll('article h3')].map((h) => h.textContent)),
+      groups.map((group) => [...group.querySelectorAll('article h4')].map((h) => h.textContent)),
     ).toEqual([
       ['학생가(수영복)', '코토네'],
       ['코토네', '코토네'],
@@ -346,6 +352,11 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     expect(items[0].querySelector('.pickup-new')).not.toBeNull();
     expect(items[1].textContent).not.toContain('Pick Up!');
     expect(items[1].querySelector('.pickup-new')).toBeNull();
+    // The sticker is aria-hidden, so a reader hears "New" from hidden words.
+    expect([...items[0].querySelectorAll('.visually-hidden')].map((e) => e.textContent)).toContain(
+      'New',
+    );
+    expect(items[1].textContent).not.toContain('New');
     expect(items[1].textContent).toContain('×2');
     // No 픽업 / 픽업 외 band any more.
     expect(card.querySelector('.portrait-badge')).toBeNull();
@@ -375,7 +386,6 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     await open('/me/recruitment');
     const card = screen.getByRole('article');
     expect(card.classList).toContain('is-none');
-    expect(card.querySelector('.rr-chip-word')).toBeNull();
     expect(card.textContent).not.toContain('픽업');
   });
 

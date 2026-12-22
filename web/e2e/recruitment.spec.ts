@@ -326,6 +326,13 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
     await expectFits(page, width, `list ${width}`);
     await expectOneLine(page, `list ${width}`);
     await expectNoTrailingDot(page, `list ${width}`);
+    // The page title keeps one line; 기록하기 drops below it instead (QA 12-23: two lines at 320 on Chromium).
+    const titleLines = await main.getByRole('heading', { level: 1 }).evaluate((h) => {
+      const range = document.createRange();
+      range.selectNodeContents(h);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    });
+    expect.soft(titleLines, `list ${width}: the title on one line`).toBe(1);
     // From 64rem of content the stacks are a side column on the right (63.3).
     const side = await main.locator('.rr-stacks').boundingBox();
     const records = await main.locator('.rr-records').boundingBox();

@@ -3037,3 +3037,16 @@ describe('the shared tag tones', () => {
     expect(onlyRule('.plate-tag.is-plain.is-s').get('padding')).toBe('0 9px');
   });
 });
+
+describe('the record cards (63.4)', () => {
+  it('keeps a card and its text at the top when the grid row is taller (design, 1920)', () => {
+    expect(onlyRule('.rr-card').get('align-content')).toBe('start');
+    expect(onlyRule('.rr-card-text').get('align-content')).toBe('start');
+  });
+
+  it('gives the card name (an h4) the h3 look it had', () => {
+    const name = onlyRule('.page .rr-name');
+    expect(name.get('line-height')).toBe('1.2');
+    expect(name.get('letter-spacing')).toBe('var(--tracking-short)');
+  });
+});
