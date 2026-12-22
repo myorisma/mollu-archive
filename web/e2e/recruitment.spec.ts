@@ -747,15 +747,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const height = (await main.getByRole('button', { name }).boundingBox())?.height ?? 0;
         expect.soft(Math.round(height), `${name} at ${width}`).toBe(width < 640 ? 44 : 28);
       }
-      // The New corner is a 44px press area under 40rem (rules: every control), while the drawn
-      // sticker keeps its size (PR 400 QA).
-      if (width < 640) {
-        const corner = main.getByRole('button', { name: `${MORE[0].name} New 표시` });
-        const hit = await corner.boundingBox();
-        expect
-          .soft(Math.round(hit?.height ?? 0), `New corner at ${width}`)
-          .toBeGreaterThanOrEqual(44);
-      }
+      await expectNewCorner(page, width);
       // The "?" opens its bubble inside the window, right under the button even when the head
       // wraps (PR 400 QA: 54px below it at 390).
       const help = main.getByRole('button', { name: '나온 ★3 도움말' });
@@ -775,7 +767,30 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.keyboard.press('Escape');
       await expect(bubble).toBeHidden();
     }
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expectNewCorner(page, 768);
   });
+}
+
+/**
+ * The New corner is a 44px press area at every width (rules: every control; design ruling on PR
+ * 403), while the drawn sticker stays where it was: 7px left of and 10px above the tile (PR 400 QA).
+ */
+async function expectNewCorner(page: Page, width: number) {
+  const corner = page.getByRole('main').getByRole('button', { name: `${MORE[0].name} New 표시` });
+  const hit = await corner.boundingBox();
+  expect
+    .soft(Math.round(hit?.width ?? 0), `New corner width at ${width}`)
+    .toBeGreaterThanOrEqual(44);
+  expect
+    .soft(Math.round(hit?.height ?? 0), `New corner height at ${width}`)
+    .toBeGreaterThanOrEqual(44);
+  const sticker = await corner.evaluate((button) => {
+    const tile = ((button as HTMLElement).offsetParent as HTMLElement).getBoundingClientRect();
+    const drawn = button.querySelector('.pickup-new')?.getBoundingClientRect();
+    return drawn ? [Math.round(drawn.x - tile.x), Math.round(drawn.y - tile.y)] : null;
+  });
+  expect.soft(sticker, `New sticker at ${width}`).toEqual([-7, -10]);
 }
 
 test('ArrowDown in the ★3 grid moves one row, ArrowUp back (72.3)', async ({ page }) => {

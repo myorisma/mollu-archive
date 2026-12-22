@@ -1403,27 +1403,19 @@
 }
 
 /* The New corner (variant S): its own toggle over the sticker; 50 × 44 under a 40rem container. */
+/* A 44px press area at every width (rules: every control). */
 .rr-new-corner {
   position: absolute;
-  top: -10px;
-  left: -8px;
+  top: -14px;
+  left: -12px;
   z-index: 3;
-  width: 48px;
-  height: 30px;
+  width: 50px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-s);
   background: none;
   cursor: pointer;
-}
-
-@container rr (inline-size < 40rem) {
-  .rr-new-corner {
-    top: -14px;
-    left: -12px;
-    width: 50px;
-    height: 44px;
-  }
 }
 
 .rr-new-corner:hover {
@@ -1437,15 +1429,8 @@
 
 /* The sticker sits where the pickup sticker does on the tile (55.3), not where the button is. */
 .rr-new-corner .pickup-new {
-  top: 3px;
-  left: 2px;
-}
-
-@container rr (inline-size < 40rem) {
-  .rr-new-corner .pickup-new {
-    top: 7px;
-    left: 6px;
-  }
+  top: 7px;
+  left: 6px;
 }
 
 .rr-new-slot {
