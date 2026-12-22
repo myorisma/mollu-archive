@@ -405,6 +405,44 @@ class RecruitmentApiTest : TacticDbTest() {
         }
     }
 
+    /**
+     * Started banners name both 폼: each banner's pickup still counts on it, whichever 폼 is kept, and
+     * a record holding both 폼 has two entries of one student.
+     */
+    @Test
+    fun `when banners name both 폼, each banner's own pickup still counts, and both 폼 in one record are one student`() {
+        TacticTestData.insertForms(dsl)
+        val dealer = banner(period("2026-11-11T02:00:00Z", "2026-11-18T02:00:00Z"), "fes", "special", FORM_DEALER)
+        val tanker = banner(period("2026-11-04T02:00:00Z", "2026-11-11T02:00:00Z"), "pickup", "none", FORM_TANKER)
+        val both = """{"studentId": $FORM_DEALER}, {"studentId": $FORM_TANKER}"""
+        save(dealer, """{"gemPulls": 100, "star3Count": 2, "endStack": 0, "students": [$both]}""").andExpect {
+            status { isOk() }
+            jsonPath("$.record.students.length()") { value(2) }
+            jsonPath("$.record.students[0].kind") { value("pickup") }
+            jsonPath("$.record.students[1].kind") { value("pickup") }
+        }
+        val kept =
+            dsl.fetchValue(
+                RECRUITMENT_RECORD_STUDENTS.STUDENT_ID,
+                RECRUITMENT_RECORD_STUDENTS.POSITION.eq(0.toShort()),
+            )!!
+        mockMvc.get("/api/v1/me/recruitment/records/$dealer") { cookie(member) }.andExpect {
+            jsonPath("$.banner.pickups[0].id") { value(kept) }
+            jsonPath("$.record.students[0].studentId") { value(kept) }
+            jsonPath("$.record.students[1].studentId") { value(kept) }
+        }
+        save(tanker, """{"gemPulls": 10, "star3Count": 1, "students": [{"studentId": $FORM_DEALER}]}""").andExpect {
+            status { isOk() }
+            jsonPath("$.banner.pickups[0].id") { value(kept) }
+            jsonPath("$.record.students[0].studentId") { value(kept) }
+            jsonPath("$.record.students[0].kind") { value("pickup") }
+        }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.stats.fes.pickups") { value(2) }
+            jsonPath("$.stats.general.pickups") { value(1) }
+        }
+    }
+
     @Test
     fun `a member sees only their own records`() {
         save(november, """{"gemPulls": 10, "endStack": 10}""")

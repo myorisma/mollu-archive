@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RecruitmentPeriodRecords } from './api';
+import type { RecruitmentPeriodRecords, Student } from './api';
 import {
   bannerLabel,
   bannerStack,
@@ -10,6 +10,7 @@ import {
   gemsText,
   manualReasonText,
   mileageText,
+  oneFormPerStudent,
   periodText,
   pullSplit,
   rekind,
@@ -309,5 +310,44 @@ describe('a banner change', () => {
       { studentId: 7, kind: 'other', pityTag: null },
       { studentId: 101, kind: 'pickup', pityTag: null },
     ]);
+  });
+});
+
+describe('oneFormPerStudent', () => {
+  // Made-up students: 1 and 2 are two linked 폼, 3 has one.
+  const student = (id: number, over: Partial<Student> = {}): Student => ({
+    id,
+    name: `학생${id}`,
+    aliases: [`별칭${id}`],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: false,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+    starGrade: 3,
+    ...over,
+  });
+  const ids = (students: Student[]) => students.map((each) => each.id);
+
+  it('keeps the 폼 a started banner names, with both 폼 aliases', () => {
+    const kept = oneFormPerStudent([
+      student(1, { linkedStudentId: 2 }),
+      student(2, { linkedStudentId: 1, releasedOn: '2026-01-01' }),
+      student(3),
+    ]);
+    expect(ids(kept)).toEqual([2, 3]);
+    expect(kept[0].aliases).toEqual(['별칭2', '별칭1']);
+  });
+
+  it('keeps the lower ID when banners name both 폼 or neither, and a link on one 폼 is enough', () => {
+    const both = [
+      student(1, { linkedStudentId: 2, releasedOn: '2026-02-01' }),
+      student(2, { linkedStudentId: 1, releasedOn: '2026-01-01' }),
+    ];
+    expect(ids(oneFormPerStudent(both))).toEqual([1]);
+    expect(ids(oneFormPerStudent([student(2, { linkedStudentId: 1 }), student(1)]))).toEqual([1]);
   });
 });

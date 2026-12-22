@@ -584,7 +584,25 @@ class RecruitmentService(
         banners[bannerId]?.takeUnless { it.periodStartsAt.isAfter(clock.now()) }
             ?: throw RecruitmentException(RecruitmentError.BANNER_NOT_FOUND)
 
+    /**
+     * Every banner, its pickups as [RecruitmentForms] keeps them, so a pickup and a record of either 폼
+     * are the same student. The kept 폼 is the same over these banners as over the stored ones.
+     */
     private fun loadBanners(): Map<Long, Banner> {
+        val stored = storedBanners()
+        val formOf = oneForm(stored)
+        return stored.mapValues { (_, banner) ->
+            Banner(
+                banner.facts.copy(pickupIds = banner.facts.pickupIds.map(formOf)),
+                banner.periodStartsAt,
+                banner.periodEndsAt,
+                banner.rerun,
+                banner.eventId,
+            )
+        }
+    }
+
+    private fun storedBanners(): Map<Long, Banner> {
         // A grade not known yet counts as ★3, as the banner check lets it in.
         val belowStar3 =
             dsl
@@ -700,12 +718,7 @@ class RecruitmentService(
         }
     }
 
-    /**
-     * One student ID for the two linked 폼 of a student (`linked_student_id`; a link on one alone is
-     * enough): the one a started banner names, else the lower ID. The record keeps it, so the other
-     * 폼 counts as the banner's pickup, and a row saved before with the other 폼 reads as it. The
-     * screen offers the same one (`oneFormPerStudent`, web/src/recruitment.ts).
-     */
+    /** [RecruitmentForms] over the students' links and the started banners' pickups. */
     private fun oneForm(banners: Map<Long, Banner>): (Int) -> Int {
         val now = clock.now()
         val named =
@@ -713,24 +726,14 @@ class RecruitmentService(
                 .filterNot { it.periodStartsAt.isAfter(now) }
                 .flatMap { it.facts.pickupIds }
                 .toSet()
-        val pair = mutableMapOf<Int, Int>()
-        dsl
-            .select(STUDENTS.ID, STUDENTS.LINKED_STUDENT_ID)
-            .from(STUDENTS)
-            .where(STUDENTS.LINKED_STUDENT_ID.isNotNull)
-            .fetch()
-            .forEach { (id, other) ->
-                pair[id!!] = other!!
-                pair.putIfAbsent(other, id)
-            }
-        return { id ->
-            val other = pair[id]
-            when {
-                other == null || (id in named) == (other in named) -> minOf(id, other ?: id)
-                id in named -> id
-                else -> other
-            }
-        }
+        val links =
+            dsl
+                .select(STUDENTS.ID, STUDENTS.LINKED_STUDENT_ID)
+                .from(STUDENTS)
+                .where(STUDENTS.LINKED_STUDENT_ID.isNotNull)
+                .fetch()
+                .associate { it.value1()!! to it.value2()!! }
+        return RecruitmentForms.of(links, named)
     }
 
     /** Name and collection picture key per student. */

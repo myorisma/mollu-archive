@@ -450,7 +450,7 @@ export function rekind(
 /**
  * One entry per student: of two linked 폼 (`linkedStudentId`), the one a started banner names
  * (`releasedOn`), else the lower ID, carrying the other's aliases. The server keeps records under
- * the same ID (RecruitmentService `oneForm`), so a pick counts as the banner's pickup.
+ * the same ID (RecruitmentForms on the server), so a pick counts as the banner's pickup.
  */
 export function oneFormPerStudent(students: readonly Student[]): Student[] {
   const byId = new Map(students.map((student) => [student.id, student]));
