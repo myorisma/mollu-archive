@@ -34,6 +34,7 @@ if /i "%~1"=="raid-pictures" goto gradle_raidPictures
 if /i "%~1"=="raid-pictures-fill" goto gradle_fillRaidPictures
 if /i "%~1"=="detail-pictures" goto gradle_detailPictures
 if /i "%~1"=="detail-pictures-fill" goto gradle_fillDetailPictures
+if /i "%~1"=="portrait-boxes" goto gradle_fillPortraitBoxes
 if /i "%~1"=="card-picture-worker" goto gradle_cardPictureWorker
 if /i "%~1"=="clean-card-pictures" goto gradle_cleanCardPictures
 if /i "%~1"=="recruitment-banners" goto gradle_importRecruitmentBanners
@@ -252,6 +253,16 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain fillDetailPictures
 exit /b %ERRORLEVEL%
 
+:gradle_fillPortraitBoxes
+rem The store (file:<folder>) is optional: storage\assets by default.
+if "%~2"=="" goto gradle_fillPortraitBoxes_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain fillPortraitBoxes "-PportraitBoxStore=%~2"
+exit /b %ERRORLEVEL%
+
+:gradle_fillPortraitBoxes_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain fillPortraitBoxes
+exit /b %ERRORLEVEL%
+
 :gradle_cardPictureWorker
 call "%GRADLE%" -p "%ROOT%server" --console=plain cardPictureWorker
 exit /b %ERRORLEVEL%
@@ -318,6 +329,7 @@ echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^> ^<folder^> [store]  Upload the student detail pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database
+echo   portrait-boxes [store]  Record the opaque box of each stored full-body picture that has none in the dev database (store: file:^<folder^>, default storage\assets)
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)
 echo   clean-card-pictures  Remove old unsaved card pictures and stray files, and purge old removed rows
 echo   recruitment-banners  Load the reviewed recruitment banner file into the dev database after import

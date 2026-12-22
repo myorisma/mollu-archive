@@ -11,6 +11,7 @@ import mollu.archive.basedata.ImportProperties
 import mollu.archive.jooq.tables.references.STUDENTS
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
@@ -480,6 +481,68 @@ class StudentArtCopyTest : BaseDataDbTest() {
 
         assertEquals(STUDENT_IDS, empty.failures(StudentIconFailureReason.FILE_MISSING))
         assertEquals(emptyList(), server.requests)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // The full-body picture's opaque box (V59)
+    // -----------------------------------------------------------------------------------------
+
+    private fun box(id: Int): List<Short?>? =
+        dsl
+            .select(STUDENTS.PORTRAIT_BOX)
+            .from(STUDENTS)
+            .where(STUDENTS.ID.eq(id))
+            .fetchOne(STUDENTS.PORTRAIT_BOX)
+            ?.toList()
+
+    private fun servePortrait(
+        id: Int,
+        bytes: ByteArray,
+    ) = server.answer(server.artPath(StudentArtKind.PORTRAIT, id), 200, "image/webp", bytes)
+
+    @Test
+    fun `the portrait copy stores each picture's opaque box with its key`(output: CapturedOutput) {
+        val bytes = TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15))
+        servePortrait(91001, bytes)
+
+        val result = copy(StudentArtKind.PORTRAIT)
+
+        assertEquals(0, result.exitCode, result.toString())
+        assertEquals(AssetKeys.studentArt(StudentArtKind.PORTRAIT, 91001, bytes), keys(StudentArtKind.PORTRAIT)[91001])
+        assertEquals(listOf<Short?>(5, 7, 21, 30, 15), box(91001))
+        assertNull(box(91002), "bytes the reader cannot decode: the key without a box")
+        assertNotNull(keys(StudentArtKind.PORTRAIT)[91002])
+        assertTrue("Student portrait copy: no box for student 91002" in output.all, output.all)
+    }
+
+    @Test
+    fun `a new portrait key replaces the box, or clears it when the new picture has none`() {
+        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15)))
+        copy(StudentArtKind.PORTRAIT)
+        assertEquals(listOf<Short?>(5, 7, 21, 30, 15), box(91001))
+
+        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(1, 2, 3, 4, 2)))
+        assertEquals(0, copy(StudentArtKind.PORTRAIT, all = true).exitCode)
+        assertEquals(listOf<Short?>(1, 2, 3, 4, 2), box(91001))
+
+        val undecodable = TestWebp.bytes(91001, 9)
+        servePortrait(91001, undecodable)
+        assertEquals(0, copy(StudentArtKind.PORTRAIT, all = true).exitCode)
+        assertEquals(
+            AssetKeys.studentArt(StudentArtKind.PORTRAIT, 91001, undecodable),
+            keys(StudentArtKind.PORTRAIT)[91001],
+        )
+        assertNull(box(91001), "the old box does not stay with the new key")
+    }
+
+    @Test
+    fun `the upper-body copy leaves the portrait box alone`() {
+        servePortrait(91001, TestPortrait.webp(40, 60, PortraitBox(5, 7, 21, 30, 15)))
+        copy(StudentArtKind.PORTRAIT)
+
+        copy(StudentArtKind.COLLECTION)
+
+        assertEquals(listOf<Short?>(5, 7, 21, 30, 15), box(91001))
     }
 
     companion object {
