@@ -1,6 +1,7 @@
 package mollu.archive.basedata
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped
+import mollu.archive.basedata.images.PortraitBox
 import mollu.archive.tactic.PortraitFace
 import java.time.Instant
 import java.time.LocalDate
@@ -90,6 +91,12 @@ data class StudentDetailResponse(
      * until it is copied (`student-art`) or while `students/portrait/` is taken down.
      */
     val portraitUrl: String?,
+    /**
+     * The opaque bounding box of the full-body picture in its pixels (`x`, `y` the top-left corner,
+     * `w`, `h` the size): every pixel with alpha above 24 of 255 lies inside. Null whenever
+     * [portraitUrl] is, and while it is not measured yet.
+     */
+    val portraitBox: PortraitBox?,
     /**
      * The enabled aliases without a space, by source (file, rule, schaledb), then in Korean order
      * (spec 8). Empty when there are none.
