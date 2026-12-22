@@ -62,8 +62,9 @@ enum class ImageFormat(
     ),
 
     /**
-     * SVG text, with no fixed first bytes. Only the X logo of the home's 공식 링크 (spec 11.1), uploaded
-     * and never copied over HTTP; the upload checks its text ([SvgCheck]) and its SHA-256 pin.
+     * SVG text, with no fixed first bytes, so [hasSignature] is always true. Only the X logo of the
+     * home's 공식 링크 (spec 11.1), uploaded and never copied over HTTP. The guard is its SHA-256 pin,
+     * checked by the upload and the fill; the upload's text check (SvgCheck) is only a second net.
      */
     SVG(
         "image/svg+xml",

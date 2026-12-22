@@ -5,10 +5,13 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 
 /**
- * The text check of an uploaded SVG (only the X logo of the home's 공식 링크, spec 11.1). The page
- * shows it only through `<img>` and the CDN sends a CSP that runs nothing, but the upload still
- * refuses a file that could run code if opened another way: a script, an event attribute, a
- * `javascript:` address, a `foreignObject` or an entity declaration. Its SHA-256 pin is checked too.
+ * A second, incomplete net for an uploaded SVG (only the X logo of the home's 공식 링크, spec 11.1).
+ * The guard is the SHA-256 pin: the upload stores only the bytes pinned in the code, checked before
+ * the store is written, and the fill checks the pin again. This substring check only catches a
+ * plain script, event attribute, `javascript:` address, `foreignObject` or entity declaration; it
+ * is easy to get past (a prefixed `<svg:script>`, character references, `<iframe>`, stylesheets)
+ * and is not a sanitizer. The page shows the file only through `<img>`, and the CDN sends a CSP that
+ * runs nothing.
  */
 object SvgCheck {
     private val EVENT_ATTRIBUTE = Regex("""\son[a-z]+\s*=""")

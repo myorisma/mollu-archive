@@ -174,9 +174,9 @@ object AssetPrefixes {
     /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
      * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG, the 준비 중 clip MP4.
-     * No HTML. SVG only under brand/, for the owner's X logo: the CDN's
-     * Content-Security-Policy (`default-src 'none'; sandbox`) runs nothing in it, and the upload refuses
-     * an SVG with a script or an event attribute ([SvgCheck]).
+     * No HTML. SVG only under brand/, for the owner's X logo: the guard is its SHA-256 pin (no other
+     * bytes are stored), the CDN's Content-Security-Policy (`default-src 'none'; sandbox`) runs nothing
+     * in it, and [SvgCheck] is only a second, incomplete net.
      */
     val contentTypes: Map<String, Set<String>> =
         mapOf(

@@ -7,7 +7,7 @@
 # The files come from /var/lib/mollu-assets, a copy of the served prefixes of the asset bucket that
 # the mollu-assets-mirror timer keeps (mollu-assets-mirror.sh). The answers carry the same headers
 # as the CloudFront response headers policy (infra/terraform/prod/assets.tf) and the objects'
-# Cache-Control. Only a file name ending in .webp, .png, .mp4 (the 준비 중 clip) or .svg (the X logo under brand/) under a served prefix is served; anything
+# Cache-Control. Only a file name ending in .webp, .png or .mp4 (the 준비 중 clip) under a served prefix, or .svg under brand/ (the X logo), is served; anything
 # else, a missing file and the root answer 404 and list nothing. Card pictures (user/card-pictures/
 # and its thumb/, .webp or .jpg) have their own matcher first: random keys, cached for a day like
 # their objects, not a year. No access log and no encode, as
@@ -42,10 +42,22 @@ __ASSETS_HOST__ {
 		file_server
 	}
 	@asset {
-		path_regexp ^/(__ASSET_PREFIX_ALT__)[a-z0-9][a-z0-9_.-]*\.(webp|png|mp4|svg)$
+		path_regexp ^/(__ASSET_PREFIX_ALT__)[a-z0-9][a-z0-9_.-]*\.(webp|png|mp4)$
 		file {
 			root /var/lib/mollu-assets
 		}
+	}
+	# The X logo is the one SVG (spec 11.1); the store allows image/svg+xml under brand/ only.
+	@brand_svg {
+		path_regexp ^/brand/[a-z0-9][a-z0-9_.-]*\.svg$
+		file {
+			root /var/lib/mollu-assets
+		}
+	}
+	handle @brand_svg {
+		root * /var/lib/mollu-assets
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
 	}
 	handle @asset {
 		root * /var/lib/mollu-assets
