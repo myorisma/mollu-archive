@@ -124,6 +124,12 @@
   --stack-regular: light-dark(#1a72c9, #5bbbff);
   --stack-limited: light-dark(#c8346f, #ff8fbe);
   --stack-track: light-dark(#dbe6f2, #0a1829);
+  /* The shared tag's tones (components/Tag.tsx): 획득 유형 and the 예정 state. */
+  --tag-fes: #d0336d;
+  --tag-limited: #2a78c8;
+  --tag-welfare: #16876a;
+  --tag-archive: #8a4fb0;
+  --tag-info: light-dark(#2d4664, #7f9fc6);
   --warn: light-dark(#8a5300, #f2b14a);
   --warn-ground: light-dark(#fff4dc, #33260f);
 
@@ -378,6 +384,7 @@
     --stack-regular: #1a72c9;
     --stack-limited: #c8346f;
     --stack-track: #dbe6f2;
+    --tag-info: #2d4664;
     --warn: #8a5300;
     --warn-ground: #fff4dc;
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);

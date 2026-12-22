@@ -30,12 +30,12 @@ import { useFace, usePicture } from '../components/StudentFace';
 import { ProfileTab } from '../components/student/ProfileTab';
 import { SkillTab, WeaponTab } from '../components/student/SkillTab';
 import { StatTab } from '../components/student/StatTab';
+import { KindTag, SoonTag } from '../components/Tag';
 import { errorMessage } from '../errorMessages';
 import {
   ARMOR_TYPE_LABELS,
   BOSS_ATTACK_COLORS,
   BOSS_ATTACK_LABELS,
-  RECRUIT_KIND_LABELS,
   TACTIC_ROLE_LABELS,
   TERRAIN_LABELS,
   TYPE_COLORS,
@@ -338,6 +338,7 @@ function Header({
         <StudentHeading student={student} heading={heading} />
         <Aliases aliases={student.shortAliases} />
         <Badges student={student} />
+        {student.terrain && <TerrainRow terrain={student.terrain} />}
         {other && <FormRow student={student} other={other} currentId={currentId} tab={tab} />}
         {costumes.length > 0 && (
           <div className="sd-row-field">
@@ -358,7 +359,9 @@ function Header({
         )}
         {/* No tactic numbers here (user 2026-12-22): one plain link to the list. */}
         <p className="sd-tactic-link">
-          <Link to={allTacticsHref(student.id)}>이 학생이 나오는 택틱 보기 ›</Link>
+          <Link to={allTacticsHref(student.id)}>
+            이 학생이 쓰인 택틱 보기<span aria-hidden="true"> ›</span>
+          </Link>
         </p>
       </div>
     </div>
@@ -463,8 +466,8 @@ function PictureSwitch({
 }
 
 /**
- * The h1 (68.6): the base name Bold and the variant smaller and muted, each on one line, and
- * '예정' for a student not yet out in Korea. Read as the whole name, "안나, 예정".
+ * The h1 (68.6): the base name Bold and the variant smaller and muted, each on one line, then the
+ * tags. Read as the whole name and the tags, "안나, 예정, 한정".
  */
 function StudentHeading({
   student,
@@ -488,22 +491,34 @@ function StudentHeading({
           </span>
         </>
       )}
-      {!student.releasedGlobal && (
-        <>
-          <span className="visually-hidden">,</span> <span className="sd-upcoming">예정</span>
-        </>
+      {/* The tags 12px after the name: 예정 first, then 획득 유형 (통상 has none). */}
+      {(!student.releasedGlobal || (student.recruitKind && student.recruitKind !== 'regular')) && (
+        <span className="sd-tags">
+          {!student.releasedGlobal && (
+            <>
+              <span className="visually-hidden">, </span>
+              <SoonTag />
+            </>
+          )}
+          {student.recruitKind && student.recruitKind !== 'regular' && (
+            <>
+              <span className="visually-hidden">, </span>
+              <KindTag kind={student.recruitKind} />
+            </>
+          )}
+        </span>
       )}
     </h1>
   );
 }
 
-/** "별칭 수시노 · 무시노" (5.11): read as "별칭 수시노, 무시노"; "외 N개" after eight. */
+/** "수시노 · 무시노", a quiet line under the name: read as "별칭 수시노, 무시노"; "외 N개" after eight. */
 function Aliases({ aliases }: { aliases: readonly string[] }) {
   const line = aliasLine(aliases);
   if (!line) return null;
   return (
     <p className="sd-aliases">
-      별칭{' '}
+      <span className="visually-hidden">별칭 </span>
       {line.shown.map((alias, index) => (
         <span key={alias}>
           {index > 0 && (
@@ -536,13 +551,12 @@ function TypeBadge({ color, icon, word }: { color: string; icon: string | null; 
 const TERRAIN_ORDER = ['street', 'outdoor', 'indoor'] as const;
 
 /**
- * The badge row (68.6): class lettering, role, attack and defense types, position, the terrain
- * ranks and 획득 유형; one wrapping row, each a list item. A missing value leaves its chip out.
+ * The badge row (68.6): class lettering, role, attack and defense types and position; one wrapping
+ * row, each a list item. A missing value leaves its chip out.
  */
 function Badges({ student }: { student: StudentDetail }) {
   const icons = useIcons();
   const position = POSITIONS.find((each) => each.value === student.position);
-  const kind = student.recruitKind;
   return (
     <ul className="sd-badges" aria-label="학생 정보">
       <li className="sd-class">
@@ -569,24 +583,31 @@ function Badges({ student }: { student: StudentDetail }) {
           <EnglishWords en={position.en} ko={position.ko} />
         </li>
       )}
-      {student.terrain && (
-        <li className="sd-chip sd-terrain">
-          {TERRAIN_ORDER.map((terrain) => (
-            <span key={terrain} className="sd-terrain-pair">
-              <TerrainIcon terrain={terrain} />
-              <span className="visually-hidden">{TERRAIN_LABELS[terrain]} </span>
-              {/* shortcut: the in-game mood icons have no source yet (68.1); the letter alone. */}
-              {student.terrain?.[terrain].toUpperCase()}
-            </span>
-          ))}
-        </li>
-      )}
-      {kind && (
-        <li className={kind === 'regular' ? 'sd-chip' : 'sd-chip is-special'}>
-          {RECRUIT_KIND_LABELS[kind]}
-        </li>
-      )}
     </ul>
+  );
+}
+
+/**
+ * "지형" (user 2026-12-22): a labelled row of three equal cells, each the terrain icon and the grade
+ * letter; the terrain word is read out, the label names the row.
+ */
+function TerrainRow({ terrain }: { terrain: NonNullable<StudentDetail['terrain']> }) {
+  return (
+    <div className="sd-row-field">
+      <span className="sd-field-label" id="sd-terrain-label">
+        지형
+      </span>
+      <ul className="sd-terrain" aria-labelledby="sd-terrain-label">
+        {TERRAIN_ORDER.map((each) => (
+          <li key={each} className="sd-terrain-cell">
+            <TerrainIcon terrain={each} size={20} />
+            <span className="visually-hidden">{TERRAIN_LABELS[each]} </span>
+            {/* shortcut: the in-game mood faces have no source yet (68.1); the letter alone. */}
+            <b lang="en">{terrain[each].toUpperCase()}</b>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

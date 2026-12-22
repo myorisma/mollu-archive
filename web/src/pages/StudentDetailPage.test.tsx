@@ -88,8 +88,14 @@ describe('header (68.6)', () => {
     expect(spoken(badges)).toContain('탱커');
     expect(spoken(badges)).toContain('관통');
     expect(spoken(badges)).toContain('중장');
-    expect(spoken(badges)).toContain('통상');
-    expect(spoken(badges)).toContain('시가지 A');
+    // 통상 has no tag; the terrain has its own labelled row.
+    expect(spoken(heading())).not.toContain('통상');
+    const terrain = screen.getByRole('list', { name: '지형' });
+    expect(within(terrain).getAllByRole('listitem').map(spoken)).toEqual([
+      '시가지 A',
+      '야외 S',
+      '실내 D',
+    ]);
     const forms = screen.getByRole('group', { name: '폼' });
     expect(within(forms).getAllByRole('link').map(spoken)).toEqual(['폼 1 탱커', '폼 2 딜러']);
     const costumes = screen.getByRole('list', { name: '다른 의상' });
@@ -115,6 +121,14 @@ describe('header (68.6)', () => {
     });
     await open('/students/7');
     expect(spoken(heading())).toBe('안다, 예정');
+    cleanup();
+    serve({
+      'GET /api/v1/students/7': () =>
+        Response.json(detailStudent(7, '안다', { releasedGlobal: false, recruitKind: 'limited' })),
+    });
+    await open('/students/7');
+    // 예정 first, then 획득 유형.
+    expect(spoken(heading())).toBe('안다, 예정, 한정');
     expect(screen.queryByRole('button', { name: '내 학생 값' })).toBeNull();
   });
 
@@ -381,7 +395,7 @@ describe('tactic link (user 2026-12-22)', () => {
     const server = serve();
     await open('/students/101');
     expect(
-      screen.getByRole('link', { name: /이 학생이 나오는 택틱 보기/ }).getAttribute('href'),
+      screen.getByRole('link', { name: '이 학생이 쓰인 택틱 보기' }).getAttribute('href'),
     ).toBe('/tactics?include=101');
     expect(server.requests().some((request) => request.includes('/stats/'))).toBe(false);
   });
