@@ -6753,6 +6753,25 @@
         },
         "required" : [ "studentIds" ]
       },
+      "RecruitmentNewStudents" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyStudent"
+            }
+          },
+          "offered" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "added", "offered" ]
+      },
       "RecruitmentPeriodExchanges" : {
         "type" : "object",
         "properties" : {
@@ -6927,6 +6946,13 @@
           "banner" : {
             "$ref" : "#/components/schemas/RecruitmentBanner"
           },
+          "newStudents" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentNewStudents"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "prefill" : {
             "$ref" : "#/components/schemas/StackPrefill"
           },
@@ -6966,7 +6992,7 @@
             "type" : "boolean"
           },
           "star3Count" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "startStack" : {
@@ -6987,7 +7013,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "freePulls", "gemPulls", "ownChoice", "star3Count", "students", "studentsUnnamed", "ticketPulls" ]
+        "required" : [ "freePulls", "gemPulls", "ownChoice", "students", "studentsUnnamed", "ticketPulls" ]
       },
       "RecruitmentRecordStudent" : {
         "type" : "object",
@@ -7017,6 +7043,10 @@
       "RecruitmentResponse" : {
         "type" : "object",
         "properties" : {
+          "addNewStudents" : {
+            "type" : "string",
+            "enum" : [ "ask", "auto" ]
+          },
           "periods" : {
             "type" : "array",
             "items" : {
@@ -7033,16 +7063,19 @@
             "$ref" : "#/components/schemas/RecruitmentStats"
           }
         },
-        "required" : [ "periods", "pityAuto", "stacks", "stats" ]
+        "required" : [ "addNewStudents", "periods", "pityAuto", "stacks", "stats" ]
       },
       "RecruitmentSettings" : {
         "type" : "object",
         "properties" : {
+          "addNewStudents" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ask", "auto", null ]
+          },
           "pityAuto" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
-        },
-        "required" : [ "pityAuto" ]
+        }
       },
       "RecruitmentStackNow" : {
         "type" : "object",
@@ -7154,6 +7187,9 @@
       "RecruitmentStudentRequest" : {
         "type" : "object",
         "properties" : {
+          "isNew" : {
+            "type" : [ "boolean", "null" ]
+          },
           "pityTag" : {
             "type" : [ "string", "null" ],
             "enum" : [ "natural", "half", "ceiling", null ]
@@ -7174,7 +7210,7 @@
           },
           "code" : {
             "type" : "string",
-            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "star3CountMismatch", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd", "exchangesBeyondPoints" ]
+            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd", "exchangesBeyondPoints" ]
           },
           "value" : {
             "type" : [ "integer", "null" ],

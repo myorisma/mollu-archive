@@ -15,8 +15,8 @@ import { banner, record } from './testing/recruitmentFixtures';
 // The form's live result (direction.md 63.5, 63.6; plan 5.4, 12.7): what the server would derive
 // from what is typed now, before any save.
 
-const PICKUP = { studentId: 101, kind: 'pickup' as const, pityTag: null };
-const OTHER = { studentId: 7, kind: 'other' as const, pityTag: null };
+const PICKUP = { studentId: 101, kind: 'pickup' as const, pityTag: null, isNew: false };
+const OTHER = { studentId: 7, kind: 'other' as const, pityTag: null, isNew: false };
 
 function form(over: Partial<RecordForm> = {}): RecordForm {
   return {
@@ -122,9 +122,8 @@ describe('the live result', () => {
   });
 
   it('warns as the server would, from what is typed', () => {
-    // ★3 수 against the chips, then the rule's own warnings with the other ★3 counted.
+    // No ★3 count warning any more: the count is the students picked (direction.md 72.2).
     expect(live({ star3Count: '2', endStack: '10' }).warnings).toEqual([
-      { code: 'star3CountMismatch', value: 1 },
       { code: 'endStackRange', value: 9 },
     ]);
     expect(
@@ -270,11 +269,15 @@ describe('the result sentence', () => {
 describe('the kinds', () => {
   it('marks another banner’s pickup of the same period as 픽업 외 (63.4)', () => {
     expect(
-      rekind([OTHER, PICKUP, { studentId: 9, kind: 'other', pityTag: null }], [101], [7]),
+      rekind(
+        [OTHER, PICKUP, { studentId: 9, kind: 'other', pityTag: null, isNew: true }],
+        [101],
+        [7],
+      ),
     ).toEqual([
-      { studentId: 7, kind: 'otherPickup', pityTag: null },
-      { studentId: 101, kind: 'pickup', pityTag: null },
-      { studentId: 9, kind: 'other', pityTag: null },
+      { studentId: 7, kind: 'otherPickup', pityTag: null, isNew: false },
+      { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
+      { studentId: 9, kind: 'other', pityTag: null, isNew: true },
     ]);
   });
 });

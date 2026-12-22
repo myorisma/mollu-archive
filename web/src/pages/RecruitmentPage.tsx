@@ -1,11 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
+  type AddNewStudents,
   ApiError,
+  fetchMyStudents,
   fetchRecruitment,
   fetchStudents,
   type RecruitmentList,
+  removeMyStudent,
   type Student,
   saveRecruitmentSettings,
 } from '../api';
@@ -33,8 +36,11 @@ import { useArrivalFocus } from '../useArrivalFocus';
 
 const TITLE = '내 모집 기록';
 
-/** What the form hands the list after a save: the card to bring into view. */
-export type SavedState = { savedBanner?: number };
+/** A New student a save added to 내 학생 (바로 추가, direction.md 72.7). */
+export type AddedStudent = { studentId: number; name: string; updatedAt: string };
+
+/** What the form hands the list after a save: the card to bring into view, the students it added. */
+export type SavedState = { savedBanner?: number; added?: AddedStudent[] };
 
 /**
  * `/me/recruitment` (direction.md 63.1, 63.3): the member's records by period with the stacks
@@ -88,6 +94,16 @@ function RecruitmentScreen() {
   }, [attempt]);
 
   const empty = data !== null && data.list.periods.length === 0;
+  // Read once, then dropped from the address: a reload does not bring the notice back.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [added] = useState(() => (location.state as SavedState | null)?.added ?? []);
+  useEffect(() => {
+    const state = location.state as SavedState | null;
+    if (state?.added) {
+      navigate(location.pathname, { replace: true, state: { savedBanner: state.savedBanner } });
+    }
+  }, [location, navigate]);
   return (
     <div className="rr-page">
       <title>{`${TITLE} · 몰루 아카이브`}</title>
@@ -101,6 +117,7 @@ function RecruitmentScreen() {
           </Link>
         )}
       </div>
+      {added.length > 0 && <AddedNotice added={added} />}
       {failed ? (
         <div role="alert" className="error rr-error">
           <p>
@@ -120,12 +137,22 @@ function RecruitmentScreen() {
           <Stacks list={data.list} />
           {empty ? <Empty /> : <Records data={data} />}
           {!empty && <Stats stats={data.list.stats} />}
-          <Setting
-            pityAuto={data.list.pityAuto}
-            onSaved={(update) =>
-              setData((before) => before && { ...before, list: update(before.list) })
-            }
-          />
+          <div className="rr-settings-side">
+            <Setting
+              pityAuto={data.list.pityAuto}
+              onSaved={(update) =>
+                setData((before) => before && { ...before, list: update(before.list) })
+              }
+            />
+            <AddSetting
+              value={data.list.addNewStudents}
+              onSaved={(addNewStudents) =>
+                setData(
+                  (before) => before && { ...before, list: { ...before.list, addNewStudents } },
+                )
+              }
+            />
+          </div>
         </div>
       )}
     </div>
@@ -265,7 +292,7 @@ function Setting({
     if (pending !== null || next === pityAuto) return;
     setPending(next);
     try {
-      await saveRecruitmentSettings(next);
+      await saveRecruitmentSettings({ pityAuto: next });
     } catch (error) {
       toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
       setPending(null);
@@ -305,6 +332,99 @@ function Setting({
         onPress={(value) => change(value === 'on')}
       />
     </section>
+  );
+}
+
+/**
+ * New 학생을 내 학생에 (direction.md 72.6; old-rule plan 7.3), beside the 천장 setting: 매번 묻기 asks
+ * after each save, 바로 추가 adds the New students at once. Saved on change.
+ */
+function AddSetting({
+  value,
+  onSaved,
+}: {
+  value: AddNewStudents;
+  onSaved: (value: AddNewStudents) => void;
+}) {
+  const id = useId();
+  const toast = useToast();
+  const [pending, setPending] = useState<AddNewStudents | null>(null);
+  async function change(next: AddNewStudents) {
+    if (pending !== null || next === value) return;
+    setPending(next);
+    try {
+      await saveRecruitmentSettings({ addNewStudents: next });
+      onSaved(next);
+    } catch (error) {
+      toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
+    } finally {
+      setPending(null);
+    }
+  }
+  return (
+    <section className="rr-setting" aria-labelledby={id}>
+      <div className="rr-setting-text">
+        <h2 id={id} className="rr-setting-name">
+          New 학생을 내 학생에
+        </h2>
+        <p className="hint">저장할 때 내 학생에 없던 New 학생을 추가할지 정해요.</p>
+      </div>
+      <TogglePlate<AddNewStudents>
+        role="group"
+        aria-labelledby={id}
+        parts={[
+          { value: 'ask', label: '매번 묻기' },
+          { value: 'auto', label: '바로 추가' },
+        ]}
+        isOn={(each) => each === (pending ?? value)}
+        onPress={change}
+      />
+    </section>
+  );
+}
+
+/**
+ * After a save with 바로 추가 (direction.md 72.7): the students it added, with 되돌리기, which takes
+ * out of 내 학생 only the rows this add made and nothing has changed since (old-rule plan 7.3).
+ */
+function AddedNotice({ added }: { added: AddedStudent[] }) {
+  const toast = useToast();
+  const [state, setState] = useState<'shown' | 'undoing' | 'gone'>('shown');
+  if (state === 'gone') return null;
+  async function undo() {
+    if (state !== 'shown') return;
+    setState('undoing');
+    try {
+      const now = await fetchMyStudents();
+      const unchanged = added.filter((each) =>
+        now.students.some(
+          (row) => row.studentId === each.studentId && row.updatedAt === each.updatedAt,
+        ),
+      );
+      for (const each of unchanged) await removeMyStudent(each.studentId);
+    } catch (error) {
+      setState('shown');
+      toast('error', `되돌리지 못했습니다.${httpText(error)}`);
+      return;
+    }
+    setState('gone');
+    toast('done', '내 학생에서 다시 뺐습니다.');
+  }
+  const names = added.map((each) => each.name).join(', ');
+  return (
+    <div className="rr-notice rr-added" role="status">
+      <p>{names}을(를) 내 학생에 추가했어요.</p>
+      <p className="rr-notice-actions">
+        <button
+          type="button"
+          className="text-action is-compact"
+          aria-disabled={state === 'undoing' || undefined}
+          onClick={undo}
+        >
+          되돌리기
+        </button>
+      </p>
+    </div>
   );
 }
 

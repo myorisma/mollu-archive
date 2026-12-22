@@ -223,12 +223,10 @@ export function warningText(
   warning: RecruitmentWarning,
   {
     scopeLabel,
-    star3Count,
     startStack,
     names,
   }: {
     scopeLabel: string;
-    star3Count: number;
     startStack: number | null;
     names: (bannerId: number) => string | null;
   },
@@ -258,8 +256,6 @@ export function warningText(
         '반천장 실패가 있으려면 픽업이 아닌 ★3이 하나 이상 있어야 해요.',
         '같은 픽업이 두 번 나왔나요?',
       ];
-    case 'star3CountMismatch':
-      return [`★3 수는 ${star3Count}명인데 고른 학생은 ${value}명이에요.`, null];
     case 'startStackDiffers':
       return [
         `시작 스택 ${subjectOf(String(startStack ?? 0))} 지난 기록 ${name ?? '배너'}의 끝 스택 ${withOf(String(value))} 달라요.`,
@@ -304,12 +300,19 @@ export function manualReasonText(reason: ManualReason): string {
 
 // The form (63.5). Number fields are kept as typed text: an empty one counts as 0.
 
-export type FormStudent = { studentId: number; kind: StudentKind; pityTag: PityTag | null };
+/** One copy of a pulled ★3 (one row per copy); [isNew] is the student's, the same on every copy. */
+export type FormStudent = {
+  studentId: number;
+  kind: StudentKind;
+  pityTag: PityTag | null;
+  isNew: boolean;
+};
 
 export type RecordForm = {
   gemPulls: string;
   ticketPulls: string;
   freePulls: string;
+  /** Typed only with [studentsUnnamed] (direction.md 72.2); otherwise the picked copies count. */
   star3Count: string;
   studentsUnnamed: boolean;
   students: FormStudent[];
@@ -348,15 +351,17 @@ export function formOf(
     gemPulls: text(record.gemPulls),
     ticketPulls: text(record.ticketPulls),
     freePulls: text(record.freePulls),
-    star3Count: text(record.star3Count),
+    star3Count: record.studentsUnnamed ? text(record.star3Count) : '',
     studentsUnnamed: record.studentsUnnamed,
     // A tag or count the rule gave stays the rule's (empty), so it follows what is typed; the
     // member's own ones, and the values a 직접 고르기 pin froze, stay as saved.
+    // New is one per student: any copy that has it gives it to every copy (old-rule plan 7.3).
     students: record.students.map((student) => ({
       studentId: student.studentId,
       kind: student.kind,
       pityTag:
         student.tagSource === 'manual' || record.ownChoice ? (student.pityTag ?? null) : null,
+      isNew: record.students.some((each) => each.studentId === student.studentId && each.isNew),
     })),
     startStack: text(record.startStack ?? prefill.value),
     endStack: text(record.endStack),
@@ -382,6 +387,7 @@ export type FieldName =
   | 'ticketPulls'
   | 'freePulls'
   | 'star3Count'
+  | 'students'
   | 'startStack'
   | 'endStack';
 
@@ -398,8 +404,12 @@ export function validate(form: RecordForm, stack: BannerStack | null): FieldErro
     if (numberOf(form[field]) > 9999) errors.push({ field, text: PULLS_ERROR });
   }
   const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
-  if (numberOf(form.star3Count) > pulls) {
+  if (form.studentsUnnamed && numberOf(form.star3Count) > pulls) {
     errors.push({ field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' });
+  }
+  // Named picks: the server takes no more copies than pulls (plan 6.1).
+  if (!form.studentsUnnamed && form.students.length > pulls) {
+    errors.push({ field: 'students', text: '고른 ★3 학생은 모집 수보다 많을 수 없어요.' });
   }
   const stacks: FieldName[] =
     stack === 'full' ? ['startStack', 'endStack'] : stack === 'endOnly' ? ['endStack'] : [];
@@ -426,13 +436,15 @@ export function requestOf(
     gemPulls: numberOf(form.gemPulls),
     ticketPulls: numberOf(form.ticketPulls),
     freePulls: numberOf(form.freePulls),
-    star3Count: numberOf(form.star3Count),
+    // The count goes only with the students unnamed; else the server counts them (plan 6.1).
+    ...(form.studentsUnnamed ? { star3Count: numberOf(form.star3Count) } : {}),
     studentsUnnamed: form.studentsUnnamed,
     students: form.studentsUnnamed
       ? []
       : form.students.map((student) => ({
           studentId: student.studentId,
           pityTag: manual ? student.pityTag : null,
+          isNew: student.isNew,
         })),
     startStack: stack === 'full' ? optional(form.startStack) : null,
     endStack: stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null,
@@ -455,7 +467,80 @@ export function rekind(
     studentId: student.studentId,
     kind: kindOf(student.studentId, pickupIds, otherPickupIds),
     pityTag: null,
+    isNew: student.isNew,
   }));
+}
+
+// The picks (direction.md 72.3; old-rule plan 6, 7.3): one tile per student, its copies grouped.
+
+export type PickTile = { studentId: number; count: number; isNew: boolean; kind: StudentKind };
+
+/** The chosen list: one tile per student, in the order first added. */
+export function groupCopies(students: readonly FormStudent[]): PickTile[] {
+  const tiles = new Map<number, PickTile>();
+  for (const each of students) {
+    const tile = tiles.get(each.studentId);
+    if (tile) tile.count++;
+    else tiles.set(each.studentId, { ...pick(each), count: 1 });
+  }
+  return [...tiles.values()];
+}
+
+const pick = ({ studentId, isNew, kind }: FormStudent) => ({ studentId, isNew, kind });
+
+/** One more copy; a student already picked keeps its New, a new one takes [isNew] (the default). */
+export function addCopy(
+  students: readonly FormStudent[],
+  studentId: number,
+  kind: StudentKind,
+  isNew: boolean,
+): FormStudent[] {
+  const known = students.find((each) => each.studentId === studentId);
+  return [...students, { studentId, kind, pityTag: null, isNew: known ? known.isNew : isNew }];
+}
+
+/** One copy fewer, the last one: the last copy takes the student and its New with it. */
+export function removeCopy(students: readonly FormStudent[], studentId: number): FormStudent[] {
+  const at = students.map((each) => each.studentId).lastIndexOf(studentId);
+  return at < 0 ? [...students] : students.filter((_, index) => index !== at);
+}
+
+export function setNew(
+  students: readonly FormStudent[],
+  studentId: number,
+  isNew: boolean,
+): FormStudent[] {
+  return students.map((each) => (each.studentId === studentId ? { ...each, isNew } : each));
+}
+
+/** "★3 n명": the picked copies, or the typed count with the students unnamed (plan 6.1). */
+export function star3Of(form: RecordForm): number {
+  return form.studentsUnnamed ? numberOf(form.star3Count) : form.students.length;
+}
+
+/** 학생은 적지 않기: on prefills the count with the picks; off drops it. The picks stay till save. */
+export function switchUnnamed(form: RecordForm, on: boolean): RecordForm {
+  return {
+    ...form,
+    studentsUnnamed: on,
+    star3Count: on ? String(form.students.length) : '',
+  };
+}
+
+/**
+ * A saved named record whose stored count differs from its students (plan 6.1, "저장된 수"): that
+ * count, while the picked students are as saved; null otherwise.
+ */
+export function storedCount(
+  record: RecruitmentRecord | null | undefined,
+  form: RecordForm,
+): number | null {
+  if (!record || record.studentsUnnamed || form.studentsUnnamed) return null;
+  if (record.star3Count === record.students.length) return null;
+  const same =
+    form.students.length === record.students.length &&
+    form.students.every((each, index) => each.studentId === record.students[index].studentId);
+  return same ? record.star3Count : null;
 }
 
 /**
@@ -569,14 +654,10 @@ export function liveOf({
   const end = stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null;
   const students = form.studentsUnnamed ? [] : form.students;
   const k = students.filter((student) => student.kind === 'pickup').length;
-  const mismatch: RecruitmentWarning[] =
-    !form.studentsUnnamed && numberOf(form.star3Count) !== students.length
-      ? [{ code: 'star3CountMismatch', value: students.length }]
-      : [];
   // The old rule (RecruitmentBook.oldRule): no stack, nothing manual, every pulled pickup 그냥 나옴.
   if (stack === 'before') {
     const derived: Derived = { tags: Array(k).fill('natural'), halfFailures: 0 };
-    return { start, end, pulls, k, reason: null, derived, warnings: mismatch };
+    return { start, end, pulls, k, reason: null, derived, warnings: [] };
   }
   const base: ManualReason | null =
     // Straddling before no scope, as the server's era comes first (a no-scope banner too).
@@ -607,7 +688,7 @@ export function liveOf({
     base ??
     (derived === null ? 'pickupsBeyondBound' : !pityAuto ? 'settingOff' : own ? 'ownChoice' : null);
 
-  const warnings: RecruitmentWarning[] = [...mismatch];
+  const warnings: RecruitmentWarning[] = [];
   if (
     stack === 'full' &&
     star3Pickups === 1 &&

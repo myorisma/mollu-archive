@@ -16,15 +16,16 @@
   cursor: pointer;
 }
 
-/* Size s beside a small label: a 28px target, 44px under a 40rem window (a phone's thumb). */
-.help-button.is-s {
+/* Inline help (direction.md 70, user pick O): a 28px target, 44px under a 40rem window. */
+.help-button.is-inline {
   width: 28px;
   height: 28px;
   margin-block: -4px;
+  color: var(--ink);
 }
 
 @media (width < 40rem) {
-  .help-button.is-s {
+  .help-button.is-inline {
     width: 44px;
     height: 44px;
     margin-block: -12px;
@@ -46,12 +47,6 @@
   font-size: 17px;
   font-weight: 700;
   line-height: 1;
-}
-
-.help-button.is-s .help-button-face {
-  width: 20px;
-  height: 19px;
-  font-size: 12px;
 }
 
 .help-button-face::before,
@@ -81,11 +76,6 @@
   );
 }
 
-.help-button.is-s .help-button-face::before,
-.help-button.is-s .help-button-face::after {
-  border-radius: 4px;
-}
-
 .help-button:hover .help-button-face::before {
   box-shadow:
     inset 0 0 0 1.5px var(--link),
@@ -112,4 +102,40 @@
   border-radius: 6px;
   outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+
+/* Inline help's face: a 20px circle with a 1.5px ring in currentColor; no plate, facet, foot or
+   shadow in any state. Hover and open turn it --link; open adds a 14% --link ground. */
+.help-button.is-inline .help-button-face {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  font-size: 13px;
+}
+
+.help-button.is-inline .help-button-face::before,
+.help-button.is-inline .help-button-face::after {
+  content: none;
+}
+
+.help-button.is-inline:hover,
+.help-button.is-inline[aria-expanded="true"] {
+  color: var(--link);
+}
+
+.help-button.is-inline[aria-expanded="true"] .help-button-face {
+  transform: none;
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+}
+
+/* The site ring around the button, round (28px, or 44px on a phone). */
+.help-button.is-inline:focus-visible {
+  border-radius: 50%;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.help-button.is-inline:focus-visible .help-button-face {
+  outline: none;
 }
