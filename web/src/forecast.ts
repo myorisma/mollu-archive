@@ -44,6 +44,10 @@ export const INTRO_KEEP = '1~3주 어긋날';
 export const FALLBACK_NOTE = '일본에만 나와 한국 날짜를 아직 계산하지 못했습니다.';
 export const FALLBACK_LATE = '예상이 지났음';
 export const LATE_LINE = '예상보다 늦어지고 있습니다';
+/** A running 전술 대회 season with no end: it runs until the next one starts (plan 2026-12-22 3.3). */
+export const OPEN_SEASON = '다음 시즌까지';
+/** A running 전술 대회 season whose end is the predicted next season's start (3.4, AI pick). */
+export const END_GUESS = '종료 예상';
 export const WITH_EVENT = '이벤트와 같이 시작';
 
 const SEOUL = new Intl.DateTimeFormat('en-US', {
@@ -159,6 +163,12 @@ export function dateCell(item: ForecastItem, now: Date): DateCell {
   const lines: DatePart[] = [];
   if (item.group === 'ongoing') {
     if (item.endsAt) lines.push({ text: daysLeft(item.endsAt, now), now: true });
+    else if (item.kind === 'tactical_challenge') {
+      lines.push({ text: OPEN_SEASON, now: true });
+      // Its predicted next start has passed with no Korean season yet (design 5.14).
+      if (item.late) lines.push({ text: LATE_LINE });
+    }
+    if (item.endsAt && item.tacticalChallenge?.endForecast) lines.push({ text: END_GUESS });
     return { main, lines };
   }
   if (item.late) lines.push({ text: LATE_LINE });
@@ -515,7 +525,9 @@ export function timeline(
       )
       .map((item) => {
         const start = seoulDay(item.startsAt as string);
-        const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
+        // A running 전술 대회 season with no end is drawn open to the span's end (2026-12-22 3.4).
+        const open = item.kind === 'tactical_challenge' && item.group === 'ongoing';
+        const end = item.endsAt ? seoulDay(item.endsAt) : open ? first + WEEKS * 7 + 1 : start + 14;
         return {
           item,
           from: place(start),
@@ -707,8 +719,8 @@ function slotDay(time: string): string {
 }
 
 /** "12월 22일 04:00까지" (a home slot, design 62.5). */
-export function slotUntilLabel(time: string): string {
-  return `${slotDay(time)} ${clock(time)}까지`;
+export function slotUntilLabel(time: string, withClock = true): string {
+  return withClock ? `${slotDay(time)} ${clock(time)}까지` : `${slotDay(time)}까지`;
 }
 
 /** The kinds of the home's 전투 콘텐츠 slots, in the user's order (spec 4.1, design 62.7). */
@@ -804,7 +816,13 @@ function predictedSeason(next: TacticalNext): ForecastItem {
     students: [],
     timeAttacks: [],
     welfareStudents: [],
-    tacticalChallenge: { season: next.season, terrain: null, mapKey: null, mapUrl: null },
+    tacticalChallenge: {
+      season: next.season,
+      terrain: null,
+      mapKey: null,
+      mapUrl: null,
+      endForecast: false,
+    },
   } as ForecastItem;
 }
 

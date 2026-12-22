@@ -4779,6 +4779,9 @@
       "ForecastTacticalChallengeResponse" : {
         "type" : "object",
         "properties" : {
+          "endForecast" : {
+            "type" : "boolean"
+          },
           "mapKey" : {
             "type" : [ "string", "null" ]
           },
@@ -4794,7 +4797,7 @@
             "enum" : [ "street", "outdoor", "indoor", null ]
           }
         },
-        "required" : [ "season" ]
+        "required" : [ "endForecast", "season" ]
       },
       "ForecastTimeAttackResponse" : {
         "type" : "object",
@@ -6883,7 +6886,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
+            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "anchorNotForRegion", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -8486,11 +8489,34 @@
         },
         "required" : [ "attackType", "hasUniqueItem", "id", "name" ]
       },
+      "TacticalChallengeAnchor" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "pickupStudents" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        }
+      },
       "TacticalChallengeEntry" : {
         "type" : "object",
         "properties" : {
           "afterMaintenance" : {
             "type" : [ "boolean", "null" ]
+          },
+          "anchor" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TacticalChallengeAnchor"
+            }, {
+              "type" : "null"
+            } ]
           },
           "endsAt" : {
             "type" : [ "string", "null" ],

@@ -988,6 +988,7 @@ function raidForecast(mapKey: string | null = 'Indoor_02') {
         mapKey,
         terrain: mapKey ? 'indoor' : null,
         mapUrl: '/images/raids/arena-map/indoor_02.png',
+        endForecast: false,
       },
     },
   );
