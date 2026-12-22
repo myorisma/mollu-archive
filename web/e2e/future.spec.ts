@@ -2042,10 +2042,12 @@ test('a forecast main story mark dashes its tick alone and is read as 공개 예
   const marks = timelineOf(page).locator('.future-mark.is-forecast');
   await expect(marks).toHaveCount(2);
   await expect(marks.nth(1)).toHaveClass(/is-flip/);
-  await expect.soft(marks.locator('.visually-hidden')).toHaveText([
-    '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개 예상',
-    '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개 예상',
-  ]);
+  await expect
+    .soft(marks.locator('.visually-hidden'))
+    .toHaveText([
+      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개 예상',
+      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개 예상',
+    ]);
   const borders = await marks.evaluateAll((all) =>
     all.map((mark) => {
       const style = getComputedStyle(mark);
