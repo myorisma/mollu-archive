@@ -1345,21 +1345,13 @@
   opacity: 0.55;
 }
 
-/* ×n at the picture's lower right (user, 2026-12-22): top = the picture's foot − 22px, right −5px. */
+/* ×n at the picture's lower right, the shared tag above the band (user, 2026-12-22). */
 .rr-count-badge {
   position: absolute;
-  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 22px);
+  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 20px);
   right: -5px;
-  z-index: 2;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: var(--ink);
-  box-shadow: 0 0 0 1.5px var(--surface);
-  color: var(--paper);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 18px;
+  z-index: 3;
+  display: flex;
 }
 
 /* The New corner (variant S): its own toggle over the sticker; 50 × 44 under a 40rem container. */

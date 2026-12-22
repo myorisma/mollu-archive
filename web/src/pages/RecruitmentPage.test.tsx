@@ -521,7 +521,7 @@ describe('the form', () => {
     const tiles = within(grid).getAllByRole('button', { name: /추가$/ });
     expect(tiles).toHaveLength(1);
     await click(tiles[0]);
-    expect(screen.getByRole('button', { name: '무장가 1명, 한 명 빼기' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '무장가, 한 명 빼기' })).toBeTruthy();
     await click(screen.getByRole('button', { name: '저장' }));
     const put = server.sent.find((request) => request.method === 'PUT');
     expect(put?.body).toMatchObject({ students: [{ studentId: 101 }, { studentId: 202 }] });
@@ -566,18 +566,15 @@ describe('the form', () => {
       'PUT /api/v1/me/recruitment/records/1': () => Response.json(recordPage()),
     });
     await open('/me/recruitment/1');
-    await click(screen.getByRole('button', { name: '+ 다른 ★3 학생 고르기' }));
-    const dialog = screen.getByRole('dialog', { name: '★3 학생 고르기' });
-    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '두폼가' } });
-    await click(within(dialog).getByRole('option', { name: /두폼가/ }));
-    await click(screen.getByRole('button', { name: '+ 두폼가(변신)' }));
-    const chips = screen
-      .getAllByRole('button', { name: '두폼가 빼기' })
-      .map((each) => each.closest('li'));
-    expect(chips).toHaveLength(2);
-    for (const chip of chips) expect(chip?.className).toContain('is-pickup');
-    fireEvent.change(screen.getByRole('textbox', { name: '★3 수' }), { target: { value: '2' } });
     fireEvent.change(screen.getByRole('textbox', { name: '청휘석' }), { target: { value: '100' } });
+    // The picker offers the kept 폼 once, marked as this banner's pickup.
+    const grid = screen.getByRole('list', { name: '★3 학생' });
+    const tile = within(grid).getByRole('button', { name: '두폼가 추가' });
+    expect(tile.closest('li')?.className).toContain('rr-spick-pickup');
+    await click(tile);
+    await click(within(grid).getByRole('button', { name: '두폼가, ×1 추가' }));
+    const chosen = screen.getByRole('button', { name: '두폼가, ×2, 한 명 빼기' }).closest('li');
+    expect(chosen?.className).toContain('rr-spick-pickup');
     await click(screen.getByRole('button', { name: '저장' }));
     const put = server.sent.find((request) => request.method === 'PUT');
     expect(put?.body).toMatchObject({ students: [{ studentId: 401 }, { studentId: 401 }] });
@@ -704,7 +701,7 @@ describe('the form, after review', () => {
     await type('청휘석', '1');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     const chosen = () =>
-      screen.getByRole('button', { name: '코토네 1명, 한 명 빼기' }).closest('li')?.className;
+      screen.getByRole('button', { name: '코토네, 한 명 빼기' }).closest('li')?.className;
     expect(chosen()).toContain('rr-spick-pickup');
     await click(screen.getByRole('button', { name: '바꾸기' }));
     await click(screen.getAllByRole('radio')[2]);
@@ -992,7 +989,7 @@ describe('the form, live (63.6)', () => {
   it('asks for the tags when two pickups leave the rule unsure', async () => {
     serve({ 'GET /api/v1/me/recruitment/records/1': () => Response.json(recordPage()) });
     await open('/me/recruitment/1');
-    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    await click(screen.getByRole('button', { name: '학생가(수영복), ×1 추가' }));
     await type('시작 스택', '90');
     expect(
       screen.getByText('이 배너에서 픽업이 2번 나와 어느 쪽이 100번째였는지 알 수 없어요.'),
@@ -1040,7 +1037,7 @@ describe('the form, live (63.6)', () => {
     });
     await open('/me/recruitment/1');
     // Only 코토네, another banner's pickup: this banner's pickup was not obtained (k = 0).
-    await click(screen.getByRole('button', { name: '학생가(수영복) 1명, 한 명 빼기' }));
+    await click(screen.getByRole('button', { name: '학생가(수영복), 한 명 빼기' }));
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     const result = document.querySelector('.rr-result-box');
     expect(result?.textContent).toContain('픽업 못 얻음');

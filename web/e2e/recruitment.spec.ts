@@ -629,6 +629,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(grid).toBeVisible();
     // An owned student set New brings the notice with its two text actions (72.3).
     await grid.getByRole('button', { name: `${MORE[0].name} 추가` }).click();
+    // A second copy of this banner's pickup: its chosen tile shows ×2 beside the 픽업 mark.
+    await grid.getByRole('button', { name: `${LONG_STUDENT}, ×1 추가` }).click();
     await main.getByRole('button', { name: `${MORE[0].name} New 표시` }).click();
     const keep = main.getByRole('button', { name: '그대로 두기' });
     await expect(keep).toBeVisible();
@@ -643,6 +645,36 @@ for (const scheme of ['light', 'dark'] as const) {
       const { perRow, cut } = await rowOf(page, '.rr-spick-grid');
       expect.soft(perRow, `tiles per row at ${width}`).toBeGreaterThanOrEqual(least);
       expect.soft(cut, `names whole at ${width}`).toEqual([]);
+      if (width === 390 || width === 1440) {
+        // ×n (the shared tag) at the picture's lower right, over the band (user, 2026-12-22).
+        const badge = grid.locator('.rr-count-badge').first();
+        await badge.scrollIntoViewIfNeeded();
+        const place = await badge.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const tile = (element.closest('.rr-tile') as HTMLElement).getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return {
+            right: Math.round(box.right - tile.right),
+            inside: box.top > tile.top && box.bottom < tile.bottom && box.left > tile.left,
+            onTop: hit !== null && element.contains(hit),
+          };
+        });
+        expect.soft(place, `×n at ${width}`).toEqual({ right: 5, inside: true, onTop: true });
+        // On this banner's pickup tile (the 픽업 mark) the ×n covers no word of the mark.
+        const marked = main.locator('.rr-pick.rr-spick-pickup').first();
+        const clear = await marked.evaluate((li) => {
+          const tag = li.querySelector('.rr-spick-tag')?.getBoundingClientRect();
+          const count = li.querySelector('.rr-count-badge')?.getBoundingClientRect();
+          if (!tag || !count) return 'missing';
+          const apart =
+            count.bottom <= tag.top ||
+            count.top >= tag.bottom ||
+            count.right <= tag.left ||
+            count.left >= tag.right;
+          return apart ? 'apart' : 'overlap';
+        });
+        expect.soft(clear, `×n beside 픽업 at ${width}`).toBe('apart');
+      }
       // 44px under a 40rem window, 28px from 40rem (72.3, 72.7).
       for (const name of ['그대로 두기', 'New 끄기']) {
         const height = (await main.getByRole('button', { name }).boundingBox())?.height ?? 0;

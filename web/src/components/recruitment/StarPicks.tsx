@@ -6,6 +6,7 @@ import { useIcons } from '../GameIcons';
 import { IgField } from '../IgField';
 import { useFace } from '../StudentFace';
 import { PortraitName, PortraitPicture } from '../StudentPortrait';
+import { PortraitCount } from './PortraitCount';
 
 const FILTERS = ['전체', '이 배너 픽업', '최근 출시', '내 학생에 없음'] as const;
 type Filter = (typeof FILTERS)[number];
@@ -85,9 +86,9 @@ export function StarPicks({
               >
                 <PortraitPicture collectionUrl={known?.collectionUrl} imageUrl={known?.imageUrl} />
                 <PortraitName name={name} />
-                {/* The name read is the visible name and then this (no aria-label: WCAG 2.5.3). */}{' '}
-                <span className="visually-hidden">{tile.count}명, 한 명 빼기</span>
-                {tile.count >= 2 && <CountBadge count={tile.count} />}
+                {/* Read as the visible words: "{name}, ×n, 한 명 빼기" (no aria-label: WCAG 2.5.3). */}
+                {tile.count >= 2 && <PortraitCount count={tile.count} />}
+                <span className="visually-hidden">, 한 명 빼기</span>
               </button>
               <button
                 type="button"
@@ -147,14 +148,6 @@ export function StarPicks({
         onAdd={onAdd}
       />
     </>
-  );
-}
-
-function CountBadge({ count }: { count: number }) {
-  return (
-    <span className="rr-count-badge" aria-hidden="true">
-      ×{count}
-    </span>
   );
 }
 
@@ -294,8 +287,9 @@ function Picker({
                 }}
               >
                 <PortraitPicture collectionUrl={each.collectionUrl} imageUrl={each.imageUrl} />
-                <PortraitName name={each.name} /> <span className="visually-hidden">추가</span>
-                {count >= 1 && <CountBadge count={count} />}
+                <PortraitName name={each.name} />
+                {count >= 1 && <PortraitCount count={count} />}{' '}
+                <span className="visually-hidden">추가</span>
                 {owned.has(each.id) && (
                   <span className="rr-owned" aria-hidden="true">
                     내 학생

@@ -653,7 +653,6 @@ describe('the type', () => {
       '.rr-stat-table small: var(--size-2xs)',
       '.rr-stat-chips li: var(--size-2xs)',
       '.rr-stored: var(--size-2xs)',
-      '.rr-count-badge: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
       '.rr-owned: var(--size-2xs)',

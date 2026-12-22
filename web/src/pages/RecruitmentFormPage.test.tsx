@@ -155,23 +155,34 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     expect(screen.queryByRole('textbox', { name: /★3 수/ })).toBeNull();
 
     await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await click(screen.getByRole('button', { name: '코토네, ×1 추가' }));
     await click(screen.getByRole('button', { name: '미카 추가' }));
     expect(tally().textContent).toBe('★3 3명');
     const tiles = within(chosen()).getAllByRole('button', { name: /한 명 빼기$/ });
     expect(tiles).toEqual(
-      ['코토네 2명, 한 명 빼기', '미카 1명, 한 명 빼기'].map((name) =>
+      ['코토네, ×2, 한 명 빼기', '미카, 한 명 빼기'].map((name) =>
         within(chosen()).getByRole('button', { name }),
       ),
     );
-    expect(within(chosen()).getByText('×2')).toBeTruthy();
-    // The picker tile shows ×n from one copy.
+    // ×n is the shared tag, info soft small (user, 2026-12-22): on a chosen tile from 2 copies,
+    // on a picker tile from 1.
+    const tagOf = (button: HTMLElement) =>
+      button.querySelector('.rr-count-badge .plate-tag')?.className;
+    expect(tagOf(tiles[0])).toBe('plate-tag is-info is-soft is-s');
+    expect(within(tiles[0]).getByText('×2')).toBeTruthy();
+    expect(tagOf(tiles[1])).toBeUndefined();
+    const grid = screen.getByRole('list', { name: '★3 학생' });
+    const pickerKoto = within(grid).getByRole('button', { name: '코토네, ×2 추가' });
+    expect(tagOf(pickerKoto)).toBe('plate-tag is-info is-soft is-s');
+    expect(tagOf(within(grid).getByRole('button', { name: '미카, ×1 추가' }))).toBe(
+      'plate-tag is-info is-soft is-s',
+    );
     expect(
-      within(screen.getByRole('button', { name: '코토네 추가' })).getByText('×2'),
-    ).toBeTruthy();
+      tagOf(within(grid).getByRole('button', { name: '학생가(수영복) 추가' })),
+    ).toBeUndefined();
 
     await click(tiles[0]);
-    expect(within(chosen()).getByRole('button', { name: '코토네 1명, 한 명 빼기' })).toBeTruthy();
+    expect(within(chosen()).getByRole('button', { name: '코토네, 한 명 빼기' })).toBeTruthy();
     expect(within(chosen()).queryByText('×2')).toBeNull();
     expect(tally().textContent).toBe('★3 2명');
 
@@ -251,7 +262,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     expect(mika.getAttribute('aria-pressed')).toBe('false');
     await click(koto);
     expect(koto.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.keyDown(screen.getByRole('button', { name: '코토네 1명, 한 명 빼기' }), { key: 'n' });
+    fireEvent.keyDown(screen.getByRole('button', { name: '코토네, 한 명 빼기' }), { key: 'n' });
     await act(() => settle());
     expect(koto.getAttribute('aria-pressed')).toBe('true');
 
@@ -280,7 +291,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     type('청휘석', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '코토네 New 표시' }));
-    await click(screen.getByRole('button', { name: '코토네 1명, 한 명 빼기' }));
+    await click(screen.getByRole('button', { name: '코토네, 한 명 빼기' }));
     expect(screen.queryByRole('button', { name: '코토네 New 표시' })).toBeNull();
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     expect(
