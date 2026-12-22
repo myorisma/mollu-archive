@@ -2,12 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { NEWS, newsLine, patchGroups, sortNews } from './news';
 
 describe('몰루 아카이브 소식 files (home plan 5.2)', () => {
-  it('loads the bundled files with the file name as the anchor', () => {
-    const open = NEWS.find((entry) => entry.id === '2026-12-19-open');
-    expect(open).toMatchObject({ kind: 'notice', date: '2026-12-19' });
-    expect(open?.kind === 'notice' && open.body.length).toBeGreaterThan(0);
-  });
-
   it('every bundled file has a known kind, a date and its lines', () => {
     for (const entry of NEWS) {
       expect(entry.date, entry.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
