@@ -403,6 +403,10 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
       '12월 15일 ~ 12월 17일 · 1일 남음',
       '시험이벤트 픽업 12월 8일 ~ 12월 22일 · 6일 남음',
     ]);
+    // The keyboard reaches the side scroll of many groups, named (axe scrollable-region-focusable).
+    const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
+    expect(scroller.className).toBe('home-pickups-scroll');
+    expect(scroller.tabIndex).toBe(0);
     const next = pickups.querySelector('details') as HTMLDetailsElement;
     expect(next.open).toBe(false);
     expect(said(next.querySelector('summary') as HTMLElement)).toBe(

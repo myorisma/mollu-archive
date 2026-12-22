@@ -226,7 +226,9 @@ describe('the mini player', () => {
   });
 
   it('does not take a later scroll for the end jump when no scroll was under way at the docking', () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
     try {
       setUp(390);
       const scrollBy = vi.fn();
@@ -248,6 +250,36 @@ describe('the mini player', () => {
       vi.advanceTimersByTime(200);
       fireEvent(window, new Event('scrollend'));
       expect(scrollBy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('scrolls by the dock’s room when a busy page runs the timer before the held scroll steps', () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
+    try {
+      setUp(390);
+      const scrollBy = vi.fn();
+      vi.stubGlobal('scrollBy', scrollBy);
+      vi.stubGlobal('innerHeight', 900);
+      vi.stubGlobal('scrollY', 816);
+      let height = 2000;
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => height);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(189);
+      render(<Player />);
+      fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
+      scrolled(true);
+      height = 2000 + 213;
+      // The page was busy past SETTLE_MS: the timer runs first, with scrollY where it was (as
+      // WebKit does); the steps it held, the old end and the scrollend, come before the next frame.
+      vi.advanceTimersByTime(150);
+      vi.stubGlobal('scrollY', 2000 - 900);
+      fireEvent.scroll(window);
+      fireEvent(window, new Event('scrollend'));
+      vi.advanceTimersByTime(200);
+      expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 213, behavior: 'instant' });
     } finally {
       vi.useRealTimers();
     }
