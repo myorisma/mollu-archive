@@ -37,6 +37,12 @@
   flex-direction: column;
 }
 
+/* In a column the identity block takes its own height: its 20rem basis is a width for the row
+   layout, and as a height it left an empty band above the tabs. */
+.sd.is-wide .sd-identity {
+  flex: none;
+}
+
 .sd.is-wide .sd-tabs {
   margin-top: 0;
 }
@@ -77,6 +83,10 @@
 @container sd (inline-size < 40rem) {
   .sd-header {
     flex-direction: column;
+  }
+
+  .sd-header > .sd-identity {
+    flex: none;
   }
 }
 
