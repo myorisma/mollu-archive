@@ -106,6 +106,8 @@ data class StudentDetailResponse(
     val schoolEmblemUrl: String?,
     /** SchaleDB `Club` code, as stored; null until the import has it. */
     val club: String?,
+    /** The Korean name of [club]; null when the code has no name. */
+    val clubName: String?,
     /** Null until the import has the detail. */
     val profile: StudentProfileResponse?,
     /** The student's costumes (`FavorAlts`) in SchaleDB's order; a costume we do not list is left out. */

@@ -970,6 +970,7 @@ class BaseDataApiTest : BaseDataDbTest() {
                 "shortAliases",
                 "schoolEmblemUrl",
                 "club",
+                "clubName",
                 "profile",
                 "alts",
                 "stats",

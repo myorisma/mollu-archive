@@ -4891,6 +4891,20 @@
           }
         }
       },
+      "GiftGradeIcons" : {
+        "type" : "object",
+        "properties" : {
+          "best" : {
+            "type" : [ "string", "null" ]
+          },
+          "like" : {
+            "type" : [ "string", "null" ]
+          },
+          "love" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "GimmickBlock" : {
         "type" : "object",
         "properties" : {
@@ -5196,6 +5210,9 @@
           "gacha" : {
             "$ref" : "#/components/schemas/GachaIcons"
           },
+          "giftGrade" : {
+            "$ref" : "#/components/schemas/GiftGradeIcons"
+          },
           "role" : {
             "$ref" : "#/components/schemas/RoleIcons"
           },
@@ -5221,7 +5238,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "role", "school", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "giftGrade", "role", "school", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",
@@ -7260,6 +7277,9 @@
             "enum" : [ "explosion", "pierce", "mystic", "sonic", "chemical" ]
           },
           "club" : {
+            "type" : [ "string", "null" ]
+          },
+          "clubName" : {
             "type" : [ "string", "null" ]
           },
           "collectionUrl" : {
