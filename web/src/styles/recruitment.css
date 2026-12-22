@@ -1169,6 +1169,25 @@
 }
 
 /* Narrow (a 320 phone): 16px, so 100.00% and 1,426.7회 fit three equal columns (design, PR 404). */
+.rr-stat-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rr-stat-results div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.rr-stat-results dd {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* After the base stats rules: @container adds no specificity, so the later rule would win. */
 @container rr (inline-size < 22rem) {
   .rr-stat-figures strong {
     font-size: var(--size-sm);
@@ -1190,24 +1209,6 @@
     grid-template-columns: repeat(3, auto);
     justify-content: space-between;
   }
-}
-
-.rr-stat-results {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.rr-stat-results div {
-  display: grid;
-  justify-items: start;
-  gap: 4px;
-}
-
-.rr-stat-results dd {
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 700;
 }
 
 /* The setting (63.7): a quiet group, the toggle wrapping under the text when narrow. */

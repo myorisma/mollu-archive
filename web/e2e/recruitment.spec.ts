@@ -683,6 +683,24 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
           return out;
         });
         expect.soft(over, `overflow at ${at}`).toEqual([]);
+        // Under 22rem of list the result columns take their content width, not equal thirds.
+        if (width === 320) {
+          const tracks = await stats
+            .locator('.rr-stat-results')
+            .first()
+            .evaluate((row) =>
+              getComputedStyle(row)
+                .gridTemplateColumns.split(' ')
+                .map((track) => Number.parseFloat(track)),
+            );
+          // Equal thirds differ by a rounding; content widths differ by the [천장] tag's ~35px.
+          expect
+            .soft(
+              Math.max(...tracks) - Math.min(...tracks),
+              `content-width results at ${at}: ${tracks}`,
+            )
+            .toBeGreaterThan(5);
+        }
         // The stack panel's foot: [통상] under 통상 스택, [한정][페스] under 한정 스택 (63.2).
         const stacks = main.getByRole('region', { name: '모집 스택' });
         const tags = stacks.locator('.rr-gauge-foot .plate-tag');
