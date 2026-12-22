@@ -3880,7 +3880,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술대항전 season. */
+            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술 대회 season. */
             200: {
                 headers: {
                     [name: string]: unknown;

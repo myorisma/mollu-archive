@@ -216,7 +216,7 @@ data class GrandAssaultDetails(
 }
 
 /**
- * `tactical_challenge` (전술대항전, spec 6.2): confirmed only, from Korean notices. [mapKey] is the
+ * `tactical_challenge` (전술 대회, spec 6.2): confirmed only, from Korean notices. [mapKey] is the
  * season's map when the notice names it; the terrain is read from its prefix.
  */
 data class TacticalChallengeDetails(

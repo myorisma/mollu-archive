@@ -421,7 +421,7 @@
   font-weight: 500;
 }
 
-/* 전투 콘텐츠 and 전술대항전 (62.7): fixed slots, each the date line, the kind tag and the 미래시
+/* 전투 콘텐츠 and 전술 대회 (62.7): fixed slots, each the date line, the kind tag and the 미래시
    card, or a dashed "일정 없음" card of the same height. */
 .home-slots {
   display: grid;
