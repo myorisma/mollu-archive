@@ -229,8 +229,7 @@ describe('skills', () => {
     expect(skillRows(student, one)[3].skill.name).toBe('가짜 강화');
   });
 
-  it('reads the level as "Lv.7" and at the top "Lv.10 (M)"', () => {
-  });
+  it('reads the level as "Lv.7" and at the top "Lv.10 (M)"', () => {});
 
   it('fills the numbers for the level and marks the buff words', () => {
     expect(describeSkill('<b:Atk> <?1> 증가', [['10%', '20%', '30%']], 2)).toEqual([
