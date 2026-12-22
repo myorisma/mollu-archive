@@ -734,7 +734,7 @@ function runningOrNext(items: readonly ForecastItem[], kind: ForecastItem['kind'
 }
 
 /**
- * The home's 전투 콘텐츠 (design 62.5, 62.7): four slots in `HOME_ORDER` without 전술대항전, each
+ * The home's 전투 콘텐츠 (design 62.5, 62.7): four slots in `HOME_ORDER` without 전술 대회, each
  * the kind's running item or else its next one (user "예정도 표시"), null for a dashed "일정 없음".
  */
 /** What a slot with no card says (design 62.7 "An item with no card"). */
@@ -775,7 +775,7 @@ export function homeSlots(items: readonly ForecastItem[]): HomeSlot[] {
 export type TacticalNext = { season: number; startsAt: string };
 
 /**
- * The 전술대항전 panel's two slots (design 62.7): the running season, and the next one: the
+ * The 전술 대회 panel's two slots (design 62.7): the running season, and the next one: the
  * confirmed upcoming season, else the server's prediction (예상). Null for "일정 없음".
  */
 export function homeTactical(

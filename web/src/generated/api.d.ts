@@ -1395,6 +1395,11 @@ export interface components {
             new?: string | null;
             pickup?: string | null;
         };
+        GiftGradeIcons: {
+            best?: string | null;
+            like?: string | null;
+            love?: string | null;
+        };
         GimmickBlock: {
             /** Format: int64 */
             gimmickId: number;
@@ -1512,6 +1517,7 @@ export interface components {
             comingSoon: components["schemas"]["ComingSoonIcons"];
             common: components["schemas"]["CommonIcons"];
             gacha: components["schemas"]["GachaIcons"];
+            giftGrade: components["schemas"]["GiftGradeIcons"];
             role: components["schemas"]["RoleIcons"];
             school: {
                 [key: string]: string | null;
@@ -1857,6 +1863,18 @@ export interface components {
             reason: string;
             /** Format: date-time */
             removedAt: string;
+        };
+        PortraitBox: {
+            /** Format: int32 */
+            centerX: number;
+            /** Format: int32 */
+            h: number;
+            /** Format: int32 */
+            w: number;
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
         };
         PortraitFace: {
             /** Format: double */
@@ -2286,6 +2304,7 @@ export interface components {
             /** @enum {string} */
             attackType: "explosion" | "pierce" | "mystic" | "sonic" | "chemical";
             club?: string | null;
+            clubName?: string | null;
             collectionUrl?: string | null;
             /** @enum {string} */
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
@@ -2302,6 +2321,7 @@ export interface components {
             /** Format: int32 */
             linkedStudentId?: number | null;
             name: string;
+            portraitBox?: components["schemas"]["PortraitBox"] | null;
             portraitUrl?: string | null;
             /** @enum {string|null} */
             position?: "front" | "middle" | "back" | null;
@@ -3860,7 +3880,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술대항전 season. */
+            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술 대회 season. */
             200: {
                 headers: {
                     [name: string]: unknown;

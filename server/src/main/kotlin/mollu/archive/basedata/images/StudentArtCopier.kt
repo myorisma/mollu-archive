@@ -42,7 +42,8 @@ import java.net.URISyntaxException
  * 3. One student after the other, a pause between requests: the allowed host; the takedown flag
  *    read again right before the request; the fetch and its checks; the content-hashed key; the
  *    object written unless it is there; then one compare-and-set update that only applies when
- *    the row is still the snapshot and no takedown covers the prefix; then the student's other
+ *    the row is still the snapshot and no takedown covers the prefix (a full-body picture's
+ *    [PortraitBox] goes into the same update); then the student's other
  *    objects of the kind removed, after reading the row's key again when no update just checked it.
  *    A failure leaves the row as it was: it never clears a key.
  * 4. Block signals (403, 429, 5xx, timeout, connection error) that come
@@ -254,7 +255,7 @@ class StudentArtCopier(
             // Same object and same source: the row is already right. Anything else is one update,
             // also when only the copied-from column moves.
             val update = !sameObject || url != student.copiedFrom
-            if (update && !compareAndSet(student, key, url)) {
+            if (update && !compareAndSet(student, key, url, boxOf(student.id, bytes))) {
                 // Leave both objects: another run may point at the new one; the next run prunes.
                 checkNotTakenDown()
                 val picture = if (kind == StudentArtKind.ICON) "icon" else "${kind.value} picture"
@@ -263,6 +264,25 @@ class StudentArtCopier(
             }
             if (sameObject) unchanged++ else copied++
             prune(student.id, key, rowChecked = update)
+        }
+
+        /**
+         * The full-body picture's box (V59), written with its key; null for the other kinds. A picture
+         * that cannot be measured gets no box and a warning: the copy itself goes on.
+         */
+        private fun boxOf(
+            studentId: Int,
+            bytes: ByteArray,
+        ): PortraitBox? {
+            if (kind != StudentArtKind.PORTRAIT) return null
+            return try {
+                PortraitBox.measure(bytes).also {
+                    if (it == null) log.warn("{}: no box for student {}: no pixel is opaque enough", label, studentId)
+                }
+            } catch (e: PortraitBoxException) {
+                log.warn("{}: no box for student {}: {}", label, studentId, e.message)
+                null
+            }
         }
 
         /**
@@ -275,6 +295,7 @@ class StudentArtCopier(
             student: Snapshot,
             key: String,
             url: String,
+            box: PortraitBox?,
         ): Boolean {
             val sourceStillAllows =
                 if (kind == StudentArtKind.ICON) {
@@ -282,10 +303,14 @@ class StudentArtCopier(
                 } else {
                     STUDENTS.IMAGE_SOURCE_URL.isNotNull
                 }
-            return dsl
-                .update(STUDENTS)
-                .set(columns.key, key)
-                .set(columns.copiedFrom, url)
+            val update =
+                dsl
+                    .update(STUDENTS)
+                    .set(columns.key, key)
+                    .set(columns.copiedFrom, url)
+            // The box belongs to the key: a new key never keeps the old one.
+            if (kind == StudentArtKind.PORTRAIT) update.set(STUDENTS.PORTRAIT_BOX, box?.toColumn())
+            return update
                 .where(STUDENTS.ID.eq(student.id))
                 .and(sourceStillAllows)
                 .and(columns.key.isNotDistinctFrom(student.key))

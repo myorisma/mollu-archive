@@ -43,7 +43,7 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     ]);
   });
 
-  it('takes the confirmed next 전술대항전 season over the prediction, and the prediction otherwise', () => {
+  it('takes the confirmed next 전술 대회 season over the prediction, and the prediction otherwise', () => {
     const running = item({ group: 'ongoing', kind: 'tactical_challenge' });
     const next = item({ group: 'upcoming', kind: 'tactical_challenge' });
     const predicted = { season: 13, startsAt: '2026-12-24T02:00:00Z' };

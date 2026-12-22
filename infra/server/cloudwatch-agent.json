@@ -124,6 +124,11 @@
             "log_stream_name": "{instance_id}/detail-pictures"
           },
           {
+            "file_path": "/var/log/mollu-copy/portrait-boxes.log",
+            "log_group_name": "/mollu/prod/app",
+            "log_stream_name": "{instance_id}/portrait-boxes"
+          },
+          {
             "file_path": "/var/log/mollu-copy/card-picture-worker.log",
             "log_group_name": "/mollu/prod/app",
             "log_stream_name": "{instance_id}/card-picture-worker"

@@ -939,7 +939,7 @@ for (const width of [1280, 390, 320]) {
 /**
  * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with its
  * terrain and three types, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
- * 전술대항전 on its map. The names are made up but as long as the real ones.
+ * 전술 대회 on its map. The names are made up but as long as the real ones.
  */
 function raidForecast(mapKey: string | null = 'Indoor_02') {
   const forecast = sampleForecast();
@@ -1212,7 +1212,7 @@ for (const theme of THEMES) {
     await expect(portrait.locator('.portrait-shape')).toBeAttached();
     await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
     // The bosses on their terrain gradients with the name faint, the drill on its ground, no rule
-    // tiles, and the 전술대항전 with no key on the street gradient with no terrain chip (52.7).
+    // tiles, and the 전술 대회 with no key on the street gradient with no terrain chip (52.7).
     const cards = page.locator('.future-card');
     await expect(cards.locator('img')).toHaveCount(0);
     await expect(page.locator('.future-card.is-boss .ig-bg.is-fallback')).toHaveCount(3);
@@ -1586,7 +1586,7 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         };
       });
       expect(fit.stacked).toBe(fit.narrow);
-      // Stacked, the art box is the whole card and the words sit in its lower part (전술대항전 has
+      // Stacked, the art box is the whole card and the words sit in its lower part (전술 대회 has
       // no art box).
       if (fit.stacked && !fit.square && !fit.arena)
         expect({ covered: fit.covered, lower: fit.lower }).toEqual({
@@ -1610,11 +1610,11 @@ for (const size of ['1920', '1280', 'edge'] as const) {
   });
 }
 
-// QA of PR 229: a stacked 전술대항전 card shows its map above and behind the words, as tall as the
+// QA of PR 229: a stacked 전술 대회 card shows its map above and behind the words, as tall as the
 // approved sheet's ~150px card at 390 (the old 923:220 strip is its top padding, 52.1), in the
 // 22rem column too.
 for (const width of [1920, 1280, 390, 320]) {
-  test(`at ${width} a stacked 전술대항전 card shows its map above the words`, async ({ page }) => {
+  test(`at ${width} a stacked 전술 대회 card shows its map above the words`, async ({ page }) => {
     await serveForecast(page);
     await serveRaidPictures(page);
     const forecast = raidForecast();

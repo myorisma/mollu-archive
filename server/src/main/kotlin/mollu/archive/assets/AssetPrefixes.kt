@@ -53,6 +53,13 @@ object AssetPrefixes {
     const val UI_GACHA = "ui/gacha/"
 
     /**
+     * The three gift-grade faces of the student detail's favourite gifts (design standard 68.8): PNG,
+     * uploaded and filled as the UI sprites ([ClassImageUpload] with the gift-grade kind); the server
+     * role may only read and list it.
+     */
+    const val UI_GIFT_GRADE = "ui/gift-grade/"
+
+    /**
      * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
      * ([BossBannerUpload]); the server role may only read and list it (Terraform's
      * `local.asset_read_only_prefixes`).
@@ -119,7 +126,7 @@ object AssetPrefixes {
     /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
-     * drill enemy pictures by type, the drill rule icons by icon key, and the 전술대항전 maps. PNG
+     * drill enemy pictures by type, the drill rule icons by icon key, and the 전술 대회 maps. PNG
      * (the background WebP). Written only by the upload a person runs; the server role may only read
      * and list them.
      */
@@ -164,6 +171,7 @@ object AssetPrefixes {
             UI_SPRITE to setOf("image/png"),
             UI_COMING_SOON to setOf("video/mp4"),
             UI_GACHA to setOf("image/png"),
+            UI_GIFT_GRADE to setOf("image/png"),
             BOSS_BANNER to setOf("image/png"),
             BOSS_INSANE to setOf("image/png"),
             BOSS_LOBBY_BG to setOf("image/png"),

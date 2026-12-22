@@ -21,7 +21,8 @@ import kotlin.system.exitProcess
  * server half is `fill-ui-sprites`. The 준비 중 clip (spec 11.1) goes the same way under
  * `ui/coming-soon/` as `soon-video.mp4` (`--kind=coming-soon`, `mollu coming-soon`), filled by
  * `fill-ui-sprites` too, and the 미래시 pickup zone's "Pick Up!" and "New" under `ui/gacha/`
- * (`--kind=gacha`, `mollu ui-gacha`).
+ * (`--kind=gacha`, `mollu ui-gacha`), and the three gift-grade faces under `ui/gift-grade/`
+ * (`--kind=gift-grade`, `mollu ui-gift-grade`).
  */
 object ClassImageUpload {
     /** One picture to upload: the row's code and the SHA-256 its file must have. */
@@ -42,6 +43,9 @@ object ClassImageUpload {
     /** The 미래시 pickup zone's "Pick Up!" and "New" ([UiIconKind.GACHA]). */
     val GACHA: List<Picture> = spritesUnder(AssetPrefixes.UI_GACHA)
 
+    /** The three gift-grade faces ([UiIconKind.GIFT_GRADE]). */
+    val GIFT_GRADE: List<Picture> = spritesUnder(AssetPrefixes.UI_GIFT_GRADE)
+
     private fun spritesUnder(prefix: String): List<Picture> =
         SpriteImage.entries.filter { it.prefix == prefix }.map { Picture(it.code, it.sha256, it.format) }
 
@@ -52,6 +56,7 @@ object ClassImageUpload {
             UiIconKind.SPRITE -> SPRITES
             UiIconKind.COMING_SOON -> COMING_SOON
             UiIconKind.GACHA -> GACHA
+            UiIconKind.GIFT_GRADE -> GIFT_GRADE
             else -> throw IllegalArgumentException("${kind.value} pictures are copied, not uploaded")
         }
 
@@ -61,6 +66,7 @@ object ClassImageUpload {
             UiIconKind.SPRITE -> SPRITE_LABEL
             UiIconKind.COMING_SOON -> COMING_SOON_LABEL
             UiIconKind.GACHA -> GACHA_LABEL
+            UiIconKind.GIFT_GRADE -> GIFT_GRADE_LABEL
             else -> CLASS_LABEL
         }
 
@@ -118,14 +124,16 @@ object ClassImageUpload {
     private const val SPRITE_LABEL = "UI sprite upload"
     private const val COMING_SOON_LABEL = "Coming-soon clip upload"
     private const val GACHA_LABEL = "Gacha picture upload"
+    private const val GIFT_GRADE_LABEL = "Gift-grade face upload"
     private const val CLASS_FILL = "fill-class-images"
     private const val SPRITE_FILL = "fill-ui-sprites"
 }
 
 /**
- * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite|coming-soon|gacha]
+ * `java -cp … mollu.archive.assets.ClassImageUploadKt --folder=<folder> [--kind=class|sprite|coming-soon|gacha|gift-grade]
  * [--store=<location>] [--region=<region>]`, through `mollu class-images <folder> [store]`,
- * `mollu ui-sprites <folder> [store]`, `mollu coming-soon <folder> [store]` and `mollu ui-gacha <folder> [store]`.
+ * `mollu ui-sprites <folder> [store]`, `mollu coming-soon <folder> [store]`, `mollu ui-gacha <folder> [store]`
+ * and `mollu ui-gift-grade <folder> [store]`.
  */
 fun main(args: Array<String>) {
     val options = PictureUpload.options(args)
@@ -137,11 +145,13 @@ fun main(args: Array<String>) {
             UiIconKind.SPRITE.value -> UiIconKind.SPRITE
             UiIconKind.COMING_SOON.value -> UiIconKind.COMING_SOON
             UiIconKind.GACHA.value -> UiIconKind.GACHA
+            UiIconKind.GIFT_GRADE.value -> UiIconKind.GIFT_GRADE
             else -> null
         }
     if (unknown.isNotEmpty() || folder == null || kind == null) {
         System.err.println(
-            "Usage: --folder=<local folder with a <code>.png per picture> [--kind=class|sprite|coming-soon|gacha] " +
+            "Usage: --folder=<local folder with a <code>.png per picture> " +
+                "[--kind=class|sprite|coming-soon|gacha|gift-grade] " +
                 "[--store=file:storage/assets/|s3://<bucket>/] [--region=ap-northeast-2]",
         )
         exitProcess(PictureUpload.EXIT_FAILED)

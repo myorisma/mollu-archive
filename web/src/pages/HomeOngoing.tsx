@@ -370,7 +370,7 @@ export function HomeBattle({ items, now }: { items: ForecastItem[]; now: Date })
   );
 }
 
-/** 전술대항전 (design 62.7): two fixed slots, the running season and the next one. */
+/** 전술 대회 (design 62.7): two fixed slots, the running season and the next one. */
 export function HomeTactical({
   items,
   predicted,
@@ -382,7 +382,7 @@ export function HomeTactical({
 }) {
   const [running, next] = homeTactical(items, predicted);
   return (
-    <HomePanel id="home-tactical" title="전술대항전" note="진행 중과 다음 시즌">
+    <HomePanel id="home-tactical" title="전술 대회" note="진행 중과 다음 시즌">
       <ul className="home-slots">
         <Slot kind="tactical_challenge" item={running} now={now} />
         <Slot kind="tactical_challenge" item={next} now={now} />

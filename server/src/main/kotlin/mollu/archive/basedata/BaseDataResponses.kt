@@ -1,6 +1,7 @@
 package mollu.archive.basedata
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped
+import mollu.archive.basedata.images.PortraitBox
 import mollu.archive.tactic.PortraitFace
 import java.time.Instant
 import java.time.LocalDate
@@ -91,6 +92,14 @@ data class StudentDetailResponse(
      */
     val portraitUrl: String?,
     /**
+     * The opaque bounding box of the full-body picture in its pixels (`x`, `y` the top-left corner,
+     * `w`, `h` the size): every pixel with alpha above 24 of 255 lies inside. `centerX` is the
+     * horizontal mass center of those pixels. All in edge coordinates (pixel i spans i to i + 1), so
+     * a symmetric shape has `centerX` = `x + w / 2`, rounded. Null whenever
+     * [portraitUrl] is, and while it is not measured yet.
+     */
+    val portraitBox: PortraitBox?,
+    /**
      * The enabled aliases without a space, by source (file, rule, schaledb), then in Korean order
      * (spec 8). Empty when there are none.
      */
@@ -99,6 +108,8 @@ data class StudentDetailResponse(
     val schoolEmblemUrl: String?,
     /** SchaleDB `Club` code, as stored; null until the import has it. */
     val club: String?,
+    /** The Korean name of [club]; null when the code has no name. */
+    val clubName: String?,
     /** Null until the import has the detail. */
     val profile: StudentProfileResponse?,
     /** The student's costumes (`FavorAlts`) in SchaleDB's order; a costume we do not list is left out. */

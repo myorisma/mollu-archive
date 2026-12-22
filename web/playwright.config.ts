@@ -108,6 +108,9 @@ const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
  */
 const MY_STUDENTS = /[\\/]my-students(-save|-import)?\.spec\.ts$/;
 
+/** 학생부: the filters in the address through a reload and Back, in WebKit too (direction.md 68.1). */
+const STUDENT_BOOK = /[\\/]student-book\.spec\.ts$/;
+
 /** 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11). */
 const RECRUITMENT = /[\\/]recruitment\.spec\.ts$/;
 
@@ -184,6 +187,7 @@ export default defineConfig({
         PASSKEY_ADD,
         ACCOUNT,
         MY_STUDENTS,
+        STUDENT_BOOK,
         RECRUITMENT,
         SIDEBAR_PLACE,
         RAIL,

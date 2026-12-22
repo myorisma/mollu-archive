@@ -388,6 +388,99 @@ class ClassImageFillTest : BaseDataDbTest() {
         assertEquals(rows, UiIconKind.GACHA.codes.toSet())
     }
 
+    private fun giftGradeRows() =
+        dsl.execute(
+            "update ui_icons set storage_key = null, copied_from = null, source_url = null, taken_down = false " +
+                "where kind = 'gift-grade'",
+        )
+
+    /** Design standard 68.8: the three gift-grade faces go up under ui/gift-grade/ and fill-ui-sprites records them. */
+    @Test
+    fun `the gift-grade faces are uploaded under ui-gift-grade and the sprite fill records them`() {
+        giftGradeRows()
+        val pictures =
+            listOf("best", "love", "like").mapIndexed { index, code ->
+                val bytes = TestPng.bytes(40 + index)
+                folder.resolve("$code.png").writeBytes(bytes)
+                ClassImageUpload.Picture(code, sha256(bytes))
+            }
+
+        assertEquals(
+            0,
+            ClassImageUpload.run(folder, store, { lines += it }, pictures, UiIconKind.GIFT_GRADE),
+            lines.toString(),
+        )
+        assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
+        val keys = store.list(AssetPrefixes.UI_GIFT_GRADE)
+        assertEquals(3, keys.size, keys.toString())
+        assertTrue(
+            keys.all { Regex("^ui/gift-grade/(best|love|like)-[0-9a-f]{12}\\.png$").matches(it) },
+            keys.toString(),
+        )
+
+        val result = filler.run(store, pictures, UiIconKind.GIFT_GRADE)
+
+        assertEquals(listOf(0, 3), listOf(result.exitCode, result.copied), result.toString())
+        val rows =
+            dsl
+                .selectFrom(UI_ICONS)
+                .where(UI_ICONS.KIND.eq("gift-grade"))
+                .fetch()
+                .associate { it.code to it.storageKey }
+        assertEquals(keys.toSet(), rows.values.toSet())
+    }
+
+    @Test
+    fun `the gift-grade upload refuses a file that is not the pinned one and writes nothing`() {
+        val wrong = TestPng.bytes(50)
+        listOf("best", "love", "like").forEach { folder.resolve("$it.png").writeBytes(wrong) }
+
+        assertEquals(
+            1,
+            ClassImageUpload.run(
+                folder,
+                store,
+                { lines += it },
+                ClassImageUpload.picturesOf(UiIconKind.GIFT_GRADE),
+                UiIconKind.GIFT_GRADE,
+            ),
+        )
+        assertTrue(lines.any { it.contains("best.png was changed") }, lines.toString())
+        assertEquals(emptyList(), store.list(AssetPrefixes.UI_GIFT_GRADE))
+    }
+
+    @Test
+    fun `fill-ui-sprites also fills ui-gift-grade, and a takedown of it skips it`() {
+        giftGradeRows()
+        assertEquals(0, filler.runUiSprites(store))
+
+        // A picture that is not the pinned one is a failure of the sprite command.
+        val bytes = TestPng.bytes(51)
+        store.put(AssetKeys.uiIcon(AssetPrefixes.UI_GIFT_GRADE, "love", bytes), bytes, "image/png")
+        assertEquals(2, filler.runUiSprites(store))
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/gift-grade/', 'test', now())",
+        )
+        assertEquals(0, filler.runUiSprites(store))
+    }
+
+    @Test
+    fun `the gift-grade pins are the three faces, and the rows are in the migration`() {
+        assertEquals(
+            listOf(
+                "best" to "b7aa842850d557e77179d7c532e136eacc4ab7394d736414868c1ac74cf0d650",
+                "love" to "d9ec15a445175cb41d0b11821c26c1c22478e130fed39a817d419765bf274aff",
+                "like" to "c2efda16adb2e7a286a9af540a339cb64ad2e6857e7cf5928e6f302f5f570af7",
+            ),
+            ClassImageUpload.picturesOf(UiIconKind.GIFT_GRADE).map { it.code to it.sha256 },
+        )
+        val rows = dsl.fetchValues("select code from ui_icons where kind = 'gift-grade'").toSet()
+        assertEquals(setOf("best", "love", "like"), rows)
+        assertEquals(rows, UiIconKind.GIFT_GRADE.codes.toSet())
+    }
+
     @Test
     fun `the coming-soon pin is the clip alone, and both rows are in the migration`() {
         assertEquals(
