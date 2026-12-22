@@ -202,18 +202,20 @@ for (const [width, count, beside] of [
 // 71.4 and 71.5 at the phone width too: the names whole, each update line 44px tall, a long title
 // cut on one line with the whole title in its title and its link's name.
 for (const width of [1920, 1440, 390]) {
-  test(`71.4 and 71.5 at ${width}: one picture per server, update lines one line each`, async ({
+  test(`71.4 and 71.5 at ${width}: a plate per server, update lines one line each`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
     await open(page, home(8, 'none'), tactical(true));
     const story = page.getByRole('region', { name: '메인 스토리' });
-    await expect(story.locator('.home-story-pic img')).toHaveCount(1);
-    await expect(story.locator('.home-story-plate')).toHaveText('2부Ex.');
+    // No chapter key art yet: a 16:9 plate per row, never the old volume banner.
+    await expect(story.locator('img')).toHaveCount(0);
+    await expect(story.locator('.home-story-plate b')).toHaveText(['3장', '3장']);
+    await expect(story.locator('.home-story-plate small')).toHaveText(['1부 Vol.4', '2부 Ex.']);
     const rows = await story
       .locator('.home-story-row')
       .evaluateAll((each) => each.map((row) => Math.round(row.getBoundingClientRect().height)));
-    // The row keeps its height with or without a picture.
+    // Both rows the same height (the 16:9 box sets it).
     expect(Math.abs(rows[0] - rows[1])).toBeLessThanOrEqual(1);
     const lines = await page.locator('.home-updates-lines li').evaluateAll((each) =>
       each.map((line) => {

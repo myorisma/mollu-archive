@@ -4,6 +4,7 @@ import { App } from '../App';
 import type { Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { sampleForecast } from '../testing/forecastFixtures';
+import { StoryPicture } from './HomeMonth';
 
 function stubFetch(changes: Partial<Home>) {
   const home: Home = {
@@ -171,7 +172,7 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
 });
 
 describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)', () => {
-  it("shows one row per server, each with a picture box: today's picture first, else the plate", async () => {
+  it('shows one row per server with its chapter plate, never the old volume banner, and 전체 보기', async () => {
     stubFetch({
       mainStory: {
         kr: {
@@ -181,6 +182,7 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
           half: 'first',
           chapterTitle: '가짜 제목',
           startsAt: '2026-12-09T02:00:00Z',
+          // A volume banner: not drawn on the home (design 71.4).
           pictureUrl: '/images/stories/main-volume/vol-4-abc.webp',
         },
         jp: {
@@ -201,97 +203,66 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
       '한국2부 Vol.4 시험 편 3장 전반“가짜 제목”12월 9일 업데이트 · 7일 전',
       '일본2부 Ex. 시험 편 4장仮の編 第4章11월 25일 업데이트 · 21일 전',
     ]);
-    // Today's one picture in the first row's box, the plate in the other, hidden from readers.
-    expect(rows.every((row) => row.querySelector('.home-story-pic') !== null)).toBe(true);
-    expect(rows[0].querySelector('.home-story-pic img')?.getAttribute('src')).toBe(
-      '/images/stories/main-volume/vol-4-abc.webp',
-    );
-    expect(rows[0].querySelector('img')?.getAttribute('alt')).toBe('');
-    const plate = rows[1].querySelector('.home-story-plate');
-    expect(plate?.getAttribute('aria-hidden')).toBe('true');
-    expect(plate?.textContent).toBe('2부Ex.');
-    expect(rows[1].querySelector('img')).toBeNull();
+    expect(block.querySelector('img')).toBeNull();
+    const plates = rows.map((each) => each.querySelector('.home-story-plate'));
+    expect(plates.map((plate) => plate?.getAttribute('aria-hidden'))).toEqual(['true', 'true']);
+    expect(
+      plates.map((plate) => [
+        plate?.querySelector('small')?.textContent,
+        plate?.querySelector('b')?.textContent,
+      ]),
+    ).toEqual([
+      ['2부 Vol.4', '3장 전반'],
+      ['2부 Ex.', '4장'],
+    ]);
     expect(rows.map((each) => each.querySelector('.home-server-tag')?.className)).toEqual([
       'home-server-tag is-kr',
       'home-server-tag is-jp',
     ]);
     expect(block.querySelector('.home-story-original')?.getAttribute('lang')).toBe('ja');
-    expect(rows[0].querySelector('b')?.getAttribute('title')).toBe('2부 Vol.4 시험 편 3장 전반');
+    expect(rows[0].querySelector('.home-story-text b')?.getAttribute('title')).toBe(
+      '2부 Vol.4 시험 편 3장 전반',
+    );
     expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
       '/stories/main',
     );
     expect(within(block).queryByRole('link', { name: '메인 스토리 ›' })).toBeNull();
   });
 
-  it('draws the plate in place of a picture that fails to load', async () => {
-    stubFetch({
-      mainStory: {
-        kr: {
-          part: 1,
-          volume: 'Vol.2 시험 편',
-          chapter: 1,
-          startsAt: '2026-12-09T02:00:00Z',
-          pictureUrl: '/images/stories/main-volume/broken.webp',
-        },
-        jp: null,
-      },
-    });
-    render(<App />);
-    const block = await screen.findByRole('region', { name: '메인 스토리' });
-    fireEvent.error(block.querySelector('img') as HTMLImageElement);
-    expect(block.querySelector('img')).toBeNull();
-    expect(block.querySelector('.home-story-plate')?.textContent).toBe('1부Vol.2');
+  it('draws the key art whole in its box, and the plate once it fails to load', () => {
+    const chapter = {
+      part: 1,
+      volume: 'Vol.2 시험 편',
+      chapter: 1,
+      half: 'second' as const,
+      startsAt: '2026-12-09T02:00:00Z',
+    };
+    const { container } = render(
+      <StoryPicture chapter={chapter} pictureUrl="/images/stories/chapter/fake.webp" />,
+    );
+    const image = container.querySelector('.home-story-pic img') as HTMLImageElement;
+    expect(image.getAttribute('src')).toBe('/images/stories/chapter/fake.webp');
+    expect(image.getAttribute('alt')).toBe('');
+    fireEvent.error(image);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.home-story-plate')?.textContent).toBe('1부 Vol.21장 후반');
   });
 
-  it('draws one row with both tags and the Korean picture when both servers are on the same chapter', async () => {
+  it('draws one row with both tags when both servers are on the same chapter', async () => {
     const chapter = {
       part: 2,
       volume: 'Vol.4 시험 편',
       chapter: 3,
       startsAt: '2026-12-09T02:00:00Z',
+      pictureUrl: null,
     };
-    stubFetch({
-      mainStory: {
-        kr: { ...chapter, pictureUrl: '/images/stories/main-volume/kr.webp' },
-        jp: { ...chapter, pictureUrl: '/images/stories/main-volume/jp.webp' },
-      },
-    });
+    stubFetch({ mainStory: { kr: chapter, jp: chapter } });
     render(<App />);
     const block = await screen.findByRole('region', { name: '메인 스토리' });
     const rows = within(block).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
     expect([...rows[0].querySelectorAll('.home-server-tag')].map((tag) => tag.textContent)).toEqual(
       ['한국', '일본'],
-    );
-    expect(rows[0].querySelector('img')?.getAttribute('src')).toBe(
-      '/images/stories/main-volume/kr.webp',
-    );
-  });
-
-  it("keeps today's picture rule: Japan's only when Korea has no entry, never per server", async () => {
-    const chapter = { part: 2, volume: 'Vol.4 시험 편', startsAt: '2026-12-09T02:00:00Z' };
-    stubFetch({
-      mainStory: {
-        kr: { ...chapter, chapter: 3, pictureUrl: null },
-        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/jp.webp' },
-      },
-    });
-    render(<App />);
-    const block = await screen.findByRole('region', { name: '메인 스토리' });
-    expect(block.querySelector('img')).toBeNull();
-    expect(block.querySelectorAll('.home-story-plate')).toHaveLength(2);
-    cleanup();
-
-    stubFetch({
-      mainStory: {
-        kr: null,
-        jp: { ...chapter, chapter: 4, pictureUrl: '/images/stories/main-volume/jp.webp' },
-      },
-    });
-    render(<App />);
-    const japan = await screen.findByRole('region', { name: '메인 스토리' });
-    expect(japan.querySelector('img')?.getAttribute('src')).toBe(
-      '/images/stories/main-volume/jp.webp',
     );
   });
 

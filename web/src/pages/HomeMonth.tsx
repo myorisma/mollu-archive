@@ -135,40 +135,42 @@ export function HomeUpdates({ news }: { news: Home['updateNews'] }) {
 type Chapter = NonNullable<Home['mainStory']['kr']>;
 
 /**
- * A row's picture box (design 71.4, on hold): one element whose shape and width are CSS variables,
- * so the picture the new 71.4 picks can change them alone. Inside, [src] (decoration); with none,
- * or one that fails, a plain plate with "{N}부" and the volume's first word, so the row keeps its
- * height.
+ * A row's picture (design 71.4): the chapter's key art in a 16:9 box, whole (`object-fit:
+ * contain`), decoration. With none, or one that fails, a 16:9 plate: "{N}부 {volume's first word}"
+ * small over "{N}장" and its half large, so the row keeps its height. [pictureUrl] is the chapter
+ * key art only; the old volume banners are never drawn on the home (they wait for a story page).
  */
-function StoryPicture({ chapter, src }: { chapter: Chapter; src: string | null | undefined }) {
-  const picture = useFace(src);
-  return (
-    <span className="home-story-pic">
-      {picture.src !== null ? (
+export function StoryPicture({ chapter, pictureUrl }: { chapter: Chapter; pictureUrl?: string }) {
+  const picture = useFace(pictureUrl);
+  if (picture.src !== null)
+    return (
+      <span className="home-story-pic">
         <img src={picture.src} alt="" onError={picture.fail} />
-      ) : (
-        <span className="home-story-plate" aria-hidden="true">
-          <small>{chapter.part}부</small>
-          <b>{chapter.volume.split(' ')[0]}</b>
-        </span>
-      )}
+      </span>
+    );
+  const half = chapter.half === 'first' ? ' 전반' : chapter.half === 'second' ? ' 후반' : '';
+  return (
+    <span className="home-story-pic home-story-plate" aria-hidden="true">
+      <small>
+        {chapter.part}부 {chapter.volume.split(' ')[0]}
+      </small>
+      <b>
+        {chapter.chapter}장{half}
+      </b>
     </span>
   );
 }
 
 /**
  * 메인 스토리 (design 71.4, spec 11.1): "전체 보기 ›" to the 메인 스토리 page at the top right, then
- * one row per server, 한국 first: its picture box, the server tag, the name, the chapter title in
- * quotes, the Japanese original and the date; one row with both tags when both are the same
- * chapter. Which picture goes in the box waits for the new 71.4 (the chapter's key art). Neither
- * region draws no panel.
+ * one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
+ * the Japanese original and the date. One row with both tags and the Korean picture when both are
+ * the same chapter. `GET /home` has no chapter key art yet (its `pictureUrl` is the old volume
+ * banner), so every row shows the plate until that field is added. Neither region draws no panel.
  */
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
-  // Today's one picture (62.8), in the first row: the Korean latest's, the Japanese latest's only
-  // when Korea has no entry. The new 71.4 replaces this.
-  const picture = story.kr ? story.kr.pictureUrl : story.jp?.pictureUrl;
   return (
     <HomePanel
       id="home-story"
@@ -177,14 +179,14 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
       className="home-story"
     >
       <ul className="home-story-rows">
-        {lines.map((line, index) => {
+        {lines.map((line) => {
           const servers: ('kr' | 'jp')[] =
             line.region === '한국' ? ['kr'] : line.region === '일본' ? ['jp'] : ['kr', 'jp'];
-          // The line's own entry: mainStoryLines writes a shared chapter from the Korean one.
+          // The row's own entry; a shared chapter is the Korean one, as mainStoryLines writes it.
           const chapter = (servers[0] === 'kr' ? story.kr : story.jp) as Chapter;
           return (
             <li key={line.region} className="home-story-row">
-              <StoryPicture chapter={chapter} src={index === 0 ? picture : null} />
+              <StoryPicture chapter={chapter} />
               <span className="home-story-text">
                 <span className="home-story-tags">
                   {servers.map((server) => (

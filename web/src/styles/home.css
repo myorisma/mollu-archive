@@ -621,8 +621,8 @@
   color: var(--server-tag-jp-word);
 }
 
-/* 메인 스토리 (71.4, its picture on hold): one row per server, the picture box then the text. The
-   box's shape and width are two variables, so the new 71.4 changes them alone. */
+/* 메인 스토리 (71.4): one row per server, the chapter key art (or its plate) in a 16:9 box, then
+   the text. The box is 9rem in a wide stack, 7rem in a narrow one, 6rem in a phone-wide panel. */
 .home-story {
   container: home-story / inline-size;
 }
@@ -636,8 +636,7 @@
 }
 
 .home-story-row {
-  --story-pic-ratio: 983 / 345;
-  --story-pic-width: 11.5rem;
+  --story-pic-width: 9rem;
   display: grid;
   grid-template-columns: var(--story-pic-width) minmax(0, 1fr);
   gap: 12px;
@@ -646,7 +645,10 @@
 
 .home-story-pic {
   display: block;
-  aspect-ratio: var(--story-pic-ratio);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--mist);
 }
 
 .home-story-pic img {
@@ -660,9 +662,7 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--fog);
+  background: linear-gradient(135deg, var(--mist), var(--fog));
   color: var(--ink-muted);
   line-height: 1.1;
 }
@@ -676,18 +676,18 @@
   color: var(--ink);
   font-size: var(--size-lg);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 @container home-stack (inline-size < 30rem) {
   .home-story-row {
-    --story-pic-width: 8.5rem;
+    --story-pic-width: 7rem;
   }
 }
 
 @container home-story (inline-size < 22rem) {
   .home-story-row {
-    --story-pic-width: 6.5rem;
-    gap: 10px;
+    --story-pic-width: 6rem;
   }
 }
 

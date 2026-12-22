@@ -412,7 +412,9 @@ for (const theme of THEMES) {
         await expect(panel.locator('.home-story-original')).toHaveText(
           'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
         );
-        await expect(panel.locator('.home-story-pic img')).toBeVisible();
+        // No chapter key art in these rows: the 16:9 plates, never the volume banner (71.4).
+        await expect(panel.locator('.home-story-plate')).toHaveCount(2);
+        await expect(panel.locator('img')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         const measured = await page.evaluate(() => {
           const rect = (element: Element | null) => element?.getBoundingClientRect();
