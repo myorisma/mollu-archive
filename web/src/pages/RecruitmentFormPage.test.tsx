@@ -265,6 +265,19 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     expect(screen.getByText(/이미 내 학생에 있어요/)).toBeTruthy();
   });
 
+  it('warns about an owned student with the particle for a name that ends in a consonant', async () => {
+    serve({ 'GET /api/v1/me/students': () => Response.json({ students: [mine(101)] }) });
+    await open('/me/recruitment/3');
+    type('청휘석', '10');
+    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    const corner = screen.getByRole('button', { name: '학생가(수영복) New 표시' });
+    if (corner.getAttribute('aria-pressed') === 'true') await click(corner);
+    await click(corner);
+    expect(
+      screen.getByText('학생가(수영복)은 이미 내 학생에 있어요. 그래도 New로 둘까요?'),
+    ).toBeTruthy();
+  });
+
   it('stops at the pulls with a quiet line', async () => {
     serve();
     await open('/me/recruitment/3');
@@ -303,7 +316,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
 
     // New on an owned student warns, never blocks.
     await click(mika);
-    const notice = screen.getByText(/미카은\(는\) 이미 내 학생에 있어요\. 그래도 New로 둘까요\?/);
+    const notice = screen.getByText(/미카는 이미 내 학생에 있어요\. 그래도 New로 둘까요\?/);
     expect(notice).toBeTruthy();
     await click(screen.getByRole('button', { name: 'New 끄기' }));
     expect(mika.getAttribute('aria-pressed')).toBe('false');
@@ -563,6 +576,15 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     expect(router.state.historyAction).toBe('REPLACE');
   });
 
+  it('puts the right particle after a name that ends in a consonant', async () => {
+    serve(saving({ offered: [101], added: [mine(101, 'T1')] }));
+    await open('/me/recruitment/3');
+    type('청휘석', '10');
+    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.getByText('학생가(수영복)을 내 학생에 추가했어요.')).toBeTruthy();
+  });
+
   it('with 바로 추가 opens the list with the notice, and 되돌리기 removes only the unchanged rows', async () => {
     const server = serve({
       ...saving({ offered: [7, 8], added: [mine(7, 'T1'), mine(8, 'T1')] }),
@@ -576,7 +598,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     await click(screen.getByRole('button', { name: '저장' }));
     expect(router.state.location.pathname).toBe('/me/recruitment');
     const notice = screen
-      .getByText('코토네, 미카을(를) 내 학생에 추가했어요.')
+      .getByText('코토네, 미카를 내 학생에 추가했어요.')
       .closest('[role="status"]');
     expect(notice).toBeTruthy();
     const undo = within(notice as HTMLElement).getByRole('button', { name: '되돌리기' });

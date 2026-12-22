@@ -766,15 +766,17 @@ function StarPart({
   const error = errorOf('star3Count');
   return (
     <section className={`surface rr-part rr-star3 ${scopeClass(page.banner)}`} aria-labelledby={id}>
-      <div className="rr-star3-head has-help">
-        <h2 id={id}>나온 ★3</h2>
-        <InlineHelp label="나온 ★3" lines={TERMS.lines} example={TERMS.example} />
-        {!form.studentsUnnamed && (
-          <output className="rr-tally" aria-live="polite">
-            ★3 <strong>{stored ?? star3Of(form)}명</strong>
-          </output>
-        )}
-        {!form.studentsUnnamed && stored !== null && <span className="rr-stored">저장된 수</span>}
+      <div className="rr-star3-head">
+        <div className="rr-star3-title has-help">
+          <h2 id={id}>나온 ★3</h2>
+          <InlineHelp label="나온 ★3" lines={TERMS.lines} example={TERMS.example} />
+          {!form.studentsUnnamed && (
+            <output className="rr-tally" aria-live="polite">
+              ★3 <strong>{stored ?? star3Of(form)}명</strong>
+            </output>
+          )}
+          {!form.studentsUnnamed && stored !== null && <span className="rr-stored">저장된 수</span>}
+        </div>
         <label className="rr-switch">
           <input
             type="checkbox"
