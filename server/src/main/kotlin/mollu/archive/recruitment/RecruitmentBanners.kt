@@ -1,6 +1,8 @@
 package mollu.archive.recruitment
 
 import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGES
+import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGE_CHECKS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.security.AuthClock
@@ -51,6 +53,7 @@ class RecruitmentBanners(
         validate(input)
         check(existing(input).let { it == null || it == id }, RecruitmentError.BANNER_EXISTS)
         write(id, input, input.stackScope ?: before.stackScope)
+        moveExchanges(before.periodId, banner(id).periodId)
         dropEmptyPeriod(before.periodId)
         records.recalculateMembers(id, setOf(before.stackScope, scopeOf(id)))
         return banner(id)
@@ -175,7 +178,43 @@ class RecruitmentBanners(
             .value1()!!
     }
 
-    /** A period left without banners by a correction goes. */
+    /**
+     * A correction that empties an old period (old-rule plan 3.4) takes the members' exchanges and
+     * check marks to the banner's new period, after any there, so none is lost. New dates from the rule
+     * change on have no exchanges: refused while the old period has any.
+     */
+    private fun moveExchanges(
+        from: Long,
+        to: Long,
+    ) {
+        if (from == to || dsl.fetchExists(RECRUITMENT_BANNERS, RECRUITMENT_BANNERS.PERIOD_ID.eq(from))) return
+        val held =
+            dsl.fetchExists(RECRUITMENT_EXCHANGES, RECRUITMENT_EXCHANGES.PERIOD_ID.eq(from)) ||
+                dsl.fetchExists(RECRUITMENT_EXCHANGE_CHECKS, RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID.eq(from))
+        if (!held) return
+        val endsAt = dsl.fetchValue(RECRUITMENT_PERIODS.ENDS_AT, RECRUITMENT_PERIODS.ID.eq(to))!!
+        check(RecruitmentPity.oldRule(endsAt.toInstant()), RecruitmentError.PERIOD_HAS_EXCHANGES)
+        dsl.execute(
+            """
+            insert into recruitment_exchanges (user_id, period_id, position, student_id, created_at)
+            select e.user_id, ?, e.position + coalesce(
+                (select max(n.position) + 1 from recruitment_exchanges n where n.user_id = e.user_id and n.period_id = ?), 0),
+              e.student_id, e.created_at
+            from recruitment_exchanges e where e.period_id = ?
+            """.trimIndent(),
+            to,
+            to,
+            from,
+        )
+        dsl.execute(
+            "insert into recruitment_exchange_checks (user_id, period_id) " +
+                "select user_id, ? from recruitment_exchange_checks where period_id = ? on conflict do nothing",
+            to,
+            from,
+        )
+    }
+
+    /** A period left without banners by a correction goes, its moved exchanges with it. */
     private fun dropEmptyPeriod(periodId: Long) {
         dsl
             .deleteFrom(RECRUITMENT_PERIODS)

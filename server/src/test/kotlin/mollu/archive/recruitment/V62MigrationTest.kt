@@ -153,4 +153,76 @@ class V62MigrationTest {
             ),
         )
     }
+
+    @Test
+    fun `a one-sided link, a lone 천장 no pickup, stacks, unnamed and straddling records`() {
+        migrate("58")
+        val students =
+            listOf(101, 102, 103, 105).joinToString { id ->
+                "($id, 'schaledb', '학생$id', 'striker', 'explosion', 'light', true, true, now(), now())"
+            }
+        run(
+            "insert into $schema.students (id, origin, name, role, attack_type, defense_type, released_jp, " +
+                "released_global, created_at, updated_at) values $students",
+            // Only the pickup's side names the link: 102 → 105.
+            "update $schema.students set linked_student_id = 105 where id = 102",
+            *(1..5)
+                .map {
+                    "insert into $schema.users (id, display_name, role, created_at, terms_version, terms_agreed_at) " +
+                        "overriding system value values ($it, 'm$it', 'member', now(), 1, now())"
+                }.toTypedArray(),
+            "insert into $schema.recruitment_periods (id, starts_at, ends_at) overriding system value values " +
+                "(1, '2026-10-27 02:00+00', '2026-11-10 02:00+00'), (3, '2026-11-03 02:00+00', '2026-11-17 02:00+00')",
+            "insert into $schema.recruitment_banners (id, period_id, type, rerun, pickup_student_id, stack_scope, " +
+                "source_url, created_at, updated_at) overriding system value values " +
+                "(1, 1, 'pickup', false, 101, 'regular', 'https://example.com/1', now(), now()), " +
+                "(2, 1, 'fes', false, 102, 'special', 'https://example.com/2', now(), now()), " +
+                "(4, 3, 'pickup', false, 103, 'regular', 'https://example.com/4', now(), now())",
+            // Member 1: a lone 천장 on a row flagged pickup whose student is no pickup of the period now.
+            record(1, 1, 1, 1),
+            row(1, 0, 103, true, "ceiling"),
+            // Member 2: stacks, a typed start, the rule's and an own 반천장 실패 count, a pin.
+            record(2, 2, 1, 1, failures = 2, ownChoice = true),
+            "update $schema.recruitment_records set start_stack = 40, start_stack_typed = true, end_stack = 7, " +
+                "derived_half_failures = 1 where id = 2",
+            row(2, 0, 101, true, "half"),
+            // Member 3: students not named, no rows.
+            record(3, 3, 1, 5),
+            "update $schema.recruitment_records set students_unnamed = true, manual_half_failures = 1 where id = 3",
+            // Member 4: a lone 천장 stored as 105, whose link only 102 names.
+            record(4, 4, 2, 1),
+            row(4, 0, 105, true, "ceiling"),
+            // Member 5: a straddling period is not before the change.
+            record(5, 5, 4, 1),
+            row(5, 0, 103, true, "ceiling"),
+        )
+        migrate("62")
+
+        assertEquals(
+            listOf("4 1 0 105"),
+            rows("select user_id, period_id, position, student_id from $schema.recruitment_exchanges order by user_id"),
+        )
+        assertEquals(listOf("1 1"), rows("select user_id, period_id from $schema.recruitment_exchange_checks"))
+        assertEquals(
+            listOf("1 0 103 natural auto", "2 0 101 natural auto", "5 0 103 ceiling manual"),
+            rows(
+                "select record_id, position, student_id, pity_tag, tag_source " +
+                    "from $schema.recruitment_record_students order by record_id, position",
+            ),
+        )
+        assertEquals(
+            listOf(
+                "1 1 auto - - - f - f 2",
+                "2 1 auto - - - f - f 2",
+                "3 5 auto - - - f - f 2",
+                "4 0 auto - - - f - f 2",
+                "5 1 manual - - - f - f 1",
+            ),
+            rows(
+                "select id, star3_count, pity_mode, manual_half_failures, derived_half_failures, start_stack, " +
+                    "start_stack_typed, end_stack, own_choice, rule_version " +
+                    "from $schema.recruitment_records order by id",
+            ),
+        )
+    }
 }

@@ -260,15 +260,20 @@ class RecruitmentService(
             )
         }
         val (fes, general) = evaluations.partition { banners.getValue(it.facts.bannerId).facts.type == BannerType.FES }
-        // An exchange counts under the type of the first banner of its period whose pickup it is.
-        val fesExchanges =
-            exchanges.entries.sumOf { (periodId, students) ->
-                val periodBanners = banners.values.filter { it.facts.periodId == periodId }.sortedBy { it.facts.id }
-                students.count { student ->
-                    periodBanners.firstOrNull { student in it.facts.pickupIds }?.facts?.type == BannerType.FES
+        // An exchange counts under the type of the first banner of its period whose pickup it is. One the
+        // screen hides, of a period corrected past the rule change or no pickup any more, does not count.
+        val exchangeTypes =
+            exchanges.flatMap { (periodId, students) ->
+                val periodBanners =
+                    banners.values
+                        .filter { it.facts.periodId == periodId && RecruitmentPity.oldRule(it.periodEndsAt) }
+                        .sortedBy { it.facts.id }
+                students.mapNotNull { student ->
+                    periodBanners.firstOrNull { student in it.facts.pickupIds }?.facts?.type
                 }
             }
-        val allExchanges = exchanges.values.sumOf { it.size }
+        val fesExchanges = exchangeTypes.count { it == BannerType.FES }
+        val allExchanges = exchangeTypes.size
         val tags = evaluations.flatMap { e -> e.entries.mapNotNull { it.tag } }
         return RecruitmentStats(
             records = evaluations.size,

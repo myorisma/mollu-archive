@@ -3268,7 +3268,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description `code`: `bannerExists`, another banner of the notice has this pickup student. */
+            /** @description `code`: `bannerExists`, another banner of the notice has this pickup student; `periodHasExchanges`, the banner leaves a period with members' exchanges for dates with none. */
             409: {
                 headers: {
                     [name: string]: unknown;

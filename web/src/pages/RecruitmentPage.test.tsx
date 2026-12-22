@@ -237,6 +237,16 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     fes: { pulls: 200, star3: 0, pickups: 0, namedPulls: 0, exchanges: 0 },
   };
 
+  it('counts old-rule exchanges as obtained in 픽업 1명당 (old-rule plan 3.6)', async () => {
+    const withExchanges = { ...stats, general: { ...stats.general, exchanges: 2 } };
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats: withExchanges })) });
+    await open('/me/recruitment');
+    const table = within(screen.getByRole('region', { name: '통계' })).getByRole('table');
+    const general = within(table).getByRole('row', { name: /^일반/ });
+    // 1,400 named pulls over 12 pulled and 2 exchanged pickups.
+    expect(within(general).getAllByRole('cell').at(-1)?.textContent).toBe('100회');
+  });
+
   it('shows the table, the four values and the three chips', async () => {
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats })) });
     await open('/me/recruitment');
