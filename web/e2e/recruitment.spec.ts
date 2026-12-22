@@ -639,10 +639,17 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
         const main = page.getByRole('main');
         const stats = main.getByRole('region', { name: '통계' });
         await expect(stats.locator('.rr-stat-sum')).toContainText(total);
+        // Widths only mean something in the site font; the fallback is wider until it loads.
+        await page.evaluate(() => document.fonts.ready);
         const at = `set ${set + 1} ${scheme} ${width} (surface ${Math.round((await stats.boundingBox())?.width ?? 0)})`;
-        expect
-          .soft(await page.evaluate(() => document.documentElement.scrollWidth), `scroll at ${at}`)
-          .toBeLessThanOrEqual(width);
+        // scrollX, not scrollWidth: Chromium's 15px scrollbar hides up to 15px of overflow (QA 12-23).
+        const sideways = await page.evaluate(() => {
+          window.scrollTo(9999, window.scrollY);
+          const x = window.scrollX;
+          window.scrollTo(0, window.scrollY);
+          return x;
+        });
+        expect.soft(sideways, `no sideways scroll at ${at}`).toBe(0);
         const lines = await linesOf(page, STAT_TEXTS);
         expect.soft(lines.length, `texts at ${at}`).toBeGreaterThan(20);
         expect
