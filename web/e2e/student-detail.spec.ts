@@ -307,3 +307,125 @@ for (const [width, id] of [
     expect(Math.abs(gap ?? 0)).toBeLessThanOrEqual(1);
   });
 }
+
+// 장비 at 1920 (68.12): in the 34rem 능력치 part three cards side by side were about 10rem each,
+// so a 3-letter slot name pushed its stepper to a second line. Three cards sit in a row only from
+// 42rem of the card; under that they are one column, the picture on the left. Made-up items, ten tiers each.
+type Stat = [type: string, value: number];
+const slot = (category: string, name: string, stats: Stat[]) => ({
+  category,
+  tiers: Array.from({ length: 10 }, (_, i) => ({
+    tier: i + 1,
+    name,
+    iconUrl: null,
+    maxLevel: 10 * (i + 1),
+    statTypes: stats.map(([type]) => type),
+    statValues: stats.map(([, value]) => [value, value]),
+  })),
+});
+const SHOES = slot('Shoes', '가짜 슬리퍼', [
+  ['AttackPower_Coefficient', 4600],
+  ['MaxHP_Coefficient', 2000],
+]);
+const HAIRPIN = slot('Hairpin', '가짜 차단 헤어핀', [
+  ['MaxHP_Base', 13_000],
+  ['OppressionResist_Coefficient', 3600],
+  ['CriticalPoint_Base', 150],
+]);
+const CHARM = slot('Charm', '가짜 토이', [['CriticalPoint_Base', 300]]);
+const HAT = slot('Hat', '가짜 모자', [['AttackPower_Coefficient', 2000]]);
+const GEAR = {
+  3: detailStudent(96_030, '세리나(크리스마스)', { equipment: [SHOES, HAIRPIN, CHARM] }),
+  4: detailStudent(96_031, '세리나(크리스마스)', { equipment: [HAT, SHOES, HAIRPIN, CHARM] }),
+} as const;
+
+/** The 장비 cards' tops and, per card, whether its slot name and stepper share a line. */
+const equipmentGeometry = (page: Page) =>
+  main(page)
+    .locator('.sd-item')
+    .evaluateAll((items) =>
+      items.map((li) => {
+        const box = (e: Element | null) => (e as Element).getBoundingClientRect();
+        const slotBox = box(li.querySelector('.sd-item-slot'));
+        const stepper = box(li.querySelector('.sd-item-head > :last-child'));
+        return {
+          top: Math.round(box(li).top),
+          headOneLine: stepper.top < slotBox.bottom && slotBox.top < stepper.bottom,
+        };
+      }),
+    );
+
+test('at 1920 three 장비 cards are one column, each head on one line, no stat line cut', async ({
+  page,
+}) => {
+  const student = GEAR[3];
+  await page.route(`**/api/v1/students/${student.id}`, (route) => route.fulfill({ json: student }));
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto(`/students/${student.id}`);
+  await expect(main(page).locator('.sd-item')).toHaveCount(3);
+  const cards = await equipmentGeometry(page);
+  expect(new Set(cards.map((card) => card.top)).size).toBe(3);
+  expect(cards.map((card) => card.headOneLine)).toEqual([true, true, true]);
+  expect(await cutLines(main(page).locator('.sd-item-stat'))).toEqual([]);
+});
+
+// Unchanged elsewhere: four stay 2 × 2 in the 1920 part; at 768 and 1440 three are one row, at 1440 four too.
+for (const [width, n, rows] of [
+  [1920, 4, 2],
+  [768, 3, 1],
+  [1440, 3, 1],
+  [1440, 4, 1],
+] as const) {
+  test(`at ${width} ${n} 장비 cards keep ${rows} row(s), each head on one line`, async ({
+    page,
+  }) => {
+    const student = GEAR[n];
+    await page.route(`**/api/v1/students/${student.id}`, (route) =>
+      route.fulfill({ json: student }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(`/students/${student.id}`);
+    await expect(main(page).locator('.sd-item')).toHaveCount(n);
+    const cards = await equipmentGeometry(page);
+    expect(new Set(cards.map((card) => card.top)).size).toBe(rows);
+    expect(cards.map((card) => card.headOneLine)).toEqual(cards.map(() => true));
+  });
+}
+
+// Side by side, a card with fewer stat lines keeps its spare room at the bottom: in one row the
+// slot lines (신발 − T10 +) and the item names share their top edges.
+for (const [width, n] of [
+  [1440, 3],
+  [1920, 4],
+] as const) {
+  test(`at ${width} ${n} 장비 cards side by side line up their slot lines and names`, async ({
+    page,
+  }) => {
+    const student = GEAR[n];
+    await page.route(`**/api/v1/students/${student.id}`, (route) =>
+      route.fulfill({ json: student }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(`/students/${student.id}`);
+    await expect(main(page).locator('.sd-item')).toHaveCount(n);
+    const cards = await main(page)
+      .locator('.sd-item')
+      .evaluateAll((items) =>
+        items.map((li) => {
+          const top = (selector: string) =>
+            Math.round((li.querySelector(selector) as Element).getBoundingClientRect().top);
+          return {
+            row: Math.round(li.getBoundingClientRect().top),
+            head: top('.sd-item-head'),
+            name: top('.sd-item-name'),
+          };
+        }),
+      );
+    for (const card of cards) {
+      const row = cards.filter((other) => other.row === card.row);
+      expect(row.length).toBeGreaterThan(1);
+      expect(row.map((other) => other.head)).toEqual(row.map(() => card.head));
+      expect(row.map((other) => other.name)).toEqual(row.map(() => card.name));
+    }
+  });
+}

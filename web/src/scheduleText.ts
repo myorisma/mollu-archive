@@ -30,6 +30,8 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   unknownBoss: '없는 보스입니다.',
   contentNotForBoss: '이 보스에는 그 콘텐츠가 없습니다.',
   unknownEvent: '이벤트 일정에 없는 이벤트 번호입니다.',
+  unknownPicture:
+    '올라간 장 그림이 아닙니다(예전 권 그림 포함). 초안에서 pictureKey 줄을 지우고 미리보기한 뒤 그림을 다시 골라 주세요.',
   rerunIdNotRerun: '10001~19999의 이벤트 번호(복각의 번호)는 runType이 rerun이어야 합니다.',
   detailsMismatch: '기록에 있는 같은 번호와 종류·지형·방어 타입이 다릅니다.',
   noEventToBind: '같은 시각에 시작하는 이벤트 항목이 꼭 하나 있어야 합니다.',

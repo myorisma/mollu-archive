@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
-import mollu.archive.assets.RaidPictureKind
+import mollu.archive.assets.StoryPictureKind
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.ForecastCalculator
 import mollu.archive.schedule.ForecastSource
@@ -46,6 +46,8 @@ data class HomeResponse(
      * null when a confirmed one is to start or it cannot be worked out.
      */
     val tacticalChallengeNext: HomeTacticalChallengeNext?,
+    /** The official X and YouTube marks of 공식 링크 (spec 8, design standard 74.2). */
+    val officialMarks: HomeOfficialMarks,
 )
 
 data class HomeMainStory(
@@ -147,6 +149,7 @@ class HomeService(
             updateNews(),
             mainStory(rows, now),
             tacticalChallengeNext(now),
+            officialMarks(dsl, assets),
         )
     }
 
@@ -219,7 +222,7 @@ class HomeService(
         rows: List<ScheduleEntries.Stored>,
         now: Instant,
     ): HomeMainStory {
-        val kind = RaidPictureKind.MAIN_VOLUME
+        val kind = StoryPictureKind.MAIN_CHAPTER
         val takenDown = kind.prefix in AssetTakedown.takenDownOf(dsl, listOf(kind.prefix))
         val pictures = if (takenDown) emptyMap() else MainStoryPictures.uploaded(dsl)
 

@@ -66,15 +66,29 @@ function problemOf(error: unknown, failed: string): Problem {
 }
 
 /**
- * The draft text with each main story entry's `pictureKey` set to what [pick] gives for its volume
- * and current key (undefined: none). The text as it is when nothing changes or it is not a draft
+ * A main story entry's chapter as the picture pick names it: "2부 Vol.2 오디세이아 편 1장 전반". Each
+ * entry of a notice is its own chapter (and half), so this tells the entries of a draft apart.
+ */
+function chapterLabel(entry: {
+  part?: unknown;
+  volume?: unknown;
+  chapter?: unknown;
+  half?: unknown;
+}): string {
+  const half = entry.half === 'first' ? ' 전반' : entry.half === 'second' ? ' 후반' : '';
+  return `${entry.part}부 ${entry.volume} ${entry.chapter}장${half}`;
+}
+
+/**
+ * The draft text with each main story entry's `pictureKey` set to what [pick] gives for its chapter
+ * ([chapterLabel]) and current key (undefined: none). The text as it is when nothing changes or it is not a draft
  * object; otherwise rewritten with two-space indents. Null when a change is needed but the rewrite
  * would not keep the text's own values (a repeated field, "1.0", an escape), which the server's
  * strict reading must still see.
  */
 export function withPictureKeys(
   text: string,
-  pick: (volume: string, key: string | undefined) => string | undefined,
+  pick: (chapter: string, key: string | undefined) => string | undefined,
 ): string | null {
   let draft: { entries?: unknown };
   try {
@@ -86,8 +100,8 @@ export function withPictureKeys(
   const exact = minified(text) === JSON.stringify(draft);
   let changed = false;
   for (const entry of draft.entries) {
-    if (entry?.kind !== 'main_story' || typeof entry.volume !== 'string') continue;
-    const key = pick(entry.volume, entry.pictureKey);
+    if (entry?.kind !== 'main_story') continue;
+    const key = pick(chapterLabel(entry), entry.pictureKey);
     if (key === entry.pictureKey) continue;
     if (key === undefined) delete entry.pictureKey;
     else entry.pictureKey = key;
@@ -139,21 +153,6 @@ function minified(text: string): string {
     out += char;
   }
   return out;
-}
-
-/** Each volume's picture key from its last saved main story entry that has one (spec 8 v1.219). */
-export function lastPictureKeys(list: ScheduleList | null): Map<string, string> {
-  const last = new Map<string, { startsAt: number; key: string }>();
-  for (const notice of list?.notices ?? []) {
-    for (const entry of notice.entries) {
-      if (entry.kind !== 'main_story' || !entry.pictureKey) continue;
-      const startsAt = Date.parse(entry.startsAt);
-      const seen = last.get(entry.volume);
-      if (!seen || startsAt >= seen.startsAt)
-        last.set(entry.volume, { startsAt, key: entry.pictureKey });
-    }
-  }
-  return new Map([...last].map(([volume, { key }]) => [volume, key]));
 }
 
 /**
@@ -232,7 +231,7 @@ function SchedulePage() {
         공지에서 옮긴 초안(JSON)을 붙여 넣고 미리보기로 확인한 뒤 저장합니다. 같은 공지 주소로
         저장한 항목은 새 초안으로 모두 바뀝니다.
       </p>
-      <DraftSection onSaved={reload} saved={list} pictures={pictures} />
+      <DraftSection onSaved={reload} pictures={pictures} />
       <SavedSection list={list} error={listError} onChanged={reload} />
       <UpdateNoticesSection />
       <BaselinesSection baselines={baselines} error={baselinesError} onSaved={setBaselines} />
@@ -242,11 +241,9 @@ function SchedulePage() {
 
 function DraftSection({
   onSaved,
-  saved,
   pictures,
 }: {
   onSaved: () => Promise<void>;
-  saved: ScheduleList | null;
   pictures: MainStoryPicture[];
 }) {
   const titleId = useId();
@@ -274,23 +271,15 @@ function DraftSection({
     field.current?.focus();
   }
 
-  // A main story entry without a picture takes its volume's last saved one (spec 8 v1.219), so
-  // only a new volume needs a pick; the filled text is what the preview shows and the save sends.
-  // A volume picked in this draft (그림 없음 too) is never filled again.
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Each main story entry's chapter key art is picked on its own (spec 11.1 "Main story chapter key
+  // art"); nothing is filled in from another entry.
   const [pictureNote, setPictureNote] = useState(false);
   const [anchorNote, setAnchorNote] = useState(false);
 
-  async function onPreview(draft = text, picks = picked) {
+  async function onPreview(sent = text) {
     if (busy) return;
-    const last = lastPictureKeys(saved);
-    const filled = withPictureKeys(
-      draft,
-      (volume, key) => key ?? (picks.has(volume) ? undefined : last.get(volume)),
-    );
-    setPictureNote(filled === null);
+    setPictureNote(false);
     setAnchorNote(false);
-    const sent = filled ?? draft;
     setText(sent);
     setBusy(true);
     setProblem(null);
@@ -329,7 +318,6 @@ function DraftSection({
       );
       setText('');
       setPreview(null);
-      setPicked(new Set());
       await onSaved();
     } catch (error) {
       setProblem(problemOf(error, '저장하지 못했습니다.'));
@@ -426,98 +414,152 @@ function DraftSection({
         </p>
       )}
       {preview && (
-        <VolumePictures
+        <ChapterPictures
           entries={preview.answer.notice.entries}
+          region={preview.answer.notice.region}
           pictures={pictures}
-          onPick={(volume, key) => {
-            if (busy) return;
-            const next = withPictureKeys(text, (v, current) => (v === volume ? key : current));
+          onPick={(chapter, key) => {
+            if (busy) return false;
+            const next = withPictureKeys(text, (c, current) => (c === chapter ? key : current));
             if (next === null) {
               setPictureNote(true);
-              return;
+              return false;
             }
-            const picks = new Set(picked).add(volume);
-            setPicked(picks);
-            void onPreview(next, picks);
+            void onPreview(next);
+            return true;
           }}
         />
       )}
       {pictureNote && (
         <p className="hint error">
-          초안을 그대로 다시 쓸 수 없어 그림을 자동으로 넣지 못했습니다. pictureKey를 초안에 직접
-          적어 주세요.
+          초안을 그대로 다시 쓸 수 없어 그림을 넣지 못했습니다. pictureKey를 초안에 직접 적어
+          주세요.
         </p>
       )}
     </section>
   );
 }
 
-/** One picture pick per main story volume of the previewed draft; a pick previews the draft again. */
-function VolumePictures({
+/**
+ * One picture pick per main story entry of the previewed draft, from the uploaded chapter key art by
+ * name (spec 11.1); a pick previews the draft again.
+ */
+function ChapterPictures({
   entries,
+  region,
   pictures,
   onPick,
 }: {
   entries: ScheduleNotice['entries'];
+  region: ScheduleNotice['region'];
   pictures: MainStoryPicture[];
-  onPick: (volume: string, key: string | undefined) => void;
+  /** True when the pick went on to a new preview (false: nothing changed, the old choice stays). */
+  onPick: (chapter: string, key: string | undefined) => boolean;
 }) {
-  const volumes = new Map<string, string | undefined>();
+  const chapters = new Map<string, string | undefined>();
   for (const entry of entries) {
-    if (entry.kind === 'main_story') volumes.set(entry.volume, entry.pictureKey ?? undefined);
+    if (entry.kind === 'main_story')
+      chapters.set(chapterLabel(entry), entry.pictureKey ?? undefined);
   }
-  if (volumes.size === 0) return null;
+  if (chapters.size === 0) return null;
   return (
     <div className="schedule-pictures">
-      {[...volumes].map(([volume, key]) => (
-        <VolumePicture
-          key={volume}
-          volume={volume}
+      {[...chapters].map(([chapter, key]) => (
+        <ChapterPicture
+          key={chapter}
+          chapter={chapter}
           value={key}
+          region={region}
           pictures={pictures}
-          onPick={(next) => onPick(volume, next)}
+          onPick={(next) => onPick(chapter, next)}
         />
       ))}
     </div>
   );
 }
 
-function VolumePicture({
-  volume,
+/** The region a chapter picture belongs to, by the `kr-` / `jp-` start of its name; none: both. */
+function pictureRegion(key: string): 'kr' | 'jp' | null {
+  const name = key.slice(key.lastIndexOf('/') + 1);
+  if (name.startsWith('kr-')) return 'kr';
+  if (name.startsWith('jp-')) return 'jp';
+  return null;
+}
+
+function ChapterPicture({
+  chapter,
   value,
+  region,
   pictures,
   onPick,
 }: {
-  volume: string;
+  chapter: string;
   value: string | undefined;
+  region: ScheduleNotice['region'];
   pictures: MainStoryPicture[];
-  onPick: (key: string | undefined) => void;
+  onPick: (key: string | undefined) => boolean;
 }) {
   const name = useId();
-  const options: { key: string | undefined; url: string | null; label: string }[] = [
+  // The clicked choice stays selected while the preview is on its way; the preview's answer (value)
+  // replaces it, and a failed preview takes the picker away with the error shown instead.
+  const [clicked, setClicked] = useState<{
+    key: string | undefined;
+    from: string | undefined;
+  } | null>(null);
+  const shown = clicked && clicked.from === value ? clicked.key : value;
+  const isOther = (key: string) => {
+    const own = pictureRegion(key);
+    return own !== null && own !== region;
+  };
+  // Another region's pictures are behind a checkbox (on from the start when the entry already uses one).
+  const [showOther, setShowOther] = useState(value !== undefined && isOther(value));
+  const own = pictures.filter((picture) => !isOther(picture.key));
+  const options: { key: string | undefined; url: string | null; label: string; tag?: string }[] = [
     { key: undefined, url: null, label: '그림 없음' },
-    ...pictures.map((picture) => ({
+    ...own.map((picture) => ({
       key: picture.key,
       url: picture.url,
       label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
     })),
+    ...(pictures.some((picture) => isOther(picture.key) && (showOther || picture.key === shown))
+      ? pictures
+          .filter((picture) => isOther(picture.key) && (showOther || picture.key === shown))
+          .map((picture) => ({
+            key: picture.key,
+            url: picture.url,
+            label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
+            tag: pictureRegion(picture.key) === 'jp' ? '일본' : '한국',
+          }))
+      : []),
   ];
-  // Radios, not a native select (direction.md 40.4); each picture is shown beside its slug.
+  // Radios, not a native select (direction.md 40.4); each picture is shown beside its name.
   return (
     <fieldset className="schedule-picture-pick">
-      <legend>{volume} 그림</legend>
+      <legend>{chapter} 그림</legend>
       {options.map((option) => (
         <label key={option.label}>
           <input
             type="radio"
             name={name}
-            checked={option.key === value}
-            onChange={() => onPick(option.key)}
+            checked={option.key === shown}
+            onChange={() => {
+              if (onPick(option.key)) setClicked({ key: option.key, from: value });
+            }}
           />
           {option.label}
+          {option.tag && <span className="hint"> {option.tag}</span>}
           {option.url && <img className="schedule-picture" src={option.url} alt="" />}
         </label>
       ))}
+      {own.length === 0 && <p className="hint">이 지역 그림이 아직 없어요.</p>}
+      <label>
+        <input
+          type="checkbox"
+          checked={showOther}
+          onChange={(event) => setShowOther(event.target.checked)}
+        />
+        다른 지역 그림도 보기
+      </label>
     </fieldset>
   );
 }

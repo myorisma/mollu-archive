@@ -98,8 +98,14 @@ function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = (
     'GET /api/v1/admin/schedule/notices': () => Response.json([]),
     'GET /api/v1/admin/schedule/main-story-pictures': () =>
       Response.json([
-        { key: 'stories/main-volume/fake-1', url: '/images/stories/main-volume/fake-1-0.webp' },
-        { key: 'stories/main-volume/fake-2', url: '/images/stories/main-volume/fake-2-0.webp' },
+        {
+          key: 'stories/main-chapter/kr-p2-vol2-fake-c1',
+          url: '/images/stories/main-chapter/kr-p2-vol2-fake-c1-0.webp',
+        },
+        {
+          key: 'stories/main-chapter/kr-p2-vol2-fake-c2-first',
+          url: '/images/stories/main-chapter/kr-p2-vol2-fake-c2-first-0.webp',
+        },
       ]),
     ...routes,
   });
@@ -229,20 +235,24 @@ describe('AdminSchedulePage', () => {
     expect(await screen.findByRole('table', { name: /저장한 공지/ })).toBeTruthy();
   });
 
-  it("fills a main story's picture from its volume's last saved entry, and a pick previews again", async () => {
-    const story = (chapter: number, pictureKey?: string) => ({
+  it('picks a chapter picture per main story entry by name, with no fill-in, and a pick previews again', async () => {
+    const story = (chapter: number, more: Record<string, unknown> = {}) => ({
       kind: 'main_story' as const,
       startsAt: `2026-01-0${chapter}T11:00+09:00`,
       part: 2,
       volume: 'Vol.2 가짜 편',
       chapter,
-      ...(pictureKey ? { pictureKey } : {}),
+      ...more,
     });
+    // A saved entry of the same volume with a picture: no longer copied to a new entry (spec 11.1).
     const savedList: ScheduleList = {
       ...EMPTY_LIST,
       notices: [
-        { ...NOTICE, entries: [story(1, 'stories/main-volume/fake-1')] },
-        { ...NOTICE, sourceUrl: `${URL_1}0`, entries: [story(2, 'stories/main-volume/fake-2')] },
+        {
+          ...NOTICE,
+          sourceUrl: `${URL_1}0`,
+          entries: [story(1, { pictureKey: 'stories/main-chapter/kr-p2-vol2-fake-c1' })],
+        },
       ],
     };
     const server = serve(
@@ -258,73 +268,216 @@ describe('AdminSchedulePage', () => {
     );
     render(<App />);
     await screen.findAllByRole('table', { name: /저장한 공지/ });
-    const draft = { sourceUrl: URL_1, noticeDate: '2026-01-01', entries: [story(3)] };
+    const draft = {
+      sourceUrl: URL_1,
+      noticeDate: '2026-01-01',
+      entries: [story(2, { half: 'first' }), story(3)],
+    };
     fireEvent.change(draftField(), { target: { value: JSON.stringify(draft) } });
     fireEvent.click(button('미리보기'));
 
-    // The last saved entry of the volume (chapter 2) gives its key; the text shows it.
-    const pick = await screen.findByRole('group', { name: 'Vol.2 가짜 편 그림' });
-    const chosen = () =>
+    // One pick per entry, by chapter; each lists the chapter pictures by name; none is filled in.
+    const second = await screen.findByRole('group', { name: '2부 Vol.2 가짜 편 2장 전반 그림' });
+    const third = screen.getByRole('group', { name: '2부 Vol.2 가짜 편 3장 그림' });
+    const chosen = (pick: HTMLElement) =>
       within(pick)
         .getAllByRole('radio')
         .filter((radio) => (radio as HTMLInputElement).checked)
         .map((radio) => radio.parentElement?.textContent);
-    expect(chosen()).toEqual(['fake-2']);
+    expect(
+      within(third)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent),
+    ).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'kr-p2-vol2-fake-c2-first']);
+    expect([chosen(second), chosen(third)]).toEqual([['그림 없음'], ['그림 없음']]);
     const previews = () =>
       server.sent.filter((request) => request.method === 'POST').map((request) => request.body);
-    expect(previews()).toEqual([{ ...draft, entries: [story(3, 'stories/main-volume/fake-2')] }]);
-    expect(JSON.parse(draftField().value)).toEqual(previews()[0]);
+    expect(previews()).toEqual([draft]);
 
-    // 그림 없음 previews the text without the key, and does not fill it again.
-    fireEvent.click(within(pick).getByRole('radio', { name: '그림 없음' }));
+    // A pick sets that entry's key only and previews again.
+    fireEvent.click(within(second).getByRole('radio', { name: 'kr-p2-vol2-fake-c2-first' }));
     await waitFor(() => expect(previews()).toHaveLength(2));
-    await waitFor(() => expect(chosen()).toEqual(['그림 없음']));
-    expect(previews()[1]).toEqual(draft);
-    // An edit and a new 미리보기 keep the pick: the volume is not filled again.
-    const edited = { ...draft, noticeDate: '2026-01-02' };
-    fireEvent.change(draftField(), { target: { value: JSON.stringify(edited) } });
-    fireEvent.click(button('미리보기'));
+    const picked = {
+      ...draft,
+      entries: [
+        story(2, { half: 'first', pictureKey: 'stories/main-chapter/kr-p2-vol2-fake-c2-first' }),
+        story(3),
+      ],
+    };
+    expect(previews()[1]).toEqual(picked);
+    expect(JSON.parse(draftField().value)).toEqual(picked);
+    await waitFor(() => expect(chosen(second)).toEqual(['kr-p2-vol2-fake-c2-first']));
+    expect(chosen(third)).toEqual(['그림 없음']);
+
+    // 그림 없음 takes it out again.
+    fireEvent.click(within(second).getByRole('radio', { name: '그림 없음' }));
     await waitFor(() => expect(previews()).toHaveLength(3));
-    expect(previews()[2]).toEqual(edited);
+    expect(previews()[2]).toEqual(draft);
     await waitFor(() => expect(isOff(button('저장'))).toBe(false));
     fireEvent.click(button('저장'));
     await screen.findByText(/저장했습니다/);
-    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(edited);
+    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(draft);
   });
 
-  it('leaves a draft it cannot rewrite exactly as it is, and says so', async () => {
+  describe('the main chapter picture picker', () => {
+    const KR_C1 = 'stories/main-chapter/kr-p2-vol2-fake-c1';
+    const JP_C1 = 'stories/main-chapter/jp-p2-vol2-fake-c1';
+    const picture = (key: string) => ({ key, url: `/images/${key}-0.webp` });
+    const entry = (more: Record<string, unknown> = {}) => ({
+      kind: 'main_story' as const,
+      startsAt: '2026-01-02T11:00+09:00',
+      part: 2,
+      volume: 'Vol.2 가짜 편',
+      chapter: 1,
+      ...more,
+    });
+    const GROUP = '2부 Vol.2 가짜 편 1장 그림';
+
+    async function previewOne(
+      region: 'kr' | 'jp',
+      pictures: { key: string; url: string }[],
+      more: Record<string, unknown> = {},
+      preview: Answer = (request) =>
+        Response.json({
+          notice: { ...NOTICE, region, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        }),
+    ) {
+      const server = serve({
+        'GET /api/v1/admin/schedule/main-story-pictures': () => Response.json(pictures),
+        'POST /api/v1/admin/schedule/preview': preview,
+      });
+      render(<App />);
+      await screen.findByRole('textbox', { name: '초안(JSON)' });
+      const draft = { sourceUrl: URL_1, noticeDate: '2026-01-01', entries: [entry(more)] };
+      fireEvent.change(draftField(), { target: { value: JSON.stringify(draft) } });
+      fireEvent.click(button('미리보기'));
+      const group = await screen.findByRole('group', { name: GROUP });
+      return { server, group };
+    }
+    const names = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent);
+
+    it('keeps a clicked choice selected while its preview is on the way', async () => {
+      let release: (answer: Response) => void = () => {};
+      let calls = 0;
+      const { group } = await previewOne('kr', [picture(KR_C1)], {}, (request) => {
+        calls += 1;
+        const answer = Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        });
+        if (calls === 1) return answer;
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        }).then(() => answer);
+      });
+      const radio = within(group).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' });
+      fireEvent.click(radio);
+      await waitFor(() => expect(calls).toBe(2));
+      expect((radio as HTMLInputElement).checked).toBe(true);
+      expect(
+        (within(group).getByRole('radio', { name: '그림 없음' }) as HTMLInputElement).checked,
+      ).toBe(false);
+      release(new Response());
+      await waitFor(() => expect(draftField().value).toContain(KR_C1));
+      expect((radio as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('shows only the own region by default, the other one behind the checkbox with its region named', async () => {
+      const { group } = await previewOne('kr', [picture(JP_C1), picture(KR_C1)]);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1']);
+      const check = within(group).getByRole('checkbox', {
+        name: '다른 지역 그림도 보기',
+      }) as HTMLInputElement;
+      expect(check.checked).toBe(false);
+      fireEvent.click(check);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
+    });
+
+    it('gives a JP entry the JP pictures and labels the Korean ones', async () => {
+      const { group } = await previewOne('jp', [picture(KR_C1), picture(JP_C1)]);
+      expect(names(group)).toEqual(['그림 없음', 'jp-p2-vol2-fake-c1']);
+      fireEvent.click(within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' }));
+      expect(names(group)).toEqual(['그림 없음', 'jp-p2-vol2-fake-c1', 'kr-p2-vol2-fake-c1 한국']);
+    });
+
+    it('starts with the checkbox on when the entry uses the other region picture', async () => {
+      const { group } = await previewOne('kr', [picture(KR_C1), picture(JP_C1)], {
+        pictureKey: JP_C1,
+      });
+      const check = within(group).getByRole('checkbox', {
+        name: '다른 지역 그림도 보기',
+      }) as HTMLInputElement;
+      expect(check.checked).toBe(true);
+      const used = within(group).getByRole('radio', { name: /jp-p2-vol2-fake-c1/ });
+      expect((used as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('keeps the picked other-region picture listed and selected when the checkbox is turned off', async () => {
+      const { group } = await previewOne('kr', [picture(KR_C1), picture(JP_C1)], {
+        pictureKey: JP_C1,
+      });
+      const check = within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' });
+      fireEvent.click(check);
+      expect((check as HTMLInputElement).checked).toBe(false);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
+      const used = within(group).getByRole('radio', { name: /jp-p2-vol2-fake-c1/ });
+      expect((used as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('says so above the checkbox when the region has no picture', async () => {
+      const { group } = await previewOne('kr', [picture(JP_C1)]);
+      expect(names(group)).toEqual(['그림 없음']);
+      const line = within(group).getByText('이 지역 그림이 아직 없어요.');
+      const check = within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' });
+      expect(line.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('shows the error and keeps the last answer when the preview of a pick fails', async () => {
+      let calls = 0;
+      const { group } = await previewOne('kr', [picture(KR_C1)], {}, (request) => {
+        calls += 1;
+        if (calls === 2) return problem(500);
+        return Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        });
+      });
+      fireEvent.click(within(group).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        '미리보기를 불러오지 못했습니다.',
+      );
+      // The pick is not shown as made: no preview of it came back.
+      expect(screen.queryByRole('radio', { checked: true, name: 'kr-p2-vol2-fake-c1' })).toBeNull();
+    });
+  });
+
+  it('leaves a draft it cannot rewrite exactly as it is, and says so on a pick', async () => {
     const story =
       '{"kind":"main_story","startsAt":"2026-01-03T11:00+09:00","part":2,"volume":"Vol.2 가짜 편","chapter":1.0}';
     const text = `{"sourceUrl":"${URL_1}","noticeDate":"2026-01-01","noticeDate":"2026-01-01","entries":[${story}]}`;
-    const savedList: ScheduleList = {
-      ...EMPTY_LIST,
-      notices: [
-        {
-          ...NOTICE,
-          entries: [
-            {
-              kind: 'main_story',
-              startsAt: '2026-01-01T11:00+09:00',
-              part: 2,
-              volume: 'Vol.2 가짜 편',
-              chapter: 1,
-              pictureKey: 'stories/main-volume/fake-1',
-            },
-          ],
-        },
-      ],
-    };
-    const server = serve(
-      { 'POST /api/v1/admin/schedule/preview': () => Response.json(PREVIEW) },
-      () => savedList,
-    );
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) =>
+        Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        }),
+    });
     render(<App />);
-    await screen.findAllByRole('table', { name: /저장한 공지/ });
+    await screen.findByRole('textbox', { name: '초안(JSON)' });
     fireEvent.change(draftField(), { target: { value: text } });
     fireEvent.click(button('미리보기'));
-    await waitFor(() => expect(server.requests()).toContain('POST /api/v1/admin/schedule/preview'));
+    const pick = await screen.findByRole('group', { name: '2부 Vol.2 가짜 편 1장 그림' });
     expect(draftField().value).toBe(text);
-    expect(await screen.findByText(/그림을 자동으로 넣지 못했습니다/)).toBeTruthy();
+    expect(screen.queryByText(/그림을 넣지 못했습니다/)).toBeNull();
+
+    fireEvent.click(within(pick).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' }));
+    expect(await screen.findByText(/그림을 넣지 못했습니다/)).toBeTruthy();
+    expect(draftField().value).toBe(text);
+    expect(server.sent.filter((request) => request.method === 'POST')).toHaveLength(1);
   });
 
   it('lists every refused field of a draft', async () => {

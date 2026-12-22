@@ -13,6 +13,7 @@ function stubFetch(changes: Partial<Home>) {
     updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
     tacticalChallengeNext: null,
+    officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     ...changes,
   };
   const answers: Record<string, () => Response> = {
@@ -232,6 +233,36 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
       '/stories/main',
     );
     expect(within(block).queryByRole('link', { name: '메인 스토리 ›' })).toBeNull();
+  });
+
+  it("draws each server's chapter key art from GET /home, and the plate for the other", async () => {
+    stubFetch({
+      mainStory: {
+        kr: {
+          part: 2,
+          volume: 'Vol.4 시험 편',
+          chapter: 3,
+          startsAt: '2026-12-09T02:00:00Z',
+          pictureUrl: '/images/stories/main-chapter/kr-p2-vol4-test-c3-0123456789ab.webp',
+        },
+        jp: {
+          part: 2,
+          volume: 'Ex. 시험 편',
+          chapter: 4,
+          startsAt: '2026-11-25T02:00:00Z',
+          pictureUrl: null,
+        },
+      },
+    });
+    render(<App />);
+    const block = await screen.findByRole('region', { name: '메인 스토리' });
+    const rows = within(block).getAllByRole('listitem');
+    expect(rows[0].querySelector('.home-story-pic img')?.getAttribute('src')).toBe(
+      '/images/stories/main-chapter/kr-p2-vol4-test-c3-0123456789ab.webp',
+    );
+    expect(rows[0].querySelector('.home-story-plate')).toBeNull();
+    expect(rows[1].querySelector('img')).toBeNull();
+    expect(rows[1].querySelector('.home-story-plate b')?.textContent).toBe('4장');
   });
 
   it('draws the key art whole in its box, and the plate once it fails to load', () => {

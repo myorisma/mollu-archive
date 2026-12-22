@@ -63,10 +63,24 @@ describe('the live result', () => {
     expect(live({ startStack: '' }).reason).toBe('noStartStack');
   });
 
+  it('reads a banner before the rule change by the old rule: no stack, every pickup 그냥 나옴', () => {
+    const before = banner({ startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' });
+    const typed = {
+      students: [{ ...PICKUP, pityTag: 'ceiling' as const }, PICKUP, OTHER],
+      star3Count: '3',
+    };
+    const result = live({ ...typed, halfFailures: '2', ownChoice: true }, { banner: before });
+    expect(result).toMatchObject({ start: null, end: null, reason: null, k: 2 });
+    expect(result.derived).toEqual({ tags: ['natural', 'natural'], halfFailures: 0 });
+    expect(result.warnings).toEqual([]);
+    expect(liveTags(result, form({ ...typed, halfFailures: '2' }))).toEqual([
+      { kind: 'natural', text: '그냥 나옴' },
+      { kind: 'natural', text: '그냥 나옴' },
+    ]);
+  });
+
   it('gives the manual reasons in the server order', () => {
-    const before = banner({ startsAt: '2026-10-01T02:00:00Z', endsAt: '2026-10-15T01:59:00Z' });
     const straddling = banner({ startsAt: '2026-11-01T02:00:00Z' });
-    expect(live({}, { banner: before }).reason).toBe('beforeRule');
     expect(live({}, { banner: straddling }).reason).toBe('straddlesRule');
     expect(live({}, { banner: banner({ stackScope: 'none' }) }).reason).toBe('noScope');
     expect(live({}, { star3Pickups: 2 }).reason).toBe('twoPickups');

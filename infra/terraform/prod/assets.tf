@@ -1,8 +1,8 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
-# ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, ui/gift-grade/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
+# ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, ui/gift-grade/, brand/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
 # events/banner/, events/enter/, events/main/, events/logo/, events/key-art/, multi-floor-raids/,
-# enemies/drill/, ui/timeattack-rules/, ui/arena-maps/, stories/main-volume/, ui/school/, students/weapon/,
+# enemies/drill/, ui/timeattack-rules/, ui/arena-maps/, stories/main-volume/, stories/main-chapter/, ui/school/, students/weapon/,
 # students/skill-icon/, items/equipment/, items/gear/, items/gift/, user/card-pictures/), and only the prefixes the screen uses are
 # served (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so
 # objects are cached for a year. Card pictures (user/card-pictures/) are the exception: members
@@ -51,7 +51,7 @@ locals {
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
-  # fill-event-main, fill-event-logo, fill-event-key-art,
+  # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
   # fill-raid-pictures, fill-detail-pictures).
   asset_read_only_prefixes = [
     "ui/class/",
@@ -59,6 +59,7 @@ locals {
     "ui/coming-soon/",
     "ui/gacha/",
     "ui/gift-grade/",
+    "brand/",
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
@@ -72,6 +73,7 @@ locals {
     "ui/timeattack-rules/",
     "ui/arena-maps/",
     "stories/main-volume/",
+    "stories/main-chapter/",
     "ui/school/",
     "students/weapon/",
     "students/skill-icon/",
@@ -95,6 +97,7 @@ locals {
     "ui/coming-soon/",
     "ui/gacha/",
     "ui/gift-grade/",
+    "brand/",
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
@@ -108,6 +111,7 @@ locals {
     "ui/timeattack-rules/",
     "ui/arena-maps/",
     "stories/main-volume/",
+    "stories/main-chapter/",
     "ui/school/",
     "students/weapon/",
     "students/skill-icon/",

@@ -162,13 +162,19 @@ export function StoryPicture({ chapter, pictureUrl }: { chapter: Chapter; pictur
   );
 }
 
+/** [url] when it is a chapter key art (`stories/main-chapter/`), never an old volume banner. */
+function chapterKeyArt(url: string | null | undefined): string | undefined {
+  return url?.includes('/stories/main-chapter/') ? url : undefined;
+}
+
 /**
  * 메인 스토리 (design 71.4, spec 11.1): "전체 보기 ›" to the 메인 스토리 page at the top right, then
  * one row per server, 한국 first: its picture, the server tag, the name, the chapter title in quotes,
  * the Japanese original and the date. One row with both tags and the Korean picture when both are
- * the same chapter. `GET /home` has no chapter key art yet (its `pictureUrl` is the old volume
- * banner), so every row shows the plate until that field is added. Neither region draws no panel.
+ * the same chapter. The picture is the row's `pictureUrl` when it is chapter key art
+ * (`stories/main-chapter/`, spec 11.1), else the plate. Neither region draws no panel.
  */
+
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
@@ -187,7 +193,7 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
           const chapter = (servers[0] === 'kr' ? story.kr : story.jp) as Chapter;
           return (
             <li key={line.region} className="home-story-row">
-              <StoryPicture chapter={chapter} />
+              <StoryPicture chapter={chapter} pictureUrl={chapterKeyArt(chapter.pictureUrl)} />
               <span className="home-story-text">
                 <span className="home-story-tags">
                   {servers.map((server) => (

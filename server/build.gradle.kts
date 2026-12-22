@@ -369,6 +369,20 @@ tasks.register<JavaExec>("uploadUiGiftGrade") {
     providers.gradleProperty("giftGradeStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu brand-marks <folder> [store]`: uploads the official X and YouTube marks (x-black.png,
+// x-white.svg and youtube.png at the folder's top, the owners' files renamed) into brand/ of the asset
+// store (spec 11.1, design standard 74), as uploadUiGiftGrade. -PbrandFolder=<folder> is required.
+tasks.register<JavaExec>("uploadBrandMarks") {
+    description = "Uploads the official X and YouTube marks from a local folder (-PbrandFolder=<folder>)."
+    group = "application"
+    mainClass = "mollu.archive.assets.ClassImageUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("--kind=brand")
+    providers.gradleProperty("brandFolder").orNull?.let { args("--folder=$it") }
+    providers.gradleProperty("brandStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu ui-sprites-fill`: records the uploaded UI sprites in the development database
 // (fill-ui-sprites, the 준비 중 clip too; production runs the unit mollu-fill-ui-sprites).
 tasks.register<BootRun>("fillUiSprites") {
@@ -482,6 +496,42 @@ tasks.register<BootRun>("fillEventPictures") {
     command?.let { args(it) }
 }
 
+// `mollu story-pictures main_chapter <folder> [store]`: uploads the home's main story chapter key art
+// from a local folder (spec 11.1 "Main story chapter key art") into the asset store, storage/assets/ by
+// default or s3://<bucket>/. No Spring context and no database. -PstoryPictureKind and
+// -PstoryPictureSource are required. Each picture is encoded as WebP through JNI libwebp, which needs
+// native access.
+tasks.register<JavaExec>("uploadStoryPictures") {
+    description =
+        "Uploads the main story chapter key art from a local folder (-PstoryPictureKind, -PstoryPictureSource)."
+    group = "application"
+    mainClass = "mollu.archive.assets.StoryPictureUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    providers.gradleProperty("storyPictureKind").orNull?.let { args("--kind=$it") }
+    providers.gradleProperty("storyPictureSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("storyPictureStore").orNull?.let { args("--store=$it") }
+}
+
+// `mollu story-pictures` without a store, after the upload: records the uploaded chapter key art in the
+// development database (fill-story-main-chapter; production runs the unit mollu-fill-story-main-chapter).
+tasks.register<BootRun>("fillStoryPictures") {
+    description = "Records the uploaded main story chapter key art (-PstoryPictureKind)."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    mustRunAfter("uploadStoryPictures")
+    val kind = providers.gradleProperty("storyPictureKind").orNull
+    val command = mapOf("main_chapter" to "fill-story-main-chapter")[kind]
+    // Without a known kind there is no command, and the app would start as the web server.
+    doFirst {
+        require(command != null) { "-PstoryPictureKind must be main_chapter: $kind" }
+    }
+    command?.let { args(it) }
+}
+
 // `mollu raid-pictures <kind> <folder> [store]`: uploads the 미래시 card pictures of one kind
 // (multi-floor-raid, drill-enemy, timeattack-rule, arena-map, main-volume) from a local folder (spec 11.1) into the
 // asset store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
@@ -582,6 +632,17 @@ tasks.register<BootRun>("importRecruitmentBanners") {
     classpath = sourceSets.main.get().runtimeClasspath
     workingDir = repoRoot.asFile
     args("import-recruitment-banners")
+}
+
+// `mollu recruitment-event-proposal`: writes the banner to event proposal of the banner file from the
+// development database to storage/recruitment-event-proposal.md (old rule and banner pictures plan 4.3).
+tasks.register<BootRun>("proposeRecruitmentEvents") {
+    description = "Writes the proposed event run of every banner in recruitment-banners.json, for review."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("propose-recruitment-events")
 }
 
 tasks.bootJar {

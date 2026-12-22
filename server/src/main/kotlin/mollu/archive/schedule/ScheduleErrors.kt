@@ -49,6 +49,9 @@ enum class ScheduleReason(
     CONTENT_NOT_FOR_BOSS("contentNotForBoss"),
     UNKNOWN_EVENT("unknownEvent"),
 
+    /** A pictureKey that is not an uploaded chapter key art, such as an older volume picture (spec 11.1). */
+    UNKNOWN_PICTURE("unknownPicture"),
+
     /** An event ID of 10001 to 19999 (a rerun's own ID) with a run type other than rerun. */
     RERUN_ID_NOT_RERUN("rerunIdNotRerun"),
 
