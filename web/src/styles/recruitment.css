@@ -1184,6 +1184,12 @@
     flex-basis: 100%;
     margin-left: 0;
   }
+
+  /* Equal thirds are narrower than [반천장 성공] with its count; content-width columns fit. */
+  .rr-stat-results {
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
 }
 
 .rr-stat-results {
