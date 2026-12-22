@@ -1149,8 +1149,20 @@
   white-space: nowrap;
 }
 
+/* A press target of 44px under a 40rem window and 28px from there, as 공지 게시판 (7.3, 71.5); the
+   negative block margin gives back the extra, so the head row keeps its height (1.7em: the body's). */
 .home-panel-note a {
+  display: inline-block;
+  margin-block: calc(0.85em - 1.375rem);
   font-weight: 700;
+  line-height: 2.75rem;
+}
+
+@media (width >= 40rem) {
+  .home-panel-note a {
+    margin-block: calc(0.85em - 0.875rem);
+    line-height: 1.75rem;
+  }
 }
 
 /* The kind tag (공지, 패치 노트), on the home and on /news: as the region tag of 메인 스토리. */
@@ -1175,6 +1187,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-3);
+  align-items: baseline;
 }
 
 .home-links dt {
@@ -1191,11 +1204,18 @@
   margin: 0;
 }
 
+/* Each link a press target of 44px under a 40rem window and 28px from there (7.3), as 공지 게시판. */
 .home-links a {
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.6;
+  line-height: 2.75rem;
   white-space: nowrap;
+}
+
+@media (width >= 40rem) {
+  .home-links a {
+    line-height: 1.75rem;
+  }
 }
 
 /* From 60rem of content (62.7, 71.2, 71.3): the hero side by side and two-column panels. In the

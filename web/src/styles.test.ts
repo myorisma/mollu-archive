@@ -2467,7 +2467,9 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
-    const field = onlyRule('.field :is(input:where(:not(.ig-field-input)), select)');
+    const field = onlyRule(
+      '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)',
+    );
     expect(
       ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
         (name) => field.get(name),
@@ -2481,7 +2483,9 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--ink)',
     ]);
     expect(
-      onlyRule('.field :is(input:where(:not(.ig-field-input)), select)::placeholder').get('color'),
+      onlyRule(
+        '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)::placeholder',
+      ).get('color'),
     ).toBe('var(--ink-muted)');
     // The old rules that drew a paper box in a full --line-strong edge are gone.
     for (const selector of ['.field input', '.field select, .field textarea']) {
@@ -2491,16 +2495,20 @@ describe('the input family (direction.md 51.2)', () => {
 
   it('edges the whole field on hover, fills it with paper on focus', () => {
     expect(
-      onlyRule('.field :is(input:where(:not(.ig-field-input)), select):hover').get('border-color'),
+      onlyRule(
+        '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):hover',
+      ).get('border-color'),
     ).toBe('var(--line-strong)');
-    const focus = onlyRule('.field :is(input:where(:not(.ig-field-input)), select):focus');
+    const focus = onlyRule(
+      '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):focus',
+    );
     expect(focus.get('background')).toBe('var(--paper)');
     expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
   });
 
   it('turns an invalid field rose all round, on a 6% rose fill', () => {
     const invalid = onlyRule(
-      '.field :is(input:where(:not(.ig-field-input)), select)[aria-invalid="true"]',
+      '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)[aria-invalid="true"]',
     );
     expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
       'var(--error)',
