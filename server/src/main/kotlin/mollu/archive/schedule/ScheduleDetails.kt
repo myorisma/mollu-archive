@@ -3,6 +3,7 @@ package mollu.archive.schedule
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.StoryPicture
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.BossAttackType
@@ -127,7 +128,10 @@ data class MainStoryDetails(
     /** The Japanese original of [chapterTitle], as [chapterTitle]. */
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val chapterTitleOriginal: String? = null,
-    /** The volume picture's key, `stories/main-volume/<slug>` (spec 11.1 v1.219). */
+    /**
+     * The chapter key art's key, `stories/main-chapter/<name>` (spec 11.1 "Main story chapter key
+     * art"); rows saved before 2026-12-22 may hold a volume key, `stories/main-volume/<slug>`.
+     */
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val pictureKey: String? = null,
 ) : ScheduleDetails {
@@ -140,7 +144,7 @@ data class MainStoryDetails(
         require(chapterTitleOriginal == null || isText(chapterTitleOriginal, MAX_CHAPTER_TITLE)) {
             "chapterTitleOriginal is not a title"
         }
-        require(pictureKey == null || isPictureKey(pictureKey)) { "pictureKey is not a volume picture key" }
+        require(pictureKey == null || isPictureKey(pictureKey)) { "pictureKey is not a story picture key" }
     }
 
     /** Spec 6.2: a Japan and a Korean chapter pair when part, volume, chapter and half are equal. */
@@ -160,10 +164,19 @@ data class MainStoryDetails(
             max: Int,
         ): Boolean = text.isNotBlank() && text == text.trim() && text.length <= max && text.none { it.isISOControl() }
 
-        /** A key under `stories/main-volume/` with a picture name (V37 `raid_pictures_name_check`). */
+        /**
+         * A chapter key art key (V61 `story_pictures_name_check`), or an older volume key under
+         * `stories/main-volume/` (V37 `raid_pictures_name_check`).
+         */
         fun isPictureKey(key: String): Boolean =
-            key.startsWith(AssetPrefixes.MAIN_VOLUME) &&
-                PICTURE_NAME.matches(key.removePrefix(AssetPrefixes.MAIN_VOLUME))
+            (
+                key.startsWith(AssetPrefixes.STORY_MAIN_CHAPTER) &&
+                    StoryPicture.NAME.matches(key.removePrefix(AssetPrefixes.STORY_MAIN_CHAPTER))
+            ) ||
+                (
+                    key.startsWith(AssetPrefixes.MAIN_VOLUME) &&
+                        PICTURE_NAME.matches(key.removePrefix(AssetPrefixes.MAIN_VOLUME))
+                )
 
         private val PICTURE_NAME = Regex("[a-z0-9_-]{1,100}")
     }

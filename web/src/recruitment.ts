@@ -12,6 +12,7 @@ import type {
 } from './api';
 import { type Derived, derive, pityWarnings } from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
+import { costumeFirst } from './tactic/studentSearch';
 
 export type BannerType = RecruitmentBanner['type'];
 export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
@@ -270,6 +271,8 @@ export function warningText(
         scopeLabel === SCOPE_LABELS.regular ? SCOPE_LABELS.special : SCOPE_LABELS.regular;
       return [`끝 스택이 ${other}의 숫자와 같아요.`, '다른 색 숫자를 읽지 않았나요?'];
     }
+    case 'exchangesBeyondPoints':
+      return [`모집 포인트로는 ${value}번까지 교환할 수 있어요.`, '빠진 모집 기록이 있나요?'];
   }
 }
 
@@ -279,7 +282,6 @@ const MANUAL_REASONS: Record<ManualReason, string> = {
   noStartStack: '시작 스택을 적지 않아 계산할 수 없어요.',
   noEndStack: '끝 스택을 적지 않아 계산할 수 없어요.',
   straddlesRule: '11월 10일에 스택이 생긴 배너예요.',
-  beforeRule: '11월 10일 이전 배너예요.',
   noScope: '스택이 없는 배너예요.',
   twoPickups: '픽업 학생이 둘인 배너예요.',
   studentsUnnamed: '학생을 적지 않아 반천장 실패만 적을 수 있어요.',
@@ -448,36 +450,53 @@ export function rekind(
 }
 
 /**
- * One entry per student: of two linked 폼 (`linkedStudentId`), the one a started banner names
- * (`releasedOn`), else the lower ID, carrying the other's name and aliases. The server keeps
- * records under the same ID (RecruitmentForms on the server), so a pick counts as the banner's
- * pickup.
+ * The kept 폼 of each two-폼 student (`linkedStudentId`; a link on one 폼 alone is enough): the one a
+ * started banner names (`releasedOn`), else the lower ID. The server keeps records under the same
+ * ID (RecruitmentForms), and compares a banner's pickups as it, so a pick of either 폼 is the pickup.
+ */
+export function keptIdOf(students: readonly Student[]): (studentId: number) => number {
+  const byId = new Map(students.map((student) => [student.id, student]));
+  const other = new Map<number, Student>();
+  for (const student of students) {
+    const linked = student.linkedStudentId == null ? undefined : byId.get(student.linkedStudentId);
+    if (linked === undefined || linked.id === student.id) continue;
+    other.set(student.id, linked);
+    if (!other.has(linked.id)) other.set(linked.id, student);
+  }
+  const released = (student: Student) => student.releasedOn != null;
+  return (studentId) => {
+    const self = byId.get(studentId);
+    const pair = other.get(studentId);
+    if (self === undefined || pair === undefined) return studentId;
+    if (released(self) === released(pair)) return Math.min(self.id, pair.id);
+    return released(self) ? self.id : pair.id;
+  };
+}
+
+/**
+ * One entry per student ([keptIdOf]), carrying the other 폼's name (also costume first) and aliases,
+ * so the search finds it by either 폼.
  */
 export function oneFormPerStudent(students: readonly Student[]): Student[] {
-  const byId = new Map(students.map((student) => [student.id, student]));
-  // A link written on one 폼 alone is enough, as in the editor's rules.
-  const pair = new Map<number, Student>();
+  const keptId = keptIdOf(students);
+  const hidden = new Map<number, Student[]>();
   for (const student of students) {
-    const other = student.linkedStudentId == null ? undefined : byId.get(student.linkedStudentId);
-    if (other === undefined || other.id === student.id) continue;
-    pair.set(student.id, other);
-    if (!pair.has(other.id)) pair.set(other.id, student);
+    const kept = keptId(student.id);
+    if (kept !== student.id) hidden.set(kept, [...(hidden.get(kept) ?? []), student]);
   }
-  const kept: Student[] = [];
-  for (const student of students) {
-    const other = pair.get(student.id);
-    if (other === undefined) {
-      kept.push(student);
-      continue;
-    }
-    const released = (each: Student) => each.releasedOn != null;
-    const first = released(student) === released(other) ? student.id < other.id : released(student);
-    if (!first) continue;
-    // The other 폼's own name finds the student too, as one of its aliases.
-    const otherName = other.name === student.name ? [] : [other.name];
-    kept.push({ ...student, aliases: [...student.aliases, ...otherName, ...other.aliases] });
-  }
-  return kept;
+  return students
+    .filter((student) => keptId(student.id) === student.id)
+    .map((student) => {
+      const others = hidden.get(student.id);
+      if (others === undefined) return student;
+      const terms = others.flatMap((other) => {
+        const swapped = costumeFirst(other.name);
+        const names =
+          other.name === student.name ? [] : [other.name, ...(swapped ? [swapped] : [])];
+        return [...names, ...other.aliases];
+      });
+      return { ...student, aliases: [...student.aliases, ...terms] };
+    });
 }
 
 /** 63.4 row 4: this banner's pickup, another banner's pickup of the same period, or any ★3. */
@@ -541,23 +560,30 @@ export function liveOf({
   const end = stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null;
   const students = form.studentsUnnamed ? [] : form.students;
   const k = students.filter((student) => student.kind === 'pickup').length;
+  const mismatch: RecruitmentWarning[] =
+    !form.studentsUnnamed && numberOf(form.star3Count) !== students.length
+      ? [{ code: 'star3CountMismatch', value: students.length }]
+      : [];
+  // The old rule (RecruitmentBook.oldRule): no stack, nothing manual, every pulled pickup 그냥 나옴.
+  if (stack === 'before') {
+    const derived: Derived = { tags: Array(k).fill('natural'), halfFailures: 0 };
+    return { start, end, pulls, k, reason: null, derived, warnings: mismatch };
+  }
   const base: ManualReason | null =
-    stack === 'before'
-      ? 'beforeRule'
-      : // Straddling before no scope, as the server's era comes first (a no-scope banner too).
-        Date.parse(banner.startsAt) < STACK_START
-        ? 'straddlesRule'
-        : stack === 'none'
-          ? 'noScope'
-          : star3Pickups > 1
-            ? 'twoPickups'
-            : form.studentsUnnamed
-              ? 'studentsUnnamed'
-              : start === null
-                ? 'noStartStack'
-                : end === null
-                  ? 'noEndStack'
-                  : null;
+    // Straddling before no scope, as the server's era comes first (a no-scope banner too).
+    Date.parse(banner.startsAt) < STACK_START
+      ? 'straddlesRule'
+      : stack === 'none'
+        ? 'noScope'
+        : star3Pickups > 1
+          ? 'twoPickups'
+          : form.studentsUnnamed
+            ? 'studentsUnnamed'
+            : start === null
+              ? 'noStartStack'
+              : end === null
+                ? 'noEndStack'
+                : null;
   const derived =
     base === null && start !== null && end !== null ? derive(start, pulls, end, k) : null;
   // shortcut: a saved own choice stays manual here until saved, though the server drops own tags
@@ -572,10 +598,7 @@ export function liveOf({
     base ??
     (derived === null ? 'pickupsBeyondBound' : !pityAuto ? 'settingOff' : own ? 'ownChoice' : null);
 
-  const warnings: RecruitmentWarning[] = [];
-  if (!form.studentsUnnamed && numberOf(form.star3Count) !== students.length) {
-    warnings.push({ code: 'star3CountMismatch', value: students.length });
-  }
+  const warnings: RecruitmentWarning[] = [...mismatch];
   if (
     stack === 'full' &&
     star3Pickups === 1 &&

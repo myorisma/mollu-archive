@@ -85,7 +85,7 @@ sealed interface ScheduleEntryInput {
         val volumeOriginal: String? = null,
         /** The Japanese original of a provisional [chapterTitle]. */
         val chapterTitleOriginal: String? = null,
-        /** The volume picture, `stories/main-volume/<slug>`, one that is uploaded. */
+        /** The chapter key art, `stories/main-chapter/<name>`, one that is uploaded and not taken down. */
         val pictureKey: String? = null,
     ) : ScheduleEntryInput
 

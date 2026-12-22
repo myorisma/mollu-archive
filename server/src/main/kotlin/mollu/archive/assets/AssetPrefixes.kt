@@ -124,6 +124,14 @@ object AssetPrefixes {
     const val MAIN_VOLUME = "stories/main-volume/"
 
     /**
+     * The home's main story chapter key art (spec 11.1 "Main story chapter key art"), by chapter
+     * picture name: the picture of the chapter's official notice, as a WebP at most 1600px wide.
+     * Written only by the upload a person runs ([StoryPictureUpload]); the server role may only read
+     * and list it.
+     */
+    const val STORY_MAIN_CHAPTER = "stories/main-chapter/"
+
+    /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
      * drill enemy pictures by type, the drill rule icons by icon key, and the 전술 대회 maps. PNG
@@ -186,6 +194,7 @@ object AssetPrefixes {
             TIMEATTACK_RULE to setOf("image/png"),
             ARENA_MAP to setOf("image/png"),
             MAIN_VOLUME to setOf("image/webp"),
+            STORY_MAIN_CHAPTER to setOf("image/webp"),
             UI_SCHOOL to setOf("image/png"),
             STUDENT_WEAPON to setOf("image/png"),
             STUDENT_SKILL_ICON to setOf("image/png"),

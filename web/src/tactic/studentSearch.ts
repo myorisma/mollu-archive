@@ -134,6 +134,12 @@ export type SearchKey =
 /** A costume student's name, "이름(옷 이름)", with both kinds of brackets. */
 const COSTUME_NAME = /^(.+)[(（](.+)[)）]$/;
 
+/** A costume student's name with the costume first, "수영복 호시노"; null for another name. */
+export function costumeFirst(name: string): string | null {
+  const costume = COSTUME_NAME.exec(name.trim());
+  return costume ? `${costume[2]} ${costume[1]}` : null;
+}
+
 /**
  * The texts a student is found by, the one place to add more: its name, the swapped name of a
  * costume student, then its aliases. Keys that come out the same are kept once.
@@ -142,9 +148,9 @@ export function searchKeys(student: Searchable): SearchKey[] {
   const name = searchText(student.name);
   const keys: SearchKey[] = [{ kind: 'name', text: name }];
   const seen = new Set([name]);
-  const costume = COSTUME_NAME.exec(student.name.trim());
-  if (costume) {
-    const swapped = searchText(costume[2] + costume[1]);
+  const costume = costumeFirst(student.name);
+  if (costume !== null) {
+    const swapped = searchText(costume);
     if (swapped !== '' && !seen.has(swapped)) {
       keys.push({ kind: 'swapped', text: swapped });
       seen.add(swapped);

@@ -736,8 +736,10 @@
   font-size: var(--size-lg);
 }
 
-/* 장비 (68.12): cards side by side only while they have room, from 30rem of the card: three in
-   a row, four as 2 × 2 (a row of four from 50rem); under 30rem one column, picture on the left. */
+/* 장비 (68.12): cards side by side only while they have room: two and four as 2 × 2 from 30rem
+   of the card (a row of four from 50rem), three in a row from 42rem (in the 34rem 능력치 part a
+   third of it pushed the stepper under a 3-letter slot name); otherwise one column, picture on
+   the left. */
 .sd-equipment {
   container: eq / inline-size;
 }
@@ -767,11 +769,18 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .sd-items.is-n2 .sd-item,
+  .sd-items.is-n4 .sd-item {
+    flex-direction: column;
+  }
+}
+
+@container eq (inline-size >= 42rem) {
   .sd-items.is-n3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .sd-items:not(.is-n1) .sd-item {
+  .sd-items.is-n3 .sd-item {
     flex-direction: column;
   }
 }
@@ -797,9 +806,12 @@
   object-fit: contain;
 }
 
+/* Side by side the cards of a row are one height: a card with fewer stat lines keeps the spare
+   room at the bottom, so the slot lines and names of the row line up. */
 .sd-item-text {
   display: grid;
   flex: 1;
+  align-content: start;
   gap: 2px;
   align-self: stretch;
   min-width: 0;
