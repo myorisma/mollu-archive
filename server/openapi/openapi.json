@@ -4014,6 +4014,9 @@
               "$ref" : "#/components/schemas/EventRun"
             }
           },
+          "endedBeforeStart" : {
+            "type" : "boolean"
+          },
           "eventId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -4023,7 +4026,7 @@
             "enum" : [ "one", "sameDayStart", "ambiguous", "none" ]
           }
         },
-        "required" : [ "candidates", "rule" ]
+        "required" : [ "candidates", "endedBeforeStart", "rule" ]
       },
       "AdminReport" : {
         "type" : "object",

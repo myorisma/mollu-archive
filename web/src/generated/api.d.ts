@@ -1007,6 +1007,7 @@ export interface components {
         };
         AdminRecruitmentEventProposal: {
             candidates: components["schemas"]["EventRun"][];
+            endedBeforeStart: boolean;
             /** Format: int32 */
             eventId?: number | null;
             /** @enum {string} */

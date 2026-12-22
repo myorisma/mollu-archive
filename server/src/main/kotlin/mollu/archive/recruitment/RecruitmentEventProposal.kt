@@ -86,6 +86,8 @@ data class AdminRecruitmentEventProposal(
     val rule: EventMatchRule,
     /** Every Korean run that holds the banner's start day, earliest start first. */
     val candidates: List<EventRun>,
+    /** The proposed run ended at or before the banner's start (the day rule still holds it): check it first. */
+    val endedBeforeStart: Boolean,
 )
 
 /**
@@ -125,7 +127,12 @@ class RecruitmentEventProposal(
 
     fun propose(startsAt: OffsetDateTime): AdminRecruitmentEventProposal =
         RecruitmentEventMatch.propose(startsAt.toInstant(), runs()).let {
-            AdminRecruitmentEventProposal(it.eventId, it.rule, it.candidates)
+            AdminRecruitmentEventProposal(
+                it.eventId,
+                it.rule,
+                it.candidates,
+                it.candidates.any { run -> run.eventId == it.eventId && run.endsAt <= startsAt.toInstant() },
+            )
         }
 
     /** The CLI (`propose-recruitment-events`): the list of the shipped banner file. Exit 0 when written. */

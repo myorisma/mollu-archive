@@ -76,9 +76,21 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             status { isOk() }
             jsonPath("$.eventId") { value(10790) }
             jsonPath("$.rule") { value("sameDayStart") }
+            jsonPath("$.endedBeforeStart") { value(false) }
             jsonPath("$.candidates.length()") { value(2) }
             jsonPath("$.candidates[0].eventId") { value(801) }
             jsonPath("$.candidates[1].name") { value("시험 복각") }
+        }
+    }
+
+    @Test
+    fun `a run that ended that morning is proposed with the sign that it ended before the banner`() {
+        // The rerun ends 12-02 10:59 and nothing starts that day: the day rule still proposes it.
+        get("2026-12-02T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(10790) }
+            jsonPath("$.rule") { value("one") }
+            jsonPath("$.endedBeforeStart") { value(true) }
         }
     }
 
@@ -88,6 +100,7 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             status { isOk() }
             jsonPath("$.eventId") { doesNotExist() }
             jsonPath("$.rule") { value("none") }
+            jsonPath("$.endedBeforeStart") { value(false) }
             jsonPath("$.candidates.length()") { value(0) }
         }
     }
