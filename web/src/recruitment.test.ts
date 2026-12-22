@@ -16,8 +16,10 @@ import {
   rekind,
   requestOf,
   resultTags,
+  SCOPE_BANNERS,
   savedText,
   stackDistance,
+  TYPE_LABELS,
   validate,
   warningText,
 } from './recruitment';
@@ -52,6 +54,17 @@ describe('the banner', () => {
     expect(eventLine(banner({ event: { id: 5, name: null } }))).toBeNull();
   });
 
+  it('names the banner kinds 통상, 한정 and 페스, with no 픽업 after them (user 2026-12-22)', () => {
+    expect(TYPE_LABELS).toEqual({
+      pickup: '통상',
+      special_pickup: '한정',
+      fes: '페스',
+      recollect: '리콜렉트',
+      encore: '앙코르',
+    });
+    expect(SCOPE_BANNERS).toEqual({ regular: '통상', special: '한정 · 페스' });
+  });
+
   it('is called by its students and type', () => {
     expect(bannerLabel(banner())).toBe('학생가(수영복) 픽업');
     expect(
@@ -64,7 +77,7 @@ describe('the banner', () => {
           ],
         }),
       ),
-    ).toBe('가 & 나 특별 픽업');
+    ).toBe('가 & 나 한정 픽업');
   });
 });
 

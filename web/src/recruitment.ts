@@ -21,8 +21,8 @@ export type StudentKind = RecruitmentRecord['students'][number]['kind'];
 export type ManualReason = NonNullable<RecruitmentRecord['manualReason']>;
 
 export const TYPE_LABELS: Record<BannerType, string> = {
-  pickup: '픽업',
-  special_pickup: '특별 픽업',
+  pickup: '통상',
+  special_pickup: '한정',
   fes: '페스',
   recollect: '리콜렉트',
   encore: '앙코르',
@@ -40,8 +40,8 @@ export const SCOPE_LABELS: Record<Scope, string> = { regular: '통상 스택', s
 
 /** Which banners a scope holds (63.2), under its gauge. */
 export const SCOPE_BANNERS: Record<Scope, string> = {
-  regular: '픽업 배너',
-  special: '특별 픽업 · 페스',
+  regular: '통상',
+  special: '한정 · 페스',
 };
 
 export const TAG_LABELS: Record<PityTag, string> = {
@@ -74,9 +74,18 @@ export function pickupNames(banner: RecruitmentBanner): string {
   return banner.pickups.map((pickup) => pickup.name).join(' & ');
 }
 
+/** A banner kind in a sentence: "픽업" stays as the general word there ("코토네 픽업", "가 & 나 한정 픽업"). */
+const TYPE_SENTENCE: Record<BannerType, string> = {
+  pickup: '픽업',
+  special_pickup: '한정 픽업',
+  fes: '페스',
+  recollect: '리콜렉트',
+  encore: '앙코르',
+};
+
 /** A banner in a sentence: "코토네 픽업". */
 export function bannerLabel(banner: RecruitmentBanner): string {
-  return `${pickupNames(banner)} ${TYPE_LABELS[banner.type]}`;
+  return `${pickupNames(banner)} ${TYPE_SENTENCE[banner.type]}`;
 }
 
 /** "{event} 픽업" (63.0), or null for a banner with no event. */
