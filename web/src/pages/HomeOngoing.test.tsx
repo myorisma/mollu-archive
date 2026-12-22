@@ -188,7 +188,13 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
           group: 'ongoing',
           kind: 'tactical_challenge',
           endsAt: '2026-12-23T19:00:00Z',
-          tacticalChallenge: { season: 12, terrain: 'street', mapKey: null, mapUrl: null },
+          tacticalChallenge: {
+            season: 12,
+            terrain: 'street',
+            mapKey: null,
+            mapUrl: null,
+            endForecast: false,
+          },
         }),
       ],
       [],
@@ -202,6 +208,52 @@ describe('the home 전투 콘텐츠 and 전술대항전 (direction.md 62.5, 62.7
     expect(running).toContain('시즌 12');
     expect(next).toMatch(/^12월 24일부터 D-8 전술대항전 예상 /);
     expect(next).toContain('시즌 13');
+  });
+
+  // Plan 2026-12-22-tactical-challenge-jp-forecast 3.4.
+  it('writes 진행 중 for a 전술 대회 season with no end, and 예상 for a predicted end', async () => {
+    const season = (endsAt: string | null, endForecast: boolean) =>
+      item({
+        group: 'ongoing',
+        kind: 'tactical_challenge',
+        startsAt: '2026-09-08T02:00:00Z',
+        endsAt,
+        tacticalChallenge: { season: 11, terrain: null, mapKey: null, mapUrl: null, endForecast },
+      });
+    stubFetch([season(null, false)]);
+    render(<App />);
+    let [running, next] = within(await panel('전술대항전'))
+      .getAllByRole('listitem')
+      .map(said);
+    expect(running).toMatch(/^진행 중 전술대항전 /);
+    expect(running).not.toMatch(/남음|까지/);
+    expect(next).toBe('전술대항전 일정 없음');
+    cleanup();
+
+    stubFetch([
+      season('2026-12-24T02:00:00Z', true),
+      item({
+        group: 'upcoming',
+        kind: 'tactical_challenge',
+        state: 'forecast',
+        startsAt: '2026-12-24T02:00:00Z',
+        endsAt: null,
+        tacticalChallenge: {
+          season: 12,
+          terrain: null,
+          mapKey: null,
+          mapUrl: null,
+          endForecast: false,
+        },
+      }),
+    ]);
+    render(<App />);
+    [running, next] = within(await panel('전술대항전'))
+      .getAllByRole('listitem')
+      .map(said);
+    expect(running).toMatch(/^12월 24일 11:00까지 예상 8일 남음 전술대항전 /);
+    expect(next).toMatch(/^12월 24일부터 D-8 전술대항전 예상 /);
+    expect(next).toContain('시즌 12');
   });
 });
 

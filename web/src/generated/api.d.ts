@@ -1353,6 +1353,7 @@ export interface components {
             runType: "first" | "rerun";
         };
         ForecastTacticalChallengeResponse: {
+            endForecast: boolean;
             mapKey?: string | null;
             mapUrl?: string | null;
             /** Format: int32 */
@@ -2161,7 +2162,7 @@ export interface components {
         ScheduleError: {
             path: string;
             /** @enum {string} */
-            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
+            reason: "malformedJson" | "tooLarge" | "unknownProperty" | "duplicateProperty" | "invalidValue" | "unknownKind" | "invalidSourceUrl" | "invalidDate" | "noEntries" | "tooMany" | "kindNotForRegion" | "invalidTime" | "endNotAfterStart" | "endRequired" | "numberOutOfRange" | "duplicateId" | "invalidText" | "unknownStudent" | "unknownBoss" | "contentNotForBoss" | "unknownEvent" | "rerunIdNotRerun" | "detailsMismatch" | "noEventToBind" | "anchorNotForRegion" | "noRecords" | "notBeforeFirstRecordedDay" | "noBackfilledEntries";
         };
         ScheduleEventName: {
             /** Format: int32 */
@@ -2730,8 +2731,14 @@ export interface components {
             /** @enum {string|null} */
             tacticRole?: "dealer" | "tanker" | "healer" | "supporter" | "vehicle" | null;
         };
+        TacticalChallengeAnchor: {
+            /** Format: int32 */
+            eventId?: number | null;
+            pickupStudents?: number[] | null;
+        };
         TacticalChallengeEntry: {
             afterMaintenance?: boolean | null;
+            anchor?: components["schemas"]["TacticalChallengeAnchor"] | null;
             /** Format: date-time */
             endsAt?: string | null;
             /**
