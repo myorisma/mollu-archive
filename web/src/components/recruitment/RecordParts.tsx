@@ -1,14 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
-import type { RecruitmentBanner, RecruitmentRecord, Student } from '../../api';
-import {
-  eventLine,
-  type ResultTag,
-  SCOPE_LABELS,
-  type Scope,
-  type StudentKind,
-  scopeOf,
-} from '../../recruitment';
+import type { RecruitmentBanner } from '../../api';
+import { eventLine, type ResultTag, SCOPE_LABELS, type Scope, scopeOf } from '../../recruitment';
 import { useFace } from '../StudentFace';
+import { Tag, type TagTone } from '../Tag';
 
 /** The class that gives a part its scope colour (63.2 "Colours"); `is-none` for no stack. */
 export function scopeClass(banner: RecruitmentBanner): string {
@@ -88,22 +82,23 @@ export function ChipFace({ url, size }: { url: string | null | undefined; size: 
   );
 }
 
-/** The word after a ★3 student's name (63.4 row 4). */
-export const KIND_WORDS: Record<StudentKind, string | null> = {
-  pickup: '픽업',
-  otherPickup: '픽업 외',
-  other: null,
+const RESULT_TONES: Record<ResultTag['kind'], TagTone> = {
+  half: 'good',
+  ceiling: 'info',
+  natural: 'muted',
+  halfFail: 'bad',
+  noPickup: 'bad',
 };
 
-/** The result as slanted tags (63.4 row 5), then "직접 고름" for a manual one. */
+/** The result as shared soft tags with no glyph (63.4 rework, 69), then "직접 고름" for a manual one. */
 export function ResultTags({ tags, manual }: { tags: ResultTag[]; manual: boolean }) {
   return (
     <>
       {tags.map((tag, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: two copies may carry the same tag
-        <span key={index} className={`rr-tag is-${tag.kind}`}>
-          <span>{tag.text}</span>
-        </span>
+        <Tag key={index} tone={RESULT_TONES[tag.kind]} look="soft" size="s">
+          {tag.text}
+        </Tag>
       ))}
       {manual && <span className="rr-quiet">직접 고름</span>}
     </>
@@ -126,47 +121,5 @@ export function StackChange({
         {start != null && `${start} `}→ {end}
       </span>
     </span>
-  );
-}
-
-/** The ★3 students of a record as chips (63.4 row 4). */
-export function StarChips({
-  record,
-  students,
-}: {
-  record: RecruitmentRecord;
-  students: ReadonlyMap<number, Student>;
-}) {
-  if (record.studentsUnnamed) {
-    return (
-      <ul className="rr-chips">
-        <li className="rr-chip">
-          <Dotted parts={['학생은 적지 않음', `★3 ${record.star3Count}명`]} />
-        </li>
-      </ul>
-    );
-  }
-  if (record.students.length === 0) {
-    return (
-      <ul className="rr-chips">
-        <li className="rr-chip">★3 없음</li>
-      </ul>
-    );
-  }
-  return (
-    <ul className="rr-chips">
-      {record.students.map((entry, index) => {
-        const student = students.get(entry.studentId);
-        const word = KIND_WORDS[entry.kind];
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a duplicate is two chips of one student
-          <li key={index} className={`rr-chip is-${entry.kind}`}>
-            <ChipFace url={student?.imageUrl} size={26} />
-            <span className="rr-chip-name">{student?.name ?? '알 수 없는 학생'}</span>
-            {word && <span className="rr-chip-word">{word}</span>}
-          </li>
-        );
-      })}
-    </ul>
   );
 }

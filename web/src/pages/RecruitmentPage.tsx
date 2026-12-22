@@ -15,7 +15,7 @@ import {
 import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
-import { RecordCard } from '../components/recruitment/RecordCard';
+import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
 import { Tag } from '../components/Tag';
@@ -24,6 +24,7 @@ import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 import {
   count,
+  eventGroups,
   filterPeriods,
   mileageText,
   periodText,
@@ -526,11 +527,13 @@ function Records({ data }: { data: Loaded }) {
                 </span>
               )}
             </p>
-            <div className="rr-cards">
-              {period.records.map((record) => (
-                <RecordCard key={record.banner.id} record={record} students={data.students} />
-              ))}
-            </div>
+            {eventGroups(period.records).map((group) => (
+              <EventRecords
+                key={group.event?.id ?? 'none'}
+                group={group}
+                students={data.students}
+              />
+            ))}
           </div>
         );
       })}

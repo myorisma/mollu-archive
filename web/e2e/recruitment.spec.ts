@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
+import { applyDarkTheme } from './theme-attribute';
 
 // 내 모집 기록 in the browser (direction.md 63): the list, the form, a save, a delete, and a guest.
 // Made-up data only, served in place of the API; the pictures are a made-up 1×1 picture.
@@ -96,6 +97,28 @@ const FRESH = banner(3, '학생셋', { recorded: false, event: null });
 
 type Sent = { method: string; url: string; body: unknown };
 
+const GACHA = { pickup: '/e2e-made-up/gacha-pickup.svg', new: '/e2e-made-up/gacha-new.svg' };
+const PICKUP_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="201" height="78"><rect x="4" y="10" width="193" height="58" rx="8" fill="#f25c8a"/></svg>';
+const NEW_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="110" height="48"><rect x="2" y="4" width="106" height="40" rx="6" fill="#ffd23a"/></svg>';
+
+/** Made-up stand-ins for the Pick Up! and New pictures, at the pictures' ratios. */
+async function serveGacha(page: Page): Promise<void> {
+  await page.route('**/api/v1/icons', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.gacha = { pickup: GACHA.pickup, new: GACHA.new };
+    await route.fulfill({ response, json: body });
+  });
+  await page.route('**/e2e-made-up/gacha-*', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: route.request().url().includes('pickup') ? PICKUP_SVG : NEW_SVG,
+    }),
+  );
+}
+
 /** Serves the made-up API and keeps every write. */
 async function serve(
   page: Page,
@@ -104,6 +127,8 @@ async function serve(
     stats = {} as Record<string, unknown>,
     more = [] as ReturnType<typeof student>[],
     owned = [] as number[],
+    records = null as unknown[] | null,
+    gacha = false,
   } = {},
 ): Promise<Sent[]> {
   const sent: Sent[] = [];
@@ -112,6 +137,7 @@ async function serve(
     ...more,
   ];
   await page.route(`**${ART}`, (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }));
+  if (gacha) await serveGacha(page);
   await page.route('**/api/v1/students', (route) =>
     route.fulfill({ json: { students, anyReleasedOn: false } }),
   );
@@ -138,7 +164,7 @@ async function serve(
                 ...PERIOD,
                 pulls: 140,
                 mileageTickets: 2,
-                records: [
+                records: records ?? [
                   record(LONG),
                   record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
                 ],
@@ -200,7 +226,7 @@ async function serve(
  */
 async function expectEllipsis(page: Page, what: string): Promise<number> {
   const cut = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.rr-band-tab, .rr-event-line')]
+    [...document.querySelectorAll<HTMLElement>('.rr-band-tab, .rr-event-line, .rr-event-name')]
       .filter((element) => element.scrollWidth > element.clientWidth)
       .map((element) => {
         const style = getComputedStyle(element);
@@ -226,7 +252,7 @@ async function expectNoTrailingDot(page: Page, what: string): Promise<void> {
   const ends = await page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        '.rr-pick-meta, .rr-card-meta, .rr-pulls, .rr-period-head, .rr-chip',
+        '.rr-pick-meta, .rr-card-meta, .rr-pulls, .rr-period-head',
       ),
     ].flatMap((meta) => {
       // The text of each drawn line: the words grouped by their top.
@@ -255,7 +281,7 @@ async function expectOneLine(page: Page, what: string): Promise<void> {
   const broken = await page.evaluate(() =>
     [
       ...document.querySelectorAll<HTMLElement>(
-        '.rr-name, .rr-pick-name, .rr-event-line, .rr-band-tab',
+        '.rr-name, .rr-pick-name, .rr-event-line, .rr-band-tab, .rr-event-name, .rr-stars .portrait-base, .rr-stars .portrait-costume',
       ),
     ]
       .filter((element) => {
@@ -290,14 +316,23 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
   await expect(main.getByText('기록한 모집 140회 · 마일리지 티켓 2장')).toBeVisible();
   const card = main.getByRole('article', { name: LONG_STUDENT });
   await expect(card.getByText('반천장 성공')).toBeVisible();
-  await expect(card.getByText(`${LONG_EVENT} 픽업`)).toBeVisible();
-  // An event without its picture is the text line.
-  await expect(main.locator('.rr-event-line')).toHaveText('그림 없는 이벤트 픽업');
+  // The records sit under their event's head (63.4 rework); an event without its picture is the name.
+  const heads = main.locator('.rr-event-head');
+  await expect(heads).toHaveText([LONG_EVENT, '그림 없는 이벤트']);
+  await expect(heads.first().locator('.rr-event-art')).toBeVisible();
+  await expect(heads.nth(1).locator('.rr-event-art')).toHaveCount(0);
 
   for (const width of [320, 390, 1280, 1440, 1920]) {
     await expectFits(page, width, `list ${width}`);
     await expectOneLine(page, `list ${width}`);
     await expectNoTrailingDot(page, `list ${width}`);
+    // The page title keeps one line; 기록하기 drops below it instead (QA 12-23: two lines at 320 on Chromium).
+    const titleLines = await main.getByRole('heading', { level: 1 }).evaluate((h) => {
+      const range = document.createRange();
+      range.selectNodeContents(h);
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    });
+    expect.soft(titleLines, `list ${width}: the title on one line`).toBe(1);
     // From 64rem of content the stacks are a side column on the right (63.3).
     const side = await main.locator('.rr-stacks').boundingBox();
     const records = await main.locator('.rr-records').boundingBox();
@@ -315,13 +350,13 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
     }
   }
   // Wide: the event name whole; narrow: cut with "…".
-  const band = card.locator('.rr-band-tab');
+  const band = heads.first().locator('.rr-event-name');
   await page.setViewportSize({ width: 1920, height: 900 });
   expect(await band.evaluate((tab) => tab.scrollWidth <= tab.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await band.evaluate((tab) => tab.scrollWidth > tab.clientWidth)).toBe(true);
   expect(await expectEllipsis(page, 'list 390')).toBeGreaterThan(0);
-  await expect(card.locator('.rr-band')).toHaveAttribute('title', `${LONG_EVENT} 픽업`);
+  await expect(heads.first()).toHaveAttribute('title', LONG_EVENT);
 
   const stats = main.getByRole('region', { name: '통계' });
   await expect(stats.getByRole('region', { name: '일반 확률' })).toContainText('0.71%');
@@ -886,3 +921,85 @@ test('the picker search is 44px, on the dropdown foot and at most 28rem wide', a
     expect(search.width).toBeLessThanOrEqual(28 * 16 + 0.5);
   }
 });
+
+// The record card rework (63.4, 2026-12-22): every ★3 as a portrait, the pickup first with the
+// Pick Up! picture and ×n above it, the names on one line, nothing past the window, in both themes.
+const CARD_STARS = [
+  student(81_001, '학생다섯(아르바이트)'),
+  student(81_002, '학생넷'),
+  student(81_003, '학생여섯(수영복)'),
+];
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the record card shows every ★3 with Pick Up! and ×n apart, from 320 to 1440 (${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    // Dark is the site's own setting, not the OS's (direction.md 2.6).
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    const pickupId = LONG.pickups[0].id;
+    const copy = (studentId: number, kind: string, isNew = false) => ({
+      studentId,
+      kind,
+      pityTag: kind === 'pickup' ? 'half' : null,
+      tagSource: 'auto',
+      isNew,
+    });
+    await serve(page, {
+      gacha: true,
+      more: CARD_STARS,
+      records: [
+        record(LONG, {
+          star3Count: 6,
+          students: [
+            copy(81_001, 'other', true),
+            copy(pickupId, 'pickup', true),
+            copy(81_002, 'other'),
+            copy(pickupId, 'pickup', true),
+            copy(81_003, 'otherPickup'),
+            copy(81_002, 'other'),
+          ],
+        }),
+        record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
+      ],
+    });
+    await page.goto('/me/recruitment');
+    const card = page.getByRole('main').getByRole('article', { name: LONG_STUDENT });
+    const stars = card.getByRole('list', { name: '★3 6명' });
+    await expect(stars.locator('img.rr-pu')).toBeVisible();
+    // The pickup first, then the rest in the order they came.
+    expect(
+      await stars
+        .locator('.portrait-name')
+        .evaluateAll((names) => names.map((name) => name.getAttribute('title'))),
+    ).toEqual([LONG_STUDENT, '학생다섯(아르바이트)', '학생넷', '학생여섯(수영복)']);
+    for (const width of [320, 390, 768, 1440]) {
+      // No sideways scroll and no serious axe finding.
+      await expectFits(page, width, `card ${scheme} ${width}`);
+      await expectOneLine(page, `card ${scheme} ${width}`);
+      await card.scrollIntoViewIfNeeded();
+      const place = await card.evaluate((article) => {
+        const box = (element: Element | null) => element?.getBoundingClientRect() ?? null;
+        const own = box(article) as DOMRect;
+        const tile = article.querySelector('.rr-stars .portrait:has(.rr-pu)');
+        const sprite = box(tile?.querySelector('.rr-pu') ?? null);
+        const count = box(tile?.querySelector('.rr-count-badge') ?? null);
+        if (!sprite || !count) return 'missing';
+        const inside =
+          sprite.left >= own.left &&
+          sprite.right <= own.right &&
+          sprite.top >= own.top &&
+          sprite.bottom <= own.bottom;
+        // ×n ends above the sprite but for its tilt (the box of a −6° turn is a few px taller),
+        // and does not reach the sprite's middle. Pick Up! takes no pointer, so this is measured.
+        const middleY = sprite.top + sprite.height / 2;
+        const clear = count.bottom <= sprite.top + 3 && count.bottom < middleY;
+        return { inside, clear, gap: Math.round(sprite.top - count.bottom) };
+      });
+      expect
+        .soft(place, `Pick Up! and ×n at ${width}`)
+        .toEqual(expect.objectContaining({ inside: true, clear: true }));
+    }
+  });
+}

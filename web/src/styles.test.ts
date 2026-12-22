@@ -534,6 +534,8 @@ describe('the type', () => {
       '.nav-badge: 11px',
       // The student detail's variant at 0.75em of the name (direction.md 68.2).
       '.sd-variant: 0.75em',
+      // The record card's text stand-in for the Pick Up! picture, the picture's size (63.4).
+      '.rr-pu.is-text: 18px',
       // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
       '.rr-event-line: 13px',
       '.rr-band-tab: 13px',
@@ -653,7 +655,6 @@ describe('the type', () => {
       '.rr-period-head: var(--size-2xs)',
       '.rr-card-meta: var(--size-2xs)',
       '.rr-pulls: var(--size-2xs)',
-      '.rr-chip: var(--size-2xs)',
       '.rr-result: var(--size-2xs)',
       '.rr-pick-meta: var(--size-2xs)',
       '.rr-recorded: var(--size-2xs)',
@@ -3005,9 +3006,50 @@ describe('the shared tag tones', () => {
     }
   });
 
+  it('gives muted its own colour per theme and reads its soft word at 4.5:1 (63.4, 69)', () => {
+    expect(onlyRule('.plate-tag.is-muted').get('--k-word')).toBe('var(--tag-muted-word)');
+    expect(onlyRule('.plate-tag.is-muted').get('--k-notch')).toBe('var(--tag-muted-notch)');
+    expect(FALLBACK.get('--tag-muted-word')).toBe('color-mix(in srgb, #66707e 82%, #000)');
+    for (const [theme, colour, word] of [
+      ['light', '#66707e', mix('#66707e', 82, '#000000')],
+      ['dark', '#9aa3b0', mix('#9aa3b0', 40, '#ffffff')],
+    ] as const) {
+      expect(tokens(theme).get('--tag-muted')).toBe(colour);
+      const body = mix(colour, 16, tokens(theme).get('--surface') ?? '');
+      expect(contrast(word, body), `muted ${theme}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('draws the banner kind rims of the record card from the kind colours (63.4)', () => {
+    expect(tokens('light').get('--rim-regular-top')).toBe('color-mix(in srgb, #1a72c9 55%, #fff)');
+    expect(tokens('dark').get('--rim-regular-top')).toBe('color-mix(in srgb, #1a72c9 85%, #fff)');
+    expect(tokens('light').get('--rim-limited-foot')).toBe('color-mix(in srgb, #c8346f 80%, #000)');
+    expect(tokens('dark').get('--rim-archive-foot')).toBe('color-mix(in srgb, #8a4fb0 60%, #000)');
+    expect(tokens('light').get('--rim-fes-top')).toBe('#fff3b0');
+    expect(tokens('dark').get('--rim-fes-foot')).toBe('#b38c00');
+    expect(
+      onlyRule('.rr-left .portrait-frame, .rr-stars .portrait:has(.rr-pu) .portrait-frame').get(
+        'inset',
+      ),
+    ).toBe('3px');
+  });
+
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
     expect(onlyRule('.plate-tag.is-regular').get('--k')).toBe('var(--tag-regular)');
     expect(onlyRule('.plate-tag.is-plain').get('padding')).toBe('0 11px');
     expect(onlyRule('.plate-tag.is-plain.is-s').get('padding')).toBe('0 9px');
+  });
+});
+
+describe('the record cards (63.4)', () => {
+  it('keeps a card and its text at the top when the grid row is taller (design, 1920)', () => {
+    expect(onlyRule('.rr-card').get('align-content')).toBe('start');
+    expect(onlyRule('.rr-card-text').get('align-content')).toBe('start');
+  });
+
+  it('gives the card name (an h4) the h3 look it had', () => {
+    const name = onlyRule('.page .rr-name');
+    expect(name.get('line-height')).toBe('1.2');
+    expect(name.get('letter-spacing')).toBe('var(--tracking-short)');
   });
 });

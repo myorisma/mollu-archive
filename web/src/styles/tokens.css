@@ -138,9 +138,6 @@
   --tag-regular: #1a72c9;
   --tag-welfare: #127a5f;
   --tag-archive: #8a4fb0;
-  /* The recruitment results (direction.md 69): 반천장 성공 good, 반천장 실패 bad. */
-  --tag-good: #1b7a50;
-  --tag-bad: #c0392f;
   --tag-info: light-dark(#2d4664, #7f9fc6);
   /* A soft tag (direction.md 69): its word, its notch and its lit band per theme; only 예정 (info)
      is soft so far. */
@@ -172,17 +169,55 @@
     color-mix(in srgb, #8a4fb0 40%, #fff)
   );
   --tag-archive-notch: light-dark(#8a4fb0, color-mix(in srgb, #8a4fb0 45%, #0b1622));
+  --tag-soft-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
+  /* 내 모집 기록's results and 스택 없음 (direction.md 63.4, 69): good and bad as the tones above,
+     muted soft only like info. */
+  --tag-good: #1b7a50;
   --tag-good-word: light-dark(
     color-mix(in srgb, #1b7a50 82%, #000),
     color-mix(in srgb, #1b7a50 40%, #fff)
   );
   --tag-good-notch: light-dark(#1b7a50, color-mix(in srgb, #1b7a50 45%, #0b1622));
+  --tag-bad: #c0392f;
   --tag-bad-word: light-dark(
     color-mix(in srgb, #c0392f 82%, #000),
     color-mix(in srgb, #c0392f 40%, #fff)
   );
   --tag-bad-notch: light-dark(#c0392f, color-mix(in srgb, #c0392f 45%, #0b1622));
-  --tag-soft-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
+  --tag-muted: light-dark(#66707e, #9aa3b0);
+  --tag-muted-word: light-dark(
+    color-mix(in srgb, #66707e 82%, #000),
+    color-mix(in srgb, #9aa3b0 40%, #fff)
+  );
+  --tag-muted-notch: light-dark(#66707e, color-mix(in srgb, #9aa3b0 45%, #0b1622));
+  /* The banner kind's rim on the record card's portraits (direction.md 63.4 "Kind rim"): the kind
+     colour (69) pale at the top and deep at the foot; 페스 its own yellows. */
+  --rim-regular-top: light-dark(
+    color-mix(in srgb, #1a72c9 55%, #fff),
+    color-mix(in srgb, #1a72c9 85%, #fff)
+  );
+  --rim-regular-foot: light-dark(
+    color-mix(in srgb, #1a72c9 80%, #000),
+    color-mix(in srgb, #1a72c9 60%, #000)
+  );
+  --rim-limited-top: light-dark(
+    color-mix(in srgb, #c8346f 55%, #fff),
+    color-mix(in srgb, #c8346f 85%, #fff)
+  );
+  --rim-limited-foot: light-dark(
+    color-mix(in srgb, #c8346f 80%, #000),
+    color-mix(in srgb, #c8346f 60%, #000)
+  );
+  --rim-archive-top: light-dark(
+    color-mix(in srgb, #8a4fb0 55%, #fff),
+    color-mix(in srgb, #8a4fb0 85%, #fff)
+  );
+  --rim-archive-foot: light-dark(
+    color-mix(in srgb, #8a4fb0 80%, #000),
+    color-mix(in srgb, #8a4fb0 60%, #000)
+  );
+  --rim-fes-top: light-dark(#fff3b0, #fff0a0);
+  --rim-fes-foot: light-dark(#c99a00, #b38c00);
   /* 가장 좋아함, the one pink gift grade (direction.md 68.8; contrast measured there). */
   --gift-best: light-dark(#b3305f, #ff9cc0);
   --warn: light-dark(#8a5300, #f2b14a);
@@ -466,11 +501,22 @@
     --tag-welfare-notch: #127a5f;
     --tag-archive-word: color-mix(in srgb, #8a4fb0 82%, #000);
     --tag-archive-notch: #8a4fb0;
+    --tag-soft-shine: rgb(255 255 255 / 0.6);
     --tag-good-word: color-mix(in srgb, #1b7a50 82%, #000);
     --tag-good-notch: #1b7a50;
     --tag-bad-word: color-mix(in srgb, #c0392f 82%, #000);
     --tag-bad-notch: #c0392f;
-    --tag-soft-shine: rgb(255 255 255 / 0.6);
+    --tag-muted: #66707e;
+    --tag-muted-word: color-mix(in srgb, #66707e 82%, #000);
+    --tag-muted-notch: #66707e;
+    --rim-regular-top: color-mix(in srgb, #1a72c9 55%, #fff);
+    --rim-regular-foot: color-mix(in srgb, #1a72c9 80%, #000);
+    --rim-limited-top: color-mix(in srgb, #c8346f 55%, #fff);
+    --rim-limited-foot: color-mix(in srgb, #c8346f 80%, #000);
+    --rim-archive-top: color-mix(in srgb, #8a4fb0 55%, #fff);
+    --rim-archive-foot: color-mix(in srgb, #8a4fb0 80%, #000);
+    --rim-fes-top: #fff3b0;
+    --rim-fes-foot: #c99a00;
     --gift-best: #b3305f;
     --warn: #8a5300;
     --warn-ground: #fff4dc;

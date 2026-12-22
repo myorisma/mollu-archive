@@ -5,6 +5,7 @@ import {
   bannerLabel,
   bannerStack,
   digitsOnly,
+  eventGroups,
   eventLine,
   filterPeriods,
   formOf,
@@ -19,6 +20,7 @@ import {
   removeCopy,
   requestOf,
   resultTags,
+  resultTiles,
   savedText,
   setNew,
   stackDistance,
@@ -479,5 +481,51 @@ describe('the ★3 picks (direction.md 72.2, 72.3; old-rule plan 6, 6.1, 7.3)', 
     expect(
       storedCount(record({ star3Count: 1 }), formOf(record({ star3Count: 1 }), { value: 0 })),
     ).toBeNull();
+  });
+});
+
+describe('the record card (63.4, 2026-12-22 rework)', () => {
+  it("groups a period's records by event, in the order they come, no event as its own group", () => {
+    const a = record({ banner: banner({ id: 1, event: { id: 5, name: '가 이벤트' } }) });
+    const b = record({ banner: banner({ id: 2, event: null }) });
+    const c = record({ banner: banner({ id: 3, event: { id: 5, name: '가 이벤트' } }) });
+    const d = record({ banner: banner({ id: 4, event: { id: 6, name: '나 이벤트' } }) });
+    const groups = eventGroups([a, b, c, d]);
+    expect(groups.map((group) => group.event?.name ?? null)).toEqual([
+      '가 이벤트',
+      null,
+      '나 이벤트',
+    ]);
+    expect(groups.map((group) => group.records.map((each) => each.banner.id))).toEqual([
+      [1, 3],
+      [2],
+      [4],
+    ]);
+  });
+
+  it("lists every ★3 once with its copies, this banner's pickup first", () => {
+    const copy = (studentId: number, kind: 'pickup' | 'otherPickup' | 'other', isNew = false) => ({
+      studentId,
+      kind,
+      pityTag: null,
+      tagSource: 'auto' as const,
+      isNew,
+    });
+    const tiles = resultTiles(
+      record({
+        students: [
+          copy(7, 'other'),
+          copy(8, 'otherPickup', true),
+          copy(101, 'pickup', true),
+          copy(7, 'other'),
+          copy(101, 'pickup', true),
+        ],
+      }),
+    );
+    expect(tiles).toEqual([
+      { studentId: 101, kind: 'pickup', count: 2, isNew: true },
+      { studentId: 7, kind: 'other', count: 2, isNew: false },
+      { studentId: 8, kind: 'otherPickup', count: 1, isNew: true },
+    ]);
   });
 });

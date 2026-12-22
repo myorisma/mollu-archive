@@ -14,7 +14,8 @@ export type TagTone =
   | 'archive'
   | 'info'
   | 'good'
-  | 'bad';
+  | 'bad'
+  | 'muted';
 type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon';
 
 /** Each glyph is drawn centred on (6, 6) in a 12 × 12 box. */
