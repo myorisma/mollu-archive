@@ -119,14 +119,38 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(current).toEqual([]);
     expect(next.map((group) => group.students[0].id)).toEqual([4]);
     expect(pickupRunLine(next[0], now)).toBe(LATE_LINE);
-    // It stays next before a later dated group (plan 5: late forecasts come first).
+    // It stays next before a later forecast (plan 5: late forecasts come first).
     const dated = item({
       group: 'upcoming',
       kind: 'pickup',
+      state: 'forecast',
       startsAt: '2026-12-22T02:00:00Z',
       students: [student(5, '자차')],
     });
     expect(homePickups([late, dated], now).next.map((group) => group.students[0].id)).toEqual([4]);
+  });
+
+  it('shows a confirmed upcoming pickup before a late forecast that never came', () => {
+    // Korea announced another pickup; the predicted one stays late on the server for days.
+    const late = item({
+      group: 'upcoming',
+      kind: 'pickup',
+      state: 'forecast',
+      late: true,
+      startsAt: '2026-12-10T02:00:00Z',
+      endsAt: '2026-12-24T02:00:00Z',
+      students: [student(4, '사아')],
+    });
+    const confirmed = item({
+      group: 'upcoming',
+      kind: 'pickup',
+      startsAt: '2026-12-18T02:00:00Z',
+      endsAt: '2027-01-01T02:00:00Z',
+      students: [student(5, '자차')],
+    });
+    const { next } = homePickups([late, confirmed], now);
+    expect(next.map((group) => group.students[0].id)).toEqual([5]);
+    expect(pickupRunLine(next[0], now)).toBe('12월 18일부터 · D-2');
   });
 
   // The update day: the forecast rerun and its pickup were due at 11:00, maintenance ran until

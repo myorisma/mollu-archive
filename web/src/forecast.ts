@@ -764,9 +764,10 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
 }
 
 /**
- * 픽업 학생 (design 62.7): the confirmed groups running now, and the next group: a late forecast
- * first (its predicted start passed with no Korean notice; it stays next as in the 미래시, plan 5),
- * else the earliest start after now (those sharing it), else a group with no Korean date.
+ * 픽업 학생 (design 62.7): the confirmed groups running now, and the next group, the earliest start
+ * (those sharing it) of: the confirmed upcoming groups, else the late forecasts (predicted start
+ * passed with no Korean notice; they stay next as in the 미래시, plan 5), else the other forecasts;
+ * else a group with no Korean date.
  */
 export function homePickups(
   items: readonly ForecastItem[],
@@ -779,8 +780,10 @@ export function homePickups(
     (group) => started(group) && (group.endsAt === null || new Date(group.endsAt) > now),
   );
   const ahead = groups.filter((group) => !started(group));
-  const late = ahead.filter((group) => group.startsAt !== null && group.late);
-  const dated = late.length > 0 ? late : ahead.filter((group) => group.startsAt !== null);
+  const withStart = ahead.filter((group) => group.startsAt !== null);
+  const confirmed = withStart.filter((group) => group.state === 'confirmed');
+  const late = withStart.filter((group) => group.late);
+  const dated = confirmed.length > 0 ? confirmed : late.length > 0 ? late : withStart;
   if (dated.length === 0) return { current, next: ahead.slice(0, 1) };
   const first = Math.min(...dated.map((group) => new Date(group.startsAt as string).getTime()));
   return {
