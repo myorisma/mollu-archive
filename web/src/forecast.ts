@@ -426,13 +426,32 @@ export function kindTone(kind: ForecastItem['kind']): string {
   }
 }
 
-/** The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order. */
-export const LANES = [
-  { tone: 'event', label: '이벤트' },
-  { tone: 'total', label: '총력전' },
-  { tone: 'grand', label: '대결전' },
-  { tone: 'other', label: '기타' },
-] as const;
+/**
+ * The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order, with the kinds
+ * each draws (user request 2026-12-22): 총력전 and 대결전 share a lane, each bar keeping its own
+ * colour; 제약해제결전 has its own; 기타 takes the rest but pickups, which the timeline leaves to the
+ * list.
+ */
+export const LANES: readonly {
+  key: string;
+  label: string;
+  kinds: readonly ForecastItem['kind'][] | null;
+}[] = [
+  { key: 'event', label: '이벤트', kinds: ['event'] },
+  { key: 'raid', label: '총력전·대결전', kinds: ['total_assault', 'grand_assault'] },
+  { key: 'floor', label: KIND_LABELS.multi_floor_raid, kinds: ['multi_floor_raid'] },
+  { key: 'other', label: '기타', kinds: null },
+];
+
+/**
+ * The kinds with a lane of their own, the pickup, which has no bar, and the main story, a mark in
+ * 기타 (it has no end).
+ */
+const NOT_OTHER = new Set<ForecastItem['kind']>([
+  'pickup',
+  'main_story',
+  ...LANES.flatMap((lane) => lane.kinds ?? []),
+]);
 
 /** 8 weeks at every width (43.5 item 5): a wide screen gets wider weeks, not a longer span. */
 export const WEEKS = 8;
@@ -452,13 +471,27 @@ export type Bar = {
 };
 
 /**
+ * A main story's release day (user decision 2026-12-22 "공개일만 표시"): a 3px tick at [at] (0 to 1)
+ * with the name beside it, right of the tick or, [flip], left of it, in sub-row [row]. [room]: the
+ * share of the 8 weeks free on that side, the most the name may take (cut with "…" past it).
+ */
+export type Mark = { item: ForecastItem; at: number; flip: boolean; row: number; room: number };
+
+/**
  * The 8 weeks from this week's Monday in Korea (AI pick): each week's Monday ("12/15") with the
  * month written at the first week of each month, the span's first and last days ("12월 8일",
  * "2월 1일"), today's place, and each lane's bars in start order. A row with no end lasts 14 days,
- * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup of its own goes in
- * 기타 (the four lanes have none of their own).
+ * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup has no bar. A
+ * 총력전 and a 대결전 that run at once stack in sub-rows of their lane (placeInRows). A main story
+ * is a mark in 기타 on its release day, none when that day is outside the 8 weeks; [markSpan] is a
+ * mark's drawn width (tick and whole name) as a share of the 8 weeks, measured on the screen (0
+ * before the first measure), which places its name (placeMarks).
  */
-export function timeline(items: ForecastItem[], now: Date) {
+export function timeline(
+  items: ForecastItem[],
+  now: Date,
+  markSpan: (item: ForecastItem) => number = () => 0,
+) {
   const today = seoulDay(now);
   const first = today - ((new Date(today * 86_400_000).getUTCDay() + 6) % 7);
   const place = (day: number) => Math.min(Math.max((day - first) / (WEEKS * 7), 0), 1);
@@ -475,11 +508,10 @@ export function timeline(items: ForecastItem[], now: Date) {
   const span = { from: dayText(first), to: dayText(first + WEEKS * 7 - 1) };
   const lanes = LANES.map((lane) => {
     const bars = items
-      .filter((item) => item.startsAt && kindTone(item.kind) === lane.tone)
-      .concat(
-        lane.tone === 'other'
-          ? items.filter((item) => item.startsAt && item.kind === 'pickup')
-          : [],
+      .filter(
+        (item) =>
+          item.startsAt &&
+          (lane.kinds ? lane.kinds.includes(item.kind) : !NOT_OTHER.has(item.kind)),
       )
       .map((item) => {
         const start = seoulDay(item.startsAt as string);
@@ -494,7 +526,20 @@ export function timeline(items: ForecastItem[], now: Date) {
       })
       .filter((bar) => bar.to > bar.from)
       .sort((a, b) => a.from - b.from || a.to - b.to);
-    return { ...lane, ...placeInRows(bars) };
+    const placed = placeInRows(bars);
+    if (lane.kinds) return { ...lane, ...placed, marks: [] as Mark[] };
+    const days = items
+      .filter((item) => item.kind === 'main_story' && item.startsAt)
+      .map((item) => ({ item, day: seoulDay(item.startsAt as string) }))
+      .filter(({ day }) => day >= first && day < first + WEEKS * 7)
+      .sort((a, b) => a.day - b.day);
+    return {
+      ...lane,
+      ...placeMarks(
+        placed,
+        days.map(({ item, day }) => ({ item, at: place(day), span: markSpan(item) })),
+      ),
+    };
   });
   return { weeks, span, today: place(today), lanes };
 }
@@ -514,6 +559,45 @@ export function placeInRows(bars: Omit<Bar, 'row'>[]): { bars: Bar[]; rows: numb
     return { ...bar, row };
   });
   return { bars: placed, rows: Math.max(ends.length, 1) };
+}
+
+/**
+ * Marks among a lane's placed bars: each takes the first sub-row where its name is free of the bars
+ * and the marks before it, right of the tick or else left of it; else a new sub-row, on the side
+ * with room, or the wider side when the name fits neither (AI pick, 2026-12-22).
+ */
+export function placeMarks(
+  placed: { bars: Bar[]; rows: number },
+  marks: { item: ForecastItem; at: number; span: number }[],
+): { bars: Bar[]; rows: number; marks: Mark[] } {
+  const taken: { from: number; to: number; row: number }[] = [...placed.bars];
+  let rows = placed.rows;
+  const free = (from: number, to: number, row: number) =>
+    from >= 0 &&
+    to <= 1 &&
+    taken.every((one) => one.row !== row || one.to <= from || to <= one.from);
+  const out = marks.map(({ item, at, span }) => {
+    let spot: { row: number; flip: boolean } | null = null;
+    for (let row = 0; row < rows && !spot; row++) {
+      if (free(at, at + span, row)) spot = { row, flip: false };
+      else if (free(at - span, at, row)) spot = { row, flip: true };
+    }
+    if (!spot) {
+      const flip = at + span > 1 && (at - span >= 0 || at > 1 - at);
+      spot = { row: rows, flip };
+      rows += 1;
+    }
+    const from = spot.flip ? Math.max(at - span, 0) : at;
+    taken.push({ from, to: spot.flip ? at : Math.min(at + span, 1), row: spot.row });
+    return { item, at, ...spot, room: spot.flip ? at : 1 - at };
+  });
+  return { bars: placed.bars, rows, marks: out };
+}
+
+/** "2부 Vol.1 4장, 1월 8일 공개": a mark read aloud, the whole name and its release day. */
+export function markLabel(item: ForecastItem): string {
+  const day = seoul(item.startsAt as string);
+  return `${shortName(item)}, ${day.month}월 ${day.day}일 공개`;
 }
 
 /** What the next round of a kind is: the first upcoming row of it with a start. */

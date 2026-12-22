@@ -8,6 +8,7 @@ import {
   groupForecast,
   isNewPickup,
   kindOnly,
+  markLabel,
   pickupBand,
   pickupHeadLine,
   pickupOrder,
@@ -270,11 +271,12 @@ describe('timeline (43.5 item 5)', () => {
 
   it('lays the bars in four lanes, clipped to the weeks; a fallback line has none', () => {
     const { lanes } = timeline(sampleForecast().items, NOW);
-    expect(lanes.map((lane) => [lane.label, lane.bars.length])).toEqual([
-      ['이벤트', 3],
-      ['총력전', 1],
-      ['대결전', 1],
-      ['기타', 4],
+    expect(lanes.map((lane) => [lane.label, lane.bars.map((bar) => bar.item.kind)])).toEqual([
+      ['이벤트', ['event', 'event', 'event']],
+      ['총력전·대결전', ['total_assault', 'grand_assault']],
+      ['제약해제결전', ['multi_floor_raid']],
+      // The sample's main story came out on 11-24, before the span: no mark (2026-12-22).
+      ['기타', []],
     ]);
     // Open since 11-24, so it starts at the left edge; it ends 12-08, eight days in.
     const [open] = lanes[0].bars;
@@ -283,6 +285,112 @@ describe('timeline (43.5 item 5)', () => {
     expect(open.before).toBe(true);
     expect(open.after).toBe(false);
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
+  });
+
+  it('draws no pickup bar: a pickup stays in the list only (2026-12-22)', () => {
+    const forecast = sampleForecast();
+    expect(forecast.items.some((each) => each.kind === 'pickup' && each.startsAt)).toBe(true);
+    const { lanes } = timeline(forecast.items, NOW);
+    expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.kind === 'pickup')).toBe(
+      false,
+    );
+  });
+
+  it('stacks a 총력전 and a 대결전 that run at once in two sub-rows of their one lane', () => {
+    const { lanes } = timeline(
+      [
+        item({
+          kind: 'total_assault',
+          startsAt: '2026-12-08T02:00:00Z',
+          endsAt: '2026-12-15T02:00:00Z',
+        }),
+        item({
+          kind: 'grand_assault',
+          startsAt: '2026-12-10T02:00:00Z',
+          endsAt: '2026-12-17T02:00:00Z',
+        }),
+        // After both ended: back in the first sub-row.
+        item({
+          kind: 'grand_assault',
+          startsAt: '2026-12-22T02:00:00Z',
+          endsAt: '2026-12-29T02:00:00Z',
+        }),
+      ],
+      NOW,
+    );
+    const raids = lanes.find((lane) => lane.label === '총력전·대결전');
+    expect(raids?.rows).toBe(2);
+    expect(raids?.bars.map((bar) => [bar.item.kind, bar.row])).toEqual([
+      ['total_assault', 0],
+      ['grand_assault', 1],
+      ['grand_assault', 0],
+    ]);
+  });
+
+  describe('a main story is a mark on its release day, not a bar (2026-12-22)', () => {
+    const story = (startsAt: string) =>
+      item({
+        kind: 'main_story',
+        startsAt,
+        mainStory: { part: 2, volume: 'Vol.1', chapter: 4 },
+      });
+    const arena = (startsAt: string, endsAt: string) =>
+      item({ kind: 'tactical_challenge', startsAt, endsAt });
+    // [span]: the mark's measured width (tick and name) as a share of the 8 weeks.
+    const other = (items: ForecastItem[], span = 0.1) =>
+      timeline(items, NOW, () => span).lanes.find((lane) => lane.label === '기타');
+
+    it('marks the day in the 기타 lane, the name to its right', () => {
+      const lane = other([story('2026-12-15T02:00:00Z')]);
+      expect(lane?.bars).toEqual([]);
+      expect(lane?.marks).toHaveLength(1);
+      // 12-15 is 15 days after 11-30.
+      expect(lane?.marks[0].at).toBeCloseTo(15 / 56);
+      expect(lane?.marks[0]).toMatchObject({ flip: false, row: 0 });
+      expect(lane?.marks[0].room).toBeCloseTo(41 / 56);
+    });
+
+    it('puts the name left of the mark where the right side lacks room', () => {
+      // 1-20 is 51 days in: 5/56 of room on the right, under the 0.2 the name needs.
+      const [mark] = other([story('2027-01-20T02:00:00Z')], 0.2)?.marks ?? [];
+      expect(mark).toMatchObject({ flip: true, row: 0 });
+      expect(mark.room).toBeCloseTo(51 / 56);
+    });
+
+    it('flips beside a bar that would cover the name, before taking a new sub-row', () => {
+      const lane = other([
+        story('2026-12-15T02:00:00Z'),
+        arena('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
+      ]);
+      expect(lane?.rows).toBe(1);
+      expect(lane?.marks[0]).toMatchObject({ flip: true, row: 0 });
+    });
+
+    it('takes a sub-row of its own when neither side is free', () => {
+      const lane = other([
+        story('2026-12-15T02:00:00Z'),
+        arena('2026-12-10T02:00:00Z', '2026-12-14T02:00:00Z'),
+        arena('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
+      ]);
+      expect(lane?.rows).toBe(2);
+      expect(lane?.marks[0]).toMatchObject({ flip: false, row: 1 });
+    });
+
+    it('takes the wider side when the name fits neither (it is cut with "…" there)', () => {
+      const [mark] = other([story('2027-01-20T02:00:00Z')], 1.2)?.marks ?? [];
+      expect(mark).toMatchObject({ flip: true });
+      expect(mark.room).toBeCloseTo(51 / 56);
+    });
+
+    it('leaves out one released before the span, or after it', () => {
+      expect(other([story('2026-11-24T02:00:00Z'), story('2027-01-25T02:00:00Z')])?.marks).toEqual(
+        [],
+      );
+    });
+
+    it('is read as the whole name, the day in 월 and 일, and 공개', () => {
+      expect(markLabel(story('2027-01-08T02:00:00Z'))).toBe('2부 Vol.1 4장, 1월 8일 공개');
+    });
   });
 
   it('draws a 전술대항전 in the 기타 lane (52.6)', () => {
@@ -356,7 +464,7 @@ describe('placeInRows (43.3 sub-rows)', () => {
       ],
       NOW,
     );
-    const total = lanes.find((lane) => lane.tone === 'total');
+    const total = lanes.find((lane) => lane.key === 'raid');
     expect(total?.bars.map((each) => [each.item.assault?.bossName, each.row])).toEqual([
       ['먼저', 0],
       ['나중', 1],
@@ -380,7 +488,7 @@ describe('placeInRows (43.3 sub-rows)', () => {
       ],
       NOW,
     );
-    const total = lanes.find((lane) => lane.tone === 'total');
+    const total = lanes.find((lane) => lane.key === 'raid');
     expect(total?.rows).toBe(1);
   });
 

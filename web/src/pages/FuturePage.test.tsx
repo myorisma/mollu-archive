@@ -604,6 +604,47 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     );
   });
 
+  it('names the four lanes and keeps a pickup out of the timeline but in the list (2026-12-22)', async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+
+    const band = await screen.findByRole('region', { name: '8주 일정' });
+    expect([...band.querySelectorAll('.future-lane-name')].map((name) => name.textContent)).toEqual(
+      ['이벤트', '총력전·대결전', '제약해제결전', '기타'],
+    );
+    expect(band.querySelector('.future-bar.k-pickup')).toBeNull();
+    expect(band.textContent).not.toContain('시험학생라');
+    const list = container.querySelector('.future-rows') as HTMLElement;
+    expect(list.querySelector('.future-row.k-pickup')?.textContent).toContain('시험학생라');
+  });
+
+  it('draws a main story as a mark read as its name and release day (2026-12-22)', async () => {
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'upcoming',
+        kind: 'main_story',
+        startsAt: '2027-01-08T02:00:00Z',
+        mainStory: { part: 2, volume: 'Vol.9 시험 편', chapter: 3, half: 'second' },
+      }),
+    );
+    stubFetch(json(forecast));
+    render(<App />);
+
+    const band = await screen.findByRole('region', { name: '8주 일정' });
+    // One mark: the sample's other main story came out before the span.
+    const marks = band.querySelectorAll('.future-mark');
+    expect(marks).toHaveLength(1);
+    expect(band.querySelector('.future-bar.k-other')?.textContent ?? '').not.toContain('Vol.');
+    const [mark] = marks;
+    expect(mark.querySelector('.visually-hidden')?.textContent).toBe(
+      '2부 Vol.9 시험 편 3장 후반, 1월 8일 공개',
+    );
+    const name = mark.querySelector('.future-mark-label');
+    expect(name?.getAttribute('aria-hidden')).toBe('true');
+    expect(name?.textContent).toBe('2부 Vol.9 시험 편 3장 후반');
+  });
+
   it('says "아직 보여 줄 일정이 없습니다." with nothing to show, and draws no group', async () => {
     stubFetch(json(sampleForecast({ items: [], hiddenKinds: [] })));
     render(<App />);

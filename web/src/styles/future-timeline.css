@@ -1,6 +1,6 @@
 /* The 8 weeks (43.5 item 5): one horizontal timeline at every width, in a --paper box between the
-   intro and the list. The weeks share the box past the 4.5rem lane names, each at least 5.5rem, so
-   the box scrolls sideways only under about 48.5rem, from this week. */
+   intro and the list. The weeks share the box past the lane names (--lane-name, 6rem: "총력전·대결전" on one
+   line), each at least 5.5rem, so the box scrolls sideways only under about 50rem, from this week. */
 .future-timeline {
   container-type: inline-size;
   display: grid;
@@ -32,14 +32,15 @@
 }
 
 .future-htl {
-  --week: max(5.5rem, (100cqi - 4.5rem) / 8);
+  --lane-name: 6rem;
+  --week: max(5.5rem, (100cqi - var(--lane-name)) / 8);
   overflow-x: auto;
   padding-bottom: 4px;
 }
 
 .future-weeks {
   position: relative;
-  width: calc(4.5rem + 8 * var(--week));
+  width: calc(var(--lane-name) + 8 * var(--week));
   font-size: var(--size-2xs);
   font-weight: 700;
 }
@@ -48,7 +49,7 @@
 .future-week-heads {
   display: grid;
   grid-template-columns: repeat(8, var(--week));
-  margin-left: 4.5rem;
+  margin-left: var(--lane-name);
   color: var(--ink-muted);
   line-height: 1.5rem;
   white-space: nowrap;
@@ -70,7 +71,7 @@
 /* A lane is as tall as its sub-rows (--rows), each 1.75rem. */
 .future-lane {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  grid-template-columns: var(--lane-name) minmax(0, 1fr);
   height: calc(var(--rows) * 1.75rem);
 }
 
@@ -120,11 +121,11 @@
   line-height: calc(1.75rem - 6px);
 }
 
-/* The label ("‹" and the name) sticks right of the 4.5rem lane names while the timeline scrolls,
+/* The label ("‹" and the name) sticks right of the lane names while the timeline scrolls,
    so a bar that began left of the view still shows its name; cut with "…" where it does not fit. */
 .future-bar-label {
   position: sticky;
-  left: 4.5rem;
+  left: var(--lane-name);
   display: block;
   box-sizing: border-box;
   width: fit-content;
@@ -150,6 +151,41 @@
   outline: 1px dashed var(--kc);
   outline-offset: -1px;
   background: color-mix(in srgb, var(--kc) 8%, var(--paper));
+}
+
+/* A main story's release day (2026-12-22): the bar's 3px kind edge alone, no tint, with the name
+   beside it in the bar's type; flipped, the edge on the right and the name left of it. Tick and
+   name are one target, at least 24px wide. It takes the room on its side (max-width, set inline);
+   the name is cut with "…" only past that (the whole name is in the hidden text). */
+.future-mark {
+  position: absolute;
+  top: calc(var(--row) * 1.75rem + 3px);
+  box-sizing: border-box;
+  display: flex;
+  min-width: 24px;
+  height: calc(1.75rem - 6px);
+  padding: 0 4px;
+  border-left: 3px solid var(--kc);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: calc(1.75rem - 6px);
+  white-space: nowrap;
+}
+
+.future-mark.is-flip {
+  justify-content: flex-end;
+  border-right: 3px solid var(--kc);
+  border-left: 0;
+}
+
+.future-mark.is-forecast {
+  border-style: dashed;
+}
+
+.future-mark-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .future-lanes > .future-today {
