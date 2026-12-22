@@ -24,6 +24,7 @@ const NONE: Icons = {
   comingSoon: {},
   gacha: {},
   school: {},
+  giftGrade: {},
 };
 
 const SPRITES: Icons = {

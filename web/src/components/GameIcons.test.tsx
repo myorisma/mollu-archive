@@ -46,6 +46,7 @@ const ICONS: Icons = {
   comingSoon: {},
   gacha: {},
   school: {},
+  giftGrade: {},
 };
 
 beforeEach(() => {

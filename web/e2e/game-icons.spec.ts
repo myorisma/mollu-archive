@@ -39,6 +39,7 @@ test('the icons api names every picture, and a picture is served as png', async 
     gacha: { pickup: null, new: null },
     // The run's students have no school yet, and no emblem row is filled.
     school: {},
+    giftGrade: { best: null, love: null, like: null },
   });
 
   const picture = await request.get(`/images/${uiIconKey('terrain', 'street')}`);
