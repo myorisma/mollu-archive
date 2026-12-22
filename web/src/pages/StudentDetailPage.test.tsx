@@ -377,12 +377,16 @@ describe('프로필 (68.8)', () => {
     });
     await open('/students/101?tab=profile');
     const gifts = screen.getByRole('region', { name: '좋아하는 선물' });
-    const tiles = within(gifts).getAllByRole('listitem');
+    const tiles = within(gifts.querySelector('.sd-gifts') as HTMLElement).getAllByRole('listitem');
     expect(tiles.map((li) => li.textContent)).toEqual([
       '선물 둘가장 좋아함',
       '선물 하나좋아함',
       '선물 셋좋아함',
     ]);
+    // The legend line above the grid (68.14): each grade present, its word and count.
+    expect([...gifts.querySelectorAll('.sd-gift-legend > li')].map((li) => li.textContent)).toEqual(
+      ['가장 좋아함 1', '좋아함 2'],
+    );
     // No face address yet (shortcut) and no gift icon: no img at all.
     expect(gifts.querySelector('img')).toBeNull();
   });

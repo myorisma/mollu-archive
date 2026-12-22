@@ -6,6 +6,13 @@
   color: var(--link-hover);
 }
 
+/* 예정 (direction.md 69): the shared tag at the picture's top left, 4px in. */
+.book-card > .plate-tag {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+}
+
 /* 지형 적성 (68.1): the terrain plate over the rank plate, then the muted line of what applies. */
 .book-terrain > .segments + .segments {
   margin-top: 6px;

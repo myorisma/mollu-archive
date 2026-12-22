@@ -1,6 +1,6 @@
 import type { FavoriteGift, StudentDetail } from '../../api';
 import { schoolName } from '../../studentBook';
-import { giftLabel, giftsInOrder, paragraphs } from '../../studentDetail';
+import { GIFT_GRADES, giftLabel, giftsInOrder, paragraphs } from '../../studentDetail';
 import { maskStyle } from '../GameIcons';
 import { useFace, usePicture } from '../StudentFace';
 
@@ -63,6 +63,20 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
         {gifts.length > 0 && (
           <section className="sd-card" aria-labelledby="sd-gifts-title">
             <h2 id="sd-gifts-title">좋아하는 선물</h2>
+            {/* The legend (68.14): each grade present, its face, word and count. */}
+            <ul className="sd-gift-legend">
+              {GIFT_GRADES.map(({ grade, label }) => {
+                const count = gifts.filter((gift) => gift.grade === grade).length;
+                return (
+                  count > 0 && (
+                    <li key={grade} className={`sd-gift-grade is-${grade}`}>
+                      <GradeFace url={GRADE_FACES[grade]} />
+                      {label} <b>{count}</b>
+                    </li>
+                  )
+                );
+              })}
+            </ul>
             <ul className="sd-gifts">
               {gifts.map((gift) => (
                 <GiftTile key={gift.id} gift={gift} />
@@ -76,10 +90,10 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
 }
 
 /**
- * The face before each gift's grade word (68.8), by grade.
+ * Each grade's cafe face (68.14), on the tiles and in the legend.
  *
- * shortcut: no source yet; the addresses will come from a new `GET /icons` group (a separate
- * server PR). Until then every tile shows the grade word alone.
+ * shortcut: no source yet; the addresses come from `GET /icons` giftGrade (PR 372). Until then
+ * every tile shows its grade word.
  */
 const GRADE_FACES: Partial<Record<FavoriteGift['grade'], string | null>> = {};
 
@@ -97,16 +111,25 @@ function SchoolEmblem({ url }: { url: string | null | undefined }) {
   return <span className="game-icon is-large" style={maskStyle(shown)} aria-hidden="true" />;
 }
 
+/**
+ * A gift (68.14): its icon with the grade's face on it, its name; the grade word is hidden text
+ * (", 좋아함") while the face shows, and shown while there is none.
+ */
 function GiftTile({ gift }: { gift: FavoriteGift }) {
   const icon = useFace(gift.iconUrl);
+  const face = useFace(GRADE_FACES[gift.grade]);
   return (
     <li className="sd-gift">
-      {icon.src && <img className="sd-gift-icon" src={icon.src} alt="" onError={icon.fail} />}
-      {gift.name && <span className="sd-gift-name">{gift.name}</span>}
-      <span className={`sd-gift-grade is-${gift.grade}`}>
-        <GradeFace url={GRADE_FACES[gift.grade]} />
-        {giftLabel(gift.grade)}
+      <span className="sd-gift-pic">
+        {icon.src && <img className="sd-gift-icon" src={icon.src} alt="" onError={icon.fail} />}
+        {face.src && <img className="sd-gift-face" src={face.src} alt="" onError={face.fail} />}
       </span>
+      {gift.name && <span className="sd-gift-name">{gift.name}</span>}
+      {face.src ? (
+        <span className="visually-hidden">, {giftLabel(gift.grade)}</span>
+      ) : (
+        <span className={`sd-gift-grade is-${gift.grade}`}>{giftLabel(gift.grade)}</span>
+      )}
     </li>
   );
 }

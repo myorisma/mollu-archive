@@ -82,7 +82,7 @@ test('the menu opens 학생부: 예정 first, marked 예정, every card a link',
   await expect(cards(page).nth(0)).toHaveAccessibleName(/^라마바 ?, 예정$/);
   await expect(cards(page).nth(1)).toHaveAccessibleName(/^가나다 ?, 예정$/);
   await expect(cards(page).nth(0)).toHaveAttribute('href', '/students/95002');
-  await expect(main(page).locator('.portrait-badge')).toHaveText(['예정', '예정']);
+  await expect(main(page).locator('.book-card .plate-tag')).toHaveText(['예정', '예정']);
   // Hover turns the name --link-hover (68.1 "Card").
   const name = cards(page).nth(2).locator('.portrait-base');
   const rest = await name.evaluate((e) => getComputedStyle(e).color);

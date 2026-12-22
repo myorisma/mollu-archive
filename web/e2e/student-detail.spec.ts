@@ -48,12 +48,22 @@ const cutLines = (lines: Locator) =>
   lines.evaluateAll((all) =>
     all
       .filter((e) => {
-        const range = document.createRange();
-        range.selectNodeContents(e);
-        // Visually hidden words (1px boxes) are not drawn lines.
-        const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 1);
-        const tops = new Set(rects.map((rect) => Math.round(rect.top)));
-        return tops.size > 1 || e.scrollWidth > e.clientWidth + 1;
+        // The drawn text only: a visually hidden word is not a line, and boxes (icons) are not text.
+        const rects: DOMRect[] = [];
+        const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.parentElement?.closest('.visually-hidden') || !node.textContent?.trim())
+            continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          rects.push(...Array.from(range.getClientRects()));
+        }
+        // A second line starts below the first one's bottom.
+        const wraps =
+          rects.length > 1 &&
+          Math.max(...rects.map((rect) => rect.top)) >=
+            Math.min(...rects.map((rect) => rect.bottom)) - 1;
+        return wraps || e.scrollWidth > e.clientWidth + 1;
       })
       .map((e) => e.textContent),
   );
@@ -66,7 +76,7 @@ test('the tabs keep one growth state; a 폼 swap keeps the tab, one history entr
   await page.goto('/students');
   await page.goto('/students/96001');
   await expect(tab(page, '능력치')).toHaveAttribute('aria-selected', 'true');
-  await main(page).getByRole('button', { name: '레벨 줄이기' }).click();
+  await main(page).getByRole('button', { name: '레벨 낮추기' }).click();
   await expect(main(page).getByRole('textbox', { name: '레벨' })).toHaveValue('89');
   await expect(main(page).getByText('Lv90·고유 무기 ★1부터 적용')).toBeVisible();
 
@@ -114,6 +124,9 @@ for (const width of [320, 390, 768, 1440, 1920]) {
     await expect(main(page).locator('.sd-base')).toHaveText('세리나');
     expect(await cutLines(main(page).locator('.sd-base, .sd-variant'))).toEqual([]);
     expect(await cutLines(main(page).locator('.sd-badges > li'))).toEqual([]);
+    expect(await cutLines(main(page).locator('.sd-tags .plate-tag, .sd-terrain > li'))).toEqual([]);
+    // 장비 values stay whole beside their stat names (68.12).
+    expect(await cutLines(main(page).locator('.sd-item-stat b'))).toEqual([]);
     expect(await cutLines(main(page).locator('.sd-form-plate > .segment'))).toEqual([]);
     expect(await cutLines(main(page).locator('.sd-tab'))).toEqual([]);
     expect(await cutLines(main(page).locator('.sd-tactic-link a'))).toEqual([]);

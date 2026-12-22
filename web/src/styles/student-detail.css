@@ -1082,10 +1082,25 @@
   color: var(--stack-limited);
 }
 
-.sd-gift-face {
+.sd-gift-grade > .sd-gift-face {
   width: 20px;
   height: 20px;
   object-fit: contain;
+}
+
+/* The legend line over the grid (68.14): each grade's face, word and count. */
+.sd-gift-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.sd-gift-legend b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .sd-gifts {
@@ -1105,11 +1120,27 @@
   text-align: center;
 }
 
-.sd-gift-icon {
+/* The gift's place: its icon, the grade's face at the bottom right (decoration). */
+.sd-gift-pic {
+  position: relative;
   width: 64px;
   height: 64px;
   border-radius: var(--radius-m);
   background: var(--mist);
+}
+
+.sd-gift-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sd-gift-pic > .sd-gift-face {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
   object-fit: contain;
 }
 
