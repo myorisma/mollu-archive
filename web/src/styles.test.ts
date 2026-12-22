@@ -308,6 +308,23 @@ describe('the 미래시 kind colour', () => {
     expect(setters).not.toContain('.future-next > li');
   });
 
+  it('kind word never wraps', () => {
+    expect(onlyRule('.future-k').get('white-space')).toBe('nowrap');
+  });
+
+  it.each(['light', 'dark'] as const)(
+    '%s: the text "New" is the page paper on --focus, at least 4.5:1',
+    (theme) => {
+      const rule = onlyRule('.pickup-new.is-text');
+      expect(rule.get('background')).toBe('var(--focus)');
+      expect(rule.get('color')).toBe('var(--paper)');
+      const values = tokens(theme);
+      expect(
+        contrast(values.get('--paper') ?? '', values.get('--focus') ?? ''),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it('words are 35% kind colour over --ink', () => {
     expect(onlyRule('.future-k').get('color')).toBe(
       'color-mix(in srgb, var(--kc) 35%, var(--ink))',
