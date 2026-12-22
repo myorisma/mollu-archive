@@ -390,3 +390,41 @@ for (const [width, n, rows] of [
     expect(cards.map((card) => card.headOneLine)).toEqual(cards.map(() => true));
   });
 }
+
+// Side by side, a card with fewer stat lines keeps its spare room at the bottom: in one row the
+// slot lines (신발 − T10 +) and the item names share their top edges.
+for (const [width, n] of [
+  [1440, 3],
+  [1920, 4],
+] as const) {
+  test(`at ${width} ${n} 장비 cards side by side line up their slot lines and names`, async ({
+    page,
+  }) => {
+    const student = GEAR[n];
+    await page.route(`**/api/v1/students/${student.id}`, (route) =>
+      route.fulfill({ json: student }),
+    );
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(`/students/${student.id}`);
+    await expect(main(page).locator('.sd-item')).toHaveCount(n);
+    const cards = await main(page)
+      .locator('.sd-item')
+      .evaluateAll((items) =>
+        items.map((li) => {
+          const top = (selector: string) =>
+            Math.round((li.querySelector(selector) as Element).getBoundingClientRect().top);
+          return {
+            row: Math.round(li.getBoundingClientRect().top),
+            head: top('.sd-item-head'),
+            name: top('.sd-item-name'),
+          };
+        }),
+      );
+    for (const card of cards) {
+      const row = cards.filter((other) => other.row === card.row);
+      expect(row.length).toBeGreaterThan(1);
+      expect(row.map((other) => other.head)).toEqual(row.map(() => card.head));
+      expect(row.map((other) => other.name)).toEqual(row.map(() => card.name));
+    }
+  });
+}

@@ -806,9 +806,12 @@
   object-fit: contain;
 }
 
+/* Side by side the cards of a row are one height: a card with fewer stat lines keeps the spare
+   room at the bottom, so the slot lines and names of the row line up. */
 .sd-item-text {
   display: grid;
   flex: 1;
+  align-content: start;
   gap: 2px;
   align-self: stretch;
   min-width: 0;
