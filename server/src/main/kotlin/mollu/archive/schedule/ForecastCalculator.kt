@@ -199,31 +199,34 @@ class ForecastCalculator(
      *
      * - A season without an entered end runs until the next one starts: the next confirmed Korean
      *   season, else the prediction ([Row.endForecast]); with neither it has no end and stays open.
+     * - A prediction at or before [now] is dropped, and the open season is late (design 5.14).
      * - After the event and pickup rows are final, as the prediction reads their Korean dates.
      */
     private fun tacticalChallenges() {
         val seasons = kr.filter { it.kind == ScheduleKind.TACTICAL_CHALLENGE }.sortedBy { it.span.start }
         val predicted = nextTacticalChallenge(seasons)
+        val passed = predicted != null && predicted.span.start <= now
+        val shown = predicted.takeUnless { passed }
         for (entry in seasons) {
             if (entry.span.end != null) {
                 rows += Row.confirmed(entry)
                 continue
             }
             val next = seasons.firstOrNull { it.span.start > entry.span.start }?.span?.start
-            val end = next ?: predicted?.span?.start
+            val end = next ?: shown?.span?.start
             rows +=
                 Row.confirmed(entry.copy(span = Span(entry.span.start, end))).also {
                     it.endForecast = next == null && end != null
+                    it.endLate = next == null && passed
                 }
         }
-        predicted?.let { rows += it }
+        shown?.let { rows += it }
     }
 
     /**
      * Plan 2026-12-22 3.2: the first Japanese season (by start) whose anchor's Korean date is after
      * the last Korean start; numbered the last Korean season + 1, always 예상. None when no Korean
-     * season has started, a confirmed one is still to start, nothing qualifies, or the date is not
-     * after [now].
+     * season has started, a confirmed one is still to start, or nothing qualifies.
      */
     private fun nextTacticalChallenge(seasons: List<StoredEntry>): Row? {
         val lastStart = seasons.lastOrNull()?.span?.start ?: return null
@@ -236,7 +239,6 @@ class ForecastCalculator(
                 .sortedBy { it.span.start }
                 .firstNotNullOfOrNull { j -> anchorStart(j)?.takeIf { it > lastStart }?.let { j to it } }
                 ?: return null
-        if (start <= now) return null
         return Row.forecast(
             ScheduleKind.TACTICAL_CHALLENGE,
             Span(start, null),
@@ -267,20 +269,23 @@ class ForecastCalculator(
                 r.state == ForecastState.FORECAST &&
                     r.jpStart?.let { Duration.between(japan.span.start, it).abs() <= EVENT_PICKUP_WINDOW } == true
             }
-        return firstHolding(derived, students)
-            ?: firstHolding(pickups.filter { it.span.start > japan.span.start }, students)
+        val later = pickups.filter { it.span.start > japan.span.start }
+        // Later, an exact start wins over an earlier one that also holds an unrelated banner.
+        return firstHolding(derived) { it.containsAll(students) }
+            ?: firstHolding(later) { it == students }
+            ?: firstHolding(later) { it.containsAll(students) }
     }
 
-    /** The first start whose pickup rows together hold all [students]. */
+    /** The first start whose pickup rows' students together pass [holds]. */
     private fun firstHolding(
         pickups: List<Row>,
-        students: Set<Int>,
+        holds: (Set<Int>) -> Boolean,
     ): Instant? =
         pickups
             .groupBy { it.span.start }
             .toSortedMap()
             .entries
-            .firstOrNull { (_, rs) -> rs.flatMap { r -> r.students.map { it.studentId } }.containsAll(students) }
+            .firstOrNull { (_, rs) -> holds(rs.flatMap { r -> r.students.map { it.studentId } }.toSet()) }
             ?.key
 
     /** Main story chapters pair by part, volume, chapter and half with the Japan items of Japan notices (4.1). */
@@ -786,7 +791,7 @@ class ForecastCalculator(
         val started = span.start <= now
         row.group =
             if (row.state == ForecastState.CONFIRMED && started) ForecastGroup.ONGOING else ForecastGroup.UPCOMING
-        row.late = row.state == ForecastState.FORECAST && started
+        row.late = (row.state == ForecastState.FORECAST && started) || row.endLate
         return true
     }
 
@@ -932,6 +937,9 @@ class ForecastCalculator(
 
         /** A Korean 전술 대회 season whose end is the predicted next season's start (2026-12-22 3.3). */
         var endForecast = false
+
+        /** An open 전술 대회 season whose predicted next start has passed: shown as [late]. */
+        var endLate = false
 
         /** A Korean assault round from the season list: [season] is its Global number, if any. */
         var fromSeason = false

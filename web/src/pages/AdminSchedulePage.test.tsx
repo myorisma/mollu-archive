@@ -706,4 +706,31 @@ describe('the 전술 대회 anchor pick', () => {
       '기준 이벤트 900 (900)',
     );
   });
+
+  it('hides the picks once the draft is edited, until the next preview', async () => {
+    serve({
+      'POST /api/v1/admin/schedule/preview': () =>
+        Response.json({
+          notice: {
+            sourceUrl: JP_URL,
+            noticeDate: '2026-10-01',
+            region: 'jp',
+            savedAt: null,
+            entries: [{ ...season(), endsAt: null, afterMaintenance: false }],
+          },
+          names: NAMES,
+        }),
+      'GET /api/v1/forecast': () => Response.json(sampleForecast({ items: [] })),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: draft() } });
+    fireEvent.click(button('미리보기'));
+    await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+
+    fireEvent.change(draftField(), { target: { value: `${draft()} ` } });
+    expect(screen.queryByRole('group', { name: '전술 대회 시즌 20 기준' })).toBeNull();
+    fireEvent.click(button('미리보기'));
+    await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+  });
 });

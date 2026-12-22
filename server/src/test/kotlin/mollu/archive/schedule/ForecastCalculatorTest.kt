@@ -1238,7 +1238,7 @@ class ForecastCalculatorTest {
     }
 
     @Test
-    fun `a predicted start at or before now is dropped, and the running season has no end`() {
+    fun `a predicted start at or before now is dropped, and the running season has no end and is late`() {
         val entries =
             listOf(
                 tactical(11, "2026-09-08T11:00"),
@@ -1254,10 +1254,16 @@ class ForecastCalculatorTest {
             assertEquals(ForecastGroup.ONGOING, running.group)
             assertEquals(Span(kst("2026-09-08T11:00"), null), running.span)
             assertEquals(false, running.endForecast)
+            // The predicted next start has passed with no Korean season yet (5.14).
+            assertTrue(running.late)
         }
-        // Before the anchor's date, the prediction stands.
+        // Before the anchor's date, the prediction stands and the running season is not late.
         val before = calculate(now = kst("2026-12-10T10:59"), events = events, entries = entries)
         assertEquals(2, before.items.count { it.kind == ScheduleKind.TACTICAL_CHALLENGE })
+        assertEquals(false, before.items.first { it.kind == ScheduleKind.TACTICAL_CHALLENGE }.late)
+        // With no prediction at all the open season is not late.
+        val alone = calculate(now = kst("2026-12-15T12:00"), entries = listOf(tactical(11, "2026-09-08T11:00")))
+        assertEquals(false, alone.items.single().late)
     }
 
     @Test
@@ -1347,6 +1353,15 @@ class ForecastCalculatorTest {
             next(
                 entry(pickup(PickupRunType.RERUN, 501), "2026-12-20T11:00", "2027-01-03T11:00"),
                 entry(pickup(PickupRunType.RERUN, 502, 503), "2026-12-20T11:00", "2027-01-03T11:00"),
+            ),
+        )
+        // An earlier start that only contains the students (another banner of one of them) loses to a
+        // later start of exactly them.
+        assertEquals(
+            kst("2026-12-27T11:00"),
+            next(
+                entry(pickup(PickupRunType.RERUN, 501, 502, 600), "2026-12-20T11:00", "2027-01-03T11:00"),
+                entry(pickup(PickupRunType.RERUN, 501, 502), "2026-12-27T11:00", "2027-01-10T11:00"),
             ),
         )
         // Split over two starts: none.

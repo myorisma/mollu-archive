@@ -211,9 +211,10 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
   });
 
   // Plan 2026-12-22-tactical-challenge-jp-forecast 3.4.
-  it('writes 진행 중 for a 전술 대회 season with no end, and 예상 for a predicted end', async () => {
-    const season = (endsAt: string | null, endForecast: boolean) =>
+  it('writes 다음 시즌까지 for a 전술 대회 season with no end, and 예상 for a predicted end', async () => {
+    const season = (endsAt: string | null, endForecast: boolean, late = false) =>
       item({
+        late,
         group: 'ongoing',
         kind: 'tactical_challenge',
         startsAt: '2026-09-08T02:00:00Z',
@@ -225,9 +226,19 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
     let [running, next] = within(await panel('전술 대회'))
       .getAllByRole('listitem')
       .map(said);
-    expect(running).toMatch(/^진행 중 전술 대회 /);
-    expect(running).not.toMatch(/남음|까지/);
+    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
+    expect(running).not.toMatch(/남음|오늘/);
     expect(next).toBe('전술 대회 일정 없음');
+    cleanup();
+
+    // The predicted next start has passed: still 다음 시즌까지, no count.
+    stubFetch([season(null, false, true)]);
+    render(<App />);
+    [running] = within(await panel('전술 대회'))
+      .getAllByRole('listitem')
+      .map(said);
+    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
+    expect(running).not.toMatch(/남음|오늘|늦어지고/);
     cleanup();
 
     stubFetch([
@@ -251,7 +262,7 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
     [running, next] = within(await panel('전술 대회'))
       .getAllByRole('listitem')
       .map(said);
-    expect(running).toMatch(/^12월 24일 11:00까지 예상 8일 남음 전술 대회 /);
+    expect(running).toMatch(/^12월 24일까지 예상 8일 남음 전술 대회 /);
     expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
     expect(next).toContain('시즌 12');
   });

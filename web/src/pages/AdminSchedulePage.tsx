@@ -396,7 +396,8 @@ function DraftSection({
           caption="미리보기"
         />
       )}
-      {preview && preview.answer.notice.region === 'jp' && (
+      {/* An edit after the preview hides the picks until the next one: a pick rewrites the previewed text. */}
+      {preview && preview.text === text && preview.answer.notice.region === 'jp' && (
         <AnchorPicks
           entries={preview.answer.notice.entries}
           names={preview.answer.names}
