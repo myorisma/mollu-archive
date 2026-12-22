@@ -187,6 +187,7 @@
 
 .future-mark.is-flip.is-forecast {
   border-right-style: dashed;
+  border-left-style: none;
 }
 
 .future-mark-label {
