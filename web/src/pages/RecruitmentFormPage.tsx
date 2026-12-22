@@ -49,6 +49,7 @@ import {
   MEMO_MAX,
   manualReasonText,
   numberOf,
+  oneFormPerStudent,
   type PityTag,
   periodText,
   pickupNames,
@@ -102,6 +103,8 @@ export function RecruitmentFormPage() {
 
 type Context = {
   students: Map<number, Student>;
+  /** The picker's students: one per student, of two 폼 the one the banners name. */
+  oneForm: Student[];
   names: TacticNames;
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
@@ -138,9 +141,11 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       bannerId === null ? null : fetchRecruitmentRecord(bannerId, controller.signal),
     ])
       .then(([all, list, opened]) => {
+        const oneForm = oneFormPerStudent(all.students);
         setContext({
           students: new Map(all.students.map((student) => [student.id, student])),
-          names: new TacticNames(all.students, []),
+          oneForm,
+          names: new TacticNames(oneForm, []),
           banners: new Map(
             list.periods.flatMap((period) =>
               period.records.map((record) => [record.banner.id, record.banner] as const),
@@ -711,7 +716,7 @@ function StarPart({
       {choosing && (
         <StudentPicker
           title="★3 학생 고르기"
-          choices={[...context.students.values()]
+          choices={context.oneForm
             .filter((student) => student.starGrade === 3)
             .map((student) => ({ student }))}
           toNamed={(student) => context.names.student(student.id)}
