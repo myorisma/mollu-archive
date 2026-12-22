@@ -70,7 +70,15 @@ class SchaleDbParser(
                         files.localization,
                         files.items,
                         welfareStudents(students),
-                    ).let { it.copy(problems = it.problems + details.problems()) },
+                    ).let { schedule ->
+                        // One ERROR per unreadable file: no clubs problem when the names already failed.
+                        val extra =
+                            details.problems().filter {
+                                it.source != SchaleDbDetailParser.CLUBS ||
+                                    schedule.eventNames != null
+                            }
+                        schedule.copy(problems = schedule.problems + extra)
+                    },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,

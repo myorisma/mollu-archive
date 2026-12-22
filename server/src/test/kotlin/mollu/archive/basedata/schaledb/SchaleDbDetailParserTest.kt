@@ -332,6 +332,28 @@ class SchaleDbDetailParserTest {
     }
 
     @Test
+    fun `a good localization file without a Club map is a clubs problem, an unusable one is not`() {
+        val noClub =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = SchaleDbFixtures.text("""{"EventName": {"901": "이름"}}"""),
+                ),
+            )
+        assertFalse(noClub.clubsRead)
+        assertEquals(listOf(SchaleDbDetailParser.CLUBS), noClub.schedule.problems.map { it.source })
+
+        val noNames =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = SchaleDbFixtures.text("""{"UI": {}}"""),
+                ),
+            )
+        assertEquals(listOf("eventNames"), noNames.schedule.problems.map { it.source })
+    }
+
+    @Test
     fun `without the items file there are no gifts and the import is told`() {
         val data =
             parse(
