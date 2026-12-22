@@ -26,6 +26,9 @@ enum class ScheduleReason(
     // The notice.
     INVALID_SOURCE_URL("invalidSourceUrl"),
     INVALID_DATE("invalidDate"),
+
+    /** An update notice dated after today in Korea (plan 2026-12-22-home-update-news, 3.2). */
+    FUTURE_DATE("futureDate"),
     NO_ENTRIES("noEntries"),
     TOO_MANY("tooMany"),
 
@@ -76,6 +79,13 @@ enum class ScheduleProblemCode(
     SCHEDULE_REJECTED(HttpStatus.BAD_REQUEST, "scheduleRejected", "The draft breaks the rules."),
     BASELINES_REJECTED(HttpStatus.BAD_REQUEST, "baselinesRejected", "A Japan base date breaks the rules."),
     NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "scheduleNoticeNotFound", "No entries of that notice."),
+    UPDATE_NOTICE_REJECTED(HttpStatus.BAD_REQUEST, "updateNoticeRejected", "The update notice breaks the rules."),
+    UPDATE_NOTICE_DUPLICATE(
+        HttpStatus.CONFLICT,
+        "updateNoticeDuplicate",
+        "An update notice of that address is stored.",
+    ),
+    UPDATE_NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "updateNoticeNotFound", "No update notice of that ID."),
 }
 
 /**
@@ -91,19 +101,30 @@ data class ScheduleAdminProblem(
     val code: String,
     /** 400 only. */
     val errors: List<ScheduleError>?,
+    /** `updateNoticeDuplicate` only: the stored notice of that address. */
+    val existing: UpdateNoticeView? = null,
 ) {
     companion object {
         fun of(
             code: ScheduleProblemCode,
             errors: List<ScheduleError>? = null,
+            existing: UpdateNoticeView? = null,
         ): ScheduleAdminProblem =
-            ScheduleAdminProblem(code.status.reasonPhrase, code.status.value(), code.detail, code.code, errors)
+            ScheduleAdminProblem(
+                code.status.reasonPhrase,
+                code.status.value(),
+                code.detail,
+                code.code,
+                errors,
+                existing,
+            )
     }
 }
 
 class ScheduleException(
     val code: ScheduleProblemCode,
     val errors: List<ScheduleError>? = null,
+    val existing: UpdateNoticeView? = null,
 ) : RuntimeException(code.code)
 
 /**
