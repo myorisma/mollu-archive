@@ -370,7 +370,7 @@ tasks.register<JavaExec>("uploadUiGiftGrade") {
 }
 
 // `mollu brand-marks <folder> [store]`: uploads the official X and YouTube marks (x-black.png,
-// x-white.png and youtube.png at the folder's top, the owners' files renamed) into brand/ of the asset
+// x-white.svg and youtube.png at the folder's top, the owners' files renamed) into brand/ of the asset
 // store (spec 11.1, design standard 74), as uploadUiGiftGrade. -PbrandFolder=<folder> is required.
 tasks.register<JavaExec>("uploadBrandMarks") {
     description = "Uploads the official X and YouTube marks from a local folder (-PbrandFolder=<folder>)."

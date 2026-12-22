@@ -83,6 +83,7 @@ object PictureUpload {
                 val problem =
                     when {
                         picture.format == ImageFormat.PNG -> PngChunks.problem(bytes)
+                        picture.format == ImageFormat.SVG -> SvgCheck.problem(bytes)
                         !picture.format.hasSignature(bytes) -> "is not an ${picture.format.extension.uppercase()} file"
                         else -> null
                     }

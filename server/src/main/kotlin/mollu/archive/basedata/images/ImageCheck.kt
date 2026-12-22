@@ -60,6 +60,18 @@ enum class ImageFormat(
         "an MP4 ftyp box",
         "mp4",
     ),
+
+    /**
+     * SVG text, with no fixed first bytes. Only the X logo of the home's 공식 링크 (spec 11.1), uploaded
+     * and never copied over HTTP; the upload checks its text ([SvgCheck]) and its SHA-256 pin.
+     */
+    SVG(
+        "image/svg+xml",
+        StudentIconFailureReason.BAD_SIGNATURE,
+        emptyList(),
+        "SVG text",
+        "svg",
+    ),
     ;
 
     private val mediaType: MediaType = MediaType.parseMediaType(contentType)

@@ -180,7 +180,7 @@ call "%GRADLE%" -p "%ROOT%server" --console=plain uploadUiGiftGrade "-PgiftGrade
 exit /b %ERRORLEVEL%
 
 :gradle_uploadBrandMarks
-rem The local folder (with x-black.png, x-white.png and youtube.png) is required; the store is storage\assets by default, or s3://<bucket>/.
+rem The local folder (with x-black.png, x-white.svg and youtube.png) is required; the store is storage\assets by default, or s3://<bucket>/.
 if "%~2"=="" goto usage
 if "%~3"=="" goto gradle_uploadBrandMarks_default
 call "%GRADLE%" -p "%ROOT%server" --console=plain uploadBrandMarks "-PbrandFolder=%~2" "-PbrandStore=%~3"
@@ -344,7 +344,7 @@ echo   ui-sprites-fill  Record the uploaded formation card and undo pictures, th
 echo   coming-soon ^<folder^> [store]  Upload the coming-soon clip from a local folder (soon-video.mp4) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gacha ^<folder^> [store]  Upload the future page pickup zone pictures from a local folder (pickup.png, new.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gift-grade ^<folder^> [store]  Upload the student detail gift-grade faces from a local folder (best.png, love.png, like.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   brand-marks ^<folder^> [store]  Upload the home official X and YouTube marks from a local folder (x-black.png, x-white.png, youtube.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
+echo   brand-marks ^<folder^> [store]  Upload the home official X and YouTube marks from a local folder (x-black.png, x-white.svg, youtube.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners-fill  Record the uploaded boss banners in the dev database
 echo   boss-art ^<insane^|lobby-bg^> ^<source^> [store]  Upload the My tactics card boss pictures from a local folder (source: file:^<folder^> with ^<boss key^>.png or ^<boss key^>-^<terrain^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
