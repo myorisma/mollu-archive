@@ -621,26 +621,28 @@
   color: var(--server-tag-jp-word);
 }
 
-/* 메인 스토리 (71.4): one row per server, the chapter key art (or its plate) in a 16:9 box, then
-   the text. The box is 9rem in a wide stack, 7rem in a narrow one, 6rem in a phone-wide panel. */
+/* 메인 스토리 (71.4): one item per server, the chapter key art (or its plate) in a 16:9 box and the
+   text. The panel's content width picks the form: two tiles (picture on top) from 28rem; under
+   that, one tile per server on a one-column home and rows (7rem picture) on a two-column one,
+   with the name under the picture and tag below 21rem. */
 .home-story {
   container: home-story / inline-size;
 }
 
 .home-story-rows {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .home-story-row {
-  --story-pic-width: 9rem;
   display: grid;
-  grid-template-columns: var(--story-pic-width) minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
 }
 
 .home-story-pic {
@@ -674,20 +676,63 @@
 
 .home-story-plate b {
   color: var(--ink);
-  font-size: var(--size-lg);
+  font-size: var(--size-xl);
   font-weight: 700;
   white-space: nowrap;
 }
 
-@container home-stack (inline-size < 30rem) {
-  .home-story-row {
-    --story-pic-width: 7rem;
+@container home-story (inline-size >= 28rem) {
+  .home-story-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container home-story (inline-size < 22rem) {
-  .home-story-row {
-    --story-pic-width: 6rem;
+@container home (inline-size >= 60rem) {
+  @container home-story (inline-size < 28rem) {
+    .home-story-rows {
+      gap: 12px;
+    }
+
+    .home-story-row {
+      grid-template-columns: 7rem minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+    }
+
+    .home-story-plate b {
+      font-size: var(--size-lg);
+    }
+  }
+
+  @container home-story (inline-size < 21rem) {
+    .home-story-row {
+      grid-template-rows: auto auto;
+      row-gap: 4px;
+    }
+
+    .home-story-row > .home-story-pic {
+      grid-row: 1 / span 2;
+    }
+
+    .home-story-row > .home-story-text {
+      display: contents;
+    }
+
+    .home-story-tags {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: end;
+    }
+
+    .home-story-text > small {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
+    }
+
+    .home-story-text > :is(b, .home-story-title, .home-story-original) {
+      grid-column: 1 / -1;
+    }
   }
 }
 

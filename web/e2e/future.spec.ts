@@ -425,8 +425,21 @@ for (const theme of THEMES) {
           ]
             .filter((each) => each.scrollWidth > each.clientWidth)
             .map((each) => each.textContent);
+          // A cut name still keeps one line and carries the whole name in its title (71.4).
+          const wrapped = [
+            ...document.querySelectorAll(
+              '.home-story-text :is(b, .home-story-title, .home-story-original)',
+            ),
+          ]
+            .filter(
+              (each) =>
+                each.getClientRects().length !== 1 ||
+                (each.scrollWidth > each.clientWidth && each.getAttribute('title') === null),
+            )
+            .map((each) => each.textContent);
           return {
             cut,
+            wrapped,
             panel: rect(document.querySelector('.home-story'))?.height ?? 0,
             panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
             region: [...document.querySelectorAll('.home-story .home-server-tag')].map(
@@ -438,6 +451,7 @@ for (const theme of THEMES) {
           `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth})`,
         );
         expect(measured.region).toEqual(['한국', '일본']);
+        expect(measured.wrapped).toEqual([]);
         expect(measured.cut).toEqual([]);
         await page.unroute('**/api/v1/home');
       }

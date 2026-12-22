@@ -50,27 +50,33 @@ const JP_NEWS = [
   NOTICE('jp', 1, '【新規コンテンツ】「テスト試験BETA」について'),
 ];
 
-function home(count: number, empty: 'none' | 'jp'): Home {
+const KR_STORY: Home['mainStory']['kr'] = {
+  part: 1,
+  volume: 'Vol.4 가짜바노그의 토끼 편',
+  chapter: 3,
+  startsAt: '2026-12-01T02:00:00Z',
+  pictureUrl: '/images/stories/main-volume/fake-4.webp',
+};
+
+function home(
+  count: number,
+  empty: 'none' | 'jp',
+  story: Home['mainStory'] = {
+    kr: KR_STORY,
+    jp: {
+      part: 2,
+      volume: 'Ex. 가짜추적 편',
+      chapter: 3,
+      startsAt: '2026-11-27T02:00:00Z',
+      pictureUrl: null,
+    },
+  },
+): Home {
   return {
     birthdays: birthdays(count),
     updateNotes: [],
     updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
-    mainStory: {
-      kr: {
-        part: 1,
-        volume: 'Vol.4 가짜바노그의 토끼 편',
-        chapter: 3,
-        startsAt: '2026-12-01T02:00:00Z',
-        pictureUrl: '/images/stories/main-volume/fake-4.webp',
-      },
-      jp: {
-        part: 2,
-        volume: 'Ex. 가짜추적 편',
-        chapter: 3,
-        startsAt: '2026-11-27T02:00:00Z',
-        pictureUrl: null,
-      },
-    },
+    mainStory: story,
     tacticalChallengeNext: null,
   };
 }
@@ -109,6 +115,43 @@ async function open(page: Page, data: Home, items: ForecastItem[]): Promise<void
   await page.evaluate(() => document.fonts.ready);
 }
 
+/**
+ * The 메인 스토리 form (71.4): "tiles" (picture on top, two side by side), "tile" (picture on top,
+ * one per server under each other), "rows" (picture beside tag, name and date) or "rows-under"
+ * (the name under the picture and tag, at the panel's full width). Also each item's width.
+ */
+function storyForm(page: Page) {
+  return page.evaluate(() => {
+    const box = (element: Element | null) => element?.getBoundingClientRect() as DOMRect;
+    const rows = [...document.querySelectorAll('.home-story-row')].map((row) => ({
+      row: box(row),
+      pic: box(row.querySelector('.home-story-pic')),
+      tags: box(row.querySelector('.home-story-tags')),
+      name: box(row.querySelector('.home-story-text b')),
+    }));
+    const first = rows[0];
+    const onTop = first.pic.bottom <= first.tags.top + 0.5;
+    const form = onTop
+      ? rows.length > 1 && Math.round(rows[1].row.top) === Math.round(first.row.top)
+        ? 'tiles'
+        : 'tile'
+      : Math.abs(first.name.left - first.pic.left) < 1
+        ? 'rows-under'
+        : 'rows';
+    const panel = document.querySelector('.home-story') as HTMLElement;
+    const style = getComputedStyle(panel);
+    const content =
+      panel.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
+    return {
+      form,
+      widths: rows.map((each) => Math.round(each.row.width)),
+      content: Math.round(content),
+    };
+  });
+}
+
 /** The bottoms of both columns, the panels that scroll sideways and the names that are cut. */
 function measure(page: Page) {
   return page.evaluate(() => {
@@ -133,7 +176,8 @@ function measure(page: Page) {
 }
 
 for (const theme of THEMES) {
-  for (const width of [1920, 1440]) {
+  // 1280 is the 60rem edge (rows with the name under the picture); 1366 the next common width.
+  for (const width of [1920, 1440, 1366, 1280]) {
     for (const count of [15, 8]) {
       test(`71.2 at ${width} in ${theme} with ${count} birthdays both columns end together`, async ({
         page,
@@ -162,6 +206,35 @@ for (const theme of THEMES) {
       });
     }
   }
+}
+
+// 71.2 from 71.4's tiles: at 1920 one tile alone (one server only, or both on the same chapter)
+// keeps the first column's width, shows its plate, and both columns still end together.
+for (const count of [15, 8]) {
+  test(`71.2 at 1920 with ${count} birthdays one tile alone keeps a column and ends level`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    const cases = [
+      { name: 'one server', story: { kr: KR_STORY, jp: null } },
+      { name: 'same chapter', story: { kr: KR_STORY, jp: KR_STORY } },
+    ];
+    for (const each of cases) {
+      await open(page, home(count, 'none', each.story), tactical(true));
+      const story = page.getByRole('region', { name: '메인 스토리' });
+      await expect(story.locator('.home-story-plate b')).toHaveText(['3장']);
+      const shape = await storyForm(page);
+      expect(shape.form, each.name).toBe('tile');
+      expect(Math.abs(shape.widths[0] - (shape.content - 16) / 2), each.name).toBeLessThanOrEqual(
+        1,
+      );
+      const measured = await measure(page);
+      expect(measured.right, each.name).toBe(measured.left);
+      expect(measured.sideways, each.name).toEqual([]);
+      expect(measured.names, each.name).toEqual([]);
+      await page.unrouteAll({ behavior: 'wait' });
+    }
+  });
 }
 
 // 71.3: 이번 달 생일 shows every card in one row; 공식 링크 sits beside it, or under it at full
@@ -199,10 +272,19 @@ for (const [width, count, beside] of [
   });
 }
 
-// 71.4 and 71.5 at the phone width too: the names whole, each update line 44px tall, a long title
-// cut on one line with the whole title in its title and its link's name.
-for (const width of [1920, 1440, 390]) {
-  test(`71.4 and 71.5 at ${width}: a plate per server, update lines one line each`, async ({
+// 71.4 and 71.5 at every measured width: the form the panel's content width picks, the names whole,
+// no sideways scroll, each update line 44px tall, a long title cut on one line with the whole
+// title in its title and its link's name.
+for (const [width, form] of [
+  [1920, 'tiles'],
+  [1440, 'rows-under'],
+  [1366, 'rows-under'],
+  [1280, 'rows-under'],
+  [1000, 'tiles'],
+  [390, 'tile'],
+  [320, 'tile'],
+] as const) {
+  test(`71.4 and 71.5 at ${width}: ${form}, a plate per server, update lines one line each`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -215,14 +297,17 @@ for (const width of [1920, 1440, 390]) {
     const rows = await story
       .locator('.home-story-row')
       .evaluateAll((each) => each.map((row) => Math.round(row.getBoundingClientRect().height)));
-    // Both rows the same height (the 16:9 box sets it).
+    expect((await storyForm(page)).form).toBe(form);
+    // Both items the same height (the 16:9 box sets it).
     expect(Math.abs(rows[0] - rows[1])).toBeLessThanOrEqual(1);
     const lines = await page.locator('.home-updates-lines li').evaluateAll((each) =>
       each.map((line) => {
         const title = line.querySelector('.home-updates-title') as HTMLElement;
         return {
-          height: Math.round(line.getBoundingClientRect().height),
-          oneLine: title.getBoundingClientRect().height < 30,
+          // The line box without its top rule; one 44px line, not two.
+          height: line.clientHeight,
+          oneLine:
+            title.getClientRects().length === 1 && title.getBoundingClientRect().height <= 44,
         };
       }),
     );
@@ -232,6 +317,8 @@ for (const width of [1920, 1440, 390]) {
     const link = page.getByRole('link', { name: `${long} (새 탭)` });
     await expect(link).toHaveAttribute('title', long);
     await expect(link).toHaveAttribute('target', '_blank');
-    expect((await measure(page)).names).toEqual([]);
+    const measured = await measure(page);
+    expect(measured.names).toEqual([]);
+    expect(measured.sideways).toEqual([]);
   });
 }
