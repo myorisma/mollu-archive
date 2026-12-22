@@ -546,9 +546,15 @@ function ChapterPicture({
               if (onPick(option.key)) setClicked({ key: option.key, from: value });
             }}
           />
-          {option.label}
-          {option.tag && <span className="hint"> {option.tag}</span>}
-          {option.url && <img className="schedule-picture" src={option.url} alt="" />}
+          <span className="schedule-picture-key" title={option.label}>
+            {option.label}
+          </span>
+          {(option.tag || option.url) && (
+            <span className="schedule-picture-extra">
+              {option.tag && <span className="hint"> {option.tag}</span>}
+              {option.url && <img className="schedule-picture" src={option.url} alt="" />}
+            </span>
+          )}
         </label>
       ))}
       {own.length === 0 && <p className="hint">이 지역 그림이 아직 없어요.</p>}
