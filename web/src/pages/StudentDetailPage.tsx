@@ -429,6 +429,7 @@ function Pictures({
         <ZoomFrame
           key={full.src}
           src={full.src}
+          box={student.portraitBox ?? undefined}
           onError={() => {
             // Missing for this visit (plan 5.3): back to 상반신, the switch goes, and a focus that
             // was on it goes to the name.

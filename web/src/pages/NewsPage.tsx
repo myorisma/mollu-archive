@@ -22,6 +22,7 @@ export function NewsPage() {
       <h1 ref={heading} tabIndex={-1}>
         {NEWS_TITLE}
       </h1>
+      {NEWS.length === 0 && <p className="news-empty">아직 올린 소식이 없습니다.</p>}
       {NEWS.map((entry) => (
         <section key={entry.id} className="news-entry" aria-labelledby={entry.id}>
           <h2 id={entry.id} tabIndex={-1}>

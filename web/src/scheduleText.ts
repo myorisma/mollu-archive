@@ -15,6 +15,7 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   unknownKind: '알 수 없는 종류(kind)입니다.',
   invalidSourceUrl: '공지 주소가 그 지역의 공식 공지 주소로 시작하지 않습니다.',
   invalidDate: '날짜는 YYYY-MM-DD 형식의 실제 날짜여야 합니다.',
+  futureDate: '오늘보다 늦은 날짜입니다.',
   noEntries: '항목이 하나도 없습니다.',
   tooMany: '개수가 너무 많습니다.',
   kindNotForRegion:

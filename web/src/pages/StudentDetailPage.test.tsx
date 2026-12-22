@@ -507,6 +507,41 @@ function sized(width: number, height: number, part: number) {
 }
 
 describe('wide screen (user 2026-12-22)', () => {
+  it('opens the 전신 frame fitted to the portraitBox of the student', async () => {
+    sized(1600, 1000, 600);
+    // Every observed box is 400 × 600: the 전신 frame's size here.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe() {
+          this.callback(
+            [{ contentRect: { width: 400, height: 600 } } as ResizeObserverEntry],
+            this as unknown as ResizeObserver,
+          );
+        }
+        disconnect() {}
+      },
+    );
+    serve({
+      'GET /api/v1/students/101': () =>
+        Response.json({
+          ...FORM_1,
+          portraitBox: { x: 300, y: 500, w: 400, h: 1000, centerX: 500 },
+        }),
+    });
+    await open('/students/101');
+    const img = document.querySelector('.sd-zoom img') as HTMLImageElement;
+    Object.defineProperty(img, 'naturalWidth', { value: 1000 });
+    Object.defineProperty(img, 'naturalHeight', { value: 2000 });
+    await act(async () => {
+      fireEvent.load(img);
+      await settle();
+    });
+    // 1000 × 2000 fits as 300 × 600; the 1000px box fills 92% of the height: × 1.84.
+    expect(screen.getByRole('group', { name: '전신 그림, 184%' })).toBeTruthy();
+  });
+
   it('follows the new student part after a failed 폼 load and 다시 시도', async () => {
     sized(1600, 1000, 600);
     const observed: Element[] = [];

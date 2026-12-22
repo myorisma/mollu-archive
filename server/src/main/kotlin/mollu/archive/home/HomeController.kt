@@ -19,6 +19,7 @@ import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleNames
 import mollu.archive.schedule.ScheduleRegion
 import mollu.archive.schedule.TacticalChallengeDetails
+import mollu.archive.schedule.UpdateNotices
 import mollu.archive.schedule.entryView
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
@@ -36,6 +37,8 @@ data class HomeResponse(
     val birthdays: List<HomeBirthday>,
     /** The latest three Korean notices of the confirmed schedule, newest first. */
     val updateNotes: List<HomeUpdateNote>,
+    /** The latest three official update notices per server (plan 2026-12-22-home-update-news, 3.3). */
+    val updateNews: HomeUpdateNews,
     /** The latest main story chapter per region (spec 8, 11.1 v1.210). */
     val mainStory: HomeMainStory,
     /**
@@ -86,6 +89,19 @@ data class HomeBirthday(
     val imageUrl: String?,
 )
 
+data class HomeUpdateNews(
+    val kr: List<HomeUpdateNewsItem>,
+    val jp: List<HomeUpdateNewsItem>,
+)
+
+data class HomeUpdateNewsItem(
+    /** The official notice title as it is (user decision 2026-12-22). */
+    val title: String,
+    /** `YYYY-MM-DD`. */
+    val noticeDate: String,
+    val sourceUrl: String,
+)
+
 data class HomeUpdateNote(
     val sourceUrl: String,
     /** `YYYY-MM-DD`. */
@@ -110,7 +126,8 @@ class HomeController(
     @ApiResponse(
         responseCode = "200",
         description =
-            "This Korean month's birthdays, the latest three Korean schedule notices, the latest main story " +
+            "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update " +
+                "notices per server, the latest main story " +
                 "chapter per region and the predicted next 전술 대회 season.",
         content = [MediaContent(schema = Schema(implementation = HomeResponse::class))],
     )
@@ -129,6 +146,7 @@ class HomeService(
         return HomeResponse(
             birthdays(now),
             updateNotes(entries, rows),
+            updateNews(),
             mainStory(rows, now),
             tacticalChallengeNext(now),
             officialMarks(dsl, assets),
@@ -185,6 +203,15 @@ class HomeService(
                     names = entries.names(rows.map { it.details }),
                 )
             }
+    }
+
+    /** Plan 2026-12-22-home-update-news 3.3: per server the latest [NEWS] by notice date, then the later entered. */
+    private fun updateNews(): HomeUpdateNews {
+        val notices = UpdateNotices(dsl)
+
+        fun of(region: ScheduleRegion) =
+            notices.latest(region, NEWS).map { HomeUpdateNewsItem(it.title, it.noticeDate, it.sourceUrl) }
+        return HomeUpdateNews(of(ScheduleRegion.KR), of(ScheduleRegion.JP))
     }
 
     /**
@@ -246,6 +273,7 @@ class HomeService(
     companion object {
         private val KST: ZoneId = ZoneId.of("Asia/Seoul")
         private const val NOTES = 3
+        private const val NEWS = 3
         private val COSTUME = Regex("""^(.+)\((.+)\)$""")
     }
 }
