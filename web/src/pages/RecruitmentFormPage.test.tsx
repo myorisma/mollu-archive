@@ -168,16 +168,16 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     // on a picker tile from 1.
     const tagOf = (button: HTMLElement) =>
       button.querySelector('.rr-count-badge .plate-tag')?.className;
-    expect(tagOf(tiles[0])).toBe('plate-tag is-info is-soft is-s');
+    expect(tagOf(tiles[0])).toBe('plate-tag is-info is-soft is-s is-plain');
     expect(within(tiles[0]).getByText('×2')).toBeTruthy();
     // The tag is seen, not read: the name says "{n}명" (design 72.3, review item 9).
     expect(tiles[0].querySelector('.rr-count-badge')?.getAttribute('aria-hidden')).toBe('true');
     expect(tagOf(tiles[1])).toBeUndefined();
     const grid = screen.getByRole('list', { name: '★3 학생' });
     const pickerKoto = within(grid).getByRole('button', { name: '코토네 추가' });
-    expect(tagOf(pickerKoto)).toBe('plate-tag is-info is-soft is-s');
+    expect(tagOf(pickerKoto)).toBe('plate-tag is-info is-soft is-s is-plain');
     expect(tagOf(within(grid).getByRole('button', { name: '미카 추가' }))).toBe(
-      'plate-tag is-info is-soft is-s',
+      'plate-tag is-info is-soft is-s is-plain',
     );
     expect(
       tagOf(within(grid).getByRole('button', { name: '학생가(수영복) 추가' })),
