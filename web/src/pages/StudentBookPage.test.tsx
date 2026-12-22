@@ -314,4 +314,37 @@ describe('학생부 (direction.md 68.1)', () => {
       expect(within(again).getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true');
     expect(again.querySelector('.book-note')?.textContent).toBe('야외에서 SS');
   });
+
+  it('draws a long school name short, the full name its accessible name and title', async () => {
+    const list = [...STUDENTS, student(40, '사차', { school: 'Tokiwadai' })];
+    serve(() => Response.json({ students: list, anyReleasedOn: true }));
+    await open();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    const chip = within(panel).getByRole('button', { name: '토키와다이 중학교' });
+    expect(spoken(chip)).toBe('토키와다이 중학교');
+    expect(chip.querySelector('[aria-hidden="true"]')?.textContent).toBe('토키와다이');
+    expect(chip.getAttribute('title')).toBe('토키와다이 중학교');
+    expect(
+      within(panel).getByRole('button', { name: '아비도스' }).getAttribute('title'),
+    ).toBeNull();
+  });
+
+  it('drops an address school no student has once the list is in, in place of the entry', async () => {
+    serve(list);
+    const router = await open('/students?school=Sakugawa&school=Abydos');
+    expect(router.state.location.search).toBe('?school=Abydos');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(cardNames()).toEqual(['가나']);
+  });
+
+  it('names the two 지형 적성 plates, the rule line their description', async () => {
+    serve(list);
+    await open();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    const note = panel.querySelector('.book-note') as HTMLElement;
+    for (const name of ['지형', '적성 등급']) {
+      const plate = within(panel).getByRole('group', { name });
+      expect(plate.getAttribute('aria-describedby')).toBe(note.id);
+    }
+  });
 });

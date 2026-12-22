@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { uiIconKey } from './global-setup';
 import { applyDarkTheme } from './theme-attribute';
 
 // 학생부 in the browser (spec 7 "학생부"; Step 12 plan 5.1; direction.md 68.1): every student as a
@@ -36,13 +37,38 @@ const made = (id: number, name: string, changes: Record<string, unknown> = {}): 
   ...changes,
 });
 
-/** 40 students: two 예정, one SPECIAL with a short alias, the long names, the rest plain. */
+/** Every school code with a short name, the long ones among them, and one for 그 외. */
+const SCHOOL_CODES = [
+  'Abydos',
+  'Gehenna',
+  'Millennium',
+  'Trinity',
+  'Hyakkiyako',
+  'Shanhaijing',
+  'RedWinter',
+  'Valkyrie',
+  'SRT',
+  'Arius',
+  'Highlander',
+  'WildHunt',
+  'Tokiwadai',
+  'Odyssey',
+  'Sakugawa',
+  'ETC',
+];
+
+/**
+ * 40 students: two 예정, one SPECIAL with a short alias, the long names, the rest plain; the plain
+ * ones go to every school in turn.
+ */
 const STUDENTS: Made[] = [
   made(95_001, '가나다', { releasedGlobal: false, releasedOn: null }),
   made(95_002, '라마바', { releasedGlobal: false, releasedOn: null }),
   made(95_003, '사아자(수영복)', { role: 'special', aliases: ['수사아'], position: 'back' }),
   ...LONG_NAMES.map((name, at) => made(95_010 + at, name)),
-  ...Array.from({ length: 30 }, (_, at) => made(95_100 + at, `학생${at}`)),
+  ...Array.from({ length: 30 }, (_, at) =>
+    made(95_100 + at, `학생${at}`, { school: SCHOOL_CODES[at % SCHOOL_CODES.length] }),
+  ),
 ];
 
 async function serve(page: Page, answer: () => Promise<void> | void = () => {}): Promise<void> {
@@ -227,3 +253,75 @@ for (const theme of ['light', 'dark'] as const)
       else if (width >= 1440) await expect(sidePanel(page)).toBeVisible();
     }
   });
+
+/**
+ * The 학교 chips whose words leave their part or wrap, with every emblem drawn (the run's striker
+ * picture for each school): each part is measured against its own box.
+ */
+const cutChips = (page: Page) =>
+  page
+    .locator('fieldset')
+    .filter({ has: page.locator('legend', { hasText: /^학교$/ }) })
+    .getByRole('button')
+    .evaluateAll((all) =>
+      all
+        .filter((part) => {
+          const box = part.getBoundingClientRect();
+          // What is drawn: the emblem and the words, not the name kept for screen readers.
+          const drawn = [...part.querySelectorAll('*')].filter(
+            (each) => !each.closest('.visually-hidden') && each.getClientRects().length > 0,
+          );
+          const rects = drawn
+            .flatMap((each) => [...each.getClientRects()])
+            .filter((rect) => rect.width > 0);
+          const words = [...part.childNodes, ...drawn.flatMap((each) => [...each.childNodes])]
+            .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
+            .filter((node) => !node.parentElement?.closest('.visually-hidden'));
+          for (const node of words) {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+          }
+          const tops = new Set(
+            words.flatMap((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              return [...range.getClientRects()].map((rect) => Math.round(rect.top));
+            }),
+          );
+          const left = Math.min(...rects.map((rect) => rect.left));
+          const right = Math.max(...rects.map((rect) => rect.right));
+          return tops.size > 1 || left < box.left - 0.5 || right > box.right + 0.5;
+        })
+        .map((part) => part.textContent),
+    );
+
+test('the 학교 chips keep their words whole with the emblems, in the side panel, 390 and 320', async ({
+  page,
+}) => {
+  const picture = `/images/${uiIconKey('class', 'striker')}`;
+  await page.route('**/api/v1/icons', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.school = Object.fromEntries(SCHOOL_CODES.map((code) => [code, picture]));
+    await route.fulfill({ response, json: body });
+  });
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/students');
+  await expect(cards(page)).toHaveCount(STUDENTS.length);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(sidePanel(page).getByRole('button', { name: '토키와다이 중학교' })).toBeVisible();
+  expect(await cutChips(page), 'cut chips in the side panel').toEqual([]);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await main(page)
+      .getByRole('button', { name: /^필터 및 정렬/ })
+      .click();
+    const sheet = page.getByRole('dialog', { name: '필터 및 정렬' });
+    await expect(sheet.getByRole('button', { name: '사쿠가와 중학교' })).toBeVisible();
+    expect(await cutChips(page), `cut chips at ${width}`).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  }
+});

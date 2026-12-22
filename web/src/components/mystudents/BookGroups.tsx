@@ -59,9 +59,19 @@ export function BookGroups({
       <Group
         legend="학교"
         perRow={3}
-        parts={schools.map(({ value, label }) => ({
+        parts={schools.map(({ value, label, full }) => ({
           value,
-          label,
+          // A short label is drawn; the full name is read and shown on hover.
+          label:
+            full === label ? (
+              label
+            ) : (
+              <>
+                <span aria-hidden="true">{label}</span>
+                <span className="visually-hidden">{full}</span>
+              </>
+            ),
+          title: full === label ? undefined : full,
           icon: <SchoolEmblem school={value} />,
         }))}
         isOn={(value) => filter.schools.includes(value)}
@@ -84,6 +94,8 @@ export function BookGroups({
       <fieldset className="mys-group book-terrain">
         <legend className="mys-legend">지형 적성</legend>
         <TogglePlate
+          role="group"
+          aria-label="지형"
           aria-describedby={noteId}
           parts={TERRAINS.map((value) => ({
             value,
@@ -94,6 +106,8 @@ export function BookGroups({
           onPress={(value) => set({ terrain: filter.terrain === value ? null : value })}
         />
         <TogglePlate
+          role="group"
+          aria-label="적성 등급"
           aria-describedby={noteId}
           parts={RANKS.map((value) => ({
             value,

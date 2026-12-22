@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { fetchStudents, type Student, type StudentList } from '../api';
 import { BookGroups } from '../components/mystudents/BookGroups';
 import {
@@ -23,6 +23,7 @@ import {
   EMPTY_BOOK,
   filterBook,
   parseBook,
+  type SchoolChip,
   sortBook,
 } from '../studentBook';
 import { FROM_BOOK } from '../studentDetail';
@@ -57,8 +58,24 @@ export function StudentBookPage() {
 
   // Until the list says otherwise, some student has a 출시일 (the default order is 최신순).
   const defaultOrder = defaultSort(data?.anyReleasedOn ?? true);
-  const { filter, order, setBoth } = useAddressFilter(defaultOrder);
+  const { filter: asked, order, setBoth } = useAddressFilter(defaultOrder);
   const schools = useMemo(() => bookSchools(data?.students ?? []), [data]);
+  // Once the list is in, an address school no student has is let go of: it would match nobody and
+  // leave nothing to unpress. The page draws the cleaned filter at once, and the address follows.
+  const filter = useMemo(
+    () => (data ? withSchools(asked, schools) : asked),
+    [data, asked, schools],
+  );
+  const { search } = useLocation();
+  const [, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (!data) return;
+    const parsed = parseBook(search, defaultOrder);
+    const cleaned = withSchools(parsed.filter, schools);
+    // Only when the cleaned value differs, so the replaced address does not come back here.
+    if (cleaned.schools.length < parsed.filter.schools.length)
+      setSearchParams(bookQuery(cleaned, parsed.order, defaultOrder), { replace: true });
+  }, [data, search, schools, defaultOrder, setSearchParams]);
   const filters = bookFilterCount(filter);
   const reset = () => setBoth(EMPTY_BOOK, order);
   const state: FilterState = {
@@ -169,6 +186,12 @@ export function StudentBookPage() {
   );
 }
 
+/** [filter] with only the schools that have a chip. */
+function withSchools(filter: BookFilter, schools: readonly SchoolChip[]): BookFilter {
+  const schoolsKept = filter.schools.filter((code) => schools.some((chip) => chip.value === code));
+  return schoolsKept.length < filter.schools.length ? { ...filter, schools: schoolsKept } : filter;
+}
+
 /**
  * The filter and the order, kept in the address with replace (68.1). The page holds what was
  * last written, so typing in the name field never waits on the router; an address it did not
@@ -183,7 +206,7 @@ function useAddressFilter(defaultOrder: SortOrder) {
     written.current = location.search;
     setSearch(location.search);
   }
-  const { filter, order } = parseBook(search, defaultOrder);
+  const { filter, order } = useMemo(() => parseBook(search, defaultOrder), [search, defaultOrder]);
   const setBoth = (nextFilter: BookFilter, nextOrder: SortOrder) => {
     const query = bookQuery(nextFilter, nextOrder, defaultOrder);
     const next = query === '' ? '' : `?${query}`;
