@@ -20,6 +20,7 @@ import mollu.archive.tactic.TacticTestData.STRIKER_9001
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import java.time.OffsetDateTime
@@ -290,6 +291,30 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.periods[0].exchanges.points") { value(0) }
             jsonPath("$.periods[0].exchanges.checkNeeded") { value(false) }
             jsonPath("$.stats.ceilings") { value(1) }
+        }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGE_CHECKS))
+    }
+
+    @Test
+    fun `the check mark stays when the last record goes, and an empty list saved clears it`() {
+        dsl
+            .insertInto(RECRUITMENT_EXCHANGE_CHECKS)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.USER_ID, memberId)
+            .set(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID, oldPeriod)
+            .execute()
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.checkNeeded") { value(true) }
+        }
+        mockMvc
+            .delete("/api/v1/me/recruitment/records/$oldPickup") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+            }.andExpect { status { isNoContent() } }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_EXCHANGE_CHECKS))
+        exchange(oldPeriod).andExpect {
+            status { isOk() }
+            jsonPath("$.checkNeeded") { value(false) }
         }
         assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGE_CHECKS))
     }
