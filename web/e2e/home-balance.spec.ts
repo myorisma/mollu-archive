@@ -357,3 +357,34 @@ for (const [width, form] of [
     expect(measured.sideways).toEqual([]);
   });
 }
+
+// 7.3 and 71.5: the head link "전체 보기 ›" and the 공식 링크 links are press targets of 44px under a
+// 40rem window and 28px from there, as the 공지 게시판 links, with their text as it was.
+for (const [width, least] of [
+  [390, 44],
+  [1440, 28],
+] as const) {
+  test(`7.3 at ${width}: 전체 보기 and the 공식 링크 links are at least ${least}px tall`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await open(page, home(8, 'none'), tactical(true));
+    const story = page.getByRole('region', { name: '메인 스토리' });
+    const heights = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().height));
+    const all = await story.getByRole('link', { name: '전체 보기 ›' }).boundingBox();
+    expect(all?.height).toBeGreaterThanOrEqual(least);
+    const links = await heights('.home-links a');
+    expect(links).toHaveLength(8);
+    expect(links.every((height) => height >= least)).toBe(true);
+    // The text keeps its size.
+    expect(
+      await page
+        .locator('.home-links a')
+        .first()
+        .evaluate((link) => getComputedStyle(link).fontSize),
+    ).toBe('13px');
+  });
+}

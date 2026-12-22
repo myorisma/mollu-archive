@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { ForecastItem, Home, HomeUpdateNote } from '../api';
@@ -403,10 +403,8 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
       '12월 15일 ~ 12월 17일 · 1일 남음',
       '시험이벤트 픽업 12월 8일 ~ 12월 22일 · 6일 남음',
     ]);
-    // The keyboard reaches the side scroll of many groups, named (axe scrollable-region-focusable).
     const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
     expect(scroller.className).toBe('home-pickups-scroll');
-    expect(scroller.tabIndex).toBe(0);
     const next = pickups.querySelector('details') as HTMLDetailsElement;
     expect(next.open).toBe(false);
     expect(said(next.querySelector('summary') as HTMLElement)).toBe(
@@ -448,6 +446,55 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     expect(said(pickups.querySelector('summary') as HTMLElement)).toBe(
       '다음 모집 예정 예상 시험이벤트 · 복각 픽업 예상보다 늦어지고 있습니다 가나',
     );
+  });
+
+  it('makes the 현재 픽업 scroll a tab stop only while its groups overflow it sideways', async () => {
+    // jsdom lays nothing out: the scroller's widths, and the observer that reports a resize.
+    const size = { room: 300, content: 300 };
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scrollerOnly = (value: () => number) =>
+      function (this: HTMLElement) {
+        return this.classList.contains('home-pickups-scroll') ? value() : 0;
+      };
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(scrollerOnly(() => size.room));
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(scrollerOnly(() => size.content));
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-17T02:00:00Z',
+        students: [student(3, '마바')],
+      }),
+    ]);
+    render(<App />);
+    await panel('픽업 학생');
+    const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
+    // One group that fits: nothing to scroll, so no tab stop.
+    expect(scroller.hasAttribute('tabindex')).toBe(false);
+    // A narrower window: the keyboard reaches the side scroll (axe scrollable-region-focusable).
+    size.room = 200;
+    act(() => {
+      for (const callback of resized) callback();
+    });
+    expect(scroller.tabIndex).toBe(0);
+    expect(scroller.getAttribute('tabindex')).toBe('0');
+    client.mockRestore();
+    scroll.mockRestore();
   });
 
   it('draws no panel with no pickup running or next', async () => {
