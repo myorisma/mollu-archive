@@ -136,7 +136,7 @@ describe('header (68.6)', () => {
     serve();
     const router = await open('/students/101?tab=skill', ['/students']);
     await click(tab('능력치'));
-    fireEvent.click(screen.getByRole('button', { name: '레벨 줄이기' }));
+    fireEvent.click(screen.getByRole('button', { name: '레벨 낮추기' }));
     await act(() => settle());
     expect(stepper('레벨').value).toBe('89');
     await click(tab('스킬'));
@@ -207,11 +207,11 @@ describe('능력치 (68.7)', () => {
     expect(screen.getByText('고유 무기 ★4 · Lv.60')).toBeTruthy();
     expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', true);
     const before = statValue('공격력');
-    await press('레벨 줄이기');
+    await press('레벨 낮추기');
     expect(statValue('공격력')).not.toBe(before);
     expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', false);
     // Below Lv90 each potential keeps its value and only the hint says it does not count.
-    await press('치유력 줄이기');
+    await press('치유력 낮추기');
     expect(
       (within(potential).getByRole('textbox', { name: '치유력' }) as HTMLInputElement).value,
     ).toBe('24');
@@ -229,10 +229,10 @@ describe('능력치 (68.7)', () => {
     serve();
     await open('/students/101');
     const before = statValue('공격력');
-    const hat = screen.getByRole('combobox', { name: '모자' });
-    expect(hat.textContent).toBe('T2');
-    await click(hat);
-    await click(screen.getByRole('option', { name: 'T1' }));
+    // "모자 − T2 +" (68.12): the small stepper, at its top.
+    expect((screen.getByRole('textbox', { name: '모자' }) as HTMLInputElement).value).toBe('2');
+    expect(screen.getByRole('button', { name: '모자 높이기' })).toHaveProperty('disabled', true);
+    await click(screen.getByRole('button', { name: '모자 낮추기' }));
     expect(statValue('공격력')).not.toBe(before);
     expect(screen.getByText('가짜 모자 1')).toBeTruthy();
   });
@@ -240,7 +240,7 @@ describe('능력치 (68.7)', () => {
   it('shows the 애용품 only when the student has one, with its bond note', async () => {
     serve();
     await open('/students/101');
-    expect(screen.queryByRole('combobox', { name: '애용품' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '애용품' })).toBeNull();
     cleanup();
     serve({
       'GET /api/v1/students/101': () =>
@@ -258,7 +258,7 @@ describe('능력치 (68.7)', () => {
         }),
     });
     await open('/students/101');
-    expect(screen.getByRole('combobox', { name: '애용품' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: '애용품' })).toBeTruthy();
     expect(screen.getByText('인연 Lv.20부터 적용').className).toContain('is-reached');
   });
 
@@ -302,21 +302,24 @@ describe('능력치 (68.7)', () => {
 });
 
 describe('스킬 and 고유 무기 (68.7)', () => {
-  it('follows the growth state set on 능력치 and reads the slider as "Lv.7" or "Lv.10 (M)"', async () => {
+  it('follows the growth state set on 능력치 with a level stepper marked M at the top', async () => {
     serve();
     await open('/students/101?tab=skill');
     expect(screen.getByText('Lv.90 · ★5 · 고유 무기 ★4 · 인연 50')).toBeTruthy();
     // ★2 and up: 강화 is its "+" skill.
     expect(screen.getByRole('heading', { name: '가짜 강화+' })).toBeTruthy();
     expect(screen.getByText('고유 무기 ★2', { selector: '.sd-skill-plus' })).toBeTruthy();
-    // The sliders in row order: EX, 기본, 강화, 서브.
-    const basic = screen.getAllByRole('slider')[1] as HTMLInputElement;
-    expect(basic.labels?.[0]?.textContent).toBe('Lv.10 (M)');
+    // "Lv. − 10 + M" (68.12): typed, then committed with Enter.
+    const basic = screen.getByRole('textbox', { name: '가짜 기본 레벨' }) as HTMLInputElement;
+    expect(basic.value).toBe('10');
+    expect(basic.closest('.sd-skill-level')?.textContent).toContain('M');
     await act(async () => {
       fireEvent.change(basic, { target: { value: '7' } });
+      fireEvent.keyDown(basic, { key: 'Enter' });
       await settle();
     });
-    expect(screen.getByText('Lv.7')).toBeTruthy();
+    expect(basic.value).toBe('7');
+    expect(basic.closest('.sd-skill-level')?.textContent).not.toContain('M');
     expect(screen.getByText('7초')).toBeTruthy();
     // The EX: its cost follows the level.
     expect(screen.getByText('코스트 3')).toBeTruthy();
@@ -327,7 +330,9 @@ describe('스킬 and 고유 무기 (68.7)', () => {
     await click(tab('스킬'));
     expect(screen.getByRole('heading', { name: '가짜 강화' })).toBeTruthy();
     // The skill level chosen before stays.
-    expect(screen.getByText('Lv.7')).toBeTruthy();
+    expect(
+      (screen.getByRole('textbox', { name: '가짜 기본 레벨' }) as HTMLInputElement).value,
+    ).toBe('7');
     await click(tab('고유 무기'));
     expect(screen.getByText('고유 무기 · SG · ★1 Lv.30')).toBeTruthy();
     expect(screen.getByText('★2').closest('li')?.className).not.toContain('is-reached');

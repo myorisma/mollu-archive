@@ -126,10 +126,18 @@
   --stack-track: light-dark(#dbe6f2, #0a1829);
   /* The shared tag's tones (components/Tag.tsx): 획득 유형 and the 예정 state. */
   --tag-fes: #d0336d;
-  --tag-limited: #2a78c8;
-  --tag-welfare: #16876a;
+  --tag-limited: #2670bb;
+  --tag-welfare: #127a5f;
   --tag-archive: #8a4fb0;
   --tag-info: light-dark(#2d4664, #7f9fc6);
+  /* A soft tag (direction.md 69): its word, its notch and its lit band per theme; only 예정 (info)
+     is soft so far. */
+  --tag-info-word: light-dark(
+    color-mix(in srgb, #2d4664 82%, #000),
+    color-mix(in srgb, #7f9fc6 40%, #fff)
+  );
+  --tag-info-notch: light-dark(#2d4664, color-mix(in srgb, #7f9fc6 45%, #0b1622));
+  --tag-soft-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
   --warn: light-dark(#8a5300, #f2b14a);
   --warn-ground: light-dark(#fff4dc, #33260f);
 
@@ -385,6 +393,9 @@
     --stack-limited: #c8346f;
     --stack-track: #dbe6f2;
     --tag-info: #2d4664;
+    --tag-info-word: color-mix(in srgb, #2d4664 82%, #000);
+    --tag-info-notch: #2d4664;
+    --tag-soft-shine: rgb(255 255 255 / 0.6);
     --warn: #8a5300;
     --warn-ground: #fff4dc;
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);

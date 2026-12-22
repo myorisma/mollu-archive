@@ -188,7 +188,8 @@ const WIDE_REM = 96;
 
 /** Whether [element] is at least WIDE_REM wide, followed as it resizes. */
 function useWide(element: RefObject<HTMLElement | null>): boolean {
-  const [wide, setWide] = useState(false);
+  // The first paint guesses from the window: 96rem of content is about 1856px of it (68.10).
+  const [wide, setWide] = useState(() => window.innerWidth >= 1856);
   useLayoutEffect(() => {
     const node = element.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
@@ -207,14 +208,23 @@ const STICKY_TOP = 16;
 
 /**
  * Whether [element] fits the window below the sticky gap; while it does not, it scrolls with the
- * page (user 2026-12-22). Followed as either resizes.
+ * page (user 2026-12-22). Its 전신 frame takes the height left after the rest of it, 288–480px, set
+ * as --zoom-h (68.13). Followed as either resizes.
  */
 function useFitsWindow(element: RefObject<HTMLElement | null>, active: boolean): boolean {
   const [fits, setFits] = useState(false);
   useLayoutEffect(() => {
     const node = element.current;
     if (!active || !node || typeof ResizeObserver === 'undefined') return;
-    const check = () => setFits(node.offsetHeight + STICKY_TOP * 2 <= window.innerHeight);
+    const check = () => {
+      const frame = node.querySelector<HTMLElement>('.sd-zoom');
+      if (frame) {
+        const rest = node.offsetHeight - frame.offsetHeight;
+        const height = Math.min(480, Math.max(288, window.innerHeight - STICKY_TOP * 2 - rest));
+        node.style.setProperty('--zoom-h', `${height}px`);
+      }
+      setFits(node.offsetHeight + STICKY_TOP * 2 <= window.innerHeight);
+    };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(node);

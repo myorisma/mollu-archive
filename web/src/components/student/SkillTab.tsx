@@ -1,4 +1,3 @@
-import { useId } from 'react';
 import type { StudentDetail } from '../../api';
 import {
   describeSkill,
@@ -9,13 +8,13 @@ import {
   type SkillLevels,
   type SkillRow,
   skillCost,
-  skillLevelLabel,
   skillRows,
   weaponBonusLine,
   weaponUnlocks,
 } from '../../studentDetail';
 import { TACTIC_LIMITS } from '../../tactic/limits';
 import { useFace } from '../StudentFace';
+import { GrowthField } from './GrowthField';
 import { NO_STATS } from './StatTab';
 
 // The student detail's 스킬 and 고유 무기 tabs (direction.md 68.7).
@@ -94,7 +93,7 @@ export function SkillTab({
   );
 }
 
-/** A skill row (68.7): icon, kind (and cost), name, description at the level, level slider. */
+/** A skill row (68.7): icon, kind (and cost), name, description at the level, level stepper. */
 function SkillItem({
   row,
   student,
@@ -106,7 +105,6 @@ function SkillItem({
   level: number | null;
   onLevel: ((level: number) => void) | null;
 }) {
-  const sliderId = useId();
   const icon = useFace(row.skill.iconUrl);
   const max = row.kind === 'ex' ? TACTIC_LIMITS.EX_SKILL_MAX : TACTIC_LIMITS.SKILL_MAX;
   const cost = row.kind === 'ex' && level !== null ? skillCost(row.skill, level) : null;
@@ -159,17 +157,22 @@ function SkillItem({
           )
         )}
         {level !== null && onLevel && (
+          // "Lv. − 5 + M" (68.12): the growth stepper, the M mark at the maximum.
           <p className="sd-skill-level">
-            <label htmlFor={sliderId}>{skillLevelLabel(level, max)}</label>
-            <input
-              id={sliderId}
-              type="range"
+            <span aria-hidden="true">Lv.</span>
+            <GrowthField
+              label={`${row.skill.name} 레벨`}
+              labelHidden
+              value={level}
               min={1}
               max={max}
-              value={level}
-              aria-valuetext={skillLevelLabel(level, max)}
-              onChange={(event) => onLevel(Number(event.target.value))}
+              onChange={onLevel}
             />
+            {level >= max && (
+              <span className="sd-skill-max" aria-hidden="true">
+                M
+              </span>
+            )}
           </p>
         )}
       </div>

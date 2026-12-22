@@ -1,8 +1,11 @@
 /* The shared tag (direction "1 판", user 2026-12-22; components/Tag.tsx): the site's slanted plate
-   in small, a darker notch holding the icon, a highlight on the top half. Solid for a category,
-   soft for a state. */
+   in small (direction.md 69), a darker notch holding the glyph, a lit band across the top. Solid
+   for a category, soft for a state. */
 .plate-tag {
   --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
+  --shine: rgb(255 255 255 / 0.24);
+  --body: var(--k);
+  --band: 5px;
   position: relative;
   display: inline-flex;
   flex: none;
@@ -11,7 +14,8 @@
   height: 22px;
   padding: 0 11px 0 9px;
   clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0 46%, transparent 54%), var(--k);
+  background:
+    linear-gradient(180deg, var(--shine) 0 var(--band), transparent var(--band)), var(--body);
   color: #fff;
   vertical-align: middle;
   font-size: var(--size-xs);
@@ -24,6 +28,7 @@
 .plate-tag.is-s {
   height: 18px;
   padding: 0 9px 0 7px;
+  --band: 3px;
   font-size: var(--size-2xs);
 }
 
@@ -45,11 +50,14 @@
 
 .plate-tag.is-info {
   --k: var(--tag-info);
+  --k-word: var(--tag-info-word);
+  --k-notch: var(--tag-info-notch);
 }
 
 .plate-tag.is-soft {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.3) 0 46%, transparent 54%), var(--k-soft);
-  color: color-mix(in srgb, var(--k) 70%, var(--ink));
+  --shine: var(--tag-soft-shine);
+  --body: var(--k-soft);
+  color: var(--k-word);
 }
 
 .plate-tag-word,
@@ -69,7 +77,7 @@
 }
 
 .plate-tag.is-soft .plate-tag-icon {
-  background: var(--k);
+  background: var(--k-notch);
   color: #fff;
 }
 

@@ -379,15 +379,15 @@ const STAT_NAMES: Readonly<Record<string, StatKey>> = {
 };
 
 /**
- * An item's stat line (68.7): "공격력 +50%" for a coefficient, "최대 체력 +14,000" for a flat one.
- * A stat outside the 16 is left out.
+ * An item's stat line (68.12), name and value: "공격력" "+50%" for a coefficient, "최대 체력"
+ * "+14,000" for a flat one. A stat outside the 16 is left out.
  */
-export function itemStatLine(type: string, value: number): string | null {
+export function itemStat(type: string, value: number): { name: string; value: string } | null {
   const [name, kind = 'Base'] = type.split('_');
   const key = STAT_NAMES[name];
   if (!key) return null;
   const shown = kind === 'Coefficient' || RATE_STATS.has(key) ? percentOf(value) : number(value);
-  return `${STAT_LABELS[key]} +${shown}`;
+  return { name: STAT_LABELS[key], value: `+${shown}` };
 }
 
 /** The equipment slots' names by SchaleDB category; an unknown one shows its code. */
@@ -473,11 +473,6 @@ export function skillRows(student: StudentDetail, state: PageGrowth): SkillRow[]
 
 function row(kind: SkillRow['kind'], skill: StudentSkill | undefined, plus: string | null = null) {
   return skill ? { kind, skill, plus } : null;
-}
-
-/** The slider's label (user fix, 68.7): "Lv.7", and at the top "Lv.10 (M)", never "Lv.M". */
-export function skillLevelLabel(level: number, max: number): string {
-  return level >= max ? `Lv.${level} (M)` : `Lv.${level}`;
 }
 
 /** The EX cost at [level]: the cost list's entry, or its last. */

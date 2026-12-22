@@ -67,7 +67,7 @@ export function Tag({
     <span className={`plate-tag is-${tone} is-${look} is-${size}`}>
       {glyph && (
         <span className="plate-tag-icon" aria-hidden="true">
-          <svg viewBox="0 0 12 12" width="12" height="12">
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
             {GLYPHS[glyph]}
           </svg>
         </span>

@@ -4,8 +4,11 @@
 
 export type Size = { w: number; h: number };
 
-/** A box in picture pixels, e.g. the opaque part of a picture (the student without the margin). */
-export type Box = { x: number; y: number; w: number; h: number };
+/**
+ * A box in picture pixels: the opaque part of a picture (the student without the margin), and the
+ * horizontal centre of its opaque mass, [centerX], when known (the API's `portraitBox`).
+ */
+export type Box = { x: number; y: number; w: number; h: number; centerX?: number };
 
 /** [scale] over the whole fit; [x], [y] the picture centre's offset from the frame centre, in px. */
 export type View = { scale: number; x: number; y: number };
@@ -45,14 +48,15 @@ export function isCut(view: View, frame: Size, picture: Size): boolean {
 }
 
 /**
- * The opening view: with [box] the box fills the frame's height less a small margin, centred on it
- * (the sides may be cut); without one the whole picture.
+ * The opening view (68.13): with [box] the box fills 92% of the frame's height, centred on its
+ * middle up and down and on its mass (centerX, else its middle) sideways; the sides may be cut.
+ * Without one the whole picture.
  */
 export function homeView(frame: Size, picture: Size, box?: Box): View {
   const fit = fitOf(frame, picture);
   if (!fit || !box) return WHOLE;
   const scale = clamp((frame.h * 0.92) / (box.h * fit), 1, maxScale(frame, picture));
-  const x = -(box.x + box.w / 2 - picture.w / 2) * fit * scale;
+  const x = -((box.centerX ?? box.x + box.w / 2) - picture.w / 2) * fit * scale;
   const y = -(box.y + box.h / 2 - picture.h / 2) * fit * scale;
   return clampView({ scale, x, y }, frame, picture);
 }

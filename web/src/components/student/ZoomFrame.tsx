@@ -32,8 +32,9 @@ export function ZoomFrame({
 }: {
   src: string;
   /**
-   * The student's opaque box in picture pixels: the frame opens fitted to its height.
-   * shortcut: no box is stored yet (a server step will add one per picture); the whole picture.
+   * The student's opaque box in picture pixels: the frame opens fitted to its height, centred on
+   * its mass (centerX).
+   * shortcut: the API's `portraitBox` is not there yet (a server PR adds it); the whole picture.
    */
   box?: Box;
   onError: () => void;
@@ -146,12 +147,13 @@ export function ZoomFrame({
     Math.abs(view.x - home.x) < 0.5 &&
     Math.abs(view.y - home.y) < 0.5;
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys zoom and move the picture
+    // biome-ignore lint/a11y/useSemanticElements: a picture with its tools, not a form group
     <div
       ref={frameRef}
       className={cut ? 'sd-zoom is-cut' : 'sd-zoom'}
       role="group"
       aria-label={`전신 그림, ${Math.round(view.scale * 100)}%`}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys zoom and move the picture
       tabIndex={0}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}

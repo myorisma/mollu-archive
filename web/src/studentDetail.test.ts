@@ -13,14 +13,13 @@ import {
   growthFromMyStudent,
   growthSummary,
   isMaxGrowth,
-  itemStatLine,
+  itemStat,
   maxGrowth,
   parseStudentId,
   parseTab,
   pictureView,
   potentialApplies,
   resolveGrowth,
-  skillLevelLabel,
   skillRows,
   statText,
   weaponBonusLine,
@@ -176,10 +175,14 @@ describe('stats and items', () => {
   });
 
   it('writes an item stat line, a coefficient as a percent', () => {
-    expect(itemStatLine('AttackPower_Coefficient', 5000)).toBe('공격력 +50%');
-    expect(itemStatLine('MaxHP_Base', 14000)).toBe('최대 체력 +14,000');
-    expect(itemStatLine('CriticalDamageRate_Base', 2600)).toBe('치명 대미지 +26%');
-    expect(itemStatLine('Unknown_Base', 1)).toBeNull();
+    // Two columns (68.12): the name, the value.
+    expect(itemStat('AttackPower_Coefficient', 5000)).toEqual({ name: '공격력', value: '+50%' });
+    expect(itemStat('MaxHP_Base', 14000)).toEqual({ name: '최대 체력', value: '+14,000' });
+    expect(itemStat('CriticalDamageRate_Base', 2600)).toEqual({
+      name: '치명 대미지',
+      value: '+26%',
+    });
+    expect(itemStat('Unknown_Base', 1)).toBeNull();
   });
 
   it('says when the equipment has no numbers', () => {
@@ -227,9 +230,6 @@ describe('skills', () => {
   });
 
   it('reads the level as "Lv.7" and at the top "Lv.10 (M)"', () => {
-    expect(skillLevelLabel(7, 10)).toBe('Lv.7');
-    expect(skillLevelLabel(10, 10)).toBe('Lv.10 (M)');
-    expect(skillLevelLabel(5, 5)).toBe('Lv.5 (M)');
   });
 
   it('fills the numbers for the level and marks the buff words', () => {

@@ -5,7 +5,7 @@ import {
   calculatorStudent,
   equipmentUncounted,
   isMaxGrowth,
-  itemStatLine,
+  itemStat,
   type PageGrowth,
   POTENTIAL_HINT,
   potentialApplies,
@@ -16,10 +16,10 @@ import {
   weaponStateLine,
 } from '../../studentDetail';
 import { TACTIC_LIMITS } from '../../tactic/limits';
-import { Dropdown } from '../Dropdown';
 import { StarGroup } from '../editor/StarPicker';
 import { useGameButton } from '../GameButton';
 import { useFace } from '../StudentFace';
+import { GrowthField } from './GrowthField';
 
 // The student detail's 능력치 tab (direction.md 68.7): 성장 단계, 능력치 and 장비.
 
@@ -73,13 +73,12 @@ export function StatTab({
           ))}
         </dl>
       </section>
-      {/* shortcut: the 장비 row's look waits for the next mocks; tiles as in 68.7 for now. */}
-      <section className="sd-card" aria-labelledby="sd-equipment-title">
+      <section className="sd-card sd-equipment" aria-labelledby="sd-equipment-title">
         <h2 id="sd-equipment-title">장비</h2>
         {equipmentUncounted(student) && (
           <p className="sd-muted">장비 수치가 없어 능력치에 넣지 않았습니다.</p>
         )}
-        <ul className="sd-items">
+        <ul className={`sd-items is-n${student.equipment.length + (student.gear ? 1 : 0)}`}>
           {student.equipment.map((slot, index) => (
             <EquipmentTile
               key={slot.category}
@@ -109,8 +108,8 @@ export function StatTab({
 }
 
 /**
- * 성장 단계 (68.7): 레벨, 성급, 인연, 능력 개방; "최대로" and "내 학생 값" at the head.
- * shortcut: the controls' look waits for the next mocks; plain steppers for now.
+ * 성장 단계 (68.12): row 1 레벨 · 인연 · 성급, row 2 능력 개방's three, packed from the left;
+ * "최대로" and "내 학생 값" at the head.
  */
 function GrowthCard({
   student,
@@ -155,12 +154,19 @@ function GrowthCard({
       </div>
       {mine && <p className="sd-muted">내 학생 값은 이 화면에만 적용되고 저장되지 않습니다.</p>}
       <div className="sd-growth">
-        <Stepper
+        <GrowthField
           label="레벨"
           value={growth.level}
           min={TACTIC_LIMITS.LEVEL_MIN}
           max={TACTIC_LIMITS.LEVEL_MAX}
           onChange={(level) => set({ level })}
+        />
+        <GrowthField
+          label="인연"
+          value={growth.bond}
+          min={TACTIC_LIMITS.BOND_RANK_MIN}
+          max={GAME_RULES.BOND_STAT_MAX_RANK}
+          onChange={(bond) => set({ bond })}
         />
         <div className="sd-growth-stars">
           <span className="sd-field-label" aria-hidden="true">
@@ -181,26 +187,21 @@ function GrowthCard({
           />
           {weaponLine && <p className="sd-muted">{weaponLine}</p>}
         </div>
-        <Stepper
-          label="인연"
-          value={growth.bond}
-          min={TACTIC_LIMITS.BOND_RANK_MIN}
-          max={GAME_RULES.BOND_STAT_MAX_RANK}
-          onChange={(bond) => set({ bond })}
-        />
         <fieldset className="sd-growth-potential">
           <legend className="sd-field-label">능력 개방</legend>
-          {POTENTIAL_LABELS.map(([key, label]) => (
-            <Stepper
-              key={key}
-              label={label}
-              value={growth.potential[key]}
-              min={TACTIC_LIMITS.POTENTIAL_MIN}
-              max={TACTIC_LIMITS.POTENTIAL_MAX}
-              onChange={(value) => set({ potential: { ...growth.potential, [key]: value } })}
-              describedBy={applies ? undefined : hintId}
-            />
-          ))}
+          <span className="sd-potential-row">
+            {POTENTIAL_LABELS.map(([key, label]) => (
+              <GrowthField
+                key={key}
+                label={label}
+                value={growth.potential[key]}
+                min={TACTIC_LIMITS.POTENTIAL_MIN}
+                max={TACTIC_LIMITS.POTENTIAL_MAX}
+                onChange={(value) => set({ potential: { ...growth.potential, [key]: value } })}
+                describedBy={applies ? undefined : hintId}
+              />
+            ))}
+          </span>
           {!applies && (
             <p className="sd-muted" id={hintId}>
               {POTENTIAL_HINT}
@@ -219,68 +220,33 @@ const POTENTIAL_LABELS = [
   ['healing', '치유력'],
 ] as const;
 
-/** − , the number, + in one 36px box (68.7); the number may be typed. */
-function Stepper({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-  describedBy,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-  describedBy?: string;
-}) {
-  const id = useId();
+/** An item's icon, or an empty square (A6a: the name alone). */
+function ItemIcon({ url }: { url: string | null | undefined }) {
+  const face = useFace(url);
   return (
-    <div className="sd-stepper-row">
-      <label className="sd-field-label" htmlFor={id}>
-        {label}
-      </label>
-      <span className="sd-stepper">
-        <button
-          type="button"
-          aria-label={`${label} 줄이기`}
-          disabled={value <= min}
-          onClick={() => onChange(value - 1)}
-        >
-          −
-        </button>
-        <input
-          id={id}
-          inputMode="numeric"
-          value={value}
-          aria-describedby={describedBy}
-          onChange={(event) => {
-            const digits = event.target.value.replace(/\D/g, '');
-            if (digits !== '') onChange(Math.min(max, Math.max(min, Number(digits))));
-          }}
-        />
-        <button
-          type="button"
-          aria-label={`${label} 늘리기`}
-          disabled={value >= max}
-          onClick={() => onChange(value + 1)}
-        >
-          +
-        </button>
-      </span>
-    </div>
+    <span className="sd-item-pic">
+      {face.src && <img src={face.src} alt="" onError={face.fail} />}
+    </span>
   );
 }
 
-/** An item's icon, or nothing (A6a: the name alone). */
-function ItemIcon({ url }: { url: string | null | undefined }) {
-  const face = useFace(url);
-  if (!face.src) return null;
-  return <img className="sd-item-icon" src={face.src} alt="" onError={face.fail} />;
+/** An item's stat lines (68.12): the name on the left, the value on the right, never split. */
+function StatLines({ lines }: { lines: ({ name: string; value: string } | null)[] }) {
+  return (
+    <>
+      {lines.map(
+        (line) =>
+          line && (
+            <span key={line.name} className="sd-item-stat">
+              {line.name} <b>{line.value}</b>
+            </span>
+          ),
+      )}
+    </>
+  );
 }
 
-/** An equipment slot (68.7): icon, slot name, T1–T10, the item's name and its stat lines. */
+/** An equipment slot (68.12): picture, "모자 − T10 +", the item's name and its stat lines. */
 function EquipmentTile({
   slot,
   tier,
@@ -291,31 +257,43 @@ function EquipmentTile({
   onTier: (tier: number) => void;
 }) {
   const current = slot.tiers.find((each) => each.tier === tier);
-  const lines = current
-    ? current.statTypes.map((type, k) => itemStatLine(type, current.statValues[k]?.at(-1) ?? 0))
-    : [];
+  const tiers = slot.tiers.map((each) => each.tier);
+  const label = slotLabel(slot.category);
   return (
     <li className="sd-item">
       <ItemIcon url={current?.iconUrl} />
       <div className="sd-item-text">
         <span className="sd-item-head">
-          <Dropdown
-            label={slotLabel(slot.category)}
+          <span className="sd-item-slot" aria-hidden="true">
+            {label}
+          </span>
+          <GrowthField
+            label={label}
+            labelHidden
+            inner="T"
+            small
             value={tier}
-            options={slot.tiers.map((each) => ({ value: each.tier, label: `T${each.tier}` }))}
-            onChange={(next) => next !== null && onTier(next)}
+            min={Math.min(...tiers)}
+            max={Math.max(...tiers)}
+            onChange={onTier}
           />
         </span>
         {current?.name && <span className="sd-item-name">{current.name}</span>}
-        {lines.map((line) => line && <span key={line}>{line}</span>)}
+        <StatLines
+          lines={
+            current
+              ? current.statTypes.map((type, k) =>
+                  itemStat(type, current.statValues[k]?.at(-1) ?? 0),
+                )
+              : []
+          }
+        />
       </div>
     </li>
   );
 }
 
-const GEAR_TIERS = [1, 2].map((tier) => ({ value: tier, label: `T${tier}` }));
-
-/** The 애용품 (68.7), only when the student has one: T1–T2 and "인연 Lv.N부터 적용". */
+/** The 애용품 (68.12), only when the student has one: T1–T2 and "인연 Lv.N부터 적용". */
 function GearTile({
   gear,
   tier,
@@ -329,23 +307,31 @@ function GearTile({
 }) {
   const shownTier = Math.max(1, tier);
   const needs = gear.bondRanks[shownTier - 1] ?? 0;
-  const lines = gear.statTypes.map((type, k) =>
-    itemStatLine(type, gear.statValues[k]?.[shownTier - 1] ?? 0),
-  );
   return (
     <li className="sd-item">
       <ItemIcon url={gear.iconUrl} />
       <div className="sd-item-text">
         <span className="sd-item-head">
-          <Dropdown
+          <span className="sd-item-slot" aria-hidden="true">
+            애용품
+          </span>
+          <GrowthField
             label="애용품"
+            labelHidden
+            inner="T"
+            small
             value={shownTier}
-            options={GEAR_TIERS}
-            onChange={(next) => next !== null && onTier(next)}
+            min={1}
+            max={GAME_RULES.GEAR_TIER_MAX}
+            onChange={onTier}
           />
         </span>
         {gear.name && <span className="sd-item-name">{gear.name}</span>}
-        {lines.map((line) => line && <span key={line}>{line}</span>)}
+        <StatLines
+          lines={gear.statTypes.map((type, k) =>
+            itemStat(type, gear.statValues[k]?.[shownTier - 1] ?? 0),
+          )}
+        />
         <span className={bond >= needs ? 'sd-gear-bond is-reached' : 'sd-gear-bond'}>
           인연 Lv.{needs}부터 적용
         </span>

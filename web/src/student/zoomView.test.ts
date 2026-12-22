@@ -31,6 +31,18 @@ describe('the 전신 view', () => {
     expect(isCut(view, FRAME, PICTURE)).toBe(true);
   });
 
+  it('centres sideways on the opaque mass (centerX) when given, not on the box middle', () => {
+    // A wide picture, so there is room to move sideways: 2000 × 2000 in a 400 × 600 frame.
+    const wide = { w: 2000, h: 2000 };
+    const box = { x: 600, y: 500, w: 800, h: 1000 };
+    // Box middle 1000 is the picture middle: no move.
+    expect(homeView(FRAME, wide, box).x).toBeCloseTo(0);
+    // The mass at 1100: 100 picture px right of the middle, at 0.2 × 2.76 CSS px each.
+    const view = homeView(FRAME, wide, { ...box, centerX: 1100 });
+    expect(view.scale).toBeCloseTo(2.76);
+    expect(view.x).toBeCloseTo(-100 * 0.2 * 2.76);
+  });
+
   it('keeps no gap beside a cut picture and none at all at the whole fit', () => {
     expect(clampView({ scale: 1, x: 50, y: -50 }, FRAME, PICTURE)).toEqual(WHOLE);
     const zoomed = clampView({ scale: 2, x: 1000, y: 1000 }, FRAME, PICTURE);
