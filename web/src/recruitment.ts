@@ -270,6 +270,8 @@ export function warningText(
         scopeLabel === SCOPE_LABELS.regular ? SCOPE_LABELS.special : SCOPE_LABELS.regular;
       return [`끝 스택이 ${other}의 숫자와 같아요.`, '다른 색 숫자를 읽지 않았나요?'];
     }
+    case 'exchangesBeyondPoints':
+      return [`모집 포인트로는 ${value}번까지 교환할 수 있어요.`, '빠진 모집 기록이 있나요?'];
   }
 }
 
@@ -279,7 +281,6 @@ const MANUAL_REASONS: Record<ManualReason, string> = {
   noStartStack: '시작 스택을 적지 않아 계산할 수 없어요.',
   noEndStack: '끝 스택을 적지 않아 계산할 수 없어요.',
   straddlesRule: '11월 10일에 스택이 생긴 배너예요.',
-  beforeRule: '11월 10일 이전 배너예요.',
   noScope: '스택이 없는 배너예요.',
   twoPickups: '픽업 학생이 둘인 배너예요.',
   studentsUnnamed: '학생을 적지 않아 반천장 실패만 적을 수 있어요.',
@@ -541,23 +542,30 @@ export function liveOf({
   const end = stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null;
   const students = form.studentsUnnamed ? [] : form.students;
   const k = students.filter((student) => student.kind === 'pickup').length;
+  const mismatch: RecruitmentWarning[] =
+    !form.studentsUnnamed && numberOf(form.star3Count) !== students.length
+      ? [{ code: 'star3CountMismatch', value: students.length }]
+      : [];
+  // The old rule (RecruitmentBook.oldRule): no stack, nothing manual, every pulled pickup 그냥 나옴.
+  if (stack === 'before') {
+    const derived: Derived = { tags: Array(k).fill('natural'), halfFailures: 0 };
+    return { start, end, pulls, k, reason: null, derived, warnings: mismatch };
+  }
   const base: ManualReason | null =
-    stack === 'before'
-      ? 'beforeRule'
-      : // Straddling before no scope, as the server's era comes first (a no-scope banner too).
-        Date.parse(banner.startsAt) < STACK_START
-        ? 'straddlesRule'
-        : stack === 'none'
-          ? 'noScope'
-          : star3Pickups > 1
-            ? 'twoPickups'
-            : form.studentsUnnamed
-              ? 'studentsUnnamed'
-              : start === null
-                ? 'noStartStack'
-                : end === null
-                  ? 'noEndStack'
-                  : null;
+    // Straddling before no scope, as the server's era comes first (a no-scope banner too).
+    Date.parse(banner.startsAt) < STACK_START
+      ? 'straddlesRule'
+      : stack === 'none'
+        ? 'noScope'
+        : star3Pickups > 1
+          ? 'twoPickups'
+          : form.studentsUnnamed
+            ? 'studentsUnnamed'
+            : start === null
+              ? 'noStartStack'
+              : end === null
+                ? 'noEndStack'
+                : null;
   const derived =
     base === null && start !== null && end !== null ? derive(start, pulls, end, k) : null;
   // shortcut: a saved own choice stays manual here until saved, though the server drops own tags
@@ -572,10 +580,7 @@ export function liveOf({
     base ??
     (derived === null ? 'pickupsBeyondBound' : !pityAuto ? 'settingOff' : own ? 'ownChoice' : null);
 
-  const warnings: RecruitmentWarning[] = [];
-  if (!form.studentsUnnamed && numberOf(form.star3Count) !== students.length) {
-    warnings.push({ code: 'star3CountMismatch', value: students.length });
-  }
+  const warnings: RecruitmentWarning[] = [...mismatch];
   if (
     stack === 'full' &&
     star3Pickups === 1 &&

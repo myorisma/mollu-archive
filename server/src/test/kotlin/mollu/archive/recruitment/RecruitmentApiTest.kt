@@ -52,6 +52,11 @@ class RecruitmentApiTest : TacticDbTest() {
                 "updated_at) values (844, 'key_art', 'events/key-art/844-0123456789ab.webp', 'upload', 'upload', " +
                 "now(), now())",
         )
+        // The event's in-game banner, the next picture in the chain (old-rule plan 4.2).
+        dsl.execute(
+            "insert into event_pictures (event_id, kind, storage_key, created_at, updated_at) " +
+                "values (844, 'banner', 'events/banner/844-0123456789ab.png', now(), now())",
+        )
         val novemberPeriod = period("2026-11-18T02:00:00Z", "2026-12-02T02:00:00Z")
         val decemberPeriod = period("2026-12-02T02:00:00Z", "2026-12-16T02:00:00Z")
         november = banner(novemberPeriod, "pickup", "regular", STRIKER_9001)
@@ -152,6 +157,7 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.banner.event.id") { value(10844) }
             jsonPath("$.banner.event.name") { value("시험 이벤트") }
             jsonPath("$.banner.event.keyArtUrl") { value("/images/events/key-art/844-0123456789ab.webp") }
+            jsonPath("$.banner.event.bannerUrl") { value("/images/events/banner/844-0123456789ab.png") }
         }
         // Replacing the November record moves the untyped December start along.
         save(

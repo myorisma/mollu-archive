@@ -13,6 +13,8 @@ data class RecruitmentEvent(
     val name: String?,
     /** The event band's picture (design standard 63.0); null when missing or taken down: the text line alone. */
     val keyArtUrl: String?,
+    /** The event's in-game banner, next in the picture chain (old-rule plan 4.2); null when missing or taken down. */
+    val bannerUrl: String?,
 )
 
 data class RecruitmentPickup(
@@ -101,6 +103,25 @@ data class RecruitmentRecordPage(
     val record: RecruitmentRecord?,
 )
 
+/**
+ * The old rule's block of a period before 2026-11-10 11:00 KST (old-rule plan 3.2, 3.3): its 모집
+ * 포인트 and the member's exchanges, each 200 points for one of the period's pickup students.
+ */
+data class RecruitmentPeriodExchanges(
+    /** 1 per recorded pull on the period's banners (청휘석, ticket and free). */
+    val points: Int,
+    /** The exchanged students, in the member's order (교환 (천장)). */
+    val students: List<RecruitmentPickup>,
+    /** Toward the next exchange: points − 200 × exchanges, not below 0 (at the period's end, 기동석 조각). */
+    val pointsLeft: Int,
+    /** The points allow one more exchange. */
+    val canExchange: Boolean,
+    /** `exchangesBeyondPoints` when there are more exchanges than floor(points / 200); never a refusal. */
+    val warnings: List<RecruitmentWarning>,
+    /** "이 기간의 교환 학생을 확인해 주세요": the rule change cleared a 천장 here; saving the exchanges clears it. */
+    val checkNeeded: Boolean,
+)
+
 data class RecruitmentPeriodRecords(
     val id: Long,
     val startsAt: Instant,
@@ -109,7 +130,9 @@ data class RecruitmentPeriodRecords(
     val pulls: Int,
     /** 마일리지 티켓 from [pulls] (plan 4.3); null for a period before 2026-11-10. */
     val mileageTickets: Int?,
-    /** Newest banner first. */
+    /** The old rule's points and exchanges; null for a period from 2026-11-10 11:00 KST. */
+    val exchanges: RecruitmentPeriodExchanges?,
+    /** Newest banner first; empty for a period with exchanges only. */
     val records: List<RecruitmentRecord>,
 )
 
@@ -121,6 +144,8 @@ data class RecruitmentStatsRow(
     val namedPulls: Int,
     /** Copies of the banners' own pickup students (픽업 ★3). */
     val pickups: Int,
+    /** Old-rule exchanges, by the type of the banner whose pickup was taken; not in [star3] or [pickups]. */
+    val exchanges: Int,
 )
 
 data class RecruitmentStats(
@@ -133,6 +158,7 @@ data class RecruitmentStats(
     val ticketPulls: Int,
     val freePulls: Int,
     val mileageTickets: Int,
+    /** 천장 tags plus old-rule exchanges (old-rule plan 3.6). */
     val ceilings: Int,
     val halfSuccesses: Int,
     val halfFailures: Int,
@@ -186,6 +212,12 @@ data class RecruitmentRecordRequest(
     val memo: String? = null,
 )
 
+/** `PUT /me/recruitment/periods/{periodId}/exchanges`: the whole list; empty clears it. */
+data class RecruitmentExchangesRequest(
+    /** One per exchange, in order; each a pickup student of the period's banners (either 폼). */
+    val studentIds: List<Int> = emptyList(),
+)
+
 /** `POST /admin/recruitment/banners` and `PUT /admin/recruitment/banners/{id}` (plan 3.1, 7). */
 data class RecruitmentBannerInput(
     /** The period's Korean start and end; banners with the same two share a period (plan 3.1). */
@@ -233,6 +265,13 @@ enum class RecruitmentError(
 ) {
     BANNER_NOT_FOUND(HttpStatus.NOT_FOUND, "bannerNotFound", "No such banner, or it has not started."),
     RECORD_NOT_FOUND(HttpStatus.NOT_FOUND, "recordNotFound", "The member has no record of this banner."),
+    PERIOD_NOT_FOUND(HttpStatus.NOT_FOUND, "periodNotFound", "No such period, or it has not started."),
+    NO_EXCHANGE(HttpStatus.BAD_REQUEST, "noExchange", "Only a period before 2026-11-10 11:00 KST has exchanges."),
+    INVALID_EXCHANGE(
+        HttpStatus.BAD_REQUEST,
+        "invalidExchange",
+        "Each exchange is a pickup student of the period's banners, at most 100.",
+    ),
     INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "Unknown banner type."),
     INVALID_PULLS(HttpStatus.BAD_REQUEST, "invalidPulls", "Each pull count is 0 to 9999."),
     INVALID_STAR3_COUNT(HttpStatus.BAD_REQUEST, "invalidStar3Count", "The ★3 count is 0 to the total pulls."),
