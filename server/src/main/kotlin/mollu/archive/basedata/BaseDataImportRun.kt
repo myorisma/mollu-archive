@@ -705,7 +705,10 @@ internal class BaseDataImportRun(
                                 text = detail.text.copy(gifts = before.detail?.text?.gifts),
                             )
                     }
-                    if (!data.clubsRead) detail = detail.copy(clubName = before.detail?.clubName)
+                    // The stored name belongs to the stored code: keep it only while the code is the same.
+                    if (!data.clubsRead) {
+                        detail = detail.copy(clubName = before.detail?.clubName.takeIf { before.club == part.club })
+                    }
                     val row =
                         StudentDetailRow(
                             school = part.school,

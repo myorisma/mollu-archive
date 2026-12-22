@@ -64,7 +64,11 @@ internal class SchaleDbDetailParser(
     val giftsUsable: Boolean = gifts != null
 
     /** `localization.min.json` `Club`: the Korean names by club code; null when it could not be read. */
-    private val clubNames: Map<String, String>? = readClubNames(localization)
+    private val clubsRead: Pair<Map<String, String>?, String?> = readClubNames(localization)
+    private val clubNames: Map<String, String>? = clubsRead.first
+
+    /** Why a localization file that was read gave no club names; null when it did or was not had. */
+    val clubsProblem: String? = clubsRead.second
 
     val clubsUsable: Boolean = clubNames != null
 
@@ -277,25 +281,34 @@ internal class SchaleDbDetailParser(
     )
 
     /**
+     * The club names by code. A file we could not have is not told here (the schedule reports it);
+     * a file that was read but has no `Club` map is a problem. Either way the import keeps the stored names.
+     */
+    private fun readClubNames(localization: OptionalFile): Pair<Map<String, String>?, String?> {
+        val bytes = (localization as? OptionalFile.Read)?.bytes ?: return null to null
+        val root = readObject(bytes) ?: return null to "localization: not a JSON object"
+        val club =
+            root.field("Club")?.takeIf { it.isObject }
+                ?: return null to "localization: Club is missing or not an object"
+        val names =
+            club
+                .properties()
+                .mapNotNull { (code, name) ->
+                    name
+                        .takeIf { it.isString }
+                        ?.stringValue()
+                        ?.trim()
+                        ?.takeIf { it.isNotEmpty() && it.length <= MAX_FACT }
+                        ?.let { code to it }
+                }.toMap()
+        return names to null
+    }
+
+    /**
      * The equipment itself (tiers 1 upward with stats), by category and in tier order; blueprints
      * and the like (no `StatType`) are left out. A file that cannot be read or has no such entry is
      * a problem: the import then keeps what is stored.
      */
-    private fun readClubNames(localization: OptionalFile): Map<String, String>? {
-        val bytes = (localization as? OptionalFile.Read)?.bytes ?: return null
-        val club = readObject(bytes)?.field("Club")?.takeIf { it.isObject } ?: return null
-        return club
-            .properties()
-            .mapNotNull { (code, name) ->
-                name
-                    .takeIf { it.isString }
-                    ?.stringValue()
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() && it.length <= MAX_FACT }
-                    ?.let { code to it }
-            }.toMap()
-    }
-
     private fun readEquipment(equipment: OptionalFile): Pair<Map<String, List<Tier>>?, String?> {
         val bytes =
             when (equipment) {
@@ -338,6 +351,7 @@ internal class SchaleDbDetailParser(
         listOfNotNull(
             equipmentProblem?.let { ScheduleProblem(EQUIPMENT, it) },
             giftsProblem?.let { ScheduleProblem(GIFTS, it) },
+            clubsProblem?.let { ScheduleProblem(CLUBS, it) },
         )
 
     companion object {
@@ -346,6 +360,9 @@ internal class SchaleDbDetailParser(
 
         /** [ScheduleProblem.source] of the favourite gifts. */
         const val GIFTS = "student_detail/gifts"
+
+        /** [ScheduleProblem.source] of the club names. */
+        const val CLUBS = "student_detail/clubs"
 
         private const val FAVOR_CATEGORY = "Favor"
 

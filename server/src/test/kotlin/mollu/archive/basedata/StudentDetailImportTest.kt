@@ -188,7 +188,9 @@ class StudentDetailImportTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `a localization file without a Club map keeps the stored club names, with one ERROR line`(output: CapturedOutput) {
+    fun `a localization file without a Club map keeps the stored club names, with one ERROR line`(
+        output: CapturedOutput,
+    ) {
         run()
 
         val result =
