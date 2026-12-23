@@ -425,7 +425,7 @@ describe('the members’ specs', () => {
     const rows = [...container.querySelectorAll('.spec-details tbody tr')];
     const tag = rows[0].querySelector('th .plate-tag');
     expect(tag?.textContent).toBe('퍼펙트');
-    expect(tag?.className).toBe('plate-tag is-good is-soft is-s is-plain');
+    expect(tag?.className).toBe('plate-tag is-good is-soft is-m is-plain');
     expect(rows[0].querySelector('th')?.textContent).toBe('시험학생일 퍼펙트');
     expect(rows[1].querySelector('.plate-tag')).toBeNull();
   });

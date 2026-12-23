@@ -72,7 +72,7 @@ export function SpecDetails({
                     {member.perfect && (
                       <>
                         {' '}
-                        <Tag tone="good" look="soft" size="s">
+                        <Tag tone="good" look="soft">
                           퍼펙트
                         </Tag>
                       </>
