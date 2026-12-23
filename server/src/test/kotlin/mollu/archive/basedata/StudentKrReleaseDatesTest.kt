@@ -8,7 +8,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The stored Korean release dates (spec 8 `releasedOn`, V68): the table's checks and the import. */
+/** The stored Korean release dates (spec 8 `releasedOn`, V66): the table's checks and the import. */
 class StudentKrReleaseDatesTest : BaseDataDbTest() {
     @Test
     fun `the table refuses an unknown student and a source that is not https`() {
@@ -30,12 +30,12 @@ class StudentKrReleaseDatesTest : BaseDataDbTest() {
     }
 
     /**
-     * V69 holds the 68 rows of the research list's "Dates to store" and "Launch roster by the user's
+     * V67 holds the 68 rows of the research list's "Dates to store" and "Launch roster by the user's
      * statement", each once and guarded by its own id.
      */
     @Test
     fun `the data migration stores 68 students, each once, with a date and an https source`() {
-        val sql = javaClass.getResource("/db/migration/V69__student_kr_release_dates_data.sql")!!.readText()
+        val sql = javaClass.getResource("/db/migration/V67__student_kr_release_dates_data.sql")!!.readText()
         val row =
             Regex(
                 """select (\d+), date '(\d{4}-\d{2}-\d{2})', '([^']+)' """ +
