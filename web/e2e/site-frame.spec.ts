@@ -989,10 +989,9 @@ for (const [width, inDrawer] of [
     expect(after.hitsLabel).toBe(false);
     expect(after.clipped).toBe(false);
     // Where a tile stands above it (the sidebar's second row), the tag and its shadow miss it too.
+    // The sidebar's second row has a tile above it; the drawers' single row has none.
+    if (!inDrawer) expect(after.rowGap).not.toBeNull();
     if (after.rowGap !== null) expect(after.hitsAbove).toBe(false);
-    console.log(
-      `beta tab at ${width}: gap to the tile above ${after.rowGap}, tab ${after.tagAboveTile}px above the tile`,
-    );
     expect(after.tagAboveTile).toBeGreaterThan(0);
   });
 }
