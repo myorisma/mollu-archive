@@ -195,11 +195,3 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-
-.future-lanes > .future-today {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  background: var(--focus);
-}

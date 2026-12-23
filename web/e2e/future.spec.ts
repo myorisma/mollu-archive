@@ -2085,11 +2085,8 @@ test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane
   const widths = await band.evaluate((element) => [element.scrollWidth, element.clientWidth]);
   expect(widths[0]).toBeGreaterThan(widths[1]);
   expect(widths[0]).toBeGreaterThanOrEqual(49 * 16 - 1);
-  // The today line is in this week (the first 5.5rem past the 5rem names).
-  const today = await band.locator('.future-today').boundingBox();
-  const bandBox = await band.boundingBox();
-  if (!today || !bandBox) throw new Error('the timeline is not drawn');
-  expect(today.x - bandBox.x).toBeLessThan(80 + 88 + 2);
+  // No line marks today: the weeks move, not a line.
+  await expect(band.locator('.future-today')).toHaveCount(0);
 
   const name = band.locator('.future-lane-name').first();
   const before = await name.boundingBox();
