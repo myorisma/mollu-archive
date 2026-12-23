@@ -27,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -173,6 +174,24 @@ class CouponApiTest : TacticDbTest() {
     }
 
     @Test
+    fun `a code is one code in any case, shown as typed`() {
+        save(draft(codes = listOf("ABC"))).andExpect { status { isOk() } }
+        val response = save(draft(url = URL_B, codes = listOf("abc"))).andExpect { problem(400, "couponRejected") }.andReturn().response
+        val error = body(response)["errors"].items().single()
+        assertEquals("codeTaken", error["reason"].asString())
+        assertEquals(URL_A, error["sourceUrl"].asString())
+        assertEquals(listOf("duplicateCode /coupons/1/code"), refusals(save(draft(url = URL_B, codes = listOf("XYZ", "xyz")))))
+
+        // A re-save in another case keeps the mark; the list shows the code as typed.
+        mark("abc").andExpect { status { isNoContent() } }
+        save(draft(codes = listOf("aBc"))).andExpect { status { isOk() } }
+        assertEquals(1, checks("abc"))
+        val list = body(mockMvc.get("/api/v1/coupons") { cookie(member()) }.andReturn().response).items().single()
+        assertEquals("aBc", list["code"].asString())
+        assertTrue(list["redeemed"].asBoolean())
+    }
+
+    @Test
     fun `a code stored under another notice is codeTaken with that address`() {
         save(draft()).andExpect { status { isOk() } }
         val response = save(draft(url = URL_B)).andExpect { problem(400, "couponRejected") }.andReturn().response
@@ -205,9 +224,9 @@ class CouponApiTest : TacticDbTest() {
         assertTrue(saved.getValue("TESTCODE3")["pictureKey"].isNull)
 
         assertEquals(listOf("OTHERCODE", "TESTCODE1", "TESTCODE3"), dsl.fetch(COUPONS).map { it.code!! }.sorted())
-        assertEquals(1, checks("TESTCODE1"))
-        assertEquals(0, checks("TESTCODE2"))
-        assertEquals(1, checks("OTHERCODE"))
+        assertEquals(1, checks("testcode1"))
+        assertEquals(0, checks("testcode2"))
+        assertEquals(1, checks("othercode"))
 
         // A draft that names another picture uses it.
         save(draft(codes = listOf("TESTCODE1"), picture = PICTURE_2)).andExpect { status { isOk() } }
@@ -233,8 +252,8 @@ class CouponApiTest : TacticDbTest() {
                 param("sourceUrl", URL_A)
             }.andExpect { status { isNoContent() } }
         assertEquals(listOf("OTHERCODE"), dsl.fetch(COUPONS).map { it.code!! })
-        assertEquals(0, checks("TESTCODE1"))
-        assertEquals(1, checks("OTHERCODE"))
+        assertEquals(0, checks("testcode1"))
+        assertEquals(1, checks("othercode"))
 
         mockMvc
             .delete(ADMIN) {
@@ -260,8 +279,10 @@ class CouponApiTest : TacticDbTest() {
             ),
         ).andExpect { status { isOk() } }
         mark("LATEEND").andExpect { status { isNoContent() } }
-        // An expired but stored code may still be marked.
-        mark("ENDED").andExpect { status { isNoContent() } }
+        // Only an open coupon may be marked: the screen shows no other.
+        mark("ENDED").andExpect { problem(404, "couponNotFound") }
+        mark("NOTYET").andExpect { problem(404, "couponNotFound") }
+        assertEquals(0, checks("ended") + checks("notyet"))
 
         val guest =
             mockMvc
@@ -322,9 +343,9 @@ class CouponApiTest : TacticDbTest() {
         save(draft()).andExpect { status { isOk() } }
         mark("TESTCODE1").andExpect { status { isNoContent() } }
         mark("TESTCODE1").andExpect { status { isNoContent() } }
-        assertEquals(1, checks("TESTCODE1"))
-        // Case kept: another case is another code.
-        mark("testcode1").andExpect { problem(404, "couponNotFound") }
+        // Any case is the same code, one mark.
+        mark("testcode1").andExpect { status { isNoContent() } }
+        assertEquals(1, checks("testcode1"))
         mark("NOSUCHCODE").andExpect { problem(404, "couponNotFound") }
 
         val unmark = {
@@ -336,7 +357,7 @@ class CouponApiTest : TacticDbTest() {
         }
         unmark()
         unmark()
-        assertEquals(0, checks("TESTCODE1"))
+        assertEquals(0, checks("testcode1"))
     }
 
     @Test
@@ -380,7 +401,8 @@ class CouponApiTest : TacticDbTest() {
         assertEquals(0, dsl.fetchCount(COUPONS))
     }
 
-    private val start: OffsetDateTime = OffsetDateTime.parse("2026-01-01T11:00+09:00")
+    /** Open now: a day ago to 30 days ahead, to the minute. */
+    private val start: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MINUTES).minusDays(1)
 
     private fun kst(time: OffsetDateTime): String =
         time.atZoneSameInstant(ZoneOffset.ofHours(9)).toOffsetDateTime().format(DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mmxxx"))

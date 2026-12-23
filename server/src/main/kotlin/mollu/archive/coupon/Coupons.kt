@@ -17,6 +17,7 @@ import mollu.archive.schedule.ScheduleReason
 import mollu.archive.schedule.kstText
 import org.jooq.DSLContext
 import org.jooq.JSON
+import org.jooq.impl.DSL
 import tools.jackson.core.type.TypeReference
 import java.time.Instant
 import java.time.LocalDate
@@ -51,12 +52,12 @@ class Coupons(
 ) {
     /** The admin writes, one at a time: the code check and the replace see the same table. */
     fun lock() {
-        dsl.execute("select pg_advisory_xact_lock(hashtext('coupons'))")
+        dsl.execute("select pg_advisory_xact_lock(hashtext('$LOCK_KEY'))")
     }
 
     /** A member's mark waits for an admin write, so it never lands on a code that is being deleted. */
     private fun lockShared() {
-        dsl.execute("select pg_advisory_xact_lock_shared(hashtext('coupons'))")
+        dsl.execute("select pg_advisory_xact_lock_shared(hashtext('$LOCK_KEY'))")
     }
 
     /**
@@ -85,7 +86,7 @@ class Coupons(
                 val before = errors.size
                 when {
                     !CODE.matches(coupon.code) -> refuse(ScheduleReason.INVALID_CODE, "$at/code")
-                    !seen.add(coupon.code) -> refuse(ScheduleReason.DUPLICATE_CODE, "$at/code")
+                    !seen.add(coupon.code.lowercase()) -> refuse(ScheduleReason.DUPLICATE_CODE, "$at/code")
                 }
                 val startsAt = ScheduleDraftCheck.parseTime(coupon.startsAt)
                 if (startsAt == null) refuse(ScheduleReason.INVALID_TIME, "$at/startsAt")
@@ -131,11 +132,11 @@ class Coupons(
             dsl
                 .select(COUPONS.CODE, COUPONS.SOURCE_URL)
                 .from(COUPONS)
-                .where(COUPONS.CODE.`in`(codes))
+                .where(DSL.lower(COUPONS.CODE).`in`(codes.map { it.lowercase() }))
                 .and(COUPONS.SOURCE_URL.ne(draft.sourceUrl))
                 .fetch()
                 .forEach { (code, other) ->
-                    val index = draft.coupons.indexOfFirst { it.code == code }
+                    val index = draft.coupons.indexOfFirst { it.code.equals(code, ignoreCase = true) }
                     errors += ScheduleError(ScheduleReason.CODE_TAKEN, "/coupons/$index/code", other)
                 }
         }
@@ -148,12 +149,12 @@ class Coupons(
                 .where(COUPONS.SOURCE_URL.eq(draft.sourceUrl))
                 .and(COUPONS.PICTURE_KEY.isNotNull)
                 .fetch()
-                .associate { it.value1()!! to (it.value2()!! to it.value3()!!) }
+                .associate { it.value1()!!.lowercase() to (it.value2()!! to it.value3()!!) }
         return CheckedCouponNotice(
             draft.sourceUrl,
             noticeDate!!,
             checked.map { coupon ->
-                val kept = stored[coupon.code]
+                val kept = stored[coupon.code.lowercase()]
                 if (coupon.pictureKey != null || kept == null) {
                     coupon
                 } else {
@@ -190,7 +191,7 @@ class Coupons(
                 .set(COUPONS.CREATED_AT, created)
                 .execute()
         }
-        deleteChecks(removed - notice.coupons.map { it.code }.toSet())
+        deleteChecks(removed.map { it.lowercase() } - notice.coupons.map { it.code.lowercase() }.toSet())
         return removed.size
     }
 
@@ -203,7 +204,7 @@ class Coupons(
                 .returning(COUPONS.CODE)
                 .fetch(COUPONS.CODE)
                 .filterNotNull()
-        deleteChecks(codes)
+        deleteChecks(codes.map { it.lowercase() })
         return codes.size
     }
 
@@ -271,7 +272,7 @@ class Coupons(
                     .select(MEMBER_COUPON_CHECKS.CODE)
                     .from(MEMBER_COUPON_CHECKS)
                     .where(MEMBER_COUPON_CHECKS.USER_ID.eq(memberId))
-                    .and(MEMBER_COUPON_CHECKS.CODE.`in`(rows.map { it.code }))
+                    .and(MEMBER_COUPON_CHECKS.CODE.`in`(rows.map { it.code!!.lowercase() }))
                     .fetchSet(MEMBER_COUPON_CHECKS.CODE)
             }
         val pictures = if (rows.any { it.pictureKey != null }) picturesServed() else false
@@ -283,23 +284,29 @@ class Coupons(
                 endsAt = kstText(it.endsAt!!),
                 sourceUrl = it.sourceUrl!!,
                 pictureUrl = if (pictures) assets.urlOf(it.pictureKey) else null,
-                redeemed = memberId?.let { _ -> it.code in marked },
+                redeemed = memberId?.let { _ -> it.code!!.lowercase() in marked },
             )
         }
     }
 
-    /** The member's mark on [code]; idempotent. A code no stored coupon has is `couponNotFound`. */
+    /**
+     * The member's mark on [code], in any case; idempotent. Only a coupon open at [now] may be marked,
+     * since the screen shows no other (AI pick); any other code is `couponNotFound`.
+     */
     fun mark(
         memberId: Long,
         code: String,
         now: Instant,
     ) {
         lockShared()
-        if (!dsl.fetchExists(COUPONS, COUPONS.CODE.eq(code))) throw CouponNotFoundException()
+        val at = now.atOffset(ZoneOffset.UTC)
+        val open =
+            COUPONS.STARTS_AT.le(at).and(COUPONS.ENDS_AT.gt(at)).and(DSL.lower(COUPONS.CODE).eq(code.lowercase()))
+        if (!dsl.fetchExists(COUPONS, open)) throw CouponNotFoundException()
         dsl
             .insertInto(MEMBER_COUPON_CHECKS)
             .set(MEMBER_COUPON_CHECKS.USER_ID, memberId)
-            .set(MEMBER_COUPON_CHECKS.CODE, code)
+            .set(MEMBER_COUPON_CHECKS.CODE, code.lowercase())
             .set(MEMBER_COUPON_CHECKS.CHECKED_AT, now.atOffset(ZoneOffset.UTC))
             .onConflictDoNothing()
             .execute()
@@ -313,7 +320,7 @@ class Coupons(
         dsl
             .deleteFrom(MEMBER_COUPON_CHECKS)
             .where(MEMBER_COUPON_CHECKS.USER_ID.eq(memberId))
-            .and(MEMBER_COUPON_CHECKS.CODE.eq(code))
+            .and(MEMBER_COUPON_CHECKS.CODE.eq(code.lowercase()))
             .execute()
     }
 
@@ -341,7 +348,13 @@ class Coupons(
         ScheduleDraftJson.mapper.readValue(row.rewards!!.data(), REWARDS)
 
     companion object {
-        /** `coupons.code` is a varchar(32); letters and digits only, so it is a safe path segment (AI pick). */
+        /** The advisory lock of the coupon writes (`pg_advisory_xact_lock(hashtext(…))`). */
+        const val LOCK_KEY = "coupons"
+
+        /**
+         * `coupons.code` is a varchar(32); letters and digits only, so it is a safe path segment (AI pick).
+         * Unique and matched without case (`lower(code)`, AI pick); kept as typed for the screen.
+         */
         val CODE = Regex("^[A-Za-z0-9]{1,32}$")
 
         /** An `other` reward's label (design standard 89.7). */
