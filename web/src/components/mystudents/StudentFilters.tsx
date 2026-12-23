@@ -54,8 +54,13 @@ export type FilterState = {
    * when left out (학생부).
    */
   openImport?: (opener: HTMLButtonElement | null) => boolean;
-  /** Groups after 역할: 학생부's 학교, 무기 종류, 지형 적성 and 획득 유형 (direction.md 68.1). */
-  moreGroups?: ReactNode;
+  /** The groups under the rule in place of 내 학생's: 학생부's, in its own order (direction.md 82.3). */
+  groups?: ReactNode;
+  /**
+   * 학생부's count of the students let through, beside the title, null while loading (82.2); with it
+   * the head row stays and only the groups scroll. None on 내 학생.
+   */
+  total?: number | null;
   /** The badge's count and 초기화 when the page filters more than [filter] (학생부). */
   count?: number;
   reset?: () => void;
@@ -153,9 +158,65 @@ export function RoleIcon({ role }: { role: TacticRole }) {
   return <span className="game-icon is-large" style={maskStyle(url)} aria-hidden="true" />;
 }
 
+type GroupProps = { filter: StudentFilter; set: (part: Partial<StudentFilter>) => void };
+
+/** 클래스 (67.1a): STRIKER and SPECIAL in their colours. */
+export function ClassGroup({ filter, set }: GroupProps) {
+  return (
+    <Group
+      legend="클래스"
+      parts={CLASSES.map(({ value, en, ko }) => ({
+        value,
+        label: <EnglishWords en={en} ko={ko} />,
+        className: `mys-class-${value}`,
+      }))}
+      isOn={(value) => filter.roles.includes(value)}
+      onPress={(value) => set({ roles: toggled(filter.roles, value) })}
+    />
+  );
+}
+
+/** 공격 타입 (67.1a): the five types with their icons, pressed in their colours. */
+export function AttackTypeGroup({ filter, set }: GroupProps) {
+  return (
+    <Group
+      legend="공격 타입"
+      perRow={3}
+      joinWide
+      parts={ATTACK_TYPES.map((value) => ({
+        value,
+        label: BOSS_ATTACK_LABELS[value],
+        icon: <BossAttackIcon attackType={value} size={20} />,
+        type: BOSS_ATTACK_COLORS[value],
+      }))}
+      isOn={(value) => filter.attackTypes.includes(value)}
+      onPress={(value) => set({ attackTypes: toggled(filter.attackTypes, value) })}
+    />
+  );
+}
+
+/** 방어 타입 (67.1a): as 공격 타입. */
+export function DefenseTypeGroup({ filter, set }: GroupProps) {
+  return (
+    <Group
+      legend="방어 타입"
+      perRow={3}
+      joinWide
+      parts={DEFENSE_TYPES.map((value) => ({
+        value,
+        label: ARMOR_TYPE_LABELS[value],
+        icon: <BossArmorIcon armorType={value} size={20} />,
+        type: TYPE_COLORS[value],
+      }))}
+      isOn={(value) => filter.defenseTypes.includes(value)}
+      onPress={(value) => set({ defenseTypes: toggled(filter.defenseTypes, value) })}
+    />
+  );
+}
+
 /**
  * The groups top to bottom (67.1a): 이름 검색, 보기 방식 ([withView]), 정렬, a rule, then 보유
- * (not in the 표 view), 클래스, 공격 타입, 방어 타입, 포지션, 역할, and the page's [moreGroups].
+ * (not in the 표 view), 클래스, 공격 타입, 방어 타입, 포지션, 역할; or the page's own [groups] under the rule (학생부).
  */
 export function FilterGroups({ state, withView }: { state: FilterState; withView: boolean }) {
   const { filter, setFilter, order, setOrder, orders = SORT_ORDERS, view, setView } = state;
@@ -202,71 +263,41 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
         onPress={setOrder}
       />
       <hr className="mys-rule" />
-      {view === 'cards' && (
-        <Group
-          legend="보유"
-          parts={OWNERSHIP}
-          isOn={(value) => filter.ownership.includes(value)}
-          onPress={(value) => set({ ownership: toggled(filter.ownership, value) })}
-        />
+      {state.groups ?? (
+        <>
+          {view === 'cards' && (
+            <Group
+              legend="보유"
+              parts={OWNERSHIP}
+              isOn={(value) => filter.ownership.includes(value)}
+              onPress={(value) => set({ ownership: toggled(filter.ownership, value) })}
+            />
+          )}
+          <ClassGroup filter={filter} set={set} />
+          <AttackTypeGroup filter={filter} set={set} />
+          <DefenseTypeGroup filter={filter} set={set} />
+          <Group
+            legend="포지션"
+            parts={POSITIONS.map(({ value, en, ko }) => ({
+              value,
+              label: <EnglishWords en={en} ko={ko} />,
+            }))}
+            isOn={(value) => filter.positions.includes(value)}
+            onPress={(value) => set({ positions: toggled(filter.positions, value) })}
+          />
+          <Group
+            legend="역할"
+            perRow={3}
+            parts={TACTIC_ROLES.map((value) => ({
+              value,
+              label: TACTIC_ROLE_LABELS[value],
+              icon: <RoleIcon role={value} />,
+            }))}
+            isOn={(value) => filter.tacticRoles.includes(value)}
+            onPress={(value) => set({ tacticRoles: toggled(filter.tacticRoles, value) })}
+          />
+        </>
       )}
-      <Group
-        legend="클래스"
-        parts={CLASSES.map(({ value, en, ko }) => ({
-          value,
-          label: <EnglishWords en={en} ko={ko} />,
-          className: `mys-class-${value}`,
-        }))}
-        isOn={(value) => filter.roles.includes(value)}
-        onPress={(value) => set({ roles: toggled(filter.roles, value) })}
-      />
-      <Group
-        legend="공격 타입"
-        perRow={3}
-        joinWide
-        parts={ATTACK_TYPES.map((value) => ({
-          value,
-          label: BOSS_ATTACK_LABELS[value],
-          icon: <BossAttackIcon attackType={value} size={20} />,
-          type: BOSS_ATTACK_COLORS[value],
-        }))}
-        isOn={(value) => filter.attackTypes.includes(value)}
-        onPress={(value) => set({ attackTypes: toggled(filter.attackTypes, value) })}
-      />
-      <Group
-        legend="방어 타입"
-        perRow={3}
-        joinWide
-        parts={DEFENSE_TYPES.map((value) => ({
-          value,
-          label: ARMOR_TYPE_LABELS[value],
-          icon: <BossArmorIcon armorType={value} size={20} />,
-          type: TYPE_COLORS[value],
-        }))}
-        isOn={(value) => filter.defenseTypes.includes(value)}
-        onPress={(value) => set({ defenseTypes: toggled(filter.defenseTypes, value) })}
-      />
-      <Group
-        legend="포지션"
-        parts={POSITIONS.map(({ value, en, ko }) => ({
-          value,
-          label: <EnglishWords en={en} ko={ko} />,
-        }))}
-        isOn={(value) => filter.positions.includes(value)}
-        onPress={(value) => set({ positions: toggled(filter.positions, value) })}
-      />
-      <Group
-        legend="역할"
-        perRow={3}
-        parts={TACTIC_ROLES.map((value) => ({
-          value,
-          label: TACTIC_ROLE_LABELS[value],
-          icon: <RoleIcon role={value} />,
-        }))}
-        isOn={(value) => filter.tacticRoles.includes(value)}
-        onPress={(value) => set({ tacticRoles: toggled(filter.tacticRoles, value) })}
-      />
-      {state.moreGroups}
     </div>
   );
 }
@@ -321,17 +352,42 @@ export function ImportLink({ onPress }: { onPress: (button: HTMLButtonElement) =
   );
 }
 
-/** The side panel (67.1a): a surface titled 필터 및 정렬, sticky beside the grid. */
+/**
+ * 학생부's count beside the title (82.2): "{n}명", "—명" while loading so the row keeps its width; a
+ * live region where the page shows it. In the sheet the 보기 button already says it ([hidden]).
+ */
+function Total({ total, hidden = false }: { total: number | null; hidden?: boolean }) {
+  return (
+    <span
+      className="mys-total"
+      aria-live={hidden ? undefined : 'polite'}
+      aria-hidden={hidden || undefined}
+    >
+      {`${total ?? '—'}명`}
+    </span>
+  );
+}
+
+/**
+ * The side panel (67.1a): a surface titled 필터 및 정렬, sticky beside the grid. With a [total]
+ * (학생부, 82.2) the count follows the title and the head row stays while the groups scroll.
+ */
 export function SidePanel({ state }: { state: FilterState }) {
   const titleId = useId();
   const panel = useRef<HTMLElement>(null);
+  const counted = state.total !== undefined;
   return (
-    <section ref={panel} className="mys-panel" aria-labelledby={titleId}>
+    <section
+      ref={panel}
+      className={counted ? 'mys-panel is-fixed-head' : 'mys-panel'}
+      aria-labelledby={titleId}
+    >
       <div className="mys-panel-head">
         <h2 id={titleId} className="mys-panel-title">
           <FunnelIcon />
           필터 및 정렬
         </h2>
+        {counted && <Total total={state.total ?? null} />}
         <ResetAction
           state={state}
           focusNext={() => panel.current?.querySelector<HTMLElement>('.segment')?.focus()}
@@ -413,6 +469,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
         >
           <ButtonWords count={countOf(state)} />
         </button>
+        {state.total !== undefined && <Total total={state.total} />}
         <ResetAction state={state} focusNext={() => button.current?.focus()} />
         <div id={panelId} className="mys-dropdown" hidden={!open}>
           <FilterGroups state={state} withView={false} />
@@ -447,7 +504,7 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
         <ButtonWords count={countOf(state)} />
       </button>
       {open && (
-        <Sheet onClose={() => setOpen(false)} returnFocus={button}>
+        <Sheet onClose={() => setOpen(false)} returnFocus={button} total={state.total}>
           <FilterGroups state={state} withView />
           {state.openImport && (
             <ImportLink
@@ -475,20 +532,32 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
   );
 }
 
+/** With a [total] (학생부, 82.2) the count follows the title, and the title stays while the body scrolls. */
 function Sheet({
   onClose,
   returnFocus,
+  total,
   children,
 }: {
   onClose: () => void;
   returnFocus: RefObject<HTMLButtonElement | null>;
+  total?: number | null;
   children: ReactNode;
 }) {
+  const counted = total !== undefined;
   return (
     <Dialog
-      title="필터 및 정렬"
+      title={
+        counted ? (
+          <>
+            필터 및 정렬 <Total total={total} hidden />
+          </>
+        ) : (
+          '필터 및 정렬'
+        )
+      }
       onClose={onClose}
-      className="mys-sheet"
+      className={counted ? 'mys-sheet is-fixed-head' : 'mys-sheet'}
       returnFocus={returnFocus}
       initialFocus=".segment"
     >

@@ -26,20 +26,104 @@
   left: 4px;
 }
 
-/* 지형 적성 (68.1): the terrain plate over the rank plate, then the muted line of what applies. */
-.book-terrain > .segments + .segments {
-  margin-top: 6px;
-}
-
-.book-note {
-  margin: 4px 0 0;
+/* The count beside the panel title (82.2): xs Bold muted, 8px after it, its width kept while loading. */
+.mys-total {
+  min-width: 5ch;
+  margin-inline: var(--space-2) auto;
   color: var(--ink-muted);
   font-size: var(--size-xs);
-  font-weight: 500;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-/* The mood icons keep their own colours. */
-.book-rank-icon {
-  display: block;
+/* The head row stays, the groups scroll under its 1px rule (82.2): the side column no longer scrolls
+   as a whole; the groups are the panel's scroll area, edge to edge so the focus rings are not cut. */
+.mys-side.is-fixed-head {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mys-panel.is-fixed-head {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.mys-panel.is-fixed-head > .mys-panel-head {
   flex: none;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: 0 var(--space-4) var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.mys-panel.is-fixed-head > .mys-groups {
+  min-height: 0;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* The phone sheet (82.2): the title row stays, the body scrolls. */
+.dialog.mys-sheet.is-fixed-head[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dialog.mys-sheet.is-fixed-head > .mys-sheet-body {
+  min-height: 0;
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
+  overflow-y: auto;
+}
+
+.dialog.mys-sheet.is-fixed-head > .dialog-title > .mys-total {
+  margin-inline-start: 0;
+}
+
+/* 모집 유형 (82.4): 통상, 한정 and 페스 pressed in the kind colours of the solid tag (69). */
+.segments.is-plate > .segment.book-recruit-regular {
+  --part-fill: var(--tag-regular);
+}
+
+.segments.is-plate > .segment.book-recruit-limited {
+  --part-fill: var(--tag-limited);
+}
+
+.segments.is-plate > .segment.book-recruit-fes {
+  --part-fill: var(--tag-fes);
+  --part-on: var(--tag-fes-word);
+}
+
+.segments.is-plate > .segment.book-recruit-fes.is-on::before {
+  box-shadow: inset 0 0 0 1px var(--tag-fes-edge);
+}
+
+/* 학교, 포지션, 역할, 무기 종류 (82.6): two dropdowns a row where the panel has 20rem, one under it. */
+.book-dropdowns {
+  container-type: inline-size;
+}
+
+.book-dropdown-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@container (inline-size >= 20rem) {
+  .book-dropdown-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The name over each box as the other groups' legends (.mys-legend). */
+.book-dropdown-grid .mini-field > span:first-child {
+  color: var(--ink-muted);
+}
+
+.book-dropdown-grid .dropdown-box {
+  min-width: 0;
+  width: 100%;
 }

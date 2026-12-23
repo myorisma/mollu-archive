@@ -13,7 +13,9 @@ const TYPE_AHEAD_MS = 500;
  *
  * Keys: ↓ ↑ Enter Space open at the pick, Home End open at the ends, a letter opens at the next
  * row that starts with it; open, ↓ ↑ Home End move, letters jump, Enter or Space picks and closes,
- * Alt+↑ picks and closes, Esc closes, Tab picks the row it is on and moves on.
+ * Alt+↑ picks and closes, Esc closes, Tab picks the row it is on and moves on. With [keepOpen] (the
+ * multi-pick list, direction.md 82.6) Enter and Space toggle the row and the list stays; Alt+↑, Esc
+ * and Tab close it with no pick.
  */
 export function useSelectOnly({
   count,
@@ -21,12 +23,14 @@ export function useSelectOnly({
   pick,
   nameAt,
   optionId,
+  keepOpen = false,
 }: {
   count: number;
   pickedIndex: number;
   pick: (index: number) => boolean;
   nameAt: (index: number) => string;
   optionId: (index: number) => string;
+  keepOpen?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -86,7 +90,7 @@ export function useSelectOnly({
       case 'ArrowUp':
         event.preventDefault();
         if (event.altKey) {
-          pick(active);
+          if (!keepOpen) pick(active);
           close();
         } else {
           setActive((at) => Math.max(at - 1, 0));
@@ -103,14 +107,16 @@ export function useSelectOnly({
       case 'Enter':
       case ' ':
         event.preventDefault();
-        if (pick(active)) close();
+        if (pick(active) && !keepOpen) close();
         break;
       case 'Escape':
         event.preventDefault();
+        // The multi-pick list sits in a panel that Esc also closes: this Esc is the list's only.
+        if (keepOpen) event.stopPropagation();
         close();
         break;
       case 'Tab':
-        pick(active);
+        if (!keepOpen) pick(active);
         close();
         break;
       default:
