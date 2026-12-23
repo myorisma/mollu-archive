@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import baseline from './testing/design-baseline.json';
 
 // Design checks over the source text (web/CLAUDE.md; numbers are direction.md sections). Closed
-// lists live here; ratchets (per-file counts that only go down) in testing/design-baseline.json.
+// lists live here; ratchets (per-file counts that may not grow) in testing/design-baseline.json.
 
 const SRC = import.meta.dirname;
 const posix = (path: string) => relative(SRC, path).replaceAll('\\', '/');
@@ -140,6 +140,24 @@ const RATCHETS: [keyof typeof baseline, Record<string, number>, string][] = [
   ],
 ];
 
+// A count above its baseline fails; a lower one passes, so a PR in flight never breaks on another's
+// cleanup. Whoever lowers a count lowers its baseline in the same PR.
+const LOWER =
+  'When a count drops, lower its baseline in testing/design-baseline.json in the same PR.';
+function grown(
+  key: string,
+  base: Record<string, number>,
+  found: Record<string, number>,
+  fix: string,
+) {
+  return Object.entries(found)
+    .filter(([file, now]) => now > (base[file] ?? 0))
+    .map(
+      ([file, now]) =>
+        `${file}: ${now}, baseline "${key}" → "${file}" is ${base[file] ?? 0}. ${fix} ${LOWER}`,
+    );
+}
+
 describe('design lint', () => {
   it('T4 keeps the closed list of tag, chip, badge, pill and kind classes', () => {
     const listed = TAG_CLASSES.split(/\s+/);
@@ -178,16 +196,17 @@ describe('design lint', () => {
     expect(problems).toEqual([]);
   });
 
-  it.each(RATCHETS)('%s only goes down (testing/design-baseline.json)', (key, found, fix) => {
-    const base: Record<string, number> = baseline[key];
-    const problems: string[] = [];
-    for (const file of new Set([...Object.keys(base), ...Object.keys(found)])) {
-      const [now, was] = [found[file] ?? 0, base[file] ?? 0];
-      const at = `"${key}" → "${file}"`;
-      if (now > was) problems.push(`${file}: ${now}, baseline ${at} is ${was}. ${fix}`);
-      if (now < was) problems.push(`${file}: ${now}, below its baseline: lower ${at} to ${now}.`);
-    }
-    expect(problems).toEqual([]);
+  it.each(RATCHETS)('%s does not grow (testing/design-baseline.json)', (key, found, fix) => {
+    expect(grown(key, baseline[key], found, fix)).toEqual([]);
+  });
+
+  it('lets a ratchet count fall below its baseline and fails one above it', () => {
+    const base = { 'styles/a.css': 3, 'styles/b.css': 2 };
+    expect(grown('T1 raw colour', base, { 'styles/a.css': 1 }, 'Fix.')).toEqual([]);
+    expect(grown('T1 raw colour', base, { 'styles/a.css': 4, 'styles/c.css': 1 }, 'Fix.')).toEqual([
+      `styles/a.css: 4, baseline "T1 raw colour" → "styles/a.css" is 3. Fix. ${LOWER}`,
+      `styles/c.css: 1, baseline "T1 raw colour" → "styles/c.css" is 0. Fix. ${LOWER}`,
+    ]);
   });
 
   it('names only files that exist in web/CLAUDE.md', () => {

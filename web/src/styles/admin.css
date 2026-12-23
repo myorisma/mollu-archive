@@ -366,3 +366,21 @@
   height: 44px;
   margin-top: 0;
 }
+
+/* The 서버 radios while a notice is sent read off (direction.md 51.4): the word muted, the browser's
+   mark ringed by the dashed --line-off (it cannot be dashed itself), no pointer change. The focus
+   ring replaces the dashes. */
+.admin-schedule .field label:has(> input[type="radio"][aria-disabled="true"]) {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.admin-schedule .field input[type="radio"][aria-disabled="true"] {
+  cursor: default;
+}
+
+.admin-schedule .field input[type="radio"][aria-disabled="true"]:not(:focus-visible) {
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: 1px;
+  border-radius: var(--radius-pill);
+}

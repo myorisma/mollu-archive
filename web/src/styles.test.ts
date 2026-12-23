@@ -1211,6 +1211,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.help-button.is-inline .help-button-face',
     '.help-button.is-inline:focus-visible',
     '.rr-switch input::after',
+    // The dashed off ring round the admin 서버 radio mark (direction.md 51.4).
+    '.admin-schedule .field input[type="radio"][aria-disabled="true"]:not(:focus-visible)',
   ];
 
   it('draws no pill and no circle except the marks', () => {
@@ -2769,6 +2771,20 @@ describe('the disabled policy (direction.md 51.4)', () => {
         .some((part) => controls.test(part) && !part.includes('aria-disabled')),
     ).map((rule) => rule.selector);
     expect(loose).toEqual([]);
+  });
+
+  it('draws the admin 서버 radios off while a notice is sent: dashed --line-off, the word muted', () => {
+    const off = '.admin-schedule .field input[type="radio"][aria-disabled="true"]';
+    const ring = onlyRule(`${off}:not(:focus-visible)`);
+    expect([ring.get('outline'), ring.get('border-radius')]).toEqual([
+      '1.5px dashed var(--line-off)',
+      'var(--radius-pill)',
+    ]);
+    expect(onlyRule(off).get('cursor')).toBe('default');
+    const word = onlyRule(
+      '.admin-schedule .field label:has(> input[type="radio"][aria-disabled="true"])',
+    );
+    expect([word.get('color'), word.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
   });
 
   it('hides a move button at the first or the last place, its place kept, unless it has the focus', () => {

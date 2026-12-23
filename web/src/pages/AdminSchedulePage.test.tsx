@@ -821,6 +821,32 @@ describe('AdminSchedulePage update notices', () => {
     );
   });
 
+  it('keeps the 서버 radios focusable but off while a notice is sent: a press changes nothing', async () => {
+    let release: (answer: Response) => void = () => {};
+    serve({
+      'POST /api/v1/admin/schedule/notices': () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      '등록한 업데이트 소식이 없습니다.',
+    );
+    const radio = (name: string) =>
+      within(section()).getByRole('radio', { name }) as HTMLInputElement;
+    fill('가');
+    expect([isOff(radio('한국')), isOff(radio('일본'))]).toEqual([false, false]);
+    fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+    await waitFor(() => expect(isOff(radio('일본'))).toBe(true));
+    expect([radio('한국').disabled, radio('일본').disabled]).toEqual([false, false]);
+    fireEvent.click(radio('일본'));
+    expect([radio('한국').checked, radio('일본').checked]).toEqual([true, false]);
+    release(Response.json({ ...STORED, id: 1 }, { status: 201 }));
+    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    expect(isOff(radio('일본'))).toBe(false);
+  });
+
   it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {
     const sent: unknown[] = [];
     const server = serve({

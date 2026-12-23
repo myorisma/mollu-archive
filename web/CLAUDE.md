@@ -46,11 +46,11 @@ marked [T]; its counts that may only go down live in `src/testing/design-baselin
 Colour
 1. A colour is a token from `src/styles/tokens.css`. No hex, `rgb()` or named colour in an area file [T: hex, `rgb()`] or in TSX. §2.6
 2. `light-dark()` only in `src/styles/tokens.css` `:root`; a new token also goes in the `@supports` fallback. §2.6
-3. Sky only for the timing band, the selected tab, a checked box, the current nav item; never text. Yellow once per screen. §2.4, §2.5
+3. Sky only for the timing band, the selected tab, a checked box, the current nav item; never text. `--sun` highlights at most one thing per screen, the one being looked at now, always with the 2px `--sun-edge`; the yellow `ig-final` button has its own rule (12) and the 페스 tag its yellow body (§69). §2.4, §2.5, §69
 4. Type colours (`--type-*`) only on type badges and marks, always with the word. §2.5, §64
 5. Never fade with `opacity`, no gray shadows, no `backdrop-filter`; shadows only on floating things. §4.3, §7.3
 Type
-6. `font-size` is a `--size-*` step; 12px is the floor; weights 500 and 700 only; slant only with `.slant`. §3.3, §3.4
+6. `font-size` is a `--size-*` step (12 to 30px); off the steps only the 15, 17 and 19px figures of 내 모집 기록's 통계 (§63.3). 12px is the floor; 11px only for the face label tab, region and kind tags, swatch names, the "↗" mark and the 모집 rate line. Weights 500 and 700 only; slant only with `.slant`. §3.3, §3.4
 7. Centre text by layout (flex + min-height), never by a nudge. §3.5
 Shape and space
 8. Radius is `--radius-s` (32px tall or less) or `--radius-m`; never a pill; circles only for dots and marks [T]. §4.1
