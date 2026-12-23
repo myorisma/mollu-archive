@@ -98,7 +98,6 @@
    right in one column, at most 28rem. */
 .raid-list.is-single > .raid-row {
   grid-column: 1 / -1;
-  max-width: none;
 }
 
 @container raids (inline-size >= 68rem) {
