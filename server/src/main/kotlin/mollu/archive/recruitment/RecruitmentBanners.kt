@@ -4,6 +4,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGES
 import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGE_CHECKS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.security.AuthClock
 import mollu.archive.tactic.document.codeValueOf
@@ -52,6 +53,13 @@ class RecruitmentBanners(
         val before = banner(id)
         validate(input)
         check(existing(input).let { it == null || it == id }, RecruitmentError.BANNER_EXISTS)
+        // The three pull counts mean typed 청휘석 / tickets before the change and the rest / 다른 티켓 after it
+        // (old-rule plan 5.7), so recorded pulls cannot cross it.
+        check(
+            RecruitmentSplits.computed(before.startsAt) == RecruitmentSplits.computed(input.startsAt.toInstant()) ||
+                !dsl.fetchExists(RECRUITMENT_RECORDS, RECRUITMENT_RECORDS.BANNER_ID.eq(id)),
+            RecruitmentError.RECORDS_ACROSS_RULE_CHANGE,
+        )
         write(id, input, input.stackScope ?: before.stackScope)
         moveExchanges(before.periodId, banner(id).periodId)
         // Overrides of members left with no record there go (plan 5.7 P7); the moved records count in the new period.

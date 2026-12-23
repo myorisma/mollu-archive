@@ -16,6 +16,11 @@ import org.flywaydb.core.api.migration.Context
  * with [RecruitmentSplits], the calculation the reads use, and a period whose old split (summed over
  * its records) differs from the computed one keeps the old split as the member's override. Records
  * of earlier periods are not touched.
+ *
+ * It calls the live rule ([RecruitmentGems], [RecruitmentSplits], [RecruitmentPity.STACK_START],
+ * [RecruitmentService.PULLS_MAX]) on purpose, and a Java migration has no checksum: it runs once, on the
+ * production data at the deploy that adds it, with the rule of that deploy. Every later database is a
+ * fresh schema whose records are written with the current rule, so no second copy of the rule is kept.
  */
 @Suppress("ClassName", "ktlint:standard:class-naming")
 class V67__recruitment_split_data : BaseJavaMigration() {

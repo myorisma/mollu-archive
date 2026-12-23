@@ -113,7 +113,7 @@ class V67MigrationTest {
                 "released_global, created_at, updated_at) values " +
                 "(101, 'schaledb', '학생101', 'striker', 'explosion', 'light', true, true, now(), now()), " +
                 "(102, 'schaledb', '학생102', 'striker', 'explosion', 'light', true, true, now(), now())",
-            *(1..6)
+            *(1..7)
                 .map {
                     "insert into $schema.users (id, display_name, role, created_at, terms_version, terms_agreed_at) " +
                         "overriding system value values ($it, 'm$it', 'member', now(), 1, now())"
@@ -146,6 +146,8 @@ class V67MigrationTest {
             record(9, 5, 4, 30, 0, 0),
             // Member 6: free pulls kept, the ticket at 70 on 71–80.
             record(10, 6, 3, 60, 10, 10),
+            // Member 7: 청휘석 + tickets above a column's 9999: the excess stays as 다른 티켓, and the override keeps it.
+            record(11, 7, 2, 9000, 2000, 0),
         )
         val before = gemPulls(after = false)
         migrate("67")
@@ -162,11 +164,12 @@ class V67MigrationTest {
                 "8 50 0 0",
                 "9 30 0 0",
                 "10 70 0 10",
+                "11 9999 1001 0",
             ),
             rows("select id, gem_pulls, ticket_pulls, free_pulls from $schema.recruitment_records order by id"),
         )
         assertEquals(
-            listOf("2 2 200 0 0", "5 2 150 20 5"),
+            listOf("2 2 200 0 0", "5 2 150 20 5", "7 2 9000 2000 0"),
             rows(
                 "select user_id, period_id, gem_pulls, ticket_pulls, free_pulls " +
                     "from $schema.recruitment_period_splits order by user_id, period_id",
