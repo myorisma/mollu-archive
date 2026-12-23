@@ -122,10 +122,10 @@ export async function readMollulog(
  */
 const FIELDS: Record<SpecPath, { field: string; label: string }> = {
   star: { field: 'tier', label: '성급' },
-  weaponStar: { field: 'weaponTier', label: '전무 성급' },
+  weaponStar: { field: 'weaponTier', label: '전무 ★' },
   level: { field: 'level', label: '레벨' },
-  weaponLevel: { field: 'weaponLevel', label: '전무 레벨' },
-  bondRank: { field: 'bond', label: '인연 랭크' },
+  weaponLevel: { field: 'weaponLevel', label: '전무 Lv' },
+  bondRank: { field: 'bond', label: '인연' },
   'skills.ex': { field: 'skillEx', label: 'EX' },
   'skills.basic': { field: 'skillNormal', label: '기본' },
   'skills.enhanced': { field: 'skillEnhanced', label: '강화' },
@@ -134,73 +134,132 @@ const FIELDS: Record<SpecPath, { field: string; label: string }> = {
   'equipmentTiers.1': { field: 'equip2', label: '장비 2' },
   'equipmentTiers.2': { field: 'equip3', label: '장비 3' },
   uniqueItemTier: { field: 'equipSpecial', label: '애용품' },
-  'potential.maxHp': { field: 'abilityHp', label: '능력 개방 체력' },
-  'potential.attack': { field: 'abilityAtk', label: '능력 개방 공격력' },
-  'potential.healing': { field: 'abilityHeal', label: '능력 개방 치유력' },
+  'potential.maxHp': { field: 'abilityHp', label: '개방 체력' },
+  'potential.attack': { field: 'abilityAtk', label: '개방 공격력' },
+  'potential.healing': { field: 'abilityHeal', label: '개방 치유력' },
 };
 
 /** What 내 학생 takes only at ★5. */
 const AT_FIVE: readonly SpecPath[] = ['weaponStar', ...FROM_FIVE];
 
 /**
- * [row]'s values over [ours], and how many did not fit and were left empty: out of our range, an
- * equipment tier behind an empty slot, a ★5 value of a lower star, a 애용품 the student does not
- * have. A value Mollulog has not recorded leaves ours; its 0 for no 전용무기 takes our star and
- * level of it out.
+ * One value the import changes (direction.md 93.3): ours [from], Mollulog's [to]. up and down are
+ * written; kept is a lower one of Mollulog's that the switch leaves out (ours is saved, [to] is
+ * only shown); emptied is ours cleared because Mollulog's does not fit here.
+ */
+export type ImportValue = {
+  label: string;
+  from: number | undefined;
+  to: number | undefined;
+  kind: 'up' | 'down' | 'kept' | 'emptied';
+};
+
+/**
+ * [row]'s values over [ours], what changes, and how many did not fit and were left empty: out of
+ * our range, an equipment tier behind an empty slot, a ★5 value of a lower star, a 애용품 the
+ * student does not have. A value Mollulog has not recorded leaves ours; its 0 for no 전용무기 takes
+ * our star and level of it out. With [keepLower] a value of ours that Mollulog's would lower stays
+ * (93.5); the star goes first, so the ★5 rules read the star that is kept.
  */
 function importedSpec(
   ours: MemberSpec | undefined,
   row: MollulogRow,
   hasUniqueItem: boolean,
-): { spec: MemberSpec; emptied: number } {
+  keepLower: boolean,
+): { spec: MemberSpec; emptied: number; values: ImportValue[] } {
   let spec = ours ?? {};
   let emptied = 0;
+  const lowered = new Set<SpecPath>();
+  const kept = new Map<SpecPath, number | undefined>();
   // The star is the first path, so it is known for the ones it opens.
   const shut = (path: SpecPath) =>
     AT_FIVE.includes(path) && readSpec(spec, 'star') !== TACTIC_LIMITS.STAR_MAX;
   for (const path of SPEC_PATHS) {
     const value = row[FIELDS[path].field] ?? null;
+    const weapon = path === 'weaponStar' || path === 'weaponLevel';
+    // Mollulog's own "none": no 전용무기 there.
+    const none = weapon && (value === 0 || (value === null && row.weaponTier === 0));
+    let next: MemberSpec;
     if (value === null) {
-      if (shut(path) || (path === 'weaponLevel' && row.weaponTier === 0))
-        spec = withValue(spec, path, null);
+      if (!shut(path) && !none) continue;
+      next = withValue(spec, path, null);
+    } else {
+      const fits =
+        typeof value === 'number' &&
+        specProblem(path, value) === null &&
+        !shut(path) &&
+        (path !== 'uniqueItemTier' || hasUniqueItem);
+      next = withValue(spec, path, fits ? value : null);
+      if (readSpec(next, path) !== value && !(value === 0 && (weapon || shut(path)))) {
+        emptied++;
+        spec = next;
+        continue;
+      }
+    }
+    const [mine, to] = [readSpec(spec, path), readSpec(next, path)];
+    const lower = mine !== undefined && (to === undefined ? none : to < mine);
+    if (lower && keepLower) {
+      kept.set(path, to);
       continue;
     }
-    const fits =
-      typeof value === 'number' &&
-      specProblem(path, value) === null &&
-      !shut(path) &&
-      (path !== 'uniqueItemTier' || hasUniqueItem);
-    spec = withValue(spec, path, fits ? value : null);
-    const none = value === 0 && (path === 'weaponStar' || path === 'weaponLevel' || shut(path));
-    if (!none && readSpec(spec, path) !== value) emptied++;
+    if (lower) lowered.add(path);
+    spec = next;
   }
-  return { spec, emptied };
+  const values = SPEC_PATHS.flatMap((path): ImportValue[] => {
+    const label = FIELDS[path].label;
+    const from = readSpec(ours, path);
+    if (kept.has(path)) return [{ label, from, to: kept.get(path), kind: 'kept' }];
+    const to = readSpec(spec, path);
+    if (from === to) return [];
+    const kind =
+      to === undefined
+        ? lowered.has(path)
+          ? 'down'
+          : 'emptied'
+        : from === undefined || to > from
+          ? 'up'
+          : 'down';
+    return [{ label, from, to, kind }];
+  });
+  return { spec, emptied, values };
 }
 
 /**
- * A student the import would change: the new values, what the preview says of them ("레벨 80 → 90",
- * [cleared] when ours goes and none comes), and how many of Mollulog's did not fit and were left
- * empty.
+ * A student the import would write: the new values, what the preview says of them, [blank] for an
+ * owned student with no value of ours (67.4 「값 새로 추가」), and how many of Mollulog's did not fit
+ * and were left empty.
  */
 export type ImportChange = {
   student: Student;
   spec: MemberSpec;
-  values: { text: string; cleared: boolean }[];
+  values: ImportValue[];
+  blank: boolean;
   emptied: number;
 };
 
 /**
- * What the import would do (my students plan 5): the students that change, by name; the IDs of
- * those we do not have; and how many are left out because the table holds values of theirs that are
- * not saved ([unsaved]). Our students missing at Mollulog are in none.
+ * What the import would do (my students plan 5, direction.md 93): the owned students that change
+ * ([updates]) and the new ones ([adds]), by name; the IDs of those we do not have; how many are left
+ * out because the table holds values of theirs that are not saved ([unsaved]); and the lower values
+ * of 93.5's sub-line: the students and values Mollulog would lower, and the students with nothing
+ * else ([only], who drop out with [keepLower]). Our students missing at Mollulog are in none.
  */
 export function importPreview(
   rows: ReadonlyMap<string, MollulogRow>,
   students: readonly Student[],
   owned: ReadonlyMap<number, MyStudent>,
   unsaved: ReadonlySet<number>,
-): { changes: ImportChange[]; unknown: string[]; unsaved: number } {
-  const changes: ImportChange[] = [];
+  keepLower: boolean,
+): {
+  updates: ImportChange[];
+  adds: ImportChange[];
+  unknown: string[];
+  unsaved: number;
+  lower: { students: number; values: number; only: number };
+} {
+  const updates: ImportChange[] = [];
+  const adds: ImportChange[] = [];
+  const lower = { students: 0, values: 0, only: 0 };
   let leftOut = 0;
   const unknown = new Set(rows.keys());
   for (const student of students.toSorted((a, b) => a.name.localeCompare(b.name, 'ko'))) {
@@ -209,25 +268,25 @@ export function importPreview(
     if (row === undefined) continue;
     unknown.delete(uid);
     const ours = owned.get(student.id);
-    const { spec, emptied } = importedSpec(ours?.spec, row, student.hasUniqueItem);
-    const values = SPEC_PATHS.flatMap((path) => {
-      const [from, to] = [readSpec(ours?.spec, path), readSpec(spec, path)];
-      const text = `${FIELDS[path].label} ${from ?? '없음'} → ${to ?? '없음'}`;
-      return from === to ? [] : [{ text, cleared: to === undefined }];
-    });
+    const found = importedSpec(ours?.spec, row, student.hasUniqueItem, keepLower);
+    const { values } = found;
     if (ours !== undefined && values.length === 0) continue;
+    // Counted before anything leaves, so the switch's line reads the same on and off (93.5).
+    const lowers = values.filter(({ kind }) => kind === 'kept' || kind === 'down').length;
+    if (lowers > 0) {
+      lower.students++;
+      lower.values += lowers;
+    }
     if (unsaved.has(student.id)) {
       leftOut++;
       continue;
     }
-    // With nothing of ours to compare, one word says it (67.4).
-    const added = ours === undefined ? '새로 추가' : hasSpec(ours.spec) ? null : '값 새로 추가';
-    changes.push({
-      student,
-      spec,
-      values: added === null ? values : [{ text: added, cleared: false }],
-      emptied,
-    });
+    if (values.length > 0 && values.every(({ kind }) => kind === 'kept')) {
+      lower.only++;
+      continue;
+    }
+    const change = { student, ...found, blank: ours !== undefined && !hasSpec(ours.spec) };
+    (ours === undefined ? adds : updates).push(change);
   }
-  return { changes, unknown: [...unknown], unsaved: leftOut };
+  return { updates, adds, unknown: [...unknown], unsaved: leftOut, lower };
 }

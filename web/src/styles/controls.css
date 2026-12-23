@@ -490,6 +490,13 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23153757' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
+/* Mixed (a 「모두」 box over some ticked, direction.md 93.6): the checked look with a dash. */
+.check input:indeterminate {
+  border-color: var(--ink);
+  background-color: var(--sky);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='%23153757' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
 /* While the form is sent: only the edge changes, to the dashed off line. A checked box keeps its
    fill and its mark. */
 .check input[aria-disabled="true"] {
@@ -502,7 +509,8 @@
    dark contrast theme. */
 @media (forced-colors: active) {
   .check input,
-  .check input:checked {
+  .check input:checked,
+  .check input:indeterminate {
     appearance: auto;
     background-image: none;
   }
