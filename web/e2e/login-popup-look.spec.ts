@@ -34,6 +34,13 @@ async function headLook(page: Page, selector: string) {
 for (const theme of ['light', 'dark'] as const) {
   test(`the login popup in the site's look, ${theme}`, async ({ page }) => {
     if (theme === 'dark') await applyDarkTheme(page);
+    // Discord is off in this run; offer it so all three method buttons show.
+    await page.route('**/api/v1/signup', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      const status = await response.json();
+      await route.fulfill({ response, json: { ...status, providers: ['google', 'discord'] } });
+    });
     await page.goto('/?login=error');
     const dialog = page.getByRole('dialog', { name: '로그인' });
     await expect(dialog).toBeVisible();
@@ -56,13 +63,15 @@ for (const theme of ['light', 'dark'] as const) {
       expect(look.titleClip).toContain('polygon');
       expect(look.barDisplay).toBe('none');
       expect(look.logo).toBe(true);
-      // Every control stays 44px or more, the passkey button 46px.
+      // Every control stays 44px or more, and the three method buttons are one height, 44px.
       const heights = await dialog
         .locator('a.login-provider, button.login-provider, .dialog-close')
         .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
       for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
-      const passkey = await dialog.getByRole('button', { name: '패스키로 로그인' }).boundingBox();
-      expect(passkey?.height).toBeGreaterThanOrEqual(46);
+      const methods = await dialog
+        .locator(':is(.is-google, .is-discord, .is-passkey).login-provider')
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+      expect(methods, `the method buttons' heights at ${width}px`).toEqual([44, 44, 44]);
       // Only the logo of the theme shows.
       const shown = await dialog
         .locator('.dialog-head-logo img')

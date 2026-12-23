@@ -778,12 +778,13 @@
   height: 38px;
 }
 
-.dialog-logo-night,
-:root[data-theme="dark"] .dialog-logo-paper {
+/* Scoped under .dialog-head-logo so they outrank the img rule above. */
+.dialog-head-logo .dialog-logo-night,
+:root[data-theme="dark"] .dialog-head-logo .dialog-logo-paper {
   display: none;
 }
 
-:root[data-theme="dark"] .dialog-logo-night {
+:root[data-theme="dark"] .dialog-head-logo .dialog-logo-night {
   display: block;
 }
 
@@ -822,7 +823,6 @@
 .login-popup .login-provider.is-google,
 .login-popup .login-provider.is-discord {
   justify-content: center;
-  min-height: 3rem;
   border-radius: 8px;
   font-size: var(--size-md);
 }
@@ -831,7 +831,7 @@
 .login-popup .login-provider.is-passkey {
   justify-content: center;
   width: 100%;
-  min-height: 2.875rem;
+  min-height: 2.75rem;
   padding: 0 var(--space-4);
   border: none;
   border-radius: 0;
