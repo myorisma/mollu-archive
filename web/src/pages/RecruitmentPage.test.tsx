@@ -1869,6 +1869,10 @@ describe('직접 고치기 (78.2)', () => {
         },
       ],
     });
+  // A period from 2026-11-10 with the computed split: 50 paid, 1 ticket and 20 other, 20 free.
+  const computed = () => list({ periods: [{ ...list().periods[0], gems: gems() }] });
+  const serveFix = (answers: Record<string, Answer> = {}) =>
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(computed()), ...answers });
   const fix = () => screen.getByRole('button', { name: '직접 고치기' });
   const field = (name: string) =>
     within(screen.getByRole('dialog', { name: NAME })).getByLabelText(name) as HTMLInputElement;
@@ -1879,7 +1883,7 @@ describe('직접 고치기 (78.2)', () => {
   };
 
   it('ends the heading with the text action, glued to the part before it, in the shared look', async () => {
-    serve();
+    serveFix();
     await open('/me/recruitment');
     const line = screen.getByRole('main').querySelector('.rr-period-mileage');
     // Last, in one unit with the part before it (design, 2026-12-24).
@@ -1890,17 +1894,17 @@ describe('직접 고치기 (78.2)', () => {
   });
 
   it('glues the action to the last part shown: the tickets left, else the typed mark', async () => {
-    serve({ 'GET /api/v1/me/recruitment': () => Response.json(typed()) });
+    serveFix({ 'GET /api/v1/me/recruitment': () => Response.json(typed()) });
     await open('/me/recruitment');
     expect(fix().parentElement?.textContent).toBe('· 남은 티켓 1장직접 고치기');
     cleanup();
-    serve({ 'GET /api/v1/me/recruitment': () => Response.json(typed({ leftTickets: 0 })) });
+    serveFix({ 'GET /api/v1/me/recruitment': () => Response.json(typed({ leftTickets: 0 })) });
     await open('/me/recruitment');
     expect(fix().parentElement?.textContent).toBe('직접 입력한 값직접 고치기');
   });
 
   it('opens with the computed split, says the hint, and has no 되돌리기 without typed values', async () => {
-    serve();
+    serveFix();
     await open('/me/recruitment');
     await click(fix());
     const dialog = screen.getByRole('dialog', { name: NAME });
@@ -1918,7 +1922,7 @@ describe('직접 고치기 (78.2)', () => {
   });
 
   it('warns on a sum that is not the pulls, saves it anyway, and shows the new heading', async () => {
-    const server = serve({
+    const server = serveFix({
       'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
     });
     await open('/me/recruitment');
@@ -1943,7 +1947,7 @@ describe('직접 고치기 (78.2)', () => {
   });
 
   it('shows the warning only on a mismatch', async () => {
-    serve();
+    serveFix();
     await open('/me/recruitment');
     await click(fix());
     const dialog = screen.getByRole('dialog', { name: NAME });
@@ -1956,9 +1960,9 @@ describe('직접 고치기 (78.2)', () => {
   });
 
   it('fills the typed values, and 계산값으로 되돌리기 clears them at once, focus back', async () => {
-    const server = serve({
+    const server = serveFix({
       'GET /api/v1/me/recruitment': () => Response.json(typed()),
-      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(list()),
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
     });
     await open('/me/recruitment');
     await click(fix());
@@ -1982,9 +1986,9 @@ describe('직접 고치기 (78.2)', () => {
   });
 
   it('clears when all three are emptied and saved', async () => {
-    const server = serve({
+    const server = serveFix({
       'GET /api/v1/me/recruitment': () => Response.json(typed()),
-      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(list()),
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
     });
     await open('/me/recruitment');
     await click(fix());
@@ -1995,7 +1999,7 @@ describe('직접 고치기 (78.2)', () => {
   });
 
   it('keeps the dialog and the values when the save fails', async () => {
-    serve({
+    serveFix({
       'PUT /api/v1/me/recruitment/periods/10/split': () => problem(500, 'internal'),
     });
     await open('/me/recruitment');
@@ -2008,7 +2012,7 @@ describe('직접 고치기 (78.2)', () => {
   });
 
   it('closes on Escape and on 취소 without saving', async () => {
-    const server = serve();
+    const server = serveFix();
     await open('/me/recruitment');
     await click(fix());
     await type('청휘석 모집', '70');
@@ -2028,7 +2032,7 @@ describe('직접 고치기 (78.2)', () => {
 
   it('closes with no request when the computed split is saved unchanged, by 저장 or Enter', async () => {
     // A save would make the period typed, and it would pass no ticket on (plan 5.7 P2).
-    const server = serve({
+    const server = serveFix({
       'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
     });
     await open('/me/recruitment');
@@ -2053,7 +2057,7 @@ describe('직접 고치기 (78.2)', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    serve({
+    serveFix({
       'PUT /api/v1/me/recruitment/periods/10/split': async () => {
         await gate;
         return Response.json(typed());

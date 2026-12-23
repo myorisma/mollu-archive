@@ -218,25 +218,26 @@ function PeriodHeadLine({
     </span>
   );
   const last = left || typed;
+  // The fix button keeps one place in the tree whatever the parts are, so the focus can come back
+  // to it after a save changes them (React would remount it otherwise).
   return (
     <span className="rr-period-mileage">
-      {last ? (
+      {last && (
         <>
           {pulls}
           {gems}
           {typed && left && <> {typed}</>}{' '}
-          <span className="rr-nowrap">
-            {last}
-            {fix}
-          </span>
         </>
-      ) : (
-        <span className="rr-nowrap">
-          {pulls}
-          {gems}
-          {fix}
-        </span>
       )}
+      <span className="rr-nowrap">
+        {last || (
+          <>
+            {pulls}
+            {gems}
+          </>
+        )}
+        {fix}
+      </span>
     </span>
   );
 }
