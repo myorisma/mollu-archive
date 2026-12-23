@@ -1541,10 +1541,12 @@ async function expectHeadingUnits(page: Page, what: string): Promise<void> {
         .filter((part) => new Set(rows(part).map((rect) => Math.round(middle(rect)))).size > 1)
         .map((part) => part.textContent);
       const fix = head.querySelector('.rr-period-fix') as HTMLElement;
-      const before = rows(fix.parentElement as HTMLElement).filter(
-        (rect) => rect.right <= fix.getBoundingClientRect().left + 1,
-      );
+      // Measured from the action's words, not its box: the box hangs 6px back over the part before
+      // it (its 12px padding less the 6px gap), so a part on the same row ends inside the box.
       const words = rows(fix)[0];
+      const before = rows(fix.parentElement as HTMLElement).filter(
+        (rect) => rect.right <= words.left + 1,
+      );
       return {
         split,
         gap: before.length > 0 ? Math.abs(middle(before.at(-1) as DOMRect) - middle(words)) : -1,

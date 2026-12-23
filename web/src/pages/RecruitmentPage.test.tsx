@@ -2052,6 +2052,52 @@ describe('직접 고치기 (78.2)', () => {
     expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
   });
 
+  it('sends nothing when the numbers are the computed ones: a 0 cleared, a 05 typed (review)', async () => {
+    // 50 paid, 30 tickets and 0 free: a cleared 0 and 050 are still 50/30/0.
+    const zero = list({
+      periods: [{ ...list().periods[0], pulls: 80, gems: gems({ freePulls: 0 }) }],
+    });
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(zero),
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    expect(field('무료 모집').value).toBe('0');
+    await type('무료 모집', '');
+    await type('청휘석 모집', '050');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('just closes when all are emptied on a period with no typed values (review)', async () => {
+    const server = serveFix({
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) await type(name, '');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'DELETE')).toBe(false);
+    expect(doneToast()).not.toContain('계산값으로 되돌렸습니다.');
+  });
+
+  it('names the sum warning in the fields while it shows (review)', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(field('무료 모집').getAttribute('aria-describedby')?.split(' ')).toHaveLength(1);
+    await type('무료 모집', '25');
+    const warning = dialog.querySelector('.rr-warnings') as HTMLElement;
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) {
+      expect(field(name).getAttribute('aria-describedby')?.split(' ')).toContain(warning.id);
+    }
+    expect(warning.id).not.toBe('');
+  });
+
   it('marks the footer off while a save is out', async () => {
     let release = () => {};
     const gate = new Promise<void>((resolve) => {

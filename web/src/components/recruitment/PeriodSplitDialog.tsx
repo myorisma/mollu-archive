@@ -71,6 +71,7 @@ export function PeriodSplitDialog({
   const [failure, setFailure] = useState<string | null>(null);
   const sum = FIELDS.reduce((total, { key }) => total + Number(texts[key] || 0), 0);
   const empty = FIELDS.every(({ key }) => texts[key] === '');
+  const mismatch = !empty && sum !== period.pulls;
 
   const close = () => {
     if (busy) return false;
@@ -85,11 +86,7 @@ export function PeriodSplitDialog({
       const list =
         kind === 'clear'
           ? await clearRecruitmentSplit(period.id)
-          : await saveRecruitmentSplit(period.id, {
-              gemPulls: Number(texts.gemPulls || 0),
-              ticketPulls: Number(texts.ticketPulls || 0),
-              freePulls: Number(texts.freePulls || 0),
-            });
+          : await saveRecruitmentSplit(period.id, numbers());
       onList(list);
       toast('done', kind === 'clear' ? '계산값으로 되돌렸습니다.' : '청휘석을 저장했습니다.');
       onClose();
@@ -101,11 +98,22 @@ export function PeriodSplitDialog({
     }
   }
 
+  // What a save sends: an empty field counts as 0.
+  function numbers(): RecruitmentPeriodSplit {
+    return {
+      gemPulls: Number(texts.gemPulls || 0),
+      ticketPulls: Number(texts.ticketPulls || 0),
+      freePulls: Number(texts.freePulls || 0),
+    };
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     // The computed split saved as it is would make the period typed, and a typed period passes no
-    // ticket on (plan 5.7 P2): nothing to send.
-    if (!gems.override && FIELDS.every(({ key }) => texts[key] === start[key])) {
+    // ticket on (plan 5.7 P2): nothing to send. The numbers count, not the texts (a cleared 0, 05),
+    // and all empty on a computed split is that split too.
+    const computed = splitOf(gems);
+    if (!gems.override && (empty || FIELDS.every(({ key }) => numbers()[key] === computed[key]))) {
       close();
       return;
     }
@@ -142,7 +150,7 @@ export function PeriodSplitDialog({
                   maxLength={5}
                   value={texts[key]}
                   readOnly={busy !== null}
-                  aria-describedby={`${ids}-hint`}
+                  aria-describedby={mismatch ? `${ids}-hint ${ids}-sum` : `${ids}-hint`}
                   onChange={(event) =>
                     setTexts({ ...texts, [key]: digitsOnly(event.target.value) })
                   }
@@ -151,8 +159,8 @@ export function PeriodSplitDialog({
               </div>
             ))}
           </div>
-          {!empty && sum !== period.pulls && (
-            <ul className="rr-warnings">
+          {mismatch && (
+            <ul id={`${ids}-sum`} className="rr-warnings">
               <li className="rr-warning">
                 <span className="rr-warning-mark" aria-hidden="true">
                   !
