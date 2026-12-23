@@ -19,6 +19,7 @@ import { IgField } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { GuideLink } from '../components/recruitment/GuideLink';
 import { PeriodExchanges } from '../components/recruitment/PeriodExchanges';
+import { PeriodSplitDialog } from '../components/recruitment/PeriodSplitDialog';
 import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
@@ -33,12 +34,14 @@ import {
   periodBefore,
   periodGemsText,
   periodText,
+  perPickupGemsText,
   perPickupText,
   pointsText,
   rateText,
   type Scope,
   stackDistance,
 } from '../recruitment';
+import { GEMS_PER_PULL } from '../recruitmentGems';
 import { objectOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -182,6 +185,65 @@ function RecruitmentScreen() {
   );
 }
 
+/**
+ * The period heading C's line (direction.md 78.2, design 2026-12-24): the parts in order, each one
+ * line, a wrap only between parts. The last part and 「직접 고치기」 are one unit, so the action never
+ * sits alone on a row; with only the total and the wide-only 청휘석, both go with it.
+ */
+function PeriodHeadLine({
+  head,
+  onFix,
+}: {
+  head: NonNullable<ReturnType<typeof periodGemsText>>;
+  onFix: (button: HTMLButtonElement) => void;
+}) {
+  const fix = (
+    <button
+      type="button"
+      className="text-action rr-period-fix"
+      onClick={(event) => onFix(event.currentTarget)}
+    >
+      직접 고치기
+    </button>
+  );
+  const pulls = <span className="rr-nowrap">{head.pulls}</span>;
+  const gems = (
+    <span className="rr-period-gems">
+      {' '}
+      <span className="rr-nowrap">· {head.gems}</span>
+    </span>
+  );
+  const typed = head.typed && <span className="rr-quiet rr-nowrap">직접 입력한 값</span>;
+  const left = head.left && (
+    <span className="rr-nowrap">
+      · <span className="rr-period-left">{head.left}</span>
+    </span>
+  );
+  const last = left || typed;
+  // The fix button keeps one place in the tree whatever the parts are, so the focus can come back
+  // to it after a save changes them (React would remount it otherwise).
+  return (
+    <span className="rr-period-mileage">
+      {last && (
+        <>
+          {pulls}
+          {gems}
+          {typed && left && <> {typed}</>}{' '}
+        </>
+      )}
+      <span className="rr-nowrap">
+        {last || (
+          <>
+            {pulls}
+            {gems}
+          </>
+        )}
+        {fix}
+      </span>
+    </span>
+  );
+}
+
 /** The 모집 스택 help (85.4), the user's words (2026-12-23, 2026-12-24): two light sentences. */
 const STACK_HELP = [
   '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.',
@@ -294,45 +356,67 @@ function Stats({ stats }: { stats: Stats }) {
           <dd>{count(stats.general.pulls + stats.fes.pulls)}회</dd>
         </div>
         <div>
-          <dt>쓴 청휘석</dt>
-          <dd>
-            {count(stats.gemsSpent)} <small>{count(stats.gemPulls)}회</small>
-          </dd>
+          {/* Really spent (95.2); its pull count is the tile on its left (95.3). */}
+          <dt>사용한 청휘석</dt>
+          <dd>{count(stats.gemsSpent)}</dd>
         </div>
       </dl>
-      {groups.map(([name, row, tags], index) => (
-        <section key={name} className="rr-stat-card" aria-labelledby={`${id}-${index}`}>
-          <div className="rr-stat-head">
-            <h3 id={`${id}-${index}`}>{name}</h3>
-            {tags}
-            <span className="rr-stat-pulls">{count(row.pulls)}회 모집</span>
-          </div>
-          <dl className="rr-stat-figures">
-            <div>
-              <dt>★3</dt>
-              <dd>
-                <strong>{rateText(row.star3, row.pulls) ?? '—'}</strong>
-                <small>{count(row.star3)}명</small>
-              </dd>
+      {groups.map(([name, row, tags], index) => {
+        // An old-rule exchange is a pickup obtained (old-rule plan 3.6). "학생은 적지 않기" records
+        // count in 모집 and ★3 only (plan 6).
+        const pickups = row.pickups + row.exchanges;
+        return (
+          <section key={name} className="rr-stat-card" aria-labelledby={`${id}-${index}`}>
+            <div className="rr-stat-head">
+              <h3 id={`${id}-${index}`}>{name}</h3>
+              {tags}
+              <span className="rr-stat-pulls">{count(row.pulls)}회 모집</span>
             </div>
-            <div>
-              {/* "학생은 적지 않기" records count in 모집 and ★3 only (plan 6). */}
-              <dt>픽업 ★3</dt>
-              <dd>
-                <strong>{rateText(row.pickups, row.namedPulls) ?? '—'}</strong>
-                <small>{count(row.pickups)}명</small>
-              </dd>
-            </div>
-            <div>
-              <dt>픽업 1명당</dt>
-              <dd>
-                {/* An old-rule exchange is a pickup obtained (old-rule plan 3.6). */}
-                <strong>{perPickupText(row.namedPulls, row.pickups + row.exchanges)}</strong>
-              </dd>
-            </div>
-          </dl>
-        </section>
-      ))}
+            <dl className="rr-stat-figures">
+              <div className="rr-stat-star">
+                <dt>★3</dt>
+                <dd>
+                  <strong>{rateText(row.star3, row.pulls) ?? '—'}</strong>
+                  <small>{count(row.star3)}명</small>
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  픽업 1명당
+                  {pickups > 0 && (
+                    <>
+                      {' '}
+                      <small className="rr-stat-basis">{count(pickups)}명 기준</small>
+                    </>
+                  )}
+                </dt>
+                <dd>
+                  <dl className="rr-stat-pair">
+                    <div>
+                      <dt>
+                        <span className="visually-hidden">픽업 1명당 </span>횟수
+                      </dt>
+                      <dd>
+                        <strong>{perPickupText(row.namedPulls, pickups)}</strong>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <span className="visually-hidden">픽업 1명당 </span>청휘석 환산
+                      </dt>
+                      <dd>
+                        <strong title={`모집 1회 = 청휘석 ${GEMS_PER_PULL}으로 환산`}>
+                          {perPickupGemsText(row.namedPulls, pickups)}
+                        </strong>
+                      </dd>
+                    </div>
+                  </dl>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        );
+      })}
       <dl className="rr-stat-results">
         {results.map(([word, tone, n]) => (
           <div key={word}>
@@ -535,6 +619,10 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
       toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
     }
   }
+  // 직접 고치기 (78.2): the period whose dialog is open, and its button to take the focus back.
+  const [fixing, setFixing] = useState<number | null>(null);
+  const fixOpener = useRef<HTMLButtonElement | null>(null);
+  const fixed = data.list.periods.find((period) => period.id === fixing);
   const [query, setQuery] = useState('');
   const periods = useMemo(() => filterPeriods(data.list.periods, query), [data, query]);
   // The rule goes before the first period under the old rule, when records show on both sides (85.1).
@@ -585,28 +673,13 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
               <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
                 <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
                 {head && (
-                  // 78.2 C: each part keeps to one line; a wrap falls only between parts.
-                  <span className="rr-period-mileage">
-                    <span className="rr-nowrap">{head.pulls}</span>
-                    <span className="rr-period-gems">
-                      {' '}
-                      <span className="rr-nowrap">· {head.gems}</span>
-                    </span>
-                    {head.typed && (
-                      <>
-                        {' '}
-                        <span className="rr-quiet rr-nowrap">직접 입력한 값</span>
-                      </>
-                    )}
-                    {head.left && (
-                      <>
-                        {' '}
-                        <span className="rr-nowrap">
-                          · <span className="rr-period-left">{head.left}</span>
-                        </span>
-                      </>
-                    )}
-                  </span>
+                  <PeriodHeadLine
+                    head={head}
+                    onFix={(button) => {
+                      fixOpener.current = button;
+                      setFixing(period.id);
+                    }}
+                  />
                 )}
                 {!head && points && (
                   <span className="rr-period-mileage is-points">
@@ -644,6 +717,15 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
           </Fragment>
         );
       })}
+      {fixed?.gems && (
+        <PeriodSplitDialog
+          period={fixed}
+          gems={fixed.gems}
+          returnFocus={fixOpener}
+          onList={onList}
+          onClose={() => setFixing(null)}
+        />
+      )}
     </section>
   );
 }

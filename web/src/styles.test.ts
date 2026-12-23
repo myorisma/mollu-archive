@@ -655,6 +655,8 @@ describe('the type', () => {
       '.rr-gauge-of: var(--size-2xs)',
       '.rr-ticks: var(--size-2xs)',
       '.rr-period-head: var(--size-2xs)',
+      // 직접 고치기 at the period line's size (78.2 C part 5; design, 2026-12-24).
+      '.rr-period-mileage .rr-period-fix: var(--size-2xs)',
       '.rr-card-meta: var(--size-2xs)',
       '.rr-pulls: var(--size-2xs)',
       '.rr-result: var(--size-2xs)',
@@ -667,6 +669,10 @@ describe('the type', () => {
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
       '.rr-values small: var(--size-2xs)',
+      // 통계 card r2 (95.1): the value labels, the "{n}명 기준", and ★3's one label line.
+      '.rr-stats .rr-stat-pair dt: var(--size-2xs)',
+      '.rr-stats .rr-stat-basis: var(--size-2xs)',
+      '.rr-stat-star dd::before: var(--size-2xs)',
       '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
@@ -3143,6 +3149,18 @@ describe('the home after the user feedback of 2026-12-23', () => {
   });
 });
 
+describe('the 내 학생 popup head name (84.5)', () => {
+  it('stays on one line, steps down to 16px when long, and is cut with … only as a last resort', () => {
+    const name = onlyRule('.mys-pop-name');
+    expect([name.get('white-space'), name.get('overflow'), name.get('text-overflow')]).toEqual([
+      'nowrap',
+      'hidden',
+      'ellipsis',
+    ]);
+    expect(onlyRule('.mys-pop-name.is-long').get('font-size')).toBe('var(--size-sm)');
+  });
+});
+
 // direction.md 5.10a (2026-12-24): only the login popup takes the restyled head; every other dialog
 // keeps the 5.8 head with its short sky bar.
 describe('the login popup head', () => {
@@ -3170,5 +3188,26 @@ describe('the login popup head', () => {
       .flatMap((rule) => [...rule.declarations.values()])
       .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
     expect(hex).toEqual([]);
+  });
+});
+
+describe('the 내 학생 selection bar (84.4)', () => {
+  it('spaces select-all from its (n), and hides the (n) with the faces in a narrow bar', () => {
+    expect(onlyRule('.mys-bar-n').get('margin-inline-start')).toBe('0.25em');
+    expect(
+      onlyRule('.mys-bar-faces, .mys-bar-n', ['@container mys-bar (inline-size < 36rem)']).get(
+        'display',
+      ),
+    ).toBe('none');
+  });
+
+  it('keeps each final on one line, a size down when a count has 3 digits', () => {
+    expect(onlyRule('.mys-bar-actions > button').get('white-space')).toBe('nowrap');
+    expect(
+      onlyRule('.mys-bar-actions.is-long > button', [
+        '@container mys-bar (inline-size < 20rem)',
+      ]).get('font-size'),
+    ).toBe('var(--size-sm)');
+    expect(onlyRule('.mys-bar-actions > button').get('padding-inline')).toBe('var(--space-3)');
   });
 });

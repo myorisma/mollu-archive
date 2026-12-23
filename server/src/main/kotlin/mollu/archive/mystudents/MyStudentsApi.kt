@@ -47,6 +47,11 @@ data class MyStudentsAddRequest(
     val recruitedOn: LocalDate? = null,
 )
 
+/** `POST /me/students/remove`: takes the listed students out; one not owned is skipped. */
+data class MyStudentsRemoveRequest(
+    val studentIds: List<Int>,
+)
+
 enum class MyStudentsError(
     val status: HttpStatus,
     val code: String,

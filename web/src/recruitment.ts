@@ -10,6 +10,7 @@ import type {
   StackPrefill,
   Student,
 } from './api';
+import { GEMS_PER_PULL } from './recruitmentGems';
 import { type Derived, derive, pityWarnings } from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
 import { costumeFirst } from './tactic/studentSearch';
@@ -118,19 +119,24 @@ export function perPickupText(namedPulls: number, pickups: number): string {
 }
 
 /**
+ * 픽업 1명당 청휘석 환산 (direction.md 95.2): the same average × 120, from the unrounded one, as a
+ * whole number; ticket and free pulls converted too. "—" with no pickup.
+ */
+export function perPickupGemsText(namedPulls: number, pickups: number): string {
+  return pickups > 0 ? count(Math.round((namedPulls * GEMS_PER_PULL) / pickups)) : '—';
+}
+
+/**
  * The period heading's parts (direction.md 78.2 "The period heading C"), from 2026-11-10 only:
  * the total, the 청휘석 (the server's, or the typed 청휘석 pulls × 120), whether the values were
- * typed, and 남은 티켓 only when n > 0 (plan 5.7 P3; for a typed period P2's 2026-12-24 line).
+ * typed, and 남은 티켓 only when n > 0 (the server's n: plan 5.7 P3, for a typed period P2).
  */
 export function periodGemsText(
   period: RecruitmentPeriodRecords,
 ): { pulls: string; gems: string; typed: boolean; left: string | null } | null {
   const { gems } = period;
   if (gems == null) return null;
-  // The server keeps 0 for a typed period (it passes none on); its own n is carried + earned − used.
-  const left = gems.override
-    ? Math.max(0, gems.carriedIn + gems.mileageEarned - Math.floor(gems.override.ticketPulls / 10))
-    : gems.leftTickets;
+  const left = gems.leftTickets;
   return {
     pulls: `기록한 모집 ${count(period.pulls)}회`,
     gems: `청휘석 ${gems.override ? gemsCount(gems.override.gemPulls) : count(gems.gems)}개`,
@@ -157,7 +163,7 @@ export function totalPulls(
 }
 
 export function gemsCount(gemPulls: number): string {
-  return count(gemPulls * 120);
+  return count(gemPulls * GEMS_PER_PULL);
 }
 
 /** The distance to the next mark (63.2). */

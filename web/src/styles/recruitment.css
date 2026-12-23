@@ -432,6 +432,59 @@
   font-weight: 700;
 }
 
+/* 78.2 C part 5, 직접 고치기: the shared text action at the line's 2xs, its word 6px after the part
+   before it (its 12px side padding hangs back), and its 44px press area hangs over the heading's
+   margins so the line keeps its height. */
+.rr-period-mileage .rr-period-fix {
+  margin-block: -14px;
+  margin-inline-start: -6px;
+  font-size: var(--size-2xs);
+}
+
+/* The 직접 고치기 dialog (78.2): 32rem, the screen less 32px when narrow; the three numbers in one
+   column. Its own width is the container of the footer's narrow form. */
+.dialog.rr-split-dialog {
+  container: rrsplit / inline-size;
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.rr-split-body,
+.rr-split-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rr-split-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* The footer (design, 2026-12-24): 계산값으로 되돌리기 a text action at the start, 취소 and 저장 the
+   only plates, at the end on one row. Under a 26rem dialog the action takes its own row above, its
+   word on the fields' left line, and the two plates share one row in halves; they never stack. */
+.rr-split-reset {
+  margin-inline-end: auto;
+}
+
+@container rrsplit (inline-size < 26rem) {
+  .rr-split-dialog .dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rr-split-dialog .dialog-actions > .rr-split-reset {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-inline: -12px 0;
+  }
+
+  .rr-split-dialog .dialog-actions > :is(.ig-sub, .ig-final) {
+    min-width: 0;
+    padding-inline: var(--space-2);
+  }
+}
+
 .rr-cards {
   display: grid;
   gap: 12px;
@@ -1280,10 +1333,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Even thirds, but never narrower than a value: an absurd 픽업 1명당 takes room from the others. */
+/* ★3 and 픽업 1명당 (95.1), one to two, but never narrower than a value: an absurd 픽업 1명당 takes
+   room from ★3. */
 .rr-stat-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 2fr);
   gap: 6px;
 }
 
@@ -1295,6 +1349,30 @@
 .rr-stat-figures strong {
   color: var(--ink);
   font-size: 19px;
+}
+
+/* 횟수 and 청휘석 환산 side by side, each a label over its figure. */
+.rr-stat-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
+  gap: 6px;
+}
+
+.rr-stats .rr-stat-pair dt {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.rr-stats .rr-stat-basis {
+  font-size: var(--size-2xs);
+}
+
+/* ★3's figure on the line of the 픽업 1명당 figures: one value-label line, and its gap, above it. */
+.rr-stat-star dd::before {
+  content: "";
+  height: 1lh;
+  font-size: var(--size-2xs);
+  font-weight: 700;
 }
 
 .rr-stat-results {
@@ -1338,6 +1416,15 @@
   .rr-stat-pulls {
     flex-basis: 100%;
     margin-left: 0;
+  }
+
+  /* ★3, then 픽업 1명당 with its two values, in one column (95.1). */
+  .rr-stat-figures {
+    grid-template-columns: minmax(min-content, 1fr);
+  }
+
+  .rr-stat-star dd::before {
+    content: none;
   }
 
   /* Equal thirds are narrower than [반천장 성공] with its count; content-width columns fit. */

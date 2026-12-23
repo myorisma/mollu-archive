@@ -561,13 +561,21 @@ test('the stack field labels stay on one line on a phone', async ({ page }) => {
 const STAT_TEXTS =
   '.rr-stats :is(dt, h3, .rr-stat-pulls, .plate-tag, strong, small, .rr-stat-sum dd, .rr-stat-results dd)';
 
-/** Every match on one line: its text boxes all overlap (63.3, 63.5). */
+/**
+ * Every match on one line: its text boxes all overlap (63.3, 63.5). Text for screen readers only
+ * (`.visually-hidden`, clipped to 1px) is never drawn, so it is left out.
+ */
 async function linesOf(page: Page, selector: string): Promise<string[]> {
   return page.locator(selector).evaluateAll((cells) =>
     cells.map((cell) => {
-      const range = document.createRange();
-      range.selectNodeContents(cell);
-      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.visually-hidden')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+      }
       const oneLine =
         Math.max(...rects.map((rect) => rect.top)) < Math.min(...rects.map((rect) => rect.bottom));
       return `${cell.textContent}: ${oneLine ? 1 : 'more'}`;
@@ -648,7 +656,7 @@ test('large counts fit on a phone: 통계 on one line, and 9999 in each pull fie
 });
 
 // Large made-up counts: five-digit pulls, a seven-digit gem total, three-digit results; then the
-// widest figure in each column: 100.00% for ★3 and 픽업 ★3, and a four-digit 픽업 1명당 (1,426.7회).
+// widest figure in each column: 100.00% for ★3, and a four-digit 픽업 1명당 (1,426.7회, 171,200).
 const WIDE_STATS = [
   {
     total: '15,680회',
@@ -841,6 +849,110 @@ test('absurd totals keep the summary row on one line inside the 통계 surface',
       );
     expect.soft(figures, `figures overflow at ${width}`).toEqual([]);
   }
+});
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`the 통계 card r2: ★3 and 픽업 1명당 with 횟수 and 청휘석 환산, from 320 to 1920 (95.4, ${scheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    // Made-up counts: 2,469 named pulls over 2 pickups (1,234.5회, 148,140); 페스 with tickets only
+    // (no 청휘석 spent) still converts; then no pickup at all.
+    await serve(page, {
+      stats: {
+        gemsSpent: 192000,
+        gemPulls: 1600,
+        general: { pulls: 2500, star3: 70, pickups: 1, namedPulls: 2469, exchanges: 1 },
+        fes: { pulls: 300, star3: 9, pickups: 3, namedPulls: 300, exchanges: 0 },
+      },
+    });
+    for (const width of [320, 390, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/me/recruitment');
+      const stats = page.getByRole('main').getByRole('region', { name: '통계' });
+      const general = stats.getByRole('region', { name: '일반 확률' });
+      await expect(general.locator('.rr-stat-pair strong')).toHaveText(['1,234.5회', '148,140']);
+      await page.evaluate(() => document.fonts.ready);
+      const at = `${scheme} ${width}`;
+      // The 기준 count is pickups + old-rule exchanges.
+      await expect(general.locator('.rr-stat-basis')).toHaveText('2명 기준');
+      const fes = stats.getByRole('region', { name: '페스 확률' });
+      await expect(fes.locator('.rr-stat-pair strong')).toHaveText(['100회', '12,000']);
+      await expect(stats).not.toContainText('픽업 ★3');
+      await expect(stats).not.toContainText('쓴 청휘석');
+      await expect(stats.locator('.rr-stat-sum dt')).toHaveText(['총 모집 횟수', '사용한 청휘석']);
+      await expect(stats.locator('.rr-stat-sum dd').nth(1)).toHaveText('192,000');
+      // 횟수 and 청휘석 환산 at one size.
+      const labels = general.locator('.rr-stat-pair dt');
+      await expect(labels).toHaveText(['픽업 1명당 횟수', '픽업 1명당 청휘석 환산']);
+      const sizes = await labels.evaluateAll((cells) => [
+        ...new Set(cells.map((cell) => getComputedStyle(cell).fontSize)),
+      ]);
+      expect.soft(sizes, `label sizes at ${at}`).toEqual(['12px']);
+      const lines = await linesOf(page, STAT_TEXTS);
+      expect
+        .soft(
+          lines.filter((line) => !line.endsWith(': 1')),
+          `one line at ${at}`,
+        )
+        .toEqual([]);
+      const sideways = await page.evaluate(() => {
+        window.scrollTo(9999, window.scrollY);
+        const x = window.scrollX;
+        window.scrollTo(0, window.scrollY);
+        return x;
+      });
+      expect.soft(sideways, `no sideways scroll at ${at}`).toBe(0);
+      const over = await general.evaluate((card) => {
+        const style = getComputedStyle(card);
+        const right =
+          card.getBoundingClientRect().right -
+          Number.parseFloat(style.paddingRight) -
+          Number.parseFloat(style.borderRightWidth);
+        return [...card.querySelectorAll('strong, small, dt')].flatMap((text) => {
+          if (text.closest('.visually-hidden')) return [];
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          return range.getBoundingClientRect().right > right + 0.5 ? [text.textContent] : [];
+        });
+      });
+      expect.soft(over, `past the padding at ${at}`).toEqual([]);
+      // The parts: side by side, ★3's figure on the line of the 픽업 1명당 figures; at 320 one column.
+      const [star, per] = await Promise.all(
+        ['.rr-stat-star', '.rr-stat-figures > div:last-child'].map(
+          async (part) => await general.locator(part).boundingBox(),
+        ),
+      );
+      const [starFigure, perFigure] = await Promise.all(
+        ['.rr-stat-star strong', '.rr-stat-pair strong'].map(
+          async (part) => await general.locator(part).first().boundingBox(),
+        ),
+      );
+      if (width === 320) {
+        expect
+          .soft(per?.y ?? 0, `stacked at ${at}`)
+          .toBeGreaterThanOrEqual((star?.y ?? 0) + (star?.height ?? 0));
+      } else {
+        expect.soft(per?.y, `side by side at ${at}`).toBe(star?.y);
+        expect
+          .soft(Math.abs((starFigure?.y ?? 0) - (perFigure?.y ?? 0)), `figure line at ${at}`)
+          .toBeLessThan(1);
+      }
+    }
+  });
+
+test('a group with no pickup shows "—" twice and no 기준 (95.4)', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  // 페스 holds only "학생은 적지 않기" records: pulls and ★3, no named pulls, no pickup.
+  await serve(page, {
+    stats: { fes: { pulls: 300, star3: 9, pickups: 0, namedPulls: 0, exchanges: 0 } },
+  });
+  await page.goto('/me/recruitment');
+  const fes = page.getByRole('main').getByRole('region', { name: '페스 확률' });
+  await expect(fes.locator('.rr-stat-pair strong')).toHaveText(['—', '—']);
+  await expect(fes.locator('.rr-stat-basis')).toHaveCount(0);
+  await expect(fes.locator('.rr-stat-star strong')).toHaveText('3.00%');
 });
 
 test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
@@ -1518,5 +1630,222 @@ for (const scheme of ['light', 'dark'] as const) {
     ).toBeVisible();
     await expect(add).toHaveCount(0);
     await expectExchangeRowFits(page, `past the points ${scheme}`);
+  });
+}
+
+/**
+ * The period heading line (78.2 C, design 2026-12-24): no part split over two rows, and
+ * 「직접 고치기」 on the row of the part before it, never alone.
+ */
+async function expectHeadingUnits(page: Page, what: string): Promise<void> {
+  const found = await page
+    .locator('.rr-period-head')
+    .first()
+    .evaluate((head) => {
+      const rows = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()].filter((rect) => rect.width > 0);
+      };
+      const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+      const split = [...head.querySelectorAll('.rr-period-days, .rr-nowrap, .rr-quiet')]
+        .filter((part) => !part.querySelector('.rr-period-fix'))
+        .filter((part) => new Set(rows(part).map((rect) => Math.round(middle(rect)))).size > 1)
+        .map((part) => part.textContent);
+      const fix = head.querySelector('.rr-period-fix') as HTMLElement;
+      // Measured from the action's words, not its box: the box hangs 6px back over the part before
+      // it (its 12px padding less the 6px gap), so a part on the same row ends inside the box.
+      const words = rows(fix)[0];
+      const before = rows(fix.parentElement as HTMLElement).filter(
+        (rect) => rect.right <= words.left + 1,
+      );
+      return {
+        split,
+        gap: before.length > 0 ? Math.abs(middle(before.at(-1) as DOMRect) - middle(words)) : -1,
+      };
+    });
+  expect.soft(found.split, `${what}: no part split`).toEqual([]);
+  expect.soft(found.gap, `${what}: 직접 고치기 on its part's row`).toBeGreaterThanOrEqual(0);
+  expect.soft(found.gap, `${what}: 직접 고치기 on its part's row`).toBeLessThanOrEqual(4);
+}
+
+/**
+ * The 직접 고치기 footer (design, 2026-12-24): wide, 되돌리기, 취소 and 저장 on one row; narrow, the
+ * action on its own row above, 취소 and 저장 on one row below in equal halves.
+ */
+async function expectFooter(page: Page, what: string, wide: boolean): Promise<void> {
+  const boxes = await page
+    .locator('.rr-split-dialog .dialog-actions > button')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+        return { middle: rect.top + rect.height / 2, width: rect.width, height: rect.height };
+      }),
+    );
+  const sizes = JSON.stringify(boxes);
+  expect.soft(boxes.length, `${what}: three buttons ${sizes}`).toBe(3);
+  const [reset, cancel, save] = boxes;
+  expect
+    .soft(Math.abs(cancel.middle - save.middle), `${what}: 취소 and 저장 on one row ${sizes}`)
+    .toBeLessThanOrEqual(1);
+  expect
+    .soft(Math.abs(cancel.height - save.height), `${what}: one height ${sizes}`)
+    .toBeLessThanOrEqual(1);
+  if (wide) {
+    expect
+      .soft(Math.abs(reset.middle - save.middle), `${what}: one row ${sizes}`)
+      .toBeLessThanOrEqual(1);
+  } else {
+    expect
+      .soft(reset.middle, `${what}: the action above ${sizes}`)
+      .toBeLessThan(cancel.middle - cancel.height / 2);
+    expect
+      .soft(Math.abs(cancel.width - save.width), `${what}: halves ${sizes}`)
+      .toBeLessThanOrEqual(1);
+  }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`직접 고치기 opens the period's dialog, saves, clears and brings the focus back, 320 to 1920 (${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page);
+    await page.goto('/me/recruitment');
+    const main = page.getByRole('main');
+    const fix = main.getByRole('button', { name: '직접 고치기' });
+    await expect(fix).toBeVisible();
+    // The list as served, then the split's writes answered with it changed (78.2).
+    const list = await page.evaluate(() =>
+      fetch('/api/v1/me/recruitment').then((answer) => answer.json()),
+    );
+    const computed = list.periods[0].gems;
+    const writes: Sent[] = [];
+    await page.route('**/api/v1/me/recruitment/periods/10/split', (route) => {
+      const request = route.request();
+      const body = request.method() === 'PUT' ? request.postDataJSON() : null;
+      writes.push({ method: request.method(), url: request.url(), body });
+      list.periods[0].gems = body
+        ? {
+            ...computed,
+            gems: body.gemPulls * 120,
+            paidPulls: body.gemPulls,
+            override: body,
+            overrideMismatch: body.gemPulls + body.ticketPulls + body.freePulls !== 140,
+            leftTickets: 1,
+          }
+        : computed;
+      return route.fulfill({ json: list });
+    });
+
+    const line = main.locator('.rr-period-mileage');
+    for (const width of [320, 390, 1440, 1920]) {
+      await expectFits(page, width, `heading ${width}`);
+      const box = await fix.evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const words = range.getBoundingClientRect();
+        const own = button.getBoundingClientRect();
+        const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+        return { height: own.height, off: middle(own) - middle(words) };
+      });
+      // The shared 44px press area, no taller, with its words in the middle.
+      expect.soft(box.height, `${width}: 44px`).toBe(44);
+      expect.soft(Math.abs(box.off), `${width}: centred`).toBeLessThanOrEqual(1);
+      await expectHeadingUnits(page, `computed ${width} ${scheme}`);
+    }
+
+    // At 390 the dialog takes the shared Dialog's narrow size: under 32rem, at least 16px inside
+    // each screen edge. The shared Dialog sizes against the viewport less the stable scrollbar
+    // gutter, under the browser's modal cap (100% − 6px − 2em), so not exactly clientWidth − 32.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await fix.click();
+    const dialog = page.getByRole('dialog', { name: '12월 8일 ~ 12월 22일 청휘석 고치기' });
+    await expect(dialog).toBeVisible();
+    const narrow = await dialog.evaluate((box) => {
+      const rect = box.getBoundingClientRect();
+      const { innerWidth } = window;
+      const { clientWidth } = document.documentElement;
+      return { left: rect.left, right: rect.right, width: rect.width, innerWidth, clientWidth };
+    });
+    const sizes = JSON.stringify(narrow);
+    expect.soft(narrow.width, `390: under 32rem ${sizes}`).toBeLessThan(32 * 16);
+    expect.soft(narrow.left, `390: 16px from the left ${sizes}`).toBeGreaterThanOrEqual(16);
+    expect
+      .soft(narrow.right, `390: 16px from the right ${sizes}`)
+      .toBeLessThanOrEqual(narrow.clientWidth - 16);
+    await expect(
+      dialog.getByText('자동 계산과 다를 때만 적어요. 비우면 계산값으로 돌아가요.'),
+    ).toBeVisible();
+    const gem = dialog.getByLabel('청휘석 모집');
+    await expect(gem).toBeFocused();
+    await expect(gem).toHaveValue('80');
+    await expect(dialog.getByLabel('티켓 모집')).toHaveValue('40');
+    await expect(dialog.getByLabel('무료 모집')).toHaveValue('20');
+    await expect(dialog.locator('.rr-warning')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: '계산값으로 되돌리기' })).toHaveCount(0);
+    await expectFits(page, 390, `dialog 390 ${scheme}`);
+
+    // Escape closes without saving.
+    await gem.fill('90');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(fix).toBeFocused();
+    expect(writes).toEqual([]);
+
+    // A mismatch warns and still saves; the heading shows the typed values, the focus is back.
+    await fix.click();
+    await gem.fill('90');
+    await expect(dialog.locator('.rr-warning')).toHaveText(
+      '!세 값을 더하면 150회예요. 기록한 모집은 140회예요.',
+    );
+    await dialog.getByRole('button', { name: '저장' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes.map((each) => [each.method, each.body])).toEqual([
+      ['PUT', { gemPulls: 90, ticketPulls: 40, freePulls: 20 }],
+    ]);
+    // The 청휘석 part is in the text, hidden under a 40rem list.
+    await expect(line).toHaveText(
+      '기록한 모집 140회 · 청휘석 10,800개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
+    );
+    await expect(fix).toBeFocused();
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectHeadingUnits(page, `typed ${width} ${scheme}`);
+    }
+
+    // At 390 and 320 되돌리기 is on its own row above 취소 and 저장 (design, 2026-12-24).
+    await page.setViewportSize({ width: 390, height: 800 });
+    await fix.click();
+    await expectFooter(page, `390 ${scheme}`, false);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expectFooter(page, `320 ${scheme}`, false);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // Tab goes in the visual order: the fields, 되돌리기, 취소, 저장.
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await fix.click();
+    expect(Math.abs(((await dialog.boundingBox())?.width ?? 0) - 32 * 16)).toBeLessThanOrEqual(1);
+    await expect(gem).toHaveValue('90');
+    for (const next of ['티켓 모집', '무료 모집']) {
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByLabel(next)).toBeFocused();
+    }
+    for (const name of ['계산값으로 되돌리기', '취소', '저장']) {
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name })).toBeFocused();
+    }
+    await expectFits(page, 1440, `dialog 1440 ${scheme}`);
+    await expectFooter(page, `1440 ${scheme}`, true);
+
+    // 계산값으로 되돌리기 clears at once, with no second question.
+    await dialog.getByRole('button', { name: '계산값으로 되돌리기' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes.at(-1)?.method).toBe('DELETE');
+    await expect(line).toHaveText('기록한 모집 140회 · 청휘석 9,600개직접 고치기');
+    await expect(fix).toBeFocused();
   });
 }

@@ -6,11 +6,14 @@ import {
   fetchStudents,
   type MyStudent,
   type MyStudents,
+  removeMyStudents,
   type Student,
 } from '../api';
 import { VisitorGuide } from '../components/Guards';
 import { BookGroups } from '../components/mystudents/BookGroups';
 import { MollulogImport } from '../components/mystudents/MollulogImport';
+import { RemoveConfirm } from '../components/mystudents/RemoveConfirm';
+import { type Busy, SelectBar } from '../components/mystudents/SelectBar';
 import { StudentCard } from '../components/mystudents/StudentCard';
 import { StudentEditDialog } from '../components/mystudents/StudentEditDialog';
 import {
@@ -32,9 +35,11 @@ import {
   ownedMap,
   type SortOrder,
   sortStudents,
+  toggled,
   type ViewMode,
   withFormDates,
 } from '../myStudents';
+import { doneLine, pickLine, splitPicks, withShown } from '../myStudentsPicks';
 import { useMediaQuery } from '../navRail';
 import {
   type BookFilter,
@@ -171,9 +176,33 @@ function StudentsView({
   /** The filter's place when a 보기 방식 part was pressed, until the new view is drawn. */
   const pressedIn = useRef<FilterPlace | null>(null);
 
+  const [selecting, setSelecting] = useState(false);
+  const [picks, setPicks] = useState<number[]>([]);
+  const [busy, setBusy] = useState<Busy>(null);
+  const [asking, setAsking] = useState(false);
+  const selectButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const registerButton = useRef<HTMLButtonElement>(null);
+  /** A final just went with its count: the focus moves to the one left (84.4; rules.md focus). */
+  const refocus = useRef<'remove' | 'register' | null>(null);
+  /** The mode just closed: the focus goes back to 「여러 명 선택」 (84.4). */
+  const left = useRef(false);
+  const phone = useMediaQuery('(width < 40rem)');
+
+  const leave = () => {
+    setSelecting(false);
+    setPicks([]);
+    left.current = true;
+  };
+
   const setView = (next: ViewMode) => {
     // An added student's edit dialog is about to open, over its card.
-    if (adding !== null) return;
+    if (adding !== null || busy !== null) return;
+    // 자세히 has no selection mode: it drops the picks (84.4).
+    if (next === 'table' && selecting) {
+      setSelecting(false);
+      setPicks([]);
+    }
     if (next !== view) pressedIn.current = place;
     setViewState(next);
     try {
@@ -241,7 +270,88 @@ function StudentsView({
     }
   }, [editing, importing]);
 
+  useEffect(() => {
+    if (!selecting && left.current) selectButton.current?.focus();
+    left.current = false;
+  }, [selecting]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after the picks change
+  useEffect(() => {
+    const target = refocus.current === 'remove' ? removeButton : registerButton;
+    if (refocus.current !== null && busy === null) {
+      refocus.current = null;
+      target.current?.focus();
+    }
+  }, [picks, busy, asking]);
+
+  // Esc leaves the mode as 취소 does, while no window is open (84.4).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leave only sets state
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || busy !== null) return;
+      if (document.querySelector('dialog[open], .mys-dropdown:not([hidden])')) return;
+      leave();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selecting, busy]);
+
+  const split = splitPicks(picks, owned);
+  const byId = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
+  const shownIds = shown.map((student) => student.id);
+  const picked = new Set(picks);
+
+  async function register() {
+    setBusy('add');
+    try {
+      takeList(await addMyStudents(split.add));
+      toast('done', doneLine(split.add.length, 0));
+      // The 보유 picks stay, with only their final (84.4 "Mixed picks").
+      if (split.remove.length > 0) {
+        refocus.current = 'remove';
+        setPicks(split.remove);
+      } else leave();
+    } catch (error) {
+      toast('error', errorMessage(error, '학생을 추가하지 못했습니다.'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** The confirm's yes: the remove, then the 미보유 picks' add; the last answer is the list. */
+  async function removePicks() {
+    setBusy('remove');
+    try {
+      const list = await removeMyStudents(split.remove);
+      for (const id of split.remove) tableEdits.discard(id);
+      takeList(list);
+    } catch (error) {
+      setBusy(null);
+      throw error;
+    }
+    setAsking(false);
+    try {
+      if (split.add.length > 0) takeList(await addMyStudents(split.add));
+    } catch (error) {
+      // The remove went through: say so before the add's error.
+      toast('done', doneLine(0, split.remove.length));
+      toast('error', errorMessage(error, '학생을 추가하지 못했습니다.'));
+      refocus.current = 'register';
+      setPicks(split.add);
+      setBusy(null);
+      return;
+    }
+    toast('done', doneLine(split.add.length, split.remove.length));
+    setBusy(null);
+    leave();
+  }
+
   async function press(student: Student, button: HTMLButtonElement) {
+    if (selecting) {
+      if (busy === null) setPicks(toggled(picks, student.id));
+      return;
+    }
     // One card at a time: not while an add or a table save is out, nor over an open dialog.
     if (adding !== null || editing !== null || tableEdits.saving) return;
     returnFocus.current = button;
@@ -264,13 +374,46 @@ function StudentsView({
   const editingMine = editing ? owned.get(editing.student.id) : undefined;
 
   return (
-    <div ref={box} className={`mys-body is-${place}${table ? ' is-table' : ''}`}>
+    <div
+      ref={box}
+      className={`mys-body is-${place}${table ? ' is-table' : ''}${selecting && picks.length > 0 ? ' has-bar' : ''}`}
+    >
       <div className="mys-main">
         {place === 'dropdown' && <DropdownFilters state={state} />}
-        <p ref={count} className="mys-count" aria-live="polite" tabIndex={-1}>
-          <span className="mys-count-n">{line.count}</span>{' '}
-          <span className="mys-count-detail">{line.detail}</span>
-        </p>
+        <div className="mys-count-line">
+          <p ref={count} className="mys-count" aria-live="polite" tabIndex={-1}>
+            <span className="mys-count-n">{line.count}</span>{' '}
+            <span className="mys-count-detail">{line.detail}</span>
+          </p>
+          {!table && (
+            <button
+              ref={selectButton}
+              type="button"
+              className="text-action mys-select"
+              onClick={() => {
+                // Not while a grey card is being added or the table saves (its popup would open over the mode).
+                if (busy !== null || adding !== null || tableEdits.saving) return;
+                if (selecting) leave();
+                else setSelecting(true);
+              }}
+            >
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+                <rect
+                  x="2"
+                  y="2"
+                  width="12"
+                  height="12"
+                  rx="2"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                />
+                <path d="M5 8.2l2 2 4-4.4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+              {selecting ? '선택 끝내기' : phone ? '선택' : '여러 명 선택'}
+            </button>
+          )}
+        </div>
         {nothingOwned && !table && (
           <p className="mys-empty-line">
             아직 보유한 학생이 없습니다. 흑백 학생을 눌러 추가하거나 몰루로그에서 가져올 수
@@ -305,17 +448,40 @@ function StudentsView({
           <ul
             className="mys-grid"
             aria-label="학생 목록"
-            aria-busy={adding !== null || tableEdits.saving || undefined}
+            aria-busy={adding !== null || busy !== null || tableEdits.saving || undefined}
           >
             {shown.map((student) => (
               <StudentCard
                 key={student.id}
                 student={student}
                 mine={owned.get(student.id)}
+                picked={selecting ? picked.has(student.id) : undefined}
                 onPress={(button) => void press(student, button)}
               />
             ))}
           </ul>
+        )}
+        {/* Mounted before the first pick, so the first count is said (84.4). */}
+        <p className="visually-hidden" aria-live="polite">
+          {selecting && picks.length > 0 ? pickLine(split.add.length, split.remove.length) : ''}
+        </p>
+        {selecting && picks.length > 0 && (
+          <SelectBar
+            faces={picks.flatMap((id) => byId.get(id) ?? [])}
+            add={split.add.length}
+            remove={split.remove.length}
+            shown={shown.length}
+            allShownPicked={shownIds.every((id) => picked.has(id))}
+            busy={busy}
+            removeButton={removeButton}
+            registerButton={registerButton}
+            onSelectAll={() => setPicks(withShown(picks, shownIds))}
+            onCancel={() => {
+              if (busy === null) leave();
+            }}
+            onRegister={() => void register()}
+            onRemove={() => setAsking(true)}
+          />
         )}
       </div>
       {place === 'side' && (
@@ -346,16 +512,25 @@ function StudentsView({
             tableEdits.discard(editing.student.id);
             takeList(list);
           }}
-          onRemoved={(id) => {
-            tableEdits.discard(id);
-            setData((now) => {
-              if (!now) return now;
-              const next = new Map(now.owned);
-              next.delete(id);
-              return { ...now, owned: next };
-            });
+          onRemoved={(list) => {
+            tableEdits.discard(editing.student.id);
+            takeList(list);
           }}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {asking && (
+        <RemoveConfirm
+          names={split.remove.map((id) => byId.get(id)?.name ?? '')}
+          confirm={`${split.remove.length}명 빼기`}
+          also={
+            split.add.length > 0
+              ? `선택한 미보유 ${split.add.length}명은 함께 등록됩니다.`
+              : undefined
+          }
+          run={removePicks}
+          onCancel={() => setAsking(false)}
+          returnFocus={removeButton}
         />
       )}
     </div>
