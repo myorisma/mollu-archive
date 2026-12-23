@@ -411,4 +411,39 @@ class RecruitmentGemsApiTest : TacticDbTest() {
             jsonPath("$.periods[1].gems.paidPulls") { value(160) }
         }
     }
+
+    @Test
+    fun `a recorded banner cannot be corrected across the rule change, an unrecorded one can`() {
+        val admin = memberSessionCookie(insertMember("gems-admin-cross", role = "admin"), Role.ADMIN)
+
+        fun correct(
+            id: Long,
+            student: Int,
+            start: String,
+            end: String,
+        ) = mockMvc.put("/api/v1/admin/recruitment/banners/$id") {
+            cookie(admin)
+            with(mockMvc.withCsrf())
+            contentType = MediaType.APPLICATION_JSON
+            content =
+                """{"startsAt": "$start", "endsAt": "$end", "type": "pickup", "pickupStudentIds": [$student],
+                   "sourceUrl": "https://example.com/cross/$id"}"""
+        }
+        save(pickups[0], """{"pulls": 200}""").andExpect { status { isOk() } }
+        save(oldBanner, """{"gemPulls": 50}""").andExpect { status { isOk() } }
+        val before = "2026-10-13T02:00:00Z" to "2026-10-27T02:00:00Z"
+        val after = "2027-01-05T02:00:00Z" to "2027-01-19T02:00:00Z"
+        correct(pickups[0], STRIKER_10001, before.first, before.second).andExpect {
+            problem(400, "recordsAcrossRuleChange")
+        }
+        correct(oldBanner, STRIKER_9001, after.first, after.second).andExpect {
+            problem(400, "recordsAcrossRuleChange")
+        }
+        // Refused before any write: both stay in their periods.
+        assertEquals(periods[0], dsl.fetchValue(RECRUITMENT_BANNERS.PERIOD_ID, RECRUITMENT_BANNERS.ID.eq(pickups[0])))
+        assertEquals(oldPeriod, dsl.fetchValue(RECRUITMENT_BANNERS.PERIOD_ID, RECRUITMENT_BANNERS.ID.eq(oldBanner)))
+        // Within one side, and an unrecorded banner across it, are corrections as before.
+        correct(oldBanner, STRIKER_9001, before.first, before.second).andExpect { status { isOk() } }
+        correct(pickups[1], STRIKER_10001, before.first, before.second).andExpect { status { isOk() } }
+    }
 }

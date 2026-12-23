@@ -397,6 +397,12 @@ enum class RecruitmentError(
             "above 0; " +
             "an https source address of at most 500 characters.",
     ),
+    RECORDS_ACROSS_RULE_CHANGE(
+        HttpStatus.BAD_REQUEST,
+        "recordsAcrossRuleChange",
+        "Members recorded the banner: its start stays on the same side of 2026-11-10 11:00 KST, where the " +
+            "records' pull counts change meaning.",
+    ),
     BANNER_EXISTS(
         HttpStatus.CONFLICT,
         "bannerExists",
