@@ -97,6 +97,21 @@ class EventCurrencyImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `more bonus rows than one insert takes are all written`() {
+        val pairs = "[[91001, 100], [91017, 200], [91018, 300]]"
+        val json =
+            (1..120).joinToString(", ", "{", "}") { id ->
+                """"$id": {"Id": $id, "EventId": 901, "EventBonus": {"Global": $pairs, "Jp": $pairs}, """ +
+                    """"EventBonusRerun": {"Jp": $pairs}}"""
+            }
+
+        importerWith().run(ImportTrigger.COMMAND, items(json))
+
+        // 120 currencies x 3 lists x 3 students: past the 1,000 rows of one statement.
+        assertEquals(1080, bonuses().size)
+    }
+
+    @Test
     fun `an items file that cannot be read keeps the rows and leaves an ERROR line`(output: CapturedOutput) {
         importerWith().run(ImportTrigger.COMMAND)
         val before = currencies() to bonuses()

@@ -38,10 +38,20 @@ class EventApiTest {
                 "restart identity cascade",
         )
         event(901, "first", "2026-01-01T11:00", "2026-04-01T11:00", "테스트 이벤트")
+        // A rerun only Japan has had: Korea still reads the first run's lists.
         event(901, "rerun", "2026-09-01T11:00", null, null)
         // Opens in Japan after now: not on the list.
         event(902, "first", "2090-06-01T11:00", null, null)
         event(903, "first", "2026-11-01T11:00", null, null)
+        // A rerun started in Korea: the rerun lists.
+        event(904, "first", "2025-06-01T11:00", "2025-09-01T11:00", null)
+        event(904, "rerun", "2026-06-01T11:00", "2026-10-01T11:00", null)
+        // A Korean rerun only scheduled: the first run's lists, and the list sorts by the started one.
+        event(905, "first", "2025-01-01T11:00", "2025-04-01T11:00", null)
+        event(905, "rerun", "2026-05-01T11:00", "2090-01-01T11:00", null)
+        // An older Korean start but a newer Japan start than 901; 906 and 907 tie on both.
+        event(906, "first", "2026-10-01T11:00", "2026-03-01T11:00", null)
+        event(907, "first", "2026-10-01T11:00", "2026-03-01T11:00", null)
         picture(901, "banner")
         student(10001, releasedGlobal = true)
         student(10002, releasedGlobal = false)
@@ -51,22 +61,32 @@ class EventApiTest {
         bonus(80001, "first", "jp", 10001, 1500)
         bonus(80001, "rerun", "jp", 10003, 800)
         bonus(80001, "rerun", "jp", 10001, 1200)
-        bonus(80001, "rerun", "jp", 10002, 3000)
         currency(80002, 901, null)
         bonus(80002, "first", "jp", 10001, 1000)
         bonus(80002, "first", "jp", 10002, 2000)
         currency(80003, 903, "가짜 재화 둘")
         bonus(80003, "first", "global", 10002, 500)
         bonus(80003, "first", "jp", 10003, 900)
+        currency(80004, 904, null)
+        bonus(80004, "first", "global", 10001, 500)
+        bonus(80004, "rerun", "jp", 10003, 900)
+        bonus(80004, "rerun", "jp", 10001, 900)
+        bonus(80004, "rerun", "jp", 10002, 1000)
+        // Only a student not out in Korea: still sent, empty, in its place.
+        currency(80006, 904, null)
+        bonus(80006, "first", "jp", 10002, 2000)
+        currency(80005, 905, null)
+        bonus(80005, "first", "jp", 10003, 700)
+        bonus(80005, "rerun", "jp", 10001, 1200)
     }
 
     @Test
-    fun `the list holds the events opened on some server, newest Korean start first, with every run`() {
+    fun `the list holds the events opened on some server, newest started Korean start first, with every run`() {
         val list = events.list(now).events
 
-        // 903 has no Korean start yet; 902 has not opened anywhere.
-        assertEquals(listOf(903, 901), list.map { it.eventId })
-        val event = list[1]
+        // 903 has no Korean start yet; 902 has not opened anywhere; 905's Korean rerun has not started.
+        assertEquals(listOf(903, 904, 901, 907, 906, 905), list.map { it.eventId })
+        val event = list[2]
         assertEquals("테스트 이벤트", event.name)
         assertEquals(
             listOf(
@@ -90,21 +110,18 @@ class EventApiTest {
     }
 
     @Test
-    fun `an event's currencies use the latest run's list, Global first, else Jp of students out in Korea`() {
-        val event = events.detail(901, now)
-
+    fun `a rerun only in Japan keeps the first run's lists, Global first, else Jp of students out in Korea`() {
         assertEquals(
             listOf(
-                // The rerun list, Jp only: 10002 is not out in Korea.
                 EventCurrencyResponse(
                     80001,
                     "가짜 재화 하나",
                     1,
-                    Region.JP,
-                    EventRunType.RERUN,
-                    listOf(EventBonusStudentResponse(10001, 1200), EventBonusStudentResponse(10003, 800)),
+                    Region.GLOBAL,
+                    EventRunType.FIRST,
+                    listOf(EventBonusStudentResponse(10001, 1500)),
                 ),
-                // No rerun list: EventBonus, Jp filtered.
+                // No Global list: EventBonus Jp, without 10002, who is not out in Korea.
                 EventCurrencyResponse(
                     80002,
                     null,
@@ -114,7 +131,7 @@ class EventApiTest {
                     listOf(EventBonusStudentResponse(10001, 1000)),
                 ),
             ),
-            event.currencies,
+            events.detail(901, now).currencies,
         )
         // The Global list as it is, a student not out in Korea included.
         assertEquals(
@@ -133,17 +150,50 @@ class EventApiTest {
     }
 
     @Test
+    fun `a rerun started in Korea reads the rerun lists, and a scheduled one does not`() {
+        assertEquals(
+            listOf(
+                // Rerun Jp without 10002; the same bonus goes by the lower student ID.
+                EventCurrencyResponse(
+                    80004,
+                    null,
+                    1,
+                    Region.JP,
+                    EventRunType.RERUN,
+                    listOf(EventBonusStudentResponse(10001, 900), EventBonusStudentResponse(10003, 900)),
+                ),
+                // No rerun list, and nobody left after the filter: sent empty, its order kept.
+                EventCurrencyResponse(80006, null, 2, Region.JP, EventRunType.FIRST, emptyList()),
+            ),
+            events.detail(904, now).currencies,
+        )
+        assertEquals(
+            listOf(
+                EventCurrencyResponse(
+                    80005,
+                    null,
+                    1,
+                    Region.JP,
+                    EventRunType.FIRST,
+                    listOf(EventBonusStudentResponse(10003, 700)),
+                ),
+            ),
+            events.detail(905, now).currencies,
+        )
+    }
+
+    @Test
     fun `anyone may read both, and an unknown or unopened event is 404 eventNotFound`() {
         mockMvc.get("/api/v1/events").andExpect {
             status { isOk() }
-            jsonPath("$.events[1].runs[0].runType") { value("first") }
+            jsonPath("$.events[2].runs[0].runType") { value("first") }
         }
         mockMvc.get("/api/v1/events/901").andExpect {
             status { isOk() }
             jsonPath("$.eventId") { value(901) }
-            jsonPath("$.currencies[0].region") { value("jp") }
-            jsonPath("$.currencies[0].list") { value("rerun") }
-            jsonPath("$.currencies[0].students[0].bonusBp") { value(1200) }
+            jsonPath("$.currencies[0].region") { value("global") }
+            jsonPath("$.currencies[0].list") { value("first") }
+            jsonPath("$.currencies[0].students[0].bonusBp") { value(1500) }
         }
         for (id in listOf(902, 999)) {
             mockMvc.get("/api/v1/events/$id").andExpect {

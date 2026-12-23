@@ -107,7 +107,7 @@ data class EventCurrencyResponse(
     val order: Int,
     /** The list used: `global` when the item has one, else `jp` without students not out in Korea. */
     val region: Region,
-    /** `rerun` (EventBonusRerun) when the event has a rerun run and the item a rerun list, else `first`. */
+    /** `rerun` (EventBonusRerun) once a rerun has started in Korea and the item has a rerun list, else `first`. */
     val list: EventRunType,
     /** Bonus high to low, then student ID. */
     val students: List<EventBonusStudentResponse>,
@@ -136,9 +136,11 @@ class EventService(
         return EventListResponse(
             opened(dsl.selectFrom(GAME_EVENTS).fetch(), now)
                 .sortedWith(
-                    // Not in Korea yet counts as the newest.
+                    // By the latest Korean start that has come; not started in Korea yet counts as the newest.
                     compareByDescending<List<GameEventsRecord>> { runs ->
-                        runs.mapNotNull { it.globalStartsAt }.maxOrNull() ?: OffsetDateTime.MAX
+                        runs
+                            .mapNotNull { it.globalStartsAt?.takeIf { start -> start.toInstant() <= now } }
+                            .maxOrNull() ?: OffsetDateTime.MAX
                     }.thenByDescending { runs -> runs.mapNotNull { it.jpStartsAt }.maxOrNull() }
                         .thenByDescending { it.first().eventId },
                 ).map { pictures.item(it) },
@@ -160,7 +162,11 @@ class EventService(
                     null,
                 )
         val item = Pictures().item(runs)
-        val rerun = runs.any { it.runType == EventRunType.RERUN.code }
+        // The rerun list only once a rerun has started in Korea; a Japan-only rerun keeps the first lists.
+        val rerun =
+            runs.any { run ->
+                run.runType == EventRunType.RERUN.code && run.globalStartsAt?.let { it.toInstant() <= now } == true
+            }
         val releasedGlobal =
             dsl
                 .select(STUDENTS.ID)
