@@ -229,10 +229,12 @@ internal class ScheduleImportRun(
         val gone = stored.keys - read.map { it.itemId }.toSet()
         if (gone.isNotEmpty()) dsl.deleteFrom(c).where(c.ITEM_ID.`in`(gone)).execute()
         dsl.deleteFrom(b).execute()
-        if (kept.values.any { it.isNotEmpty() }) {
+        // 5 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
+        val pairs = kept.flatMap { (itemId, bonuses) -> bonuses.map { itemId to it } }
+        for (chunk in pairs.chunked(BONUS_ROWS_PER_INSERT)) {
             val insert = dsl.insertInto(b, b.ITEM_ID, b.LIST, b.REGION, b.STUDENT_ID, b.BONUS_BP)
-            for ((itemId, bonuses) in kept) {
-                bonuses.forEach { insert.values(itemId, it.list.code, it.region.code, it.studentId, it.bonusBp) }
+            for ((itemId, bonus) in chunk) {
+                insert.values(itemId, bonus.list.code, bonus.region.code, bonus.studentId, bonus.bonusBp)
             }
             insert.execute()
         }
@@ -608,6 +610,7 @@ internal class ScheduleImportRun(
 
     companion object {
         private val log = LoggerFactory.getLogger(ScheduleImportRun::class.java)
+        private const val BONUS_ROWS_PER_INSERT = 1000
         private const val GAME_EVENT = "gameEvent"
         private const val EVENT_NAME = "eventName"
 
