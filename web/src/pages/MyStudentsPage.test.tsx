@@ -224,6 +224,8 @@ describe('내 학생 (direction.md 67)', () => {
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
     expect(within(dialog).getByRole('button', { name: '내 학생에서 빼기' })).toBeTruthy();
+    // The head name has its title at every length, so a cut one stays readable.
+    expect(dialog.querySelector('.mys-pop-name')?.getAttribute('title')).toBe('아루');
     expect(within(dialog).getByRole('button', { name: '저장' }).className).toContain('ig-final');
     await more(dialog);
     fireEvent.change(within(dialog).getByRole('textbox', { name: '레벨' }), {

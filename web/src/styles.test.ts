@@ -3095,3 +3095,15 @@ describe('the home after the user feedback of 2026-12-23', () => {
     ).toBe('start');
   });
 });
+
+describe('the 내 학생 popup head name (84.5)', () => {
+  it('stays on one line, steps down to 16px when long, and is cut with … only as a last resort', () => {
+    const name = onlyRule('.mys-pop-name');
+    expect([name.get('white-space'), name.get('overflow'), name.get('text-overflow')]).toEqual([
+      'nowrap',
+      'hidden',
+      'ellipsis',
+    ]);
+    expect(onlyRule('.mys-pop-name.is-long').get('font-size')).toBe('var(--size-sm)');
+  });
+});

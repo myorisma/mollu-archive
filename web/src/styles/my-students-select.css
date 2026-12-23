@@ -194,8 +194,11 @@
   background: var(--face-ground);
 }
 
+/* One line; a name still too long after the 16px step is cut with …, its title holding it whole. */
 .mys-pop-name {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
