@@ -3086,7 +3086,12 @@ describe('the home after the user feedback of 2026-12-23', () => {
     expect(onlyRule('.home-bottom-row', WIDE).get('grid-template-columns')).toBe(columns);
   });
 
-  it('never stretches the left column to follow the right stack (79.6)', () => {
-    expect(onlyRule('.home-battle-row > .home-left', WIDE).get('align-self')).toBe('start');
+  it('stretches the left column only while every notice is closed (71.2, 71.6, 79.6)', () => {
+    expect(
+      onlyRule(
+        '.home-battle-row:has(.home-note-toggle[aria-expanded="true"]) > .home-left',
+        WIDE,
+      ).get('align-self'),
+    ).toBe('start');
   });
 });

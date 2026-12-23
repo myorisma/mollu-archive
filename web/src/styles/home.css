@@ -1360,9 +1360,10 @@
     align-items: stretch;
   }
 
-  /* The left column keeps its own height at the top and never stretches to follow the right
-     stack, so opening a 업데이트 소식 notice moves nothing on the left (79.6). */
-  .home-battle-row > .home-left {
+  /* While every 업데이트 소식 notice is closed both columns stretch to the row, the last panel of
+     each taking the rest (71.2). While one is open the left column keeps its own height at the top
+     and a band under it is allowed (71.6): only its bottom edge changes, no left panel moves (79.6). */
+  .home-battle-row:has(.home-note-toggle[aria-expanded="true"]) > .home-left {
     align-self: start;
   }
 
