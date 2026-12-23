@@ -715,6 +715,14 @@
   }
 }
 
+/* 79.2: a line kept empty for the other server only while the two items sit side by side; stacked
+   (one tile per server, or the thumbnail rows), each shows its own lines, no hole between them. */
+@container home-story (inline-size < 28rem) {
+  .home-story-reserved {
+    display: none;
+  }
+}
+
 @container home (inline-size >= 60rem) {
   @container home-story (inline-size < 28rem) {
     .home-story-rows {

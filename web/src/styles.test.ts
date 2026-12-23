@@ -3211,3 +3211,45 @@ describe('the 내 학생 selection bar (84.4)', () => {
     expect(onlyRule('.mys-bar-actions > button').get('padding-inline')).toBe('var(--space-3)');
   });
 });
+
+describe('the design follow-ups of 2026-12-24', () => {
+  it('paints nothing on the 직접 고치기 press area and rings only its word (after PR 461)', () => {
+    const press = onlyRule('.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)');
+    expect([press.get('background'), press.get('outline')]).toEqual(['none', 'none']);
+    const word = onlyRule('.rr-period-mileage .rr-period-fix:focus-visible .rr-period-fix-word');
+    expect([word.get('outline'), word.get('outline-offset')]).toEqual([
+      '2px solid var(--focus)',
+      '2px',
+    ]);
+  });
+
+  it('caps the period heading at 50rem (after PR 423)', () => {
+    expect(onlyRule('.rr-period-head').get('max-width')).toBe('50rem');
+  });
+
+  it("puts a raid card's links at its foot, the hero's right under its facts (after PR 455)", () => {
+    const row = onlyRule('.raid-row');
+    expect([row.get('display'), row.get('flex-direction')]).toEqual(['flex', 'column']);
+    expect(onlyRule('.raid-actions').get('margin')).toBe('auto 0 0 -12px');
+    expect(
+      onlyRule('.raid-list.is-single > .raid-row > .raid-actions', [
+        '@container raids (inline-size >= 68rem)',
+      ]).get('margin-top'),
+    ).toBe('0');
+  });
+
+  it('never hides the 「회」 unit of a pull field (after PR 425)', () => {
+    const hidden = RULES.filter(
+      (rule) => rule.selector.includes('.rr-unit') && rule.declarations.get('display') === 'none',
+    ).map((rule) => rule.selector);
+    expect(hidden).toEqual([]);
+  });
+
+  it('keeps the 메인 스토리 reserved lines only side by side (79.2)', () => {
+    expect(
+      onlyRule('.home-story-reserved', ['@container home-story (inline-size < 28rem)']).get(
+        'display',
+      ),
+    ).toBe('none');
+  });
+});

@@ -402,6 +402,11 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     ]);
     expect(rows[0].querySelector('.home-story-original')?.getAttribute('aria-hidden')).toBe('true');
     expect(rows[1].querySelector('.home-story-title')?.getAttribute('aria-hidden')).toBe('true');
+    // Marked so the stacked forms can drop them (79.2, only side by side).
+    expect(rows.map((each) => each.querySelector('.home-story-reserved')?.className)).toEqual([
+      'home-story-original home-story-reserved',
+      'home-story-title home-story-reserved',
+    ]);
     expect(block.querySelector('img')).toBeNull();
     const plates = rows.map((each) => each.querySelector('.home-story-plate'));
     expect(plates.map((plate) => plate?.getAttribute('aria-hidden'))).toEqual(['true', 'true']);

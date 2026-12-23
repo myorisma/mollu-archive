@@ -53,6 +53,9 @@
   border-radius: var(--radius-m);
   background: var(--paper);
   container: card-column / inline-size;
+  /* A column, so the links can sit at the foot of a card in a taller grid row. */
+  display: flex;
+  flex-direction: column;
 }
 
 .raid-row::before {
@@ -109,6 +112,7 @@
   /* The links' -12px start margin would widen the row past the column's 28rem. */
   .raid-list.is-single > .raid-row > .raid-actions {
     max-width: 28rem;
+    margin-top: 0;
   }
 }
 
@@ -172,10 +176,13 @@
   color: var(--ink);
 }
 
+/* The links at the card's foot (design, after PR 455): in a grid row taller than this card they
+   still line up with the next card's; the 2px gap above them is padding, kept either way. */
 .raid-actions {
   display: flex;
   flex-wrap: wrap;
-  margin: 2px 0 0 -12px;
+  margin: auto 0 0 -12px;
+  padding-top: 2px;
 }
 
 .raid-more {
