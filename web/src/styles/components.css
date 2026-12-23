@@ -495,7 +495,7 @@
 }
 
 /* At 390 the two buttons stack, each the dialog's width (75.2). */
-@media (max-width: 30rem) {
+@media (width < 30rem) {
   .name-reset-notice .dialog-actions {
     flex-direction: column;
     align-items: stretch;
