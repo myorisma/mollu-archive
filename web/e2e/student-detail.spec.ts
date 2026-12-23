@@ -1,5 +1,4 @@
 import { expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
-import type { StudentDetail } from '../src/api';
 import { detailStudent } from '../src/testing/studentDetail';
 import { seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
