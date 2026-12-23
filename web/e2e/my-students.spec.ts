@@ -585,6 +585,19 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
       expect(await inPanel(), `last group at ${width}, page at its top`).toBe(true);
       await page.evaluate(() => window.scrollTo(0, 400));
       expect(await inPanel(), `last group at ${width}, page scrolled`).toBe(true);
+      // The import link under the panel stays in the column, inside the window (67.1a, 84.2).
+      const link = page.locator('.mys-side').getByRole('button', { name: '몰루로그에서 가져오기' });
+      for (const scrolled of [0, 400]) {
+        await page.evaluate((y) => window.scrollTo(0, y), scrolled);
+        expect(
+          await reachable(link),
+          `import link at ${width}×${height}, page at ${scrolled}`,
+        ).toBe(true);
+      }
+      await link.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
     }
   });
 
