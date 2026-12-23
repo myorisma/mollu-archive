@@ -67,6 +67,8 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
                 HttpMethod.POST to "/api/v1/me/identities/*/link",
                 HttpMethod.DELETE to "/api/v1/me/identities/*",
                 HttpMethod.DELETE to "/api/v1/me",
+                // Closing the display name reset notice changes no name (spec 11.4).
+                HttpMethod.DELETE to "/api/v1/me/display-name-reset",
                 // Leaving at the re-consent step, the same deletion (spec 8, 2026-12-15).
                 HttpMethod.DELETE to "/api/v1/signup/member",
                 // 내 모집 기록 is owner-only, never seen by others (spec 4.1, 11.4; AI pick 2026-12-18).

@@ -26,6 +26,7 @@ import {
 } from '../navRail';
 import { type FrameNavGroup, frameNavFor, navRootProps } from '../siteFrameNav';
 import { isCurrentItem, LOGIN_ICON } from '../siteNav';
+import { DisplayNameResetNotice } from './DisplayNameResetNotice';
 import { FrameDrawer } from './FrameDrawer';
 import { useGameButton } from './GameButton';
 import { useLoginPopup } from './LoginPopup';
@@ -212,6 +213,7 @@ export function SiteFrame({ path, children }: Props) {
       </aside>
       <main id="main" ref={mainRef} className="page">
         <ToastProvider>{children}</ToastProvider>
+        <DisplayNameResetNotice />
       </main>
       <SiteFooter />
     </div>

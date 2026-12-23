@@ -1104,6 +1104,73 @@
         "tags" : [ "admin-member-controller" ]
       }
     },
+    "/api/v1/admin/users/{id}/reset-display-name" : {
+      "post" : {
+        "operationId" : "resetDisplayName",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspensionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DisplayNameResetDoneResponse"
+                }
+              }
+            },
+            "description" : "The new display name."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidReason` or `adminNotSuspendable` (the admin's own name stays)."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `memberNotFound`."
+          }
+        },
+        "tags" : [ "admin-member-controller" ]
+      }
+    },
     "/api/v1/admin/users/{id}/suspend" : {
       "post" : {
         "operationId" : "suspend",
@@ -1531,6 +1598,37 @@
               }
             },
             "description" : "`code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/display-name-reset" : {
+      "delete" : {
+        "operationId" : "closeDisplayNameReset",
+        "responses" : {
+          "204" : {
+            "description" : "No reset notice waits now, also when none did."
           },
           "401" : {
             "content" : {
@@ -4603,6 +4701,32 @@
         },
         "required" : [ "revision" ]
       },
+      "DisplayNameResetDoneResponse" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "displayName", "id" ]
+      },
+      "DisplayNameResetResponse" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "at" ]
+      },
       "DividerStep" : {
         "type" : "object",
         "properties" : {
@@ -5873,6 +5997,13 @@
           },
           "displayName" : {
             "type" : "string"
+          },
+          "displayNameReset" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/DisplayNameResetResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "dutyStudentId" : {
             "type" : [ "integer", "null" ],

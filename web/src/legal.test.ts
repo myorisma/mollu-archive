@@ -34,3 +34,13 @@ describe('the blanks in the legal texts', () => {
     expect(text('privacy').match(/〔[^〕]*〕/g)).toBeNull();
   });
 });
+
+// 5절's first sentence, the user's own wording (2026-12-23, "1 포괄적으로 (추천)"; spec 11.4).
+describe('the terms 5절', () => {
+  it('starts with the sentence that lets the operator reset what a member set', () => {
+    const section = text('terms').split('## 5. 콘텐츠 숨김과 이용 제한\n\n')[1];
+    expect(section.split('\n')[0]).toMatch(
+      /^4절에 해당하면 운영자는 회원이 올리거나 정한 내용\(콘텐츠, 닉네임, 명함 등\)을 숨기거나 지우거나 기본값으로 바꿀 수 있고, 되풀이하면 작성을 정지할 수 있습니다\. 조치와 이유는 해당 화면에 보여 드리며, /,
+    );
+  });
+});

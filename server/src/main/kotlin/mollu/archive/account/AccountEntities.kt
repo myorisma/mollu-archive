@@ -43,6 +43,10 @@ class UserAccount(
     @Column(name = "write_suspended_at")
     var writeSuspendedAt: Instant? = null
 
+    /** The admin's latest 닉네임 초기화 the member has not seen yet (spec 11.4); null = no notice. */
+    @Column(name = "display_name_reset_at")
+    var displayNameResetAt: Instant? = null
+
     // The 명함 (spec 6.2, V35). Owner-only: only `GET` and `PATCH /me` carry them.
 
     /** The 당번 학생; null when none was picked or the student is gone (`on delete set null`). */

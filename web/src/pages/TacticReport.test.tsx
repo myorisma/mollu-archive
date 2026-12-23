@@ -8,6 +8,7 @@ import {
   fakeServer,
   member,
   notLoggedIn,
+  problem,
   setCsrfCookie,
   settle,
 } from '../testing/fakeServer';
@@ -109,7 +110,7 @@ describe("the admin's row (66.6)", () => {
       within(row)
         .getAllByRole('button')
         .map((each) => each.textContent),
-    ).toEqual(['숨기기', '작성자 글쓰기 정지']);
+    ).toEqual(['숨기기', '작성자 글쓰기 정지', '작성자 닉네임 초기화']);
     // The opener is plain white; the dialog holds the red (direction.md 5.2 "Four colours by role").
     expect(within(row).getByRole('button', { name: '숨기기' }).className).toBe('ig-sub is-small');
     cleanup();
@@ -163,5 +164,56 @@ describe("the admin's row (66.6)", () => {
     expect(server.requests()).toContain('POST /api/v1/admin/users/7/suspend');
     expect(server.sent.at(-1)?.body).toEqual({ reason: '같은 글 도배' });
     expect(toastText()).toBe('작성자 선생님의 글쓰기를 정지했습니다.');
+  });
+  it("resets the author's display name with a prefilled reason and a red yes (direction.md 75.1)", async () => {
+    const { server } = await openRead(
+      shared,
+      {
+        'POST /api/v1/admin/users/7/reset-display-name': () =>
+          Response.json({ id: 7, displayName: '블평4821' }),
+      },
+      admin,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '작성자 닉네임 초기화' }));
+    const dialog = screen.getByRole('dialog', { name: '이 회원의 닉네임을 초기화할까요?' });
+    expect(dialog.textContent).toContain(
+      '닉네임이 블평과 숫자 네 자리(예: 블평4821)로 바뀝니다. 예전 닉네임은 관리 기록에만 남고 되돌릴 수 없습니다. 회원은 내 정보에서 새 닉네임을 정할 수 있습니다.',
+    );
+    const field = within(dialog).getByRole('textbox', {
+      name: '초기화 이유 (회원에게 그대로 보입니다)',
+    }) as HTMLTextAreaElement;
+    expect(field.value).toBe('부적절한 닉네임');
+    expect(document.activeElement).toBe(field);
+    const yes = within(dialog).getByRole('button', { name: '초기화' });
+    expect(yes.className).toContain('ig-danger');
+
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.click(yes);
+    expect(within(dialog).getByText('초기화 이유를 적어 주세요.')).toBeTruthy();
+    expect(server.requests()).not.toContain('POST /api/v1/admin/users/7/reset-display-name');
+
+    fireEvent.change(field, { target: { value: '욕설' } });
+    fireEvent.click(yes);
+    await act(() => settle());
+    expect(server.sent.at(-1)?.body).toEqual({ reason: '욕설' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toastText()).toBe('작성자 선생님의 닉네임을 블평4821로 바꿨습니다.');
+  });
+
+  it('says why when the server refuses an admin author', async () => {
+    await openRead(
+      shared,
+      {
+        'POST /api/v1/admin/users/7/reset-display-name': () => problem(400, 'adminNotSuspendable'),
+      },
+      admin,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '작성자 닉네임 초기화' }));
+    const dialog = screen.getByRole('dialog', { name: '이 회원의 닉네임을 초기화할까요?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '초기화' }));
+    await act(() => settle());
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      '관리자의 닉네임은 초기화할 수 없습니다.',
+    );
   });
 });

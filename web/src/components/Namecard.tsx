@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import { fetchStudents, type Me, type Student, type UpdateMeRequest, updateMe } from '../api';
 import { DISPLAY_NAME_MAX_LENGTH, displayNameLength, hasDisplayNameLength } from '../displayName';
@@ -75,6 +76,14 @@ export function Namecard({ me }: { me: Me }) {
   const [studentsFailed, setStudentsFailed] = useState(false);
   const [decorating, setDecorating] = useState(false);
   const decorate = useRef<HTMLButtonElement>(null);
+  // From the name reset notice's 닉네임 바꾸러 가기 (75.2): the ✎ field opens once, then the state
+  // leaves the history entry so a reload does not open it again.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const editName = (location.state as { editName?: boolean } | null)?.editName === true;
+  useEffect(() => {
+    if (editName) navigate('.', { replace: true, state: null });
+  }, [editName, navigate]);
 
   /** Loads the student list: the 당번's face and name, and the picker's choices. */
   const loadStudents = useCallback(async (signal?: AbortSignal): Promise<Students | null> => {
@@ -157,6 +166,7 @@ export function Namecard({ me }: { me: Me }) {
         <InlineEdit
           className="namecard-name-line"
           label="닉네임"
+          autoOpen={editName}
           value={me.displayName}
           view={(opener) => (
             <p className="namecard-name-row">

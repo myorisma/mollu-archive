@@ -107,6 +107,32 @@ class MeController(
         @RequestBody body: UpdateMeRequest,
     ): MeResponse = members.update(memberId(), body) ?: throw AccountException(AccountError.NOT_A_MEMBER)
 
+    /** Closes the 닉네임 초기화 notice (spec 8, 11.4); open under 쓰기 정지, as it changes no name. */
+    @DeleteMapping("/me/display-name-reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponse(responseCode = "204", description = "No reset notice waits now, also when none did.")
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`. Not logged in as a member.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `csrf`.",
+        content = [
+            Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun closeDisplayNameReset() = members.closeDisplayNameReset(memberId())
+
     /**
      * Starts linking a social account (spec 8): records the link intent in the session and gives
      * the start address, which the screen opens in the same tab. A POST with the CSRF header, never
