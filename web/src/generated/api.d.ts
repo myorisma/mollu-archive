@@ -1421,6 +1421,7 @@ export interface components {
             mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
             multiFloorRaid?: components["schemas"]["ForecastMultiFloorRaidResponse"] | null;
             pickups: components["schemas"]["ForecastPickupResponse"][];
+            sourceUrl?: string | null;
             /** Format: date-time */
             startsAt?: string | null;
             /** Format: date-time */
@@ -1652,7 +1653,6 @@ export interface components {
             mainStory: components["schemas"]["HomeMainStory"];
             officialMarks: components["schemas"]["HomeOfficialMarks"];
             updateNews: components["schemas"]["HomeUpdateNews"];
-            updateNotes: components["schemas"]["HomeUpdateNote"][];
         };
         HomeStudentFace: {
             /** Format: int32 */
@@ -1670,12 +1670,6 @@ export interface components {
             noticeDate: string;
             sourceUrl: string;
             title: string;
-        };
-        HomeUpdateNote: {
-            entries: components["schemas"]["ScheduleEntryInput"][];
-            names: components["schemas"]["ScheduleNames"];
-            noticeDate: string;
-            sourceUrl: string;
         };
         IconsResponse: {
             block: components["schemas"]["BlockIcons"];
@@ -4424,7 +4418,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns. */
+            /** @description This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns. */
             200: {
                 headers: {
                     [name: string]: unknown;

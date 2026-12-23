@@ -1428,7 +1428,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
+            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
           }
         },
         "tags" : [ "home-controller" ]
@@ -5084,6 +5084,9 @@
               "$ref" : "#/components/schemas/ForecastPickupResponse"
             }
           },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "startsAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
@@ -5704,15 +5707,9 @@
           },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
-          },
-          "updateNotes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HomeUpdateNote"
-            }
           }
         },
-        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -5774,27 +5771,6 @@
           }
         },
         "required" : [ "entries", "faces", "names", "noticeDate", "sourceUrl", "title" ]
-      },
-      "HomeUpdateNote" : {
-        "type" : "object",
-        "properties" : {
-          "entries" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ScheduleEntryInput"
-            }
-          },
-          "names" : {
-            "$ref" : "#/components/schemas/ScheduleNames"
-          },
-          "noticeDate" : {
-            "type" : "string"
-          },
-          "sourceUrl" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "entries", "names", "noticeDate", "sourceUrl" ]
       },
       "IconsResponse" : {
         "type" : "object",

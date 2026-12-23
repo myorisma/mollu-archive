@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { ForecastItem, HomeCampaign, HomeUpdateNote } from '../api';
+import type { ForecastItem, HomeCampaign } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
 import { RunTag, Tag } from '../components/Tag';
@@ -30,25 +30,9 @@ import { CAMPAIGN_AREA_LABELS, KIND_LABELS } from '../labels';
 import { splitStudentName } from '../tactic/studentName';
 import { PickupPortraits, RaidCardView } from './FuturePage';
 
-/** The notice that announced the maintenance: the note with a maintenance entry at its start. */
-export function maintenanceSource(notes: HomeUpdateNote[], line: MaintenanceLine): string | null {
-  const start = new Date(line.startsAt).getTime();
-  const note = notes.find((each) =>
-    each.entries.some(
-      (entry) => entry.kind === 'maintenance' && new Date(entry.startsAt).getTime() === start,
-    ),
-  );
-  return note?.sourceUrl ?? null;
-}
-
 /** The maintenance line (50.2): news, not an error, so a plain note and no alert role. */
-export function MaintenanceNote({
-  line,
-  source,
-}: {
-  line: MaintenanceLine;
-  source: string | null;
-}) {
+export function MaintenanceNote({ line }: { line: MaintenanceLine }) {
+  const source = line.sourceUrl;
   return (
     <p className="home-maintenance">
       <b>{line.head}</b>
