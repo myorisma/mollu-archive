@@ -51,6 +51,7 @@ class ForecastCalculator(
                 Row.confirmed(it)
         }
         hideUnderUnnamedEntries()
+        tacticalChallenges()
         assaultSeasons(ScheduleKind.TOTAL_ASSAULT)
         assaultSeasons(ScheduleKind.GRAND_ASSAULT)
         anchoredSeasons(ScheduleKind.MULTI_FLOOR_RAID, MULTI_FLOOR_RAID_ANCHOR)
@@ -191,6 +192,101 @@ class ForecastCalculator(
             members.forEach { it.season = number }
         }
     }
+
+    /**
+     * 전술 대회 (plan 2026-12-22-tactical-challenge-jp-forecast 3.2, 3.3): the confirmed Korean
+     * seasons, and the next one predicted from the Japanese seasons. `jp` entries make no row.
+     *
+     * - A season without an entered end runs until the next one starts: the next confirmed Korean
+     *   season, else the prediction ([Row.endForecast]); with neither it has no end and stays open.
+     * - A prediction at or before [now] is dropped, and the open season is late (design 5.14).
+     * - After the event and pickup rows are final, as the prediction reads their Korean dates.
+     */
+    private fun tacticalChallenges() {
+        val seasons = kr.filter { it.kind == ScheduleKind.TACTICAL_CHALLENGE }.sortedBy { it.span.start }
+        val predicted = nextTacticalChallenge(seasons)
+        val passed = predicted != null && predicted.span.start <= now
+        val shown = predicted.takeUnless { passed }
+        for (entry in seasons) {
+            if (entry.span.end != null) {
+                rows += Row.confirmed(entry)
+                continue
+            }
+            val next = seasons.firstOrNull { it.span.start > entry.span.start }?.span?.start
+            val end = next ?: shown?.span?.start
+            rows +=
+                Row.confirmed(entry.copy(span = Span(entry.span.start, end))).also {
+                    it.endForecast = next == null && end != null
+                    it.endLate = next == null && passed
+                }
+        }
+        shown?.let { rows += it }
+    }
+
+    /**
+     * Plan 2026-12-22 3.2: the first Japanese season (by start) whose anchor's Korean date is after
+     * the last Korean start; numbered the last Korean season + 1, always 예상. None when no Korean
+     * season has started, a confirmed one is still to start, or nothing qualifies.
+     */
+    private fun nextTacticalChallenge(seasons: List<StoredEntry>): Row? {
+        val lastStart = seasons.lastOrNull()?.span?.start ?: return null
+        if (lastStart > now) return null
+        val lastSeason =
+            seasons.filter { it.span.start == lastStart }.maxOf { (it.details as TacticalChallengeDetails).season }
+        val (japan, start) =
+            jp
+                .filter { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+                .sortedBy { it.span.start }
+                .firstNotNullOfOrNull { j -> anchorStart(j)?.takeIf { it > lastStart }?.let { j to it } }
+                ?: return null
+        return Row.forecast(
+            ScheduleKind.TACTICAL_CHALLENGE,
+            Span(start, null),
+            japan.span.start,
+            TacticalChallengeDetails(lastSeason + 1, null),
+        )
+    }
+
+    /**
+     * The Korean start (confirmed or 예상) of a Japanese season's anchor (plan 2026-12-22 3.1):
+     * the Korean row of its event run; or for pickup students, the forecast pickup row derived
+     * from the Japanese pickup of the same update (its Japan start within an hour of the season's),
+     * else the first Korean pickup start after the Japanese season. The pickup rows of one start
+     * count together, as the 미래시 merges them (two banners opening together): they must hold all
+     * the anchor's students.
+     */
+    private fun anchorStart(japan: StoredEntry): Instant? {
+        val anchor = (japan.details as TacticalChallengeDetails).anchor ?: return null
+        anchor.eventId?.let { id ->
+            val runType = if (id in EventIds.RERUN_IDS) EventRunType.RERUN else EventRunType.FIRST
+            val key = EventKey(EventIds.eventIdOf(id), runType)
+            return rows.filter { it.kind == ScheduleKind.EVENT && it.eventKey == key }.minOfOrNull { it.span.start }
+        }
+        val students = anchor.pickupStudents?.toSet() ?: return null
+        val pickups = rows.filter { it.kind == ScheduleKind.PICKUP && it.spanOrNull != null }
+        val derived =
+            pickups.filter { r ->
+                r.state == ForecastState.FORECAST &&
+                    r.jpStart?.let { Duration.between(japan.span.start, it).abs() <= EVENT_PICKUP_WINDOW } == true
+            }
+        val later = pickups.filter { it.span.start > japan.span.start }
+        // Later, an exact start wins over an earlier one that also holds an unrelated banner.
+        return firstHolding(derived) { it.containsAll(students) }
+            ?: firstHolding(later) { it == students }
+            ?: firstHolding(later) { it.containsAll(students) }
+    }
+
+    /** The first start whose pickup rows' students together pass [holds]. */
+    private fun firstHolding(
+        pickups: List<Row>,
+        holds: (Set<Int>) -> Boolean,
+    ): Instant? =
+        pickups
+            .groupBy { it.span.start }
+            .toSortedMap()
+            .entries
+            .firstOrNull { (_, rs) -> holds(rs.flatMap { r -> r.students.map { it.studentId } }.toSet()) }
+            ?.key
 
     /** Main story chapters pair by part, volume, chapter and half with the Japan items of Japan notices (4.1). */
     private fun mainStory() {
@@ -660,7 +756,8 @@ class ForecastCalculator(
             kept
                 .filter { it.group == ForecastGroup.ONGOING }
                 .sortedWith(
-                    compareBy<Row> { it.span.end == null }
+                    compareBy<Row> { row -> ONGOING_ORDER.indexOfFirst { row.kind in it } }
+                        .thenBy { it.span.end == null }
                         .thenBy { it.span.end }
                         .thenByDescending { if (it.span.end == null) it.span.start else Instant.MIN }
                         .thenBy { it.kind.ordinal },
@@ -688,12 +785,14 @@ class ForecastCalculator(
             return true
         }
         val span = row.span
-        val gone = span.end?.let { now >= it } ?: (now >= span.start + Duration.ofDays(DAYS_14))
+        // A confirmed 전술 대회 season without an end runs until the next one starts (2026-12-22 3.3).
+        val open = row.state == ForecastState.CONFIRMED && row.kind == ScheduleKind.TACTICAL_CHALLENGE
+        val gone = span.end?.let { now >= it } ?: (!open && now >= span.start + Duration.ofDays(DAYS_14))
         if (gone) return false
         val started = span.start <= now
         row.group =
             if (row.state == ForecastState.CONFIRMED && started) ForecastGroup.ONGOING else ForecastGroup.UPCOMING
-        row.late = row.state == ForecastState.FORECAST && started
+        row.late = (row.state == ForecastState.FORECAST && started) || row.endLate
         return true
     }
 
@@ -837,6 +936,12 @@ class ForecastCalculator(
     ) {
         var season: Int? = null
 
+        /** A Korean 전술 대회 season whose end is the predicted next season's start (2026-12-22 3.3). */
+        var endForecast = false
+
+        /** An open 전술 대회 season whose predicted next start has passed: shown as [late]. */
+        var endLate = false
+
         /** A Korean assault round from the season list: [season] is its Global number, if any. */
         var fromSeason = false
 
@@ -881,6 +986,7 @@ class ForecastCalculator(
                 startsBy = startsBy,
                 timeAttacks = drills,
                 season = season,
+                endForecast = endForecast,
             )
 
         companion object {
@@ -946,8 +1052,11 @@ class ForecastCalculator(
     }
 
     companion object {
-        /** Kinds that are only ever confirmed Korean rows, shown as entered (4.1; home plan 3a). */
-        val CONFIRMED_ONLY = setOf(ScheduleKind.OTHER, ScheduleKind.TACTICAL_CHALLENGE, ScheduleKind.MAINTENANCE)
+        /**
+         * Kinds that are only ever confirmed Korean rows, shown as entered (4.1; home plan 3a). 전술
+         * 대회 left it for its predicted row (plan 2026-12-22 3.4): [tacticalChallenges].
+         */
+        val CONFIRMED_ONLY = setOf(ScheduleKind.OTHER, ScheduleKind.MAINTENANCE)
 
         /** Kinds forecast from the daily record (4.1). */
         val RECORDED = listOf(ScheduleKind.TIME_ATTACK, ScheduleKind.MULTI_FLOOR_RAID, ScheduleKind.PICKUP)
@@ -1064,6 +1173,22 @@ private data class Anchor(
     /** Rows of one ID starting within this of the round's first are one round. */
     val fold: Duration,
 )
+
+/**
+ * The 진행 중 kind tiers, top first (plan section 5, user 2026-12-22): inside a tier, ending soonest
+ * first, then no end, newest start first. 기타 last is provisional. 점검 and 전술 대회 go with it: the
+ * 미래시 draws neither, and the home finds them by kind, not by place.
+ */
+private val ONGOING_ORDER: List<Set<ScheduleKind>> =
+    listOf(
+        setOf(ScheduleKind.EVENT),
+        setOf(ScheduleKind.PICKUP),
+        setOf(ScheduleKind.MAIN_STORY),
+        setOf(ScheduleKind.TOTAL_ASSAULT, ScheduleKind.GRAND_ASSAULT),
+        setOf(ScheduleKind.TIME_ATTACK),
+        setOf(ScheduleKind.MULTI_FLOOR_RAID),
+        setOf(ScheduleKind.OTHER, ScheduleKind.MAINTENANCE, ScheduleKind.TACTICAL_CHALLENGE),
+    )
 
 /** 제약해제결전 30 = ID 1000002 (호크마) opened in Korea on 2026-12-09 (spec 8). */
 private val MULTI_FLOOR_RAID_ANCHOR =

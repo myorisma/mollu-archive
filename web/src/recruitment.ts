@@ -8,9 +8,11 @@ import type {
   RecruitmentRecordRequest,
   RecruitmentWarning,
   StackPrefill,
+  Student,
 } from './api';
 import { type Derived, derive, pityWarnings } from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
+import { costumeFirst } from './tactic/studentSearch';
 
 export type BannerType = RecruitmentBanner['type'];
 export type Scope = Exclude<RecruitmentBanner['stackScope'], 'none'>;
@@ -19,8 +21,8 @@ export type StudentKind = RecruitmentRecord['students'][number]['kind'];
 export type ManualReason = NonNullable<RecruitmentRecord['manualReason']>;
 
 export const TYPE_LABELS: Record<BannerType, string> = {
-  pickup: '픽업',
-  special_pickup: '특별 픽업',
+  pickup: '통상',
+  special_pickup: '한정',
   fes: '페스',
   recollect: '리콜렉트',
   encore: '앙코르',
@@ -35,12 +37,6 @@ export const TYPE_ORDER: readonly BannerType[] = [
 ];
 
 export const SCOPE_LABELS: Record<Scope, string> = { regular: '통상 스택', special: '한정 스택' };
-
-/** Which banners a scope holds (63.2), under its gauge. */
-export const SCOPE_BANNERS: Record<Scope, string> = {
-  regular: '픽업 배너',
-  special: '특별 픽업 · 페스',
-};
 
 export const TAG_LABELS: Record<PityTag, string> = {
   natural: '그냥 나옴',
@@ -72,9 +68,18 @@ export function pickupNames(banner: RecruitmentBanner): string {
   return banner.pickups.map((pickup) => pickup.name).join(' & ');
 }
 
+/** A banner kind in a sentence: "픽업" stays as the general word there ("코토네 픽업", "가 & 나 한정 픽업"). */
+const TYPE_SENTENCE: Record<BannerType, string> = {
+  pickup: '픽업',
+  special_pickup: '한정 픽업',
+  fes: '페스',
+  recollect: '리콜렉트',
+  encore: '앙코르',
+};
+
 /** A banner in a sentence: "코토네 픽업". */
 export function bannerLabel(banner: RecruitmentBanner): string {
-  return `${pickupNames(banner)} ${TYPE_LABELS[banner.type]}`;
+  return `${pickupNames(banner)} ${TYPE_SENTENCE[banner.type]}`;
 }
 
 /** "{event} 픽업" (63.0), or null for a banner with no event. */
@@ -190,6 +195,34 @@ export function bannerMatches(banner: RecruitmentBanner, query: string): boolean
   );
 }
 
+/** A period's records under one event (63.4 "Grouped by event"); [event] null for 이벤트 없는 모집. */
+export type EventGroup = {
+  event: RecruitmentRecord['banner']['event'];
+  records: RecruitmentRecord[];
+};
+
+/** The records by event, each group where its first record comes. */
+export function eventGroups(records: readonly RecruitmentRecord[]): EventGroup[] {
+  const groups = new Map<number | null, EventGroup>();
+  for (const record of records) {
+    const event = record.banner.event ?? null;
+    const key = event?.id ?? null;
+    const group = groups.get(key);
+    if (group) group.records.push(record);
+    else groups.set(key, { event, records: [record] });
+  }
+  return [...groups.values()];
+}
+
+/** A record's ★3 as tiles, one per student with its copies (63.4 "Result row"): this banner's pickup first. */
+export function resultTiles(record: RecruitmentRecord): PickTile[] {
+  const tiles = groupCopies(record.students);
+  return [
+    ...tiles.filter((tile) => tile.kind === 'pickup'),
+    ...tiles.filter((tile) => tile.kind !== 'pickup'),
+  ];
+}
+
 /** The periods with only their matching records; a period with none goes. */
 export function filterPeriods(
   periods: RecruitmentPeriodRecords[],
@@ -212,12 +245,10 @@ export function warningText(
   warning: RecruitmentWarning,
   {
     scopeLabel,
-    star3Count,
     startStack,
     names,
   }: {
     scopeLabel: string;
-    star3Count: number;
     startStack: number | null;
     names: (bannerId: number) => string | null;
   },
@@ -247,8 +278,6 @@ export function warningText(
         '반천장 실패가 있으려면 픽업이 아닌 ★3이 하나 이상 있어야 해요.',
         '같은 픽업이 두 번 나왔나요?',
       ];
-    case 'star3CountMismatch':
-      return [`★3 수는 ${star3Count}명인데 고른 학생은 ${value}명이에요.`, null];
     case 'startStackDiffers':
       return [
         `시작 스택 ${subjectOf(String(startStack ?? 0))} 지난 기록 ${name ?? '배너'}의 끝 스택 ${withOf(String(value))} 달라요.`,
@@ -269,6 +298,8 @@ export function warningText(
         scopeLabel === SCOPE_LABELS.regular ? SCOPE_LABELS.special : SCOPE_LABELS.regular;
       return [`끝 스택이 ${other}의 숫자와 같아요.`, '다른 색 숫자를 읽지 않았나요?'];
     }
+    case 'exchangesBeyondPoints':
+      return [`모집 포인트로는 ${value}번까지 교환할 수 있어요.`, '빠진 모집 기록이 있나요?'];
   }
 }
 
@@ -278,7 +309,6 @@ const MANUAL_REASONS: Record<ManualReason, string> = {
   noStartStack: '시작 스택을 적지 않아 계산할 수 없어요.',
   noEndStack: '끝 스택을 적지 않아 계산할 수 없어요.',
   straddlesRule: '11월 10일에 스택이 생긴 배너예요.',
-  beforeRule: '11월 10일 이전 배너예요.',
   noScope: '스택이 없는 배너예요.',
   twoPickups: '픽업 학생이 둘인 배너예요.',
   studentsUnnamed: '학생을 적지 않아 반천장 실패만 적을 수 있어요.',
@@ -292,12 +322,19 @@ export function manualReasonText(reason: ManualReason): string {
 
 // The form (63.5). Number fields are kept as typed text: an empty one counts as 0.
 
-export type FormStudent = { studentId: number; kind: StudentKind; pityTag: PityTag | null };
+/** One copy of a pulled ★3 (one row per copy); [isNew] is the student's, the same on every copy. */
+export type FormStudent = {
+  studentId: number;
+  kind: StudentKind;
+  pityTag: PityTag | null;
+  isNew: boolean;
+};
 
 export type RecordForm = {
   gemPulls: string;
   ticketPulls: string;
   freePulls: string;
+  /** Typed only with [studentsUnnamed] (direction.md 72.2); otherwise the picked copies count. */
   star3Count: string;
   studentsUnnamed: boolean;
   students: FormStudent[];
@@ -336,15 +373,17 @@ export function formOf(
     gemPulls: text(record.gemPulls),
     ticketPulls: text(record.ticketPulls),
     freePulls: text(record.freePulls),
-    star3Count: text(record.star3Count),
+    star3Count: record.studentsUnnamed ? text(record.star3Count) : '',
     studentsUnnamed: record.studentsUnnamed,
     // A tag or count the rule gave stays the rule's (empty), so it follows what is typed; the
     // member's own ones, and the values a 직접 고르기 pin froze, stay as saved.
+    // New is one per student: any copy that has it gives it to every copy (old-rule plan 7.3).
     students: record.students.map((student) => ({
       studentId: student.studentId,
       kind: student.kind,
       pityTag:
         student.tagSource === 'manual' || record.ownChoice ? (student.pityTag ?? null) : null,
+      isNew: record.students.some((each) => each.studentId === student.studentId && each.isNew),
     })),
     startStack: text(record.startStack ?? prefill.value),
     endStack: text(record.endStack),
@@ -370,6 +409,7 @@ export type FieldName =
   | 'ticketPulls'
   | 'freePulls'
   | 'star3Count'
+  | 'students'
   | 'startStack'
   | 'endStack';
 
@@ -386,8 +426,12 @@ export function validate(form: RecordForm, stack: BannerStack | null): FieldErro
     if (numberOf(form[field]) > 9999) errors.push({ field, text: PULLS_ERROR });
   }
   const pulls = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
-  if (numberOf(form.star3Count) > pulls) {
+  if (form.studentsUnnamed && numberOf(form.star3Count) > pulls) {
     errors.push({ field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' });
+  }
+  // Named picks: the server takes no more copies than pulls (plan 6.1).
+  if (!form.studentsUnnamed && form.students.length > pulls) {
+    errors.push({ field: 'students', text: '고른 ★3 학생은 모집 수보다 많을 수 없어요.' });
   }
   const stacks: FieldName[] =
     stack === 'full' ? ['startStack', 'endStack'] : stack === 'endOnly' ? ['endStack'] : [];
@@ -414,13 +458,15 @@ export function requestOf(
     gemPulls: numberOf(form.gemPulls),
     ticketPulls: numberOf(form.ticketPulls),
     freePulls: numberOf(form.freePulls),
-    star3Count: numberOf(form.star3Count),
+    // The count goes only with the students unnamed; else the server counts them (plan 6.1).
+    ...(form.studentsUnnamed ? { star3Count: numberOf(form.star3Count) } : {}),
     studentsUnnamed: form.studentsUnnamed,
     students: form.studentsUnnamed
       ? []
       : form.students.map((student) => ({
           studentId: student.studentId,
           pityTag: manual ? student.pityTag : null,
+          isNew: student.isNew,
         })),
     startStack: stack === 'full' ? optional(form.startStack) : null,
     endStack: stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null,
@@ -443,7 +489,136 @@ export function rekind(
     studentId: student.studentId,
     kind: kindOf(student.studentId, pickupIds, otherPickupIds),
     pityTag: null,
+    isNew: student.isNew,
   }));
+}
+
+// The picks (direction.md 72.3; old-rule plan 6, 7.3): one tile per student, its copies grouped.
+
+export type PickTile = { studentId: number; count: number; isNew: boolean; kind: StudentKind };
+
+/** The chosen list: one tile per student, in the order first added. */
+export function groupCopies(
+  students: readonly Pick<FormStudent, 'studentId' | 'isNew' | 'kind'>[],
+): PickTile[] {
+  const tiles = new Map<number, PickTile>();
+  for (const each of students) {
+    const tile = tiles.get(each.studentId);
+    if (tile) tile.count++;
+    else tiles.set(each.studentId, { ...pick(each), count: 1 });
+  }
+  return [...tiles.values()];
+}
+
+const pick = ({ studentId, isNew, kind }: Pick<FormStudent, 'studentId' | 'isNew' | 'kind'>) => ({
+  studentId,
+  isNew,
+  kind,
+});
+
+/** One more copy; a student already picked keeps its New, a new one takes [isNew] (the default). */
+export function addCopy(
+  students: readonly FormStudent[],
+  studentId: number,
+  kind: StudentKind,
+  isNew: boolean,
+): FormStudent[] {
+  const known = students.find((each) => each.studentId === studentId);
+  return [...students, { studentId, kind, pityTag: null, isNew: known ? known.isNew : isNew }];
+}
+
+/** One copy fewer, the last one: the last copy takes the student and its New with it. */
+export function removeCopy(students: readonly FormStudent[], studentId: number): FormStudent[] {
+  const at = students.map((each) => each.studentId).lastIndexOf(studentId);
+  return at < 0 ? [...students] : students.filter((_, index) => index !== at);
+}
+
+export function setNew(
+  students: readonly FormStudent[],
+  studentId: number,
+  isNew: boolean,
+): FormStudent[] {
+  return students.map((each) => (each.studentId === studentId ? { ...each, isNew } : each));
+}
+
+/** "★3 n명": the picked copies, or the typed count with the students unnamed (plan 6.1). */
+export function star3Of(form: RecordForm): number {
+  return form.studentsUnnamed ? numberOf(form.star3Count) : form.students.length;
+}
+
+/** 학생은 적지 않기: on prefills the count with the picks; off drops it. The picks stay till save. */
+export function switchUnnamed(form: RecordForm, on: boolean): RecordForm {
+  return {
+    ...form,
+    studentsUnnamed: on,
+    star3Count: on ? String(form.students.length) : '',
+  };
+}
+
+/**
+ * A saved named record whose stored count differs from its students (plan 6.1, "저장된 수"): that
+ * count, while the picked students are as saved; null otherwise.
+ */
+export function storedCount(
+  record: RecruitmentRecord | null | undefined,
+  form: RecordForm,
+): number | null {
+  if (!record || record.studentsUnnamed || form.studentsUnnamed) return null;
+  if (record.star3Count === record.students.length) return null;
+  const same =
+    form.students.length === record.students.length &&
+    form.students.every((each, index) => each.studentId === record.students[index].studentId);
+  return same ? record.star3Count : null;
+}
+
+/**
+ * The kept 폼 of each two-폼 student (`linkedStudentId`; a link on one 폼 alone is enough): the one a
+ * started banner names (`releasedOn`), else the lower ID. The server keeps records under the same
+ * ID (RecruitmentForms), and compares a banner's pickups as it, so a pick of either 폼 is the pickup.
+ */
+export function keptIdOf(students: readonly Student[]): (studentId: number) => number {
+  const byId = new Map(students.map((student) => [student.id, student]));
+  const other = new Map<number, Student>();
+  for (const student of students) {
+    const linked = student.linkedStudentId == null ? undefined : byId.get(student.linkedStudentId);
+    if (linked === undefined || linked.id === student.id) continue;
+    other.set(student.id, linked);
+    if (!other.has(linked.id)) other.set(linked.id, student);
+  }
+  const released = (student: Student) => student.releasedOn != null;
+  return (studentId) => {
+    const self = byId.get(studentId);
+    const pair = other.get(studentId);
+    if (self === undefined || pair === undefined) return studentId;
+    if (released(self) === released(pair)) return Math.min(self.id, pair.id);
+    return released(self) ? self.id : pair.id;
+  };
+}
+
+/**
+ * One entry per student ([keptIdOf]), carrying the other 폼's name (also costume first) and aliases,
+ * so the search finds it by either 폼.
+ */
+export function oneFormPerStudent(students: readonly Student[]): Student[] {
+  const keptId = keptIdOf(students);
+  const hidden = new Map<number, Student[]>();
+  for (const student of students) {
+    const kept = keptId(student.id);
+    if (kept !== student.id) hidden.set(kept, [...(hidden.get(kept) ?? []), student]);
+  }
+  return students
+    .filter((student) => keptId(student.id) === student.id)
+    .map((student) => {
+      const others = hidden.get(student.id);
+      if (others === undefined) return student;
+      const terms = others.flatMap((other) => {
+        const swapped = costumeFirst(other.name);
+        const names =
+          other.name === student.name ? [] : [other.name, ...(swapped ? [swapped] : [])];
+        return [...names, ...other.aliases];
+      });
+      return { ...student, aliases: [...student.aliases, ...terms] };
+    });
 }
 
 /** 63.4 row 4: this banner's pickup, another banner's pickup of the same period, or any ★3. */
@@ -507,23 +682,26 @@ export function liveOf({
   const end = stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null;
   const students = form.studentsUnnamed ? [] : form.students;
   const k = students.filter((student) => student.kind === 'pickup').length;
+  // The old rule (RecruitmentBook.oldRule): no stack, nothing manual, every pulled pickup 그냥 나옴.
+  if (stack === 'before') {
+    const derived: Derived = { tags: Array(k).fill('natural'), halfFailures: 0 };
+    return { start, end, pulls, k, reason: null, derived, warnings: [] };
+  }
   const base: ManualReason | null =
-    stack === 'before'
-      ? 'beforeRule'
-      : // Straddling before no scope, as the server's era comes first (a no-scope banner too).
-        Date.parse(banner.startsAt) < STACK_START
-        ? 'straddlesRule'
-        : stack === 'none'
-          ? 'noScope'
-          : star3Pickups > 1
-            ? 'twoPickups'
-            : form.studentsUnnamed
-              ? 'studentsUnnamed'
-              : start === null
-                ? 'noStartStack'
-                : end === null
-                  ? 'noEndStack'
-                  : null;
+    // Straddling before no scope, as the server's era comes first (a no-scope banner too).
+    Date.parse(banner.startsAt) < STACK_START
+      ? 'straddlesRule'
+      : stack === 'none'
+        ? 'noScope'
+        : star3Pickups > 1
+          ? 'twoPickups'
+          : form.studentsUnnamed
+            ? 'studentsUnnamed'
+            : start === null
+              ? 'noStartStack'
+              : end === null
+                ? 'noEndStack'
+                : null;
   const derived =
     base === null && start !== null && end !== null ? derive(start, pulls, end, k) : null;
   // shortcut: a saved own choice stays manual here until saved, though the server drops own tags
@@ -539,9 +717,6 @@ export function liveOf({
     (derived === null ? 'pickupsBeyondBound' : !pityAuto ? 'settingOff' : own ? 'ownChoice' : null);
 
   const warnings: RecruitmentWarning[] = [];
-  if (!form.studentsUnnamed && numberOf(form.star3Count) !== students.length) {
-    warnings.push({ code: 'star3CountMismatch', value: students.length });
-  }
   if (
     stack === 'full' &&
     star3Pickups === 1 &&

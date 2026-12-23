@@ -9,6 +9,7 @@ import mollu.archive.basedata.Position
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Role
+import mollu.archive.basedata.StudentDetail
 import mollu.archive.basedata.TacticRole
 import mollu.archive.basedata.Terrain
 import java.time.Instant
@@ -25,8 +26,13 @@ class SchaleDbFiles(
     val raids: ByteArray,
     val events: OptionalFile,
     val localization: OptionalFile,
-    /** `items.min.json`: only the event currencies' `EventId` and `EventBonus.Jp` are read. */
+    /**
+     * `items.min.json`: the event currencies' `EventId` and `EventBonus.Jp`, and the gifts
+     * (`Category` `Favor`) for the favourite gifts.
+     */
     val items: OptionalFile,
+    /** `equipment.min.json`: the equipment tiers of the student detail (Step 12 plan A4.2). */
+    val equipment: OptionalFile,
 )
 
 /** A file the run can do without. */
@@ -67,9 +73,21 @@ data class SchaleDbData(
     val seasons: ParseResult<SeasonKey, SchaleDbSeason>,
     /** The future schedule's part ([SchaleDbScheduleParser]). */
     val schedule: SchaleDbSchedule,
+    /**
+     * Why `equipment.min.json` could not be used; null when it was. The import then keeps the
+     * stored equipment tiers and names; [schedule] carries it as a problem (an ERROR line).
+     */
+    val equipmentProblem: String? = null,
+    /** `items.min.json` gave gifts, so [SchaleDbStudentDetail.detail] has the favourite gifts. */
+    val giftsRead: Boolean = true,
+    /** `localization.min.json` gave the club names, so the import writes them; else the stored ones stay. */
+    val clubsRead: Boolean = true,
 )
 
-/** Normalized facts of one student. No original game texts other than the name and [SchaleDbStudent.officialLine]. */
+/**
+ * Normalized facts of one student. No original game texts other than the name,
+ * [SchaleDbStudent.officialLine] and the text of [SchaleDbStudent.detail].
+ */
 data class SchaleDbStudent(
     val id: Int,
     val name: String,
@@ -120,6 +138,25 @@ data class SchaleDbStudent(
      * Null when absent, not text or not a real month and day.
      */
     val birthday: MonthDay? = null,
+    /** The student detail's fields (Step 12 plan A4.1); null only in tests that build a student by hand. */
+    val detail: SchaleDbStudentDetail? = null,
+)
+
+/**
+ * The student detail's part of one student (Step 12 plan A4.1, A4.3): the typed columns and the
+ * `detail` blocks. Read leniently: a field that is missing or of another shape is null (or empty)
+ * and never fails the student. The terrain numbers are SchaleDB's 0–5 ([mollu.archive.basedata.TerrainAptitude]).
+ */
+data class SchaleDbStudentDetail(
+    val school: String?,
+    val club: String?,
+    val weaponType: String?,
+    val streetAdaptation: Int?,
+    val outdoorAdaptation: Int?,
+    val indoorAdaptation: Int?,
+    /** `FavorAlts`, the costume ids, in SchaleDB's order. */
+    val favorAlts: List<Int>,
+    val detail: StudentDetail,
 )
 
 /**

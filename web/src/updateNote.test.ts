@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { noteBody, type UpdateNewsItem } from './updateNote';
+
+// 업데이트 소식's open notice (direction.md 71.6). Made-up names only.
+
+type Entry = UpdateNewsItem['entries'][number];
+
+function notice(entries: Entry[]): UpdateNewsItem {
+  return {
+    title: '가짜 공지',
+    noticeDate: '2026-12-21',
+    sourceUrl: 'https://example.com/kr/1',
+    entries,
+    names: {
+      students: [{ id: 1, name: '가짜학생' }],
+      bosses: [],
+      events: [{ id: 801, name: '가짜 이벤트' }],
+      multiFloorRaids: [],
+    },
+    faces: [],
+  };
+}
+
+const NOW = new Date('2026-12-16T03:00:00Z');
+
+describe('noteBody (direction.md 71.6)', () => {
+  it('draws every 점검 window, as the count counts each', () => {
+    const body = noteBody(
+      notice([
+        {
+          kind: 'maintenance',
+          startsAt: '2026-12-22T11:00+09:00',
+          endsAt: '2026-12-22T15:00+09:00',
+        },
+        {
+          kind: 'maintenance',
+          startsAt: '2026-12-29T11:00+09:00',
+          endsAt: '2026-12-30T01:00+09:00',
+        },
+      ]),
+      NOW,
+    );
+    expect(body.maintenance).toEqual([
+      '12월 22일 11:00 ~ 15:00',
+      '12월 29일 11:00 ~ 12월 30일 01:00',
+    ]);
+  });
+
+  it('puts the 점검 후 group first when a timed group starts at the same instant', () => {
+    const at = '2026-12-22T15:00+09:00';
+    const body = noteBody(
+      notice([
+        { kind: 'other', startsAt: at, label: '시각으로 여는 항목' },
+        { kind: 'other', startsAt: at, afterMaintenance: true, label: '점검 뒤 항목' },
+      ]),
+      NOW,
+    );
+    expect(body.groups.map((group) => group.heading)).toEqual([
+      '12월 22일 점검 후부터',
+      '12월 22일 15:00부터',
+    ]);
+  });
+
+  it('tags a first-run pickup 신규 and leaves a first-run event untagged (design pick, as the 미래시)', () => {
+    const start = '2026-12-22T15:00+09:00';
+    const body = noteBody(
+      notice([
+        { kind: 'event', startsAt: start, eventId: 801, runType: 'first' },
+        { kind: 'pickup', startsAt: start, studentIds: [1], runType: 'first' },
+      ]),
+      NOW,
+    );
+    expect(body.groups[0].rows.map((row) => [row.word, row.run])).toEqual([
+      ['이벤트', null],
+      ['픽업', '신규'],
+    ]);
+  });
+});

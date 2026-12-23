@@ -53,6 +53,21 @@ object AssetPrefixes {
     const val UI_GACHA = "ui/gacha/"
 
     /**
+     * The three gift-grade faces of the student detail's favourite gifts (design standard 68.8): PNG,
+     * uploaded and filled as the UI sprites ([ClassImageUpload] with the gift-grade kind); the server
+     * role may only read and list it.
+     */
+    const val UI_GIFT_GRADE = "ui/gift-grade/"
+
+    /**
+     * The official X and YouTube marks of the home's 공식 링크 (spec 11.1, design standard 74): the
+     * owners' files (PNG, and the X logo's SVG), unmodified, uploaded and filled as the UI sprites ([ClassImageUpload] with the
+     * brand kind); the server role may only read and list it. Its own prefix, so that a takedown of
+     * the marks touches no game picture and the other way round.
+     */
+    const val BRAND = "brand/"
+
+    /**
      * The boss banners (step 11e, spec 11.1). PNG. Written only by the upload a person runs
      * ([BossBannerUpload]); the server role may only read and list it (Terraform's
      * `local.asset_read_only_prefixes`).
@@ -117,9 +132,17 @@ object AssetPrefixes {
     const val MAIN_VOLUME = "stories/main-volume/"
 
     /**
+     * The home's main story chapter key art (spec 11.1 "Main story chapter key art"), by chapter
+     * picture name: the picture of the chapter's official notice, as a WebP at most 1600px wide.
+     * Written only by the upload a person runs ([StoryPictureUpload]); the server role may only read
+     * and list it.
+     */
+    const val STORY_MAIN_CHAPTER = "stories/main-chapter/"
+
+    /**
      * The 미래시 card pictures (spec 11.1 v1.185, design standard 52.3), `raid_pictures`: the
      * 제약해제결전 boss pictures by `PathName` stem and their one background (pre-cropped WebP), the
-     * drill enemy pictures by type, the drill rule icons by icon key, and the 전술대항전 maps. PNG
+     * drill enemy pictures by type, the drill rule icons by icon key, and the 전술 대회 maps. PNG
      * (the background WebP). Written only by the upload a person runs; the server role may only read
      * and list them.
      */
@@ -127,6 +150,19 @@ object AssetPrefixes {
     const val DRILL_ENEMY = "enemies/drill/"
     const val TIMEATTACK_RULE = "ui/timeattack-rules/"
     const val ARENA_MAP = "ui/arena-maps/"
+
+    /**
+     * The student detail's pictures (Step 12 plan A8, `detail_pictures`): school emblems, weapon
+     * pictures, skill icons, equipment icons, 애용품 pictures and gift icons, one prefix per kind so
+     * that each can be taken down on its own (plan A7). PNG. Written only by the upload a person runs
+     * ([DetailPictureUpload]); the server role may only read and list them.
+     */
+    const val UI_SCHOOL = "ui/school/"
+    const val STUDENT_WEAPON = "students/weapon/"
+    const val STUDENT_SKILL_ICON = "students/skill-icon/"
+    const val ITEM_EQUIPMENT = "items/equipment/"
+    const val ITEM_GEAR = "items/gear/"
+    const val ITEM_GIFT = "items/gift/"
 
     /**
      * Pictures members put on tactic cards (Step 14b, card pictures plan 3.3): the large picture and,
@@ -137,8 +173,10 @@ object AssetPrefixes {
 
     /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
-     * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG, the 준비 중 clip MP4. Only files that cannot run code: no HTML, no SVG. Revisit this list together with the
-     * CDN's Content-Security-Policy before adding a type such as SVG.
+     * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG, the 준비 중 clip MP4.
+     * No HTML. SVG only under brand/, for the owner's X logo: the guard is its SHA-256 pin (no other
+     * bytes are stored), the CDN's Content-Security-Policy (`default-src 'none'; sandbox`) runs nothing
+     * in it, and [SvgCheck] is only a second, incomplete net.
      */
     val contentTypes: Map<String, Set<String>> =
         mapOf(
@@ -151,6 +189,10 @@ object AssetPrefixes {
             UI_SPRITE to setOf("image/png"),
             UI_COMING_SOON to setOf("video/mp4"),
             UI_GACHA to setOf("image/png"),
+            UI_GIFT_GRADE to setOf("image/png"),
+            // The X logo for the dark theme is the owner's SVG (spec 11.1); served only through <img>,
+            // with the CDN's CSP that runs nothing, and checked by the upload (SvgCheck).
+            BRAND to setOf("image/png", "image/svg+xml"),
             BOSS_BANNER to setOf("image/png"),
             BOSS_INSANE to setOf("image/png"),
             BOSS_LOBBY_BG to setOf("image/png"),
@@ -165,6 +207,13 @@ object AssetPrefixes {
             TIMEATTACK_RULE to setOf("image/png"),
             ARENA_MAP to setOf("image/png"),
             MAIN_VOLUME to setOf("image/webp"),
+            STORY_MAIN_CHAPTER to setOf("image/webp"),
+            UI_SCHOOL to setOf("image/png"),
+            STUDENT_WEAPON to setOf("image/png"),
+            STUDENT_SKILL_ICON to setOf("image/png"),
+            ITEM_EQUIPMENT to setOf("image/png"),
+            ITEM_GEAR to setOf("image/png"),
+            ITEM_GIFT to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
         )
 

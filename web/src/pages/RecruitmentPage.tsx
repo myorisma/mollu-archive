@@ -1,40 +1,48 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
+  type AddNewStudents,
   ApiError,
+  fetchMyStudents,
   fetchRecruitment,
   fetchStudents,
   type RecruitmentList,
+  removeMyStudent,
   type Student,
   saveRecruitmentSettings,
 } from '../api';
 import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
-import { RecordCard } from '../components/recruitment/RecordCard';
+import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
+import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
 import {
   count,
+  eventGroups,
   filterPeriods,
   mileageText,
   periodText,
   perPickupText,
   rateText,
-  SCOPE_BANNERS,
   type Scope,
   stackDistance,
 } from '../recruitment';
+import { objectOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 const TITLE = '내 모집 기록';
 
-/** What the form hands the list after a save: the card to bring into view. */
-export type SavedState = { savedBanner?: number };
+/** A New student a save added to 내 학생 (바로 추가, direction.md 72.7). */
+export type AddedStudent = { studentId: number; name: string; updatedAt: string };
+
+/** What the form hands the list after a save: the card to bring into view, the students it added. */
+export type SavedState = { savedBanner?: number; added?: AddedStudent[] };
 
 /**
  * `/me/recruitment` (direction.md 63.1, 63.3): the member's records by period with the stacks
@@ -88,6 +96,16 @@ function RecruitmentScreen() {
   }, [attempt]);
 
   const empty = data !== null && data.list.periods.length === 0;
+  // Read once, then dropped from the address: a reload does not bring the notice back.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [added] = useState(() => (location.state as SavedState | null)?.added ?? []);
+  useEffect(() => {
+    const state = location.state as SavedState | null;
+    if (state?.added) {
+      navigate(location.pathname, { replace: true, state: { savedBanner: state.savedBanner } });
+    }
+  }, [location, navigate]);
   return (
     <div className="rr-page">
       <title>{`${TITLE} · 몰루 아카이브`}</title>
@@ -101,6 +119,7 @@ function RecruitmentScreen() {
           </Link>
         )}
       </div>
+      {added.length > 0 && <AddedNotice added={added} />}
       {failed ? (
         <div role="alert" className="error rr-error">
           <p>
@@ -120,12 +139,22 @@ function RecruitmentScreen() {
           <Stacks list={data.list} />
           {empty ? <Empty /> : <Records data={data} />}
           {!empty && <Stats stats={data.list.stats} />}
-          <Setting
-            pityAuto={data.list.pityAuto}
-            onSaved={(update) =>
-              setData((before) => before && { ...before, list: update(before.list) })
-            }
-          />
+          <div className="rr-settings-side">
+            <Setting
+              pityAuto={data.list.pityAuto}
+              onSaved={(update) =>
+                setData((before) => before && { ...before, list: update(before.list) })
+              }
+            />
+            <AddSetting
+              value={data.list.addNewStudents}
+              onSaved={(addNewStudents) =>
+                setData(
+                  (before) => before && { ...before, list: { ...before.list, addNewStudents } },
+                )
+              }
+            />
+          </div>
         </div>
       )}
     </div>
@@ -152,14 +181,14 @@ function Stacks({ list }: { list: RecruitmentList }) {
             value={value}
             foot={
               <>
-                <span>{SCOPE_BANNERS[scope]}</span>
-                <span>
-                  {now === null
-                    ? '기록이 없어요'
-                    : value === null
-                      ? '끝 스택을 적지 않았어요'
-                      : stackDistance(value)}
-                </span>
+                <span className="rr-gauge-tags">{SCOPE_TAGS[scope]}</span>
+                {now === null ? (
+                  <span>기록이 없어요</span>
+                ) : value === null ? (
+                  <span>끝 스택을 적지 않았어요</span>
+                ) : (
+                  <span className="rr-gauge-to">{stackDistance(value)}</span>
+                )}
               </>
             }
           />
@@ -172,12 +201,57 @@ function Stacks({ list }: { list: RecruitmentList }) {
 
 type Stats = RecruitmentList['stats'];
 
-/** 통계 (63.3): 일반 and 페스 apart, the four values, then the three result counts. */
+/** The banner kinds a group counts, as solid small tags (63.2, 63.3). */
+const KIND_TAGS = {
+  regular: (
+    <Tag tone="regular" size="s">
+      통상
+    </Tag>
+  ),
+  limited: (
+    <Tag tone="limited" size="s">
+      한정
+    </Tag>
+  ),
+  fes: (
+    <Tag tone="fes" size="s">
+      페스
+    </Tag>
+  ),
+};
+
+/** Which banners a scope holds, under its gauge (63.2). */
+const SCOPE_TAGS: Record<Scope, ReactNode> = {
+  regular: KIND_TAGS.regular,
+  special: (
+    <>
+      {KIND_TAGS.limited}
+      {KIND_TAGS.fes}
+    </>
+  ),
+};
+
+/**
+ * 통계, layout b (63.3): the summary, a card each for 일반 and 페스 (apart, as their rates differ),
+ * then the three result counts.
+ */
 function Stats({ stats }: { stats: Stats }) {
   const id = useId();
-  const rows = [
-    ['일반', stats.general],
-    ['페스', stats.fes],
+  const groups = [
+    [
+      '일반 확률',
+      stats.general,
+      <>
+        {KIND_TAGS.regular}
+        {KIND_TAGS.limited}
+      </>,
+    ],
+    ['페스 확률', stats.fes, KIND_TAGS.fes],
+  ] as const;
+  const results = [
+    ['반천장 성공', 'good', stats.halfSuccesses],
+    ['반천장 실패', 'bad', stats.halfFailures],
+    ['천장', 'info', stats.ceilings],
   ] as const;
   return (
     <section className="surface rr-stats" aria-labelledby={id}>
@@ -185,66 +259,63 @@ function Stats({ stats }: { stats: Stats }) {
         <h2 id={id}>통계</h2>
         <span className="rr-surface-meta">기록 {count(stats.records)}개</span>
       </div>
-      <table className="rr-stat-table">
-        <thead>
-          <tr>
-            <td />
-            <th scope="col">모집</th>
-            <th scope="col">★3</th>
-            <th scope="col">픽업 ★3</th>
-            <th scope="col">픽업 1명당</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([name, row]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>
-                <strong>{count(row.pulls)}</strong>
-              </td>
-              <td>
-                <strong>{count(row.star3)}</strong>
-                <small>{rateText(row.star3, row.pulls)}</small>
-              </td>
-              <td>
-                {/* "학생은 적지 않기" records count in 모집 and ★3 only (plan 6). */}
-                <strong>{count(row.pickups)}</strong>
-                <small>{rateText(row.pickups, row.namedPulls)}</small>
-              </td>
-              <td>
-                <strong>{perPickupText(row.namedPulls, row.pickups)}</strong>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <dl className="rr-values rr-stat-values">
+      <dl className="rr-stat-sum">
+        <div>
+          <dt>총 모집 횟수</dt>
+          <dd>{count(stats.general.pulls + stats.fes.pulls)}회</dd>
+        </div>
         <div>
           <dt>쓴 청휘석</dt>
           <dd>
             {count(stats.gemsSpent)} <small>{count(stats.gemPulls)}회</small>
           </dd>
         </div>
-        <div>
-          <dt>쓴 티켓</dt>
-          <dd>{count(stats.ticketPulls)}회</dd>
-        </div>
-        <div>
-          <dt>무료 모집</dt>
-          <dd>{count(stats.freePulls)}회</dd>
-        </div>
-        <div>
-          <dt>마일리지로 받은 10회 티켓</dt>
-          <dd>
-            {count(stats.mileageTickets)}장 <small>기록한 모집만</small>
-          </dd>
-        </div>
       </dl>
-      <ul className="rr-stat-chips">
-        <li>천장 {count(stats.ceilings)}</li>
-        <li>반천장 성공 {count(stats.halfSuccesses)}</li>
-        <li>반천장 실패 {count(stats.halfFailures)}</li>
-      </ul>
+      {groups.map(([name, row, tags], index) => (
+        <section key={name} className="rr-stat-card" aria-labelledby={`${id}-${index}`}>
+          <div className="rr-stat-head">
+            <h3 id={`${id}-${index}`}>{name}</h3>
+            {tags}
+            <span className="rr-stat-pulls">{count(row.pulls)}회 모집</span>
+          </div>
+          <dl className="rr-stat-figures">
+            <div>
+              <dt>★3</dt>
+              <dd>
+                <strong>{rateText(row.star3, row.pulls) ?? '—'}</strong>
+                <small>{count(row.star3)}명</small>
+              </dd>
+            </div>
+            <div>
+              {/* "학생은 적지 않기" records count in 모집 and ★3 only (plan 6). */}
+              <dt>픽업 ★3</dt>
+              <dd>
+                <strong>{rateText(row.pickups, row.namedPulls) ?? '—'}</strong>
+                <small>{count(row.pickups)}명</small>
+              </dd>
+            </div>
+            <div>
+              <dt>픽업 1명당</dt>
+              <dd>
+                {/* An old-rule exchange is a pickup obtained (old-rule plan 3.6). */}
+                <strong>{perPickupText(row.namedPulls, row.pickups + row.exchanges)}</strong>
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ))}
+      <dl className="rr-stat-results">
+        {results.map(([word, tone, n]) => (
+          <div key={word}>
+            <dt>
+              <Tag tone={tone} look="soft" size="s">
+                {word}
+              </Tag>
+            </dt>
+            <dd>{count(n)}회</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -264,7 +335,7 @@ function Setting({
     if (pending !== null || next === pityAuto) return;
     setPending(next);
     try {
-      await saveRecruitmentSettings(next);
+      await saveRecruitmentSettings({ pityAuto: next });
     } catch (error) {
       toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
       setPending(null);
@@ -304,6 +375,99 @@ function Setting({
         onPress={(value) => change(value === 'on')}
       />
     </section>
+  );
+}
+
+/**
+ * New 학생을 내 학생에 (direction.md 72.6; old-rule plan 7.3), beside the 천장 setting: 매번 묻기 asks
+ * after each save, 바로 추가 adds the New students at once. Saved on change.
+ */
+function AddSetting({
+  value,
+  onSaved,
+}: {
+  value: AddNewStudents;
+  onSaved: (value: AddNewStudents) => void;
+}) {
+  const id = useId();
+  const toast = useToast();
+  const [pending, setPending] = useState<AddNewStudents | null>(null);
+  async function change(next: AddNewStudents) {
+    if (pending !== null || next === value) return;
+    setPending(next);
+    try {
+      await saveRecruitmentSettings({ addNewStudents: next });
+      onSaved(next);
+    } catch (error) {
+      toast('error', `설정을 바꾸지 못했습니다.${httpText(error)}`);
+    } finally {
+      setPending(null);
+    }
+  }
+  return (
+    <section className="rr-setting" aria-labelledby={id}>
+      <div className="rr-setting-text">
+        <h2 id={id} className="rr-setting-name">
+          New 학생을 내 학생에
+        </h2>
+        <p className="hint">저장할 때 내 학생에 없던 New 학생을 추가할지 정해요.</p>
+      </div>
+      <TogglePlate<AddNewStudents>
+        role="group"
+        aria-labelledby={id}
+        parts={[
+          { value: 'ask', label: '매번 묻기' },
+          { value: 'auto', label: '바로 추가' },
+        ]}
+        isOn={(each) => each === (pending ?? value)}
+        onPress={change}
+      />
+    </section>
+  );
+}
+
+/**
+ * After a save with 바로 추가 (direction.md 72.7): the students it added, with 되돌리기, which takes
+ * out of 내 학생 only the rows this add made and nothing has changed since (old-rule plan 7.3).
+ */
+function AddedNotice({ added }: { added: AddedStudent[] }) {
+  const toast = useToast();
+  const [state, setState] = useState<'shown' | 'undoing' | 'gone'>('shown');
+  if (state === 'gone') return null;
+  async function undo() {
+    if (state !== 'shown') return;
+    setState('undoing');
+    try {
+      const now = await fetchMyStudents();
+      const unchanged = added.filter((each) =>
+        now.students.some(
+          (row) => row.studentId === each.studentId && row.updatedAt === each.updatedAt,
+        ),
+      );
+      for (const each of unchanged) await removeMyStudent(each.studentId);
+    } catch (error) {
+      setState('shown');
+      toast('error', `되돌리지 못했습니다.${httpText(error)}`);
+      return;
+    }
+    setState('gone');
+    toast('done', '내 학생에서 다시 뺐습니다.');
+  }
+  const names = added.map((each) => each.name).join(', ');
+  return (
+    <div className="rr-notice rr-added" role="status">
+      <p>{objectOf(names)} 내 학생에 추가했어요.</p>
+      <p className="rr-notice-actions">
+        <button
+          type="button"
+          className="text-action is-compact"
+          aria-disabled={state === 'undoing' || undefined}
+          onClick={undo}
+        >
+          되돌리기
+        </button>
+      </p>
+    </div>
   );
 }
 
@@ -363,11 +527,13 @@ function Records({ data }: { data: Loaded }) {
                 </span>
               )}
             </p>
-            <div className="rr-cards">
-              {period.records.map((record) => (
-                <RecordCard key={record.banner.id} record={record} students={data.students} />
-              ))}
-            </div>
+            {eventGroups(period.records).map((group) => (
+              <EventRecords
+                key={group.event?.id ?? 'none'}
+                group={group}
+                students={data.students}
+              />
+            ))}
           </div>
         );
       })}

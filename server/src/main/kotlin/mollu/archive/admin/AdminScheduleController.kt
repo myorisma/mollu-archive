@@ -16,6 +16,9 @@ import mollu.archive.schedule.ScheduleJsonErrors
 import mollu.archive.schedule.ScheduleNames
 import mollu.archive.schedule.ScheduleNotice
 import mollu.archive.schedule.ScheduleProblemCode
+import mollu.archive.schedule.UpdateNoticeRequest
+import mollu.archive.schedule.UpdateNoticeView
+import mollu.archive.schedule.UpdateNotices
 import mollu.archive.schedule.entryView
 import mollu.archive.security.SecurityConfig
 import org.jooq.DSLContext
@@ -31,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -63,9 +67,9 @@ data class ScheduleListResponse(
     val unreadable: Int,
 )
 
-/** A main story volume picture an entry's `pictureKey` may name (spec 8 v1.219). */
+/** A main story chapter key art an entry's `pictureKey` may name (spec 8, 11.1). */
 data class MainStoryPictureResponse(
-    /** `stories/main-volume/<slug>`, the value of `pictureKey`. */
+    /** `stories/main-chapter/<name>`, the value of `pictureKey`. */
     val key: String,
     val url: String,
 )
@@ -73,7 +77,8 @@ data class MainStoryPictureResponse(
 /**
  * The confirmed schedule admin screen's API (plan 2026-11-29-future-schedule, section 5; spec 7
  * `/admin/schedule`): check a pasted draft, save it (all entries of the notice address replaced),
- * list and delete the saved ones by notice, and the Japan base dates. Admins only, with CSRF on
+ * list and delete the saved ones by notice, the Japan base dates, and the update notices of the home's
+ * 업데이트 소식 (plan 2026-12-22-home-update-news, 3.2). Admins only, with CSRF on
  * the writes: the request rules allow `/api/v1/admin` to admins, and method security says it a
  * second time here.
  *
@@ -91,6 +96,7 @@ class AdminScheduleController(
     private val check = ScheduleDraftCheck(dsl)
     private val entries = ScheduleEntries(dsl)
     private val baselines = ScheduleBaselines(dsl)
+    private val notices = UpdateNotices(dsl)
 
     @PostMapping("/preview")
     @ApiResponse(
@@ -241,7 +247,7 @@ class AdminScheduleController(
     @GetMapping("/main-story-pictures")
     @ApiResponse(
         responseCode = "200",
-        description = "The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key.",
+        description = "The uploaded main story chapter key art a main story entry's `pictureKey` may name, by key.",
     )
     @ApiResponse(
         responseCode = "403",
@@ -296,9 +302,138 @@ class AdminScheduleController(
         return baselines.view()
     }
 
+    @GetMapping("/notices")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The update notices of the home's 업데이트 소식: the newest notice date first, then the later entered.",
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden`. Not the admin.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional(readOnly = true)
+    fun listUpdateNotices(): List<UpdateNoticeView> = notices.list()
+
+    @PostMapping("/notices")
+    @ResponseStatus(HttpStatus.CREATED)
+    @ApiResponse(
+        responseCode = "201",
+        description = "Added.",
+        content = [MediaContent(schema = Schema(implementation = UpdateNoticeView::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `updateNoticeRejected`, with `errors`. Nothing changed.",
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description = "`code`: `updateNoticeDuplicate`, with the stored notice of that address as `existing`.",
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden` (not the admin) or `csrf`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional
+    fun createUpdateNotice(
+        @RequestBody body: UpdateNoticeRequest,
+    ): UpdateNoticeView {
+        notices.lock()
+        return notices.create(body, now())
+    }
+
+    @PutMapping("/notices/{id}")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Saved.",
+        content = [MediaContent(schema = Schema(implementation = UpdateNoticeView::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `updateNoticeRejected`, with `errors`. Nothing changed.",
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description = "`code`: `updateNoticeDuplicate`: another notice has that address, as `existing`.",
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `updateNoticeNotFound`.",
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden` (not the admin) or `csrf`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional
+    fun updateUpdateNotice(
+        @PathVariable id: Long,
+        @RequestBody body: UpdateNoticeRequest,
+    ): UpdateNoticeView {
+        notices.lock()
+        return notices.update(id, body, now())
+    }
+
+    @DeleteMapping("/notices/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponse(responseCode = "204", description = "Deleted.")
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `updateNoticeNotFound`.",
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `forbidden` (not the admin) or `csrf`.",
+        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @Transactional
+    fun deleteUpdateNotice(
+        @PathVariable id: Long,
+    ) {
+        notices.lock()
+        notices.delete(id)
+    }
+
     @ExceptionHandler(ScheduleException::class)
     fun scheduleProblem(error: ScheduleException): ResponseEntity<ScheduleAdminProblem> =
-        problem(ScheduleAdminProblem.of(error.code, error.errors))
+        problem(ScheduleAdminProblem.of(error.code, error.errors, error.existing))
 
     /** The strict mapper refused the body: one error, as the tactic API answers it. */
     @ExceptionHandler(HttpMessageNotReadableException::class)
@@ -307,10 +442,10 @@ class AdminScheduleController(
         handler: HandlerMethod,
     ): ResponseEntity<ScheduleAdminProblem> {
         val code =
-            if (handler.method.name == BASELINES_HANDLER) {
-                ScheduleProblemCode.BASELINES_REJECTED
-            } else {
-                ScheduleProblemCode.SCHEDULE_REJECTED
+            when (handler.method.name) {
+                BASELINES_HANDLER -> ScheduleProblemCode.BASELINES_REJECTED
+                in NOTICE_HANDLERS -> ScheduleProblemCode.UPDATE_NOTICE_REJECTED
+                else -> ScheduleProblemCode.SCHEDULE_REJECTED
             }
         return problem(ScheduleAdminProblem.of(code, listOf(ScheduleJsonErrors.errorOf(error.cause))))
     }
@@ -328,5 +463,7 @@ class AdminScheduleController(
         const val PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON_VALUE
 
         val BASELINES_HANDLER: String = AdminScheduleController::saveScheduleBaselines.name
+        val NOTICE_HANDLERS: Set<String> =
+            setOf(AdminScheduleController::createUpdateNotice.name, AdminScheduleController::updateUpdateNotice.name)
     }
 }

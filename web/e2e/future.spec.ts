@@ -243,6 +243,42 @@ for (const [width, side] of [
   });
 }
 
+// The 전술 대회 card is the home's alone (plan 5, 2026-12-22): its map behind the whole card, the
+// season and terrain inside it, and none on the 미래시 from the same forecast.
+for (const width of [1280, 390]) {
+  test(`at ${width} the home's 전술 대회 slot draws the season card on its map`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await serveRaidPictures(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+
+    const card = page.getByRole('region', { name: '전술 대회' }).locator('.future-card.is-arena');
+    await expect(card).toHaveCount(1);
+    await expect(card.locator('.ig-top')).toHaveText('전술 대회시즌 12');
+    await expect(card.locator('.ig-meta')).toHaveText('실내');
+    const fit = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
+      const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
+      return {
+        mapBehind: ground.top <= box.top + 1.5 && ground.bottom >= box.bottom - 1.5,
+        fullWidth: ground.width >= box.width - 3,
+        textInside: text.right <= box.right + 0.5 && text.bottom <= box.bottom + 0.5,
+        map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
+      };
+    });
+    expect(fit).toMatchObject({ mapBehind: true, fullWidth: true, textInside: true });
+    expect(fit.map).toContain('arena-map');
+
+    await page.goto('/future');
+    await waitForRows(page);
+    await expect(page.locator('.future-card.is-arena')).toHaveCount(0);
+  });
+}
+
 // Direction.md 64.3: with the 공격 타입 chip, line 2 of a home slot wraps between its chips and
 // cuts none, a long boss name included; the card keeps its height.
 for (const width of [1920, 390]) {
@@ -353,29 +389,9 @@ for (const width of [1920, 1280, 390]) {
   });
 }
 
-// 62.8 (v1.220, layout A): made-up names as long as the longest real ones ("2부 Vol.2 … 편 1장 전반"
-// with its title, "2부 Ex. … 편 3장" with its original, "1부 Vol.4 … 편 3장"). At the panel widths,
-// light and dark, the name, the quoted title and the original each keep one line uncut, and from
-// 60rem the notes under the panel still show one whole notice.
-const STORY_NOTE = (thread: number, day: string) => ({
-  sourceUrl: `https://forum.nexon.com/bluearchive/board_view?thread=${thread}`,
-  noticeDate: `2026-12-${day}`,
-  entries: [
-    {
-      kind: 'maintenance',
-      startsAt: `2026-12-${day}T03:00+09:00`,
-      endsAt: `2026-12-${day}T08:00+09:00`,
-    },
-    { kind: 'other', startsAt: `2026-12-${day}T11:00+09:00`, label: '가짜 출석 행사' },
-    {
-      kind: 'other',
-      startsAt: `2026-12-${day}T11:00+09:00`,
-      endsAt: '2026-12-30T03:59+09:00',
-      label: '가짜 미션 행사',
-    },
-  ],
-  names: { bosses: [], events: [], multiFloorRaids: [], students: [] },
-});
+// 62.8 and 71.4: made-up names as long as the longest real ones ("2부 Vol.2 … 편 1장 전반" with
+// its title, "2부 Ex. … 편 3장" with its original, "1부 Vol.4 … 편 3장"). At the panel widths, light
+// and dark, the name, the quoted title and the original each keep one line uncut.
 const STORY_PICTURE = svg(983, 345, '<path d="M60 0H983L923 345H0Z" fill="#456"/>');
 const LONG_STORIES = {
   half: {
@@ -408,9 +424,7 @@ const LONG_STORIES = {
 };
 for (const theme of THEMES) {
   for (const width of [1920, 1440, 1280, 390]) {
-    test(`at ${width} in ${theme} the home's main story names keep one line, and the notes a notice`, async ({
-      page,
-    }) => {
+    test(`at ${width} in ${theme} the home's main story names keep one line`, async ({ page }) => {
       if (theme === 'dark') await applyDarkTheme(page);
       await serveForecast(page);
       await page.route('**/images/stories/main-volume/**', (route) =>
@@ -422,7 +436,8 @@ for (const theme of THEMES) {
           route.fulfill({
             json: {
               birthdays: [],
-              updateNotes: [STORY_NOTE(3, '18'), STORY_NOTE(2, '11'), STORY_NOTE(1, '04')],
+              updateNotes: [],
+              updateNews: { kr: [], jp: [] },
               mainStory: { kr, jp: LONG_STORIES.original },
               tacticalChallengeNext: null,
             },
@@ -433,7 +448,9 @@ for (const theme of THEMES) {
         await expect(panel.locator('.home-story-original')).toHaveText(
           'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
         );
-        await expect(panel.locator('.home-story-art')).toBeVisible();
+        // No chapter key art in these rows: the 16:9 plates, never the volume banner (71.4).
+        await expect(panel.locator('.home-story-plate')).toHaveCount(2);
+        await expect(panel.locator('img')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         const measured = await page.evaluate(() => {
           const rect = (element: Element | null) => element?.getBoundingClientRect();
@@ -444,26 +461,34 @@ for (const theme of THEMES) {
           ]
             .filter((each) => each.scrollWidth > each.clientWidth)
             .map((each) => each.textContent);
-          const scroll = rect(document.querySelector('.home-notes-scroll'));
-          const note = rect(document.querySelector('.home-note'));
+          // A cut name still keeps one line and carries the whole name in its title (71.4).
+          const wrapped = [
+            ...document.querySelectorAll(
+              '.home-story-text :is(b, .home-story-title, .home-story-original)',
+            ),
+          ]
+            .filter(
+              (each) =>
+                each.getClientRects().length !== 1 ||
+                (each.scrollWidth > each.clientWidth && each.getAttribute('title') === null),
+            )
+            .map((each) => each.textContent);
           return {
             cut,
+            wrapped,
             panel: rect(document.querySelector('.home-story'))?.height ?? 0,
             panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
-            notes: scroll?.height ?? 0,
-            // The scroll area's last 28px are its faded padding (62.7).
-            noteShown: note && scroll ? scroll.bottom - 28 - note.bottom : 0,
-            region: [...document.querySelectorAll('.home-story-region')].map(
+            region: [...document.querySelectorAll('.home-story .home-server-tag')].map(
               (each) => each.textContent,
             ),
           };
         });
         console.log(
-          `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth}), notes ${measured.notes}px, first notice margin ${measured.noteShown}px`,
+          `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth})`,
         );
         expect(measured.region).toEqual(['한국', '일본']);
+        expect(measured.wrapped).toEqual([]);
         expect(measured.cut).toEqual([]);
-        if (width >= 1280) expect(measured.noteShown).toBeGreaterThanOrEqual(0);
         await page.unroute('**/api/v1/home');
       }
     });
@@ -543,7 +568,7 @@ for (const width of [320, 390, 1280]) {
     await serveForecast(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
-    await page.getByRole('button', { name: '미래시 안내' }).click();
+    await page.getByRole('button', { name: '미래시 도움말' }).click();
     const bubble = page.getByRole('note');
     await expect(bubble).toBeVisible();
     const box = await bubble.evaluate((element) => {
@@ -579,7 +604,7 @@ for (const width of [390, 1280]) {
     await serveForecast(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/future');
-    const help = page.getByRole('button', { name: '미래시 안내' });
+    const help = page.getByRole('button', { name: '미래시 도움말' });
     await expect(help).toBeVisible();
     const [row, title] = await Promise.all([
       page.locator('.future-title').boundingBox(),
@@ -598,7 +623,7 @@ for (const width of [390, 1280]) {
 test('the intro opens on a click and stays, and on Enter, not on focus', async ({ page }) => {
   await serveForecast(page);
   await page.goto('/future');
-  const help = page.getByRole('button', { name: '미래시 안내' });
+  const help = page.getByRole('button', { name: '미래시 도움말' });
   const note = page.getByRole('note');
   await help.click();
   await expect(note).toBeVisible();
@@ -722,7 +747,6 @@ for (const theme of THEMES) {
         'k-event': token('--sky'),
         'k-total': token('--kind-total'),
         'k-grand': token('--kind-grand'),
-        'k-pickup': token('--kind-pickup'),
       };
       const elements = document.querySelectorAll<HTMLElement>('.future-htl .future-bar');
       const out = [...elements].map((element) => {
@@ -737,11 +761,13 @@ for (const theme of THEMES) {
       probe.remove();
       return out;
     });
-    for (const kind of ['k-event', 'k-total', 'k-grand', 'k-pickup'])
+    for (const kind of ['k-event', 'k-total', 'k-grand'])
       expect(
         found.some((each) => each.kind === kind),
         kind,
       ).toBe(true);
+    // A pickup has no bar (2026-12-22): it stays in the list.
+    expect(await page.locator('.future-htl .future-bar.k-pickup').count()).toBe(0);
     for (const each of found.filter((one) => one.kind !== 'k-other')) {
       expect(each.kc, each.kind).toBe(each.expected);
       expect(each.kc).not.toBe(each.muted);
@@ -762,7 +788,9 @@ for (const width of [390, 1920]) {
         string,
         { name: string; x: number; y: number; w: number; h: number }[]
       >();
-      for (const bar of document.querySelectorAll<HTMLElement>('.future-htl .future-bar')) {
+      for (const bar of document.querySelectorAll<HTMLElement>(
+        '.future-htl .future-bar, .future-htl .future-mark',
+      )) {
         const lane = bar.closest('.future-lane') as HTMLElement;
         const box = bar.getBoundingClientRect();
         const key = String([...(lane.parentElement?.children ?? [])].indexOf(lane));
@@ -936,9 +964,10 @@ for (const width of [1280, 390, 320]) {
 /**
  * The sample with one card of each raid kind at its longest (direction.md 52.7): 대결전 with its
  * terrain and three types, "세트의 분노" with "시즌 32", a drill with its enemy art and rules, and a
- * 전술대항전 on its map. The names are made up but as long as the real ones.
+ * 전술 대회 on its map, which only the home draws (plan 5, 2026-12-22). The names are made up but as
+ * long as the real ones.
  */
-function raidForecast(mapKey: string | null = 'Indoor_02') {
+function raidForecast() {
   const forecast = sampleForecast();
   const grand = forecast.items.find((each) => each.kind === 'grand_assault')?.assault;
   const floor = forecast.items.find((each) => each.kind === 'multi_floor_raid')?.multiFloorRaid;
@@ -982,9 +1011,10 @@ function raidForecast(mapKey: string | null = 'Indoor_02') {
       multiFloorRaid: null,
       tacticalChallenge: {
         season: 12,
-        mapKey,
-        terrain: mapKey ? 'indoor' : null,
+        mapKey: 'Indoor_02',
+        terrain: 'indoor',
         mapUrl: '/images/raids/arena-map/indoor_02.png',
+        endForecast: false,
       },
     },
   );
@@ -1036,7 +1066,9 @@ for (const theme of THEMES) {
       await waitForRows(page);
 
       const cards = page.locator('.future-card');
-      await expect(cards).toHaveCount(5);
+      // The 전술 대회 season in the forecast is not drawn on the 미래시 (plan 5, 2026-12-22).
+      await expect(cards).toHaveCount(4);
+      await expect(page.locator('.future-card.is-arena')).toHaveCount(0);
       await expect(page.locator('.future-card.is-boss .ig-top')).toHaveText([
         '세트의 분노시즌 32',
         '시험보스나',
@@ -1069,7 +1101,7 @@ for (const theme of THEMES) {
         if (fit[1]?.what === 'ig-meta')
           expect(fit[1].lines, `line 2 at ${width}`).toBeLessThan(width === 320 ? 60 : 30);
       }
-      // The face point of each picture is inside the art box (52.7); the arena has none.
+      // The face point of each picture is inside the art box (52.7).
       for (const boss of await page.locator('.future-card img.ig-boss').all()) {
         const inside = await boss.evaluate((image) => {
           const box = (image.closest('.ig-art') as HTMLElement).getBoundingClientRect();
@@ -1081,13 +1113,6 @@ for (const theme of THEMES) {
         });
         expect(inside, `${await boss.getAttribute('src')} at ${width}`).toBe(true);
       }
-      // Side by side the arena draws no art box; stacked it gets the strip (52.1, 52.6).
-      const arena = page.locator('.future-card.is-arena');
-      if (
-        (await arena.evaluate((el) => getComputedStyle(el).getPropertyValue('--card-h'))).trim() !==
-        'auto'
-      )
-        await expect(arena.locator('.ig-art')).toBeHidden();
       // The rule tiles are read by their names; the art is silent.
       await expect(page.locator('.future-card.is-drill').getByRole('img')).toHaveCount(3);
       await expect(
@@ -1196,7 +1221,7 @@ for (const theme of THEMES) {
     await page.route('**/images/bosses/**', (route) => route.fulfill({ status: 404 }));
     await page.route('**/images/raids/**', (route) => route.fulfill({ status: 404 }));
     await page.route('**/images/students/collection/**', (route) => route.fulfill({ status: 404 }));
-    const forecast = raidForecast(null);
+    const forecast = raidForecast();
     const drill = forecast.items.find((each) => each.kind === 'time_attack')?.timeAttack;
     if (drill) drill.rules = [];
     await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
@@ -1209,14 +1234,11 @@ for (const theme of THEMES) {
     await expect(portrait.locator('.portrait-shape')).toBeAttached();
     await expect(portrait.locator('.portrait-base')).toHaveText('시험학생가');
     // The bosses on their terrain gradients with the name faint, the drill on its ground, no rule
-    // tiles, and the 전술대항전 with no key on the street gradient with no terrain chip (52.7).
+    // tiles (52.7).
     const cards = page.locator('.future-card');
     await expect(cards.locator('img')).toHaveCount(0);
     await expect(page.locator('.future-card.is-boss .ig-bg.is-fallback')).toHaveCount(3);
     await expect(page.locator('.future-card.is-drill .future-rules')).toHaveCount(0);
-    const arena = page.locator('.future-card.is-arena');
-    await expect(arena.locator('.ig-bg')).toHaveClass('ig-bg is-fallback is-street');
-    await expect(arena.locator('.ig-meta')).toHaveCount(0);
     expect(
       await page
         .locator('.future-card.is-drill .ig-bg')
@@ -1575,7 +1597,6 @@ for (const size of ['1920', '1280', 'edge'] as const) {
           stacked: getComputedStyle(element).getPropertyValue('--card-h').trim() === 'auto',
           // 52.3: a square-art card is one block, the words over its art.
           square: element.classList.contains('is-square-art'),
-          arena: element.classList.contains('is-arena'),
           covered: art.top <= box.top + 1.5 && art.bottom >= box.bottom - 1.5,
           lower: text.top >= box.top + box.height / 3,
           lines,
@@ -1583,9 +1604,8 @@ for (const size of ['1920', '1280', 'edge'] as const) {
         };
       });
       expect(fit.stacked).toBe(fit.narrow);
-      // Stacked, the art box is the whole card and the words sit in its lower part (전술대항전 has
-      // no art box).
-      if (fit.stacked && !fit.square && !fit.arena)
+      // Stacked, the art box is the whole card and the words sit in its lower part.
+      if (fit.stacked && !fit.square)
         expect({ covered: fit.covered, lower: fit.lower }).toEqual({
           covered: true,
           lower: true,
@@ -1604,48 +1624,6 @@ for (const size of ['1920', '1280', 'edge'] as const) {
     expect(leftWidth).toBeGreaterThanOrEqual(544);
     await expect(left).not.toHaveCSS('--card-h', 'auto');
     await expectFits(page, width, `the raid cards at ${size}`, { axe: false });
-  });
-}
-
-// QA of PR 229: a stacked 전술대항전 card shows its map above and behind the words, as tall as the
-// approved sheet's ~150px card at 390 (the old 923:220 strip is its top padding, 52.1), in the
-// 22rem column too.
-for (const width of [1920, 1280, 390, 320]) {
-  test(`at ${width} a stacked 전술대항전 card shows its map above the words`, async ({ page }) => {
-    await serveForecast(page);
-    await serveRaidPictures(page);
-    const forecast = raidForecast();
-    // Ongoing, so at 1280 and 1920 it sits in the 22rem column, which stacks.
-    const arena = forecast.items.find((each) => each.kind === 'tactical_challenge');
-    const ongoing = forecast.items.find((each) => each.kind === 'grand_assault');
-    if (!arena || !ongoing) throw new Error('no row');
-    Object.assign(arena, { startsAt: ongoing.startsAt, endsAt: ongoing.endsAt });
-    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/future');
-    await waitForRows(page);
-
-    const card = page.locator('.future-card.is-arena');
-    await expect(card).toHaveCSS('--card-h', 'auto');
-    const fit = await card.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const ground = (element.querySelector('.ig-bg') as HTMLElement).getBoundingClientRect();
-      const text = (element.querySelector('.ig-text') as HTMLElement).getBoundingClientRect();
-      // The old strip: 923:220 of the card's inner width, then its 8px gap.
-      const strip = ((box.width - 2) * 220) / 923 + 8;
-      return {
-        fullWidth: ground.width >= box.width - 3,
-        mapBehind: ground.top <= box.top + 1.5 && ground.bottom >= box.bottom - 1.5,
-        under: text.top >= box.top + strip - 0.5,
-        height: box.height,
-        map: getComputedStyle(element.querySelector('.ig-bg') as HTMLElement).backgroundImage,
-      };
-    });
-    expect(fit.fullWidth).toBe(true);
-    expect(fit.mapBehind).toBe(true);
-    expect(fit.under).toBe(true);
-    expect(fit.map).toContain('arena-map');
-    expect(fit.height).toBeGreaterThan(100);
   });
 }
 
@@ -1856,7 +1834,7 @@ test('at 390 the 미래시 writes a main story with its part and half, uncut', a
 const timelineOf = (page: Page) => page.getByRole('region', { name: '8주 일정' });
 
 // 43.5 item 5: one timeline above a full-width list at every width; it scrolls only under about
-// 48.5rem of box.
+// 49rem of box (the 5rem lane names and 8 weeks of 5.5rem).
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} one 8-week timeline sits above the full-width list`, async ({ page }) => {
     await serveForecast(page);
@@ -1879,9 +1857,26 @@ for (const width of [1920, 1280, 390, 320]) {
       element.scrollWidth,
       element.clientWidth,
     ]);
-    if (client >= 48.5 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
+    if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
+    // The four lanes (2026-12-22), each name on one line in the lane column.
+    await expect(region.locator('.future-lane-name')).toHaveText([
+      '이벤트',
+      '총력전·대결전',
+      '제약해제결전',
+      '기타',
+    ]);
+    const tooWide = await region.locator('.future-lane-name').evaluateAll((names) =>
+      names
+        .filter((name) => {
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          return range.getBoundingClientRect().width > name.getBoundingClientRect().width - 4;
+        })
+        .map((name) => name.textContent),
+    );
+    expect(tooWide, 'lane names with under 4px to spare').toEqual([]);
     if (width >= 1280) {
       // Each name whole where it fits its bar's days, else cut with "…". The bar that began last
       // week is drawn from the first day with a square left end, its label starting "‹ "; its 8
@@ -1908,6 +1903,143 @@ for (const width of [1920, 1280, 390, 320]) {
   });
 }
 
+// A main story is a mark on its release day (user decision 2026-12-22 "공개일만 표시"): the 3px
+// tick and the whole name on one line, one target at least 24px wide; near the right edge the name
+// goes left of the tick. The names are as long as the longest real one (made-up words).
+const LONG_STORY = {
+  part: 1,
+  volume: 'Vol.4 가짜바노그의 토끼 편',
+  chapter: 2,
+  half: 'second',
+} as const;
+for (const width of [390, 1440, 1920]) {
+  test(`at ${width} a main story is a mark with its whole name, flipped near the right edge`, async ({
+    page,
+  }) => {
+    const forecast = sampleForecast();
+    forecast.items.push(
+      item({
+        group: 'upcoming',
+        kind: 'main_story',
+        startsAt: '2026-12-15T02:00:00Z',
+        mainStory: LONG_STORY,
+      }),
+      item({
+        group: 'upcoming',
+        kind: 'main_story',
+        startsAt: '2027-01-20T02:00:00Z',
+        mainStory: { ...LONG_STORY, chapter: 3 },
+      }),
+    );
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const region = timelineOf(page);
+    const marks = region.locator('.future-mark');
+    await expect(marks).toHaveCount(2);
+    await expect(marks.locator('.visually-hidden')).toHaveText([
+      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개',
+      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개',
+    ]);
+    // Measured once the fonts are in: the right one flips.
+    await expect(marks.nth(1)).toHaveClass(/is-flip/);
+    await expect(marks.nth(0)).not.toHaveClass(/is-flip/);
+    const shapes = await marks.evaluateAll((all) =>
+      all.map((mark) => {
+        // At 390 the timeline scrolls: bring the mark into view for the hit test.
+        mark.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const box = mark.getBoundingClientRect();
+        const name = mark.querySelector('.future-mark-label') as HTMLElement;
+        const label = name.getBoundingClientRect();
+        const track = (mark.parentElement as HTMLElement).getBoundingClientRect();
+        const style = getComputedStyle(mark);
+        // The middle of the name hits the mark: tick and name are one target.
+        const hit = document.elementFromPoint(
+          label.x + label.width / 2,
+          label.y + label.height / 2,
+        );
+        return {
+          flip: mark.classList.contains('is-flip'),
+          width: box.width,
+          nameWidth: name.scrollWidth,
+          cut: name.scrollWidth > name.clientWidth + 0.5,
+          tickLeft: style.borderLeftWidth,
+          tickRight: style.borderRightWidth,
+          nameLeftOfTick: label.right <= box.right - 3 + 0.5,
+          inside: box.left >= track.left - 0.5 && box.right <= track.right + 0.5,
+          hits: hit !== null && mark.contains(hit),
+        };
+      }),
+    );
+    console.log(
+      `mark widths at ${width}: ${shapes.map((each) => `${each.nameWidth}px name, ${each.width.toFixed(1)}px mark`).join('; ')}`,
+    );
+    for (const each of shapes) {
+      expect(each.width).toBeGreaterThanOrEqual(24);
+      expect(each.cut, 'the whole name on one line').toBe(false);
+      expect(each.inside).toBe(true);
+      expect(each.hits).toBe(true);
+    }
+    expect([shapes[0].tickLeft, shapes[0].tickRight]).toEqual(['3px', '0px']);
+    expect([shapes[1].tickLeft, shapes[1].tickRight]).toEqual(['0px', '3px']);
+    expect(shapes[1].nameLeftOfTick).toBe(true);
+    await expectFits(page, width, `the marks at ${width}`);
+  });
+}
+
+// A forecast main story (from the Japan schedule): only the tick is dashed, no box around the name
+// (QA of PR 376: border-style on all four sides drew a 3px dashed box through the name), and it is
+// read as 공개 예상 (direction.md 43.6).
+test('a forecast main story mark dashes its tick alone and is read as 공개 예상', async ({
+  page,
+}) => {
+  const forecast = sampleForecast();
+  for (const [startsAt, chapter] of [
+    ['2026-12-15T02:00:00Z', 2],
+    ['2027-01-20T02:00:00Z', 3],
+  ] as const)
+    forecast.items.push(
+      item({
+        group: 'upcoming',
+        state: 'forecast',
+        kind: 'main_story',
+        startsAt,
+        mainStory: { ...LONG_STORY, chapter },
+      }),
+    );
+  await serveForecast(page);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/future');
+  await waitForRows(page);
+  const marks = timelineOf(page).locator('.future-mark.is-forecast');
+  await expect(marks).toHaveCount(2);
+  await expect(marks.nth(1)).toHaveClass(/is-flip/);
+  await expect
+    .soft(marks.locator('.visually-hidden'))
+    .toHaveText([
+      '1부 Vol.4 가짜바노그의 토끼 편 2장 후반, 12월 15일 공개 예상',
+      '1부 Vol.4 가짜바노그의 토끼 편 3장 후반, 1월 20일 공개 예상',
+    ]);
+  const borders = await marks.evaluateAll((all) =>
+    all.map((mark) => {
+      const style = getComputedStyle(mark);
+      return [
+        `${style.borderLeftWidth} ${style.borderLeftStyle}`,
+        `${style.borderRightWidth} ${style.borderRightStyle}`,
+        style.borderTopWidth,
+        style.borderBottomWidth,
+      ];
+    }),
+  );
+  expect.soft(borders).toEqual([
+    ['3px dashed', '0px none', '0px', '0px'],
+    ['0px none', '3px dashed', '0px', '0px'],
+  ]);
+});
+
 test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane names in place', async ({
   page,
 }) => {
@@ -1922,12 +2054,12 @@ test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane
   await expect(band).toBeFocused();
   const widths = await band.evaluate((element) => [element.scrollWidth, element.clientWidth]);
   expect(widths[0]).toBeGreaterThan(widths[1]);
-  expect(widths[0]).toBeGreaterThanOrEqual(48.5 * 16 - 1);
-  // The today line is in this week (the first 5.5rem past the 4.5rem names).
+  expect(widths[0]).toBeGreaterThanOrEqual(49 * 16 - 1);
+  // The today line is in this week (the first 5.5rem past the 5rem names).
   const today = await band.locator('.future-today').boundingBox();
   const bandBox = await band.boundingBox();
   if (!today || !bandBox) throw new Error('the timeline is not drawn');
-  expect(today.x - bandBox.x).toBeLessThan(72 + 88 + 2);
+  expect(today.x - bandBox.x).toBeLessThan(80 + 88 + 2);
 
   const name = band.locator('.future-lane-name').first();
   const before = await name.boundingBox();
@@ -2120,3 +2252,60 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
   ).toHaveCount(0);
   await expectFits(page, 390, 'the pickup zones without pictures', { axe: true });
 });
+
+// 52.5 at 1920: the rows' content stops near 52rem, so the rows column is held to 52rem and the
+// room left over goes to the right of the pair (rows, 진행 중) instead of an empty right half in
+// every row. Under that the column is the 1fr it was: at 1440 the rows fill up to 진행 중.
+for (const width of [1920, 1440]) {
+  test(`at ${width} the rows column is at most 52rem and 진행 중 sits right after it`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const rows = await page.locator('.future-rows').boundingBox();
+    const left = await page.locator('.future-group:not(.is-ongoing)').first().boundingBox();
+    const right = await page.locator('.future-group.is-ongoing').boundingBox();
+    if (!rows || !left || !right) throw new Error('the groups are not drawn');
+    expect(left.width).toBeLessThanOrEqual(52 * 16 + 0.5);
+    // The gap between the two columns is the grid's own (--space-5), at either width.
+    const gap = right.x - (left.x + left.width);
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThan(40);
+    if (width === 1440) {
+      // Unchanged: the rows column takes all the room 진행 중 leaves.
+      expect(Math.abs(right.x + right.width - (rows.x + rows.width))).toBeLessThan(1);
+    }
+  });
+}
+
+for (const theme of THEMES) {
+  test(`(${theme}) the text "New" reads at 4.5:1 or more on its own plate`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await servePickups(page, false);
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const ratio = await page
+      .locator('.pickup-new.is-text')
+      .first()
+      .evaluate((element) => {
+        const style = getComputedStyle(element);
+        const channels = (css: string) =>
+          (css.match(/[\d.]+/g) ?? []).slice(0, 3).map((each) => {
+            const v = Number(each) / 255;
+            return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+          });
+        const luminance = (css: string) => {
+          const [r, g, b] = channels(css);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const [high, low] = [luminance(style.color), luminance(style.backgroundColor)].sort(
+          (a, b) => b - a,
+        );
+        return (high + 0.05) / (low + 0.05);
+      });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}

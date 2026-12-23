@@ -1,0 +1,181 @@
+/* The shared tag (direction "1 판", user 2026-12-22; components/Tag.tsx): the site's slanted plate
+   in small (direction.md 69), a darker notch holding the glyph, a lit band across the top. Solid
+   for a category, soft for a state. */
+.plate-tag {
+  --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
+  --shine: rgb(255 255 255 / 0.24);
+  --body: var(--k);
+  --band: 5px;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 11px 0 9px;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  background:
+    linear-gradient(180deg, var(--shine) 0 var(--band), transparent var(--band)), var(--body);
+  color: #fff;
+  vertical-align: middle;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.plate-tag.is-s {
+  height: 18px;
+  padding: 0 9px 0 7px;
+  --band: 3px;
+  font-size: var(--size-2xs);
+}
+
+/* A tag without a glyph has no notch: the body runs the whole plate, with the word side's padding
+   on both ends (direction.md 69). */
+.plate-tag.is-plain {
+  padding: 0 11px;
+}
+
+.plate-tag.is-plain.is-s {
+  padding: 0 9px;
+}
+
+.plate-tag.is-fes {
+  --k: var(--tag-fes);
+  --k-soft: var(--tag-fes-soft);
+  --k-word: var(--tag-fes-soft-word);
+  --k-notch: var(--tag-fes-word);
+  isolation: isolate;
+  background: var(--tag-fes-edge);
+  color: var(--tag-fes-word);
+}
+
+.plate-tag.is-fes.is-soft {
+  background: var(--tag-fes-soft-edge);
+  color: var(--k-word);
+}
+
+/* The 1px edge shows on light surfaces only: clip-path cuts borders, so the tag's own ground is the
+   edge colour and this plate sits 1px inside it on the same slanted polygon. In dark the edge and
+   the body are one colour. */
+.plate-tag.is-fes::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    5.8px 1px,
+    calc(100% - 1.26px) 1px,
+    calc(100% - 5.8px) calc(100% - 1px),
+    1.25px calc(100% - 1px)
+  );
+  background:
+    linear-gradient(180deg, var(--shine) 0 var(--band), transparent var(--band)), var(--body);
+}
+
+.plate-tag.is-limited {
+  --k: var(--tag-limited);
+  --k-word: var(--tag-limited-word);
+  --k-notch: var(--tag-limited-notch);
+}
+
+.plate-tag.is-regular {
+  --k: var(--tag-regular);
+  --k-word: var(--tag-regular-word);
+  --k-notch: var(--tag-regular-notch);
+}
+
+.plate-tag.is-welfare {
+  --k: var(--tag-welfare);
+  --k-word: var(--tag-welfare-word);
+  --k-notch: var(--tag-welfare-notch);
+}
+
+.plate-tag.is-archive {
+  --k: var(--tag-archive);
+  --k-word: var(--tag-archive-word);
+  --k-notch: var(--tag-archive-notch);
+}
+
+.plate-tag.is-info {
+  --k: var(--tag-info);
+  --k-word: var(--tag-info-word);
+  --k-notch: var(--tag-info-notch);
+}
+
+/* The recruitment results and the scope 스택 없음 (direction.md 63.4, 69): soft only here. */
+.plate-tag.is-good {
+  --k: var(--tag-good);
+  --k-word: var(--tag-good-word);
+  --k-notch: var(--tag-good-notch);
+}
+
+.plate-tag.is-bad {
+  --k: var(--tag-bad);
+  --k-word: var(--tag-bad-word);
+  --k-notch: var(--tag-bad-notch);
+}
+
+/* Soft only, as info: white on its dark colour would fail (69). */
+.plate-tag.is-muted {
+  --k: var(--tag-muted);
+  --k-word: var(--tag-muted-word);
+  --k-notch: var(--tag-muted-notch);
+}
+
+.plate-tag.is-soft {
+  --shine: var(--tag-soft-shine);
+  --body: var(--k-soft);
+  color: var(--k-word);
+}
+
+.plate-tag-word,
+.plate-tag-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The notch: a parallelogram whose middle is its box middle, so the 12px glyph box sits centred. */
+.plate-tag-icon {
+  box-sizing: border-box;
+  width: 28px;
+  margin: 0 7px 0 -9px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  background: color-mix(in srgb, var(--k) 62%, #000);
+}
+
+.plate-tag.is-soft .plate-tag-icon {
+  background: var(--k-notch);
+  color: #fff;
+}
+
+/* 페스: a brown notch with a yellow glyph, soft or solid. */
+.plate-tag.is-fes .plate-tag-icon {
+  background: var(--tag-fes-word);
+  color: var(--tag-fes);
+}
+
+.plate-tag.is-s .plate-tag-icon {
+  width: 22px;
+  margin: 0 5px 0 -7px;
+}
+
+.plate-tag-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.plate-tag.is-s .plate-tag-icon svg {
+  width: 9px;
+  height: 9px;
+}
+
+@media (forced-colors: active) {
+  .plate-tag {
+    border: 1px solid CanvasText;
+    clip-path: none;
+  }
+}

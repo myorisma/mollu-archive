@@ -1,25 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import type { RecruitmentPeriodRecords } from './api';
+import type { RecruitmentPeriodRecords, Student } from './api';
 import {
+  addCopy,
   bannerLabel,
   bannerStack,
   digitsOnly,
+  eventGroups,
   eventLine,
   filterPeriods,
   formOf,
   gemsText,
+  groupCopies,
   manualReasonText,
   mileageText,
+  oneFormPerStudent,
   periodText,
   pullSplit,
   rekind,
+  removeCopy,
   requestOf,
   resultTags,
+  resultTiles,
   savedText,
+  setNew,
   stackDistance,
+  star3Of,
+  storedCount,
+  switchUnnamed,
+  TYPE_LABELS,
   validate,
   warningText,
 } from './recruitment';
+import { matchStudent } from './tactic/studentSearch';
 import { banner, record } from './testing/recruitmentFixtures';
 
 describe('dates', () => {
@@ -50,6 +62,16 @@ describe('the banner', () => {
     expect(eventLine(banner({ event: { id: 5, name: null } }))).toBeNull();
   });
 
+  it('names the banner kinds 통상, 한정 and 페스, with no 픽업 after them (user 2026-12-22)', () => {
+    expect(TYPE_LABELS).toEqual({
+      pickup: '통상',
+      special_pickup: '한정',
+      fes: '페스',
+      recollect: '리콜렉트',
+      encore: '앙코르',
+    });
+  });
+
   it('is called by its students and type', () => {
     expect(bannerLabel(banner())).toBe('학생가(수영복) 픽업');
     expect(
@@ -62,7 +84,7 @@ describe('the banner', () => {
           ],
         }),
       ),
-    ).toBe('가 & 나 특별 픽업');
+    ).toBe('가 & 나 한정 픽업');
   });
 });
 
@@ -145,7 +167,6 @@ describe('the periods', () => {
 describe('the warnings', () => {
   const ctx = {
     scopeLabel: '통상 스택',
-    star3Count: 3,
     startStack: 45,
     names: (id: number) => (id === 7 ? '코토네 픽업' : null),
   };
@@ -163,13 +184,13 @@ describe('the warnings', () => {
       '기록하지 않은 배너가 있어요.',
       '그 배너에서도 모집했나요?',
     ]);
-    expect(warningText({ code: 'star3CountMismatch', value: 2 }, ctx)).toEqual([
-      '★3 수는 3명인데 고른 학생은 2명이에요.',
-      null,
-    ]);
     expect(warningText({ code: 'otherScopeEnd', bannerId: 7, value: 28 }, ctx)).toEqual([
       '끝 스택이 한정 스택의 숫자와 같아요.',
       '다른 색 숫자를 읽지 않았나요?',
+    ]);
+    expect(warningText({ code: 'exchangesBeyondPoints', value: 1 }, ctx)).toEqual([
+      '모집 포인트로는 1번까지 교환할 수 있어요.',
+      '빠진 모집 기록이 있나요?',
     ]);
   });
 
@@ -202,14 +223,17 @@ describe('the form', () => {
     const saved = formOf(record({ memo: '메모' }), { value: 0 });
     expect(saved).toMatchObject({
       gemPulls: '50',
-      star3Count: '1',
+      // Named students: the count is theirs, nothing typed (old-rule plan 6.1).
+      star3Count: '',
       startStack: '37',
       endStack: '7',
       memo: '메모',
       // The rule's tag and count stay the rule's, to follow what is typed.
       halfFailures: '',
     });
-    expect(saved.students).toEqual([{ studentId: 101, kind: 'pickup', pityTag: null }]);
+    expect(saved.students).toEqual([
+      { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
+    ]);
     // The member's own tag and count stay as saved.
     const own = formOf(
       record({
@@ -235,6 +259,7 @@ describe('the form', () => {
   it('refuses no banner, numbers past their limits and more ★3 than pulls, in the form order', () => {
     const form = {
       ...formOf(null, { value: null }),
+      studentsUnnamed: true,
       gemPulls: '10000',
       star3Count: '3',
       endStack: '200',
@@ -246,6 +271,23 @@ describe('the form', () => {
     ]);
     expect(validate({ ...form, gemPulls: '2' }, 'full')).toEqual([
       { field: 'star3Count', text: '★3 수는 모집 수보다 클 수 없어요.' },
+      { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },
+    ]);
+    // Named picks past the pulls (review FIX 2).
+    const three = [101, 7, 8].map((studentId) => ({
+      studentId,
+      kind: 'other' as const,
+      pityTag: null,
+      isNew: false,
+    }));
+    expect(
+      validate(
+        { ...form, gemPulls: '2', studentsUnnamed: false, endStack: '', students: three },
+        'full',
+      ),
+    ).toEqual([{ field: 'students', text: '고른 ★3 학생은 모집 수보다 많을 수 없어요.' }]);
+    // With students named the count is theirs: nothing to refuse.
+    expect(validate({ ...form, gemPulls: '2', studentsUnnamed: false }, 'full')).toEqual([
       { field: 'endStack', text: '0에서 199 사이로 적어 주세요.' },
     ]);
     // A banner with no stack ignores its stack fields.
@@ -262,9 +304,8 @@ describe('the form', () => {
       gemPulls: 50,
       ticketPulls: 0,
       freePulls: 10,
-      star3Count: 1,
       studentsUnnamed: false,
-      students: [{ studentId: 101, pityTag: null }],
+      students: [{ studentId: 101, pityTag: null, isNew: false }],
       startStack: 37,
       endStack: 7,
       manualHalfFailures: null,
@@ -276,18 +317,21 @@ describe('the form', () => {
         ...form,
         startStack: '',
         halfFailures: '2',
-        students: [{ studentId: 101, kind: 'pickup', pityTag: 'half' }],
+        students: [{ studentId: 101, kind: 'pickup', pityTag: 'half', isNew: true }],
       },
       'endOnly',
       true,
     );
     expect(manual).toMatchObject({
-      students: [{ studentId: 101, pityTag: 'half' }],
+      students: [{ studentId: 101, pityTag: 'half', isNew: true }],
       startStack: null,
       endStack: 7,
       manualHalfFailures: 2,
     });
-    expect(requestOf({ ...form, studentsUnnamed: true }, 'none', true)).toMatchObject({
+    expect(
+      requestOf({ ...form, studentsUnnamed: true, star3Count: '2' }, 'none', true),
+    ).toMatchObject({
+      star3Count: 2,
       students: [],
       startStack: null,
       endStack: null,
@@ -300,14 +344,188 @@ describe('a banner change', () => {
     expect(
       rekind(
         [
-          { studentId: 7, kind: 'pickup', pityTag: 'half' },
-          { studentId: 101, kind: 'other', pityTag: null },
+          { studentId: 7, kind: 'pickup', pityTag: 'half', isNew: true },
+          { studentId: 101, kind: 'other', pityTag: null, isNew: false },
         ],
         [101],
       ),
     ).toEqual([
-      { studentId: 7, kind: 'other', pityTag: null },
-      { studentId: 101, kind: 'pickup', pityTag: null },
+      { studentId: 7, kind: 'other', pityTag: null, isNew: true },
+      { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
+    ]);
+  });
+});
+
+describe('oneFormPerStudent', () => {
+  // Made-up students: 1 and 2 are two linked 폼, 3 has one.
+  const student = (id: number, over: Partial<Student> = {}): Student => ({
+    id,
+    name: `학생${id}`,
+    aliases: [`별칭${id}`],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: false,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+    starGrade: 3,
+    ...over,
+  });
+  const ids = (students: Student[]) => students.map((each) => each.id);
+
+  it('keeps the 폼 a started banner names, found by the other 폼’s name and aliases too', () => {
+    const kept = oneFormPerStudent([
+      student(1, { linkedStudentId: 2 }),
+      student(2, { linkedStudentId: 1, releasedOn: '2026-01-01' }),
+      student(3),
+    ]);
+    expect(ids(kept)).toEqual([2, 3]);
+    expect(kept[0].aliases).toEqual(['별칭2', '학생1', '별칭1']);
+    // Two 폼 of one name add no second copy of it.
+    const sameName = oneFormPerStudent([
+      student(1, { name: '무장가', linkedStudentId: 2 }),
+      student(2, { name: '무장가', linkedStudentId: 1, releasedOn: '2026-01-01' }),
+    ]);
+    expect(sameName[0].aliases).toEqual(['별칭2', '별칭1']);
+  });
+
+  it('keeps the lower ID when banners name both 폼 or neither, and a link on one 폼 is enough', () => {
+    const both = [
+      student(1, { linkedStudentId: 2, releasedOn: '2026-02-01' }),
+      student(2, { linkedStudentId: 1, releasedOn: '2026-01-01' }),
+    ];
+    expect(ids(oneFormPerStudent(both))).toEqual([1]);
+    expect(ids(oneFormPerStudent([student(2, { linkedStudentId: 1 }), student(1)]))).toEqual([1]);
+  });
+
+  it('finds the kept entry by the other 폼’s name with its costume first, too', () => {
+    const kept = oneFormPerStudent([
+      student(1, { name: '변신전(수영복)', linkedStudentId: 2, releasedOn: '2026-01-01' }),
+      student(2, { name: '변신후(수영복)', linkedStudentId: 1 }),
+    ]);
+    expect(matchStudent(kept[0], '변신후')).not.toBeNull();
+    expect(matchStudent(kept[0], '수영복 변신후')).not.toBeNull();
+  });
+});
+
+describe('the ★3 picks (direction.md 72.2, 72.3; old-rule plan 6, 6.1, 7.3)', () => {
+  const pick = (studentId: number, isNew = false) => ({
+    studentId,
+    kind: 'other' as const,
+    pityTag: null,
+    isNew,
+  });
+
+  it('groups the copies of a student into one tile, in the order first added', () => {
+    expect(groupCopies([pick(5, true), pick(7), pick(5, true)])).toEqual([
+      { studentId: 5, count: 2, isNew: true, kind: 'other' },
+      { studentId: 7, count: 1, isNew: false, kind: 'other' },
+    ]);
+  });
+
+  it('adds a copy with the tile New it has, and takes the last copy out, New going with the last', () => {
+    const one = addCopy([], 5, 'other', true);
+    expect(one).toEqual([pick(5, true)]);
+    // The member had turned New off: a second copy keeps it off.
+    const two = addCopy(setNew(one, 5, false), 5, 'other', true);
+    expect(groupCopies(two)).toEqual([{ studentId: 5, count: 2, isNew: false, kind: 'other' }]);
+    expect(removeCopy(two, 5)).toEqual([pick(5, false)]);
+    expect(removeCopy(removeCopy(two, 5), 5)).toEqual([]);
+  });
+
+  it('counts the picked copies, or the typed count with the students unnamed', () => {
+    const form = { ...formOf(null, { value: null }), students: [pick(5), pick(5), pick(7)] };
+    expect(star3Of(form)).toBe(3);
+    expect(star3Of({ ...form, studentsUnnamed: true, star3Count: '1' })).toBe(1);
+  });
+
+  it('prefills the typed count on switching on, drops it on switching off, and keeps the students', () => {
+    const form = { ...formOf(null, { value: null }), students: [pick(5), pick(7)] };
+    const on = switchUnnamed(form, true);
+    expect(on).toMatchObject({ studentsUnnamed: true, star3Count: '2' });
+    expect(on.students).toHaveLength(2);
+    const off = switchUnnamed({ ...on, star3Count: '9' }, false);
+    expect(off).toMatchObject({ studentsUnnamed: false, star3Count: '' });
+    expect(off.students).toHaveLength(2);
+  });
+
+  it('sends no ★3 count with named students, and the New mark of each', () => {
+    const form = {
+      ...formOf(null, { value: null }),
+      gemPulls: '10',
+      star3Count: '4',
+      students: [pick(5, true), pick(5, true)],
+    };
+    const named = requestOf(form, 'none', false);
+    expect('star3Count' in named).toBe(false);
+    expect(named.students).toEqual([
+      { studentId: 5, pityTag: null, isNew: true },
+      { studentId: 5, pityTag: null, isNew: true },
+    ]);
+  });
+
+  it('opens New per student from any copy, and shows a stored count that differs until changed', () => {
+    const saved = record({
+      star3Count: 3,
+      students: [
+        { studentId: 101, kind: 'pickup', pityTag: null, tagSource: 'auto', isNew: true },
+        { studentId: 101, kind: 'pickup', pityTag: null, tagSource: 'auto', isNew: false },
+      ],
+    });
+    const form = formOf(saved, { value: 0 });
+    expect(form.students.map((each) => each.isNew)).toEqual([true, true]);
+    expect(storedCount(saved, form)).toBe(3);
+    expect(storedCount(saved, { ...form, students: removeCopy(form.students, 101) })).toBeNull();
+    expect(
+      storedCount(record({ star3Count: 1 }), formOf(record({ star3Count: 1 }), { value: 0 })),
+    ).toBeNull();
+  });
+});
+
+describe('the record card (63.4, 2026-12-22 rework)', () => {
+  it("groups a period's records by event, in the order they come, no event as its own group", () => {
+    const a = record({ banner: banner({ id: 1, event: { id: 5, name: '가 이벤트' } }) });
+    const b = record({ banner: banner({ id: 2, event: null }) });
+    const c = record({ banner: banner({ id: 3, event: { id: 5, name: '가 이벤트' } }) });
+    const d = record({ banner: banner({ id: 4, event: { id: 6, name: '나 이벤트' } }) });
+    const groups = eventGroups([a, b, c, d]);
+    expect(groups.map((group) => group.event?.name ?? null)).toEqual([
+      '가 이벤트',
+      null,
+      '나 이벤트',
+    ]);
+    expect(groups.map((group) => group.records.map((each) => each.banner.id))).toEqual([
+      [1, 3],
+      [2],
+      [4],
+    ]);
+  });
+
+  it("lists every ★3 once with its copies, this banner's pickup first", () => {
+    const copy = (studentId: number, kind: 'pickup' | 'otherPickup' | 'other', isNew = false) => ({
+      studentId,
+      kind,
+      pityTag: null,
+      tagSource: 'auto' as const,
+      isNew,
+    });
+    const tiles = resultTiles(
+      record({
+        students: [
+          copy(7, 'other'),
+          copy(8, 'otherPickup', true),
+          copy(101, 'pickup', true),
+          copy(7, 'other'),
+          copy(101, 'pickup', true),
+        ],
+      }),
+    );
+    expect(tiles).toEqual([
+      { studentId: 101, kind: 'pickup', count: 2, isNew: true },
+      { studentId: 7, kind: 'other', count: 2, isNew: false },
+      { studentId: 8, kind: 'otherPickup', count: 1, isNew: true },
     ]);
   });
 });

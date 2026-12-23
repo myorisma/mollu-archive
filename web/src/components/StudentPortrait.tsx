@@ -121,8 +121,21 @@ export function PortraitPicture({
  * and leaves the second line empty; the block keeps its height either way. A line wider than the
  * cell ends in "…" and the whole name is the block's title (direction.md 53).
  */
-export function PortraitName({ name }: { name: string }) {
+export function PortraitName({ name, silent = false }: { name: string; silent?: boolean }) {
   const [base, costume] = splitStudentName(name);
+  // silent: the owner reads the name in its own words (the ★3 tiles, direction.md 72.3).
+  if (silent) {
+    return (
+      <span
+        className={`portrait-name${costume === undefined ? '' : ' has-costume'}`}
+        title={name}
+        aria-hidden="true"
+      >
+        <span className="portrait-base">{base}</span>
+        {costume !== undefined && <span className="portrait-costume">{costume.slice(1, -1)}</span>}
+      </span>
+    );
+  }
   if (costume === undefined) {
     return (
       <span className="portrait-name" title={name}>

@@ -14,7 +14,9 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.recruitment.AddNewStudents
 import mollu.archive.recruitment.BannerType
+import mollu.archive.recruitment.EventMatchRule
 import mollu.archive.recruitment.ManualReason
 import mollu.archive.recruitment.PitySource
 import mollu.archive.recruitment.PityTag
@@ -317,8 +319,8 @@ class BaseDataApiTest : BaseDataDbTest() {
 
         for (id in listOf(90001, 91001, 91002, 91003)) {
             val one = getJson("/api/v1/students/$id") as ObjectNode
-            assertTrue(one.has("portraitUrl") && one.has("shortAliases"), "the detail fields: $one")
-            assertEquals(list.getValue(id), one.deepCopy().apply { remove(listOf("portraitUrl", "shortAliases")) })
+            assertTrue(DETAIL_ONLY.all(one::has), "the detail fields: $one")
+            assertEquals(list.getValue(id), one.deepCopy().apply { remove(DETAIL_ONLY) })
         }
     }
 
@@ -348,6 +350,33 @@ class BaseDataApiTest : BaseDataDbTest() {
 
         takeDown("students/")
         assertEquals(true to true, pictures(91001).let { it.first.isNull to it.second.isNull })
+    }
+
+    @Test
+    fun `one student carries the full-body picture's box only with its URL`() {
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.PORTRAIT_KEY, "students/portrait/91001-0123456789ab.webp")
+            .set(STUDENTS.PORTRAIT_BOX, arrayOf<Short?>(12, 3, 240, 610, 130))
+            .where(STUDENTS.ID.eq(91001))
+            .execute()
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.PORTRAIT_KEY, "students/portrait/91003-0123456789ab.webp")
+            .where(STUDENTS.ID.eq(91003))
+            .execute()
+
+        fun box(id: Int) = getJson("/api/v1/students/$id").get("portraitBox")
+
+        assertEquals(
+            mapOf("x" to 12, "y" to 3, "w" to 240, "h" to 610, "centerX" to 130),
+            box(91001).properties().associate { it.key to it.value.asInt() },
+        )
+        assertTrue(box(91002).isNull, "no key, no box")
+        assertTrue(box(91003).isNull, "a key without a box")
+
+        takeDown("students/portrait/")
+        assertTrue(box(91001).isNull, "no box once the picture is taken down")
     }
 
     @Test
@@ -820,12 +849,21 @@ class BaseDataApiTest : BaseDataDbTest() {
                     StudentKind.entries,
                     ManualReason.entries,
                     WarningCode.entries,
+                    // New 학생을 내 학생에 (old-rule plan 7.3).
+                    AddNewStudents.entries,
+                    EventMatchRule.entries,
                     // 제안/문의 (spec 8, Step 11k).
                     InquiryKind.entries,
                     InquiryStatus.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // 내 학생's position (my students plan 3).
-                listOf(Position.entries.map { it.code })
+                listOf(Position.entries.map { it.code }) +
+                // The student detail (Step 12 plan A6).
+                listOf(
+                    TerrainAptitude.entries,
+                    SkillKind.entries,
+                    GiftGrade.entries,
+                ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())
         enums.forEach { assertTrue(it.filterNotNull() in codeLists, "not a list of codes: $it") }
@@ -835,6 +873,7 @@ class BaseDataApiTest : BaseDataDbTest() {
         listOf(
             "StudentResponse" to "tacticRole",
             "StudentResponse" to "position",
+            "StudentResponse" to "recruitKind",
             "BossResponse" to "subArmorType",
             "BossResponse" to "maxDifficultyJp",
             "BossResponse" to "maxDifficultyGlobal",
@@ -927,5 +966,24 @@ class BaseDataApiTest : BaseDataDbTest() {
         const val MISSING_STUDENT = 91002
         const val MISSING_BOSS = "bravo"
         const val MISSING_SEASON = "2/-/grand_assault/bravo"
+
+        /** The fields of GET /students/{id} that the list item does not have. */
+        val DETAIL_ONLY =
+            listOf(
+                "portraitUrl",
+                "portraitBox",
+                "shortAliases",
+                "schoolEmblemUrl",
+                "club",
+                "clubName",
+                "profile",
+                "alts",
+                "stats",
+                "weapon",
+                "equipment",
+                "gear",
+                "skills",
+                "favoriteGifts",
+            )
     }
 }

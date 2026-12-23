@@ -1,0 +1,108 @@
+import type { ReactNode } from 'react';
+import type { StudentDetail } from '../api';
+import { RECRUIT_KIND_LABELS } from '../labels';
+
+// The shared tag (direction "1 판", user 2026-12-22): the site's slanted plate in small, a darker
+// notch holding the icon. `solid` for a category (한정, 페스 …), `soft` for a state (예정). The word
+// always carries the meaning; the colour and the icon only help.
+
+export type TagTone =
+  | 'fes'
+  | 'limited'
+  | 'regular'
+  | 'welfare'
+  | 'archive'
+  | 'info'
+  | 'good'
+  | 'bad'
+  | 'muted';
+type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon';
+
+/** Each glyph is drawn centred on (6, 6) in a 12 × 12 box. */
+const GLYPHS: Record<Glyph, ReactNode> = {
+  fes: <path d="M6 0.5 7.4 4.6 11.5 6 7.4 7.4 6 11.5 4.6 7.4 0.5 6 4.6 4.6Z" fill="currentColor" />,
+  limited: (
+    <path
+      d="M2.5 1h7M2.5 11h7M3.5 1c0 3 5 3 5 5s-5 2-5 5M8.5 1c0 3-5 3-5 5s5 2 5 5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  ),
+  welfare: (
+    <path
+      d="M1.5 5h9v6h-9zM1 3h10v2H1zM6 3v8M6 3C4 0 2 1.5 3.5 3M6 3c2-3 4-1.5 2.5 0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinejoin="round"
+    />
+  ),
+  archive: (
+    <path
+      d="M1 2h10v3H1zM2 5v6h8V5M4.5 7.5h3"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinejoin="round"
+    />
+  ),
+  soon: (
+    <path
+      d="M6 1a5 5 0 1 1 0 10A5 5 0 0 1 6 1zM6 3.5V6l2 1.3"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+  ),
+};
+
+export function Tag({
+  children,
+  tone,
+  look = 'solid',
+  glyph,
+  size = 'm',
+}: {
+  children: ReactNode;
+  tone: TagTone;
+  look?: 'solid' | 'soft';
+  glyph?: Glyph;
+  size?: 'm' | 's';
+}) {
+  return (
+    <span className={`plate-tag is-${tone} is-${look} is-${size}${glyph ? '' : ' is-plain'}`}>
+      {glyph && (
+        <span className="plate-tag-icon" aria-hidden="true">
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            {GLYPHS[glyph]}
+          </svg>
+        </span>
+      )}
+      <span className="plate-tag-word">{children}</span>
+    </span>
+  );
+}
+
+type Kind = NonNullable<StudentDetail['recruitKind']>;
+
+/** 획득 유형 as a tag; 통상 has none. */
+export function KindTag({ kind, size }: { kind: Kind | null | undefined; size?: 'm' | 's' }) {
+  if (!kind || kind === 'regular') return null;
+  return (
+    <Tag tone={kind} glyph={kind} size={size}>
+      {RECRUIT_KIND_LABELS[kind]}
+    </Tag>
+  );
+}
+
+/** "예정": a student not yet out in Korea. */
+export function SoonTag({ size }: { size?: 'm' | 's' }) {
+  return (
+    <Tag tone="info" look="soft" glyph="soon" size={size}>
+      예정
+    </Tag>
+  );
+}

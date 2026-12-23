@@ -108,6 +108,12 @@ const PASSKEY_ADD = /[\\/]passkey-add\.spec\.ts$/;
  */
 const MY_STUDENTS = /[\\/]my-students(-save|-import)?\.spec\.ts$/;
 
+/** 학생부: the filters in the address through a reload and Back, in WebKit too (direction.md 68.1). */
+const STUDENT_BOOK = /[\\/]student-book\.spec\.ts$/;
+
+/** The student detail: the 폼 swap's replace, Back to 학생부's scroll place, the picture fallbacks (68.2). */
+const STUDENT_DETAIL = /[\\/]student-detail\.spec\.ts$/;
+
 /** 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11). */
 const RECRUITMENT = /[\\/]recruitment\.spec\.ts$/;
 
@@ -119,6 +125,12 @@ const SIDEBAR_PLACE = /[\\/]sidebar-place\.spec\.ts$/;
 
 /** The rail's fixed flyouts and labels beside its scroll box, in every engine (direction.md 31.2). */
 const RAIL = /[\\/]rail\.spec\.ts$/;
+
+/**
+ * The home (direction.md 71): its balance and forms, and 업데이트 소식's notice that opens into its
+ * items (71.6), in WebKit too, where the 1440 story form differs (home-balance.spec.ts).
+ */
+const HOME = /[\\/]home(-balance|-update-note)?\.spec\.ts$/;
 
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
@@ -134,6 +146,9 @@ const withFirefox = process.env.MOLLU_E2E_FIREFOX === '1';
  * and with the overrides taken out of the CSS (metadata.fontOverride, read by the spec).
  */
 const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
+
+/** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
+const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -184,10 +199,14 @@ export default defineConfig({
         PASSKEY_ADD,
         ACCOUNT,
         MY_STUDENTS,
+        STUDENT_BOOK,
+        STUDENT_DETAIL,
         RECRUITMENT,
         SIDEBAR_PLACE,
         RAIL,
+        HOME,
         FONT_METRICS,
+        TAG_COLOURS,
       ],
     },
     {

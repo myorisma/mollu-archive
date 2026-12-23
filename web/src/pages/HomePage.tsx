@@ -13,7 +13,7 @@ import {
   withdrawnOf,
 } from '../login';
 import { useArrivalFocus } from '../useArrivalFocus';
-import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeNotes } from './HomeMonth';
+import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeUpdates } from './HomeMonth';
 import {
   HomeBattle,
   HomeHeroes,
@@ -26,9 +26,9 @@ import {
 /**
  * `/` (direction.md 5.7 "홈", 50, 62, spec 7): the title, the unofficial fan site notice in the
  * footer's words, then 지금 진행 중: the maintenance line and the event hero (62.2), then the panels in
- * the order of 62.7: 픽업 학생; the battle row (전투 콘텐츠 and 전술대항전 left, 메인 스토리 and 게임
- * 업데이트 노트 right, the right stack as tall as the left); the bottom row (이번 달 생일 left,
- * 몰루 아카이브 소식 and 공식 링크 right). The open items come from `GET /forecast`, 소식 from the
+ * the order of 71.1: 픽업 학생; the battle row (전투 콘텐츠 and 전술 대회 left, 메인 스토리, 몰루
+ * 아카이브 소식 and 업데이트 소식 right, both columns ending together, 71.2); the bottom row (이번 달
+ * 생일 as wide as its cards, 공식 링크 the rest, 71.3). The open items come from `GET /forecast`, 소식 from the
  * bundled files, the rest from `GET /home`. 캠페인 waits for its schedule kind and is not drawn yet.
  * Writing starts from the tactic list's "작성" (direction.md 5.9), not here.
  *
@@ -182,19 +182,16 @@ function HomeBody({
               <HomeTactical items={items} predicted={home?.tacticalChallengeNext} now={now} />
             </div>
           )}
-          {home && (
-            <div className="home-stack">
-              <HomeMainStory story={home.mainStory} now={now} />
-              <HomeNotes notes={home.updateNotes} now={now} />
-            </div>
-          )}
+          {/* 몰루 아카이브 소식 is bundled: it stays when `GET /home` fails. */}
+          <div className="home-stack">
+            {home && <HomeMainStory story={home.mainStory} now={now} />}
+            <HomeNews />
+            {home && <HomeUpdates news={home.updateNews} now={now} />}
+          </div>
         </div>
         <div className="home-bottom-row">
           {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
-          <div className="home-bottom-side">
-            <HomeNews />
-            <HomeLinks />
-          </div>
+          <HomeLinks />
         </div>
       </div>
     </>

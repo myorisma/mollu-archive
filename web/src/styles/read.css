@@ -89,11 +89,15 @@
 }
 
 /* The references page's links end their item, none inside running text, so each gets a 44px box
-   and 8px between two boxes (direction.md 4.6, 5.12); Bold, as its items are sentences (51.2b). */
+   and 8px between two boxes (direction.md 4.6, 5.12); Bold, as its items are sentences (51.2b).
+   An inline-block padded to 44px, not a centring flex box: an inline-block takes its baseline from
+   its words, so they sit on the sentence's baseline. A flex box took it from the icon's bottom and
+   drew the words about 3px high. */
 .legal .references a {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  box-sizing: border-box;
   min-height: 2.75rem;
+  padding-block: calc((2.75rem - 1lh) / 2);
   font-weight: 700;
 }
 
@@ -109,6 +113,13 @@
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 500;
+}
+
+/* /news with no entries (direction.md 73): one line under the h1, xs --ink-muted, 12px above. */
+.news-empty {
+  margin-top: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
 /* The cookies' values are whole paragraphs: below 30rem a value column beside the names would be

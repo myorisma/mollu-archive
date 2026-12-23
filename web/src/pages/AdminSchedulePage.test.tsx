@@ -9,7 +9,14 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { Baselines, ScheduleList, ScheduleNotice, SchedulePreview } from '../api';
+import type {
+  Baselines,
+  ForecastItem,
+  ScheduleList,
+  ScheduleNotice,
+  SchedulePreview,
+  UpdateNotice,
+} from '../api';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -20,6 +27,8 @@ import {
   type Sent,
   setCsrfCookie,
 } from '../testing/fakeServer';
+import { item, sampleForecast } from '../testing/forecastFixtures';
+import { anchorOptions, withAnchor } from './AdminSchedulePage';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
@@ -86,10 +95,17 @@ function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = (
     'GET /api/v1/icons': () => problem(404),
     'GET /api/v1/admin/schedule': () => Response.json(list()),
     'GET /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
+    'GET /api/v1/admin/schedule/notices': () => Response.json([]),
     'GET /api/v1/admin/schedule/main-story-pictures': () =>
       Response.json([
-        { key: 'stories/main-volume/fake-1', url: '/images/stories/main-volume/fake-1-0.webp' },
-        { key: 'stories/main-volume/fake-2', url: '/images/stories/main-volume/fake-2-0.webp' },
+        {
+          key: 'stories/main-chapter/kr-p2-vol2-fake-c1',
+          url: '/images/stories/main-chapter/kr-p2-vol2-fake-c1-0.webp',
+        },
+        {
+          key: 'stories/main-chapter/kr-p2-vol2-fake-c2-first',
+          url: '/images/stories/main-chapter/kr-p2-vol2-fake-c2-first-0.webp',
+        },
       ]),
     ...routes,
   });
@@ -219,20 +235,24 @@ describe('AdminSchedulePage', () => {
     expect(await screen.findByRole('table', { name: /저장한 공지/ })).toBeTruthy();
   });
 
-  it("fills a main story's picture from its volume's last saved entry, and a pick previews again", async () => {
-    const story = (chapter: number, pictureKey?: string) => ({
+  it('picks a chapter picture per main story entry by name, with no fill-in, and a pick previews again', async () => {
+    const story = (chapter: number, more: Record<string, unknown> = {}) => ({
       kind: 'main_story' as const,
       startsAt: `2026-01-0${chapter}T11:00+09:00`,
       part: 2,
       volume: 'Vol.2 가짜 편',
       chapter,
-      ...(pictureKey ? { pictureKey } : {}),
+      ...more,
     });
+    // A saved entry of the same volume with a picture: no longer copied to a new entry (spec 11.1).
     const savedList: ScheduleList = {
       ...EMPTY_LIST,
       notices: [
-        { ...NOTICE, entries: [story(1, 'stories/main-volume/fake-1')] },
-        { ...NOTICE, sourceUrl: `${URL_1}0`, entries: [story(2, 'stories/main-volume/fake-2')] },
+        {
+          ...NOTICE,
+          sourceUrl: `${URL_1}0`,
+          entries: [story(1, { pictureKey: 'stories/main-chapter/kr-p2-vol2-fake-c1' })],
+        },
       ],
     };
     const server = serve(
@@ -248,73 +268,216 @@ describe('AdminSchedulePage', () => {
     );
     render(<App />);
     await screen.findAllByRole('table', { name: /저장한 공지/ });
-    const draft = { sourceUrl: URL_1, noticeDate: '2026-01-01', entries: [story(3)] };
+    const draft = {
+      sourceUrl: URL_1,
+      noticeDate: '2026-01-01',
+      entries: [story(2, { half: 'first' }), story(3)],
+    };
     fireEvent.change(draftField(), { target: { value: JSON.stringify(draft) } });
     fireEvent.click(button('미리보기'));
 
-    // The last saved entry of the volume (chapter 2) gives its key; the text shows it.
-    const pick = await screen.findByRole('group', { name: 'Vol.2 가짜 편 그림' });
-    const chosen = () =>
+    // One pick per entry, by chapter; each lists the chapter pictures by name; none is filled in.
+    const second = await screen.findByRole('group', { name: '2부 Vol.2 가짜 편 2장 전반 그림' });
+    const third = screen.getByRole('group', { name: '2부 Vol.2 가짜 편 3장 그림' });
+    const chosen = (pick: HTMLElement) =>
       within(pick)
         .getAllByRole('radio')
         .filter((radio) => (radio as HTMLInputElement).checked)
         .map((radio) => radio.parentElement?.textContent);
-    expect(chosen()).toEqual(['fake-2']);
+    expect(
+      within(third)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent),
+    ).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'kr-p2-vol2-fake-c2-first']);
+    expect([chosen(second), chosen(third)]).toEqual([['그림 없음'], ['그림 없음']]);
     const previews = () =>
       server.sent.filter((request) => request.method === 'POST').map((request) => request.body);
-    expect(previews()).toEqual([{ ...draft, entries: [story(3, 'stories/main-volume/fake-2')] }]);
-    expect(JSON.parse(draftField().value)).toEqual(previews()[0]);
+    expect(previews()).toEqual([draft]);
 
-    // 그림 없음 previews the text without the key, and does not fill it again.
-    fireEvent.click(within(pick).getByRole('radio', { name: '그림 없음' }));
+    // A pick sets that entry's key only and previews again.
+    fireEvent.click(within(second).getByRole('radio', { name: 'kr-p2-vol2-fake-c2-first' }));
     await waitFor(() => expect(previews()).toHaveLength(2));
-    await waitFor(() => expect(chosen()).toEqual(['그림 없음']));
-    expect(previews()[1]).toEqual(draft);
-    // An edit and a new 미리보기 keep the pick: the volume is not filled again.
-    const edited = { ...draft, noticeDate: '2026-01-02' };
-    fireEvent.change(draftField(), { target: { value: JSON.stringify(edited) } });
-    fireEvent.click(button('미리보기'));
+    const picked = {
+      ...draft,
+      entries: [
+        story(2, { half: 'first', pictureKey: 'stories/main-chapter/kr-p2-vol2-fake-c2-first' }),
+        story(3),
+      ],
+    };
+    expect(previews()[1]).toEqual(picked);
+    expect(JSON.parse(draftField().value)).toEqual(picked);
+    await waitFor(() => expect(chosen(second)).toEqual(['kr-p2-vol2-fake-c2-first']));
+    expect(chosen(third)).toEqual(['그림 없음']);
+
+    // 그림 없음 takes it out again.
+    fireEvent.click(within(second).getByRole('radio', { name: '그림 없음' }));
     await waitFor(() => expect(previews()).toHaveLength(3));
-    expect(previews()[2]).toEqual(edited);
+    expect(previews()[2]).toEqual(draft);
     await waitFor(() => expect(isOff(button('저장'))).toBe(false));
     fireEvent.click(button('저장'));
     await screen.findByText(/저장했습니다/);
-    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(edited);
+    expect(server.sent.find((request) => request.method === 'PUT')?.body).toEqual(draft);
   });
 
-  it('leaves a draft it cannot rewrite exactly as it is, and says so', async () => {
+  describe('the main chapter picture picker', () => {
+    const KR_C1 = 'stories/main-chapter/kr-p2-vol2-fake-c1';
+    const JP_C1 = 'stories/main-chapter/jp-p2-vol2-fake-c1';
+    const picture = (key: string) => ({ key, url: `/images/${key}-0.webp` });
+    const entry = (more: Record<string, unknown> = {}) => ({
+      kind: 'main_story' as const,
+      startsAt: '2026-01-02T11:00+09:00',
+      part: 2,
+      volume: 'Vol.2 가짜 편',
+      chapter: 1,
+      ...more,
+    });
+    const GROUP = '2부 Vol.2 가짜 편 1장 그림';
+
+    async function previewOne(
+      region: 'kr' | 'jp',
+      pictures: { key: string; url: string }[],
+      more: Record<string, unknown> = {},
+      preview: Answer = (request) =>
+        Response.json({
+          notice: { ...NOTICE, region, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        }),
+    ) {
+      const server = serve({
+        'GET /api/v1/admin/schedule/main-story-pictures': () => Response.json(pictures),
+        'POST /api/v1/admin/schedule/preview': preview,
+      });
+      render(<App />);
+      await screen.findByRole('textbox', { name: '초안(JSON)' });
+      const draft = { sourceUrl: URL_1, noticeDate: '2026-01-01', entries: [entry(more)] };
+      fireEvent.change(draftField(), { target: { value: JSON.stringify(draft) } });
+      fireEvent.click(button('미리보기'));
+      const group = await screen.findByRole('group', { name: GROUP });
+      return { server, group };
+    }
+    const names = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent);
+
+    it('keeps a clicked choice selected while its preview is on the way', async () => {
+      let release: (answer: Response) => void = () => {};
+      let calls = 0;
+      const { group } = await previewOne('kr', [picture(KR_C1)], {}, (request) => {
+        calls += 1;
+        const answer = Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        });
+        if (calls === 1) return answer;
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        }).then(() => answer);
+      });
+      const radio = within(group).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' });
+      fireEvent.click(radio);
+      await waitFor(() => expect(calls).toBe(2));
+      expect((radio as HTMLInputElement).checked).toBe(true);
+      expect(
+        (within(group).getByRole('radio', { name: '그림 없음' }) as HTMLInputElement).checked,
+      ).toBe(false);
+      release(new Response());
+      await waitFor(() => expect(draftField().value).toContain(KR_C1));
+      expect((radio as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('shows only the own region by default, the other one behind the checkbox with its region named', async () => {
+      const { group } = await previewOne('kr', [picture(JP_C1), picture(KR_C1)]);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1']);
+      const check = within(group).getByRole('checkbox', {
+        name: '다른 지역 그림도 보기',
+      }) as HTMLInputElement;
+      expect(check.checked).toBe(false);
+      fireEvent.click(check);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
+    });
+
+    it('gives a JP entry the JP pictures and labels the Korean ones', async () => {
+      const { group } = await previewOne('jp', [picture(KR_C1), picture(JP_C1)]);
+      expect(names(group)).toEqual(['그림 없음', 'jp-p2-vol2-fake-c1']);
+      fireEvent.click(within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' }));
+      expect(names(group)).toEqual(['그림 없음', 'jp-p2-vol2-fake-c1', 'kr-p2-vol2-fake-c1 한국']);
+    });
+
+    it('starts with the checkbox on when the entry uses the other region picture', async () => {
+      const { group } = await previewOne('kr', [picture(KR_C1), picture(JP_C1)], {
+        pictureKey: JP_C1,
+      });
+      const check = within(group).getByRole('checkbox', {
+        name: '다른 지역 그림도 보기',
+      }) as HTMLInputElement;
+      expect(check.checked).toBe(true);
+      const used = within(group).getByRole('radio', { name: /jp-p2-vol2-fake-c1/ });
+      expect((used as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('keeps the picked other-region picture listed and selected when the checkbox is turned off', async () => {
+      const { group } = await previewOne('kr', [picture(KR_C1), picture(JP_C1)], {
+        pictureKey: JP_C1,
+      });
+      const check = within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' });
+      fireEvent.click(check);
+      expect((check as HTMLInputElement).checked).toBe(false);
+      expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
+      const used = within(group).getByRole('radio', { name: /jp-p2-vol2-fake-c1/ });
+      expect((used as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('says so above the checkbox when the region has no picture', async () => {
+      const { group } = await previewOne('kr', [picture(JP_C1)]);
+      expect(names(group)).toEqual(['그림 없음']);
+      const line = within(group).getByText('이 지역 그림이 아직 없어요.');
+      const check = within(group).getByRole('checkbox', { name: '다른 지역 그림도 보기' });
+      expect(line.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('shows the error and keeps the last answer when the preview of a pick fails', async () => {
+      let calls = 0;
+      const { group } = await previewOne('kr', [picture(KR_C1)], {}, (request) => {
+        calls += 1;
+        if (calls === 2) return problem(500);
+        return Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        });
+      });
+      fireEvent.click(within(group).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        '미리보기를 불러오지 못했습니다.',
+      );
+      // The pick is not shown as made: no preview of it came back.
+      expect(screen.queryByRole('radio', { checked: true, name: 'kr-p2-vol2-fake-c1' })).toBeNull();
+    });
+  });
+
+  it('leaves a draft it cannot rewrite exactly as it is, and says so on a pick', async () => {
     const story =
       '{"kind":"main_story","startsAt":"2026-01-03T11:00+09:00","part":2,"volume":"Vol.2 가짜 편","chapter":1.0}';
     const text = `{"sourceUrl":"${URL_1}","noticeDate":"2026-01-01","noticeDate":"2026-01-01","entries":[${story}]}`;
-    const savedList: ScheduleList = {
-      ...EMPTY_LIST,
-      notices: [
-        {
-          ...NOTICE,
-          entries: [
-            {
-              kind: 'main_story',
-              startsAt: '2026-01-01T11:00+09:00',
-              part: 2,
-              volume: 'Vol.2 가짜 편',
-              chapter: 1,
-              pictureKey: 'stories/main-volume/fake-1',
-            },
-          ],
-        },
-      ],
-    };
-    const server = serve(
-      { 'POST /api/v1/admin/schedule/preview': () => Response.json(PREVIEW) },
-      () => savedList,
-    );
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) =>
+        Response.json({
+          notice: { ...NOTICE, entries: (request.body as { entries: unknown[] }).entries },
+          names: NAMES,
+        }),
+    });
     render(<App />);
-    await screen.findAllByRole('table', { name: /저장한 공지/ });
+    await screen.findByRole('textbox', { name: '초안(JSON)' });
     fireEvent.change(draftField(), { target: { value: text } });
     fireEvent.click(button('미리보기'));
-    await waitFor(() => expect(server.requests()).toContain('POST /api/v1/admin/schedule/preview'));
+    const pick = await screen.findByRole('group', { name: '2부 Vol.2 가짜 편 1장 그림' });
     expect(draftField().value).toBe(text);
-    expect(await screen.findByText(/그림을 자동으로 넣지 못했습니다/)).toBeTruthy();
+    expect(screen.queryByText(/그림을 넣지 못했습니다/)).toBeNull();
+
+    fireEvent.click(within(pick).getByRole('radio', { name: 'kr-p2-vol2-fake-c1' }));
+    expect(await screen.findByText(/그림을 넣지 못했습니다/)).toBeTruthy();
+    expect(draftField().value).toBe(text);
+    expect(server.sent.filter((request) => request.method === 'POST')).toHaveLength(1);
   });
 
   it('lists every refused field of a draft', async () => {
@@ -545,5 +708,331 @@ describe('AdminSchedulePage', () => {
     render(<App />);
     expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+});
+
+describe('AdminSchedulePage update notices', () => {
+  const STORED: UpdateNotice = {
+    id: 7,
+    title: '12월 3일 업데이트 안내',
+    region: 'kr',
+    noticeDate: '2026-12-03',
+    sourceUrl: URL_1,
+    itemCount: 3,
+  };
+
+  function section(): HTMLElement {
+    return screen.getByRole('region', { name: '업데이트 소식' });
+  }
+
+  function fill(title: string, url = URL_1) {
+    const area = within(section());
+    fireEvent.change(area.getByRole('textbox', { name: '제목' }), { target: { value: title } });
+    fireEvent.change(area.getByRole('textbox', { name: '공지 날짜' }), {
+      target: { value: '2026-12-05' },
+    });
+    fireEvent.change(area.getByRole('textbox', { name: '공지 주소' }), { target: { value: url } });
+  }
+
+  it("shows each Korean notice's schedule item count, and says when none is linked", async () => {
+    serve({
+      'GET /api/v1/admin/schedule/notices': () =>
+        Response.json([
+          STORED,
+          { ...STORED, id: 8, title: '주소가 다른 공지', sourceUrl: `${URL_1}/`, itemCount: 0 },
+          {
+            ...STORED,
+            id: 9,
+            title: '日本',
+            region: 'jp',
+            sourceUrl: 'https://bluearchive.jp/news/newsJump/1',
+            itemCount: 0,
+          },
+        ]),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      STORED.title,
+    );
+    const rows = [...section().querySelectorAll('.update-notice-row')];
+    expect(
+      rows.map((row) => row.querySelector('.update-notice-count')?.textContent ?? null),
+    ).toEqual([
+      '일정 3개',
+      '연결된 일정 없음',
+      // Japanese notices stay titles only on the home: no count.
+      null,
+    ]);
+  });
+
+  it('says a stored address is taken, naming the stored notice', async () => {
+    serve({
+      'GET /api/v1/admin/schedule/notices': () => Response.json([STORED]),
+      'POST /api/v1/admin/schedule/notices': () =>
+        Response.json(
+          {
+            title: 'Conflict',
+            status: 409,
+            detail: 'An update notice of that address is stored.',
+            code: 'updateNoticeDuplicate',
+            existing: STORED,
+          },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      STORED.title,
+    );
+    fill('다른 제목');
+    fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+
+    const alert = await within(section()).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '저장하지 못했습니다. 이미 등록된 공지 주소입니다: 2026-12-03 12월 3일 업데이트 안내. 고치려면 목록에서 수정을 눌러 주세요.',
+    );
+  });
+
+  it('names the notice the 409 carries when the list on the screen does not have it', async () => {
+    serve({
+      // A list from before someone else stored the address.
+      'GET /api/v1/admin/schedule/notices': () => Response.json([]),
+      'POST /api/v1/admin/schedule/notices': () =>
+        Response.json(
+          {
+            title: 'Conflict',
+            status: 409,
+            code: 'updateNoticeDuplicate',
+            existing: { ...STORED, title: '다른 사람이 올린 안내' },
+          },
+          { status: 409, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      '등록한 업데이트 소식이 없습니다.',
+    );
+    fill('다른 제목');
+    fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+
+    const alert = await within(section()).findByRole('alert');
+    expect(alert.textContent).toBe(
+      '저장하지 못했습니다. 이미 등록된 공지 주소입니다: 2026-12-03 다른 사람이 올린 안내. 고치려면 목록에서 수정을 눌러 주세요.',
+    );
+  });
+
+  it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {
+    const sent: unknown[] = [];
+    const server = serve({
+      'POST /api/v1/admin/schedule/notices': (request) => {
+        sent.push(request.body);
+        return Response.json({ ...STORED, id: sent.length }, { status: 201 });
+      },
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      '등록한 업데이트 소식이 없습니다.',
+    );
+    const add = () => fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+
+    fill('');
+    add();
+    expect((await within(section()).findByRole('alert')).textContent).toBe('제목을 입력해 주세요.');
+    fill('가'.repeat(201));
+    add();
+    expect((await within(section()).findByRole('alert')).textContent).toBe(
+      '제목은 200자까지입니다. 지금 201자입니다.',
+    );
+    expect(server.requests()).not.toContain('POST /api/v1/admin/schedule/notices');
+
+    fill('가');
+    add();
+    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
+    fill('가'.repeat(200));
+    add();
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent).toEqual([
+      { title: '가', region: 'kr', noticeDate: '2026-12-05', sourceUrl: URL_1 },
+      { title: '가'.repeat(200), region: 'kr', noticeDate: '2026-12-05', sourceUrl: URL_1 },
+    ]);
+  });
+});
+
+// Plan 2026-12-22-tactical-challenge-jp-forecast 3.4 "Admin".
+describe('the 전술 대회 anchor pick', () => {
+  const JP_URL = 'https://bluearchive.jp/news/newsJump/1';
+  const season = (anchor?: { eventId?: number; pickupStudents?: number[] }) => ({
+    kind: 'tactical_challenge',
+    startsAt: '2026-10-01T11:00+09:00',
+    season: 20,
+    mapKey: null,
+    ...(anchor ? { anchor } : {}),
+  });
+  const draft = (anchor?: { eventId?: number; pickupStudents?: number[] }) =>
+    JSON.stringify({
+      sourceUrl: JP_URL,
+      noticeDate: '2026-10-01',
+      region: 'jp',
+      entries: [season(anchor)],
+    });
+
+  it('writes exactly one anchor into the season, or none', () => {
+    expect(JSON.parse(withAnchor(draft(), 0, { eventId: 10844 }) ?? '').entries[0].anchor).toEqual({
+      eventId: 10844,
+    });
+    expect(
+      JSON.parse(withAnchor(draft({ eventId: 10844 }), 0, { pickupStudents: [10001] }) ?? '')
+        .entries[0].anchor,
+    ).toEqual({ pickupStudents: [10001] });
+    expect(
+      JSON.parse(withAnchor(draft({ eventId: 1 }), 0, undefined) ?? '').entries[0],
+    ).not.toHaveProperty('anchor');
+    // No such entry, or no change: the text as it is.
+    expect(withAnchor(draft(), 1, { eventId: 1 })).toBe(draft());
+    expect(withAnchor(draft({ eventId: 1 }), 0, { eventId: 1 })).toBe(draft({ eventId: 1 }));
+    // A text the rewrite would not keep (a repeated field): null.
+    expect(
+      withAnchor(draft().replace('"season":20', '"season":20,"season":20'), 0, { eventId: 1 }),
+    ).toBeNull();
+  });
+
+  it('writes the nth season by start only, when two entries share a season', () => {
+    const two = JSON.stringify({
+      sourceUrl: JP_URL,
+      noticeDate: '2026-10-01',
+      region: 'jp',
+      entries: [
+        { ...season(), startsAt: '2026-10-08T11:00+09:00' },
+        { ...season(), startsAt: '2026-10-01T11:00+09:00' },
+      ],
+    });
+    // The preview lists 10-01 first: its second pick is the draft's first entry.
+    const entries = JSON.parse(withAnchor(two, 1, { eventId: 1 }) ?? '').entries;
+    expect(entries[0].anchor).toEqual({ eventId: 1 });
+    expect(entries[1]).not.toHaveProperty('anchor');
+  });
+
+  it('offers the 미래시 events and pickups and the draft pickups, a rerun by its own ID', () => {
+    const options = anchorOptions(
+      [
+        item({
+          kind: 'event',
+          startsAt: '2026-12-20T02:00:00Z',
+          event: { eventId: 844, name: '시험이벤트', runType: 'rerun' },
+          pickups: [
+            {
+              state: 'forecast',
+              startsAt: '2026-12-20T02:00:00Z',
+              endsAt: null,
+              afterMaintenance: false,
+              late: false,
+              students: [{ id: 10002, name: '학생나', runType: 'first' }],
+            },
+          ],
+        } as Partial<ForecastItem>),
+      ],
+      [
+        {
+          kind: 'pickup',
+          startsAt: '2026-10-01T11:00+09:00',
+          endsAt: '2026-10-15T11:00+09:00',
+          afterMaintenance: false,
+          studentIds: [10001],
+          runType: 'first',
+          eventBound: null,
+        },
+      ],
+      NAMES,
+    );
+    expect(options.map((option) => [option.label, option.anchor])).toEqual([
+      ['기준 없음', undefined],
+      ['픽업 · 시로코 · 이 초안 2026년 10월 1일 (목) 11:00', { pickupStudents: [10001] }],
+      ['이벤트 · 시험이벤트 · 복각 · 한국 12/20', { eventId: 10844 }],
+      ['픽업 · 학생나 · 한국 12/20', { pickupStudents: [10002] }],
+    ]);
+  });
+
+  it('previews the draft again with the picked anchor', async () => {
+    const jpNotice = (anchor?: { eventId?: number }) =>
+      ({
+        sourceUrl: JP_URL,
+        noticeDate: '2026-10-01',
+        region: 'jp',
+        savedAt: null,
+        entries: [{ ...season(anchor), endsAt: null, afterMaintenance: false }],
+      }) as ScheduleNotice;
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) => {
+        const anchor = (request.body as { entries: { anchor?: { eventId?: number } }[] }).entries[0]
+          .anchor;
+        return Response.json({ notice: jpNotice(anchor), names: NAMES });
+      },
+      'GET /api/v1/forecast': () =>
+        Response.json(
+          sampleForecast({
+            items: [
+              item({
+                kind: 'event',
+                startsAt: '2026-12-20T02:00:00Z',
+                event: { eventId: 900, name: '시험이벤트', runType: 'first' },
+              } as Partial<ForecastItem>),
+            ],
+          }),
+        ),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: draft() } });
+    fireEvent.click(button('미리보기'));
+
+    const pick = await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+    expect(
+      (within(pick).getByRole('radio', { name: '기준 없음' }) as HTMLInputElement).checked,
+    ).toBe(true);
+    fireEvent.click(await within(pick).findByRole('radio', { name: /시험이벤트/ }));
+    await waitFor(() =>
+      expect(
+        (
+          within(screen.getByRole('group', { name: '전술 대회 시즌 20 기준' })).getByRole('radio', {
+            name: /시험이벤트/,
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
+    const sent = server.sent.filter((request) => request.url.endsWith('/preview'));
+    const last = sent.at(-1);
+    expect(((last as Sent).body as { entries: { anchor?: unknown }[] }).entries[0].anchor).toEqual({
+      eventId: 900,
+    });
+    expect(screen.getByRole('table', { name: /미리보기/ }).textContent).toContain(
+      '기준 이벤트 900 (900)',
+    );
+  });
+
+  it('hides the picks once the draft is edited, until the next preview', async () => {
+    serve({
+      'POST /api/v1/admin/schedule/preview': () =>
+        Response.json({
+          notice: {
+            sourceUrl: JP_URL,
+            noticeDate: '2026-10-01',
+            region: 'jp',
+            savedAt: null,
+            entries: [{ ...season(), endsAt: null, afterMaintenance: false }],
+          },
+          names: NAMES,
+        }),
+      'GET /api/v1/forecast': () => Response.json(sampleForecast({ items: [] })),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: draft() } });
+    fireEvent.click(button('미리보기'));
+    await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+
+    fireEvent.change(draftField(), { target: { value: `${draft()} ` } });
+    expect(screen.queryByRole('group', { name: '전술 대회 시즌 20 기준' })).toBeNull();
+    fireEvent.click(button('미리보기'));
+    await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
   });
 });

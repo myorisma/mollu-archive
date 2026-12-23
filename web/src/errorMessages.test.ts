@@ -42,6 +42,9 @@ const CODES: Record<ErrorCode, true> = {
   scheduleRejected: true,
   baselinesRejected: true,
   scheduleNoticeNotFound: true,
+  updateNoticeRejected: true,
+  updateNoticeDuplicate: true,
+  updateNoticeNotFound: true,
   writeSuspended: true,
 };
 const codes = Object.keys(CODES) as ErrorCode[];

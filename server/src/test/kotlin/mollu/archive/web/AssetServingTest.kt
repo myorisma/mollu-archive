@@ -75,6 +75,22 @@ abstract class AssetServingTest {
         }
     }
 
+    /** Review of PR 393: the dev store serves the brand SVG on the app origin, so it gets the CDN's CSP. */
+    @Test
+    fun `an asset carries the CDN's CSP that runs nothing, an SVG too`() {
+        root.resolve("objects/brand").createDirectories()
+        root.resolve("objects/$SVG_KEY").writeText(
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0"/></svg>""",
+        )
+        for (path in listOf("/images/$KEY", "/images/$SVG_KEY")) {
+            mockMvc.get(path).andExpect {
+                status { isOk() }
+                header { string("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox") }
+            }
+        }
+        mockMvc.get("/images/$SVG_KEY").andExpect { content { contentType("image/svg+xml") } }
+    }
+
     @Test
     fun `a missing asset and the store's own files are 404, never the screen`() {
         for (path in listOf(
@@ -94,6 +110,7 @@ abstract class AssetServingTest {
 
     companion object {
         const val KEY = "students/icon/91001-0123456789ab.webp"
+        const val SVG_KEY = "brand/x-white-0123456789ab.svg"
 
         /** `file:C:/…/x` on Windows, `file:/…/x` elsewhere: no trailing `/`. */
         fun withoutSlash(folder: Path): String = "file:" + folder.toAbsolutePath().toString().replace('\\', '/')

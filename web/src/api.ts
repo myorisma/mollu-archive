@@ -4,6 +4,13 @@ import type { components, operations } from './generated/api';
 
 export type StudentList = components['schemas']['StudentListResponse'];
 export type Student = components['schemas']['StudentResponse'];
+/** One student with the detail blocks (spec 8 `GET /students/{id}`; Step 12 plan A6.2). */
+export type StudentDetail = components['schemas']['StudentDetailResponse'];
+export type StudentSkill = components['schemas']['StudentSkillResponse'];
+export type StudentWeapon = components['schemas']['StudentWeaponResponse'];
+export type EquipmentSlot = components['schemas']['EquipmentSlotResponse'];
+export type StudentGear = components['schemas']['StudentGearResponse'];
+export type FavoriteGift = components['schemas']['FavoriteGiftResponse'];
 export type StudentExTag = components['schemas']['StudentExTag'];
 export type BossList = components['schemas']['BossListResponse'];
 export type Boss = components['schemas']['BossResponse'];
@@ -115,6 +122,9 @@ export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
 export type Baseline = components['schemas']['BaselineView'];
 export type BaselinesRequest = components['schemas']['BaselinesRequest'];
+// The home's 업데이트 소식 (plan 2026-12-22-home-update-news, 3.2).
+export type UpdateNotice = components['schemas']['UpdateNoticeView'];
+export type UpdateNoticeRequest = components['schemas']['UpdateNoticeRequest'];
 
 /**
  * problem+json as the server writes it: MVC's members, the `code` the screen switches on, and a
@@ -124,6 +134,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
   code?: unknown;
   errors?: unknown;
   currentRevision?: unknown;
+  existing?: unknown;
 };
 
 /**
@@ -131,7 +142,7 @@ type Problem = components['schemas']['ProblemDetail'] & {
  * filters' three (`SecurityProblems`), the account API's (`AccountError`), the tactic read's
  * `tacticNotFound` (plan step 7, section 3.3), and the tactic writes' and the tactic list's
  * (`TacticErrors`, plan step 8, section 4.5), with step 11's `invalidFilter` of the public list and
- * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), the passkeys' three (spec 8), the account settings' five (spec 8, step 13), and the confirmed schedule admin API's three.
+ * `tacticHidden` of the fork (plan step 11, sections 4 and 6.1), the passkeys' three (spec 8), the account settings' five (spec 8, step 13), and the confirmed schedule admin API's six (three of them the update notices').
  */
 export type ErrorCode =
   | 'unauthenticated'
@@ -174,6 +185,9 @@ export type ErrorCode =
   | 'scheduleRejected'
   | 'baselinesRejected'
   | 'scheduleNoticeNotFound'
+  | 'updateNoticeRejected'
+  | 'updateNoticeDuplicate'
+  | 'updateNoticeNotFound'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -183,6 +197,8 @@ export type TacticRefusal = {
   errors?: readonly TacticError[];
   /** The tactic's revision now, which a `revisionConflict` carries when the server knows it. */
   currentRevision?: number | null;
+  /** The stored notice an `updateNoticeDuplicate` names. */
+  existing?: UpdateNotice | null;
 };
 
 /**
@@ -195,6 +211,8 @@ export class ApiError extends Error {
   readonly code: string | null;
   readonly errors: readonly TacticError[];
   readonly currentRevision: number | null;
+  /** The stored update notice of a 409 `updateNoticeDuplicate`, or null. */
+  readonly existing: UpdateNotice | null;
   /** The seconds a 429 says to wait (`Retry-After`), or null. */
   readonly retryAfter: number | null;
 
@@ -210,6 +228,7 @@ export class ApiError extends Error {
     this.code = code;
     this.errors = refusal.errors ?? [];
     this.currentRevision = refusal.currentRevision ?? null;
+    this.existing = refusal.existing ?? null;
     this.retryAfter = retryAfter;
   }
 }
@@ -226,6 +245,17 @@ function tacticErrors(value: unknown): TacticError[] {
   );
 }
 
+/** A problem's `existing` when it has the shape of an [UpdateNotice], else null. */
+function updateNoticeOf(value: unknown): UpdateNotice | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const notice = value as Record<string, unknown>;
+  return typeof notice.title === 'string' &&
+    typeof notice.noticeDate === 'string' &&
+    typeof notice.sourceUrl === 'string'
+    ? (value as UpdateNotice)
+    : null;
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   let code: string | null = null;
   const refusal: TacticRefusal = {};
@@ -237,6 +267,7 @@ async function toApiError(response: Response): Promise<ApiError> {
       if (Number.isSafeInteger(problem.currentRevision)) {
         refusal.currentRevision = problem.currentRevision as number;
       }
+      refusal.existing = updateNoticeOf(problem.existing);
     } catch {
       // Not readable: the status alone.
     }
@@ -264,6 +295,11 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 /** Every student, in id order. The screen sorts by name itself. */
 export function fetchStudents(signal?: AbortSignal): Promise<StudentList> {
   return getJson<StudentList>('/api/v1/students', signal);
+}
+
+/** @throws ApiError 404 `studentNotFound` for a student the list does not return. */
+export function fetchStudent(id: number, signal?: AbortSignal): Promise<StudentDetail> {
+  return getJson<StudentDetail>(`/api/v1/students/${id}`, signal);
 }
 
 export function fetchBosses(signal?: AbortSignal): Promise<BossList> {
@@ -570,9 +606,15 @@ export function saveMyStudents(students: readonly MyStudentInput[]): Promise<MyS
   return sendJson<MyStudents>('PUT', '/api/v1/me/students', { students });
 }
 
-/** Adds students not owned yet at their initial grade, 모집한 날 today (a grey card's press). */
-export function addMyStudents(studentIds: readonly number[]): Promise<MyStudents> {
-  return sendJson<MyStudents>('POST', '/api/v1/me/students/add', { studentIds });
+/**
+ * Adds students not owned yet: by default at their initial grade, 모집한 날 today (a grey card's
+ * press); the record's New students at ★3 on the banner's start (old-rule plan 7.3).
+ */
+export function addMyStudents(
+  studentIds: readonly number[],
+  values: { star?: number; recruitedOn?: string } = {},
+): Promise<MyStudents> {
+  return sendJson<MyStudents>('POST', '/api/v1/me/students/add', { studentIds, ...values });
 }
 
 /**
@@ -832,7 +874,7 @@ export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
   await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
 }
 
-/** The uploaded main story volume pictures a main story entry's `pictureKey` may name (spec 8). */
+/** The uploaded main story chapter key art a main story entry's `pictureKey` may name (spec 8, 11.1). */
 export function fetchMainStoryPictures(signal?: AbortSignal): Promise<MainStoryPicture[]> {
   return getJson<MainStoryPicture[]>(`${SCHEDULE}/main-story-pictures`, signal);
 }
@@ -848,6 +890,34 @@ export function fetchBaselines(signal?: AbortSignal): Promise<Baselines> {
  */
 export function saveBaselines(request: BaselinesRequest): Promise<Baselines> {
   return sendJson<Baselines>('PUT', `${SCHEDULE}/baselines`, request);
+}
+
+/** The update notices, the newest notice date first. */
+export function fetchUpdateNotices(signal?: AbortSignal): Promise<UpdateNotice[]> {
+  return getJson<UpdateNotice[]>(`${SCHEDULE}/notices`, signal);
+}
+
+/**
+ * Adds an update notice.
+ *
+ * @throws ApiError 400 `updateNoticeRejected` with its `errors`, 409 `updateNoticeDuplicate`.
+ */
+export function addUpdateNotice(request: UpdateNoticeRequest): Promise<UpdateNotice> {
+  return sendJson<UpdateNotice>('POST', `${SCHEDULE}/notices`, request);
+}
+
+/**
+ * Replaces an update notice's fields.
+ *
+ * @throws ApiError 400 `updateNoticeRejected`, 409 `updateNoticeDuplicate`, 404 `updateNoticeNotFound`.
+ */
+export function editUpdateNotice(id: number, request: UpdateNoticeRequest): Promise<UpdateNotice> {
+  return sendJson<UpdateNotice>('PUT', `${SCHEDULE}/notices/${id}`, request);
+}
+
+/** @throws ApiError 404 `updateNoticeNotFound`. */
+export async function deleteUpdateNotice(id: number): Promise<void> {
+  await send('DELETE', `${SCHEDULE}/notices/${id}`);
 }
 
 // 그림 지우기 (spec 8; card pictures plan 8, PR 7). Admins only.
@@ -950,6 +1020,8 @@ export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
 export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
 export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
 export type RecruitmentRecordRequest = components['schemas']['RecruitmentRecordRequest'];
+export type RecruitmentSettings = components['schemas']['RecruitmentSettings'];
+export type AddNewStudents = RecruitmentList['addNewStudents'];
 export type RecruitmentWarning = components['schemas']['RecruitmentWarning'];
 export type StackPrefill = components['schemas']['StackPrefill'];
 
@@ -998,9 +1070,18 @@ export function saveRecruitmentRecord(
   );
 }
 
-/** 천장 결과 자동 계산 (63.7): saved, and every record recalculated. */
-export function saveRecruitmentSettings(pityAuto: boolean): Promise<{ pityAuto: boolean }> {
-  return sendJson<{ pityAuto: boolean }>('PUT', '/api/v1/me/recruitment/settings', { pityAuto });
+/**
+ * 천장 결과 자동 계산 (63.7; every record recalculated) and New 학생을 내 학생에 (72.6): only the
+ * values given change.
+ */
+export function saveRecruitmentSettings(
+  settings: RecruitmentSettings,
+): Promise<Required<RecruitmentSettings>> {
+  return sendJson<Required<RecruitmentSettings>>(
+    'PUT',
+    '/api/v1/me/recruitment/settings',
+    settings,
+  );
 }
 
 export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {

@@ -456,3 +456,69 @@ test.describe('centring', () => {
     });
   }
 });
+
+// The /references links: the external icon and the words in a 44px box (direction.md 4.6, 5.12),
+// standing in their item's sentence. The words sit on the sentence's baseline, as any word on the
+// line (the box once took its baseline from the icon's bottom and drew them 4px high, 2026-12-22).
+// A zero-size inline-block sits with its bottom on the baseline of the line it is on: one goes
+// right before the link, kept on the link's line, and one goes before the link's words.
+for (const width of [390, 1440]) {
+  test(`at ${width} the references links sit on their sentence's baseline`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/references');
+    const links = page.locator('main .references a');
+    await expect(links).toHaveCount(5);
+    await page.evaluate(() => document.fonts.ready);
+    await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
+    const rows = await links.evaluateAll((anchors) => {
+      const probe = () => {
+        const element = document.createElement('span');
+        element.style.cssText = 'display: inline-block; width: 0; height: 0;';
+        return element;
+      };
+      const heights = anchors.map((a) => a.getBoundingClientRect().height);
+      // A link with words before it in its item, as the font license's has none.
+      const inSentence = anchors.map((a) => {
+        const before = document.createRange();
+        before.setStart(a.parentElement as HTMLElement, 0);
+        before.setEndBefore(a);
+        return before.toString().trim() !== '';
+      });
+      return anchors.map((a, index) => {
+        const name = a.textContent?.trim() ?? '';
+        const outer = probe();
+        const keep = document.createElement('span');
+        keep.style.whiteSpace = 'nowrap';
+        a.before(keep);
+        keep.append(outer, a);
+        const words = [...a.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        ) as Text;
+        const inner = probe();
+        const wrap = document.createElement('span');
+        words.before(wrap);
+        wrap.append(inner, words);
+        return {
+          name,
+          inSentence: inSentence[index],
+          height: heights[index],
+          off: inner.getBoundingClientRect().bottom - outer.getBoundingClientRect().bottom,
+        };
+      });
+    });
+    expect(rows.filter((row) => row.inSentence).map((row) => row.name)).toEqual([
+      'SchaleDB',
+      '몰루로그',
+      '아카라이브 블루 아카이브 채널',
+      '나무위키',
+    ]);
+    for (const row of rows) {
+      expect(row.height, `${row.name}: the box's height`).toBeGreaterThanOrEqual(44);
+      expect
+        .soft(Math.abs(row.off), `${row.name}: the words sit ${-row.off}px above the baseline`)
+        .toBeLessThan(1);
+    }
+  });
+}

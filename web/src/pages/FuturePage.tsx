@@ -10,6 +10,7 @@ import {
 import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { useIcons } from '../components/GameIcons';
+import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
@@ -108,8 +109,14 @@ export function FuturePage() {
 }
 
 function ForecastGroupsView({ forecast: all, now }: { forecast: Forecast; now: Date }) {
-  // No maintenance row or bar: the home has the maintenance line (spec 4.1, 2026-12-15).
-  const forecast = { ...all, items: all.items.filter((item) => item.kind !== 'maintenance') };
+  // No maintenance row or bar: the home has the maintenance line (spec 4.1, 2026-12-15). No
+  // 전술 대회 either: its seasons are long, and the home's 전술 대회 panel shows them (plan 5, 2026-12-22).
+  const forecast = {
+    ...all,
+    items: all.items.filter(
+      (item) => item.kind !== 'maintenance' && item.kind !== 'tactical_challenge',
+    ),
+  };
   const groups = groupForecast(forecast);
   // The next Total and Grand Assault carry a badge in their own rows (43.5 item 1).
   const next = new Set(
@@ -522,12 +529,11 @@ function FutureTitle({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      <button
+      <HelpButton
+        kind="page"
         ref={button}
-        type="button"
-        className="future-help-button"
-        aria-label="미래시 안내"
-        aria-expanded={open !== null}
+        label="미래시 도움말"
+        expanded={open !== null}
         aria-controls={id}
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse' && !open) setOpen('hover');
@@ -536,9 +542,7 @@ function FutureTitle({ children }: { children: ReactNode }) {
           // A click on a hover's bubble keeps it: it becomes a press (QA of PR 255).
           setOpen(open === null || open === 'hover' ? 'press' : null);
         }}
-      >
-        <span aria-hidden="true">?</span>
-      </button>
+      />
       {open && (
         <div id={id} role="note" className="future-help">
           {INTRO.map((sentence) => {

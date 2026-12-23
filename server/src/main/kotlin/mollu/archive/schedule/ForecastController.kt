@@ -250,23 +250,32 @@ class ForecastService(
                 startsBy = item.startsBy,
                 timeAttacks = item.timeAttacks.map { timeAttack(it, null) },
                 welfareStudents = item.welfareStudents.map { student(it) },
-                tacticalChallenge = (details as? TacticalChallengeDetails)?.let { tacticalChallenge(it) },
+                tacticalChallenge =
+                    (details as? TacticalChallengeDetails)?.let {
+                        tacticalChallenge(
+                            it,
+                            item.endForecast,
+                        )
+                    },
             )
         }
 
         /** Design standard 52.6: the map of the key, else the hidden map, else the lobby tile. */
-        private fun tacticalChallenge(details: TacticalChallengeDetails) =
-            ForecastTacticalChallengeResponse(
-                season = details.season,
-                mapKey = details.mapKey,
-                terrain = details.terrain,
-                mapUrl =
-                    listOfNotNull(
-                        details.mapKey?.lowercase(),
-                        RaidPictureKind.ARENA_OBSCURED,
-                        RaidPictureKind.ARENA_TILE,
-                    ).firstNotNullOfOrNull { raidPicture(RaidPictureKind.ARENA_MAP, it) },
-            )
+        private fun tacticalChallenge(
+            details: TacticalChallengeDetails,
+            endForecast: Boolean,
+        ) = ForecastTacticalChallengeResponse(
+            season = details.season,
+            mapKey = details.mapKey,
+            terrain = details.terrain,
+            mapUrl =
+                listOfNotNull(
+                    details.mapKey?.lowercase(),
+                    RaidPictureKind.ARENA_OBSCURED,
+                    RaidPictureKind.ARENA_TILE,
+                ).firstNotNullOfOrNull { raidPicture(RaidPictureKind.ARENA_MAP, it) },
+            endForecast = endForecast,
+        )
 
         private fun raidPicture(
             kind: RaidPictureKind,

@@ -56,7 +56,10 @@ sealed interface ScheduleEntryInput {
     @get:Schema(format = "date-time", example = "2026-01-02T15:00+09:00")
     val startsAt: String
 
-    /** As [startsAt]; null only for what has no end (a main story chapter, an event made permanent). */
+    /**
+     * As [startsAt]; null only for what has no end (a main story chapter, an event made permanent, a
+     * 전술 대회 season that runs until the next one starts).
+     */
     @get:Schema(format = "date-time")
     val endsAt: String?
 
@@ -82,7 +85,7 @@ sealed interface ScheduleEntryInput {
         val volumeOriginal: String? = null,
         /** The Japanese original of a provisional [chapterTitle]. */
         val chapterTitleOriginal: String? = null,
-        /** The volume picture, `stories/main-volume/<slug>`, one that is uploaded. */
+        /** The chapter key art, `stories/main-chapter/<name>`, one that is uploaded and not taken down. */
         val pictureKey: String? = null,
     ) : ScheduleEntryInput
 
@@ -172,6 +175,11 @@ sealed interface ScheduleEntryInput {
         val season: Int,
         /** Optional: the season's map, one of the twelve keys, only when the notice names it. */
         val mapKey: String?,
+        /**
+         * A `jp` entry only, optional: exactly one of `eventId` and `pickupStudents`, the content
+         * of the same Japanese update (plan 2026-12-22 3.1). Refused on a `kr` entry.
+         */
+        val anchor: TacticalChallengeAnchor? = null,
     ) : ScheduleEntryInput
 
     @JsonTypeName("maintenance")
@@ -272,7 +280,14 @@ sealed interface ScheduleEntryInput {
                 }
 
                 is TacticalChallengeDetails -> {
-                    TacticalChallenge(startsAt, endsAt, afterMaintenance, details.season, details.mapKey)
+                    TacticalChallenge(
+                        startsAt,
+                        endsAt,
+                        afterMaintenance,
+                        details.season,
+                        details.mapKey,
+                        details.anchor,
+                    )
                 }
 
                 MaintenanceDetails -> {

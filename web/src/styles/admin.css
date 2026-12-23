@@ -257,6 +257,22 @@
   color: var(--ink-muted);
 }
 
+/* The notice title sits in a line of text: Bold, as links inside sentences are (WCAG 1.4.1). */
+.update-notice-row a {
+  font-weight: 700;
+}
+
+/* 업데이트 공지: a Korean notice's schedule items under the same address (design 71.6); 0 warns. */
+.update-notice-count {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.update-notice-count.is-none {
+  color: var(--warn);
+}
+
 .schedule-notice {
   display: grid;
   gap: var(--space-2);
@@ -318,14 +334,35 @@
   object-position: left;
 }
 
+/* The name takes one line (ellipsis, the full name in its title); the region tag and picture sit under it. */
 .schedule-picture-pick label {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
   min-height: 44px;
 }
 
+.schedule-picture-pick label > input {
+  grid-row: 1;
+}
+
+.schedule-picture-key {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-picture-extra {
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .schedule-picture-pick .schedule-picture {
+  min-width: 0;
   height: 44px;
   margin-top: 0;
 }

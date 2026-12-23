@@ -4,7 +4,9 @@ import mollu.archive.recruitment.RecruitmentPity.Derived
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The 천장 rules (recruitment record plan 5): every case of 5.2–5.4, the official example first.
@@ -154,18 +156,42 @@ class RecruitmentPityTest {
     private val all = listOf(before, straddling, first, second, limited, third)
 
     @Test
-    fun `a banner before 2026-11-10 or straddling it is manual, with no start stack`() {
+    fun `a banner before 2026-11-10 follows the old rule - no stack, every pulled pickup 그냥 나옴, nothing manual`() {
         val book =
             RecruitmentBook(
                 all,
-                listOf(record(1, 50, 30, pickup, start = 5, typed = true), record(2, 40, 12, pickup)),
+                listOf(
+                    record(
+                        1,
+                        50,
+                        30,
+                        pickup,
+                        pickup,
+                        start = 5,
+                        typed = true,
+                        ownTag = PityTag.CEILING,
+                        ownFailures = 2,
+                    ),
+                    record(2, 40, 12, pickup),
+                ),
                 true,
             )
         val (old, straddle) = book.evaluate()
-        assertEquals(ManualReason.BEFORE_RULE, old.manualReason)
-        assertEquals(PitySource.MANUAL, old.mode)
+        assertEquals(PitySource.AUTO, old.mode)
+        assertNull(old.manualReason)
         assertNull(old.startStack)
         assertNull(old.endStack)
+        assertEquals(listOf(PityTag.NATURAL, PityTag.NATURAL), old.entries.map { it.tag })
+        assertEquals(listOf(PitySource.AUTO, PitySource.AUTO), old.entries.map { it.source })
+        assertEquals(0, old.halfFailures)
+        assertNull(old.derivedHalfFailures)
+        assertEquals(emptyList(), old.warnings)
+        // A save drops the new rule's own values on an old banner.
+        val saved = book.withoutEchoes(record(1, 50, null, pickup, ownTag = PityTag.HALF, ownFailures = 1))
+        assertEquals(listOf(EntryFacts(pickup)), saved.entries)
+        assertNull(saved.ownHalfFailures)
+        assertEquals(false, book.withoutEchoes(record(1, 50, null).copy(ownChoice = true)).ownChoice)
+
         assertEquals(ManualReason.STRADDLES_RULE, straddle.manualReason)
         assertNull(straddle.startStack)
         // The straddling banner keeps its end stack: the next banner starts from it.
@@ -178,10 +204,61 @@ class RecruitmentPityTest {
     fun `the rule starts with the 2026-11-10 maintenance - the periods ending at 10 59 that day are before it`() {
         val ending = banner(1, "2026-10-27T02:00:00Z", "2026-11-10T01:59:00Z")
         val starting = banner(2, "2026-11-10T02:00:00Z", "2026-11-17T01:59:00Z")
-        val book = RecruitmentBook(listOf(ending, starting), listOf(record(1, 10, 0)), true)
-        assertEquals(ManualReason.BEFORE_RULE, book.evaluate().single().manualReason)
+        val book =
+            RecruitmentBook(listOf(ending, starting), listOf(record(1, 10, 0, pickup, ownTag = PityTag.HALF)), true)
+        assertEquals(
+            PityTag.NATURAL,
+            book
+                .evaluate()
+                .single()
+                .entries
+                .single()
+                .tag,
+        )
         // So the banner after the maintenance is the scope's first: it starts from 0.
         assertEquals(StackPrefill(0, null), book.prefill(2, Instant.EPOCH))
+    }
+
+    @Test
+    fun `the old rule holds for a period ending at 11 00 KST exactly, and not for one starting then`() {
+        assertTrue(RecruitmentPity.oldRule(Instant.parse("2026-11-10T02:00:00Z")))
+        assertTrue(RecruitmentPity.oldRule(Instant.parse("2026-11-10T01:59:59Z")))
+        assertFalse(RecruitmentPity.oldRule(Instant.parse("2026-11-10T02:00:01Z")))
+        val ending = banner(1, "2026-10-27T02:00:00Z", "2026-11-10T02:00:00Z")
+        val starting = banner(2, "2026-11-10T02:00:00Z", "2026-11-24T02:00:00Z")
+        val book = RecruitmentBook(listOf(ending, starting), listOf(record(1, 10, 3, pickup), record(2, 10, 3)), true)
+        val (old, new) = book.evaluate()
+        assertNull(old.endStack)
+        assertEquals(PityTag.NATURAL, old.entries.single().tag)
+        assertEquals(3, new.endStack)
+        assertEquals(StackPrefill(0, null), new.prefill)
+    }
+
+    @Test
+    fun `old-rule exchanges - 200 points each, at most floor(points over 200), the leftover toward the next`() {
+        // (points, exchanges) to (pointsLeft, canExchange, warning value).
+        val cases =
+            listOf(
+                Triple(0, 0, Triple(0, false, null)),
+                Triple(199, 0, Triple(199, false, null)),
+                Triple(200, 0, Triple(200, true, null)),
+                Triple(199, 1, Triple(0, false, 0)),
+                Triple(200, 1, Triple(0, false, null)),
+                Triple(399, 1, Triple(199, false, null)),
+                Triple(400, 1, Triple(200, true, null)),
+                Triple(400, 2, Triple(0, false, null)),
+                Triple(400, 3, Triple(0, false, 2)),
+                Triple(1000, 2, Triple(600, true, null)),
+            )
+        for ((points, count, expected) in cases) {
+            val exchanges = RecruitmentPity.exchanges(points, count)
+            assertEquals(
+                expected,
+                Triple(exchanges.pointsLeft, exchanges.canExchange, exchanges.warning?.value),
+                "$points points, $count exchanges",
+            )
+            exchanges.warning?.let { assertEquals(WarningCode.EXCHANGES_BEYOND_POINTS, it.code) }
+        }
     }
 
     @Test
@@ -322,15 +399,10 @@ class RecruitmentPityTest {
     }
 
     @Test
-    fun `a ★3 count that differs from the students named is a warning`() {
+    fun `a stored ★3 count that differs from the students named warns no more`() {
         val evaluation =
             RecruitmentBook(all, listOf(record(3, 70, 7, pickup, start = 37, typed = true).copy(star3Count = 2)), true)
-        assertEquals(
-            listOf(
-                RecruitmentWarning(WarningCode.STAR3_COUNT_MISMATCH, value = 1),
-            ),
-            evaluation.evaluate()[0].warnings,
-        )
+        assertEquals(emptyList(), evaluation.evaluate()[0].warnings)
     }
 
     @Test

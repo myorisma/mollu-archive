@@ -15,9 +15,11 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   unknownKind: '알 수 없는 종류(kind)입니다.',
   invalidSourceUrl: '공지 주소가 그 지역의 공식 공지 주소로 시작하지 않습니다.',
   invalidDate: '날짜는 YYYY-MM-DD 형식의 실제 날짜여야 합니다.',
+  futureDate: '오늘보다 늦은 날짜입니다.',
   noEntries: '항목이 하나도 없습니다.',
   tooMany: '개수가 너무 많습니다.',
-  kindNotForRegion: '일본 공지에서는 메인 스토리, 종합전술시험, 제약해제결전, 픽업만 옮깁니다.',
+  kindNotForRegion:
+    '일본 공지에서는 메인 스토리, 종합전술시험, 제약해제결전, 픽업, 전술 대회만 옮깁니다.',
   invalidTime: '시각은 +09:00이 붙은 한국 시각(예: 2026-01-02T15:00+09:00)이어야 합니다.',
   endNotAfterStart: '종료 시각이 시작 시각보다 늦어야 합니다.',
   endRequired: '이 종류는 종료 시각이 있어야 합니다.',
@@ -28,9 +30,12 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   unknownBoss: '없는 보스입니다.',
   contentNotForBoss: '이 보스에는 그 콘텐츠가 없습니다.',
   unknownEvent: '이벤트 일정에 없는 이벤트 번호입니다.',
+  unknownPicture:
+    '올라간 장 그림이 아닙니다(예전 권 그림 포함). 초안에서 pictureKey 줄을 지우고 미리보기한 뒤 그림을 다시 골라 주세요.',
   rerunIdNotRerun: '10001~19999의 이벤트 번호(복각의 번호)는 runType이 rerun이어야 합니다.',
   detailsMismatch: '기록에 있는 같은 번호와 종류·지형·방어 타입이 다릅니다.',
   noEventToBind: '같은 시각에 시작하는 이벤트 항목이 꼭 하나 있어야 합니다.',
+  anchorNotForRegion: '기준(anchor)은 일본 공지의 전술 대회 항목에만 넣습니다.',
   noRecords: '아직 일본 기록이 없어 기준일을 정할 수 없습니다.',
   notBeforeFirstRecordedDay: '기록 시작일보다 이른 날이어야 합니다.',
   noBackfilledEntries: '이 날부터 기록 시작일 사이에 채운 일본 항목이 없습니다.',
@@ -186,13 +191,29 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
             : '';
       return `${students}${run}${bound}`;
     }
-    case 'tactical_challenge':
-      return `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
+    case 'tactical_challenge': {
+      const map = `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
+      return entry.anchor ? `${map} · 기준 ${anchorText(entry.anchor, names)}` : map;
+    }
     case 'maintenance':
       return '점검 시간';
     case 'other':
       return entry.label;
   }
+}
+
+/**
+ * A 전술 대회 season's anchor (plan 2026-12-22 3.1): "이벤트 {name} ({id})", or "픽업 {names}".
+ */
+export function anchorText(
+  anchor: NonNullable<Extract<ScheduleEntry, { kind: 'tactical_challenge' }>['anchor']>,
+  names: ScheduleNames,
+): string {
+  if (anchor.eventId != null) {
+    const name = names.events.find((event) => event.id === anchor.eventId)?.name;
+    return `이벤트 ${name ?? anchor.eventId} (${anchor.eventId})`;
+  }
+  return `픽업 ${(anchor.pickupStudents ?? []).map((id) => studentName(names, id)).join(', ')}`;
 }
 
 /** The region of a notice, as its tag says it. */

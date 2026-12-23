@@ -28,6 +28,7 @@
 
 .rr-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -36,6 +37,8 @@
 
 .page .rr-head h1 {
   margin: 0;
+  /* One line: 기록하기 drops below instead of squeezing the title (rule: names on one line). */
+  white-space: nowrap;
 }
 
 .rr-back {
@@ -119,7 +122,45 @@
     grid-area: stats;
   }
 
-  .rr-list-columns > .rr-setting {
+  .rr-list-columns > .rr-settings-side {
+    grid-area: setting;
+  }
+}
+
+/* From 40rem to under 64rem (63.3, user 2026-12-22): 모집 스택 and 통계 share one row, half each,
+   stretched to the taller one and read as one surface joined by a 1px divider. The markup keeps
+   the phone order. With no record there is no 통계, so the stacks keep the whole row. */
+@container rr (40rem <= inline-size < 64rem) {
+  .rr-list-columns:not(.is-empty) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0;
+    grid-template-areas:
+      "stack stats"
+      "records records"
+      "setting setting";
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-stacks {
+    grid-area: stack;
+    align-self: stretch;
+    border-inline-end-width: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-stats {
+    grid-area: stats;
+    align-self: stretch;
+    border-inline-start-color: var(--line);
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-records {
+    grid-area: records;
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-settings-side {
     grid-area: setting;
   }
 }
@@ -198,6 +239,21 @@
 .rr-gauge-foot {
   color: var(--ink-muted);
   font-size: var(--size-2xs);
+}
+
+/* The list's foot (63.2): the scope's banners as tags, the distance to the next mark in the scope
+   colour. */
+.rr-gauge-tags {
+  display: flex;
+  align-self: center;
+  gap: 6px;
+}
+
+.rr-gauge-to {
+  color: var(--scope);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .rr-gauge-value {
@@ -336,61 +392,159 @@
   }
 }
 
-/* The record card (63.4): a raised card, the portrait and the text. */
+/* The records of one event (63.4 rework): the head with the key art and the name, the cards under
+   it behind a line. */
+.rr-event-group {
+  display: grid;
+  gap: 10px;
+}
+
+.rr-event-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+}
+
+.rr-event-head.is-none {
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+}
+
+.rr-event-art {
+  flex: none;
+  width: 136px;
+  aspect-ratio: 612 / 288;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  object-fit: contain;
+  background: var(--fog);
+}
+
+/* A block, not a flex box: only a block draws the "…" of a cut name (63.0). */
+.rr-event-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rr-event-group > .rr-cards {
+  margin-inline-start: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--line-strong);
+}
+
+@container rr (inline-size < 30rem) {
+  .rr-event-art {
+    width: 96px;
+  }
+
+  .rr-event-group > .rr-cards {
+    margin-inline-start: 4px;
+    padding-inline-start: 10px;
+  }
+}
+
+/* The record card (63.4): a raised card, the portrait and the text, the ★3 under them. */
 .rr-card {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
+  grid-template-columns: 5rem minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-4);
   border: 1px solid var(--surface-edge);
   border-radius: var(--radius-surface);
   background: var(--surface);
   box-shadow: var(--shadow-surface);
-}
-
-.rr-portrait {
-  position: relative;
-  display: block;
-  width: 84px;
-  height: 100px;
-  overflow: hidden;
-  box-sizing: border-box;
-  border-bottom: 3px solid var(--scope);
-  border-radius: var(--radius-m);
-  background: var(--face-ground);
-}
-
-.rr-portrait > img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 0;
-}
-
-.rr-portrait.is-face > img {
-  inset: 19%;
-  width: 62%;
-  height: auto;
-  border-radius: 6px;
+  /* A shorter card beside a taller one keeps its rows together at the top (design, 1920). */
+  align-content: start;
 }
 
 @container rr (inline-size < 30rem) {
   .rr-card {
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: 4.5rem minmax(0, 1fr);
     gap: var(--space-3);
     padding: var(--space-3);
   }
 
-  .rr-portrait {
-    width: 64px;
-    height: 78px;
+  .rr-left {
+    --portrait-width: 4.5rem;
   }
+}
+
+/* The banner kind's rim (63.4 "Kind rim"): on the left portrait and on the obtained pickup's tile,
+   the frame 3px in. */
+.rr-kind-regular {
+  --rim-top: var(--rim-regular-top);
+  --rim-foot: var(--rim-regular-foot);
+}
+
+.rr-kind-limited {
+  --rim-top: var(--rim-limited-top);
+  --rim-foot: var(--rim-limited-foot);
+}
+
+.rr-kind-fes {
+  --rim-top: var(--rim-fes-top);
+  --rim-foot: var(--rim-fes-foot);
+}
+
+.rr-kind-archive {
+  --rim-top: var(--rim-archive-top);
+  --rim-foot: var(--rim-archive-foot);
+}
+
+.rr-left .portrait-pic,
+.rr-stars .portrait:has(.rr-pu) .portrait-pic {
+  background: linear-gradient(to bottom, var(--rim-top), var(--rim-foot));
+}
+
+.rr-left .portrait-frame,
+.rr-stars .portrait:has(.rr-pu) .portrait-frame {
+  inset: 3px;
+}
+
+/* Every ★3 (63.4 rework), under a dashed rule across the whole card. */
+.rr-stars {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--line);
+}
+
+/* Pick Up! (54.x sprite) at the picture's lower left, tilted like New, 7px out. */
+.rr-pu {
+  position: absolute;
+  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 27px);
+  left: -7px;
+  z-index: 2;
+  height: 27px;
+  transform: rotate(-6deg);
+  transform-origin: left bottom;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+  pointer-events: none;
+}
+
+/* Without the picture: the words, white on a navy stroke, as the 미래시 Pick Up! (55.1 A). */
+.rr-pu.is-text {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 27px;
+  white-space: nowrap;
+  -webkit-text-stroke: 3px #1c3d6b;
+  paint-order: stroke fill;
 }
 
 .rr-card-text {
   display: grid;
+  align-content: start;
   gap: 6px;
   min-width: 0;
 }
@@ -418,6 +572,12 @@
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The card name is an h4 under the event's h3 (WCAG 1.3.1); it keeps the h3 look (base.css). */
+.page .rr-name {
+  letter-spacing: var(--tracking-short);
+  line-height: 1.2;
 }
 
 .page .rr-name.is-long {
@@ -487,29 +647,15 @@
   white-space: nowrap;
 }
 
-/* Row 2: the type chips, the scope, the day (63.4). */
+/* Row 2: the kind and scope tags, the day (63.4 rework). */
 .rr-card-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px var(--space-2);
+  gap: 6px var(--space-2);
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--size-2xs);
-}
-
-.rr-type {
-  padding: 1px 6px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  background: var(--mist);
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.rr-type.is-rerun {
-  border-color: var(--line-strong);
-  background: none;
 }
 
 /* Row 3: the total, the split and the gems. */
@@ -529,96 +675,21 @@
   font-weight: 700;
 }
 
-/* Row 4: the ★3 students as chips. */
-.rr-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rr-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 1px 10px 1px 2px;
-  box-sizing: border-box;
-  border: 2px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--fog);
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.rr-chip:not(:has(.rr-chip-face)) {
-  padding-inline-start: 10px;
-}
-
-.rr-chip.is-pickup {
-  border-color: var(--scope);
-}
-
+/* A face icon in a round chip (the form's rows and picks). */
 .rr-chip-face {
   border-radius: 50%;
   background: var(--face-ground);
 }
 
-.rr-chip-word {
-  color: var(--ink-muted);
-  font-weight: 500;
-}
-
-.rr-chip.is-pickup .rr-chip-word {
-  color: var(--scope);
-  font-weight: 700;
-}
-
-/* Row 5: the result as slanted tags (−10°), then the stack and the notes. */
+/* Row 5: the result as shared tags (69), then the stack and the notes. */
 .rr-result {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px var(--space-3);
+  gap: 6px var(--space-2);
   margin: 0;
   color: var(--ink-muted);
   font-size: var(--size-2xs);
-}
-
-.rr-tag {
-  display: inline-block;
-  padding: 3px 10px;
-  transform: skewX(-10deg);
-  border: 1px solid var(--ink);
-  border-radius: 3px;
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.rr-tag > span {
-  display: inline-block;
-  transform: skewX(10deg);
-}
-
-.rr-tag.is-half {
-  border-color: var(--scope);
-  background: var(--scope);
-  color: var(--paper);
-}
-
-.rr-tag.is-ceiling {
-  border-color: var(--ink-deep);
-  background: var(--ink-deep);
-  color: var(--paper);
-}
-
-.rr-tag:is(.is-halfFail, .is-noPickup) {
-  border-color: var(--line-strong);
-  color: var(--ink-muted);
 }
 
 .rr-stack-change,
@@ -663,15 +734,18 @@
   gap: var(--space-3);
 }
 
+/* On the dropdown's foot: stretched, the search took the height of the dropdown and its label. */
 .rr-picker-tools {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--space-2);
 }
 
 .rr-picker-tools .rr-search {
   flex: 1 1 14rem;
   width: auto;
+  max-width: 28rem;
 }
 
 .rr-picker-list {
@@ -840,81 +914,6 @@
 .rr-sum strong {
   color: var(--ink);
   font-size: var(--size-md);
-}
-
-.rr-star-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-3) var(--space-4);
-}
-
-.rr-label {
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-}
-
-/* The form's chips are 36px with a 44px "×" (63.5 "Hit areas": padding outside the drawn shape). */
-.rr-chips.is-form .rr-chip {
-  min-height: 36px;
-  padding-inline-end: 0;
-}
-
-.rr-chip-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  min-height: 44px;
-  margin-block: -6px;
-  border: 0;
-  background: none;
-  color: var(--ink-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.rr-chip-remove:hover {
-  color: var(--ink);
-}
-
-.rr-adds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  margin: 0;
-}
-
-/* The dashed add chips: a 36px shape inside a 44px press (63.5 "Hit areas"). */
-.rr-add {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.rr-add-shape {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px 0 6px;
-  box-sizing: border-box;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: var(--radius-m);
-}
-
-.rr-add:hover .rr-add-shape {
-  background: var(--fog);
 }
 
 .rr-prefill a {
@@ -1111,94 +1110,147 @@
   font-size: var(--size-xs);
 }
 
-/* 통계 (63.3): the table, then the four values and the three chips under hairlines. */
+/* 통계, layout b (63.3): the summary box, the 일반 and 페스 cards, the three results. Every label,
+   head and value one line, down to 324px of surface. */
 .rr-stats {
+  /* Its own width, not the list's: in the half row (40rem to 64rem) it is half the list. */
+  container: rrstats / inline-size;
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .rr-stats .rr-surface-head {
   margin: 0;
 }
 
-/* Every cell one line, columns as wide as their text, 8px between cells (63.3). */
-.rr-stat-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: auto;
+.rr-stats :is(dl, dd) {
+  margin: 0;
 }
 
-.rr-stat-table th,
-.rr-stat-table td {
-  padding: var(--space-1) 0;
-  text-align: end;
-  vertical-align: top;
+.rr-stats :is(dt, dd, .rr-stat-head) {
   white-space: nowrap;
 }
 
-.rr-stat-table tr > * + * {
-  padding-inline-start: var(--space-2);
-}
-
-.rr-stat-table thead th {
+.rr-stats :is(dt, small, .rr-stat-pulls) {
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
   font-weight: 500;
 }
 
-.rr-stat-table tbody th {
-  text-align: start;
-  font-size: var(--size-xs);
+.rr-stats dd {
+  font-variant-numeric: tabular-nums;
 }
 
-.rr-stat-table strong,
-.rr-stat-table small {
-  display: block;
-  white-space: nowrap;
-}
-
-.rr-stat-table strong {
-  font-size: var(--size-sm);
-}
-
-.rr-stat-table small {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-}
-
-.rr-stat-values,
-.rr-stat-chips {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-
-/* Labels stay on one line; a phone under 20rem takes one value per row (63.3). */
-.rr-stat-values dt {
-  white-space: nowrap;
-}
-
-@container rr (inline-size < 20rem) {
-  .rr-stat-values {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.rr-stat-chips {
-  display: flex;
-  flex-wrap: wrap;
+/* Two columns sharing the room, each at least as wide as its value: a seven-digit gem total takes
+   more than half. */
+.rr-stat-sum {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
   gap: var(--space-2);
-  margin: 0;
-  padding-inline: 0;
-  list-style: none;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
 }
 
-.rr-stat-chips li {
-  padding: 2px var(--space-2);
-  border-radius: 4px;
-  background: var(--mist);
+.rr-stat-sum div,
+.rr-stat-figures div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.rr-stat-sum dd {
   color: var(--ink);
-  font-size: var(--size-2xs);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rr-stat-card {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.rr-stat-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The base h3's text-wrap: balance turns wrapping back on; this keeps it one line. */
+/* 6px and the head's 6px gap: 12px after the name (direction.md 69 "Spacing"). */
+.rr-stat-head h3 {
+  margin: 0 6px 0 0;
+  font-size: 15px;
   white-space: nowrap;
+}
+
+.rr-stat-pulls {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-stat-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rr-stat-figures dd {
+  display: grid;
+  gap: 2px;
+}
+
+.rr-stat-figures strong {
+  color: var(--ink);
+  font-size: 19px;
+}
+
+.rr-stat-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rr-stat-results div {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.rr-stat-results dd {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Narrow, under 20rem inside the 통계 surface (a 320 phone, or the half row near 40rem): 16px
+   figures, the pull count on its own line and content-width results, so 100.00% and 1,426.7회 fit
+   (design, PR 404). After the base stats rules: @container adds no specificity, so the later rule
+   would win. */
+@container rrstats (inline-size < 20rem) {
+  .rr-stat-figures strong {
+    font-size: var(--size-sm);
+  }
+
+  /* The pull count takes its own line under the name and tags, so the head cannot widen the page. */
+  .rr-stat-head {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .rr-stat-pulls {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  /* Equal thirds are narrower than [반천장 성공] with its count; content-width columns fit. */
+  .rr-stat-results {
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+  }
 }
 
 /* The setting (63.7): a quiet group, the toggle wrapping under the text when narrow. */
@@ -1231,4 +1283,541 @@
 .rr-setting .hint {
   margin: 0;
   font-size: var(--size-xs);
+}
+
+/* ---- The record form rebuilt (direction.md 72) ---- */
+
+/* An inline "?" and its bubble (70): the row is the bubble's box, so it opens under the row. */
+.has-help {
+  position: relative;
+}
+
+.inline-help-bubble {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(24rem, 100%);
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.inline-help-example {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* 나온 ★3's head (72.2): the h2 and its "?", the count, then the switch at the right. */
+.rr-star3-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* The h2, its "?" and the count: the bubble's box, so it opens right under them even when the
+   switch wraps to its own line (PR 400 QA: 54px below the button at 390). */
+.rr-star3-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.page .rr-star3-head h2 {
+  margin: 0;
+}
+
+.rr-tally {
+  color: var(--ink);
+  font-size: var(--size-sm);
+}
+
+.rr-tally strong {
+  font-size: var(--size-lg);
+  font-weight: 700;
+}
+
+.rr-stored {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--fog);
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+/* 학생은 적지 않기: a 34 × 20 track with a 16px knob; 36px tall, 44px under a 40rem container. */
+.rr-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  margin-inline-start: auto;
+  font-size: var(--size-sm);
+  cursor: pointer;
+}
+
+.rr-switch input {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--line-strong);
+  appearance: none;
+  cursor: pointer;
+}
+
+.rr-switch input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform 0.15s;
+}
+
+.rr-switch input:checked {
+  background: var(--link);
+}
+
+.rr-switch input:checked::after {
+  transform: translateX(14px);
+}
+
+.rr-switch input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@container rr (inline-size < 40rem) {
+  .rr-switch {
+    min-height: 44px;
+  }
+}
+
+.rr-unnamed {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Up to the pulls' 9999 × 3: five digits. */
+.rr-unnamed .rr-stepper input {
+  width: 5rem;
+}
+
+.rr-unnamed .hint {
+  margin: 0;
+}
+
+/* The chosen list (72.3): 72px portraits, gaps 16px 14px (16px 7px under a 40rem container). */
+.rr-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 14px;
+  margin: 0;
+  padding: 10px 0 0;
+  list-style: none;
+}
+
+@container rr (inline-size < 40rem) {
+  .rr-picks {
+    gap: 16px 7px;
+  }
+}
+
+.rr-pick {
+  position: relative;
+}
+
+.rr-picks-empty {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.rr-picks-hint {
+  margin: var(--space-2) 0 0;
+}
+
+/* A portrait as a button: the whole tile presses. */
+.rr-tile {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.rr-tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rr-tile[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* ×n at the picture's lower right, the shared tag above the band (user, 2026-12-22). */
+.rr-count-badge {
+  position: absolute;
+  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 20px);
+  right: -5px;
+  z-index: 3;
+  display: flex;
+}
+
+/* ×n climbs above Pick Up! (63.4 rework). */
+.rr-stars .portrait:has(.rr-pu) .rr-count-badge {
+  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 50px);
+}
+
+/* The New corner (variant S): its own toggle over the sticker; 50 × 44 under a 40rem container. */
+/* A 44px press area at every width (rules: every control). */
+.rr-new-corner {
+  position: absolute;
+  top: -14px;
+  left: -12px;
+  z-index: 3;
+  width: 50px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  cursor: pointer;
+}
+
+.rr-new-corner:hover {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+}
+
+.rr-new-corner:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The sticker sits where the pickup sticker does on the tile (55.3), not where the button is. */
+.rr-new-corner .pickup-new {
+  top: 7px;
+  left: 6px;
+}
+
+.rr-new-slot {
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  padding: 1px 4px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.2;
+  transform: rotate(-10deg);
+}
+
+@container rr (inline-size < 40rem) {
+  .rr-new-slot {
+    top: 9px;
+    left: 8px;
+  }
+}
+
+/* A notice (51.x): the owned warning (72.3) and the list's added notice (72.7). */
+.rr-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-radius: 10px;
+  background: var(--fog);
+  color: var(--ink);
+  font-size: var(--size-sm);
+}
+
+.rr-notice.is-warn {
+  background: var(--warn-ground);
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+
+.rr-notice p {
+  margin: 0;
+}
+
+.rr-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -12px;
+}
+
+.rr-added {
+  margin: 0 0 var(--space-4);
+}
+
+/* The picker (72.3): the tools row, then the grid. */
+.rr-picker-box {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.rr-spick-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.rr-spick-search {
+  flex: 1 1 14rem;
+  max-width: 28rem;
+}
+
+.rr-spick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rr-spick-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--size-xs);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rr-spick-chip.is-on {
+  border-color: var(--link);
+  background: color-mix(in srgb, var(--link) 14%, var(--surface));
+  color: var(--link);
+}
+
+.rr-spick-chip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@container rr (inline-size < 40rem) {
+  .rr-spick-chip {
+    min-height: 44px;
+  }
+}
+
+.rr-spick-full {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+/* Density 촘촘 1 (user): 72px tracks spread across, gaps 14px 8px (14px 4px under 40rem). */
+.rr-spick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 72px);
+  justify-content: space-between;
+  gap: 14px 8px;
+  margin: 0;
+  padding: 10px 2px 2px;
+  list-style: none;
+}
+
+@container rr (inline-size < 40rem) {
+  .rr-spick-grid {
+    gap: 14px 4px;
+  }
+}
+
+/* From a 64rem container the grid scrolls in its own box, about three rows. */
+@container rr (inline-size >= 64rem) {
+  .rr-spick-grid {
+    max-height: 22rem;
+    overflow-y: auto;
+  }
+}
+
+.rr-spick-grid > li {
+  position: relative;
+}
+
+/* This banner's pickup: a 2px outline in the scope colour and a small 픽업 tag on its top edge. */
+.rr-spick-pickup {
+  border-radius: 6px;
+  outline: 2px solid var(--scope);
+  outline-offset: 2px;
+}
+
+.rr-spick-tag {
+  position: absolute;
+  top: -9px;
+  left: 4px;
+  z-index: 3;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--scope);
+  color: var(--paper);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* On a chosen tile the New corner holds the top left, so the 픽업 tag sits at the right. */
+.rr-pick > .rr-spick-tag {
+  right: 4px;
+  left: auto;
+}
+
+/* "내 학생" at the picture's top left. */
+.rr-owned {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  z-index: 2;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+/* 설정 (72.6). */
+.rr-settings {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.rr-setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.rr-setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--size-sm);
+}
+
+.rr-old-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rr-exchange-chip {
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.rr-old-rule .rr-quiet {
+  font-size: var(--size-2xs);
+}
+
+/* The save area (72.7). */
+.rr-dropped {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.rr-ask {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--link);
+}
+
+.rr-ask-question {
+  margin: 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.rr-ask-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr-ask-faces li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+.rr-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.rr-ask-add {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.rr-ask-note {
+  padding-inline-start: 28px;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+.rr-ask .hint {
+  margin: 0;
+}
+
+/* The list's two member settings, one under the other in the setting area (72.6). */
+.rr-settings-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
 }

@@ -1,5 +1,8 @@
 package mollu.archive.basedata
 
+import org.hamcrest.Matchers
+import org.jooq.Record
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -16,8 +19,26 @@ class IconsApiTest : BaseDataDbTest() {
     @Autowired
     lateinit var mockMvc: MockMvc
 
+    /** The `ui_icons` rows as they were, put back after each test: other test classes read the seeded rows. */
+    private var saved: List<Record> = emptyList()
+
+    @AfterEach
+    fun restore() {
+        dsl.execute("truncate table detail_pictures")
+        saved.forEach {
+            dsl.execute(
+                "update ui_icons set storage_key = ?, taken_down = ? where kind = ? and code = ?",
+                it.get("storage_key"),
+                it.get("taken_down"),
+                it.get("kind"),
+                it.get("code"),
+            )
+        }
+    }
+
     @BeforeEach
     fun keys() {
+        saved = dsl.fetch("select kind, code, storage_key, taken_down from ui_icons").toList()
         dsl.execute(
             "update ui_icons set storage_key = 'ui/' || kind || '/' || code || '-0123456789ab.png', taken_down = false",
         )
@@ -196,6 +217,36 @@ class IconsApiTest : BaseDataDbTest() {
         }
     }
 
+    /** Design standard 68.8: the three gift-grade faces, under ui/gift-grade/. */
+    @Test
+    fun `the gift-grade faces have their own slots, null until filled and under a takedown`() {
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.giftGrade.best") { value("/images/ui/gift-grade/best-0123456789ab.png") }
+            jsonPath("$.giftGrade.love") { value("/images/ui/gift-grade/love-0123456789ab.png") }
+            jsonPath("$.giftGrade.like") { value("/images/ui/gift-grade/like-0123456789ab.png") }
+        }
+
+        dsl.execute("update ui_icons set storage_key = null where kind = 'gift-grade' and code = 'love'")
+        dsl.execute("update ui_icons set taken_down = true where kind = 'gift-grade' and code = 'like'")
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.giftGrade.best") { value("/images/ui/gift-grade/best-0123456789ab.png") }
+            jsonPath("$.giftGrade.love") { value(null as Any?) }
+            jsonPath("$.giftGrade.like") { value(null as Any?) }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/gift-grade/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.giftGrade.best") { value(null as Any?) }
+            jsonPath("$.giftGrade.love") { value(null as Any?) }
+            jsonPath("$.giftGrade.like") { value(null as Any?) }
+            jsonPath("$.gacha.pickup") { value("/images/ui/gacha/pickup-0123456789ab.png") }
+        }
+    }
+
     @Test
     fun `the start skill pictures have their places, empty for now`() {
         mockMvc.get("/api/v1/icons").andExpect {
@@ -239,6 +290,41 @@ class IconsApiTest : BaseDataDbTest() {
             jsonPath("$.common.heart") { value(null as Any?) }
             jsonPath("$.block.manualControl") { value(null as Any?) }
             jsonPath("$.terrain.outdoor") { value("/images/ui/terrain/outdoor-0123456789ab.png") }
+        }
+    }
+
+    @Test
+    fun `school emblems come by school code, null without a shown picture`() {
+        dsl.execute("truncate table detail_pictures")
+        runImport()
+        dsl.execute("update students set school = 'MadeUpA' where id = 91001")
+        dsl.execute("update students set school = 'MadeUpB' where id = 91003")
+        val insert =
+            "insert into detail_pictures (kind, code, storage_key, source_url, copied_from, created_at, updated_at) " +
+                "values ('school', ?, ?, 'upload', 'upload', now(), now())"
+        dsl.execute(insert, "MadeUpA", "ui/school/a.png")
+        dsl.execute(insert, "MadeUpC", "ui/school/c.png")
+
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.school.MadeUpA") { value("/images/ui/school/a.png") }
+            jsonPath("$.school.MadeUpC") { value("/images/ui/school/c.png") }
+            // A school with no picture is listed with null.
+            jsonPath("$.school.MadeUpB") { value(null as Any?) }
+            jsonPath("$.school") { value(Matchers.hasKey("MadeUpB")) }
+        }
+
+        dsl.execute("update detail_pictures set taken_down = true where code = 'MadeUpA'")
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.school.MadeUpA") { value(null as Any?) }
+            jsonPath("$.school.MadeUpC") { value("/images/ui/school/c.png") }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('assets_taken_down', 'ui/school/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.school.MadeUpC") { value(null as Any?) }
         }
     }
 }

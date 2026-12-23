@@ -33,6 +33,8 @@ function icons(manualControl: string | null): Icons {
     block: { manualControl },
     comingSoon: {},
     gacha: {},
+    school: {},
+    giftGrade: {},
     button: { subPattern: null },
   };
 }

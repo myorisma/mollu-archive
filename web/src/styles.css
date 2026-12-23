@@ -11,6 +11,8 @@
 @import "./styles/tokens.css";
 @import "./styles/base.css";
 @import "./styles/components.css";
+@import "./styles/tag.css";
+@import "./styles/help-button.css";
 @import "./styles/formation.css";
 @import "./styles/table-cue.css";
 @import "./styles/party.css";
@@ -40,6 +42,8 @@
 @import "./styles/admin.css";
 @import "./styles/inquiry.css";
 @import "./styles/my-students.css";
+@import "./styles/student-book.css";
+@import "./styles/student-detail.css";
 @import "./styles/recruitment.css";
 @import "./styles/read-head.css";
 @import "./styles/site-frame.css";

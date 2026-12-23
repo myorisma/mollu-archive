@@ -1,0 +1,1194 @@
+/* The student detail (direction.md 68.6–68.8) ------------------------------------------------------ */
+
+/* Not held to the text column: the header and the tabs use the whole content width, and the
+   profile's two columns (56rem) go by it. From 96rem of it the page has three parts (.is-wide,
+   set by the page): the student, 능력치 and the other tabs. */
+.page > .sd {
+  max-width: none;
+  container: sd / inline-size;
+}
+
+/* The three parts (user 2026-12-22): the student 25rem, 능력치 34rem, the other tabs the rest. One
+   page scroll; the student sticks only while it fits the window (.is-sticky, set by the page). */
+.sd.is-wide .sd-parts {
+  display: grid;
+  grid-template-columns: 25rem 34rem minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.sd-part1.is-sticky {
+  position: sticky;
+  top: 16px;
+}
+
+.sd-part2,
+.sd-part3 {
+  min-width: 0;
+}
+
+/* Inside a part, the parts' own width drives the 40rem and 56rem rules. */
+.sd.is-wide .sd-part2,
+.sd.is-wide .sd-part3 {
+  container: sd / inline-size;
+}
+
+.sd.is-wide .sd-header {
+  flex-direction: column;
+}
+
+/* In a column the identity block takes its own height: its 20rem basis is a width for the row
+   layout, and as a height it left an empty band above the tabs. */
+.sd.is-wide .sd-identity {
+  flex: none;
+}
+
+.sd.is-wide .sd-tabs {
+  margin-top: 0;
+}
+
+/* "‹ 학생부" (51.2b): xs Bold --link, a 44px place. */
+.sd-back {
+  margin: 0 0 var(--space-2);
+}
+
+.sd-back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* While loading, the header's place keeps the upper body's height. */
+.sd-loading {
+  min-height: 226px;
+  margin: 0;
+}
+
+/* The header (68.6): the picture block and the identity block side by side; under 40rem the
+   identity block goes under the picture. */
+.sd-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  align-items: flex-start;
+}
+
+.sd-pictures {
+  flex: none;
+  max-width: 100%;
+}
+
+@container sd (inline-size < 40rem) {
+  .sd-header {
+    flex-direction: column;
+  }
+
+  .sd-header > .sd-identity {
+    flex: none;
+  }
+}
+
+.sd-identity {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The tactic link (68.11): xs Bold --link, a 44px place, the last line of part 1. */
+.sd-tactic-link {
+  margin: 0;
+}
+
+.sd-tactic-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* "상반신 | 전신" (5.11): parts at least 5.5rem. */
+.sd-switch {
+  margin-bottom: var(--space-3);
+}
+
+.sd-switch > .segment {
+  justify-content: center;
+  min-width: 5.5rem;
+}
+
+/* The pictures' frame (68.2): 2px --line-strong, 8px corners, --face-ground behind. The upper
+   body is never scaled up, its original 200×226. */
+.sd-upper {
+  display: block;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--face-ground);
+}
+
+/* The 전신 frame (user 2026-12-22): fixed, 18 × 24rem; the part's width on a wide screen and its
+   height leaving the name to 다른 의상 on a 1080 screen; the whole width on a phone. */
+.sd-zoom {
+  position: relative;
+  box-sizing: border-box;
+  width: 18rem;
+  height: 24rem;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--face-ground);
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.sd.is-wide .sd-pictures,
+.sd.is-wide .sd-zoom {
+  width: 100%;
+}
+
+.sd.is-wide .sd-zoom {
+  height: var(--zoom-h, 30rem);
+}
+
+@container sd (inline-size < 40rem) {
+  .sd-pictures,
+  .sd-zoom {
+    width: 100%;
+  }
+
+  .sd-zoom {
+    height: min(26rem, 70vh);
+  }
+}
+
+.sd-zoom.is-cut {
+  cursor: grab;
+}
+
+/* Room to move up and down: one finger pans the picture, not the page (68.13). */
+.sd-zoom.is-pan {
+  touch-action: none;
+}
+
+.sd-zoom.is-cut:active {
+  cursor: grabbing;
+}
+
+.sd-zoom:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sd-zoom img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  transform-origin: center;
+}
+
+.sd-zoom-tools {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sd-zoom-tools button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sd-zoom-tools button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sd-zoom-tools svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.sd-upper {
+  box-sizing: content-box;
+  width: 200px;
+  height: 226px;
+}
+
+/* The base name and the variant each on one line (rules.md 5); the line breaks only between. */
+.page .sd-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0;
+}
+
+/* The space between the name and its variant, kept as a flex item. */
+.sd-name > [aria-hidden="true"]:not([class]) {
+  white-space: pre;
+}
+
+.sd-base,
+.sd-variant {
+  white-space: nowrap;
+}
+
+.sd-variant {
+  color: var(--ink-muted);
+  font-size: 0.75em;
+  font-weight: 500;
+}
+
+/* The tags (user 2026-12-22): 12px after the name, 6px apart, on the name's middle. */
+.sd-tags {
+  display: inline-flex;
+  align-self: center;
+  gap: 6px;
+  margin-left: 12px;
+}
+
+/* The aliases (68.11): a quiet line 6px under the name (the block's 12px gap less 6px). */
+.sd-aliases {
+  margin: -6px 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.sd-alias {
+  white-space: nowrap;
+}
+
+/* The badge row (68.11): 6px apart, one row at 25rem; under 40rem tighter. */
+.sd-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-class .role-letters {
+  width: 4.5rem;
+  height: 1.125rem;
+}
+
+.sd-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* "지형" (user 2026-12-22): three equal cells in one 1px --line box, each the icon and the letter. */
+.sd-terrain {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  list-style: none;
+}
+
+.sd-terrain-cell {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 6px;
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+.sd-terrain-cell + .sd-terrain-cell {
+  border-left: 1px solid var(--line);
+}
+
+/* The student type badge (2.5): filled, 4px corners, 8px padding, xs Bold, the type's fill, word
+   and icon --type-*-on, 6px gap; 28px in the badge row. */
+.sd-badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sd-badge .sd-badge-icon {
+  margin: 0;
+  background-color: currentColor;
+  vertical-align: 0;
+}
+
+.sd-badge.type-red {
+  background: var(--type-red);
+  color: var(--type-red-on);
+}
+
+.sd-badge.type-amber {
+  background: var(--type-amber);
+  color: var(--type-amber-on);
+}
+
+.sd-badge.type-blue {
+  background: var(--type-blue);
+  color: var(--type-blue-on);
+}
+
+.sd-badge.type-purple {
+  background: var(--type-purple);
+  color: var(--type-purple-on);
+}
+
+.sd-badge.type-green {
+  background: var(--type-green);
+  color: var(--type-green-on);
+}
+
+/* 폼 and 다른 의상 (68.6): the label in a 4.5rem column, then the plate or the faces. */
+.sd-row-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sd-field-label {
+  flex: none;
+  min-width: 4.5rem;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+@container sd (inline-size < 40rem) {
+  .sd-row-field > .sd-field-label {
+    min-width: 3.75rem;
+  }
+
+  .sd-badges {
+    gap: 4px;
+  }
+
+  .sd-badges .sd-chip,
+  .sd-badges .sd-badge {
+    padding: 0 6px;
+  }
+}
+
+.sd-form-plate > .segment {
+  gap: var(--space-2);
+  justify-content: center;
+  min-width: 6rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sd-costumes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-costume {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--face-ground);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.sd-costume img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sd-costume.is-current {
+  outline: 3px solid var(--sky);
+  outline-offset: 1px;
+}
+
+.sd-costume:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sd-costume-name {
+  overflow: hidden;
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Tabs (68.6): 48px, at least 7.5rem, md Bold --ink-muted; the chosen one --ink-deep with a 3px
+   --ink band on the 1px --line under the row. Under 40rem one row that scrolls sideways. */
+.sd-tabs {
+  display: flex;
+  margin: var(--space-5) 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.sd-tab {
+  min-width: 7.5rem;
+  height: 48px;
+  margin-bottom: -1px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--size-md);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sd-tab[aria-selected="true"] {
+  border-bottom-color: var(--ink);
+  color: var(--ink-deep);
+}
+
+.sd-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+@container sd (inline-size < 40rem) {
+  .sd-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sd-tab {
+    flex: none;
+    min-width: 0;
+  }
+}
+
+/* Cards (68.7): --surface, 8px corners, 16px padding, the h2 lg 12px above its content. */
+.sd-card {
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+}
+
+.page .sd-card h2 {
+  margin: 0 0 12px;
+  font-size: var(--size-lg);
+}
+
+.sd-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sd-card-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.sd-muted {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.sd-column {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* 성장 단계 (68.12, variant A): labels over their controls, groups packed from the left. */
+.sd-growth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: flex-start;
+  margin-top: 10px;
+}
+
+.sd-growth .sd-muted {
+  margin: var(--space-1) 0 0;
+}
+
+.sd-growth-stars .sd-field-label {
+  display: block;
+  margin-bottom: var(--space-1);
+}
+
+/* The ★ at 1.25×: 30px targets. */
+.sd-growth-stars .star-pick {
+  zoom: 1.25;
+  margin: 0;
+}
+
+/* 능력 개방: three steppers under one legend, 16px apart. */
+.sd-growth-potential {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sd-growth-potential legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+.sd-potential-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* − n + (68.12): the pager's button around the editor's growth field; 30px from 40rem. */
+.sd-field {
+  display: inline-grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.sd-field > .sd-field-label {
+  min-width: 0;
+}
+
+.sd-field-box {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.sd-field-step {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  background: var(--paper);
+  font-size: var(--size-sm);
+  cursor: pointer;
+}
+
+.sd-field-step:disabled {
+  border-style: dashed;
+  border-color: var(--line-off);
+  background: none;
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.sd-field .growth-input {
+  width: 2.5rem;
+  height: 30px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The tier's "T", drawn inside the field's left edge. */
+.sd-field-inner {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 26px;
+  margin-right: -3px;
+  padding-left: 6px;
+  border: 1px solid var(--line-strong);
+  border-right: 0;
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+  background: var(--paper);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The 장비 tier: 26px. */
+.sd-field.is-small .sd-field-step {
+  min-width: 26px;
+  min-height: 26px;
+}
+
+.sd-field.is-small .growth-input {
+  width: 1.75rem;
+  height: 26px;
+  padding: 0 4px 0 1px;
+  border-left: 0;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  font-size: var(--size-xs);
+  text-align: left;
+}
+
+/* Touch: 44px (36px for the tier); 능력 개방 as three "label | − n +" lines. */
+@media (width < 40rem) {
+  .sd-field-step {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .sd-field .growth-input {
+    height: 2.75rem;
+  }
+
+  .sd-field.is-small .sd-field-step {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+
+  .sd-field.is-small .sd-field-inner,
+  .sd-field.is-small .growth-input {
+    height: 2.25rem;
+  }
+
+  .sd-potential-row {
+    flex-direction: column;
+  }
+
+  .sd-potential-row .sd-field {
+    grid-template-columns: 4rem auto;
+    align-items: center;
+  }
+}
+
+/* 능력치 (68.7): columns of at least 14rem, rows 36px with a 1px --line under each. */
+.sd-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  column-gap: var(--space-5);
+  margin: 0;
+}
+
+.sd-stats > div {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sd-stats dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sd-stats dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sd-stats-large > dd {
+  font-size: var(--size-lg);
+}
+
+/* 장비 (68.12): cards side by side only while they have room: two and four as 2 × 2 from 30rem
+   of the card (a row of four from 50rem), three in a row from 42rem (in the 34rem 능력치 part a
+   third of it pushed the stepper under a 3-letter slot name); otherwise one column, picture on
+   the left. */
+.sd-equipment {
+  container: eq / inline-size;
+}
+
+.sd-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-item {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: 10px 14px 10px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+@container eq (inline-size >= 30rem) {
+  .sd-items.is-n2,
+  .sd-items.is-n4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sd-items.is-n2 .sd-item,
+  .sd-items.is-n4 .sd-item {
+    flex-direction: column;
+  }
+}
+
+@container eq (inline-size >= 42rem) {
+  .sd-items.is-n3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sd-items.is-n3 .sd-item {
+    flex-direction: column;
+  }
+}
+
+@container eq (inline-size >= 50rem) {
+  .sd-items.is-n4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sd-item-pic {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-s);
+  background: var(--face-ground);
+}
+
+.sd-item-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Side by side the cards of a row are one height: a card with fewer stat lines keeps the spare
+   room at the bottom, so the slot lines and names of the row line up. */
+.sd-item-text {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 2px;
+  align-self: stretch;
+  min-width: 0;
+  font-size: var(--size-xs);
+}
+
+.sd-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sd-item-slot {
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.sd-item-name {
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--ink-deep);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A stat line: the name wraps in its own column, the value stays whole on the right. */
+.sd-item-stat {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.sd-item-stat b {
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sd-gear-bond {
+  color: var(--ink-muted);
+}
+
+.sd-gear-bond.is-reached {
+  color: var(--link);
+}
+
+/* 스킬 and 고유 무기 (68.7): a column up to 52rem, the growth line on top. */
+.sd-narrow {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 52rem;
+}
+
+.sd-growth-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+  font-size: var(--size-xs);
+}
+
+.sd-growth-line b {
+  color: var(--ink-deep);
+}
+
+.sd-skills {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-skill {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-4) 0;
+}
+
+.sd-skill + .sd-skill {
+  border-top: 1px solid var(--line);
+}
+
+.sd-skill-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-s);
+  background: var(--slot-empty-ground);
+  object-fit: contain;
+}
+
+.sd-skill-icon.is-text,
+.sd-weapon-picture.is-text {
+  color: #fff;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-skill-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.sd-skill-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.sd-skill-cost,
+.sd-skill-plus {
+  color: var(--link);
+}
+
+.page .sd-skill-name {
+  margin: 2px 0 var(--space-1);
+  font-size: var(--size-md);
+}
+
+.sd-skill-desc {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.sd-desc-number {
+  color: var(--warn);
+}
+
+.sd-desc-buff {
+  color: var(--link);
+}
+
+.sd-desc-debuff {
+  color: var(--error);
+}
+
+.sd-desc-special {
+  color: var(--type-purple-ink);
+}
+
+.sd-skill-level {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: var(--space-2) 0 0;
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-skill-max {
+  color: var(--link);
+}
+
+/* 고유 무기 (68.7) */
+.sd-weapon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.sd-weapon-picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14rem;
+  max-width: 100%;
+  height: 7rem;
+  border-radius: var(--radius-m);
+  background: var(--slot-empty-ground);
+  object-fit: contain;
+}
+
+.sd-weapon-text {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.page .sd-weapon-name {
+  margin: 0;
+  font-size: var(--size-md);
+}
+
+.sd-weapon-meta,
+.sd-weapon-bonus {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-weapon-desc {
+  margin: var(--space-3) 0 0;
+}
+
+.sd-unlocks {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.sd-unlocks li {
+  padding: var(--space-1) 0;
+}
+
+.sd-unlocks .is-reached {
+  color: var(--ink-deep);
+  font-weight: 700;
+}
+
+.sd-unlock-star {
+  color: var(--link);
+  font-weight: 700;
+}
+
+/* 프로필 (68.8): the table, and beside it from 56rem 소개 and 좋아하는 선물. */
+.sd-profile {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@container sd (inline-size >= 56rem) {
+  .sd-profile {
+    grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
+  }
+}
+
+.sd-profile-side {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.sd-facts {
+  margin: 0;
+}
+
+.sd-facts > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  min-height: 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sd-facts dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.sd-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.sd-school {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.sd-intro {
+  margin: 0 0 var(--space-3);
+}
+
+/* Each gift tile ends with its grade word (68.8), after a face when one has an address; the two
+   top grades' words pink. One running row in grade order. */
+.page .sd-gift-grade {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.page .sd-gift-grade.is-best {
+  color: var(--gift-best);
+}
+
+.page .sd-gift-grade.is-love,
+.page .sd-gift-grade.is-like {
+  color: var(--ink-deep);
+}
+
+.sd-gift-grade > .sd-gift-face {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+/* The legend line over the grid (68.14): each grade's face, word and count. */
+.sd-gift-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.sd-gift-legend b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-gifts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-gift {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+  text-align: center;
+}
+
+/* The gift's place: its icon, the grade's face at the bottom right (decoration). */
+.sd-gift-pic {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-m);
+  background: var(--mist);
+}
+
+.sd-gift-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sd-gift-pic > .sd-gift-face {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.sd-gift-name {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+@media (forced-colors: active) {
+  .sd-tab[aria-selected="true"] {
+    border-bottom-color: Highlight;
+  }
+}

@@ -1,8 +1,9 @@
 # Asset CDN: one private bucket for every kind of asset, served at assets.<domain>. Kinds are split
 # by key prefix (students/icon/, students/collection/, students/portrait/, ui/terrain/, ui/type/,
-# ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
+# ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, ui/gift-grade/, brand/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
 # events/banner/, events/enter/, events/main/, events/logo/, events/key-art/, multi-floor-raids/,
-# enemies/drill/, ui/timeattack-rules/, ui/arena-maps/, stories/main-volume/, user/card-pictures/), and only the prefixes the screen uses are
+# enemies/drill/, ui/timeattack-rules/, ui/arena-maps/, stories/main-volume/, stories/main-chapter/, ui/school/, students/weapon/,
+# students/skill-icon/, items/equipment/, items/gear/, items/gift/, user/card-pictures/), and only the prefixes the screen uses are
 # served (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so
 # objects are cached for a year. Card pictures (user/card-pictures/) are the exception: members
 # upload them, their keys are random, and they are cached for a day (the objects' own Cache-Control).
@@ -50,13 +51,15 @@ locals {
   # Prefixes the server may only read and list (iam.tf): a person uploads these from a local
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
-  # fill-event-main, fill-event-logo, fill-event-key-art,
-  # fill-raid-pictures).
+  # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
+  # fill-raid-pictures, fill-detail-pictures).
   asset_read_only_prefixes = [
     "ui/class/",
     "ui/sprite/",
     "ui/coming-soon/",
     "ui/gacha/",
+    "ui/gift-grade/",
+    "brand/",
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
@@ -70,22 +73,32 @@ locals {
     "ui/timeattack-rules/",
     "ui/arena-maps/",
     "stories/main-volume/",
+    "stories/main-chapter/",
+    "ui/school/",
+    "students/weapon/",
+    "students/skill-icon/",
+    "items/equipment/",
+    "items/gear/",
+    "items/gift/",
   ]
 
   # Prefixes CloudFront may read (the bucket policy below), that is, what has a public address.
-  # Not the list above: students/portrait/ is only kept (spec 11.1), so its keys answer 404 at the
-  # CDN. students/collection/ is served for the shared student portrait (spec 11.1). errors/ holds
-  # the CDN's own 404 body and must stay. A kind the screen is to use gets a line here, after the
-  # spec says so, and in $servedPrefixes of infra/scripts/takedown-assets.ps1.
+  # students/collection/ is served for the shared student portrait and students/portrait/ for the
+  # full body on the student detail (spec 11.1). errors/ holds the CDN's own 404 body and must stay.
+  # A kind the screen is to use gets a line here, after the spec says so, and in $servedPrefixes of
+  # infra/scripts/takedown-assets.ps1.
   asset_served_prefixes = [
     "students/icon/",
     "students/collection/",
+    "students/portrait/",
     "ui/terrain/",
     "ui/type/",
     "ui/class/",
     "ui/sprite/",
     "ui/coming-soon/",
     "ui/gacha/",
+    "ui/gift-grade/",
+    "brand/",
     "bosses/banner/",
     "bosses/banner-insane/",
     "bosses/lobby-bg/",
@@ -99,6 +112,13 @@ locals {
     "ui/timeattack-rules/",
     "ui/arena-maps/",
     "stories/main-volume/",
+    "stories/main-chapter/",
+    "ui/school/",
+    "students/weapon/",
+    "students/skill-icon/",
+    "items/equipment/",
+    "items/gear/",
+    "items/gift/",
     "user/card-pictures/",
     "errors/",
   ]

@@ -15,14 +15,17 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await expect(page.getByRole('contentinfo').getByText('SchaleDB')).toHaveCount(0);
 
   // The home of design 62: 지금 진행 중 and its panels; no server status and no write button
-  // (direction.md 5.9). With no schedule on the test server, its only links are the 공식 링크 and
-  // the 몰루 아카이브 소식 panel's.
+  // (direction.md 5.9). With no schedule on the test server, its only links are the 공식 링크, the
+  // 몰루 아카이브 소식 panel's and 업데이트 소식's two 공지 게시판 (71.5).
   await expect(page.getByTestId('health')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
     /^지금 진행 중/,
   );
   await expect(page.locator('.home-links a')).toHaveCount(8);
-  await expect(page.getByRole('main').locator('a:not(.home-links a, .home-news a)')).toHaveCount(0);
+  await expect(page.locator('.home-updates a')).toHaveCount(2);
+  await expect(
+    page.getByRole('main').locator('a:not(.home-links a, .home-news a, .home-updates a)'),
+  ).toHaveCount(0);
 
   // The real 401 of GET /api/v1/me makes the account place offer the login popup (5.1a).
   const login = page.locator('.frame-side').getByRole('button', { name: '로그인' });
@@ -59,7 +62,7 @@ test('the references page names the data source and links the font license', asy
   const main = page.getByRole('main');
   await expect(
     main.getByText(
-      '학생·보스·시즌·일정 정보와 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정 정보와 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
     ),
   ).toBeVisible();
   await expect(main.getByRole('link', { name: 'SchaleDB' })).toHaveAttribute(

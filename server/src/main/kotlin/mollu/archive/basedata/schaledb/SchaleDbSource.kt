@@ -10,8 +10,8 @@ import java.io.IOException
  */
 fun interface SchaleDbSource {
     /**
-     * The five files, in memory. Throws [SchaleDbSourceException] when one of the three needed
-     * files cannot be had; the two schedule files are then [OptionalFile.Unavailable] instead.
+     * The files, in memory. Throws [SchaleDbSourceException] when one of the three needed
+     * files cannot be had; the optional files are then [OptionalFile.Unavailable] instead.
      */
     fun fetch(): SchaleDbFiles
 
@@ -28,14 +28,18 @@ fun interface SchaleDbSource {
 
         /** The event currencies' bonus students, which give a welfare student's event. */
         const val ITEMS_FILE = "items.min.json"
+
+        /** The equipment tiers of the student detail (spec 11.2; Step 12 plan A4.2, Q1). */
+        const val EQUIPMENT_FILE = "equipment.min.json"
     }
 }
 
 /**
  * Reads the files from one folder: `file:<folder>` (files saved by hand, to import without the
  * internet) or `classpath:<folder>` (tests). The folder holds `config.min.json`,
- * `students.min.json`, `raids.min.json`, `events.min.json`, `localization.min.json` and
- * `items.min.json` side by side; the last three may be missing (the run then logs an ERROR).
+ * `students.min.json`, `raids.min.json`, `events.min.json`, `localization.min.json`,
+ * `items.min.json` and `equipment.min.json` side by side; the last four may be missing (the run
+ * then logs an ERROR).
  */
 class DirectorySchaleDbSource(
     location: String,
@@ -50,6 +54,7 @@ class DirectorySchaleDbSource(
             events = readOptional(SchaleDbSource.EVENTS_FILE),
             localization = readOptional(SchaleDbSource.LOCALIZATION_FILE),
             items = readOptional(SchaleDbSource.ITEMS_FILE),
+            equipment = readOptional(SchaleDbSource.EQUIPMENT_FILE),
         )
 
     private fun read(name: String): ByteArray {

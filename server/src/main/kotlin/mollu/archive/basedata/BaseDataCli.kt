@@ -3,16 +3,21 @@ package mollu.archive.basedata
 import mollu.archive.MolluArchiveApplication
 import mollu.archive.assets.BossArtKind
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.assets.StoryPictureKind
 import mollu.archive.basedata.images.BossArtFiller
 import mollu.archive.basedata.images.BossBannerFiller
 import mollu.archive.basedata.images.ClassImageFiller
+import mollu.archive.basedata.images.DetailPictureFiller
 import mollu.archive.basedata.images.EventPictureFiller
+import mollu.archive.basedata.images.PortraitBoxFiller
 import mollu.archive.basedata.images.RaidPictureFiller
+import mollu.archive.basedata.images.StoryPictureFiller
 import mollu.archive.basedata.images.StudentArtCopier
 import mollu.archive.basedata.images.UiIconCopier
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
 import mollu.archive.recruitment.RecruitmentBannerImport
+import mollu.archive.recruitment.RecruitmentEventProposal
 import org.slf4j.LoggerFactory
 import org.springframework.boot.Banner
 import org.springframework.boot.WebApplicationType
@@ -99,11 +104,30 @@ enum class BaseDataCommand(
     FILL_EVENT_KEY_ART("fill-event-key-art"),
 
     /**
+     * Records the home's main story chapter key art that a person uploaded from a local folder into
+     * story_pictures (spec 6.2, 11.1 "Main story chapter key art"). Sends no request.
+     */
+    FILL_STORY_MAIN_CHAPTER("fill-story-main-chapter"),
+
+    /**
      * Records the 미래시 card pictures (제약해제결전 bosses and background, drill enemies and rule
-     * icons, 전술대항전 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
+     * icons, 전술 대회 maps) that a person uploaded from a local folder into raid_pictures (spec 6.2,
      * 11.1). Sends no request.
      */
     FILL_RAID_PICTURES("fill-raid-pictures"),
+
+    /**
+     * Records the student detail pictures (school emblems, weapon pictures, skill icons, equipment
+     * icons, 애용품 pictures, gift icons) that a person uploaded from a local folder into
+     * detail_pictures (Step 12 plan A8). Sends no request.
+     */
+    FILL_DETAIL_PICTURES("fill-detail-pictures"),
+
+    /**
+     * Measures the opaque box of every stored full-body picture that has none yet (V59) and records
+     * it in `students.portrait_box`. Reads the store, sends no request.
+     */
+    FILL_PORTRAIT_BOXES("fill-portrait-boxes"),
 
     /**
      * Carries out the card picture jobs the web app left in the spool: uploads, copies and deletes
@@ -124,6 +148,12 @@ enum class BaseDataCommand(
      * 9 step 5). Sends no request. Run after the import (the pickup students must be there).
      */
     IMPORT_RECRUITMENT_BANNERS("import-recruitment-banners"),
+
+    /**
+     * Writes the banner to event proposal of every row of the banner file, for a person to check
+     * against the notices (old rule and banner pictures plan 4.3). Sends no request, writes no banner.
+     */
+    PROPOSE_RECRUITMENT_EVENTS("propose-recruitment-events"),
 }
 
 /**
@@ -210,8 +240,20 @@ object BaseDataCli {
                     it.getBean(EventPictureFiller::class.java).run(EventPictureKind.KEY_ART).exitCode
                 }
 
+                BaseDataCommand.FILL_STORY_MAIN_CHAPTER -> {
+                    it.getBean(StoryPictureFiller::class.java).run(StoryPictureKind.MAIN_CHAPTER).exitCode
+                }
+
                 BaseDataCommand.FILL_RAID_PICTURES -> {
                     it.getBean(RaidPictureFiller::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FILL_DETAIL_PICTURES -> {
+                    it.getBean(DetailPictureFiller::class.java).run().exitCode
+                }
+
+                BaseDataCommand.FILL_PORTRAIT_BOXES -> {
+                    it.getBean(PortraitBoxFiller::class.java).run().exitCode
                 }
 
                 BaseDataCommand.CARD_PICTURE_WORKER -> {
@@ -224,6 +266,10 @@ object BaseDataCli {
 
                 BaseDataCommand.IMPORT_RECRUITMENT_BANNERS -> {
                     it.getBean(RecruitmentBannerImport::class.java).run()
+                }
+
+                BaseDataCommand.PROPOSE_RECRUITMENT_EVENTS -> {
+                    it.getBean(RecruitmentEventProposal::class.java).run()
                 }
             }
         }

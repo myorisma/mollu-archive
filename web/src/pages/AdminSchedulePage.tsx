@@ -9,15 +9,22 @@ import {
 } from 'react';
 import {
   ApiError,
+  addUpdateNotice,
   type Baseline,
   type Baselines,
   type BaselinesRequest,
   deleteScheduleNotice,
+  deleteUpdateNotice,
+  editUpdateNotice,
+  type ForecastItem,
   fetchBaselines,
+  fetchForecast,
   fetchMainStoryPictures,
   fetchSchedule,
+  fetchUpdateNotices,
   type MainStoryPicture,
   previewSchedule,
+  type ScheduleEntry,
   type ScheduleError,
   type ScheduleList,
   type ScheduleNames,
@@ -25,6 +32,8 @@ import {
   type SchedulePreview,
   saveBaselines,
   saveSchedule,
+  type UpdateNotice,
+  type UpdateNoticeRequest,
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
@@ -33,6 +42,7 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
 import { errorMessage } from '../errorMessages';
+import { eventName, shortDay, studentName } from '../forecast';
 import { KIND_LABELS } from '../labels';
 import {
   entryText,
@@ -41,6 +51,7 @@ import {
   REASON_MESSAGES,
   regionText,
   scheduleErrors,
+  timeText,
 } from '../scheduleText';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -55,15 +66,29 @@ function problemOf(error: unknown, failed: string): Problem {
 }
 
 /**
- * The draft text with each main story entry's `pictureKey` set to what [pick] gives for its volume
- * and current key (undefined: none). The text as it is when nothing changes or it is not a draft
+ * A main story entry's chapter as the picture pick names it: "2부 Vol.2 오디세이아 편 1장 전반". Each
+ * entry of a notice is its own chapter (and half), so this tells the entries of a draft apart.
+ */
+function chapterLabel(entry: {
+  part?: unknown;
+  volume?: unknown;
+  chapter?: unknown;
+  half?: unknown;
+}): string {
+  const half = entry.half === 'first' ? ' 전반' : entry.half === 'second' ? ' 후반' : '';
+  return `${entry.part}부 ${entry.volume} ${entry.chapter}장${half}`;
+}
+
+/**
+ * The draft text with each main story entry's `pictureKey` set to what [pick] gives for its chapter
+ * ([chapterLabel]) and current key (undefined: none). The text as it is when nothing changes or it is not a draft
  * object; otherwise rewritten with two-space indents. Null when a change is needed but the rewrite
  * would not keep the text's own values (a repeated field, "1.0", an escape), which the server's
  * strict reading must still see.
  */
 export function withPictureKeys(
   text: string,
-  pick: (volume: string, key: string | undefined) => string | undefined,
+  pick: (chapter: string, key: string | undefined) => string | undefined,
 ): string | null {
   let draft: { entries?: unknown };
   try {
@@ -75,14 +100,41 @@ export function withPictureKeys(
   const exact = minified(text) === JSON.stringify(draft);
   let changed = false;
   for (const entry of draft.entries) {
-    if (entry?.kind !== 'main_story' || typeof entry.volume !== 'string') continue;
-    const key = pick(entry.volume, entry.pictureKey);
+    if (entry?.kind !== 'main_story') continue;
+    const key = pick(chapterLabel(entry), entry.pictureKey);
     if (key === entry.pictureKey) continue;
     if (key === undefined) delete entry.pictureKey;
     else entry.pictureKey = key;
     changed = true;
   }
   if (!changed) return text;
+  return exact ? JSON.stringify(draft, null, 2) : null;
+}
+
+/** A 전술 대회 anchor as the draft writes it (plan 2026-12-22 3.1). */
+export type Anchor = { eventId?: number; pickupStudents?: number[] };
+
+/**
+ * The draft text with the anchor of its [nth] `tactical_challenge` entry by start (as the preview
+ * lists them) set to [anchor] (undefined: none), as [withPictureKeys] rewrites it: the text as it
+ * is when nothing changes, null when the rewrite would not keep the text's own values.
+ */
+export function withAnchor(text: string, nth: number, anchor: Anchor | undefined): string | null {
+  let draft: { entries?: unknown };
+  try {
+    draft = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(draft?.entries)) return text;
+  const exact = minified(text) === JSON.stringify(draft);
+  // The preview sorts the entries by start, keeping the draft's order on a tie (a stable sort).
+  const entry = draft.entries
+    .filter((e) => e?.kind === 'tactical_challenge')
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[nth];
+  if (!entry || JSON.stringify(entry.anchor) === JSON.stringify(anchor)) return text;
+  if (anchor === undefined) delete entry.anchor;
+  else entry.anchor = anchor;
   return exact ? JSON.stringify(draft, null, 2) : null;
 }
 
@@ -103,26 +155,12 @@ function minified(text: string): string {
   return out;
 }
 
-/** Each volume's picture key from its last saved main story entry that has one (spec 8 v1.219). */
-export function lastPictureKeys(list: ScheduleList | null): Map<string, string> {
-  const last = new Map<string, { startsAt: number; key: string }>();
-  for (const notice of list?.notices ?? []) {
-    for (const entry of notice.entries) {
-      if (entry.kind !== 'main_story' || !entry.pictureKey) continue;
-      const startsAt = Date.parse(entry.startsAt);
-      const seen = last.get(entry.volume);
-      if (!seen || startsAt >= seen.startsAt)
-        last.set(entry.volume, { startsAt, key: entry.pictureKey });
-    }
-  }
-  return new Map([...last].map(([volume, { key }]) => [volume, key]));
-}
-
 /**
  * `/admin/schedule`, 확정 일정 (spec 7; plan 2026-11-29-future-schedule, section 5): the admin pastes
  * the draft Claude made from one notice, checks it in a table a person reads, and saves it; the
  * saved entries are listed and deleted by notice; and below, the Japan base dates of the three
- * kinds forecast from the record. There is no form to edit a cell: a wrong draft is fixed and
+ * kinds forecast from the record; and the official update notices of the home's 업데이트 소식
+ * (plan 2026-12-22-home-update-news, 3.2). There is no form to edit a cell: a wrong draft is fixed and
  * pasted again. App.tsx lets only the admin reach it.
  */
 export function AdminSchedulePage() {
@@ -193,8 +231,9 @@ function SchedulePage() {
         공지에서 옮긴 초안(JSON)을 붙여 넣고 미리보기로 확인한 뒤 저장합니다. 같은 공지 주소로
         저장한 항목은 새 초안으로 모두 바뀝니다.
       </p>
-      <DraftSection onSaved={reload} saved={list} pictures={pictures} />
+      <DraftSection onSaved={reload} pictures={pictures} />
       <SavedSection list={list} error={listError} onChanged={reload} />
+      <UpdateNoticesSection />
       <BaselinesSection baselines={baselines} error={baselinesError} onSaved={setBaselines} />
     </div>
   );
@@ -202,11 +241,9 @@ function SchedulePage() {
 
 function DraftSection({
   onSaved,
-  saved,
   pictures,
 }: {
   onSaved: () => Promise<void>;
-  saved: ScheduleList | null;
   pictures: MainStoryPicture[];
 }) {
   const titleId = useId();
@@ -234,21 +271,15 @@ function DraftSection({
     field.current?.focus();
   }
 
-  // A main story entry without a picture takes its volume's last saved one (spec 8 v1.219), so
-  // only a new volume needs a pick; the filled text is what the preview shows and the save sends.
-  // A volume picked in this draft (그림 없음 too) is never filled again.
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // Each main story entry's chapter key art is picked on its own (spec 11.1 "Main story chapter key
+  // art"); nothing is filled in from another entry.
   const [pictureNote, setPictureNote] = useState(false);
+  const [anchorNote, setAnchorNote] = useState(false);
 
-  async function onPreview(draft = text, picks = picked) {
+  async function onPreview(sent = text) {
     if (busy) return;
-    const last = lastPictureKeys(saved);
-    const filled = withPictureKeys(
-      draft,
-      (volume, key) => key ?? (picks.has(volume) ? undefined : last.get(volume)),
-    );
-    setPictureNote(filled === null);
-    const sent = filled ?? draft;
+    setPictureNote(false);
+    setAnchorNote(false);
     setText(sent);
     setBusy(true);
     setProblem(null);
@@ -287,7 +318,6 @@ function DraftSection({
       );
       setText('');
       setPreview(null);
-      setPicked(new Set());
       await onSaved();
     } catch (error) {
       setProblem(problemOf(error, '저장하지 못했습니다.'));
@@ -362,97 +392,315 @@ function DraftSection({
           caption="미리보기"
         />
       )}
-      {preview && (
-        <VolumePictures
+      {/* An edit after the preview hides the picks until the next one: a pick rewrites the previewed text. */}
+      {preview && preview.text === text && preview.answer.notice.region === 'jp' && (
+        <AnchorPicks
           entries={preview.answer.notice.entries}
-          pictures={pictures}
-          onPick={(volume, key) => {
+          names={preview.answer.names}
+          onPick={(nth, anchor) => {
             if (busy) return;
-            const next = withPictureKeys(text, (v, current) => (v === volume ? key : current));
+            const next = withAnchor(text, nth, anchor);
             if (next === null) {
-              setPictureNote(true);
+              setAnchorNote(true);
               return;
             }
-            const picks = new Set(picked).add(volume);
-            setPicked(picks);
-            void onPreview(next, picks);
+            void onPreview(next);
+          }}
+        />
+      )}
+      {anchorNote && (
+        <p className="hint error">
+          초안을 그대로 다시 쓸 수 없어 기준을 넣지 못했습니다. anchor를 초안에 직접 적어 주세요.
+        </p>
+      )}
+      {preview && (
+        <ChapterPictures
+          entries={preview.answer.notice.entries}
+          region={preview.answer.notice.region}
+          pictures={pictures}
+          onPick={(chapter, key) => {
+            if (busy) return false;
+            const next = withPictureKeys(text, (c, current) => (c === chapter ? key : current));
+            if (next === null) {
+              setPictureNote(true);
+              return false;
+            }
+            void onPreview(next);
+            return true;
           }}
         />
       )}
       {pictureNote && (
         <p className="hint error">
-          초안을 그대로 다시 쓸 수 없어 그림을 자동으로 넣지 못했습니다. pictureKey를 초안에 직접
-          적어 주세요.
+          초안을 그대로 다시 쓸 수 없어 그림을 넣지 못했습니다. pictureKey를 초안에 직접 적어
+          주세요.
         </p>
       )}
     </section>
   );
 }
 
-/** One picture pick per main story volume of the previewed draft; a pick previews the draft again. */
-function VolumePictures({
+/**
+ * One picture pick per main story entry of the previewed draft, from the uploaded chapter key art by
+ * name (spec 11.1); a pick previews the draft again.
+ */
+function ChapterPictures({
   entries,
+  region,
   pictures,
   onPick,
 }: {
   entries: ScheduleNotice['entries'];
+  region: ScheduleNotice['region'];
   pictures: MainStoryPicture[];
-  onPick: (volume: string, key: string | undefined) => void;
+  /** True when the pick went on to a new preview (false: nothing changed, the old choice stays). */
+  onPick: (chapter: string, key: string | undefined) => boolean;
 }) {
-  const volumes = new Map<string, string | undefined>();
+  const chapters = new Map<string, string | undefined>();
   for (const entry of entries) {
-    if (entry.kind === 'main_story') volumes.set(entry.volume, entry.pictureKey ?? undefined);
+    if (entry.kind === 'main_story')
+      chapters.set(chapterLabel(entry), entry.pictureKey ?? undefined);
   }
-  if (volumes.size === 0) return null;
+  if (chapters.size === 0) return null;
   return (
     <div className="schedule-pictures">
-      {[...volumes].map(([volume, key]) => (
-        <VolumePicture
-          key={volume}
-          volume={volume}
+      {[...chapters].map(([chapter, key]) => (
+        <ChapterPicture
+          key={chapter}
+          chapter={chapter}
           value={key}
+          region={region}
           pictures={pictures}
-          onPick={(next) => onPick(volume, next)}
+          onPick={(next) => onPick(chapter, next)}
         />
       ))}
     </div>
   );
 }
 
-function VolumePicture({
-  volume,
+/** The region a chapter picture belongs to, by the `kr-` / `jp-` start of its name; none: both. */
+function pictureRegion(key: string): 'kr' | 'jp' | null {
+  const name = key.slice(key.lastIndexOf('/') + 1);
+  if (name.startsWith('kr-')) return 'kr';
+  if (name.startsWith('jp-')) return 'jp';
+  return null;
+}
+
+function ChapterPicture({
+  chapter,
   value,
+  region,
   pictures,
   onPick,
 }: {
-  volume: string;
+  chapter: string;
   value: string | undefined;
+  region: ScheduleNotice['region'];
   pictures: MainStoryPicture[];
-  onPick: (key: string | undefined) => void;
+  onPick: (key: string | undefined) => boolean;
 }) {
   const name = useId();
-  const options: { key: string | undefined; url: string | null; label: string }[] = [
+  // The clicked choice stays selected while the preview is on its way; the preview's answer (value)
+  // replaces it, and a failed preview takes the picker away with the error shown instead.
+  const [clicked, setClicked] = useState<{
+    key: string | undefined;
+    from: string | undefined;
+  } | null>(null);
+  const shown = clicked && clicked.from === value ? clicked.key : value;
+  const isOther = (key: string) => {
+    const own = pictureRegion(key);
+    return own !== null && own !== region;
+  };
+  // Another region's pictures are behind a checkbox (on from the start when the entry already uses one).
+  const [showOther, setShowOther] = useState(value !== undefined && isOther(value));
+  const own = pictures.filter((picture) => !isOther(picture.key));
+  const options: { key: string | undefined; url: string | null; label: string; tag?: string }[] = [
     { key: undefined, url: null, label: '그림 없음' },
-    ...pictures.map((picture) => ({
+    ...own.map((picture) => ({
       key: picture.key,
       url: picture.url,
       label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
     })),
+    ...(pictures.some((picture) => isOther(picture.key) && (showOther || picture.key === shown))
+      ? pictures
+          .filter((picture) => isOther(picture.key) && (showOther || picture.key === shown))
+          .map((picture) => ({
+            key: picture.key,
+            url: picture.url,
+            label: picture.key.slice(picture.key.lastIndexOf('/') + 1),
+            tag: pictureRegion(picture.key) === 'jp' ? '일본' : '한국',
+          }))
+      : []),
   ];
-  // Radios, not a native select (direction.md 40.4); each picture is shown beside its slug.
+  // Radios, not a native select (direction.md 40.4); each picture is shown beside its name.
   return (
     <fieldset className="schedule-picture-pick">
-      <legend>{volume} 그림</legend>
+      <legend>{chapter} 그림</legend>
       {options.map((option) => (
         <label key={option.label}>
           <input
             type="radio"
             name={name}
-            checked={option.key === value}
-            onChange={() => onPick(option.key)}
+            checked={option.key === shown}
+            onChange={() => {
+              if (onPick(option.key)) setClicked({ key: option.key, from: value });
+            }}
+          />
+          <span className="schedule-picture-key" title={option.label}>
+            {option.label}
+          </span>
+          {(option.tag || option.url) && (
+            <span className="schedule-picture-extra">
+              {option.tag && <span className="hint"> {option.tag}</span>}
+              {option.url && <img className="schedule-picture" src={option.url} alt="" />}
+            </span>
+          )}
+        </label>
+      ))}
+      {own.length === 0 && <p className="hint">이 지역 그림이 아직 없어요.</p>}
+      <label>
+        <input
+          type="checkbox"
+          checked={showOther}
+          onChange={(event) => setShowOther(event.target.checked)}
+        />
+        다른 지역 그림도 보기
+      </label>
+    </fieldset>
+  );
+}
+
+/** An anchor as the preview answers it. */
+type StoredAnchor = { eventId?: number | null; pickupStudents?: number[] | null };
+
+/** One anchor option: what it says and the anchor it writes. */
+type AnchorOption = { label: string; anchor: Anchor | undefined };
+
+function sameAnchor(a: Anchor | undefined, b: StoredAnchor | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  if (a.eventId != null) return a.eventId === b.eventId;
+  const set = new Set(b.pickupStudents ?? []);
+  return (
+    b.eventId == null &&
+    (a.pickupStudents ?? []).length === set.size &&
+    (a.pickupStudents ?? []).every((id) => set.has(id))
+  );
+}
+
+/**
+ * The content a Japanese 전술 대회 season may anchor to (plan 2026-12-22 3.1, 3.4 "Admin"): the
+ * 미래시's events and pickups (the Korean rows the prediction reads), and the pickups of this
+ * draft. A rerun is written by its own ID, 10000 + the event ID.
+ */
+export function anchorOptions(
+  items: readonly ForecastItem[],
+  entries: ScheduleNotice['entries'],
+  names: ScheduleNames,
+): AnchorOption[] {
+  const options: AnchorOption[] = [{ label: '기준 없음', anchor: undefined }];
+  const seen = new Set<string>();
+  const add = (label: string, anchor: Anchor) => {
+    const key = JSON.stringify(anchor);
+    if (seen.has(key)) return;
+    seen.add(key);
+    options.push({ label, anchor });
+  };
+  const pickup = (students: { id: number; name?: string | null }[], when: string) =>
+    add(`픽업 · ${students.map((student) => studentName(student)).join(', ')} · ${when}`, {
+      pickupStudents: students.map((student) => student.id),
+    });
+  for (const entry of entries) {
+    if (entry.kind !== 'pickup') continue;
+    pickup(
+      entry.studentIds.map((id) => ({ id, name: names.students.find((s) => s.id === id)?.name })),
+      `이 초안 ${timeText(entry.startsAt)}`,
+    );
+  }
+  for (const item of items) {
+    const when = item.startsAt ? `한국 ${shortDay(item.startsAt)}` : '한국 날짜 없음';
+    const event = item.event;
+    if (item.kind === 'event' && event?.eventId != null && event.runType !== 'permanent') {
+      const id = event.runType === 'rerun' ? 10000 + event.eventId : event.eventId;
+      add(`이벤트 · ${eventName(event)} · ${when}`, { eventId: id });
+    }
+    if (item.kind === 'pickup' && item.students.length > 0 && !item.startsBy)
+      pickup(item.students, when);
+    for (const nested of item.pickups) {
+      if (nested.students.length > 0) pickup(nested.students, `한국 ${shortDay(nested.startsAt)}`);
+    }
+  }
+  return options;
+}
+
+/** One anchor pick per Japanese 전술 대회 season of the previewed draft; a pick previews it again. */
+function AnchorPicks({
+  entries,
+  names,
+  onPick,
+}: {
+  entries: ScheduleNotice['entries'];
+  names: ScheduleNames;
+  onPick: (nth: number, anchor: Anchor | undefined) => void;
+}) {
+  const [items, setItems] = useState<ForecastItem[]>([]);
+  const seasons = entries.filter(
+    (entry): entry is Extract<ScheduleEntry, { kind: 'tactical_challenge' }> =>
+      entry.kind === 'tactical_challenge',
+  );
+  const wanted = seasons.length > 0;
+  useEffect(() => {
+    if (!wanted) return;
+    const controller = new AbortController();
+    fetchForecast(controller.signal)
+      .then((forecast) => setItems(forecast.items))
+      .catch(() => {
+        // No 미래시: only this draft's pickups are offered; an anchor typed in the draft still works.
+      });
+    return () => controller.abort();
+  }, [wanted]);
+  if (!wanted) return null;
+  const options = anchorOptions(items, entries, names);
+  return (
+    <div className="schedule-pictures">
+      {seasons.map((season, nth) => (
+        <AnchorPick
+          // biome-ignore lint/suspicious/noArrayIndexKey: the entries are fixed per preview, and two may share a season.
+          key={nth}
+          season={season.season}
+          value={season.anchor}
+          options={options}
+          onPick={(anchor) => onPick(nth, anchor)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AnchorPick({
+  season,
+  value,
+  options,
+  onPick,
+}: {
+  season: number;
+  value: StoredAnchor | null | undefined;
+  options: AnchorOption[];
+  onPick: (anchor: Anchor | undefined) => void;
+}) {
+  const name = useId();
+  // Radios as the volume pictures (direction.md 40.4): exactly one event or pickup, or none.
+  return (
+    <fieldset className="schedule-picture-pick">
+      <legend>전술 대회 시즌 {season} 기준</legend>
+      {options.map((option) => (
+        <label key={JSON.stringify(option.anchor) ?? 'none'}>
+          <input
+            type="radio"
+            name={name}
+            checked={sameAnchor(option.anchor, value)}
+            onChange={() => onPick(option.anchor)}
           />
           {option.label}
-          {option.url && <img className="schedule-picture" src={option.url} alt="" />}
         </label>
       ))}
     </fieldset>
@@ -868,5 +1116,382 @@ function BaselineRow({
       )}
       {done && <p className="hint">{done}</p>}
     </li>
+  );
+}
+
+/** `update_notices.title` (V60): 1 to 200 characters. */
+export const MAX_NOTICE_TITLE = 200;
+
+const NO_NOTICE: UpdateNoticeRequest = { title: '', region: 'kr', noticeDate: '', sourceUrl: '' };
+
+/** A refused field of an update notice as a line; the title has its own length. */
+function noticeErrorLine(error: ScheduleError): string {
+  if (error.path === '/title' && error.reason === 'invalidText')
+    return `제목: 앞뒤 공백과 줄바꿈 없이 1~${MAX_NOTICE_TITLE}자로 입력해 주세요.`;
+  const place = { '/sourceUrl': '공지 주소', '/noticeDate': '공지 날짜', '/region': '서버' }[
+    error.path
+  ];
+  return place ? `${place}: ${REASON_MESSAGES[error.reason]}` : errorLine(error);
+}
+
+/**
+ * The problem of an update notice's save. A duplicate names the stored notice of that address,
+ * the one the 409 carries, else the list on the screen's, so the admin edits that one instead
+ * (plan 3.2).
+ */
+function noticeProblemOf(
+  error: unknown,
+  failed: string,
+  stored: UpdateNotice[],
+  sourceUrl: string,
+): Problem {
+  if (error instanceof ApiError && error.code === 'updateNoticeDuplicate') {
+    const same = error.existing ?? stored.find((notice) => notice.sourceUrl === sourceUrl);
+    return {
+      message: same
+        ? `${failed} 이미 등록된 공지 주소입니다: ${same.noticeDate} ${same.title}. 고치려면 목록에서 수정을 눌러 주세요.`
+        : errorMessage(error, failed),
+      errors: [],
+    };
+  }
+  return problemOf(error, failed);
+}
+
+/** The local check before a save: the first problem, or null. */
+function noticeFormProblem(request: UpdateNoticeRequest): string | null {
+  if (request.title === '') return '제목을 입력해 주세요.';
+  if (request.title.length > MAX_NOTICE_TITLE)
+    return `제목은 ${MAX_NOTICE_TITLE}자까지입니다. 지금 ${request.title.length}자입니다.`;
+  if (!isDay(request.noticeDate)) return '공지 날짜를 YYYY-MM-DD로 적어 주세요.';
+  if (request.sourceUrl === '') return '공지 주소를 입력해 주세요.';
+  return null;
+}
+
+/**
+ * 업데이트 소식 (plan 2026-12-22-home-update-news, 3.2): one form to add an official notice, or
+ * to edit one picked from the list below, and the list with edit and delete. The title is the
+ * official one as it is (user 2026-12-22).
+ */
+function UpdateNoticesSection() {
+  const titleId = useId();
+  const [notices, setNotices] = useState<UpdateNotice[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [form, setForm] = useState<UpdateNoticeRequest>(NO_NOTICE);
+  const [editing, setEditing] = useState<UpdateNotice | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [done, setDone] = useDoneLine();
+  const [deleting, setDeleting] = useState<UpdateNotice | null>(null);
+  const deleteOpener = useRef<HTMLElement | null>(null);
+  const firstField = useRef<HTMLInputElement>(null);
+  const ids = { title: useId(), date: useId(), url: useId(), region: useId(), hint: useId() };
+
+  const reload = useCallback(async () => {
+    try {
+      setNotices(await fetchUpdateNotices());
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(errorMessage(error, '업데이트 소식을 불러오지 못했습니다.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  function change(fields: Partial<UpdateNoticeRequest>) {
+    setForm((current) => ({ ...current, ...fields }));
+    setDone(null);
+  }
+
+  function reset() {
+    setForm(NO_NOTICE);
+    setEditing(null);
+    setProblem(null);
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    // A pasted title or address often brings a space or a line end along.
+    const request = { ...form, title: form.title.trim(), sourceUrl: form.sourceUrl.trim() };
+    const local = noticeFormProblem(request);
+    if (local !== null) {
+      setProblem({ message: local, errors: [] });
+      firstField.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    setDone(null);
+    const failed = '저장하지 못했습니다.';
+    try {
+      if (editing) await editUpdateNotice(editing.id, request);
+      else await addUpdateNotice(request);
+      setDone(editing ? '수정했습니다.' : '추가했습니다.');
+      reset();
+      await reload();
+    } catch (error) {
+      setProblem(noticeProblemOf(error, failed, notices ?? [], request.sourceUrl));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const invalid = problem !== null || undefined;
+  return (
+    <section aria-labelledby={titleId} className="admin-section">
+      <h2 id={titleId}>업데이트 소식</h2>
+      <p id={ids.hint} className="hint">
+        공식 공지의 제목을 그대로 옮기고 서버·날짜·주소를 넣습니다. 홈에는 서버마다 최신 3개가
+        보입니다. 같은 공지 주소는 한 번만 넣을 수 있습니다.
+      </p>
+      <form className="form" onSubmit={onSubmit} noValidate>
+        <div className="field">
+          <label htmlFor={ids.title}>제목</label>
+          <IgField
+            ref={firstField}
+            id={ids.title}
+            type="text"
+            value={form.title}
+            readOnly={busy}
+            autoComplete="off"
+            aria-invalid={invalid}
+            onChange={(event) => change({ title: event.target.value })}
+          />
+          <span className="hint">공식 공지 제목 그대로, 1~{MAX_NOTICE_TITLE}자</span>
+        </div>
+        <fieldset className="field">
+          <legend>서버</legend>
+          {(['kr', 'jp'] as const).map((region) => (
+            <label key={region}>
+              <input
+                type="radio"
+                name={ids.region}
+                checked={form.region === region}
+                disabled={busy}
+                onChange={() => change({ region })}
+              />
+              {region === 'kr' ? '한국' : '일본'}
+            </label>
+          ))}
+        </fieldset>
+        <div className="field">
+          <label htmlFor={ids.date}>공지 날짜</label>
+          {/* Text, not a native date box (direction.md 40.3, 40.4); checked on save. */}
+          <IgField
+            id={ids.date}
+            type="text"
+            value={form.noticeDate}
+            readOnly={busy}
+            autoComplete="off"
+            aria-invalid={invalid}
+            onChange={(event) => change({ noticeDate: event.target.value.trim() })}
+          />
+          <span className="hint">YYYY-MM-DD</span>
+        </div>
+        <div className="field">
+          <label htmlFor={ids.url}>공지 주소</label>
+          <IgField
+            id={ids.url}
+            type="text"
+            value={form.sourceUrl}
+            readOnly={busy}
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={invalid}
+            onChange={(event) => change({ sourceUrl: event.target.value })}
+          />
+        </div>
+        <p className="admin-actions">
+          <SubmitButton busy={busy} describedBy={ids.hint} kind="final">
+            {editing ? '수정 저장' : '추가'}
+          </SubmitButton>
+          {editing && (
+            <button
+              type="button"
+              className="text-action"
+              onClick={() => {
+                if (!busy) reset();
+              }}
+            >
+              수정 취소
+            </button>
+          )}
+        </p>
+      </form>
+      {problem && (
+        <div role="alert" className="error schedule-problem">
+          <p>{problem.message}</p>
+          {problem.errors.length > 0 && (
+            <ul>
+              {problem.errors.map((error) => (
+                <li key={`${error.path} ${error.reason}`}>{noticeErrorLine(error)}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {done && <p className="done">{done}</p>}
+      {loadError && (
+        <p role="alert" className="error">
+          {loadError}
+        </p>
+      )}
+      {!loadError && notices === null && <p role="status">불러오는 중입니다.</p>}
+      {notices && notices.length === 0 && (
+        <p className="schedule-empty">등록한 업데이트 소식이 없습니다.</p>
+      )}
+      {notices && notices.length > 0 && (
+        <ul className="update-notice-list">
+          {notices.map((notice) => (
+            <li key={notice.id} className="update-notice-row">
+              <span className={notice.region === 'kr' ? 'schedule-tag' : 'schedule-tag is-jp'}>
+                {notice.region === 'kr' ? '한국' : '일본'}
+              </span>{' '}
+              {notice.noticeDate}{' '}
+              <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
+                <ExternalIcon />
+                {notice.title}
+              </a>{' '}
+              {/* The home opens a Korean notice into the items under its address (design 71.6):
+                  0 shows an address that does not match its draft's. */}
+              {notice.region === 'kr' && (
+                <>
+                  <span
+                    className={
+                      notice.itemCount > 0 ? 'update-notice-count' : 'update-notice-count is-none'
+                    }
+                  >
+                    {notice.itemCount > 0 ? `일정 ${notice.itemCount}개` : '연결된 일정 없음'}
+                  </span>{' '}
+                </>
+              )}
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => {
+                  if (busy) return;
+                  setEditing(notice);
+                  setForm({
+                    title: notice.title,
+                    region: notice.region,
+                    noticeDate: notice.noticeDate,
+                    sourceUrl: notice.sourceUrl,
+                  });
+                  setProblem(null);
+                  setDone(null);
+                  firstField.current?.focus();
+                }}
+              >
+                수정
+              </button>
+              <button
+                type="button"
+                className="text-action text-action-danger"
+                onClick={(event) => {
+                  deleteOpener.current = event.currentTarget;
+                  setDone(null);
+                  setDeleting(notice);
+                }}
+              >
+                삭제
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {deleting && (
+        <NoticeDeleteDialog
+          notice={deleting}
+          onCancel={() => setDeleting(null)}
+          returnFocus={deleteOpener}
+          onDeleted={async (message) => {
+            setDeleting(null);
+            if (editing?.id === deleting.id) reset();
+            setDone(message);
+            await reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function NoticeDeleteDialog({
+  notice,
+  onCancel,
+  returnFocus,
+  onDeleted,
+}: {
+  notice: UpdateNotice;
+  onCancel: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
+  onDeleted: (message: string) => Promise<void>;
+}) {
+  const yes = useGameButton('danger', { small: true });
+  const no = useGameButton('sub', { small: true });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => {
+    if (!busy) onCancel();
+  };
+
+  async function onConfirm() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteUpdateNotice(notice.id);
+      await onDeleted(`업데이트 소식 "${notice.title}"을 삭제했습니다.`);
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.code === 'updateNoticeNotFound') {
+        await onDeleted(errorMessage(failure));
+        return;
+      }
+      setError(errorMessage(failure, '삭제하지 못했습니다.'));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog
+      title="이 업데이트 소식을 삭제할까요?"
+      onClose={close}
+      initialFocus=".dialog-cancel"
+      returnFocus={returnFocus}
+    >
+      <div className="dialog-body">
+        <p>
+          {notice.noticeDate} {notice.title} — 홈의 업데이트 소식에서 빠지고 되돌릴 수 없습니다.
+        </p>
+        <p className="schedule-source">{notice.sourceUrl}</p>
+      </div>
+      {error && (
+        <p role="alert" className="error dialog-error">
+          {error}
+        </p>
+      )}
+      <p className="dialog-actions">
+        <button
+          type="button"
+          className={yes.className}
+          style={yes.style}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) void onConfirm();
+          }}
+        >
+          {busy ? '삭제하는 중' : '삭제'}
+        </button>
+        <button
+          type="button"
+          className={`${no.className} dialog-cancel`}
+          style={no.style}
+          onClick={close}
+        >
+          취소
+        </button>
+      </p>
+    </Dialog>
   );
 }

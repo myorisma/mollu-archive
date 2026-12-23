@@ -3,6 +3,7 @@ package mollu.archive.schedule
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import mollu.archive.assets.AssetPrefixes
+import mollu.archive.assets.StoryPicture
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.BossAttackType
@@ -127,7 +128,10 @@ data class MainStoryDetails(
     /** The Japanese original of [chapterTitle], as [chapterTitle]. */
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val chapterTitleOriginal: String? = null,
-    /** The volume picture's key, `stories/main-volume/<slug>` (spec 11.1 v1.219). */
+    /**
+     * The chapter key art's key, `stories/main-chapter/<name>` (spec 11.1 "Main story chapter key
+     * art"); rows saved before 2026-12-22 may hold a volume key, `stories/main-volume/<slug>`.
+     */
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val pictureKey: String? = null,
 ) : ScheduleDetails {
@@ -140,7 +144,7 @@ data class MainStoryDetails(
         require(chapterTitleOriginal == null || isText(chapterTitleOriginal, MAX_CHAPTER_TITLE)) {
             "chapterTitleOriginal is not a title"
         }
-        require(pictureKey == null || isPictureKey(pictureKey)) { "pictureKey is not a volume picture key" }
+        require(pictureKey == null || isPictureKey(pictureKey)) { "pictureKey is not a story picture key" }
     }
 
     /** Spec 6.2: a Japan and a Korean chapter pair when part, volume, chapter and half are equal. */
@@ -160,10 +164,19 @@ data class MainStoryDetails(
             max: Int,
         ): Boolean = text.isNotBlank() && text == text.trim() && text.length <= max && text.none { it.isISOControl() }
 
-        /** A key under `stories/main-volume/` with a picture name (V37 `raid_pictures_name_check`). */
+        /**
+         * A chapter key art key (V61 `story_pictures_name_check`), or an older volume key under
+         * `stories/main-volume/` (V37 `raid_pictures_name_check`).
+         */
         fun isPictureKey(key: String): Boolean =
-            key.startsWith(AssetPrefixes.MAIN_VOLUME) &&
-                PICTURE_NAME.matches(key.removePrefix(AssetPrefixes.MAIN_VOLUME))
+            (
+                key.startsWith(AssetPrefixes.STORY_MAIN_CHAPTER) &&
+                    StoryPicture.NAME.matches(key.removePrefix(AssetPrefixes.STORY_MAIN_CHAPTER))
+            ) ||
+                (
+                    key.startsWith(AssetPrefixes.MAIN_VOLUME) &&
+                        PICTURE_NAME.matches(key.removePrefix(AssetPrefixes.MAIN_VOLUME))
+                )
 
         private val PICTURE_NAME = Regex("[a-z0-9_-]{1,100}")
     }
@@ -216,18 +229,24 @@ data class GrandAssaultDetails(
 }
 
 /**
- * `tactical_challenge` (전술대항전, spec 6.2): confirmed only, from Korean notices. [mapKey] is the
- * season's map when the notice names it; the terrain is read from its prefix.
+ * `tactical_challenge` (전술 대회, spec 6.2): a Korean season from a Korean notice, or a Japanese
+ * season from a Japanese one, the basis of the Korean next-season prediction (plan
+ * 2026-12-22-tactical-challenge-jp-forecast 3.1). [mapKey] is the season's map when the notice
+ * names it; the terrain is read from its prefix.
  */
 data class TacticalChallengeDetails(
     /** The season number, from 1. */
     val season: Int,
     /** One of [MAP_KEYS]; null when the notice does not name the map. */
     val mapKey: String?,
+    /** A `jp` entry only, optional: the content the season shipped with. Not written when null. */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val anchor: TacticalChallengeAnchor? = null,
 ) : ScheduleDetails {
     init {
         require(season > 0) { "season is not a positive number" }
         require(mapKey == null || mapKey in MAP_KEYS) { "mapKey is not one of the twelve maps" }
+        require(anchor == null || anchor.holdsExactlyOne()) { "anchor does not name exactly one event or pickup" }
     }
 
     /** The terrain of [mapKey]'s prefix; null without a map key. */
@@ -245,6 +264,28 @@ data class TacticalChallengeDetails(
         /** The in-game map pictures (design standard 52.6). */
         val MAP_KEYS: List<String> = MAP_TERRAINS.keys.flatMap { prefix -> (1..4).map { "${prefix}0$it" } }
     }
+}
+
+/**
+ * A Japanese 전술 대회 season's anchor (plan 2026-12-22 3.1): the content released in the same
+ * Japanese update, exactly one of [eventId] (a SchaleDB event ID; a rerun's own ID, 10000 + the
+ * event ID, names the rerun) and [pickupStudents] (the students of one pickup). The Korean date of
+ * that content is the predicted start of the next Korean season (3.2).
+ */
+data class TacticalChallengeAnchor(
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val eventId: Int? = null,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val pickupStudents: List<Int>? = null,
+) {
+    /** Exactly one of the two, each well formed. */
+    fun holdsExactlyOne(): Boolean =
+        if (eventId != null) {
+            pickupStudents == null && eventId > 0
+        } else {
+            pickupStudents != null && pickupStudents.isNotEmpty() && pickupStudents.all { it > 0 } &&
+                pickupStudents.toSet().size == pickupStudents.size
+        }
 }
 
 /**

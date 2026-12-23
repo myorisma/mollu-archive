@@ -284,6 +284,43 @@
         "tags" : [ "admin-recruitment-controller" ]
       }
     },
+    "/api/v1/admin/recruitment/banners/event-proposal" : {
+      "get" : {
+        "operationId" : "eventProposal",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "startsAt",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminRecruitmentEventProposal"
+                }
+              }
+            },
+            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`, not the admin."
+          }
+        },
+        "tags" : [ "admin-recruitment-controller" ]
+      }
+    },
     "/api/v1/admin/recruitment/banners/{id}" : {
       "put" : {
         "operationId" : "correct",
@@ -355,7 +392,7 @@
                 }
               }
             },
-            "description" : "`code`: `bannerExists`, another banner of the notice has this pickup student."
+            "description" : "`code`: `bannerExists`, another banner of the notice has this pickup student; `periodHasExchanges`, the banner leaves a period with members' exchanges for dates with none."
           }
         },
         "tags" : [ "admin-recruitment-controller" ]
@@ -608,7 +645,7 @@
                 }
               }
             },
-            "description" : "The uploaded main story volume pictures a main story entry's `pictureKey` may name, by key."
+            "description" : "The uploaded main story chapter key art a main story entry's `pictureKey` may name, by key."
           },
           "403" : {
             "content" : {
@@ -619,6 +656,208 @@
               }
             },
             "description" : "`code`: `forbidden`. Not the admin."
+          }
+        },
+        "tags" : [ "admin-schedule-controller" ]
+      }
+    },
+    "/api/v1/admin/schedule/notices" : {
+      "get" : {
+        "operationId" : "listUpdateNotices",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UpdateNoticeView"
+                  }
+                }
+              }
+            },
+            "description" : "The update notices of the home's 업데이트 소식: the newest notice date first, then the later entered."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`. Not the admin."
+          }
+        },
+        "tags" : [ "admin-schedule-controller" ]
+      },
+      "post" : {
+        "operationId" : "createUpdateNotice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateNoticeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UpdateNoticeView"
+                }
+              }
+            },
+            "description" : "Added."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `updateNoticeRejected`, with `errors`. Nothing changed."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `updateNoticeDuplicate`, with the stored notice of that address as `existing`."
+          }
+        },
+        "tags" : [ "admin-schedule-controller" ]
+      }
+    },
+    "/api/v1/admin/schedule/notices/{id}" : {
+      "delete" : {
+        "operationId" : "deleteUpdateNotice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `updateNoticeNotFound`."
+          }
+        },
+        "tags" : [ "admin-schedule-controller" ]
+      },
+      "put" : {
+        "operationId" : "updateUpdateNotice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateNoticeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UpdateNoticeView"
+                }
+              }
+            },
+            "description" : "Saved."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `updateNoticeRejected`, with `errors`. Nothing changed."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `updateNoticeNotFound`."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `updateNoticeDuplicate`: another notice has that address, as `existing`."
           }
         },
         "tags" : [ "admin-schedule-controller" ]
@@ -1122,7 +1361,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest main story chapter per region and the predicted next 전술대항전 season."
+            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the predicted next 전술 대회 season."
           }
         },
         "tags" : [ "home-controller" ]
@@ -1702,6 +1941,83 @@
               }
             },
             "description" : "`code`: `unauthenticated`."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
+    "/api/v1/me/recruitment/periods/{periodId}/exchanges" : {
+      "put" : {
+        "operationId" : "exchanges",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "periodId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentExchangesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+                }
+              }
+            },
+            "description" : "The old rule's exchanges of a period before 2026-11-10 11:00 KST, replaced (empty clears them), with the period's points and warnings."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `noExchange`, a period from the rule change; `invalidExchange`, a student who is no pickup of the period, or more than 100; nothing is saved."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `periodNotFound`, no such period or it has not started."
           }
         },
         "tags" : [ "recruitment-controller" ]
@@ -2569,7 +2885,7 @@
                 }
               }
             },
-            "description" : "One student: the list item plus the full-body picture and the short aliases."
+            "description" : "One student: the list item plus the full-body picture, the short aliases and the detail blocks."
           },
           "404" : {
             "content" : {
@@ -3689,6 +4005,29 @@
         },
         "required" : [ "banners" ]
       },
+      "AdminRecruitmentEventProposal" : {
+        "type" : "object",
+        "properties" : {
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventRun"
+            }
+          },
+          "endedBeforeStart" : {
+            "type" : "boolean"
+          },
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "rule" : {
+            "type" : "string",
+            "enum" : [ "one", "sameDayStart", "ambiguous", "none" ]
+          }
+        },
+        "required" : [ "candidates", "endedBeforeStart", "rule" ]
+      },
       "AdminReport" : {
         "type" : "object",
         "properties" : {
@@ -4280,6 +4619,57 @@
         },
         "required" : [ "id", "kind", "label" ]
       },
+      "EquipmentSlotResponse" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "tiers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EquipmentTierResponse"
+            }
+          }
+        },
+        "required" : [ "category", "tiers" ]
+      },
+      "EquipmentTierResponse" : {
+        "type" : "object",
+        "properties" : {
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "maxLevel" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "statTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "statValues" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "tier" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "statTypes", "statValues", "tier" ]
+      },
       "EventEntry" : {
         "type" : "object",
         "properties" : {
@@ -4309,6 +4699,27 @@
           }
         },
         "required" : [ "kind", "runType", "startsAt" ]
+      },
+      "EventRun" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "endsAt", "eventId", "startsAt" ]
       },
       "ExBlock" : {
         "type" : "object",
@@ -4340,6 +4751,26 @@
           }
         },
         "required" : [ "id", "studentId", "type" ]
+      },
+      "FavoriteGiftResponse" : {
+        "type" : "object",
+        "properties" : {
+          "grade" : {
+            "type" : "string",
+            "enum" : [ "best", "love", "like" ]
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "grade", "id" ]
       },
       "FindCardPictureRequest" : {
         "type" : "object",
@@ -4708,6 +5139,9 @@
       "ForecastTacticalChallengeResponse" : {
         "type" : "object",
         "properties" : {
+          "endForecast" : {
+            "type" : "boolean"
+          },
           "mapKey" : {
             "type" : [ "string", "null" ]
           },
@@ -4723,7 +5157,7 @@
             "enum" : [ "street", "outdoor", "indoor", null ]
           }
         },
-        "required" : [ "season" ]
+        "required" : [ "endForecast", "season" ]
       },
       "ForecastTimeAttackResponse" : {
         "type" : "object",
@@ -4816,6 +5250,20 @@
             "type" : [ "string", "null" ]
           },
           "pickup" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "GiftGradeIcons" : {
+        "type" : "object",
+        "properties" : {
+          "best" : {
+            "type" : [ "string", "null" ]
+          },
+          "like" : {
+            "type" : [ "string", "null" ]
+          },
+          "love" : {
             "type" : [ "string", "null" ]
           }
         }
@@ -5037,6 +5485,20 @@
         },
         "required" : [ "chapter", "part", "startsAt", "volume" ]
       },
+      "HomeOfficialMarks" : {
+        "type" : "object",
+        "properties" : {
+          "xBlackUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "xWhiteUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "youtubeUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "HomeResponse" : {
         "type" : "object",
         "properties" : {
@@ -5049,12 +5511,18 @@
           "mainStory" : {
             "$ref" : "#/components/schemas/HomeMainStory"
           },
+          "officialMarks" : {
+            "$ref" : "#/components/schemas/HomeOfficialMarks"
+          },
           "tacticalChallengeNext" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/HomeTacticalChallengeNext"
             }, {
               "type" : "null"
             } ]
+          },
+          "updateNews" : {
+            "$ref" : "#/components/schemas/HomeUpdateNews"
           },
           "updateNotes" : {
             "type" : "array",
@@ -5063,7 +5531,20 @@
             }
           }
         },
-        "required" : [ "birthdays", "mainStory", "updateNotes" ]
+        "required" : [ "birthdays", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+      },
+      "HomeStudentFace" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id" ]
       },
       "HomeTacticalChallengeNext" : {
         "type" : "object",
@@ -5082,6 +5563,54 @@
           }
         },
         "required" : [ "season", "startsAt", "state" ]
+      },
+      "HomeUpdateNews" : {
+        "type" : "object",
+        "properties" : {
+          "jp" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeUpdateNewsItem"
+            }
+          },
+          "kr" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeUpdateNewsItem"
+            }
+          }
+        },
+        "required" : [ "jp", "kr" ]
+      },
+      "HomeUpdateNewsItem" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleEntryInput"
+            }
+          },
+          "faces" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeStudentFace"
+            }
+          },
+          "names" : {
+            "$ref" : "#/components/schemas/ScheduleNames"
+          },
+          "noticeDate" : {
+            "type" : "string"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "entries", "faces", "names", "noticeDate", "sourceUrl", "title" ]
       },
       "HomeUpdateNote" : {
         "type" : "object",
@@ -5125,8 +5654,17 @@
           "gacha" : {
             "$ref" : "#/components/schemas/GachaIcons"
           },
+          "giftGrade" : {
+            "$ref" : "#/components/schemas/GiftGradeIcons"
+          },
           "role" : {
             "$ref" : "#/components/schemas/RoleIcons"
+          },
+          "school" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : [ "string", "null" ]
+            }
           },
           "spec" : {
             "$ref" : "#/components/schemas/SpecIcons"
@@ -5144,7 +5682,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "role", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "giftGrade", "role", "school", "spec", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",
@@ -5968,6 +6506,32 @@
         },
         "required" : [ "count", "pictureIds", "reason", "removedAt" ]
       },
+      "PortraitBox" : {
+        "type" : "object",
+        "properties" : {
+          "centerX" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "h" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "w" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "x" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "y" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "centerX", "h", "w", "x", "y" ]
+      },
       "PortraitFace" : {
         "type" : "object",
         "properties" : {
@@ -6160,6 +6724,9 @@
       "RecruitmentEvent" : {
         "type" : "object",
         "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "id" : {
             "type" : "integer",
             "format" : "int32"
@@ -6173,12 +6740,83 @@
         },
         "required" : [ "id" ]
       },
+      "RecruitmentExchangesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "studentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "studentIds" ]
+      },
+      "RecruitmentNewStudents" : {
+        "type" : "object",
+        "properties" : {
+          "added" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MyStudent"
+            }
+          },
+          "offered" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "added", "offered" ]
+      },
+      "RecruitmentPeriodExchanges" : {
+        "type" : "object",
+        "properties" : {
+          "canExchange" : {
+            "type" : "boolean"
+          },
+          "checkNeeded" : {
+            "type" : "boolean"
+          },
+          "points" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pointsLeft" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentPickup"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentWarning"
+            }
+          }
+        },
+        "required" : [ "canExchange", "checkNeeded", "points", "pointsLeft", "students", "warnings" ]
+      },
       "RecruitmentPeriodRecords" : {
         "type" : "object",
         "properties" : {
           "endsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "exchanges" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+            }, {
+              "type" : "null"
+            } ]
           },
           "id" : {
             "type" : "integer",
@@ -6253,7 +6891,7 @@
           },
           "manualReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "beforeRule", "straddlesRule", "noScope", "twoPickups", "studentsUnnamed", "noStartStack", "noEndStack", "pickupsBeyondBound", "settingOff", "ownChoice", null ]
+            "enum" : [ "straddlesRule", "noScope", "twoPickups", "studentsUnnamed", "noStartStack", "noEndStack", "pickupsBeyondBound", "settingOff", "ownChoice", null ]
           },
           "memo" : {
             "type" : [ "string", "null" ]
@@ -6308,6 +6946,13 @@
           "banner" : {
             "$ref" : "#/components/schemas/RecruitmentBanner"
           },
+          "newStudents" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentNewStudents"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "prefill" : {
             "$ref" : "#/components/schemas/StackPrefill"
           },
@@ -6347,7 +6992,7 @@
             "type" : "boolean"
           },
           "star3Count" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32"
           },
           "startStack" : {
@@ -6368,7 +7013,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "freePulls", "gemPulls", "ownChoice", "star3Count", "students", "studentsUnnamed", "ticketPulls" ]
+        "required" : [ "freePulls", "gemPulls", "ownChoice", "students", "studentsUnnamed", "ticketPulls" ]
       },
       "RecruitmentRecordStudent" : {
         "type" : "object",
@@ -6398,6 +7043,10 @@
       "RecruitmentResponse" : {
         "type" : "object",
         "properties" : {
+          "addNewStudents" : {
+            "type" : "string",
+            "enum" : [ "ask", "auto" ]
+          },
           "periods" : {
             "type" : "array",
             "items" : {
@@ -6414,16 +7063,19 @@
             "$ref" : "#/components/schemas/RecruitmentStats"
           }
         },
-        "required" : [ "periods", "pityAuto", "stacks", "stats" ]
+        "required" : [ "addNewStudents", "periods", "pityAuto", "stacks", "stats" ]
       },
       "RecruitmentSettings" : {
         "type" : "object",
         "properties" : {
+          "addNewStudents" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ask", "auto", null ]
+          },
           "pityAuto" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           }
-        },
-        "required" : [ "pityAuto" ]
+        }
       },
       "RecruitmentStackNow" : {
         "type" : "object",
@@ -6509,6 +7161,10 @@
       "RecruitmentStatsRow" : {
         "type" : "object",
         "properties" : {
+          "exchanges" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "namedPulls" : {
             "type" : "integer",
             "format" : "int32"
@@ -6526,11 +7182,14 @@
             "format" : "int32"
           }
         },
-        "required" : [ "namedPulls", "pickups", "pulls", "star3" ]
+        "required" : [ "exchanges", "namedPulls", "pickups", "pulls", "star3" ]
       },
       "RecruitmentStudentRequest" : {
         "type" : "object",
         "properties" : {
+          "isNew" : {
+            "type" : [ "boolean", "null" ]
+          },
           "pityTag" : {
             "type" : [ "string", "null" ],
             "enum" : [ "natural", "half", "ceiling", null ]
@@ -6551,7 +7210,7 @@
           },
           "code" : {
             "type" : "string",
-            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "star3CountMismatch", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd" ]
+            "enum" : [ "endStackRange", "pastCeiling", "endStackNoPickup", "ceilingMissed", "halfFailureWithoutOther", "startStackDiffers", "missingRecord", "sameScopeInPeriod", "otherScopeEnd", "exchangesBeyondPoints" ]
           },
           "value" : {
             "type" : [ "integer", "null" ],
@@ -6671,6 +7330,13 @@
               "$ref" : "#/components/schemas/ScheduleError"
             }
           },
+          "existing" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/UpdateNoticeView"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "status" : {
             "type" : "integer",
             "format" : "int32"
@@ -6763,7 +7429,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
+            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "futureDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "unknownPicture", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "anchorNotForRegion", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -7121,6 +7787,22 @@
           "$ref" : "#/components/schemas/DividerStep"
         } ]
       },
+      "StudentAltResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ]
+      },
       "StudentDetailResponse" : {
         "type" : "object",
         "properties" : {
@@ -7130,9 +7812,21 @@
               "type" : "string"
             }
           },
+          "alts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentAltResponse"
+            }
+          },
           "attackType" : {
             "type" : "string",
             "enum" : [ "explosion", "pierce", "mystic", "sonic", "chemical" ]
+          },
+          "club" : {
+            "type" : [ "string", "null" ]
+          },
+          "clubName" : {
+            "type" : [ "string", "null" ]
           },
           "collectionUrl" : {
             "type" : [ "string", "null" ]
@@ -7141,15 +7835,34 @@
             "type" : "string",
             "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
           },
+          "equipment" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EquipmentSlotResponse"
+            }
+          },
           "exTags" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/StudentExTag"
             }
           },
+          "favoriteGifts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FavoriteGiftResponse"
+            }
+          },
           "formNo" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
+          },
+          "gear" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StudentGearResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "hasUniqueItem" : {
             "type" : "boolean"
@@ -7168,12 +7881,30 @@
           "name" : {
             "type" : "string"
           },
+          "portraitBox" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PortraitBox"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "portraitUrl" : {
             "type" : [ "string", "null" ]
           },
           "position" : {
             "type" : [ "string", "null" ],
             "enum" : [ "front", "middle", "back", null ]
+          },
+          "profile" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StudentProfileResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "recruitKind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "regular", "limited", "welfare", "fes", "archive", null ]
           },
           "releasedGlobal" : {
             "type" : "boolean"
@@ -7189,22 +7920,58 @@
             "type" : "string",
             "enum" : [ "striker", "special" ]
           },
+          "school" : {
+            "type" : [ "string", "null" ]
+          },
+          "schoolEmblemUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "shortAliases" : {
             "type" : "array",
             "items" : {
               "type" : "string"
             }
           },
+          "skills" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentSkillResponse"
+            }
+          },
           "starGrade" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "stats" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StudentStats"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "tacticRole" : {
             "type" : [ "string", "null" ],
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
+          },
+          "terrain" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TerrainAptitudes"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "weapon" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StudentWeaponResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "weaponType" : {
+            "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "aliases", "attackType", "defenseType", "exTags", "hasUniqueItem", "id", "name", "releasedGlobal", "releasedJp", "role", "shortAliases" ]
+        "required" : [ "aliases", "alts", "attackType", "defenseType", "equipment", "exTags", "favoriteGifts", "hasUniqueItem", "id", "name", "releasedGlobal", "releasedJp", "role", "shortAliases", "skills" ]
       },
       "StudentExTag" : {
         "type" : "object",
@@ -7234,6 +8001,47 @@
           }
         },
         "required" : [ "id", "mark", "name", "order" ]
+      },
+      "StudentGearResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bondRanks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "releasedGlobal" : {
+            "type" : "boolean"
+          },
+          "releasedJp" : {
+            "type" : "boolean"
+          },
+          "statTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "statValues" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          }
+        },
+        "required" : [ "bondRanks", "releasedGlobal", "releasedJp", "statTypes", "statValues" ]
       },
       "StudentListResponse" : {
         "type" : "object",
@@ -7283,6 +8091,38 @@
           }
         },
         "required" : [ "partners", "studentId", "tacticCount" ]
+      },
+      "StudentProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "age" : {
+            "type" : [ "string", "null" ]
+          },
+          "birthday" : {
+            "type" : [ "string", "null" ]
+          },
+          "designer" : {
+            "type" : [ "string", "null" ]
+          },
+          "height" : {
+            "type" : [ "string", "null" ]
+          },
+          "hobby" : {
+            "type" : [ "string", "null" ]
+          },
+          "illustrator" : {
+            "type" : [ "string", "null" ]
+          },
+          "intro" : {
+            "type" : [ "string", "null" ]
+          },
+          "schoolYear" : {
+            "type" : [ "string", "null" ]
+          },
+          "voiceActor" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "StudentResponse" : {
         "type" : "object",
@@ -7335,6 +8175,10 @@
             "type" : [ "string", "null" ],
             "enum" : [ "front", "middle", "back", null ]
           },
+          "recruitKind" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "regular", "limited", "welfare", "fes", "archive", null ]
+          },
           "releasedGlobal" : {
             "type" : "boolean"
           },
@@ -7349,6 +8193,9 @@
             "type" : "string",
             "enum" : [ "striker", "special" ]
           },
+          "school" : {
+            "type" : [ "string", "null" ]
+          },
           "starGrade" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -7356,9 +8203,156 @@
           "tacticRole" : {
             "type" : [ "string", "null" ],
             "enum" : [ "dealer", "tanker", "healer", "supporter", "vehicle", null ]
+          },
+          "terrain" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TerrainAptitudes"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "weaponType" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "aliases", "attackType", "defenseType", "exTags", "hasUniqueItem", "id", "name", "releasedGlobal", "releasedJp", "role" ]
+      },
+      "StudentSkillResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cost" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "iconUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "normal", "ex", "basic", "basicPlus", "enhanced", "enhancedPlus", "sub" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "parameters" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              }
+            }
+          },
+          "range" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "cost", "kind" ]
+      },
+      "StudentStats" : {
+        "type" : "object",
+        "properties" : {
+          "accuracy" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "ammoCost" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "ammoCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "attack1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "attack100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "bondStatTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "bondStatValues" : {
+            "type" : "array",
+            "items" : {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int32"
+              }
+            }
+          },
+          "critical" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "criticalDamage" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "defense1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "defense100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "defensePenetration1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "defensePenetration100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "dodge" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "heal1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "heal100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "maxHp1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "maxHp100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "range" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "regenCost" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "stability" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bondStatTypes", "bondStatValues" ]
       },
       "StudentStatsResponse" : {
         "type" : "object",
@@ -7438,6 +8432,58 @@
           }
         },
         "required" : [ "kind", "studentId" ]
+      },
+      "StudentWeaponResponse" : {
+        "type" : "object",
+        "properties" : {
+          "adaptationTerrain" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "street", "outdoor", "indoor", null ]
+          },
+          "adaptationValue" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "attack1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "attack100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "heal1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "heal100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "levelUpType" : {
+            "type" : [ "string", "null" ]
+          },
+          "maxHp1" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "maxHp100" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "type" : [ "string", "null" ]
+          }
+        }
       },
       "SuspendedMemberResponse" : {
         "type" : "object",
@@ -7986,11 +9032,34 @@
         },
         "required" : [ "attackType", "hasUniqueItem", "id", "name" ]
       },
+      "TacticalChallengeAnchor" : {
+        "type" : "object",
+        "properties" : {
+          "eventId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "pickupStudents" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        }
+      },
       "TacticalChallengeEntry" : {
         "type" : "object",
         "properties" : {
           "afterMaintenance" : {
             "type" : [ "boolean", "null" ]
+          },
+          "anchor" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/TacticalChallengeAnchor"
+            }, {
+              "type" : "null"
+            } ]
           },
           "endsAt" : {
             "type" : [ "string", "null" ],
@@ -8034,6 +9103,24 @@
         }, {
           "$ref" : "#/components/schemas/StudentTarget"
         } ]
+      },
+      "TerrainAptitudes" : {
+        "type" : "object",
+        "properties" : {
+          "indoor" : {
+            "type" : "string",
+            "enum" : [ "d", "c", "b", "a", "s", "ss" ]
+          },
+          "outdoor" : {
+            "type" : "string",
+            "enum" : [ "d", "c", "b", "a", "s", "ss" ]
+          },
+          "street" : {
+            "type" : "string",
+            "enum" : [ "d", "c", "b", "a", "s", "ss" ]
+          }
+        },
+        "required" : [ "indoor", "outdoor", "street" ]
       },
       "TerrainIcons" : {
         "type" : "object",
@@ -8194,6 +9281,54 @@
             "enum" : [ "official", "custom", "hidden", null ]
           }
         }
+      },
+      "UpdateNoticeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "noticeDate" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2026-01-01"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "kr", "jp" ]
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "noticeDate", "region", "sourceUrl", "title" ]
+      },
+      "UpdateNoticeView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "itemCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "noticeDate" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "kr", "jp" ]
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "itemCount", "noticeDate", "region", "sourceUrl", "title" ]
       },
       "VisibilityResponse" : {
         "type" : "object",

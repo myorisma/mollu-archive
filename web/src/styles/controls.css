@@ -134,8 +134,9 @@
 
 /* The input family (direction.md 51.2): a filled field, rounded more at the top, found by its
    --line-strong bottom edge (the fill alone is 1.12:1 on the page). Hover edges it all round; focus
-   fills it with paper under the ring. Forced colors keep the transparent sides as a full edge. */
-.field :is(input:where(:not(.ig-field-input)), select) {
+   fills it with paper under the ring. Forced colors keep the transparent sides as a full edge.
+   Radios and checkboxes in a .field keep their own look. */
+.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select) {
   box-sizing: border-box;
   width: 100%;
   max-width: 24rem;
@@ -149,15 +150,16 @@
   font: inherit;
 }
 
-.field :is(input:where(:not(.ig-field-input)), select)::placeholder {
+.field
+  :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)::placeholder {
   color: var(--ink-muted);
 }
 
-.field :is(input:where(:not(.ig-field-input)), select):hover {
+.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):hover {
   border-color: var(--line-strong);
 }
 
-.field :is(input:where(:not(.ig-field-input)), select):focus {
+.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):focus {
   background: var(--paper);
 }
 
@@ -170,7 +172,11 @@
    turns rose too (.hint.error). Forced colors drop the shadow and keep the edge and the words. */
 /* Invalid: a rose edge all round on a faint rose fill, the message under it (.hint.error,
    .field-error) joined by aria-describedby. */
-.field :is(input:where(:not(.ig-field-input)), select)[aria-invalid="true"] {
+.field
+  :is(
+    input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])),
+    select
+  )[aria-invalid="true"] {
   border-color: var(--error);
   background: color-mix(in srgb, var(--error) 6%, var(--paper));
 }
@@ -532,6 +538,14 @@
 .text-action:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 0;
+}
+
+/* A small text action inside a notice (direction.md 72.3, 72.7): 44px under a 40rem window (the
+   phone's thumb), 28px from 40rem. */
+@media (width >= 40rem) {
+  .text-action.is-compact {
+    min-height: 28px;
+  }
 }
 
 /* One that cannot act now reads off (51.4): muted, no ground under the pointer. */

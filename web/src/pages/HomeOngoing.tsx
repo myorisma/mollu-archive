@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
@@ -14,6 +14,7 @@ import {
   homeTacticQuery,
   kindTone,
   type MaintenanceLine,
+  OPEN_SEASON,
   type PickupGroup,
   pickupRunLine,
   raidCard,
@@ -212,6 +213,38 @@ function Chip({ student }: { student: ForecastItem['students'][number] }) {
   );
 }
 
+/**
+ * 현재 픽업's side scroll of the groups, named. A tab stop only while the groups overflow it
+ * (axe scrollable-region-focusable): one group that fits has nothing to scroll. Measured again when
+ * the box or a group resizes; a new set of groups mounts a new box.
+ */
+function PickupsScroll({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const measure = () => setOverflows(element.scrollWidth > element.clientWidth);
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    for (const each of [element, ...element.children]) observer?.observe(each);
+    return () => observer?.disconnect();
+  }, []);
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a scroll box for the groups
+    <div
+      ref={box}
+      className="home-pickups-scroll"
+      role="group"
+      aria-label="현재 픽업 목록"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the groups
+      tabIndex={overflows ? 0 : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 const groupKey = (group: PickupGroup) => `${group.startsAt}-${group.students[0]?.id ?? ''}`;
 
 /**
@@ -228,14 +261,14 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
         {current.length > 0 && (
           <div className="home-pickups-now">
             <p className="home-pickups-title">현재 픽업</p>
-            <div className="home-pickups-scroll">
+            <PickupsScroll key={current.map(groupKey).join(' ')}>
               {current.map((group) => (
                 <div className="home-pickup-group" key={groupKey(group)}>
                   <GroupLine group={group} now={now} />
                   <PickupPortraits students={group.students} />
                 </div>
               ))}
-            </div>
+            </PickupsScroll>
           </div>
         )}
         {next.length > 0 && (
@@ -273,8 +306,22 @@ function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
   if (item?.group === 'ongoing' && item.endsAt)
     return (
       <p className="home-slot-date">
-        <b>{slotUntilLabel(item.endsAt)}</b>{' '}
+        {/* A predicted end has no known hour. */}
+        <b>{slotUntilLabel(item.endsAt, !item.tacticalChallenge?.endForecast)}</b>{' '}
+        {item.tacticalChallenge?.endForecast && (
+          <>
+            <Guess />{' '}
+          </>
+        )}
         <small className="is-now">{timeLeft(item.endsAt, now)}</small>
+      </p>
+    );
+  // A 전술 대회 season with no end runs until the next one starts (plan 2026-12-22 3.4); no count,
+  // also once its predicted next start has passed.
+  if (item?.group === 'ongoing' && item.kind === 'tactical_challenge')
+    return (
+      <p className="home-slot-date">
+        <b>{OPEN_SEASON}</b>
       </p>
     );
   if (item?.group === 'upcoming' && item.startsAt && !item.late)
@@ -370,7 +417,7 @@ export function HomeBattle({ items, now }: { items: ForecastItem[]; now: Date })
   );
 }
 
-/** 전술대항전 (design 62.7): two fixed slots, the running season and the next one. */
+/** 전술 대회 (design 62.7): two fixed slots, the running season and the next one. */
 export function HomeTactical({
   items,
   predicted,
@@ -382,7 +429,7 @@ export function HomeTactical({
 }) {
   const [running, next] = homeTactical(items, predicted);
   return (
-    <HomePanel id="home-tactical" title="전술대항전" note="진행 중과 다음 시즌">
+    <HomePanel id="home-tactical" title="전술 대회" note="진행 중과 다음 시즌">
       <ul className="home-slots">
         <Slot kind="tactical_challenge" item={running} now={now} />
         <Slot kind="tactical_challenge" item={next} now={now} />

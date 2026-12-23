@@ -990,11 +990,12 @@ class ForecastCalculatorTest {
 
         assertEquals(
             listOf(
-                ForecastGroup.ONGOING to "ends sooner",
-                ForecastGroup.ONGOING to "starts now",
-                // Without an end, newest start first; 9-2 started 14 days ago and is gone.
+                // The main story tier comes before 기타 (plan section 5, 2026-12-22). Without an
+                // end, newest start first; 9-2 started 14 days ago and is gone.
                 ForecastGroup.ONGOING to "Vol.9-3",
                 ForecastGroup.ONGOING to "Vol.9-1",
+                ForecastGroup.ONGOING to "ends sooner",
+                ForecastGroup.ONGOING to "starts now",
                 ForecastGroup.UPCOMING to "later",
             ),
             items.map { item ->
@@ -1005,6 +1006,46 @@ class ForecastCalculatorTest {
                         else -> "?"
                     }
             },
+        )
+    }
+
+    @Test
+    fun `ongoing goes by kind tier first, then ending soonest inside a tier`() {
+        val entries =
+            listOf(
+                // Ends soonest of all, but 기타 is the last tier.
+                other("기타", "2027-01-01T12:00", "2027-01-11T12:00"),
+                entry(raid(30, Terrain.STREET, ArmorType.LIGHT), "2027-01-02T12:00", "2027-01-12T12:00"),
+                entry(timeAttack(14, DungeonType.ESCORT), "2027-01-03T12:00", "2027-01-13T12:00"),
+                entry(
+                    GrandAssaultDetails("binah", Terrain.STREET, listOf(ArmorType.LIGHT)),
+                    "2027-01-04T12:00",
+                    "2027-01-15T12:00",
+                ),
+                entry(TotalAssaultDetails("hod", Terrain.OUTDOOR), "2027-01-05T12:00", "2027-01-14T12:00"),
+                entry(MainStoryDetails(2, "Vol.9", 1), "2027-01-05T12:00", null),
+                // Not the events' start, so not nested in one.
+                entry(pickup(PickupRunType.FIRST, 501), "2027-01-06T12:00", "2027-01-16T12:00"),
+                entry(EventDetails(101, EventRunType.FIRST), "2027-01-01T12:00", "2027-01-20T12:00"),
+                entry(EventDetails(102, EventRunType.FIRST), "2027-01-02T12:00", "2027-01-17T12:00"),
+            )
+
+        val items = calculate(now = kst("2027-01-10T12:00"), entries = entries).items
+
+        assertTrue(items.all { it.group == ForecastGroup.ONGOING })
+        assertEquals(
+            listOf(
+                ScheduleKind.EVENT to 102,
+                ScheduleKind.EVENT to 101,
+                ScheduleKind.PICKUP to null,
+                ScheduleKind.MAIN_STORY to null,
+                ScheduleKind.TOTAL_ASSAULT to null,
+                ScheduleKind.GRAND_ASSAULT to null,
+                ScheduleKind.TIME_ATTACK to null,
+                ScheduleKind.MULTI_FLOOR_RAID to null,
+                ScheduleKind.OTHER to null,
+            ),
+            items.map { it.kind to (it.details as? EventDetails)?.eventId },
         )
     }
 
@@ -1170,6 +1211,313 @@ class ForecastCalculatorTest {
     // Fixtures
     // -----------------------------------------------------------------------------------------
 
+    // -----------------------------------------------------------------------------------------
+    // 전술 대회 (plan 2026-12-22-tactical-challenge-jp-forecast 3.2, 3.3)
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun `the next 전술 대회 season is the anchor event's Korean start, 예상, and ends the running season`() {
+        val result =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                // Event lag 101 days; event 300 opens in Japan 10-01, so in Korea 01-10 (예상).
+                events = borrowedLag101() + run(300, jp = "2026-10-01T11:00"),
+                entries =
+                    listOf(
+                        tactical(10, "2026-03-24T11:00"),
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(20, "2026-10-01T11:00", anchor = TacticalChallengeAnchor(eventId = 300)),
+                    ),
+            )
+
+        val seasons = result.items.filter { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+        // Season 10 ran until 11 started, so it is gone; the Japanese season 20 is on no row.
+        assertEquals(listOf(11, 12), seasons.map { (it.details as TacticalChallengeDetails).season })
+        val (running, next) = seasons
+        assertEquals(ForecastGroup.ONGOING, running.group)
+        assertEquals(ForecastState.CONFIRMED, running.state)
+        assertEquals(Span(kst("2026-09-08T11:00"), kst("2027-01-10T11:00")), running.span)
+        assertTrue(running.endForecast)
+        assertEquals(ForecastGroup.UPCOMING, next.group)
+        assertEquals(ForecastState.FORECAST, next.state)
+        assertEquals(Span(kst("2027-01-10T11:00"), null), next.span)
+        assertEquals(kst("2026-10-01T11:00"), next.jpStart)
+        assertEquals(false, next.endForecast)
+    }
+
+    @Test
+    fun `the first qualifying Japanese season is used, 예상 even when its anchor's Korean date is confirmed`() {
+        val result =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                events =
+                    listOf(
+                        // In Korea before the last Korean start (09-08): does not qualify.
+                        run(400, jp = "2026-05-01T11:00", global = "2026-08-01T11:00"),
+                        // A confirmed Korean date after it: the first that qualifies.
+                        run(401, jp = "2026-09-01T11:00", global = "2026-12-20T11:00"),
+                        run(402, jp = "2026-10-01T11:00", global = "2027-01-05T11:00"),
+                    ),
+                entries =
+                    listOf(
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(17, "2026-04-20T11:00", japan = true),
+                        tactical(18, "2026-05-01T11:00", anchor = TacticalChallengeAnchor(eventId = 400)),
+                        tactical(19, "2026-09-01T11:00", anchor = TacticalChallengeAnchor(eventId = 401)),
+                        tactical(20, "2026-10-01T11:00", anchor = TacticalChallengeAnchor(eventId = 402)),
+                    ),
+            )
+
+        val next =
+            result.items.single {
+                it.kind == ScheduleKind.TACTICAL_CHALLENGE &&
+                    it.state == ForecastState.FORECAST
+            }
+        // The last Korean season + 1, whatever Japan numbers it.
+        assertEquals(12, (next.details as TacticalChallengeDetails).season)
+        assertEquals(kst("2026-12-20T11:00"), next.span!!.start)
+    }
+
+    @Test
+    fun `a predicted start at or before now is dropped, and the running season has no end and is late`() {
+        val entries =
+            listOf(
+                tactical(11, "2026-09-08T11:00"),
+                tactical(19, "2026-09-01T11:00", anchor = TacticalChallengeAnchor(eventId = 401)),
+            )
+        val events = listOf(run(401, jp = "2026-09-01T11:00", global = "2026-12-10T11:00"))
+        for (now in listOf(kst("2026-12-10T11:00"), kst("2026-12-15T12:00"))) {
+            val seasons =
+                calculate(now = now, events = events, entries = entries).items.filter {
+                    it.kind == ScheduleKind.TACTICAL_CHALLENGE
+                }
+            val running = seasons.single()
+            assertEquals(ForecastGroup.ONGOING, running.group)
+            assertEquals(Span(kst("2026-09-08T11:00"), null), running.span)
+            assertEquals(false, running.endForecast)
+            // The predicted next start has passed with no Korean season yet (5.14).
+            assertTrue(running.late)
+        }
+        // Before the anchor's date, the prediction stands and the running season is not late.
+        val before = calculate(now = kst("2026-12-10T10:59"), events = events, entries = entries)
+        assertEquals(2, before.items.count { it.kind == ScheduleKind.TACTICAL_CHALLENGE })
+        assertEquals(false, before.items.first { it.kind == ScheduleKind.TACTICAL_CHALLENGE }.late)
+        // With no prediction at all the open season is not late.
+        val alone = calculate(now = kst("2026-12-15T12:00"), entries = listOf(tactical(11, "2026-09-08T11:00")))
+        assertEquals(false, alone.items.single().late)
+    }
+
+    @Test
+    fun `a confirmed Korean season wins over the prediction, and an entered end is kept`() {
+        val events = listOf(run(401, jp = "2026-09-01T11:00", global = "2026-12-20T11:00"))
+        val japan = tactical(19, "2026-09-01T11:00", anchor = TacticalChallengeAnchor(eventId = 401))
+        val result =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                events = events,
+                entries =
+                    listOf(
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(12, "2027-01-05T11:00"),
+                        japan,
+                    ),
+            )
+        val seasons = result.items.filter { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+        assertEquals(listOf(ForecastState.CONFIRMED, ForecastState.CONFIRMED), seasons.map { it.state })
+        // 11 runs until the confirmed 12; 12 has no next season, so no end.
+        assertEquals(Span(kst("2026-09-08T11:00"), kst("2027-01-05T11:00")), seasons[0].span)
+        assertEquals(false, seasons[0].endForecast)
+        assertEquals(Span(kst("2027-01-05T11:00"), null), seasons[1].span)
+        assertEquals(ForecastGroup.UPCOMING, seasons[1].group)
+
+        // An entered end is used as it is, the prediction standing beside it.
+        val entered =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                events = events,
+                entries = listOf(tactical(11, "2026-09-08T11:00", end = "2027-02-01T11:00"), japan),
+            ).items.filter { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+        assertEquals(Span(kst("2026-09-08T11:00"), kst("2027-02-01T11:00")), entered[0].span)
+        assertEquals(false, entered[0].endForecast)
+        assertEquals(ForecastState.FORECAST, entered[1].state)
+    }
+
+    @Test
+    fun `without a usable anchor, or no Korean season started, there is no prediction`() {
+        val now = kst("2026-12-15T12:00")
+        val korean = tactical(11, "2026-09-08T11:00")
+
+        fun predicted(
+            entries: List<StoredEntry>,
+            events: List<EventRun> = emptyList(),
+        ) = calculate(now = now, events = events, entries = entries).items.count {
+            it.kind == ScheduleKind.TACTICAL_CHALLENGE && it.state == ForecastState.FORECAST
+        }
+
+        // No Japanese season.
+        assertEquals(0, predicted(listOf(korean)))
+        // A Japanese season without an anchor.
+        assertEquals(0, predicted(listOf(korean, tactical(19, "2026-10-01T11:00", japan = true))))
+        // An event with no Korean date yet (no lag to forecast it).
+        val noDate = tactical(19, "2026-10-01T11:00", anchor = TacticalChallengeAnchor(eventId = 300))
+        assertEquals(0, predicted(listOf(korean, noDate), listOf(run(300, jp = "2026-10-01T11:00"))))
+        // No Korean season has started.
+        val anchored = listOf(run(300, jp = "2026-10-01T11:00", global = "2026-12-20T11:00"))
+        assertEquals(0, predicted(listOf(noDate), anchored))
+        assertEquals(0, predicted(listOf(tactical(11, "2026-12-16T11:00"), noDate), anchored))
+        // With a Korean season, the same anchor predicts.
+        assertEquals(1, predicted(listOf(korean, noDate), anchored))
+    }
+
+    @Test
+    fun `a pickup anchor matches the first Korean start after the Japanese one whose pickups hold its students`() {
+        val now = kst("2026-12-15T12:00")
+        val korean = tactical(11, "2026-09-08T11:00")
+        val japan =
+            tactical(19, "2026-10-01T11:00", anchor = TacticalChallengeAnchor(pickupStudents = listOf(501, 502)))
+
+        fun next(vararg pickups: StoredEntry): Instant? =
+            calculate(now = now, entries = listOf(korean, japan) + pickups)
+                .items
+                .singleOrNull { it.kind == ScheduleKind.TACTICAL_CHALLENGE && it.state == ForecastState.FORECAST }
+                ?.span
+                ?.start
+
+        val first = entry(pickup(PickupRunType.FIRST, 501, 502), "2026-07-01T11:00", "2026-07-15T11:00")
+        val rerun = entry(pickup(PickupRunType.RERUN, 502, 501), "2026-12-20T11:00", "2027-01-03T11:00")
+        // The first run, before the Japanese start, does not count; the rerun after it does.
+        assertEquals(kst("2026-12-20T11:00"), next(first, rerun))
+        assertNull(next(first))
+        // Students split over two rows at one start (two banners opening together) count as one.
+        assertEquals(
+            kst("2026-12-20T11:00"),
+            next(
+                entry(pickup(PickupRunType.RERUN, 501), "2026-12-20T11:00", "2027-01-03T11:00"),
+                entry(pickup(PickupRunType.RERUN, 502, 503), "2026-12-20T11:00", "2027-01-03T11:00"),
+            ),
+        )
+        // An earlier start that only contains the students (another banner of one of them) loses to a
+        // later start of exactly them.
+        assertEquals(
+            kst("2026-12-27T11:00"),
+            next(
+                entry(pickup(PickupRunType.RERUN, 501, 502, 600), "2026-12-20T11:00", "2027-01-03T11:00"),
+                entry(pickup(PickupRunType.RERUN, 501, 502), "2026-12-27T11:00", "2027-01-10T11:00"),
+            ),
+        )
+        // Split over two starts: none.
+        assertNull(
+            next(
+                entry(pickup(PickupRunType.RERUN, 501), "2026-12-20T11:00", "2027-01-03T11:00"),
+                entry(pickup(PickupRunType.RERUN, 502), "2026-12-27T11:00", "2027-01-10T11:00"),
+            ),
+        )
+    }
+
+    @Test
+    fun `a pickup anchor takes the forecast pickup derived from the Japanese pickup of the same update`() {
+        val result =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                events = borrowedLag101(),
+                entries =
+                    listOf(
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(
+                            19,
+                            "2026-10-01T11:00",
+                            anchor = TacticalChallengeAnchor(pickupStudents = listOf(503)),
+                        ),
+                        // The Japanese pickup of the same update: forecast for Korea 10-01 + 101 days.
+                        entry(
+                            pickup(PickupRunType.FIRST, 503),
+                            "2026-10-01T11:00",
+                            "2026-10-15T11:00",
+                            region = EntryRegion.JP,
+                            url = JP_NOTICE,
+                        ),
+                    ),
+            )
+        val next =
+            result.items.single {
+                it.kind == ScheduleKind.TACTICAL_CHALLENGE &&
+                    it.state == ForecastState.FORECAST
+            }
+        assertEquals(kst("2027-01-10T11:00"), next.span!!.start)
+    }
+
+    @Test
+    fun `a pickup anchor of two Japanese banners matches their forecast pickups under the update's event`() {
+        val result =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                // Event lag 101 days: the Japanese event and its two pickups of 10-01 come to Korea 01-10.
+                events = borrowedLag101() + run(300, jp = "2026-10-01T11:00"),
+                entries =
+                    listOf(
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(
+                            19,
+                            "2026-10-01T11:00",
+                            anchor = TacticalChallengeAnchor(pickupStudents = listOf(503, 504)),
+                        ),
+                        entry(
+                            pickup(PickupRunType.FIRST, 503),
+                            "2026-10-01T11:00",
+                            "2026-10-15T11:00",
+                            region = EntryRegion.JP,
+                            url = JP_NOTICE,
+                        ),
+                        entry(
+                            pickup(PickupRunType.FIRST, 504),
+                            "2026-10-01T11:00",
+                            "2026-10-15T11:00",
+                            region = EntryRegion.JP,
+                            url = JP_NOTICE,
+                        ),
+                    ),
+            )
+        // The 미래시 shows the two banners as one pickup under the event, as the admin picker offers them.
+        val event = result.items.single { (it.details as? EventDetails)?.eventId == 300 }
+        assertEquals(
+            listOf(503, 504),
+            event.pickups
+                .single()
+                .students
+                .map { it.studentId },
+        )
+        val next =
+            result.items.single {
+                it.kind == ScheduleKind.TACTICAL_CHALLENGE &&
+                    it.state == ForecastState.FORECAST
+            }
+        assertEquals(kst("2027-01-10T11:00"), next.span!!.start)
+    }
+
+    @Test
+    fun `a rerun anchor (10000 + the event ID) takes the Korean start of the event's rerun`() {
+        fun next(eventId: Int): Instant? =
+            calculate(
+                now = kst("2026-12-15T12:00"),
+                // Event 300 ran first in Korea 12-20; its rerun comes to Korea 01-10 (both confirmed).
+                events =
+                    borrowedLag101() +
+                        run(300, jp = "2026-03-01T11:00", global = "2026-12-20T11:00") +
+                        run(300, jp = "2026-10-01T11:00", global = "2027-01-10T11:00", runType = EventRunType.RERUN),
+                entries =
+                    listOf(
+                        tactical(11, "2026-09-08T11:00"),
+                        tactical(19, "2026-10-01T11:00", anchor = TacticalChallengeAnchor(eventId = eventId)),
+                    ),
+            ).items
+                .singleOrNull { it.kind == ScheduleKind.TACTICAL_CHALLENGE && it.state == ForecastState.FORECAST }
+                ?.span
+                ?.start
+
+        assertEquals(kst("2027-01-10T11:00"), next(10300))
+        assertEquals(kst("2026-12-20T11:00"), next(300))
+    }
+
     private fun calculate(
         now: Instant,
         events: List<EventRun> = emptyList(),
@@ -1254,6 +1602,21 @@ class ForecastCalculatorTest {
         url: String = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=0",
     ) = StoredEntry(nextId++, url, region, Span(kst(start), end?.let { kst(it) }), afterMaintenance, details)
 
+    private fun tactical(
+        season: Int,
+        start: String,
+        end: String? = null,
+        anchor: TacticalChallengeAnchor? = null,
+        japan: Boolean = anchor != null,
+    ): StoredEntry =
+        entry(
+            TacticalChallengeDetails(season, null, anchor),
+            start,
+            end,
+            region = if (japan) EntryRegion.JP else EntryRegion.KR,
+            url = if (japan) JP_NOTICE else "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=0",
+        )
+
     private fun other(
         label: String,
         start: String,
@@ -1279,4 +1642,8 @@ class ForecastCalculatorTest {
     private fun kst(local: String): Instant = offset(local).toInstant()
 
     private fun offset(local: String): OffsetDateTime = LocalDateTime.parse(local).atOffset(KST)
+
+    private companion object {
+        const val JP_NOTICE = "https://bluearchive.jp/news/newsJump/1"
+    }
 }

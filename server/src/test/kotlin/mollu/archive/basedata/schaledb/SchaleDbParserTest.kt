@@ -55,7 +55,8 @@ class SchaleDbParserTest {
                 imageSourceUrl = "https://schaledb.test/images/student/icon/91001.webp",
                 devName = "fake_dev_91001",
             ),
-            students.getValue(91001),
+            // The detail's fields: SchaleDbDetailParserTest.
+            students.getValue(91001).copy(detail = null),
         )
     }
 
@@ -400,6 +401,7 @@ class SchaleDbParserTest {
                         events = SchaleDbFixtures.optional("events.min.json"),
                         localization = SchaleDbFixtures.optional("localization.min.json"),
                         items = SchaleDbFixtures.optional("items.min.json"),
+                        equipment = SchaleDbFixtures.optional("equipment.min.json"),
                     ),
                 )
             }
