@@ -33,6 +33,8 @@ const ROUTES: { path: string; viewer: Viewer }[] = [
   { path: '/tactics', viewer: 'guest' },
   { path: readPath(READ_EXAMPLE_ID), viewer: 'guest' },
   { path: `${readPath(READ_EXAMPLE_ID)}/popup`, viewer: 'guest' },
+  // The catch-all route: the not-found screen.
+  { path: '/no-such-page', viewer: 'guest' },
   { path: '/me', viewer: 'member' },
   { path: '/me/tactics', viewer: 'member' },
   { path: '/me/students', viewer: 'member' },
