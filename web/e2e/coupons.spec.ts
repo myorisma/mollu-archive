@@ -1,0 +1,271 @@
+import { expect, type Page, test } from '@playwright/test';
+import {
+  MEMBER_SUBJECT,
+  resetAccounts,
+  setSignupOpen,
+  signUp,
+  table,
+  withDatabase,
+} from './accounts';
+import { expectFits, expectNamesOneLine } from './editor';
+import { applyDarkTheme } from './theme-attribute';
+
+// 쿠폰 in the browser (direction.md 89.10): the card's parts, the 32-character code on one line,
+// the grid's columns and the how-to column, the picture's box and its fallback, both themes from
+// 320 to 1920 with no sideways scroll and no axe finding, and a member's mark that a reload keeps.
+// The coupons are made up: served by the test, or written to the run's schema for the member.
+
+const main = (page: Page) => page.getByRole('main');
+const cards = (page: Page) => main(page).locator('.cp-card');
+
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+const LONG_CODE = 'WWWWMMMM0000WWWWMMMM0000WWWWMMMM';
+
+const COUPONS = [
+  {
+    code: LONG_CODE,
+    rewards: [
+      { item: 'pyroxene', amount: 1200 },
+      { item: 'credit', amount: 1_000_000 },
+      { item: 'other', amount: 20, label: '가짜 보고서 꾸러미 이름' },
+    ],
+    startsAt: '2026-12-20T05:00:00+09:00',
+    endsAt: '2026-12-31T23:59:00+09:00',
+    sourceUrl: 'https://example.test/notice/1',
+    pictureUrl: '/e2e-coupon/picture.png',
+  },
+  {
+    code: 'SHORTCODE1',
+    rewards: [{ item: 'pyroxene', amount: 300 }],
+    startsAt: '2026-12-20T05:00:00+09:00',
+    endsAt: '2027-01-05T23:59:00+09:00',
+    sourceUrl: 'https://example.test/notice/2',
+    pictureUrl: null,
+  },
+  {
+    code: 'MIDDLECODEABCDEFGHIJKL',
+    rewards: [{ item: 'credit', amount: 50_000 }],
+    startsAt: '2026-12-20T05:00:00+09:00',
+    endsAt: '2027-01-10T23:59:00+09:00',
+    sourceUrl: 'https://example.test/notice/3',
+    pictureUrl: null,
+  },
+];
+
+/** The made-up coupons for a guest, on 2026-12-28 12:00 in Korea. */
+async function serve(page: Page, coupons: unknown[] = COUPONS) {
+  await page.clock.setFixedTime(new Date('2026-12-28T03:00:00Z'));
+  await page.route('**/api/v1/coupons', (route) => route.fulfill({ json: coupons }));
+  await page.route('**/e2e-coupon/*.png', (route) =>
+    route.fulfill({ contentType: 'image/png', body: PIXEL }),
+  );
+}
+
+async function openCoupons(page: Page, width = 1440) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/coupons');
+  await expect(cards(page).first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test('a guest sees each card whole, the 로그인 line, and no checkbox', async ({ page }) => {
+  await serve(page);
+  await openCoupons(page, 390);
+  await expect(main(page).locator('h1 + *')).toHaveText('beta');
+  await expect(main(page).locator('.cp-guest')).toContainText(
+    '로그인하면 등록한 쿠폰을 표시해 둘 수 있어요.',
+  );
+  await expect(
+    main(page).locator('.cp-guest').getByRole('button', { name: '로그인' }),
+  ).toBeVisible();
+  await expect(main(page).getByRole('checkbox')).toHaveCount(0);
+
+  const first = cards(page).first();
+  await expect(first.getByRole('img', { name: '쿠폰 안내 그림' })).toBeVisible();
+  await expect(first.getByRole('button', { name: '쿠폰 코드 복사' })).toBeVisible();
+  await expect(first.locator('.cp-until')).toHaveText('12월 31일 23:59까지 · 3일 남음');
+  await expect(first.getByRole('link', { name: '공지 보기 (새 탭)' })).toHaveAttribute(
+    'target',
+    '_blank',
+  );
+  // A card with no picture: the hidden CSS card in the same box.
+  await expect(cards(page).nth(1).locator('.cp-fallback')).toHaveAttribute('aria-hidden', 'true');
+});
+
+/** The code's box, its line height and its copy icon's box. */
+async function codeBoxes(page: Page, at: number) {
+  const card = cards(page).nth(at);
+  const code = await card.locator('.cp-code').evaluate((each) => {
+    const box = each.getBoundingClientRect();
+    return {
+      top: box.top,
+      height: box.height,
+      line: Number.parseFloat(getComputedStyle(each).lineHeight),
+      size: getComputedStyle(each).fontSize,
+      clipped: each.scrollWidth > each.clientWidth + 1,
+    };
+  });
+  const copy = await card.getByRole('button', { name: '쿠폰 코드 복사' }).boundingBox();
+  return { code, copy };
+}
+
+for (const [width, size, iconSameLine] of [
+  [390, '14px', true],
+  [320, '12px', null],
+  [1440, null, true],
+] as const)
+  test(`a 32-character code stays on one line at ${width}`, async ({ page }) => {
+    await serve(page);
+    await openCoupons(page, width);
+    const { code, copy } = await codeBoxes(page, 0);
+    expect(code.height, 'one line').toBeLessThanOrEqual(code.line + 1);
+    expect(code.clipped, 'not cut').toBe(false);
+    if (size) expect(code.size).toBe(size);
+    // The icon follows on the code's line; only at 320 may it drop under it.
+    if (iconSameLine) expect(Math.abs((copy?.y ?? 0) - code.top)).toBeLessThan(code.line);
+  });
+
+test('rewards sit side by side and break only between rewards', async ({ page }) => {
+  await serve(page);
+  await openCoupons(page, 320);
+  const rewards = cards(page).first().locator('.cp-rewards > li');
+  for (const reward of await rewards.all()) {
+    const lines = await reward.evaluate(
+      (each) => each.getClientRects().length === 1 && each.scrollWidth <= each.clientWidth + 1,
+    );
+    expect(lines).toBe(true);
+  }
+});
+
+test('the picture box is exactly 39:22 with a hairline under it', async ({ page }) => {
+  await serve(page);
+  await openCoupons(page, 1920);
+  const box = await cards(page)
+    .first()
+    .locator('.cp-picture')
+    .evaluate((each) => {
+      const rect = each.getBoundingClientRect();
+      return {
+        ratio: rect.width / rect.height,
+        width: rect.width,
+        edge: getComputedStyle(each).borderBottomWidth,
+      };
+    });
+  // The hairline is inside the box's height.
+  expect(Math.abs(box.ratio - 39 / 22)).toBeLessThan(0.02);
+  expect(box.width).toBeLessThanOrEqual(780);
+  expect(box.edge).toBe('1px');
+});
+
+for (const [width, columns, side] of [
+  [320, 1, false],
+  [390, 1, false],
+  [1280, 2, false],
+  [1440, 2, true],
+  [1920, 3, true],
+] as const)
+  test(`at ${width} the grid has ${columns} column(s) and the how-to is ${side ? 'at the right' : 'under the list'}`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await openCoupons(page, width);
+    const tracks = await main(page)
+      .locator('.cp-grid')
+      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    expect(tracks).toBe(columns);
+    const list = await main(page).locator('.cp-main').boundingBox();
+    const howTo = await main(page).locator('.cp-howto').boundingBox();
+    if (side) {
+      expect(howTo?.x ?? 0).toBeGreaterThan((list?.x ?? 0) + (list?.width ?? 0) - 1);
+      expect(Math.round(howTo?.width ?? 0)).toBe(24 * 16);
+    } else {
+      expect(howTo?.y ?? 0).toBeGreaterThan((list?.y ?? 0) + (list?.height ?? 0) - 1);
+    }
+  });
+
+test('an empty list says so in the dotted box and keeps the how-to', async ({ page }) => {
+  await serve(page, []);
+  await page.goto('/coupons');
+  await expect(main(page).locator('.list-empty')).toContainText('지금 쓸 수 있는 쿠폰이 없습니다.');
+  await expect(main(page).getByRole('link', { name: '공식 공지 보기 (새 탭)' })).toBeVisible();
+  await expect(main(page).getByRole('heading', { level: 2, name: '쿠폰 등록 방법' })).toBeVisible();
+});
+
+for (const theme of ['light', 'dark'] as const)
+  test(`/coupons fits from 320 to 1920 with no wrapped name, ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serve(page);
+    await openCoupons(page);
+    for (const width of [320, 390, 1280, 1440, 1920]) {
+      await expectFits(page, width, `/coupons ${theme}`);
+      await expectNamesOneLine(page, `/coupons ${theme} ${width}`);
+      const sideways = await page.evaluate(() => {
+        window.scrollTo(9999, window.scrollY);
+        const x = window.scrollX;
+        window.scrollTo(0, window.scrollY);
+        return x;
+      });
+      expect.soft(sideways, `/coupons ${theme} ${width}: sideways scroll`).toBe(0);
+    }
+  });
+
+test.describe('a member', () => {
+  const CODE = 'E2EMEMBER1';
+
+  test.beforeEach(async () => {
+    await resetAccounts();
+    await setSignupOpen(true);
+    // Open now on the server's clock, for three more days.
+    await withDatabase((db) =>
+      db.query(
+        `insert into ${table('coupons')}
+          (source_url, notice_date, code, rewards, starts_at, ends_at, created_at)
+         values ('https://example.test/notice/e2e', current_date, $1,
+           '[{"item":"pyroxene","amount":300}]', now() - interval '1 day',
+           now() + interval '3 days', now())`,
+        [CODE],
+      ),
+    );
+  });
+
+  test.afterEach(async () => {
+    await withDatabase(async (db) => {
+      await db.query(`delete from ${table('member_coupon_checks')} where code = lower($1)`, [CODE]);
+      await db.query(`delete from ${table('coupons')} where code = $1`, [CODE]);
+    });
+    await setSignupOpen(false);
+    await resetAccounts();
+  });
+
+  test('marks a coupon, sees 등록함, and a reload keeps it', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signUp(page, MEMBER_SUBJECT, '쿠폰회원');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/coupons');
+    const card = cards(page).filter({ hasText: CODE });
+    const box = card.getByRole('checkbox', { name: '등록했어요' });
+    await expect(box).not.toBeChecked();
+    // Its whole label row is the 44px target.
+    expect((await card.locator('label.check').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+      44,
+    );
+    await expect(
+      main(page).getByText('내 정보에 회원 코드를 저장하면 여기서 복사할 수 있어요.'),
+    ).toBeVisible();
+
+    await box.click();
+    await expect(page.locator('.toast-live')).toHaveText('등록함으로 표시했습니다.');
+    await expect(card.locator('.plate-tag', { hasText: '등록함' })).toBeVisible();
+    await page.reload();
+    await expect(cards(page).filter({ hasText: CODE }).getByRole('checkbox')).toBeChecked();
+
+    await cards(page).filter({ hasText: CODE }).getByRole('checkbox').click();
+    await expect(page.locator('.toast-live')).toHaveText('등록 표시를 지웠습니다.');
+    await page.reload();
+    await expect(cards(page).filter({ hasText: CODE }).getByRole('checkbox')).not.toBeChecked();
+  });
+});

@@ -1,0 +1,236 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { createMemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App, routes } from '../App';
+import type { Coupon, Me } from '../api';
+import {
+  fakeServer,
+  member,
+  notLoggedIn,
+  problem,
+  setCsrfCookie,
+  settle,
+  signupStatus,
+} from '../testing/fakeServer';
+import { doneToast } from '../testing/toasts';
+
+// 쿠폰 (direction.md 89), with made-up codes and notices, on 2026-12-28 12:00 in Korea.
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-28T03:00:00Z'));
+  setCsrfCookie('coupon-token');
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  cleanup();
+});
+
+const coupon = (code: string, changes: Partial<Coupon> = {}): Coupon => ({
+  code,
+  rewards: [{ item: 'pyroxene', amount: 300 }],
+  startsAt: '2026-12-20T05:00:00Z',
+  endsAt: '2026-12-31T14:59:00Z',
+  sourceUrl: `https://example.test/notice/${code}`,
+  pictureUrl: null,
+  ...changes,
+});
+
+function serve(coupons: Coupon[] | (() => Response), me: Me | null = null) {
+  return fakeServer({
+    'GET /api/v1/me': me ? () => Response.json(me) : notLoggedIn,
+    'GET /api/v1/signup': () => Response.json(signupStatus()),
+    'GET /api/v1/coupons': typeof coupons === 'function' ? coupons : () => Response.json(coupons),
+    'PUT /api/v1/me/coupons/GOOD1': () => new Response(null, { status: 204 }),
+    'DELETE /api/v1/me/coupons/GOOD1': () => new Response(null, { status: 204 }),
+    'PUT /api/v1/me/coupons/GONE1': () => problem(404, 'couponNotFound'),
+  });
+}
+
+async function open() {
+  const router = createMemoryRouter(routes, { initialEntries: ['/coupons'] });
+  render(<App router={router} />);
+  await screen.findByRole('heading', { level: 1, name: '쿠폰' });
+  await act(() => settle());
+}
+
+const cards = () => [...document.querySelectorAll<HTMLElement>('.cp-card')];
+const main = () => screen.getByRole('main');
+
+describe('/coupons for a guest', () => {
+  it('lists the coupons with code, copy icon, rewards, until line and notice, and no checkbox', async () => {
+    serve([
+      coupon('GOOD1', {
+        rewards: [
+          { item: 'pyroxene', amount: 300 },
+          { item: 'credit', amount: 100_000 },
+        ],
+      }),
+    ]);
+    await open();
+    expect(document.title).toBe('쿠폰 · 몰루 아카이브');
+    expect(within(main()).getByText('beta')).toBeTruthy();
+    expect(main().textContent).toContain('로그인하면 등록한 쿠폰을 표시해 둘 수 있어요.');
+    expect(within(main()).getByRole('button', { name: '로그인' })).toBeTruthy();
+
+    const card = cards()[0] as HTMLElement;
+    expect(card.querySelector('.cp-code')?.textContent).toBe('GOOD1');
+    expect(within(card).getByRole('button', { name: '쿠폰 코드 복사' })).toBeTruthy();
+    expect(
+      [...within(card).getByRole('list', { name: '보상' }).children].map((li) => li.textContent),
+    ).toEqual(['청휘석 ×300', '크레딧 ×100,000']);
+    expect(card.querySelector('.cp-until')?.textContent).toBe('12월 31일 23:59까지 · 3일 남음');
+    expect(card.querySelector('.cp-until b')?.textContent).toBe('3일 남음');
+    const source = within(card).getByRole('link', { name: '공지 보기 (새 탭)' });
+    expect(source.getAttribute('href')).toBe('https://example.test/notice/GOOD1');
+    expect(source.getAttribute('target')).toBe('_blank');
+    expect(within(card).queryByRole('checkbox')).toBeNull();
+    // No 회원 코드 place for a guest (89.6).
+    expect(main().textContent).not.toContain('회원 코드 복사');
+    expect(main().textContent).not.toContain('내 정보로 가기');
+  });
+
+  it('shows the picture whole with its alt, and the hidden CSS card without one or once it fails', async () => {
+    serve([coupon('GOOD1', { pictureUrl: '/assets/coupons/picture/abc.webp' }), coupon('GOOD2')]);
+    await open();
+    const [withPicture, without] = cards() as [HTMLElement, HTMLElement];
+    const picture = within(withPicture).getByRole('img', { name: '쿠폰 안내 그림' });
+    expect(picture.getAttribute('src')).toBe('/assets/coupons/picture/abc.webp');
+    expect(without.querySelector('.cp-fallback')?.getAttribute('aria-hidden')).toBe('true');
+    expect(without.querySelector('.cp-fallback')?.textContent).toBe('쿠폰GOOD2');
+
+    fireEvent.error(picture);
+    expect(within(withPicture).queryByRole('img')).toBeNull();
+    expect(withPicture.querySelector('.cp-fallback')).not.toBeNull();
+  });
+
+  it('says so when there is no coupon, links the official board, and keeps the how-to', async () => {
+    serve([]);
+    await open();
+    expect(main().textContent).toContain('지금 쓸 수 있는 쿠폰이 없습니다.');
+    expect(
+      within(main()).getByRole('link', { name: '공식 공지 보기 (새 탭)' }).getAttribute('href'),
+    ).toBe('https://forum.nexon.com/bluearchive/board_list?board=1039');
+    expect(screen.getByRole('heading', { level: 2, name: '쿠폰 등록 방법' })).toBeTruthy();
+  });
+
+  it('shows the error panel and asks again on 다시 불러오기', async () => {
+    let fail = true;
+    serve(() => (fail ? problem(500) : Response.json([coupon('GOOD1')])));
+    await open();
+    expect(screen.getByRole('alert').textContent).toContain('쿠폰을 불러오지 못했습니다.');
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await act(() => settle());
+    expect(cards()).toHaveLength(1);
+  });
+});
+
+describe('the how-to', () => {
+  it('has three parts with iOS pressed, the web steps, and Steam saying the in-game entry is not confirmed', async () => {
+    serve([]);
+    await open();
+    const plate = screen.getByRole('group', { name: '플랫폼' });
+    const parts = within(plate).getAllByRole('button');
+    expect(parts.map((part) => part.textContent)).toEqual(['iOS', '갤럭시', '스팀(PC)']);
+    expect(parts.map((part) => part.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    const howTo = () => screen.getByRole('region', { name: '쿠폰 등록 방법' });
+    expect(
+      within(howTo())
+        .getByRole('link', { name: '공식 쿠폰 등록 페이지 (새 탭)' })
+        .getAttribute('href'),
+    ).toBe('https://mcoupon.nexon.com/bluearchive');
+    expect(howTo().textContent).not.toContain('「쿠폰」에서');
+
+    fireEvent.click(parts[1] as HTMLElement);
+    expect(howTo().textContent).toContain('「메뉴 모음」 › 「계정」 › 「쿠폰」에서');
+    fireEvent.click(parts[2] as HTMLElement);
+    expect(howTo().textContent).toContain(
+      '게임 안에서 등록하는 경로는 공식 안내에서 확인하지 못했어요.',
+    );
+    expect(howTo().textContent).toContain('2026년 12월 24일 확인');
+  });
+});
+
+describe('/coupons for a member', () => {
+  it("shows the member's own 회원 코드 with its copy icon", async () => {
+    serve([], member({ memberCode: 'ABCDEFGHIJ123' }));
+    await open();
+    expect(main().textContent).toContain('내 회원 코드');
+    expect(within(main()).getByRole('button', { name: '회원 코드 복사' })).toBeTruthy();
+    expect(main().textContent).not.toContain('로그인하면');
+  });
+
+  it('points to 내 정보 when no 회원 코드 is saved', async () => {
+    serve([], member({ memberCode: null }));
+    await open();
+    expect(within(main()).getByRole('link', { name: '내 정보로 가기' }).getAttribute('href')).toBe(
+      '/me',
+    );
+  });
+
+  it('puts the redeemed coupons last, marks and unmarks with PUT and DELETE, and toasts', async () => {
+    const server = serve(
+      [coupon('DONE1', { redeemed: true }), coupon('GOOD1', { redeemed: false })],
+      member(),
+    );
+    await open();
+    expect(cards().map((card) => card.querySelector('.cp-code')?.textContent)).toEqual([
+      'GOOD1',
+      'DONE1',
+    ]);
+    const [good, done] = cards() as [HTMLElement, HTMLElement];
+    expect(done.textContent).toContain('등록함');
+    expect(within(done).getByRole('checkbox', { name: '등록했어요' })).toHaveProperty(
+      'checked',
+      true,
+    );
+    expect(main().textContent).toContain('등록 여부는 직접 표시한 것만 남습니다.');
+
+    const box = within(good).getByRole('checkbox', { name: '등록했어요' });
+    fireEvent.click(box);
+    await act(() => settle());
+    const put = server.sent.find((each) => each.method === 'PUT');
+    expect(put?.url).toBe('/api/v1/me/coupons/GOOD1');
+    expect(put?.headers.get('X-XSRF-TOKEN')).toBe('coupon-token');
+    expect(box).toHaveProperty('checked', true);
+    expect(good.textContent).toContain('등록함');
+    expect(doneToast()).toBe('등록함으로 표시했습니다.');
+    // The card stays where it is until the next load.
+    expect(cards()[0]).toBe(good);
+
+    fireEvent.click(box);
+    await act(() => settle());
+    expect(server.requests()).toContain('DELETE /api/v1/me/coupons/GOOD1');
+    expect(box).toHaveProperty('checked', false);
+    expect(doneToast()).toBe('등록 표시를 지웠습니다.');
+  });
+
+  it('puts the box back and says why when the mark is refused', async () => {
+    serve([coupon('GONE1', { redeemed: false })], member());
+    await open();
+    const box = screen.getByRole('checkbox', { name: '등록했어요' });
+    fireEvent.click(box);
+    await act(() => settle());
+    expect(box).toHaveProperty('checked', false);
+    expect(screen.getByRole('alert').textContent).toContain(
+      '등록 표시를 저장하지 못했습니다. 기간이 끝난 쿠폰입니다.',
+    );
+  });
+
+  it('shows an ended coupon with a muted until line and the 종료 tag, its checkbox still there', async () => {
+    serve([coupon('GOOD1', { endsAt: '2026-12-28T02:59:00Z', redeemed: false })], member());
+    await open();
+    const card = cards()[0] as HTMLElement;
+    const until = card.querySelector('.cp-until') as HTMLElement;
+    expect(until.classList.contains('is-ended')).toBe(true);
+    expect(until.textContent).toBe('12월 28일 11:59까지종료');
+    expect(within(card).getByRole('checkbox', { name: '등록했어요' })).toBeTruthy();
+  });
+});

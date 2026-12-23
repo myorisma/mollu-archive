@@ -17,6 +17,7 @@ const baseAnswers: Record<string, Answer> = {
   '/api/v1/bosses': () => Response.json({ bosses: [] }),
   '/api/v1/students': () => Response.json({ students: [] }),
   '/api/v1/seasons': () => Response.json({ seasons: [] }),
+  '/api/v1/coupons': () => Response.json([]),
 };
 
 /** Answers each address with a fresh Response, since a body can be read only once. */
@@ -207,8 +208,8 @@ describe('the menu items', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
     const main = screen.getByRole('main');
 
-    // 학생부, then one 준비 중 page after another: the router keeps the component, the focus
-    // still moves.
+    // 학생부, 쿠폰, then one 준비 중 page after another: the router keeps the component, the
+    // focus still moves.
     for (const [name, path] of [
       ['학생부', '/students'],
       ['쿠폰', '/coupons'],
@@ -262,7 +263,6 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   it.each([
     ['/stories/main', '메인 스토리'],
     ['/stories/events', '이벤트 스토리'],
-    ['/coupons', '쿠폰'],
   ])('opens %s as the 준비 중 page of %s, for anyone', async (path, label) => {
     openAt(path);
     stubFetch({});
