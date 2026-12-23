@@ -284,7 +284,7 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
     stubFetch({ '/api/v1/me': () => Response.json(member()) });
     render(<App />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: '내 총력전/대결전 기록' }),
+      await screen.findByRole('heading', { level: 1, name: '내 총·대결전 기록' }),
     ).toBeTruthy();
     cleanup();
 

@@ -59,14 +59,14 @@ const lists = (nav: HTMLElement) =>
   });
 
 const TOP = [null, '홈', '미래시', '학생부', '쿠폰'];
-const RAIDS = ['총력전·대결전', '시즌·보스 정보', '택틱'];
+const RAIDS = ['총·대결전', '시즌·보스 정보', '택틱'];
 const STORY = ['스토리', '메인 스토리', '이벤트 스토리'];
 const OFFICE = [
   '나의 집무실',
   '내 택틱',
   '내 학생',
   '내 모집 기록',
-  '내 총력전/대결전 기록',
+  '내 총·대결전 기록',
   '내 정보',
 ];
 
@@ -229,7 +229,7 @@ describe('the folding groups (direction.md 31.1)', () => {
       within(side)
         .getAllByRole('button', { expanded: true })
         .map((b) => b.textContent),
-    ).toEqual(['총력전·대결전', '스토리']);
+    ).toEqual(['총·대결전', '스토리']);
     expect(list('스토리').getAttribute('aria-labelledby')).toBe(head('스토리').id);
     expect(list('스토리').hidden).toBe(false);
   });
@@ -255,16 +255,16 @@ describe('the folding groups (direction.md 31.1)', () => {
   it('keeps the group of the current page open, its head inert, the stored fold kept', () => {
     localStorage.setItem(NAV_FOLD_STORAGE_KEY, JSON.stringify(['raids', 'story']));
     const { head, list, moveTo } = frameOn('/tactics');
-    expect(head('총력전·대결전').getAttribute('aria-expanded')).toBe('true');
-    expect(list('총력전·대결전').hidden).toBe(false);
+    expect(head('총·대결전').getAttribute('aria-expanded')).toBe('true');
+    expect(list('총·대결전').hidden).toBe(false);
     expect(head('스토리').getAttribute('aria-expanded')).toBe('false');
 
     // Its head is aria-disabled with no chevron, and a press neither folds it nor stores anything.
-    expect(head('총력전·대결전').getAttribute('aria-disabled')).toBe('true');
-    expect(head('총력전·대결전').querySelector('.frame-nav-chevron')).toBeNull();
+    expect(head('총·대결전').getAttribute('aria-disabled')).toBe('true');
+    expect(head('총·대결전').querySelector('.frame-nav-chevron')).toBeNull();
     expect(head('스토리').hasAttribute('aria-disabled')).toBe(false);
-    fireEvent.click(head('총력전·대결전'));
-    expect(list('총력전·대결전').hidden).toBe(false);
+    fireEvent.click(head('총·대결전'));
+    expect(list('총·대결전').hidden).toBe(false);
     expect(JSON.parse(localStorage.getItem(NAV_FOLD_STORAGE_KEY) ?? '')).toEqual([
       'raids',
       'story',
@@ -272,15 +272,15 @@ describe('the folding groups (direction.md 31.1)', () => {
 
     // On a page outside it the stored fold holds again, and its head folds and opens.
     act(() => moveTo('/future'));
-    expect(list('총력전·대결전').hidden).toBe(true);
-    expect(head('총력전·대결전').hasAttribute('aria-disabled')).toBe(false);
-    fireEvent.click(head('총력전·대결전'));
-    expect(list('총력전·대결전').hidden).toBe(false);
-    fireEvent.click(head('총력전·대결전'));
-    expect(list('총력전·대결전').hidden).toBe(true);
+    expect(list('총·대결전').hidden).toBe(true);
+    expect(head('총·대결전').hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(head('총·대결전'));
+    expect(list('총·대결전').hidden).toBe(false);
+    fireEvent.click(head('총·대결전'));
+    expect(list('총·대결전').hidden).toBe(true);
     // Back on one of its pages it is open again.
     act(() => moveTo('/raids'));
-    expect(list('총력전·대결전').hidden).toBe(false);
+    expect(list('총·대결전').hidden).toBe(false);
   });
 });
 
@@ -379,7 +379,7 @@ describe('the rail (direction.md 31.2)', () => {
     expect(localStorage.getItem(NAV_FOLD_STORAGE_KEY)).toBeNull();
 
     // Another group's icon takes its place: one at a time.
-    const raids = within(side).getByRole('button', { name: '총력전·대결전' });
+    const raids = within(side).getByRole('button', { name: '총·대결전' });
     fireEvent.click(raids);
     expect(list.hidden).toBe(true);
     expect(raids.getAttribute('aria-expanded')).toBe('true');
@@ -499,7 +499,7 @@ describe('the rail (direction.md 31.2)', () => {
     localStorage.setItem(NAV_RAIL_STORAGE_KEY, 'collapsed');
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/tactics');
-    const head = within(side).getByRole('button', { name: '총력전·대결전' });
+    const head = within(side).getByRole('button', { name: '총·대결전' });
     expect(head.hasAttribute('aria-disabled')).toBe(false);
     fireEvent.click(head);
     expect(head.getAttribute('aria-expanded')).toBe('true');
@@ -865,7 +865,7 @@ describe('the logout failure band and the account (direction.md 31.1, 5.1)', () 
     const side = renderAt('/terms');
     await within(side).findByRole('button', { name: '로그아웃' });
     const names = lists(side).map((list) => list[0]);
-    expect(names).toEqual([null, '총력전·대결전', '스토리', '나의 집무실', '관리']);
+    expect(names).toEqual([null, '총·대결전', '스토리', '나의 집무실', '관리']);
   });
 });
 

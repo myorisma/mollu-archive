@@ -453,7 +453,7 @@ test('a group folds and opens by its head, by pointer and keyboard, and the devi
   const storyItem = sideOf(page).getByRole('link', { name: '메인 스토리' });
 
   // All open on the first visit.
-  for (const name of ['총력전·대결전', '스토리']) {
+  for (const name of ['총·대결전', '스토리']) {
     await expect(headOf(page, name)).toHaveAttribute('aria-expanded', 'true');
   }
   await expect(storyItem).toBeVisible();
@@ -484,7 +484,7 @@ test("the current page's group is always open, its head inert, the stored fold k
 }) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/future');
-  const raids = headOf(page, '총력전·대결전');
+  const raids = headOf(page, '총·대결전');
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'false');
 
@@ -589,7 +589,7 @@ test("a group's icon opens its flyout, closed by Esc, a press outside, or leavin
   await page.goto('/future');
   await page.evaluate((key) => localStorage.setItem(key, 'collapsed'), RAIL_KEY);
   await page.reload();
-  const raids = headOf(page, '총력전·대결전');
+  const raids = headOf(page, '총·대결전');
   const tactics = sideOf(page).getByRole('link', { name: '택틱' });
   await expect(tactics).toBeHidden();
 
