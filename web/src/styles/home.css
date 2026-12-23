@@ -1417,6 +1417,12 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 
+  /* While `GET /home` loads, 공식 링크 already sits in its loaded column, so it does not span the
+     left one and narrow when 이번 달 생일 comes. */
+  .home-bottom-row[aria-busy="true"] > .home-links {
+    grid-column: 2;
+  }
+
   .home-birthdays .portraits {
     gap: 8px 6px;
   }
