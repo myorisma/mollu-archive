@@ -42,8 +42,8 @@ describe('a period the member split by hand', () => {
 
   it('computes the periods with no split as periodGems does', () => {
     const periods = [{ banners: banners(70) }, { banners: banners(30) }];
-    expect(periodSplits(periods.map((p) => ({ ...p, split: null }))).map((r) => r.computed)).toEqual(
-      periodGems(periods),
-    );
+    expect(
+      periodSplits(periods.map((p) => ({ ...p, split: null }))).map((r) => r.computed),
+    ).toEqual(periodGems(periods));
   });
 });

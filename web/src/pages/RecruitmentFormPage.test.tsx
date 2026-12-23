@@ -149,7 +149,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
       'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
     });
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     expect(screen.getByText('아래에서 학생을 누르면 여기에 들어와요.')).toBeTruthy();
     expect(tally().textContent).toBe('★3 0명');
     // No count field while the students are named.
@@ -198,7 +198,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
   it('lists ★3 students once, this banner’s pickup first with its 픽업 tag, then the newest', async () => {
     serve();
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     const grid = screen.getByRole('list', { name: '★3 학생' });
     expect(within(grid).getAllByRole('button', { name: /추가$/ })).toEqual(
       ['학생가(수영복) 추가', '코토네 추가', '미카 추가'].map((name) =>
@@ -226,7 +226,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     expect(tile.getAttribute('aria-disabled')).toBe('true');
     await click(tile);
     expect(tally().textContent).toBe('★3 0명');
-    type('청휘석', '2');
+    type('모집', '2');
     expect(screen.queryByText('모집 횟수를 먼저 적어 주세요.')).toBeNull();
     expect(
       screen.getByRole('button', { name: '코토네 추가' }).getAttribute('aria-disabled'),
@@ -236,11 +236,11 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
   it('refuses more picks than pulls at save, at the picks, and sends nothing (review FIX 2)', async () => {
     const server = serve();
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '미카 추가' }));
     await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
-    type('청휘석', '2');
+    type('모집', '2');
     await click(screen.getByRole('button', { name: '저장' }));
     const error = screen.getByText('고른 ★3 학생은 모집 수보다 많을 수 없어요.');
     expect(document.activeElement).toBe(error);
@@ -269,7 +269,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
   it('warns about an owned student with the particle for a name that ends in a consonant', async () => {
     serve({ 'GET /api/v1/me/students': () => Response.json({ students: [mine(101)] }) });
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
     const corner = screen.getByRole('button', { name: '학생가(수영복) New 표시' });
     if (corner.getAttribute('aria-pressed') === 'true') await click(corner);
@@ -282,7 +282,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
   it('stops at the pulls with a quiet line', async () => {
     serve();
     await open('/me/recruitment/3');
-    type('청휘석', '1');
+    type('모집', '1');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     expect(screen.getByText('모집 횟수(1회)만큼 골랐어요.')).toBeTruthy();
     const tile = screen.getByRole('button', { name: '미카 추가' });
@@ -298,7 +298,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
         Response.json({ ...page(), newStudents: { offered: [], added: [] } }),
     });
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     // 내 학생 marks the owned one in the picker.
     expect(
       within(screen.getByRole('button', { name: '미카 추가' })).getByText('내 학생'),
@@ -337,7 +337,7 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
   it('removes the last copy with its New: added again, the automatic rule decides', async () => {
     serve();
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '코토네 New 표시' }));
     await click(screen.getByRole('button', { name: '코토네, 한 명 빼기' }));
@@ -355,7 +355,7 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
       'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
     });
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '미카 추가' }));
     const toggle = screen.getByRole('switch', { name: '학생은 적지 않기' });
@@ -508,7 +508,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
         Response.json({ pityAuto: true, addNewStudents: 'auto' }),
     });
     const router = await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '미카 추가' }));
     await click(screen.getByRole('button', { name: '저장' }));
@@ -549,7 +549,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
       'PUT /api/v1/me/recruitment/settings': () => new Response(null, { status: 500 }),
     });
     const router = await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '저장' }));
     await click(
@@ -564,7 +564,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
   it('건너뛰기 adds nothing, does not switch, and opens the list', async () => {
     const server = serve(saving({ offered: [7], added: [] }));
     const router = await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '저장' }));
     // The question is read once: its state leaves the address at once (review minor 4).
@@ -580,7 +580,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
   it('puts the right particle after a name that ends in a consonant', async () => {
     serve(saving({ offered: [101], added: [mine(101, 'T1')] }));
     await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
     await click(screen.getByRole('button', { name: '저장' }));
     expect(screen.getByText('학생가(수영복)을 내 학생에 추가했어요.')).toBeTruthy();
@@ -593,7 +593,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
       'DELETE /api/v1/me/students/7': () => new Response(null, { status: 204 }),
     });
     const router = await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     await click(screen.getByRole('button', { name: '미카 추가' }));
     await click(screen.getByRole('button', { name: '저장' }));
@@ -616,7 +616,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
   it('with nothing to offer opens the list as before', async () => {
     serve(saving({ offered: [], added: [] }));
     const router = await open('/me/recruitment/3');
-    type('청휘석', '10');
+    type('모집', '10');
     await click(screen.getByRole('button', { name: '저장' }));
     expect(router.state.location.pathname).toBe('/me/recruitment');
     expect(screen.queryByText(/내 학생에 추가했어요/)).toBeNull();
@@ -694,6 +694,7 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
   const summary = () => screen.getByRole('region', { name: '저장할 내용' });
 
   it('asks one 모집 field, folds 다른 티켓 and 무료 with the hint, and has the 청휘석 help', async () => {
+    serve();
     await open('/me/recruitment/3');
     expect(screen.getByRole('textbox', { name: '모집' })).toBeTruthy();
     for (const name of ['청휘석', '티켓', '다른 티켓', '무료']) {
@@ -734,6 +735,7 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
   });
 
   it('shows the period’s 청휘석 as the pulls are typed, with a ticket left on the last period', async () => {
+    serve();
     await open('/me/recruitment/3');
     type('모집', '200');
     expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 19,200개');

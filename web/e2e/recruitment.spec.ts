@@ -60,6 +60,7 @@ const record = (b: ReturnType<typeof banner>, over: Record<string, unknown> = {}
   banner: b,
   createdAt: '2026-12-16T03:00:00Z',
   updatedAt: '2026-12-16T03:00:00Z',
+  pulls: 70,
   gemPulls: 50,
   ticketPulls: 10,
   freePulls: 10,
@@ -164,6 +165,21 @@ async function serve(
                 ...PERIOD,
                 pulls: 140,
                 mileageTickets: 2,
+                // A period from 2026-11-10: 140 pulls, 20 other-ticket and 20 free, two tickets used.
+                gems: {
+                  carriedIn: 0,
+                  carriedOut: 0,
+                  freePulls: 20,
+                  gems: 9600,
+                  leftTickets: 0,
+                  mileageEarned: 2,
+                  otherTicketPulls: 20,
+                  override: null,
+                  overrideMismatch: false,
+                  paidBelowZero: false,
+                  paidPulls: 80,
+                  ticketsUsed: 2,
+                },
                 records: records ?? [
                   record(LONG),
                   record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
@@ -438,7 +454,11 @@ test('a new record: pick a banner, type the pulls, save, back on the list', asyn
   await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
   await main.locator('.rr-pick-row').filter({ hasText: '학생셋' }).click();
   await expect(main.getByRole('textbox', { name: '시작 스택' })).toHaveValue('7');
-  await main.getByRole('textbox', { name: '청휘석' }).fill('30');
+  await main.getByRole('textbox', { name: '모집' }).fill('30');
+  // The period's 청휘석 as typed, with the two saved records' 140: 170 pulls, the 170 ticket left.
+  await expect(main.getByRole('region', { name: '모집 횟수' })).toContainText(
+    '이번 기간 쓴 청휘석 12,000개 · 남은 티켓 1장',
+  );
   await main.getByRole('textbox', { name: /^끝 스택/ }).fill('37');
   await main.getByRole('button', { name: '저장' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment$/);
@@ -446,7 +466,13 @@ test('a new record: pick a banner, type the pulls, save, back on the list', asyn
   expect(sent).toHaveLength(1);
   expect(sent[0].method).toBe('PUT');
   expect(sent[0].url).toMatch(/\/records\/3$/);
-  expect(sent[0].body).toMatchObject({ gemPulls: 30, startStack: 7, endStack: 37, students: [] });
+  expect(sent[0].body).toMatchObject({
+    pulls: 30,
+    gemPulls: 30,
+    startStack: 7,
+    endStack: 37,
+    students: [],
+  });
 });
 
 test('an existing record opens from its card, edits at every width, and deletes after one question', async ({
@@ -459,7 +485,7 @@ test('an existing record opens from its card, edits at every width, and deletes 
   await page.getByRole('link', { name: `${LONG_STUDENT} 기록 편집` }).click();
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1, name: '모집 기록 고치기' })).toBeVisible();
-  await expect(main.getByRole('textbox', { name: '청휘석' })).toHaveValue('50');
+  await expect(main.getByRole('textbox', { name: '모집' })).toHaveValue('70');
   for (const width of [320, 390, 1280, 1920]) {
     await expectFits(page, width, `form ${width}`);
     await expectOneLine(page, `form ${width}`);
@@ -584,16 +610,22 @@ test('large counts fit on a phone: 통계 on one line, and 9999 in each pull fie
 
     await page.goto('/me/recruitment/1');
     const main = page.getByRole('main');
-    for (const name of ['청휘석', '티켓', '무료']) {
+    // The total takes the three parts' 9999 each; 다른 티켓 and 무료 show with the record's own.
+    for (const [name, value] of [
+      ['모집', '29997'],
+      ['다른 티켓', '9999'],
+      ['무료', '9999'],
+    ]) {
       const field = main.getByRole('textbox', { name, exact: true });
-      await field.fill('9999');
+      await field.fill(value);
       const fits = await field.evaluate(
         (input) =>
           `${input.scrollWidth} <= ${input.clientWidth}: ${input.scrollWidth <= input.clientWidth}`,
       );
-      expect.soft(fits, `9999 in ${name} at ${width}`).toMatch(/true$/);
+      expect.soft(fits, `${value} in ${name} at ${width}`).toMatch(/true$/);
     }
-    await expect(main.locator('.rr-sum')).toContainText('29997회');
+    // 학생둘's 70 (10 other, 10 free) and these: 30067 pulls, all eight tickets used.
+    await expect(main.locator('.rr-sum')).toContainText('이번 기간 쓴 청휘석 1,196,280개');
     // With the students unnamed, the typed ★3 count fits its pull-sized number too (72.2).
     await main.getByRole('switch', { name: '학생은 적지 않기' }).check();
     const star3 = main.getByRole('textbox', { name: '★3 학생 수' });
