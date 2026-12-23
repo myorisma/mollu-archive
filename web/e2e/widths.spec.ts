@@ -31,6 +31,9 @@ const ROUTES: { path: string; viewer: Viewer }[] = [
   { path: '/students', viewer: 'guest' },
   { path: `/students/${STUDENT_ID}`, viewer: 'guest' },
   { path: '/tactics', viewer: 'guest' },
+  // 이벤트 스토리 left the 준비 중 list (direction.md 90.7): its list, and an event the run lacks.
+  { path: '/stories/events', viewer: 'guest' },
+  { path: '/stories/events/1', viewer: 'guest' },
   { path: readPath(READ_EXAMPLE_ID), viewer: 'guest' },
   { path: `${readPath(READ_EXAMPLE_ID)}/popup`, viewer: 'guest' },
   // The catch-all route: the not-found screen.
