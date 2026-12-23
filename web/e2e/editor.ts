@@ -329,8 +329,9 @@ const ANIMATION_WAIT_MS = 5000;
  * animation frames (raced against 1s, so a page that draws none does not hang) and flushes style,
  * because a new element's animation, or a transition after a change, is not listed by
  * getAnimations() until a rendering update (WebKit in CI: a toast read mid fade-in, run
- * 50715521710). Running and pending ones count. It is done at the second look in a row with none,
- * 40ms apart, and fails after [ANIMATION_WAIT_MS], naming what still runs.
+ * 50715521710). Running and pending ones count, on rendered elements only. It is done at the
+ * second look in a row with none, 40ms apart, and fails after [ANIMATION_WAIT_MS], naming what
+ * still runs.
  */
 async function animationsEnded(page: Page): Promise<void> {
   // A page behind another one is not drawn, so its animations do not move on.
@@ -342,6 +343,12 @@ async function animationsEnded(page: Page): Promise<void> {
       getComputedStyle(document.body).color;
       document.body.getBoundingClientRect();
     };
+    // An element that is not rendered (inside a closed fold) is not drawn, so its transition never
+    // moves on in Firefox and stays pending; nothing of it is on the screen for axe to read.
+    const rendered = (animation: Animation) => {
+      const target = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+      return !target || target.checkVisibility();
+    };
     const running = () => {
       flush();
       return document
@@ -349,7 +356,8 @@ async function animationsEnded(page: Page): Promise<void> {
         .filter(
           (animation) =>
             (animation.playState === 'running' || animation.pending) &&
-            animation.effect?.getComputedTiming().endTime !== Infinity,
+            animation.effect?.getComputedTiming().endTime !== Infinity &&
+            rendered(animation),
         );
     };
     const describe = (animation: Animation) => {
