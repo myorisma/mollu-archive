@@ -109,7 +109,7 @@
   width: 28px;
   height: 28px;
   border: 2px solid var(--surface);
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   background: var(--face-ground);
 }
 
