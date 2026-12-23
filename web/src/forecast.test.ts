@@ -14,6 +14,7 @@ import {
   pickupHeadLine,
   pickupOrder,
   placeInRows,
+  placeMarks,
   raidCard,
   seoulYear,
   splitEventName,
@@ -295,14 +296,15 @@ describe('timeline (43.5 item 5)', () => {
     expect(today).toBeCloseTo(4 / 56);
   });
 
-  it('lays the bars in four lanes, clipped to the weeks; a fallback line has none', () => {
+  it('lays the bars in five lanes, clipped to the weeks; a fallback line has none', () => {
     const { lanes } = timeline(sampleForecast().items, NOW);
     expect(lanes.map((lane) => [lane.label, lane.bars.map((bar) => bar.item.kind)])).toEqual([
       ['이벤트', ['event', 'event', 'event']],
-      ['총력전·대결전', ['total_assault', 'grand_assault']],
-      ['제약해제결전', ['multi_floor_raid']],
       // The sample's main story came out on 11-24, before the span: no mark (2026-12-22).
-      ['기타', []],
+      ['메인 스토리', []],
+      ['총력전·대결전', ['total_assault', 'grand_assault']],
+      ['종합전술시험', []],
+      ['제약해제결전', ['multi_floor_raid']],
     ]);
     // Open since 11-24, so it starts at the left edge; it ends 12-08, eight days in.
     const [open] = lanes[0].bars;
@@ -311,6 +313,39 @@ describe('timeline (43.5 item 5)', () => {
     expect(open.before).toBe(true);
     expect(open.after).toBe(false);
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.startsBy)).toBe(false);
+  });
+
+  it("keeps the user's lane order and no 기타 lane: a 종합전술시험 in its own (2026-12-23)", () => {
+    const { lanes } = timeline(
+      [
+        item({
+          kind: 'time_attack',
+          startsAt: '2026-12-15T02:00:00Z',
+          endsAt: '2026-12-22T02:00:00Z',
+        }),
+        item({
+          kind: 'other',
+          label: '시험 일정',
+          startsAt: '2026-12-15T02:00:00Z',
+          endsAt: '2026-12-22T02:00:00Z',
+        }),
+      ],
+      NOW,
+    );
+    expect(lanes.map((lane) => lane.label)).toEqual([
+      '이벤트',
+      '메인 스토리',
+      '총력전·대결전',
+      '종합전술시험',
+      '제약해제결전',
+    ]);
+    expect(lanes.map((lane) => lane.bars.map((bar) => bar.item.kind))).toEqual([
+      [],
+      [],
+      [],
+      ['time_attack'],
+      [],
+    ]);
   });
 
   it('draws no pickup bar: a pickup stays in the list only (2026-12-22)', () => {
@@ -360,13 +395,23 @@ describe('timeline (43.5 item 5)', () => {
         startsAt,
         mainStory: { part: 2, volume: 'Vol.1', chapter: 4 },
       });
-    const event = (startsAt: string, endsAt: string) =>
-      item({ kind: 'other', label: '시험 일정', startsAt, endsAt });
+    // The 메인 스토리 lane has no bars (2026-12-23); placeMarks still keeps a name off any bar.
+    const beside = (bars: [number, number][]) =>
+      placeMarks(
+        placeInRows(
+          bars.map(([from, to]) => ({
+            item: item({ kind: 'other', label: '시험 일정' }),
+            from,
+            to,
+          })),
+        ),
+        [{ item: story('2026-12-15T02:00:00Z'), at: 15 / 56, span: 0.1 }],
+      );
     // [span]: the mark's measured width (tick and name) as a share of the 8 weeks.
     const other = (items: ForecastItem[], span = 0.1) =>
-      timeline(items, NOW, () => span).lanes.find((lane) => lane.label === '기타');
+      timeline(items, NOW, () => span).lanes.find((lane) => lane.label === '메인 스토리');
 
-    it('marks the day in the 기타 lane, the name to its right', () => {
+    it('marks the day in the 메인 스토리 lane, the name to its right', () => {
       const lane = other([story('2026-12-15T02:00:00Z')]);
       expect(lane?.bars).toEqual([]);
       expect(lane?.marks).toHaveLength(1);
@@ -384,22 +429,18 @@ describe('timeline (43.5 item 5)', () => {
     });
 
     it('flips beside a bar that would cover the name, before taking a new sub-row', () => {
-      const lane = other([
-        story('2026-12-15T02:00:00Z'),
-        event('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
-      ]);
-      expect(lane?.rows).toBe(1);
-      expect(lane?.marks[0]).toMatchObject({ flip: true, row: 0 });
+      const lane = beside([[16 / 56, 30 / 56]]);
+      expect(lane.rows).toBe(1);
+      expect(lane.marks[0]).toMatchObject({ flip: true, row: 0 });
     });
 
     it('takes a sub-row of its own when neither side is free', () => {
-      const lane = other([
-        story('2026-12-15T02:00:00Z'),
-        event('2026-12-10T02:00:00Z', '2026-12-14T02:00:00Z'),
-        event('2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z'),
+      const lane = beside([
+        [10 / 56, 14 / 56],
+        [16 / 56, 30 / 56],
       ]);
-      expect(lane?.rows).toBe(2);
-      expect(lane?.marks[0]).toMatchObject({ flip: false, row: 1 });
+      expect(lane.rows).toBe(2);
+      expect(lane.marks[0]).toMatchObject({ flip: false, row: 1 });
     });
 
     it('takes the wider side when the name fits neither (it is cut with "…" there)', () => {
