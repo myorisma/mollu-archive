@@ -636,6 +636,8 @@ describe('the type', () => {
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // The name under a new face in the Mollulog preview (direction.md 93.4).
+      '.mys-import-face-name: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); a gift's name and grade word (68.8).
       '.sd-costume-name: var(--size-2xs)',
@@ -764,12 +766,13 @@ describe('the student faces', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
-    // user's decision (67.2), with the drawn shape that stands in for a missing picture. Nothing
-    // else, and no other face.
+    // user's decision (67.2), with the drawn shape that stands in for a missing picture; and a new
+    // face the Mollulog preview leaves out, as a 미보유 card (93.4). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
       '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
+      '.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic: grayscale(1) contrast(0.85)',
     ]);
   });
 });

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MyStudent, Student } from './api';
-import { importPreview, MollulogError, type MollulogRow, readMollulog } from './mollulog';
+import {
+  type ImportValue,
+  importPreview,
+  MollulogError,
+  type MollulogRow,
+  readMollulog,
+} from './mollulog';
 import { fakeServer, type Sent } from './testing/fakeServer';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -215,26 +221,35 @@ const preview = (
   students: Student[],
   mine: Partial<MyStudent>[] = [],
   unsaved: number[] = [],
+  keepLower = false,
 ) =>
   importPreview(
     new Map(rows.map((each) => [each.studentUid, each])),
     students,
     new Map(mine.map((each) => [each.studentId as number, each as MyStudent])),
     new Set(unsaved),
+    keepLower,
   );
 /** One student's new values and the values left empty, over [spec] of ours when given. */
 function mapped(
   values: Record<string, unknown>,
   spec?: MyStudent['spec'],
   changes: Partial<Student> = {},
+  keepLower = false,
 ) {
   const found = preview(
     [row('10', values)],
     [student(10, '아루', changes)],
     spec && [{ studentId: 10, spec }],
+    [],
+    keepLower,
   );
-  return { spec: found.changes[0]?.spec, emptied: found.changes[0]?.emptied };
+  const [change] = [...found.updates, ...found.adds];
+  return { spec: change?.spec, emptied: change?.emptied };
 }
+/** What the preview says of a value: "레벨 80 → 90 up". */
+const said = ({ label, from, to, kind }: ImportValue) =>
+  `${label} ${from ?? '없음'} → ${to ?? '없음'} ${kind}`;
 
 describe('the import preview (my students plan 5)', () => {
   it('maps every value', () => {
@@ -316,7 +331,7 @@ describe('the import preview (my students plan 5)', () => {
   });
 
   it('lists only the students that change, by name, with old and new values', () => {
-    const { changes } = preview(
+    const { updates, adds } = preview(
       [row('30', { level: 90, skillEx: 5 }), row('20'), row('10', FULL)],
       [student(10, '아루'), student(20, '히나'), student(30, '세리카'), student(40, '이오리')],
       [
@@ -325,33 +340,29 @@ describe('the import preview (my students plan 5)', () => {
         { studentId: 40, spec: { level: 1 } },
       ],
     );
-    expect(changes.map((each) => [each.student.name, each.values])).toEqual([
-      [
-        '세리카',
-        [
-          { text: '레벨 80 → 90', cleared: false },
-          { text: 'EX 없음 → 5', cleared: false },
-        ],
-      ],
-      ['히나', [{ text: '새로 추가', cleared: false }]],
+    expect(updates.map((each) => [each.student.name, each.values.map(said)])).toEqual([
+      ['세리카', ['레벨 80 → 90 up', 'EX 없음 → 5 up']],
     ]);
+    expect(adds.map((each) => each.student.name)).toEqual(['히나']);
   });
 
-  it('names the unique weapon 전무 in the preview (user 2026-12-23)', () => {
-    const { changes } = preview(
-      [row('10', { ...FULL, weaponTier: 4, weaponLevel: 60 })],
+  it('names the values short, the unique weapon 전무 (93.3)', () => {
+    const { updates } = preview(
+      [row('10', { ...FULL, weaponTier: 4, weaponLevel: 60, bond: 20, abilityHp: 3 })],
       [student(10, '아루')],
       [{ studentId: 10, spec: FULL_SPEC }],
     );
-    expect(changes[0].values.map((value) => value.text)).toEqual([
-      '전무 성급 3 → 4',
-      '전무 레벨 50 → 60',
+    expect(updates[0].values.map(said)).toEqual([
+      '전무 ★ 3 → 4 up',
+      '전무 Lv 50 → 60 up',
+      '인연 100 → 20 down',
+      '개방 체력 25 → 3 down',
     ]);
   });
 
   it('says only 값 새로 추가 for an owned student with no value written (67.4)', () => {
     const [aru, hina] = [student(10, '아루'), student(20, '히나')];
-    const { changes } = preview(
+    const { updates: changes } = preview(
       [row('10', FULL), row('20', { tier: null })],
       [aru, hina],
       [
@@ -360,15 +371,19 @@ describe('the import preview (my students plan 5)', () => {
       ],
     );
     // 히나 gets no value either: nothing changes.
-    expect(changes.map((each) => [each.student, each.values])).toEqual([
-      [aru, [{ text: '값 새로 추가', cleared: false }]],
-    ]);
+    expect(changes.map((each) => [each.student, each.blank])).toEqual([[aru, true]]);
     expect(changes[0].spec).toEqual(FULL_SPEC);
   });
 
   it('gives the students we do not have, and does not count their values', () => {
     const found = preview([row('99', { level: 999 })], [student(10, '아루')]);
-    expect(found).toEqual({ changes: [], unknown: ['99'], unsaved: 0 });
+    expect(found).toEqual({
+      updates: [],
+      adds: [],
+      unknown: ['99'],
+      unsaved: 0,
+      lower: { students: 0, values: 0, only: 0 },
+    });
   });
 
   it('leaves out and counts the students that would change but have unsaved values', () => {
@@ -381,7 +396,104 @@ describe('the import preview (my students plan 5)', () => {
       ],
       [10, 20],
     );
-    expect(found.changes.map((each) => each.student.name)).toEqual(['세리카']);
+    expect(found.adds.map((each) => each.student.name)).toEqual(['세리카']);
     expect(found.unsaved).toBe(1);
+  });
+});
+
+describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
+  const OURS = { star: 5, level: 90, bondRank: 32, skills: { sub: 8 }, equipmentTiers: [10] };
+  /** One owned student's row with the switch on or off. */
+  const one = (values: Record<string, unknown>, keepLower: boolean, spec: object = OURS) =>
+    preview([row('10', values)], [student(10, '스미레')], [{ studentId: 10, spec }], [], keepLower);
+
+  it('keeps ours for a lower value, and writes it with the switch off', () => {
+    const on = one({ bond: 28, skillSub: 10 }, true);
+    expect(on.updates[0].values.map(said)).toEqual(['인연 32 → 28 kept', '서브 8 → 10 up']);
+    expect(on.updates[0].spec).toMatchObject({ bondRank: 32, skills: { sub: 10 } });
+    const off = one({ bond: 28, skillSub: 10 }, false);
+    expect(off.updates[0].values.map(said)).toEqual(['인연 32 → 28 down', '서브 8 → 10 up']);
+    expect(off.updates[0].spec).toMatchObject({ bondRank: 28, skills: { sub: 10 } });
+  });
+
+  it('drops a student whose only changes are lower values, and counts them', () => {
+    const on = one({ bond: 23, equip1: 8 }, true);
+    expect(on.updates).toEqual([]);
+    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    const off = one({ bond: 23, equip1: 8 }, false);
+    expect(off.updates[0].values.map(said)).toEqual(['인연 32 → 23 down', '장비 1 10 → 8 down']);
+    expect(off.lower).toEqual({ students: 1, values: 2, only: 0 });
+  });
+
+  it('still empties a value out of range, beside a kept one', () => {
+    const on = one({ level: 85, skillEx: 7 }, true, { ...OURS, skills: { ex: 5 } });
+    expect(on.updates[0].values.map(said)).toEqual(['레벨 90 → 85 kept', 'EX 5 → 없음 emptied']);
+    expect(on.updates[0].spec).toMatchObject({ level: 90 });
+    expect(on.updates[0].spec.skills?.ex).toBeUndefined();
+    expect(on.updates[0].emptied).toBe(1);
+  });
+
+  it('calls no 전용무기 there a lower value, never 비움 (E5)', () => {
+    const spec = { star: 5, weaponStar: 2, weaponLevel: 30 };
+    const off = one({ weaponTier: 0 }, false, spec);
+    expect(off.updates[0].values.map(said)).toEqual([
+      '전무 ★ 2 → 없음 down',
+      '전무 Lv 30 → 없음 down',
+    ]);
+    expect(off.updates[0].emptied).toBe(0);
+    const on = one({ weaponTier: 0 }, true, spec);
+    expect(on.updates).toEqual([]);
+    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+  });
+
+  it('reads the ★5 rules from a kept ★5', () => {
+    const spec = { star: 5, weaponStar: 1, potential: { maxHp: 10 } };
+    const on = one({ tier: 3, weaponTier: 1, abilityHp: 0, level: 70 }, true, spec);
+    expect(on.updates[0].values.map(said)).toEqual([
+      '성급 5 → 3 kept',
+      '레벨 없음 → 70 up',
+      '개방 체력 10 → 0 kept',
+    ]);
+    expect(on.updates[0].spec).toMatchObject({ star: 5, weaponStar: 1, potential: { maxHp: 10 } });
+    // Off, the lower star shuts them: emptied, not lower.
+    const off = one({ tier: 3, weaponTier: 1, abilityHp: 0, level: 70 }, false, spec);
+    expect(off.updates[0].values.map(said)).toEqual([
+      '성급 5 → 3 down',
+      '전무 ★ 1 → 없음 emptied',
+      '레벨 없음 → 70 up',
+      '개방 체력 10 → 없음 emptied',
+    ]);
+  });
+
+  it('never lowers an empty value of ours, nor a new student', () => {
+    const found = preview(
+      [row('10', { level: 1 }), row('20', { level: 1 })],
+      [student(10, '아루'), student(20, '히나')],
+      [{ studentId: 10, spec: { star: 5 } }],
+      [],
+      true,
+    );
+    expect(found.updates[0].values.map(said)).toEqual(['레벨 없음 → 1 up']);
+    expect(found.adds[0].spec).toMatchObject({ level: 1 });
+    expect(found.lower).toEqual({ students: 0, values: 0, only: 0 });
+  });
+
+  it('adds up: the updates off less the lower-only are the rows on (E6)', () => {
+    const rows = [
+      row('10', { bond: 20 }),
+      row('20', { bond: 20, level: 90 }),
+      row('30', { level: 90 }),
+      row('40', { level: 99 }),
+    ];
+    const students = [10, 20, 30, 40].map((id) => student(id, `학생${id}`));
+    const mine = [10, 20, 30, 40].map((studentId) => ({
+      studentId,
+      spec: { star: 5, level: 80, bondRank: 30 },
+    }));
+    const off = preview(rows, students, mine, [], false);
+    const on = preview(rows, students, mine, [], true);
+    expect(off.updates).toHaveLength(4);
+    expect(on.updates).toHaveLength(off.updates.length - on.lower.only);
+    expect(on.lower).toEqual({ students: 2, values: 2, only: 1 });
   });
 });
