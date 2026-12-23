@@ -1,5 +1,6 @@
 package mollu.archive.tactic
 
+import mollu.archive.account.Role
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Content
@@ -176,6 +177,7 @@ class TacticService(
                     listOf(
                         *TACTICS.fields(),
                         USERS.DISPLAY_NAME,
+                        USERS.ROLE,
                         BOSSES.NAME,
                         BOSSES.ARMOR_TYPE,
                         BOSSES.SUB_ARMOR_TYPE,
@@ -238,6 +240,7 @@ class TacticService(
                 TacticAuthor(
                     row.get(USERS.DISPLAY_NAME)!!,
                     id = row.get(TACTICS.AUTHOR_ID).takeIf { viewer?.isAdmin == true },
+                    admin = (row.get(USERS.ROLE) == Role.ADMIN.code).takeIf { viewer?.isAdmin == true },
                 ),
             mine = viewer?.memberId == row.get(TACTICS.AUTHOR_ID),
             visibility = tacticCode(row.get(TACTICS.VISIBILITY), { Visibility.fromCode(it) }),

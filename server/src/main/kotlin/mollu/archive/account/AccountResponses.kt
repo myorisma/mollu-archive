@@ -95,6 +95,18 @@ data class MeResponse(
      * Left out while the member may write.
      */
     val writeSuspension: WriteSuspensionResponse? = null,
+    /**
+     * 닉네임 초기화 (spec 11.4): the admin reset the display name and the member has not closed the
+     * notice or renamed since. Left out otherwise.
+     */
+    val displayNameReset: DisplayNameResetResponse? = null,
+)
+
+/** When and why the admin reset the member's display name, for the member's one-time notice. */
+data class DisplayNameResetResponse(
+    val at: Instant,
+    /** The reason of the latest `resetDisplayName` row, verbatim; null when none is logged. */
+    val reason: String?,
 )
 
 /** Since when the member's writing is suspended, and why (legal G2b), for the member's notice. */

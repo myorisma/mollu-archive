@@ -75,4 +75,27 @@ describe('noteBody (direction.md 71.6)', () => {
       ['픽업', '신규'],
     ]);
   });
+
+  it('names a campaign by its areas and multiplier, after the other kinds but 기타', () => {
+    const start = '2026-12-22T04:00+09:00';
+    const body = noteBody(
+      notice([
+        { kind: 'other', startsAt: start, endsAt: null, label: '가짜 행사' },
+        {
+          kind: 'campaign',
+          startsAt: start,
+          endsAt: '2026-12-29T03:59+09:00',
+          areas: ['bounty', 'scrimmage'],
+          multiplier: 2,
+        },
+        { kind: 'event', startsAt: start, eventId: 801, runType: 'first' },
+      ]),
+      NOW,
+    );
+    expect(body.groups[0].rows.map((row) => [row.word, row.name, row.sub])).toEqual([
+      ['이벤트', '가짜 이벤트', null],
+      ['캠페인', '현상수배 / 학원교류회', '2배'],
+      ['기타', '가짜 행사', null],
+    ]);
+  });
 });

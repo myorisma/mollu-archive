@@ -2,6 +2,7 @@ import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import { type AdminInquiry, fetchAdminInquiries, handleInquiry, type InquiryStatus } from '../api';
 import { CopyButton, useCopyText } from '../components/CopyButton';
 import { useGameButton } from '../components/GameButton';
+import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import { kindName } from '../inquiry';
@@ -136,7 +137,11 @@ function InquirySection({ item, onHandled }: { item: AdminInquiry; onHandled: ()
   return (
     <section className="admin-section inquiry-item" aria-labelledby={headingId}>
       <h2 id={headingId} className="inquiry-item-head">
-        <span className="inquiry-kind">{kindName(item.kind)}</span>{' '}
+        <span className="inquiry-kind">
+          <Tag tone="muted" look="soft">
+            {kindName(item.kind)}
+          </Tag>
+        </span>{' '}
         <span className="nowrap">{item.displayName} 선생님</span>{' '}
         <time className="nowrap" dateTime={item.createdAt}>
           {shortClockText(item.createdAt)}

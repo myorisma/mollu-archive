@@ -1104,6 +1104,73 @@
         "tags" : [ "admin-member-controller" ]
       }
     },
+    "/api/v1/admin/users/{id}/reset-display-name" : {
+      "post" : {
+        "operationId" : "resetDisplayName",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SuspensionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DisplayNameResetDoneResponse"
+                }
+              }
+            },
+            "description" : "The new display name."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidReason` or `adminNotSuspendable` (the admin's own name stays)."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `memberNotFound`."
+          }
+        },
+        "tags" : [ "admin-member-controller" ]
+      }
+    },
     "/api/v1/admin/users/{id}/suspend" : {
       "post" : {
         "operationId" : "suspend",
@@ -1361,7 +1428,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the predicted next 전술 대회 season."
+            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
           }
         },
         "tags" : [ "home-controller" ]
@@ -1531,6 +1598,37 @@
               }
             },
             "description" : "`code`: `invalidDisplayName`, `invalidFriendCode`, `invalidMemberCode`, `invalidNamecardLine` or `studentNotFound` (the first field that breaks its rule; nothing is changed). Without a `code`: the body is not readable (an unknown background or line mode included)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`. Not logged in as a member."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/display-name-reset" : {
+      "delete" : {
+        "operationId" : "closeDisplayNameReset",
+        "responses" : {
+          "204" : {
+            "description" : "No reset notice waits now, also when none did."
           },
           "401" : {
             "content" : {
@@ -4156,7 +4254,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
           }
         },
         "required" : [ "backfilledCount", "ignored", "kind" ]
@@ -4369,6 +4467,39 @@
             "type" : [ "string", "null" ]
           }
         }
+      },
+      "CampaignEntry" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "areas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "mission_normal", "mission_hard", "bounty", "commission", "schedule", "scrimmage", "account_exp" ]
+            }
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "campaign"
+          },
+          "multiplier" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-02T15:00+09:00"
+          }
+        },
+        "required" : [ "areas", "kind", "multiplier", "startsAt" ]
       },
       "CardIcons" : {
         "type" : "object",
@@ -4602,6 +4733,32 @@
           }
         },
         "required" : [ "revision" ]
+      },
+      "DisplayNameResetDoneResponse" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "displayName", "id" ]
+      },
+      "DisplayNameResetResponse" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "at" ]
       },
       "DividerStep" : {
         "type" : "object",
@@ -4899,7 +5056,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
           },
           "label" : {
             "type" : [ "string", "null" ]
@@ -5093,7 +5250,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
+              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
             }
           },
           "items" : {
@@ -5429,6 +5586,31 @@
         },
         "required" : [ "day", "id", "month", "name" ]
       },
+      "HomeCampaign" : {
+        "type" : "object",
+        "properties" : {
+          "areas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "mission_normal", "mission_hard", "bounty", "commission", "schedule", "scrimmage", "account_exp" ]
+            }
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "multiplier" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "areas", "endsAt", "multiplier", "startsAt" ]
+      },
       "HomeMainStory" : {
         "type" : "object",
         "properties" : {
@@ -5508,18 +5690,17 @@
               "$ref" : "#/components/schemas/HomeBirthday"
             }
           },
+          "campaigns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeCampaign"
+            }
+          },
           "mainStory" : {
             "$ref" : "#/components/schemas/HomeMainStory"
           },
           "officialMarks" : {
             "$ref" : "#/components/schemas/HomeOfficialMarks"
-          },
-          "tacticalChallengeNext" : {
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/HomeTacticalChallengeNext"
-            }, {
-              "type" : "null"
-            } ]
           },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
@@ -5531,7 +5712,7 @@
             }
           }
         },
-        "required" : [ "birthdays", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -5545,24 +5726,6 @@
           }
         },
         "required" : [ "id" ]
-      },
-      "HomeTacticalChallengeNext" : {
-        "type" : "object",
-        "properties" : {
-          "season" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "startsAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "state" : {
-            "type" : "string",
-            "enum" : [ "confirmed", "forecast" ]
-          }
-        },
-        "required" : [ "season", "startsAt", "state" ]
       },
       "HomeUpdateNews" : {
         "type" : "object",
@@ -5873,6 +6036,13 @@
           },
           "displayName" : {
             "type" : "string"
+          },
+          "displayNameReset" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/DisplayNameResetResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "dutyStudentId" : {
             "type" : [ "integer", "null" ],
@@ -6781,6 +6951,12 @@
           "checkNeeded" : {
             "type" : "boolean"
           },
+          "pickups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentPickup"
+            }
+          },
           "points" : {
             "type" : "integer",
             "format" : "int32"
@@ -6802,7 +6978,7 @@
             }
           }
         },
-        "required" : [ "canExchange", "checkNeeded", "points", "pointsLeft", "students", "warnings" ]
+        "required" : [ "canExchange", "checkNeeded", "pickups", "points", "pointsLeft", "students", "warnings" ]
       },
       "RecruitmentPeriodRecords" : {
         "type" : "object",
@@ -7386,6 +7562,7 @@
       "ScheduleEntryInput" : {
         "discriminator" : {
           "mapping" : {
+            "campaign" : "#/components/schemas/CampaignEntry",
             "event" : "#/components/schemas/EventEntry",
             "grand_assault" : "#/components/schemas/GrandAssaultEntry",
             "main_story" : "#/components/schemas/MainStoryEntry",
@@ -7400,6 +7577,8 @@
           "propertyName" : "kind"
         },
         "oneOf" : [ {
+          "$ref" : "#/components/schemas/CampaignEntry"
+        }, {
           "$ref" : "#/components/schemas/EventEntry"
         }, {
           "$ref" : "#/components/schemas/GrandAssaultEntry"
@@ -8516,6 +8695,9 @@
       "TacticAuthor" : {
         "type" : "object",
         "properties" : {
+          "admin" : {
+            "type" : [ "boolean", "null" ]
+          },
           "displayName" : {
             "type" : "string"
           },

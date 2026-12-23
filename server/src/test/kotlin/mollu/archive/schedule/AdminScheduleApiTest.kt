@@ -372,6 +372,100 @@ class AdminScheduleApiTest : TacticDbTest() {
         )
     }
 
+    /** Spec 4.1 v1.283: a campaign row is entered, re-entered and deleted as its notice. */
+    @Test
+    fun `a campaign is saved, replaced and deleted with its notice`() {
+        fun campaign(
+            areas: String,
+            multiplier: Int,
+            start: String = "2026-12-22T04:00+09:00",
+            end: String = "2026-12-29T03:59+09:00",
+        ) = """{"kind":"campaign","startsAt":"$start","endsAt":"$end","areas":[$areas],"multiplier":$multiplier}"""
+
+        fun stored() =
+            dsl
+                .select(SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .orderBy(SCHEDULE_ENTRIES.STARTS_AT)
+                .fetch { it.value1()!! to it.value2()!!.data() }
+
+        save(draft(KR_URL, entries = listOf(campaign(""""bounty","scrimmage"""", 3))))
+            .andExpect { status { isOk() } }
+        assertEquals(listOf("campaign" to """{"areas": ["bounty", "scrimmage"], "multiplier": 3}"""), stored())
+        val listed =
+            body(
+                mockMvc
+                    .get(SCHEDULE) { with(admin()) }
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response,
+            )
+        val entry = listed["notices"][0]["entries"][0]
+        assertEquals(listOf("bounty", "scrimmage"), entry["areas"].items().map { it.asString() })
+        assertEquals(3, entry["multiplier"].asInt())
+        assertEquals("2026-12-29T03:59+09:00", entry["endsAt"].asString())
+
+        // Saving the notice again replaces its rows: one period becomes two.
+        save(
+            draft(
+                KR_URL,
+                entries =
+                    listOf(
+                        campaign(""""account_exp"""", 2, "2026-12-26T04:00+09:00", "2026-12-28T03:59+09:00"),
+                        campaign(""""mission_hard"""", 2),
+                    ),
+            ),
+        ).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(
+                "campaign" to """{"areas": ["mission_hard"], "multiplier": 2}""",
+                "campaign" to """{"areas": ["account_exp"], "multiplier": 2}""",
+            ),
+            stored(),
+        )
+
+        mockMvc
+            .delete(SCHEDULE) {
+                with(admin())
+                with(mockMvc.withCsrf())
+                param("sourceUrl", KR_URL)
+            }.andExpect { status { isNoContent() } }
+        assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
+    }
+
+    @Test
+    fun `a campaign is refused without areas, with a repeat, a multiplier out of range, no end or from Japan`() {
+        val entries =
+            listOf(
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":[],"multiplier":2}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["bounty","commission","bounty"],""" +
+                    """"multiplier":2}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["schedule"],"multiplier":1}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["schedule"],"multiplier":10}""",
+                """{"kind":"campaign","startsAt":"$START","endsAt":null,"areas":["schedule"],"multiplier":2}""",
+            )
+        assertEquals(
+            listOf(
+                "invalidValue /entries/0/areas",
+                "duplicateId /entries/1/areas/2",
+                "numberOutOfRange /entries/2/multiplier",
+                "numberOutOfRange /entries/3/multiplier",
+                "endRequired /entries/4/endsAt",
+            ),
+            refusals(preview(draft(KR_URL, entries = entries))),
+        )
+        val bounty = """{"kind":"campaign","startsAt":"$START","endsAt":"$END","areas":["bounty"],"multiplier":2}"""
+        assertEquals(
+            listOf("kindNotForRegion /entries/0/kind"),
+            refusals(save(draft(JP_URL, region = "\"jp\"", entries = listOf(bounty)))),
+        )
+        assertEquals(
+            listOf("invalidValue /entries/0/areas/0"),
+            refusals(preview(draft(KR_URL, entries = listOf(bounty.replace("bounty", "raid"))))),
+        )
+        assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
+    }
+
     @Test
     fun `an event ID is SchaleDB's, or a rerun's own ID that only a rerun may carry`() {
         insertEvent(844, "테스트 이벤트")

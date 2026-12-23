@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
+import { Tag } from '../components/Tag';
 import { KIND_LABEL, NEWS, NEWS_TITLE, newsDay, patchGroups } from '../news';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -32,20 +33,21 @@ export function NewsPage() {
             <time dateTime={entry.date}>
               {entry.date.slice(0, 4)}년 {newsDay(entry.date)}
             </time>
-            <span className="news-kind">{KIND_LABEL[entry.kind]}</span>
+            <Tag tone="muted" look="soft" size="s">
+              {KIND_LABEL[entry.kind]}
+            </Tag>
           </p>
-          {entry.kind === 'notice'
-            ? entry.body.map((line) => <p key={line}>{line}</p>)
-            : patchGroups(entry).map((group) => (
-                <div key={group.name}>
-                  <h3>{group.name}</h3>
-                  <ul>
-                    {group.lines.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+          {entry.kind === 'notice' && entry.body.map((line) => <p key={line}>{line}</p>)}
+          {(entry.kind === 'notice' ? (entry.groups ?? []) : patchGroups(entry)).map((group) => (
+            <div key={group.name}>
+              <h3>{group.name}</h3>
+              <ul>
+                {group.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       ))}
     </article>

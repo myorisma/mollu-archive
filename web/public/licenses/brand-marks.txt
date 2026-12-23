@@ -1,0 +1,18 @@
+X and YouTube marks on the home page of 몰루 아카이브 (mollu-archive)
+
+The home page's 공식 링크 (official links) panel shows two third-party marks, only as
+links to the official channels named next to them. The files are the owners' own, used
+unmodified, and are served from this site's asset store; they are not part of this
+repository or its license.
+
+- X logo (black, for the light theme; white, for the dark theme)
+  Source: X brand toolkit, "X logo" - https://about.x.com/en/who-we-are/brand-toolkit
+  X and the X logo are trademarks of X Corp.
+
+- YouTube icon (full colour, red with the white triangle)
+  Source: YouTube brand resources, "Core YouTube icon" - https://brand.youtube/youtube-icon
+  YouTube and the YouTube icon are trademarks of Google LLC.
+
+몰루 아카이브 is an unofficial, non-commercial fan site. It is not affiliated with,
+sponsored by or endorsed by X Corp. or Google LLC. When a mark cannot be shown, or on a
+request from its owner, the link is written as text instead.

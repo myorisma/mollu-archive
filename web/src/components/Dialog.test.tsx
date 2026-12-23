@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useRef, useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { StrictMode, useRef, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialog, Dialog } from './Dialog';
 
 afterEach(cleanup);
@@ -179,4 +179,36 @@ describe('ConfirmDialog (direction.md 5.2 "Four colours by role")', () => {
       expect(document.activeElement).toBe(buttons[1]);
     },
   );
+});
+
+// A browser's close() sends its close event later, in a task of its own; jsdom has neither method.
+describe('Dialog in StrictMode', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+  });
+
+  it("stays open: the close event of the first mount's cleanup does not close the second mount", async () => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+      close(this: HTMLDialogElement) {
+        this.removeAttribute('open');
+        setTimeout(() => this.dispatchEvent(new Event('close')));
+      },
+    });
+    const onClose = vi.fn();
+    render(
+      <StrictMode>
+        <Dialog title="알림" onClose={onClose}>
+          <button type="button">닫기</button>
+        </Dialog>
+      </StrictMode>,
+    );
+    await act(() => new Promise((done) => setTimeout(done, 10)));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '알림' }).hasAttribute('open')).toBe(true);
+  });
 });

@@ -109,8 +109,8 @@ test('puts an EX step tag in from the palette, and the read screen draws its tab
   await expect(tagChips.nth(2)).toHaveAccessibleName(`${TAGGED.name} 연사모드 진입`);
   await expect(ex.getByRole('button', { name: /꺼진 태그/ })).toHaveCount(0);
   // The row ends in the EX kind tag; the class is in the name (direction.md 5.8 "Palette rows").
-  await expect(tagChips.nth(0).locator('.kind-tag')).toHaveText('EX');
-  await expect(tagChips.nth(0).locator('.kind-tag')).toHaveAttribute('aria-hidden', 'true');
+  await expect(tagChips.nth(0).locator('.plate-tag')).toHaveText('EX');
+  await expect(tagChips.nth(0).locator('.plate-tag')).toHaveAttribute('aria-hidden', 'true');
 
   await page.locator('.steps-head').getByRole('button', { name: '카드 추가', exact: true }).click();
   await ex.getByRole('button', { name: `${TAGGED.name} 1충전`, exact: true }).click();
