@@ -55,7 +55,11 @@ export function RecruitmentPage() {
   return (
     <>
       <title>{`${TITLE} · 몰루 아카이브`}</title>
-      <h1>{TITLE}</h1>
+      {/* The guide is public: the signed-out row has its link too (72.8). */}
+      <div className="rr-head">
+        <h1>{TITLE}</h1>
+        <GuideLink newTab={false} />
+      </div>
       {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {account.status === 'failed' && (
         <p role="alert" className="error">

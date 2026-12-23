@@ -22,22 +22,24 @@ export function GuidePage({
 }) {
   return (
     <div className="guide">
-      <title>{`${title} · 몰루 아카이브`}</title>
-      <header className="guide-head">
-        <h1>{title}</h1>
-        <p className="guide-lead">{lead}</p>
-        <p className="guide-meta">{meta}</p>
-      </header>
-      <nav className="guide-contents" aria-label="목차">
-        <ol>
-          {contents.map((each) => (
-            <li key={each.id}>
-              <a href={`#${each.id}`}>{each.title}</a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-      <article className="guide-body">{children}</article>
+      <div className="guide-in">
+        <title>{`${title} · 몰루 아카이브`}</title>
+        <header className="guide-head">
+          <h1>{title}</h1>
+          <p className="guide-lead">{lead}</p>
+          <p className="guide-meta">{meta}</p>
+        </header>
+        <nav className="guide-contents" aria-label="목차">
+          <ol>
+            {contents.map((each) => (
+              <li key={each.id}>
+                <a href={`#${each.id}`}>{each.title}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <article className="guide-body">{children}</article>
+      </div>
     </div>
   );
 }

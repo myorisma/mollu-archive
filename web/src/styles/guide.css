@@ -1,7 +1,11 @@
 /* ---- The guide pages, template "안내" (direction.md 72.8) ---- */
 
+/* The container; the grid is its child, since a container query never styles its own box. */
 .guide {
   container: guide / inline-size;
+}
+
+.guide-in {
   display: grid;
   gap: var(--space-5);
 }
@@ -65,7 +69,7 @@
 
 /* From a 64rem container: an 11rem contents column beside the article, the pair centred. */
 @container guide (inline-size >= 64rem) {
-  .guide {
+  .guide-in {
     grid-template-columns: 11rem minmax(0, 40rem);
     column-gap: var(--space-5);
     justify-content: center;
@@ -93,7 +97,6 @@
     width: 100%;
     border: 0;
     border-inline-start: 3px solid var(--line);
-    border-radius: 0;
     background: none;
     padding-inline: 10px 6px;
   }
@@ -213,42 +216,42 @@
   background: var(--mist);
 }
 
+/* Line and marks are borders, so they stay in forced colours; square ends (no pill). */
 .guide-track-line {
   position: relative;
-  height: 6px;
+  height: 0;
   margin-bottom: 30px;
-  border-radius: 3px;
-  background: var(--link);
+  border-top: 6px solid var(--link);
 }
 
 .guide-track-zero,
 .guide-track-text {
   position: absolute;
   color: var(--ink);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .guide-track-zero {
-  top: 14px;
+  top: 8px;
   left: 0;
   transform: translateX(-50%);
 }
 
 .guide-track-mark {
   position: absolute;
-  top: -6px;
+  top: -12px;
   left: var(--at);
-  width: 3px;
+  width: 0;
   height: 18px;
-  background: var(--ink);
+  border-inline-start: 3px solid var(--ink);
   transform: translateX(-50%);
 }
 
 .guide-track-text {
   top: 22px;
-  left: 50%;
+  left: -1.5px;
   transform: translateX(-50%);
 }
 
@@ -281,10 +284,40 @@
   }
 }
 
+/* Under 24rem the labels go to 2xs, and the close marks take three rows (below, above, higher
+   above) by their place in the row of marks (the 0 is the first child): two rows cannot keep
+   130/150/170 and 330/350/370 apart by 8px in that width (design and review on PR 418). */
+@container guide (inline-size < 24rem) {
+  .guide-track-zero,
+  .guide-track-text {
+    font-size: var(--size-2xs);
+    line-height: 1.25;
+  }
+
+  .guide-track.is-alternate {
+    padding-top: 62px;
+  }
+
+  .guide-track.is-alternate .guide-track-mark:nth-child(3n + 2) .guide-track-text {
+    top: 22px;
+    bottom: auto;
+  }
+
+  .guide-track.is-alternate .guide-track-mark:nth-child(3n) .guide-track-text {
+    top: auto;
+    bottom: 22px;
+  }
+
+  .guide-track.is-alternate .guide-track-mark:nth-child(3n + 1) .guide-track-text {
+    top: auto;
+    bottom: 42px;
+  }
+}
+
 .guide-track-caption {
   margin-inline: -8px;
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
 }
 
 .guide-example {
@@ -319,7 +352,7 @@
 
 .guide-link-site {
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
 }
 
 .guide-link-title {

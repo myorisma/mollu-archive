@@ -13,6 +13,7 @@ import {
   clearCsrfCookie,
   fakeServer,
   member,
+  problem,
   type Sent,
   setCsrfCookie,
   settle,
@@ -428,6 +429,17 @@ describe('설정 and the old rule (72.6)', () => {
     });
     expect(more.getAttribute('href')).toBe('/guides/recruitment');
     expect(more.getAttribute('target')).toBe('_blank');
+  });
+
+  it('links the guide while signed out too: the guide is public (72.8)', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => problem(500),
+      'GET /api/v1/signup': () => Response.json(signupStatus()),
+    });
+    await open('/me/recruitment/new');
+    expect(screen.getByRole('heading', { level: 1, name: '모집 기록하기' })).toBeTruthy();
+    const link = screen.getByRole('link', { name: '모집 규칙 안내 (새 탭)' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
   });
 
   it('links the guide from the h1 row in a new tab (72.8)', async () => {

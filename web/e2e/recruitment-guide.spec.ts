@@ -9,7 +9,7 @@ import { applyDarkTheme } from './theme-attribute';
 // column (11rem) and the article (40rem) sit side by side, centred. With MOLLU_SCREENSHOTS=1 each
 // width and theme is also taken for the review by eye.
 
-const WIDTHS = [320, 390, 1280, 1920] as const;
+const WIDTHS = [320, 390, 1280, 1440, 1920] as const;
 const THEMES = ['light', 'dark'] as const;
 const SHOTS = Boolean(process.env.MOLLU_SCREENSHOTS);
 
@@ -56,7 +56,8 @@ for (const theme of THEMES) {
         expect.soft(await wrapped(page, '.guide-track-text'), 'labels on one line').toEqual([]);
         expect.soft(await wrapped(page, '.guide-card dd'), 'card values on one line').toEqual([]);
 
-        // The labels of a track are never on each other and stay inside its box.
+        // The labels of a track stay inside its box, and two labels on the same row (their heights
+        // overlap) are at least 8px apart (design on PR 418).
         const tracks = await page.locator('.guide-track').evaluateAll((figures) =>
           figures.map((figure) => {
             const box = figure.getBoundingClientRect();
@@ -66,9 +67,8 @@ for (const theme of THEMES) {
             let overlaps = 0;
             for (const [i, a] of labels.entries()) {
               for (const b of labels.slice(i + 1)) {
-                const apart =
-                  a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
-                if (!apart) overlaps++;
+                if (a.bottom <= b.top || b.bottom <= a.top) continue;
+                if (Math.max(b.left - a.right, a.left - b.right) < 8) overlaps++;
               }
             }
             const outside = labels.filter(
@@ -89,14 +89,18 @@ for (const theme of THEMES) {
           if (!contents || !body || !frame) return null;
           return {
             contents: Math.round(contents.width),
+            gap: Math.round(body.left - contents.right),
             body: Math.round(body.width),
             side: contents.right <= body.left,
             // The pair's spare room on the left and on the right.
             centre: Math.abs(contents.left - frame.left - (frame.right - body.right)),
           };
         });
-        if (width >= 1280) {
+        // From a 64rem box: 11rem + 24px + 40rem, centred. At 1280 the 15rem sidebar leaves about
+        // 992px, under 64rem, so the contents sit above the article there.
+        if (width >= 1440) {
           expect.soft(layout?.contents, 'contents column').toBe(176);
+          expect.soft(layout?.gap, 'gap').toBe(24);
           expect.soft(layout?.body, 'article').toBe(640);
           expect.soft(layout?.side, 'side by side').toBe(true);
           expect.soft(layout?.centre ?? 99, 'centred').toBeLessThanOrEqual(1);

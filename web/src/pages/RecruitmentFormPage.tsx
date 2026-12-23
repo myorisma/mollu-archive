@@ -101,7 +101,11 @@ export function RecruitmentFormPage() {
   return (
     <>
       <title>모집 기록하기 · 몰루 아카이브</title>
-      <h1>모집 기록하기</h1>
+      {/* The guide is public: the signed-out row has its link too (72.8). */}
+      <div className="rr-head">
+        <h1>모집 기록하기</h1>
+        <GuideLink newTab />
+      </div>
       {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {account.status === 'failed' && (
         <p role="alert" className="error">
