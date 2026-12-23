@@ -7,8 +7,11 @@ import mollu.archive.basedata.schaledb.SchaleDbData
 import mollu.archive.basedata.schaledb.SchaleDbEventRun
 import mollu.archive.basedata.schaledb.SchaleDbPickup
 import mollu.archive.basedata.schaledb.ScheduleProblem
+import mollu.archive.jooq.tables.references.EVENT_BONUS_STUDENTS
+import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.JP_ONLY_TIME_ATTACKS
+import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.SCHEDULE_ENTRIES
 import mollu.archive.jooq.tables.references.SCHEDULE_OBSERVATIONS
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -29,6 +32,7 @@ import org.jooq.DSLContext
 import org.jooq.JSON
 import org.jooq.Table
 import org.jooq.TableField
+import org.slf4j.LoggerFactory
 import java.time.OffsetDateTime
 
 /** Added, changed, unchanged, failed and removed rows of one schedule table. */
@@ -67,6 +71,8 @@ data class ScheduleImportDetails(
     val timeAttackRules: ScheduleCounts = ScheduleCounts(),
     /** `students.welfare_event_id`; all zero when the items file could not be read. */
     val welfareStudents: ScheduleCounts = ScheduleCounts(),
+    /** `event_currencies` (a changed bonus list counts as changed); all zero when the items file could not be read. */
+    val eventCurrencies: ScheduleCounts = ScheduleCounts(),
 ) {
     /** True when the run exits 2 because of the schedule. */
     val needsAttention: Boolean get() = failures.isNotEmpty() || problems.isNotEmpty()
@@ -143,7 +149,88 @@ internal class ScheduleImportRun(
             failures = failures.take(ImportReport.MAX_LIST),
             problems = schedule.problems.take(ImportReport.MAX_LIST),
             timeAttackRules = importTimeAttackRules(),
+            eventCurrencies = importEventCurrencies(),
         )
+    }
+
+    /**
+     * Makes `event_currencies` and `event_bonus_students` SchaleDB's (spec 6.2): new and changed
+     * currencies are written, a currency gone from the source is deleted, and every bonus row is
+     * replaced. A bonus student we do not have is skipped with a WARN line. Without a readable list
+     * the rows stay. While `game_text_hidden` `currencies` is on (11.1), no name is written and the
+     * stored names are cleared, whether or not the list read.
+     */
+    private fun importEventCurrencies(): ScheduleCounts {
+        val c = EVENT_CURRENCIES
+        val b = EVENT_BONUS_STUDENTS
+        val hidden =
+            dsl.fetchExists(
+                OPERATION_FLAGS,
+                OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(CURRENCIES_SCOPE)),
+            )
+        if (hidden) dsl.update(c).setNull(c.NAME).where(c.NAME.isNotNull).execute()
+        val read = data.schedule.eventCurrencies ?: return ScheduleCounts()
+
+        val kept = read.associate { cur -> cur.itemId to cur.bonuses.filter { it.studentId in releasedGlobalNow } }
+        val unknown = read.flatMap { it.bonuses }.map { it.studentId }.filter { it !in releasedGlobalNow }
+        if (unknown.isNotEmpty()) {
+            log.warn(
+                "Event currencies: bonus students we do not have are skipped: {}",
+                unknown.distinct().sorted().take(ImportReport.MAX_LIST),
+            )
+        }
+        val storedBonuses =
+            dsl.selectFrom(b).fetch().groupBy({ it.itemId!! }) {
+                "${it.list} ${it.region} ${it.studentId} ${it.bonusBp}"
+            }
+        val stored = dsl.selectFrom(c).fetch().associateBy { it.itemId!! }
+        var counts = ScheduleCounts()
+        for (currency in read) {
+            val name = currency.name.takeUnless { hidden }
+            val row = stored[currency.itemId]
+            val bonuses =
+                kept.getValue(currency.itemId).map { "${it.list.code} ${it.region.code} ${it.studentId} ${it.bonusBp}" }
+            counts =
+                when {
+                    row == null -> {
+                        dsl
+                            .insertInto(c)
+                            .set(c.ITEM_ID, currency.itemId)
+                            .set(c.EVENT_ID, currency.eventId)
+                            .set(c.NAME, name)
+                            .set(c.UPDATED_AT, now)
+                            .execute()
+                        counts.copy(added = counts.added + 1)
+                    }
+
+                    row.eventId != currency.eventId || row.name != name ||
+                        storedBonuses[currency.itemId].orEmpty().toSet() != bonuses.toSet() -> {
+                        dsl
+                            .update(c)
+                            .set(c.EVENT_ID, currency.eventId)
+                            .set(c.NAME, name)
+                            .set(c.UPDATED_AT, now)
+                            .where(c.ITEM_ID.eq(currency.itemId))
+                            .execute()
+                        counts.copy(changed = counts.changed + 1)
+                    }
+
+                    else -> {
+                        counts.copy(unchanged = counts.unchanged + 1)
+                    }
+                }
+        }
+        val gone = stored.keys - read.map { it.itemId }.toSet()
+        if (gone.isNotEmpty()) dsl.deleteFrom(c).where(c.ITEM_ID.`in`(gone)).execute()
+        dsl.deleteFrom(b).execute()
+        if (kept.values.any { it.isNotEmpty() }) {
+            val insert = dsl.insertInto(b, b.ITEM_ID, b.LIST, b.REGION, b.STUDENT_ID, b.BONUS_BP)
+            for ((itemId, bonuses) in kept) {
+                bonuses.forEach { insert.values(itemId, it.list.code, it.region.code, it.studentId, it.bonusBp) }
+            }
+            insert.execute()
+        }
+        return counts.copy(removed = gone.size)
     }
 
     /**
@@ -514,6 +601,7 @@ internal class ScheduleImportRun(
     )
 
     companion object {
+        private val log = LoggerFactory.getLogger(ScheduleImportRun::class.java)
         private const val GAME_EVENT = "gameEvent"
         private const val EVENT_NAME = "eventName"
 

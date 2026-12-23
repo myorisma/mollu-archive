@@ -118,6 +118,32 @@ data class SchaleDbSchedule(
     val welfareEvents: Map<Int, Int>? = null,
     /** Drills whose rules did not read (a [problems] entry says why): their stored rules are kept. */
     val timeAttackRulesUnread: Set<Int> = emptySet(),
+    /**
+     * The event currencies of `items.min.json` (spec 6.2 `event_currencies`), by item ID. Null when
+     * the file cannot be read or no item has a bonus list (a [problems] entry says why); then the
+     * stored rows are kept.
+     */
+    val eventCurrencies: List<SchaleDbEventCurrency>? = null,
+)
+
+/** An item with an integer `EventId` and a non-empty `EventBonus` (spec 6.2 `event_currencies`). */
+data class SchaleDbEventCurrency(
+    val itemId: Int,
+    val eventId: Int,
+    /** `Name`; null when it is not a usable text. The import writes it only while allowed (11.1). */
+    val name: String?,
+    val bonuses: List<EventBonus>,
+)
+
+/**
+ * One student of one bonus list (`event_bonus_students`): [list] `first` is `EventBonus`, `rerun`
+ * `EventBonusRerun`; [bonusBp] is SchaleDB's value as it is.
+ */
+data class EventBonus(
+    val list: EventRunType,
+    val region: Region,
+    val studentId: Int,
+    val bonusBp: Int,
 )
 
 /** One drill rule: its Korean name and its icon key (`timeattackgeas_icon_...`). */
@@ -209,7 +235,64 @@ internal object SchaleDbScheduleParser {
             rules?.first,
             parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
             rules?.second.orEmpty(),
+            parseEventCurrencies(items, problems),
         )
+    }
+
+    /**
+     * See [SchaleDbSchedule.eventCurrencies]. Reads `EventBonus.Global`, `EventBonus.Jp`,
+     * `EventBonusRerun.Jp` and `Name`, nothing else. Lenient per item and per pair: another shape
+     * gives nothing; a student listed twice in one list keeps its first value.
+     */
+    private fun parseEventCurrencies(
+        file: OptionalFile,
+        problems: MutableList<ScheduleProblem>,
+    ): List<SchaleDbEventCurrency>? {
+        val root =
+            readObject(file, "items") {
+                problems += ScheduleProblem(EVENT_CURRENCY, it)
+                return null
+            }
+        val lists =
+            listOf(
+                Triple("EventBonus", "Global", EventRunType.FIRST to Region.GLOBAL),
+                Triple("EventBonus", "Jp", EventRunType.FIRST to Region.JP),
+                Triple("EventBonusRerun", "Jp", EventRunType.RERUN to Region.JP),
+            )
+        val currencies =
+            root.values().mapNotNull { item ->
+                val id = item.get("Id")?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 } ?: return@mapNotNull null
+                val eventId = item.get("EventId")?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
+                if (eventId == null) return@mapNotNull null
+                val bonuses =
+                    lists.flatMap { (field, region, key) ->
+                        val pairs = item.get(field)?.get(region)?.takeIf { it.isArray } ?: return@flatMap emptyList()
+                        pairs
+                            .values()
+                            .mapNotNull { pair ->
+                                val student = pair.get(0)?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
+                                val bp = pair.get(1)?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
+                                if (pair.isArray && student != null && bp != null) {
+                                    EventBonus(key.first, key.second, student, bp)
+                                } else {
+                                    null
+                                }
+                            }.distinctBy { it.studentId }
+                    }
+                if (bonuses.none { it.list == EventRunType.FIRST }) return@mapNotNull null
+                val name =
+                    item
+                        .get("Name")
+                        ?.takeIf { it.isString }
+                        ?.stringValue()
+                        ?.takeIf { it.isNotBlank() && it.length <= MAX_CURRENCY_NAME }
+                SchaleDbEventCurrency(id, eventId, name, bonuses)
+            }
+        if (currencies.isEmpty()) {
+            problems += ScheduleProblem(EVENT_CURRENCY, "items: no item has an EventId and an EventBonus list")
+            return null
+        }
+        return currencies.distinctBy { it.itemId }.sortedBy { it.itemId }
     }
 
     /**
@@ -736,6 +819,8 @@ internal object SchaleDbScheduleParser {
     const val EVENTS = "events"
     const val EVENT_NAMES = "eventNames"
     const val WELFARE_STUDENT = "welfare_student"
+    const val EVENT_CURRENCY = "event_currency"
+    private const val MAX_CURRENCY_NAME = 100
     const val JP_ONLY_TIME_ATTACK = "time_attack/jp_only"
     const val TIME_ATTACK_RULES = "time_attack/rules"
     private const val MAX_RULE_NAME = 100
