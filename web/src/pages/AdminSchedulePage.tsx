@@ -41,6 +41,7 @@ import { useGameButton } from '../components/GameButton';
 import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
+import { ServerTag } from '../components/Tag';
 import { errorMessage } from '../errorMessages';
 import { eventName, shortDay, studentName } from '../forecast';
 import { KIND_LABELS } from '../labels';
@@ -738,9 +739,7 @@ function NoticeTable({
         <caption>
           <div className="schedule-caption">
             <span className="schedule-caption-title">{caption}</span>
-            <span className={notice.region === 'kr' ? 'schedule-tag' : 'schedule-tag is-jp'}>
-              {regionText(notice.region)}
-            </span>
+            <ServerTag region={notice.region}>{regionText(notice.region)}</ServerTag>
             <span className="schedule-source">
               공지 {notice.noticeDate} ·{' '}
               <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
@@ -1346,9 +1345,9 @@ function UpdateNoticesSection() {
         <ul className="update-notice-list">
           {notices.map((notice) => (
             <li key={notice.id} className="update-notice-row">
-              <span className={notice.region === 'kr' ? 'schedule-tag' : 'schedule-tag is-jp'}>
+              <ServerTag region={notice.region}>
                 {notice.region === 'kr' ? '한국' : '일본'}
-              </span>{' '}
+              </ServerTag>{' '}
               {notice.noticeDate}{' '}
               <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
                 <ExternalIcon />

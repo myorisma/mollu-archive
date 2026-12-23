@@ -13,6 +13,7 @@ import { CopyButton, useCopyText } from '../components/CopyButton';
 import { useGameButton } from '../components/GameButton';
 import { IgField, IgTextArea } from '../components/IgField';
 import { useLoginPopup } from '../components/LoginPopup';
+import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import {
@@ -521,7 +522,11 @@ function SentRow({ item }: { item: MyInquiry }) {
     <li className="inquiry-row">
       <details>
         <summary>
-          <span className="inquiry-kind">{kindName(item.kind)}</span>
+          <span className="inquiry-kind">
+            <Tag tone="muted" look="soft">
+              {kindName(item.kind)}
+            </Tag>
+          </span>
           <span className="inquiry-row-line">{line}</span>
           <time className="inquiry-row-date" dateTime={item.createdAt}>
             {dayText(item.createdAt)}

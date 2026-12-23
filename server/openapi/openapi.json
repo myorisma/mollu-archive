@@ -6845,6 +6845,12 @@
           "checkNeeded" : {
             "type" : "boolean"
           },
+          "pickups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecruitmentPickup"
+            }
+          },
           "points" : {
             "type" : "integer",
             "format" : "int32"
@@ -6866,7 +6872,7 @@
             }
           }
         },
-        "required" : [ "canExchange", "checkNeeded", "points", "pointsLeft", "students", "warnings" ]
+        "required" : [ "canExchange", "checkNeeded", "pickups", "points", "pointsLeft", "students", "warnings" ]
       },
       "RecruitmentPeriodRecords" : {
         "type" : "object",

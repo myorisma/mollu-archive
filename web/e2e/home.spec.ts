@@ -5,10 +5,11 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-  // At the bottom of every screen, and on the home as its guide (direction.md 5.7); never on top.
+  // The h1 is for screen readers only and the notice is the footer's alone (direction.md 79.1).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveClass(/visually-hidden/);
   await expect(page.getByRole('banner').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(page.getByRole('contentinfo').getByText('비공식 팬 사이트')).toBeVisible();
-  await expect(page.getByRole('main').getByText('비공식 팬 사이트')).toBeVisible();
+  await expect(page.getByRole('main').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(
     page.getByRole('contentinfo').getByRole('link', { name: '참고 자료' }),
   ).toHaveAttribute('href', '/references');

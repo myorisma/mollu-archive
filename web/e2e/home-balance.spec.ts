@@ -4,8 +4,8 @@ import { item, sampleForecast } from '../src/testing/forecastFixtures';
 import { applyDarkTheme } from './theme-attribute';
 
 // The home of direction.md 71 (Chromium): both columns of the battle row end at the same pixel,
-// 이번 달 생일 is as wide as its cards with 공식 링크 the rest, 메인 스토리 has one picture per
-// server, and 업데이트 소식 one block per server. Made-up names, titles and pictures only.
+// the bottom row (이번 달 생일, 공식 링크) sits on the same two columns with the same gaps, 메인
+// 스토리 has one picture per server, both one height, and 업데이트 소식 one block per server. Made-up names, titles and pictures only.
 
 const THEMES = ['light', 'dark'] as const;
 
@@ -268,38 +268,87 @@ for (const count of [15, 8]) {
   });
 }
 
-// 71.3: 이번 달 생일 shows every card in one row; 공식 링크 sits beside it, or under it at full
-// width when less than 22rem is left (1440 with 15).
-for (const [width, count, beside] of [
-  [1920, 15, true],
-  [1920, 8, true],
-  [1440, 15, false],
-  [1440, 8, true],
-] as const) {
-  test(`71.3 at ${width} with ${count} birthdays every card shows in one row`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await open(page, home(count, 'none'), tactical(true));
-    const band = await page.evaluate(() => {
-      const box = (element: Element | null) => element?.getBoundingClientRect();
-      const cards = [...document.querySelectorAll('.home-birthdays .portrait-list')].map(
-        (each) => box(each)?.top,
-      );
-      const panel = box(document.querySelector('.home-birthdays'));
-      const links = box(document.querySelector('.home-links'));
-      return {
-        rows: new Set(cards).size,
-        cards: cards.length,
-        beside: Boolean(panel && links && Math.round(links.top) === Math.round(panel.top)),
-        hidden: [...document.querySelectorAll('.home-birthdays .portrait-list')].filter((each) => {
-          const card = box(each);
-          return !card || !panel || card.right > panel.right + 0.5;
-        }).length,
-      };
+// 71.3 (user 2026-12-23: "해당 부분 여백 비율이 안 맞아 뒤틀려있어"): the bottom row is on the battle
+// row's columns, so the left edges and the right edges line up across the rows and the gap between
+// panels is the same across and down. 이번 달 생일 shows every card, wrapping when they do not fit.
+for (const width of [1920, 1440, 1280]) {
+  for (const count of [15, 8]) {
+    test(`71.3 at ${width} with ${count} birthdays the rows share their column edges and gaps`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await open(page, home(count, 'none'), tactical(true));
+      const grid = await page.evaluate(() => {
+        const box = (selector: string) =>
+          document.querySelector(selector)?.getBoundingClientRect() as DOMRect;
+        const panel = box('.home-birthdays');
+        return {
+          tactical: box('.home-left > :last-child'),
+          updates: box('.home-stack > :last-child'),
+          birthdays: panel,
+          links: box('.home-links'),
+          cards: [...document.querySelectorAll('.home-birthdays .portrait-list')].filter((each) => {
+            const card = each.getBoundingClientRect();
+            return card.right <= panel.right + 0.5 && card.bottom <= panel.bottom + 0.5;
+          }).length,
+        };
+      });
+      const near = (a: number, b: number, what: string) =>
+        expect(Math.abs(a - b), `${what}: ${a} vs ${b}`).toBeLessThanOrEqual(0.5);
+      near(grid.birthdays.left, grid.tactical.left, 'left edge of the left column');
+      near(grid.birthdays.right, grid.tactical.right, 'right edge of the left column');
+      near(grid.links.left, grid.updates.left, 'left edge of the right column');
+      near(grid.links.right, grid.updates.right, 'right edge of the right column');
+      const across = grid.updates.left - grid.tactical.right;
+      near(grid.links.left - grid.birthdays.right, across, 'gap across, bottom row');
+      near(grid.birthdays.top - grid.tactical.bottom, across, 'gap down, left column');
+      near(grid.links.top - grid.updates.bottom, across, 'gap down, right column');
+      expect(grid.cards).toBe(count);
     });
-    expect(band.cards).toBe(count);
-    expect(band.rows).toBe(1);
-    expect(band.hidden).toBe(0);
-    expect(band.beside).toBe(beside);
+  }
+}
+
+// 메인 스토리 (user 2026-12-23: "하단 설명 높이가 달라 … 일본쪽 스토리에 부제가 없어서"): the Korean
+// item has a subtitle and the Japanese one none; both items are one height, the picture the same
+// size, so the words under or beside it take the same height.
+for (const width of [1920, 1440, 1280, 390]) {
+  test(`71.4 at ${width}: both 메인 스토리 items are one height with and without a subtitle`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const story: Home['mainStory'] = {
+      kr: { ...(KR_STORY as NonNullable<Home['mainStory']['kr']>), chapterTitle: '가짜 부제' },
+      jp: {
+        part: 2,
+        volume: 'Ex. 가짜추적 편',
+        chapter: 3,
+        startsAt: '2026-11-27T02:00:00Z',
+        pictureUrl: null,
+      },
+    };
+    await open(page, home(8, 'none', story), tactical(true));
+    const items = await page.locator('.home-story-row').evaluateAll((rows) =>
+      rows.map((row) => {
+        const box = row.getBoundingClientRect();
+        const pic = (row.querySelector('.home-story-pic') as HTMLElement).getBoundingClientRect();
+        const date = (
+          row.querySelector('.home-story-text > small') as HTMLElement
+        ).getBoundingClientRect();
+        return {
+          height: box.height,
+          pic: pic.height,
+          under: box.bottom - pic.bottom,
+          // The date line's place inside its item, so stacked items compare too.
+          date: date.top - box.top,
+        };
+      }),
+    );
+    expect(items).toHaveLength(2);
+    await expect(page.locator('.home-story-title[title]')).toHaveCount(1);
+    expect(Math.abs(items[0].height - items[1].height)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(items[0].pic - items[1].pic)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(items[0].under - items[1].under)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(items[0].date - items[1].date)).toBeLessThanOrEqual(0.5);
   });
 }
 

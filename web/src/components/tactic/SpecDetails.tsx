@@ -4,6 +4,7 @@ import { type SpecRow, shownSpec, specRow } from '../../tactic/spec';
 import { NumText } from '../NumText';
 import { StudentName } from '../StudentName';
 import { TableScroll } from '../TableScroll';
+import { Tag } from '../Tag';
 import { CardStar, shownStar } from './FormationCard';
 
 /** The columns after the student's, in order; [order] names the parts of a joined one. */
@@ -67,11 +68,13 @@ export function SpecDetails({
                         formNo={student.formNo}
                       />
                     </span>
-                    {/* 퍼펙트 적용 in the editor (spec 6.3 `perfect`): the read screen's tag look. */}
+                    {/* 퍼펙트 적용 in the editor (spec 6.3 `perfect`): the shared tag (direction.md 69). */}
                     {member.perfect && (
                       <>
                         {' '}
-                        <span className="tag slant spec-perfect">퍼펙트</span>
+                        <Tag tone="good" look="soft">
+                          퍼펙트
+                        </Tag>
                       </>
                     )}
                   </th>

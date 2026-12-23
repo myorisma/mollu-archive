@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
+import { Tag } from '../components/Tag';
 import {
   dayLabel,
   dDay,
@@ -89,9 +90,13 @@ export function HomePanel({
   );
 }
 
-/** The dashed "예상" mark after a kind tag or a title (design 62.5). */
+/** "예상" after a kind tag or a title: the shared tag, soft, muted (design 79.4). */
 function Guess() {
-  return <span className="home-guess">예상</span>;
+  return (
+    <Tag tone="muted" look="soft" size="s">
+      예상
+    </Tag>
+  );
 }
 
 /**
@@ -145,7 +150,11 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
           />
         )}
         <div className="home-hero-text">
-          <p className="home-hero-tag">{KIND_LABELS.event}</p>
+          <p className="home-hero-tag">
+            <Tag tone="info" look="soft" size="s">
+              {KIND_LABELS.event}
+            </Tag>
+          </p>
           <h3 className="home-hero-name" title={name}>
             {name}
           </h3>
@@ -166,7 +175,11 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
         </div>
       )}
       <div className="home-hero-panel">
-        <p className="home-hero-tag">{KIND_LABELS.event}</p>
+        <p className="home-hero-tag">
+          <Tag tone="info" look="soft" size="s">
+            {KIND_LABELS.event}
+          </Tag>
+        </p>
         <h3 className="home-hero-name" title={name}>
           {name}
         </h3>
@@ -275,7 +288,13 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
           <details className="home-pickups-next">
             <summary>
               <span className="home-pickups-title">
-                다음 모집 예정{next.some((group) => group.state === 'forecast') && <Guess />}
+                다음 모집 예정
+                {next.some((group) => group.state === 'forecast') && (
+                  <>
+                    {' '}
+                    <Guess />
+                  </>
+                )}
               </span>
               {next.map((group) => (
                 <span className="home-pickup-sum" key={groupKey(group)}>
@@ -355,7 +374,9 @@ function Slot({
       <li className={`${tone} is-empty`}>
         <SlotDate item={null} now={now} />
         <p className="future-kind">
-          <span className="future-k">{KIND_LABELS[kind]}</span>
+          <Tag tone="info" look="soft" size="s">
+            {KIND_LABELS[kind]}
+          </Tag>
         </p>
         <p className="home-slot-none">일정 없음</p>
       </li>
@@ -366,7 +387,9 @@ function Slot({
     <li className={tone}>
       <SlotDate item={item} now={now} />
       <p className="future-kind">
-        <span className="future-k">{KIND_LABELS[kind]}</span>
+        <Tag tone="info" look="soft" size="s">
+          {KIND_LABELS[kind]}
+        </Tag>
         {item.state === 'forecast' && <Guess />}
       </p>
       {!card && <SlotTbdBox item={item} />}

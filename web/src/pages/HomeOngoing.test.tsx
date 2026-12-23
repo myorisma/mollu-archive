@@ -140,6 +140,10 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
+    // The kind word is the shared tag, info soft s (direction.md 69).
+    expect(slots.map((slot) => slot.querySelector('.future-kind .plate-tag')?.className)).toEqual(
+      slots.map(() => 'plate-tag is-info is-soft is-s is-plain'),
+    );
     const tactical = await panel('전술 대회');
     expect(within(tactical).getAllByRole('listitem').map(said)).toEqual([
       '전술 대회 일정 없음',
@@ -296,6 +300,9 @@ describe('the home event hero (direction.md 62.2)', () => {
       '/images/events/key-art/900.webp',
     );
     expect(said(hero)).toBe('이벤트 시험이벤트 12월 8일 ~ 12월 22일 6일 남음');
+    expect(hero.querySelector('.home-hero-tag .plate-tag')?.className).toBe(
+      'plate-tag is-info is-soft is-s is-plain',
+    );
   });
 
   it('falls back to the main picture with its logo, then the banner, then the text', async () => {

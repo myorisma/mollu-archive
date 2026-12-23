@@ -240,40 +240,6 @@ details[open] > .fold-summary::after {
   margin-inline-start: auto;
 }
 
-/* The kind tag: an 18px round rect, 12px Bold, filled in the kind's colour; the Hangul words sit
-   1px up by padding, as on a label tab (direction.md 4.2 "Label tabs"). */
-.kind-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  min-width: 2.25rem;
-  height: 18px;
-  padding: 0 5px 1px;
-  border-radius: var(--radius-s);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-
-.kind-tag.is-ex {
-  padding-bottom: 0;
-  background: var(--kind-ex);
-  color: var(--on-kind-ex);
-}
-
-.kind-tag.is-basic {
-  background: var(--kind-basic);
-  color: var(--on-kind-basic);
-}
-
-.kind-tag.is-copy {
-  background: var(--kind-copy);
-  color: var(--on-kind-copy);
-}
-
 /*
  * A student's EX chip with its EX step tags' chips under it (direction.md 5.8 "EX 단계 태그
  * 버튼"): a line of its own, the tag chips 34px in (20px more than a plain row, 38.2), each after a
