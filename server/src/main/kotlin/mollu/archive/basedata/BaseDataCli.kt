@@ -17,6 +17,7 @@ import mollu.archive.basedata.images.UiIconCopier
 import mollu.archive.picture.CardPictureCleanup
 import mollu.archive.picture.CardPictureWorker
 import mollu.archive.recruitment.RecruitmentBannerImport
+import mollu.archive.recruitment.RecruitmentEventFill
 import mollu.archive.recruitment.RecruitmentEventProposal
 import org.slf4j.LoggerFactory
 import org.springframework.boot.Banner
@@ -154,6 +155,12 @@ enum class BaseDataCommand(
      * against the notices (old rule and banner pictures plan 4.3). Sends no request, writes no banner.
      */
     PROPOSE_RECRUITMENT_EVENTS("propose-recruitment-events"),
+
+    /**
+     * Sets the event run of the loaded banners from the checked rows of the banner file, only where
+     * none is set (old rule and banner pictures plan 4.3a). Sends no request.
+     */
+    FILL_RECRUITMENT_EVENTS("fill-recruitment-events"),
 }
 
 /**
@@ -270,6 +277,10 @@ object BaseDataCli {
 
                 BaseDataCommand.PROPOSE_RECRUITMENT_EVENTS -> {
                     it.getBean(RecruitmentEventProposal::class.java).run()
+                }
+
+                BaseDataCommand.FILL_RECRUITMENT_EVENTS -> {
+                    it.getBean(RecruitmentEventFill::class.java).run()
                 }
             }
         }

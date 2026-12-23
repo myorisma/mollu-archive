@@ -1,0 +1,32 @@
+# Managed by infra/server/install.sh. Sets the event run of the loaded recruitment banners from the
+# rows of the banner file in the JAR marked "eventChecked" (old rule and banner pictures plan 4.3a),
+# only where a banner has none; a set value is never overwritten and a run again changes nothing.
+# It downloads nothing. Not enabled and no timer: a person starts it after mollu-import and
+# mollu-import-recruitment-banners, and "systemctl start" waits until the run ends (the private
+# operations guide).
+#
+# Exit codes: 0 filled (counts in the log), 1 nothing filled (the file cannot be read or the run failed).
+[Unit]
+Description=mollu-archive recruitment banner event fill
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=mollu
+Group=mollu
+WorkingDirectory=/opt/mollu
+EnvironmentFile=/etc/mollu/mollu.env
+# Runs next to the server (heap 384 MB), so the heap is smaller; the pool is two connections.
+Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+# The import's log file, apart from the server's app.log.
+Environment=LOGGING_FILE_NAME=/var/log/mollu/import.log
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fill-recruitment-events
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/log/mollu
+# Runs as the web user, as mollu-import: no way to the instance metadata service. It needs no AWS access.
+IPAddressDeny=169.254.169.254 fd00:ec2::254
