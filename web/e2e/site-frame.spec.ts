@@ -900,8 +900,8 @@ for (const role of ['guest', 'member'] as const) {
   });
 }
 
-// The beta tag on a tile (direction.md 86.3): no menu item is flagged yet, so the markup SiteFrame
-// renders for a beta item is put into a real tile, and its place is measured.
+// The beta tag on a tile (direction.md 86.3): 쿠폰, the fourth top tile, is built in beta; its real
+// tag is measured.
 for (const [width, inDrawer] of [
   [1920, false],
   [390, true],
@@ -973,17 +973,10 @@ for (const [width, inDrawer] of [
               : null,
         };
       });
-    const before = await measure();
-    await scope.evaluate((root) => {
-      const tile = root.querySelectorAll('[data-group="top"] a')[3];
-      tile.querySelector('.frame-word')?.classList.add('frame-label');
-      tile.insertAdjacentHTML(
-        'beforeend',
-        '<span class="frame-beta"><span class="plate-tag is-info is-soft is-s is-plain" aria-hidden="true"><span class="plate-tag-word">beta</span></span></span>',
-      );
-    });
+    await expect(scope.locator('[data-group="top"] a').nth(3)).toHaveAccessibleName(
+      /^쿠폰 ?, beta$/,
+    );
     const after = await measure();
-    expect(after.iconTop).toBe(before.iconTop);
     expect(after.iconTop).toBe(after.neighbourIconTop);
     expect(after.hitsIcon).toBe(false);
     expect(after.hitsLabel).toBe(false);
