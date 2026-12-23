@@ -3138,3 +3138,33 @@ describe('the home after the user feedback of 2026-12-23', () => {
     ).toBe('start');
   });
 });
+
+// direction.md 5.10a (2026-12-24): only the login popup takes the restyled head; every other dialog
+// keeps the 5.8 head with its short sky bar.
+describe('the login popup head', () => {
+  it('uses the band and plate tokens only in .login-popup rules', () => {
+    const outside = RULES.filter(
+      (rule) =>
+        rule.declarations !== ROOT &&
+        !rule.selector.includes('.login-popup') &&
+        [...rule.declarations.values()].some((value) =>
+          /--(dialog-band-top|dialog-band-foot|title-plate)\b/.test(value),
+        ),
+    ).map((rule) => rule.selector);
+    expect(outside).toEqual([]);
+  });
+
+  it('leaves the shared .dialog-head and its sky bar as they were', () => {
+    const head = onlyRule('.dialog-head');
+    expect(head.get('background')).toContain('var(--login-head-top)');
+    expect(head.get('display')).toBe('flex');
+    expect(onlyRule('.dialog-head .dialog-title::before').get('background')).toBe('var(--sky)');
+  });
+
+  it("writes no raw hex colour for the head, except the title plate's white", () => {
+    const hex = RULES.filter((rule) => rule.selector.includes('.login-popup .dialog-head'))
+      .flatMap((rule) => [...rule.declarations.values()])
+      .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
+    expect(hex).toEqual([]);
+  });
+});
