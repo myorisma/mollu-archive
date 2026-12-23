@@ -469,7 +469,8 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/references');
     const links = page.locator('main .references a');
-    await expect(links).toHaveCount(5);
+    // Seven links: the five sources plus the recruitment guide (#418) and the X·YouTube marks note (#412).
+    await expect(links).toHaveCount(7);
     await page.evaluate(() => document.fonts.ready);
     await expectOverrides(page, testInfo.project.metadata.fontOverride !== 'off');
     const rows = await links.evaluateAll((anchors) => {
