@@ -754,6 +754,32 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
     expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 16,800개');
   });
 
+  it('puts the typed values in place of this banner’s saved record, not beside it', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              {
+                id: 10,
+                startsAt: FRESH.startsAt,
+                endsAt: FRESH.endsAt,
+                pulls: 120,
+                mileageTickets: 1,
+                exchanges: null,
+                gems: gems(),
+                records: [record({ banner: banner({ id: 3, recorded: true }), pulls: 120 })],
+              },
+            ],
+          }),
+        ),
+    });
+    await open('/me/recruitment/3');
+    type('모집', '60');
+    // 60 alone (no ticket), not 120 + 60.
+    expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 7,200개');
+  });
+
   it('says so, and computes 0, when 다른 티켓 and 무료 are more than the pulls left to pay', async () => {
     const server = serve({
       'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
