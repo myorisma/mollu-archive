@@ -58,7 +58,8 @@ const lists = (nav: HTMLElement) =>
     ];
   });
 
-const TOP = [null, '홈', '미래시', '학생부', '쿠폰'];
+// A beta item's text: its name, the tag's word and the hidden ", beta" (direction.md 86.3).
+const TOP = [null, '홈', '미래시', '학생부', '쿠폰beta, beta'];
 const RAIDS = ['총·대결전', '시즌·보스 정보', '택틱'];
 const STORY = ['스토리', '메인 스토리', '이벤트 스토리'];
 const OFFICE = [

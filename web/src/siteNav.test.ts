@@ -115,6 +115,14 @@ describe('comingSoonScreens', () => {
   });
 });
 
+describe('the beta items (direction.md 86.3)', () => {
+  it('tags 쿠폰, whose screen is built in beta', () => {
+    const coupons = SITE_NAV[0].items.find((item) => item.href === '/coupons');
+    expect(coupons?.beta).toBe(true);
+    expect(coupons?.comingSoon).toBeUndefined();
+  });
+});
+
 describe('isCurrentItem', () => {
   const tactics = SITE_NAV[0].items[3];
 

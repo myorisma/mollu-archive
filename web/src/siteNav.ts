@@ -103,6 +103,8 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '쿠폰',
         // A ticket with a notch.
         icon: 'M2.5 6h15v2.5a1.5 1.5 0 0 0 0 3V14h-15v-2.5a1.5 1.5 0 0 0 0-3z M12.5 6v8',
+        // Built in the beta batch (direction.md 86.3, 89).
+        beta: true,
       },
     ],
   },

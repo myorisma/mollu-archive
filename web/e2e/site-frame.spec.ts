@@ -396,7 +396,7 @@ test('the sidebar is the panel with look C, and A is the same markup without the
 
   // C: the four top items are 2×2 tiles, 68px high, two in a row.
   const top = side.locator('[data-group="top"] a');
-  await expect(top).toHaveText(['홈', '미래시', '학생부', '쿠폰']);
+  await expect(top).toHaveText(['홈', '미래시', '학생부', /^쿠폰/]);
   const boxes = await top.evaluateAll((links) =>
     links.map((link) => {
       const { x, y, height } = link.getBoundingClientRect();
