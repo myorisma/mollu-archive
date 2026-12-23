@@ -49,7 +49,8 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
   const open = grand.getByRole('list', { name: '방어 타입별 열린 난이도' }).getByRole('listitem');
   await expect(open).toHaveCount(3);
   await expect(open.first().locator('b')).toHaveText('토먼트');
-  await expect(open.first().locator('img, svg')).toHaveCount(1);
+  // The shared armor icon is a masked span (direction.md 2.5), not an img or svg.
+  await expect(open.first().locator('.type-icon')).toHaveCount(1);
   await expect(grand.getByRole('link', { name: '이 시즌 택틱 보기' })).toHaveAttribute(
     'href',
     '/tactics?boss=kaiten&content=grand_assault&terrain=outdoor',
@@ -113,9 +114,10 @@ test('a boss page: facts, the 난이도 table, gimmicks and its seasons; the men
     'href',
     '/tactics?boss=drum',
   );
-  await expect(page.locator('a[aria-current="page"]', { hasText: '시즌·보스 정보' })).toHaveCount(
-    1,
-  );
+  // The sidebar's menu; the closed drawer holds the same menu.
+  await expect(
+    page.locator('.frame-side a[aria-current="page"]', { hasText: '시즌·보스 정보' }),
+  ).toHaveCount(1);
   // No skill text anywhere: only our own words and the facts.
   await expect(main(page)).not.toContainText('스킬');
 

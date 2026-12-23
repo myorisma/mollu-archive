@@ -105,6 +105,11 @@
     grid-row: 1 / span 4;
     margin: 0;
   }
+
+  /* The links' -12px start margin would widen the row past the column's 28rem. */
+  .raid-list.is-single > .raid-row > .raid-actions {
+    max-width: 28rem;
+  }
 }
 
 .raid-kind {
@@ -321,8 +326,10 @@
   margin: var(--space-2) 0 0 -12px;
 }
 
+/* Border box: the 50rem cap holds the surface's padding and edge too (rules §8). */
 .raid-gimmicks,
 .raid-difficulties {
+  box-sizing: border-box;
   margin-top: var(--space-5);
 }
 

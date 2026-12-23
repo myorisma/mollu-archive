@@ -105,6 +105,9 @@ function StudentDetailView({ id }: { id: number }) {
   // In state, not a ref: an error branch takes the part away and a retry draws a new one.
   const [part1, setPart1] = useState<HTMLDivElement | null>(null);
   const fits = useFitsWindow(part1, wide, sizeZoom);
+  // A frame still pending when the page goes would set --zoom-h on a node that left. A layout
+  // cleanup runs before the next page's measure asks for its own frame.
+  useLayoutEffect(() => () => cancelAnimationFrame(zoomFrame), []);
 
   if (profile.failed instanceof ApiError && profile.failed.status === 404) {
     return <GoHome notice="missing" />;
