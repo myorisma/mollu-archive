@@ -44,6 +44,7 @@ import { TacticListPage } from './pages/TacticListPage';
 import { TacticPage } from './pages/TacticPage';
 import { TacticPopupPage } from './pages/TacticPopupPage';
 import { TermsPage } from './pages/TermsPage';
+import { TreasurePage } from './pages/TreasurePage';
 import { REFERENCES_PATH } from './references';
 import { comingSoonScreens } from './siteNav';
 
@@ -143,6 +144,7 @@ export const routes: RouteObject[] = [
       { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
       { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
       { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
+      { path: 'stories/events/treasure', caseSensitive: true, element: <TreasurePage /> },
       { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
       // No key: a 폼 swap keeps the page, which shows the previous 폼 until the new one arrives.
       { path: 'students/:studentId', caseSensitive: true, element: <StudentDetailPage /> },

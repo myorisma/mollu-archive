@@ -69,3 +69,28 @@ function periodResult(period: GemPeriod, carriedIn: number, last: boolean): GemR
     paidBelowZero: paid < 0,
   };
 }
+
+/** A period's 청휘석, ticket and free pulls as the member typed them; need not add up to the pulls. */
+export type GemSplit = { gemPulls: number; ticketPulls: number; freePulls: number };
+
+/**
+ * [periodGems] with the member's own splits (server RecruitmentSplits.kt; plan 5.7 P2): an
+ * overridden period takes the tickets carried into it and passes none on. [computed] is the rule's
+ * result either way; where [split] is set it replaces the computed one.
+ */
+export function periodSplits(
+  periods: (GemPeriod & { split: GemSplit | null })[],
+): { computed: GemResult; split: GemSplit | null }[] {
+  const results: { computed: GemResult; split: GemSplit | null }[] = [];
+  let start = 0;
+  periods.forEach((period, index) => {
+    // A run of periods ends at an overridden one, which takes the carry and passes none on.
+    if (period.split === null && index < periods.length - 1) return;
+    const run = periods.slice(start, index + 1);
+    periodGems(run).forEach((computed, at) => {
+      results.push({ computed, split: run[at].split });
+    });
+    start = index + 1;
+  });
+  return results;
+}

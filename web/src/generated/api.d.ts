@@ -1039,7 +1039,6 @@ export interface components {
         };
         AdminRecruitmentEventProposal: {
             candidates: components["schemas"]["EventRun"][];
-            endedBeforeStart: boolean;
             /** Format: int32 */
             eventId?: number | null;
             /** @enum {string} */
@@ -2145,10 +2144,34 @@ export interface components {
             students: components["schemas"]["RecruitmentPickup"][];
             warnings: components["schemas"]["RecruitmentWarning"][];
         };
+        RecruitmentPeriodGems: {
+            /** Format: int32 */
+            carriedIn: number;
+            /** Format: int32 */
+            carriedOut: number;
+            /** Format: int32 */
+            freePulls: number;
+            /** Format: int32 */
+            gems: number;
+            /** Format: int32 */
+            leftTickets: number;
+            /** Format: int32 */
+            mileageEarned: number;
+            /** Format: int32 */
+            otherTicketPulls: number;
+            override?: components["schemas"]["RecruitmentPeriodSplit"] | null;
+            overrideMismatch: boolean;
+            paidBelowZero: boolean;
+            /** Format: int32 */
+            paidPulls: number;
+            /** Format: int32 */
+            ticketsUsed: number;
+        };
         RecruitmentPeriodRecords: {
             /** Format: date-time */
             endsAt: string;
             exchanges?: components["schemas"]["RecruitmentPeriodExchanges"] | null;
+            gems?: components["schemas"]["RecruitmentPeriodGems"] | null;
             /** Format: int64 */
             id: number;
             /** Format: int32 */
@@ -2158,6 +2181,14 @@ export interface components {
             records: components["schemas"]["RecruitmentRecord"][];
             /** Format: date-time */
             startsAt: string;
+        };
+        RecruitmentPeriodSplit: {
+            /** Format: int32 */
+            freePulls: number;
+            /** Format: int32 */
+            gemPulls: number;
+            /** Format: int32 */
+            ticketPulls: number;
         };
         RecruitmentPickup: {
             collectionUrl?: string | null;
@@ -2173,9 +2204,15 @@ export interface components {
             derivedHalfFailures?: number | null;
             /** Format: int32 */
             endStack?: number | null;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Free pulls.
+             */
             freePulls: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석.
+             */
             gemPulls: number;
             /** Format: int32 */
             halfFailures: number;
@@ -2186,13 +2223,18 @@ export interface components {
             /** @enum {string} */
             pityMode: "auto" | "manual";
             /** Format: int32 */
+            pulls: number;
+            /** Format: int32 */
             star3Count: number;
             /** Format: int32 */
             startStack?: number | null;
             startStackTyped: boolean;
             students: components["schemas"]["RecruitmentRecordStudent"][];
             studentsUnnamed: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket.
+             */
             ticketPulls: number;
             /** Format: date-time */
             updatedAt: string;
@@ -2207,21 +2249,32 @@ export interface components {
         RecruitmentRecordRequest: {
             /** Format: int32 */
             endStack?: number | null;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Free pulls.
+             */
             freePulls: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석. Ignored when pulls is sent for a banner from 2026-11-10.
+             */
             gemPulls: number;
             /** Format: int32 */
             manualHalfFailures?: number | null;
             memo?: string | null;
             ownChoice: boolean;
             /** Format: int32 */
+            pulls?: number | null;
+            /** Format: int32 */
             star3Count?: number | null;
             /** Format: int32 */
             startStack?: number | null;
             students: components["schemas"]["RecruitmentStudentRequest"][];
             studentsUnnamed: boolean;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket.
+             */
             ticketPulls: number;
         };
         RecruitmentRecordStudent: {
@@ -3352,7 +3405,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice. */
+            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3396,7 +3449,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminRecruitmentBanner"];
                 };
             };
-            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable. */
+            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`; `recordsAcrossRuleChange`, a recorded banner's start moved across 2026-11-10 11:00 KST. Without a `code`: the body is not readable. */
             400: {
                 headers: {
                     [name: string]: unknown;
