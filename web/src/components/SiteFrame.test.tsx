@@ -54,7 +54,13 @@ const lists = (nav: HTMLElement) =>
     const labelId = list.getAttribute('aria-labelledby');
     return [
       labelId ? document.getElementById(labelId)?.textContent : null,
-      ...[...list.querySelectorAll('a')].map((link) => link.textContent),
+      // The item names only: a beta item's tag is checked in SiteFrameBeta.test.tsx.
+      ...[...list.querySelectorAll('a')].map((link) => {
+        const name = link.cloneNode(true) as HTMLElement;
+        for (const tag of name.querySelectorAll('.frame-beta, .frame-beta + .visually-hidden'))
+          tag.remove();
+        return name.textContent;
+      }),
     ];
   });
 

@@ -105,6 +105,10 @@ describe('comingSoonScreens', () => {
     expect(screens.some((line) => line.startsWith('/students '))).toBe(false);
     // 이벤트 스토리 has its screen (beta, direction.md 90).
     expect(screens.some((line) => line.startsWith('/stories/events '))).toBe(false);
+    expect(
+      SITE_NAV.flatMap((group) => group.items).find((item) => item.href === '/stories/events')
+        ?.beta,
+    ).toBe(true);
     expect(screens.some((line) => line.startsWith('/me/recruitment '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/settings '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);

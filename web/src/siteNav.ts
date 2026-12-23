@@ -96,6 +96,7 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '이벤트 스토리',
         // A flag.
         icon: 'M5 17.5V3 M5 3.5h10l-2.5 3.5L15 10.5H5',
+        beta: true,
       },
       {
         href: '/coupons',
