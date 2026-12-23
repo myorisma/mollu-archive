@@ -18,7 +18,6 @@ export function SelectBar({
   add,
   remove,
   shown,
-  phone,
   allShownPicked,
   busy,
   removeButton,
@@ -32,8 +31,6 @@ export function SelectBar({
   add: number;
   remove: number;
   shown: number;
-  /** 390: select-all without its (n); the count is in the bar. */
-  phone: boolean;
   allShownPicked: boolean;
   busy: Busy;
   removeButton: RefObject<HTMLButtonElement | null>;
@@ -80,7 +77,9 @@ export function SelectBar({
             if (!allShownPicked && busy === null) onSelectAll();
           }}
         >
-          {phone ? '보이는 학생 모두 선택' : `보이는 학생 모두 선택 (${shown})`}
+          보이는 학생 모두 선택
+          {/* Gives way first in a narrow bar, with the faces; the count says it (84.4). */}
+          <span className="mys-bar-n"> ({shown})</span>
         </button>
       </div>
       <div className="mys-bar-actions">

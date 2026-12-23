@@ -991,7 +991,12 @@ for (const theme of ['light', 'dark'] as const)
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/me/students');
       await expect(main(page).locator('.mys-card')).toHaveCount(12);
+      // Measured in the real face, not a fallback that is still loading.
       await page.evaluate(() => document.fonts.ready);
+      expect(
+        await page.evaluate(() => document.fonts.check('500 16px "GyeonggiTitle"')),
+        'GyeonggiTitle loaded',
+      ).toBe(true);
       const bar = main(page).getByRole('region', { name: '선택한 학생' });
 
       await test.step(`selection mode at ${width}`, async () => {
@@ -1030,8 +1035,18 @@ for (const theme of ['light', 'dark'] as const)
             inWindow: bar.left >= 0 && bar.right <= document.documentElement.clientWidth,
             rows: actions.top >= picks.bottom - 1 ? 2 : 1,
             actionsIn: actions.left >= bar.left && actions.right <= bar.right + 1,
-            // 390: the count and select-all on one line, so the bar has two rows (84.4).
+            // The count and select-all on one line, so the narrow form has two rows (84.4);
+            // select-all may drop under the count only in a bar under 25rem.
             countLine: Math.abs(box('.mys-bar-count').top - box('.mys-bar-all').top) < 12 ? 1 : 2,
+            narrow: bar.width < 25 * 16,
+            spare: Math.round(
+              bar.width -
+                24 -
+                [...(document.querySelector('.mys-bar-picks') as Element).children]
+                  .map((part) => part.getBoundingClientRect().width)
+                  .filter((each) => each > 0)
+                  .reduce((sum, each) => sum + each + 12, -12),
+            ),
           };
         });
         expect(place, `the bar at ${width}`).toEqual({
@@ -1040,8 +1055,13 @@ for (const theme of ['light', 'dark'] as const)
           // Wide: one row, or the two-row form where one row does not fit the column (84.4).
           rows: phone ? 2 : place.rows,
           actionsIn: true,
-          countLine: width === 320 ? place.countLine : 1,
+          countLine: place.narrow ? place.countLine : 1,
+          narrow: place.narrow,
+          spare: place.spare,
         });
+        test
+          .info()
+          .annotations.push({ type: `bar spare at ${width}`, description: `${place.spare}px` });
         if (phone) {
           const button = filterButton(page);
           const [over, under] = [await button.boundingBox(), await bar.boundingBox()];
@@ -1058,8 +1078,7 @@ for (const theme of ['light', 'dark'] as const)
         await expectFits(page, width, `selection mode ${theme}`);
 
         const all = bar.getByRole('button', {
-          name: phone ? '보이는 학생 모두 선택' : '보이는 학생 모두 선택 (12)',
-          exact: true,
+          name: /^보이는 학생 모두 선택( \(12\))?$/,
         });
         await all.click();
         await expect(all).toHaveAttribute('aria-disabled', 'true');

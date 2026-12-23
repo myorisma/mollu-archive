@@ -68,6 +68,7 @@
 /* The bar: pinned to the foot of the grid column; where one row does not fit, the buttons go to a
    second row. */
 .mys-bar {
+  container: mys-bar / inline-size;
   position: sticky;
   z-index: 10;
   bottom: var(--space-3);
@@ -86,7 +87,7 @@
 
 .mys-bar-picks {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0 var(--space-3);
   min-width: 0;
@@ -121,6 +122,21 @@
   white-space: nowrap;
 }
 
+/* A narrow bar (1024, a phone): the faces and select-all's (n) give way, so the count and
+   select-all keep one line; only under about 25rem does select-all drop below the count. */
+@container mys-bar (inline-size < 36rem) {
+  .mys-bar-faces,
+  .mys-bar-n {
+    display: none;
+  }
+}
+
+@container mys-bar (inline-size < 25rem) {
+  .mys-bar-picks {
+    flex-wrap: wrap;
+  }
+}
+
 .mys-bar-actions {
   display: flex;
   gap: var(--space-2);
@@ -141,10 +157,6 @@
     bottom: var(--space-2);
     left: var(--space-2);
     margin: 0;
-  }
-
-  .mys-bar-faces {
-    display: none;
   }
 
   .mys-bar-actions {
