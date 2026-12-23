@@ -504,12 +504,12 @@ describe('the rail in a short window (direction.md 31.2)', () => {
       document.getElementById(icon(name).getAttribute('aria-controls') ?? '') as HTMLElement;
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
     // The 5th icon, at 200px.
-    fireEvent.click(icon('총력전·대결전'));
-    expect(panelOf('총력전·대결전').style.top).toBe('200px');
+    fireEvent.click(icon('총·대결전'));
+    expect(panelOf('총·대결전').style.top).toBe('200px');
     // The 7th, at 300px: 200px more would pass 492px.
     fireEvent.click(icon('나의 집무실'));
     expect(panelOf('나의 집무실').style.top).toBe('292px');
-    expect(panelOf('총력전·대결전').style.top).toBe('');
+    expect(panelOf('총·대결전').style.top).toBe('');
     // Never above 8px, and again on a resize.
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(490);
     act(() => void window.dispatchEvent(new Event('resize')));

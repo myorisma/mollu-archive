@@ -453,7 +453,7 @@ test('a group folds and opens by its head, by pointer and keyboard, and the devi
   const storyItem = sideOf(page).getByRole('link', { name: '메인 스토리' });
 
   // All open on the first visit.
-  for (const name of ['총력전·대결전', '스토리']) {
+  for (const name of ['총·대결전', '스토리']) {
     await expect(headOf(page, name)).toHaveAttribute('aria-expanded', 'true');
   }
   await expect(storyItem).toBeVisible();
@@ -484,7 +484,7 @@ test("the current page's group is always open, its head inert, the stored fold k
 }) => {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await page.goto('/future');
-  const raids = headOf(page, '총력전·대결전');
+  const raids = headOf(page, '총·대결전');
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'false');
 
@@ -589,7 +589,7 @@ test("a group's icon opens its flyout, closed by Esc, a press outside, or leavin
   await page.goto('/future');
   await page.evaluate((key) => localStorage.setItem(key, 'collapsed'), RAIL_KEY);
   await page.reload();
-  const raids = headOf(page, '총력전·대결전');
+  const raids = headOf(page, '총·대결전');
   const tactics = sideOf(page).getByRole('link', { name: '택틱' });
   await expect(tactics).toBeHidden();
 
@@ -897,5 +897,101 @@ for (const role of ['guest', 'member'] as const) {
     } finally {
       await setSignupOpen(false);
     }
+  });
+}
+
+// The beta tag on a tile (direction.md 86.3): no menu item is flagged yet, so the markup SiteFrame
+// renders for a beta item is put into a real tile, and its place is measured.
+for (const [width, inDrawer] of [
+  [1920, false],
+  [390, true],
+  [320, true],
+] as const) {
+  test(`at ${width} a beta tag on a tile touches neither its icon nor its name, is not clipped, and moves nothing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    let scope: Locator;
+    if (inDrawer) {
+      await menuButton(page).click();
+      scope = page.locator('.frame-drawer');
+    } else {
+      scope = sideOf(page);
+    }
+    await expect(scope.locator('[data-group="top"] a')).toHaveCount(4);
+    const measure = () =>
+      scope.evaluate((root) => {
+        const tiles = [...root.querySelectorAll<HTMLElement>('[data-group="top"] a')];
+        const tile = tiles[3];
+        const rect = (el: Element) => el.getBoundingClientRect();
+        const icon = rect(tile.querySelector('.frame-nav-icon') as Element);
+        const label = rect(tile.querySelector('.frame-word') as Element);
+        const tag = tile.querySelector('.frame-beta .plate-tag');
+        const tagRect = tag ? rect(tag) : null;
+        const meets = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const aboveTile = tiles.find(
+          (other) =>
+            other !== tile &&
+            rect(other).bottom <= rect(tile).top + 1 &&
+            rect(other).left < rect(tile).right &&
+            rect(tile).left < rect(other).right,
+        );
+        // Every ancestor that clips must hold the whole tag.
+        let clipped = false;
+        if (tagRect) {
+          for (let el = tile.parentElement; el; el = el.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(el);
+            if (overflowX === 'visible' && overflowY === 'visible') continue;
+            const box = rect(el);
+            if (
+              tagRect.top < box.top - 0.5 ||
+              tagRect.bottom > box.bottom + 0.5 ||
+              tagRect.left < box.left - 0.5 ||
+              tagRect.right > box.right + 0.5
+            )
+              clipped = true;
+          }
+        }
+        return {
+          iconTop: icon.top,
+          neighbourIconTop: rect(tiles[2].querySelector('.frame-nav-icon') as Element).top,
+          hitsIcon: tagRect ? meets(tagRect, icon) : null,
+          hitsLabel: tagRect ? meets(tagRect, label) : null,
+          clipped,
+          tagAboveTile: tagRect ? rect(tile).top - tagRect.top : null,
+          // The tile above this one, if any, and the room between its foot and the tag (the tag
+          // grown by 2px for its shadow).
+          rowGap: aboveTile ? rect(tile).top - rect(aboveTile).bottom : null,
+          hitsAbove:
+            tagRect && aboveTile
+              ? meets(
+                  new DOMRect(tagRect.x - 2, tagRect.y - 2, tagRect.width + 4, tagRect.height + 4),
+                  rect(aboveTile),
+                )
+              : null,
+        };
+      });
+    const before = await measure();
+    await scope.evaluate((root) => {
+      const tile = root.querySelectorAll('[data-group="top"] a')[3];
+      tile.querySelector('.frame-word')?.classList.add('frame-label');
+      tile.insertAdjacentHTML(
+        'beforeend',
+        '<span class="frame-beta"><span class="plate-tag is-info is-soft is-s is-plain" aria-hidden="true"><span class="plate-tag-word">beta</span></span></span>',
+      );
+    });
+    const after = await measure();
+    expect(after.iconTop).toBe(before.iconTop);
+    expect(after.iconTop).toBe(after.neighbourIconTop);
+    expect(after.hitsIcon).toBe(false);
+    expect(after.hitsLabel).toBe(false);
+    expect(after.clipped).toBe(false);
+    // Where a tile stands above it (the sidebar's second row), the tag and its shadow miss it too.
+    // The sidebar's second row has a tile above it; the drawers' single row has none.
+    if (!inDrawer) expect(after.rowGap).not.toBeNull();
+    if (after.rowGap !== null) expect(after.hitsAbove).toBe(false);
+    expect(after.tagAboveTile).toBeGreaterThan(0);
   });
 }

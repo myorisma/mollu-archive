@@ -9,10 +9,10 @@ import { applyDarkTheme } from './theme-attribute';
 
 const RAIL_KEY = 'mollu-archive.nav-collapsed';
 const ROLES = {
-  member: { subject: MEMBER_SUBJECT, groups: ['총력전·대결전', '스토리', '나의 집무실'] },
+  member: { subject: MEMBER_SUBJECT, groups: ['총·대결전', '스토리', '나의 집무실'] },
   admin: {
     subject: E2E_ADMIN_SUBJECT,
-    groups: ['총력전·대결전', '스토리', '나의 집무실', '관리'],
+    groups: ['총·대결전', '스토리', '나의 집무실', '관리'],
   },
 } as const;
 type Role = keyof typeof ROLES;
@@ -231,7 +231,7 @@ test("the icon after a flyout's last item comes whole into view, with its label"
 
 test('a flyout closes when the rail scrolls, and its keys work inside it', async ({ page }) => {
   await railFor(page, 'admin', 500);
-  const raids = sideOf(page).getByRole('button', { name: '총력전·대결전' });
+  const raids = sideOf(page).getByRole('button', { name: '총·대결전' });
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
   // The focus goes through its items without moving the rail.
