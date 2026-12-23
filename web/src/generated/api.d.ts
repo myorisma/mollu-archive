@@ -3385,7 +3385,7 @@ export interface operations {
                     "application/json": components["schemas"]["AdminRecruitmentBanner"];
                 };
             };
-            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable. */
+            /** @description `code`: `invalidBanner`, `studentNotFound` or `notStar3`; `recordsAcrossRuleChange`, a recorded banner's start moved across 2026-11-10 11:00 KST. Without a `code`: the body is not readable. */
             400: {
                 headers: {
                     [name: string]: unknown;
