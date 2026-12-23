@@ -2,7 +2,6 @@ import {
   type CSSProperties,
   type ReactNode,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,6 +13,7 @@ import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
+import { useToggletip } from '../components/useToggletip';
 import {
   byMonth,
   type DatePart,
@@ -487,61 +487,24 @@ function FitName({ text }: { text: string }) {
   );
 }
 
-/** Who opened the intro: a mouse resting on the button, or a click (a press, Enter or Space). */
-type HelpOpen = 'hover' | 'press' | null;
-
 /**
- * The title row: the h1, then the intro behind a "?", a toggletip (direction.md 52.8). A mouse
- * hover opens it and leaving the title row closes that; a click, Enter or Space toggles it (a click
- * on a hover's bubble keeps it, now pressed); Esc and a press outside close it. Focus alone opens
- * nothing, as a standard toggletip: the press/focus race of touch and Safari is gone (QA of PR
- * 255). The bubble is in the DOM only while open.
+ * The title row: the h1, then the intro behind a "?", a toggletip (direction.md 52.8,
+ * useToggletip): only a press opens and closes it (user 2026-12-23); Esc and a press anywhere but
+ * the "?" and the bubble close it. The bubble is in the DOM only while open.
  */
 function FutureTitle({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState<HelpOpen>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const id = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const row = button.current?.parentElement;
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      setOpen(null);
-      button.current?.focus();
-    }
-    function onPress(event: PointerEvent) {
-      if (!row?.contains(event.target as Node)) setOpen(null);
-    }
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onPress);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onPress);
-    };
-  }, [open]);
+  const { open, toggle, button, id } = useToggletip();
 
   return (
-    <div
-      className="future-title"
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && open === 'hover') setOpen(null);
-      }}
-    >
+    <div className="future-title">
       {children}
       <HelpButton
         kind="page"
         ref={button}
         label="미래시 도움말"
-        expanded={open !== null}
+        expanded={open}
         aria-controls={id}
-        onPointerEnter={(event) => {
-          if (event.pointerType === 'mouse' && !open) setOpen('hover');
-        }}
-        onClick={() => {
-          // A click on a hover's bubble keeps it: it becomes a press (QA of PR 255).
-          setOpen(open === null || open === 'hover' ? 'press' : null);
-        }}
+        onClick={toggle}
       />
       {open && (
         <div id={id} role="note" className="future-help">

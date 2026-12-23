@@ -940,8 +940,12 @@ test('the New 학생을 내 학생에 help opens on screen at 390 and Esc closes
   await page.goto('/me/recruitment/1');
   const settings = page.getByRole('main').getByRole('region', { name: '설정' });
   const help = settings.getByRole('button', { name: 'New 학생을 내 학생에 도움말' });
-  await help.click();
   const bubble = settings.getByRole('note');
+  // Hover opens nothing, as the page help (user 2026-12-23).
+  await help.hover();
+  await page.waitForTimeout(400);
+  await expect(bubble).toHaveCount(0);
+  await help.click();
   await expect(bubble).toBeVisible();
   const box = await bubble.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390, 'inside the window').toBe(true);
