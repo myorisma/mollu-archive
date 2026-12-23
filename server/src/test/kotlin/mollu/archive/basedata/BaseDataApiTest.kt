@@ -578,8 +578,16 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals(true, alpha.get("supportsGrandAssault").asBoolean())
         assertEquals("explosion", alpha.get("attackType").stringValue())
         assertEquals("pierce", alpha.get("attackTypeInsane").stringValue())
+        assertEquals(
+            listOf(180, 180, 180, 180, 240, 240, 270, 270),
+            alpha.get("battleSeconds").values().map { it.asInt() },
+        )
 
         val bravo = bosses.getValue("bravo")
+        assertEquals(0, bravo.get("battleSeconds").size(), "no BattleDuration is an empty list")
+        // No skill name, skill text or profile (spec 11.1; design standard 88.5).
+        val raw = getJson("/api/v1/bosses").toString()
+        listOf("가짜 스킬", "가짜 설명", "가짜 보스 소개").forEach { assertTrue(it !in raw, it) }
         assertEquals("elastic", bravo.get("armorType").stringValue())
         assertEquals("torment", bravo.get("maxDifficultyJp").stringValue())
         assertTrue(bravo.get("maxDifficultyGlobal").isNull, "not released in global")

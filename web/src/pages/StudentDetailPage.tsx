@@ -61,6 +61,7 @@ import {
   type Tab,
 } from '../studentDetail';
 import { splitStudentName } from '../tactic/studentName';
+import { STICKY_TOP, useFitsWindow } from '../useFitsWindow';
 
 /**
  * `/students/{id}` (spec 7 "Student"; Step 12 plan A2.2, A6a; direction.md 68.6–68.8). An address
@@ -103,7 +104,10 @@ function StudentDetailView({ id }: { id: number }) {
   useArrivalFocusOnData(heading, student !== null);
   // In state, not a ref: an error branch takes the part away and a retry draws a new one.
   const [part1, setPart1] = useState<HTMLDivElement | null>(null);
-  const fits = useFitsWindow(part1, wide);
+  const fits = useFitsWindow(part1, wide, sizeZoom);
+  // A frame still pending when the page goes would set --zoom-h on a node that left. A layout
+  // cleanup runs before the next page's measure asks for its own frame.
+  useLayoutEffect(() => () => cancelAnimationFrame(zoomFrame), []);
 
   if (profile.failed instanceof ApiError && profile.failed.status === 404) {
     return <GoHome notice="missing" />;
@@ -204,44 +208,23 @@ function useWide(element: RefObject<HTMLElement | null>): boolean {
   return wide;
 }
 
-/** The sticky part's top gap, as in student-detail.css. */
-const STICKY_TOP = 16;
+let zoomFrame = 0;
 
 /**
- * Whether [element] fits the window below the sticky gap; while it does not, it scrolls with the
- * page (user 2026-12-22). Its 전신 frame takes the height left after the rest of it, 288–480px, set
- * as --zoom-h (68.13). Followed as either resizes.
+ * Part 1's 전신 frame takes the height left after the rest of it, 288–480px, set as --zoom-h
+ * (68.13); [useFitsWindow] runs it on each measure.
  */
-function useFitsWindow(node: HTMLElement | null, active: boolean): boolean {
-  const [fits, setFits] = useState(false);
-  useLayoutEffect(() => {
-    if (!active || !node || typeof ResizeObserver === 'undefined') return;
-    let frameId = 0;
-    const check = () => {
-      const frame = node.querySelector<HTMLElement>('.sd-zoom');
-      if (frame) {
-        const rest = node.offsetHeight - frame.offsetHeight;
-        const height = `${Math.min(480, Math.max(288, window.innerHeight - STICKY_TOP * 2 - rest))}px`;
-        // Set in the next frame, not inside the observer's callback: resizing the observed part
-        // there would be a "ResizeObserver loop". Only a new value is set, so it settles.
-        if (node.style.getPropertyValue('--zoom-h') !== height) {
-          cancelAnimationFrame(frameId);
-          frameId = requestAnimationFrame(() => node.style.setProperty('--zoom-h', height));
-        }
-      }
-      setFits(node.offsetHeight + STICKY_TOP * 2 <= window.innerHeight);
-    };
-    check();
-    const observer = new ResizeObserver(check);
-    observer.observe(node);
-    window.addEventListener('resize', check);
-    return () => {
-      cancelAnimationFrame(frameId);
-      observer.disconnect();
-      window.removeEventListener('resize', check);
-    };
-  }, [node, active]);
-  return fits;
+function sizeZoom(node: HTMLElement) {
+  const frame = node.querySelector<HTMLElement>('.sd-zoom');
+  if (!frame) return;
+  const rest = node.offsetHeight - frame.offsetHeight;
+  const height = `${Math.min(480, Math.max(288, window.innerHeight - STICKY_TOP * 2 - rest))}px`;
+  // Set in the next frame, not inside the observer's callback: resizing the observed part there
+  // would be a "ResizeObserver loop". Only a new value is set, so it settles.
+  if (node.style.getPropertyValue('--zoom-h') !== height) {
+    cancelAnimationFrame(zoomFrame);
+    zoomFrame = requestAnimationFrame(() => node.style.setProperty('--zoom-h', height));
+  }
 }
 
 // Data ------------------------------------------------------------------------------------------
@@ -560,14 +543,28 @@ function Aliases({ aliases }: { aliases: readonly string[] }) {
   );
 }
 
-/** A student's type badge (2.5): the type's fill, its icon and word on it. */
-function TypeBadge({ color, icon, word }: { color: string; icon: string | null; word: string }) {
+/**
+ * A type badge (2.5): the type's fill, its icon and word on it; also the 시즌·보스 정보 boss page's
+ * (88.3), where [hidden] names the kind ("부 방어 타입 ") for a screen reader.
+ */
+export function TypeBadge({
+  color,
+  icon,
+  word,
+  hidden,
+}: {
+  color: string;
+  icon: string | null;
+  word: string;
+  hidden?: string;
+}) {
   const url = usePicture(icon);
   return (
     <li className={`sd-badge type-${color}`}>
       {url && (
         <span className="game-icon sd-badge-icon" style={maskStyle(url)} aria-hidden="true" />
       )}
+      {hidden && <span className="visually-hidden">{hidden}</span>}
       {word}
     </li>
   );

@@ -17,7 +17,8 @@ export function InlineHelp({
   /** The visible label's words: the button is "{label} 도움말". */
   label: string;
   lines: readonly string[];
-  example: string;
+  /** Left out by a light bubble, such as 모집 스택's (85.4). */
+  example?: string;
   /** A link at the bubble's end, such as the guide's "자세히 보기" (72.5). */
   more?: ReactNode;
 }) {
@@ -40,7 +41,7 @@ export function InlineHelp({
               {line}
             </span>
           ))}
-          <span className="inline-help-example">{example}</span>
+          {example && <span className="inline-help-example">{example}</span>}
           {more}
         </span>
       )}

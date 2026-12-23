@@ -1,4 +1,6 @@
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
+import logoNight from '../assets/logo/mollu-archive-r4b-small-night.svg';
+import logoPaper from '../assets/logo/mollu-archive-r4b-small-paper.svg';
 import { useGameButton } from './GameButton';
 
 /**
@@ -23,6 +25,7 @@ export function Dialog({
   initialFocus,
   returnFocus,
   closeButton = false,
+  headLogo = false,
   backdropClose = true,
 }: {
   /**
@@ -30,6 +33,8 @@ export function Dialog({
    * direction.md 5.10a).
    */
   closeButton?: boolean;
+  /** The site logo at the head band's left, above the title (the login popup, direction.md 5.10a). */
+  headLogo?: boolean;
   title: ReactNode;
   /** The id of the element in [title] that names the window, when the title holds more than its name. */
   nameId?: string;
@@ -110,6 +115,12 @@ export function Dialog({
     >
       {closeButton ? (
         <div className="dialog-head">
+          {headLogo && (
+            <span className="dialog-head-logo" aria-hidden="true">
+              <img className="dialog-logo-paper" src={logoPaper} alt="" />
+              <img className="dialog-logo-night" src={logoNight} alt="" />
+            </span>
+          )}
           <h2 id={titleId} className="dialog-title">
             {title}
           </h2>

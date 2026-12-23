@@ -503,6 +503,7 @@ function sized(width: number, height: number, part: number) {
     width,
   } as DOMRect);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(part);
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(part);
   vi.stubGlobal('innerHeight', height);
 }
 
