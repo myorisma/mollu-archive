@@ -97,6 +97,24 @@ class HomeApiTest {
         assertEquals(emptyList(), notes[0].names.students)
     }
 
+    /** A campaign notice is never the maintenance notice, so its rows do not take a place. */
+    @Test
+    fun `campaign rows do not count in the update notes`() {
+        notice("thread=1", "2026-12-08", "maintenance", "{}", start = "2026-12-09T03:00", end = "2026-12-09T08:00")
+        // Three newer notices that hold only campaigns.
+        val bounty = """{"areas": ["bounty"], "multiplier": 2}"""
+        notice("thread=2", "2026-12-10", "campaign", bounty)
+        notice("thread=3", "2026-12-11", "campaign", bounty)
+        notice("thread=4", "2026-12-12", "campaign", bounty)
+        // An older mixed notice keeps its other entries.
+        notice("thread=5", "2026-11-30", "other", """{"label": "출석 이벤트"}""")
+        notice("thread=5", "2026-11-30", "campaign", bounty)
+
+        val notes = home.home(Instant.parse("2026-12-15T03:00:00Z")).updateNotes
+        assertEquals(listOf("$NOTICE?thread=1", "$NOTICE?thread=5"), notes.map { it.sourceUrl })
+        assertEquals(listOf("other"), notes[1].entries.map { it.kind.code })
+    }
+
     @Test
     fun `the main story is each region's latest started chapter, with its chapter key art only`() {
         val now = Instant.parse("2026-12-15T03:00:00Z")

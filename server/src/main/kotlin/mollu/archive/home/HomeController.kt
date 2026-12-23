@@ -223,9 +223,10 @@ class HomeService(
         entries: ScheduleEntries,
         rows: List<ScheduleEntries.Stored>,
     ): List<HomeUpdateNote> {
-        // Read in notice date order (newest first), then address, then start.
+        // Read in notice date order (newest first), then address, then start. Campaign rows are left
+        // out: the field only finds the maintenance notice, and a campaign notice never is one.
         return rows
-            .filter { it.region == ScheduleRegion.KR }
+            .filter { it.region == ScheduleRegion.KR && it.details !is CampaignDetails }
             .groupBy { it.sourceUrl }
             .values
             .take(NOTES)
