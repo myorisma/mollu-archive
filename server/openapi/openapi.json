@@ -4861,7 +4861,7 @@
         "type" : "object",
         "properties" : {
           "endsAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "eventId" : {
@@ -4876,7 +4876,7 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "endsAt", "eventId", "startsAt" ]
+        "required" : [ "eventId", "startsAt" ]
       },
       "ExBlock" : {
         "type" : "object",
