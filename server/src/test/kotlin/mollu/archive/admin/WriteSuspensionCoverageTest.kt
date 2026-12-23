@@ -76,6 +76,8 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
                 HttpMethod.DELETE to "/api/v1/me/recruitment/records/*",
                 HttpMethod.PUT to "/api/v1/me/recruitment/settings",
                 HttpMethod.PUT to "/api/v1/me/recruitment/periods/*/exchanges",
+                HttpMethod.PUT to "/api/v1/me/recruitment/periods/*/split",
+                HttpMethod.DELETE to "/api/v1/me/recruitment/periods/*/split",
                 // 내 학생 is private too (my students plan 1).
                 HttpMethod.PUT to "/api/v1/me/students",
                 HttpMethod.POST to "/api/v1/me/students/add",
