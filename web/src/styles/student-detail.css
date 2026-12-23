@@ -814,7 +814,8 @@
 }
 
 /* The stepper (68.18): the joined plate (rules.md 9) split in three, − | value | +; 36px, 30px
-   for the tiers and 능력 개방, 44px under 40rem. The value sm Bold, tabular. */
+   for the tiers and 능력 개방, at every width, each end with a 44px press area. The value sm Bold,
+   tabular. */
 .sd-field {
   display: inline-grid;
   justify-items: start;
@@ -909,12 +910,12 @@
   min-width: 2.5rem;
 }
 
-/* Touch: 44px; 레벨 and 인연 side by side, 성급 under them, 능력 개방 as three "label | stepper". */
+/* Touch: − and + 44px wide (the press area already 44px high); 레벨 and 인연 side by side, 성급
+   under them, 능력 개방 as three "label | stepper". */
 @media (width < 40rem) {
-  .segments.is-plate.sd-step > .segment,
-  .sd-field.is-small .segments.is-plate.sd-step > .segment {
+  .segments.is-plate.sd-step > button.segment,
+  .sd-field.is-small .segments.is-plate.sd-step > button.segment {
     min-width: 44px;
-    min-height: 44px;
   }
 
   .sd-growth {
@@ -925,8 +926,10 @@
     grid-column: 1 / -1;
   }
 
+  /* 14px apart, so the 30px steppers' 44px press areas do not overlap. */
   .sd-potential-row {
     flex-direction: column;
+    gap: 14px;
   }
 
   .sd-potential-row .sd-field {
