@@ -599,3 +599,38 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 });
+
+describe('the tags a manual record with named students sends (direction.md 94.3)', () => {
+  const pickup = { studentId: 101, kind: 'pickup' as const, isNew: false };
+  const base = {
+    ...formOf(null, { value: null }),
+    gemPulls: '10',
+    startStack: '10',
+    endStack: '0',
+    ownChoice: true,
+  };
+
+  it('sends the tag the form shows for a copy without its own: a pin, a copy out, a copy in', () => {
+    // Pinned [천장, 반천장]; the first copy goes and one is added. The form shows the rule's tag on
+    // the new copy, so that tag goes, not the pin's frozen tag at that place (review m4).
+    const form = {
+      ...base,
+      students: [
+        { ...pickup, pityTag: 'half' as const },
+        { ...pickup, pityTag: null },
+      ],
+    };
+    const derived = { tags: ['natural', 'natural'] as const, halfFailures: 0 };
+    expect(
+      requestOf(form, 'full', true, { tags: [...derived.tags], halfFailures: 0 }).students.map(
+        (student) => student.pityTag,
+      ),
+    ).toEqual(['half', 'natural']);
+    // Auto sends no tag at all.
+    expect(
+      requestOf(form, 'full', false, { tags: [...derived.tags], halfFailures: 0 }).students.map(
+        (student) => student.pityTag,
+      ),
+    ).toEqual([null, null]);
+  });
+});

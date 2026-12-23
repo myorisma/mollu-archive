@@ -681,7 +681,8 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
     test(`통계 layout b fits on one line from 320 to 1440, and the stack foot shows its tags (set ${set + 1}, ${scheme})`, async ({
       page,
     }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      // Dark is the site's own setting, not the OS's (direction.md 2.6).
+      if (scheme === 'dark') await applyDarkTheme(page);
       await signUp(page, MEMBER_SUBJECT, '모집회원');
       await serve(page, { stats: counts });
       // 63.3 names 324 (the half row at 40rem), 358 (a 390 phone) and 360 (the side column at 1440).
@@ -876,6 +877,9 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
 
 // ---- 나온 ★3 rebuilt (direction.md 72) ----
 
+/** The longest real student names (하나에(크리스마스), 스미레(아르바이트)) and one syllable more. */
+const LONGEST = '스미레가(아르바이트)';
+
 /** Made-up ★3 students, the names as long as real ones get. */
 const MORE = Array.from({ length: 30 }, (_, i) =>
   student(
@@ -968,9 +972,23 @@ for (const scheme of ['light', 'dark'] as const) {
     page,
   }) => {
     test.setTimeout(180_000);
-    await page.emulateMedia({ colorScheme: scheme });
+    // Dark is the site's own setting, not the OS's (direction.md 2.6).
+    if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     await serve(page, { more: MORE, owned: [MORE[1].id] });
+    // The pickup goes by the longest real name and one syllable more (rules 6, 14; 36.1 "+10%").
+    await page.route('**/api/v1/students', (route) =>
+      route.fulfill({
+        json: {
+          students: [
+            student(LONG.pickups[0].id, LONGEST),
+            ...[PLAIN, FRESH].map((b) => student(b.pickups[0].id, b.pickups[0].name)),
+            ...MORE,
+          ],
+          anyReleasedOn: false,
+        },
+      }),
+    );
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/me/recruitment/1');
     const main = page.getByRole('main');
@@ -989,14 +1007,14 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Tab');
     await expect(box).toBeFocused();
     // Before a name is typed the banner's pickup is the active row: Enter, Enter is two copies.
-    await expect(part.getByRole('option')).toHaveText([`${LONG_STUDENT}이 배너 픽업`]);
+    await expect(part.getByRole('option')).toHaveText([`${LONGEST}이 배너 픽업`]);
     await expect(
       part.getByText('이 배너의 픽업 학생이에요. 다른 학생은 이름을 적어 찾아요.'),
     ).toBeVisible();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await expect(tiles).toHaveCount(3);
-    await expect(status).toHaveText(`${LONG_STUDENT}를 넣었어요 · 3명`);
+    await expect(status).toHaveText(`${LONGEST}를 넣었어요 · 3명`);
     // A typed name, ↓ to its second row, ↑ back, Enter; the query is selected, so typing replaces it.
     await page.keyboard.type('미카');
     const rows = part.getByRole('option');
@@ -1041,7 +1059,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Enter');
     await box.fill('');
 
-    for (const width of [320, 390, 1440, 1920]) {
+    for (const width of [320, 390, 1280, 1440, 1920]) {
       await expectFits(page, width, `모집 학생 목록 ${scheme} ${width}`);
       await expectOneLine(page, `모집 학생 목록 ${scheme} ${width}`);
       // No cut ring at the first or last tile.
@@ -1051,37 +1069,45 @@ for (const scheme of ['light', 'dark'] as const) {
           .soft(await ringCut(page, '.rr-picks .rr-tile', index), `tile ${index} ring at ${width}`)
           .toEqual([]);
       }
-      // The search and its rows are the common 44px, no taller; the words sit in the middle.
+      // The search is the common 44px.
       const field = await part.locator('.picker-search-input').boundingBox();
       expect.soft(Math.round(field?.height ?? 0), `search height at ${width}`).toBe(44);
       await box.fill('');
-      const row = await part.getByRole('option').first().boundingBox();
-      if (width < 384) {
-        // Under 24rem the 이 배너 픽업 tag goes under the long name, which stays on one line.
-        const lines = await part
-          .getByRole('option')
-          .first()
-          .evaluate((option) => {
-            const name = option.querySelector('.student-name') as HTMLElement;
-            const tag = option.querySelector('.rr-row-pickup') as HTMLElement;
-            const range = document.createRange();
-            range.selectNodeContents(name);
-            const tops = new Set(
-              [...range.getClientRects()]
-                .filter((rect) => rect.width > 0)
-                .map((rect) => Math.round(rect.top)),
-            );
-            const under =
-              tag.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 1;
-            return { nameLines: tops.size, under };
-          });
-        expect.soft(lines, `the pickup row at ${width}`).toEqual({ nameLines: 1, under: true });
-      } else {
-        expect.soft(Math.round(row?.height ?? 0), `row height at ${width}`).toBe(44);
+      // The pickup row at every width: the name on one line, the tag inside the row. Beside the
+      // name the row is the common 44px with its words in the middle; on a narrow search the tag
+      // goes under the name.
+      const row = await part
+        .getByRole('option')
+        .first()
+        .evaluate((option) => {
+          const name = option.querySelector('.student-name') as HTMLElement;
+          const tag = option.querySelector('.rr-row-pickup') as HTMLElement;
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          const tops = new Set(
+            [...range.getClientRects()]
+              .filter((rect) => rect.width > 0)
+              .map((rect) => Math.round(rect.top)),
+          );
+          const box = option.getBoundingClientRect();
+          const drawn = tag.getBoundingClientRect();
+          return {
+            nameLines: tops.size,
+            tagInside: drawn.right <= box.right + 0.5 && drawn.bottom <= box.bottom + 0.5,
+            under: drawn.top >= name.getBoundingClientRect().bottom - 1,
+            height: Math.round(box.height),
+          };
+        });
+      expect.soft(row.nameLines, `the pickup name lines at ${width}`).toBe(1);
+      expect.soft(row.tagInside, `the pickup tag inside its row at ${width}`).toBe(true);
+      if (!row.under) {
+        expect.soft(row.height, `row height at ${width}`).toBe(44);
         expect
           .soft(await offCentre(page, '.rr-star3 .picker-row'), `row words at ${width}`)
           .toBeLessThanOrEqual(1);
       }
+      // The tag stays beside the name from a desktop window.
+      if (width >= 1280) expect.soft(row.under, `the tag beside the name at ${width}`).toBe(false);
       await expectNewCorner(page, width);
     }
   });

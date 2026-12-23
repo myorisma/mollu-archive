@@ -50,7 +50,10 @@ class RecruitmentPityVectorsTest {
                 val s = case["s"].takeUnless { it.isNull }?.intValue()
                 val e = case["e"].takeUnless { it.isNull }?.intValue()
                 val byCode = PityTag.entries.associateBy { it.code }
-                val tags = case["tags"].values().map { tag -> tag.takeUnless { it.isNull }?.let { byCode[it.stringValue()] } }
+                val tags =
+                    case["tags"].values().map { tag ->
+                        tag.takeUnless { it.isNull }?.let { byCode[it.stringValue()] }
+                    }
                 assertEquals(case.int("expect"), RecruitmentPity.countedHalfFailures(s, case.int("n"), e, tags))
             }
         }

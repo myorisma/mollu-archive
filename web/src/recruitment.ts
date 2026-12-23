@@ -482,7 +482,12 @@ export function requestOf(
   form: RecordForm,
   stack: BannerStack,
   manual: boolean,
+  derived: Derived | null = null,
 ): RecruitmentRecordRequest {
+  // Manual: each pickup copy sends the tag the form shows (its own, else the rule's now), so the
+  // server counts 반천장 실패 from the same tags as the line (94.3), not from a pin's tag by place.
+  const shown = tagsOf(form.students, derived);
+  let pickupAt = 0;
   return {
     gemPulls: numberOf(form.gemPulls),
     ticketPulls: numberOf(form.ticketPulls),
@@ -494,7 +499,7 @@ export function requestOf(
       ? []
       : form.students.map((student) => ({
           studentId: student.studentId,
-          pityTag: manual ? student.pityTag : null,
+          pityTag: !manual ? null : student.kind === 'pickup' ? shown[pickupAt++] : student.pityTag,
           isNew: student.isNew,
         })),
     startStack: stack === 'full' ? optional(form.startStack) : null,

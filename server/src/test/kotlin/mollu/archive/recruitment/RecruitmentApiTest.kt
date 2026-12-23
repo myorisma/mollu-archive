@@ -26,6 +26,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
+import tools.jackson.databind.json.JsonMapper
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
 
@@ -582,6 +583,38 @@ class RecruitmentApiTest : TacticDbTest() {
                 status { isOk() }
                 jsonPath("$.record.halfFailures") { value(1) }
             }
+    }
+
+    // The "saved" vectors, which the form's own test (web recruitmentLive.test.ts) checks too: the tags
+    // the form sends for a manual record with named students give the count its line shows (94.3).
+    @Test
+    fun `a manual record with named students counts what the form counts, from the tags it sends`() {
+        setting(false).andExpect { status { isOk() } }
+        val text =
+            checkNotNull(javaClass.getResource("/recruitment/pity-vectors.json")) {
+                "The test vectors are missing."
+            }.readText()
+        val cases =
+            JsonMapper
+                .builder()
+                .build()
+                .readTree(text)["saved"]
+                .values()
+        for (case in cases) {
+            val students =
+                case["sent"].values().joinToString(",") { tag ->
+                    val sent = if (tag.isNull) "null" else "\"${tag.stringValue()}\""
+                    """{"studentId": $STRIKER_9001, "pityTag": $sent}"""
+                }
+            val body =
+                """{"gemPulls": ${case["n"].intValue()}, "startStack": ${case["s"].intValue()},
+                   "endStack": ${case["e"].intValue()}, "students": [$students]}"""
+            save(november, body).andExpect {
+                status { isOk() }
+                jsonPath("$.record.manualReason") { value("settingOff") }
+                jsonPath("$.record.halfFailures") { value(case["expect"].intValue()) }
+            }
+        }
     }
 
     @Test

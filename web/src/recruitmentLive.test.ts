@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RecruitmentBanner, StackPrefill } from './api';
 import {
@@ -9,8 +11,10 @@ import {
   liveTags,
   type RecordForm,
   rekind,
+  requestOf,
   resultSentence,
 } from './recruitment';
+import type { PityTag } from './recruitmentPity';
 import { banner, record } from './testing/recruitmentFixtures';
 
 // The form's live result (direction.md 63.5, 63.6; plan 5.4, 12.7): what the server would derive
@@ -363,5 +367,39 @@ describe('반천장 실패 of a manual record with named students (direction.md 
     });
     const unnamed = { studentsUnnamed: true, students: [], halfFailures: '3' };
     expect(liveHalfFailures(live(unnamed), form(unnamed))).toBe(3);
+  });
+});
+
+// The same records through the request on the server (RecruitmentApiTest, the "saved" vectors): what
+// the form sends and counts is what the saved record counts (review m5).
+type SavedCase = {
+  name: string;
+  s: number;
+  n: number;
+  e: number;
+  own: (PityTag | null)[];
+  sent: (PityTag | null)[];
+  expect: number;
+};
+const SAVED: SavedCase[] = JSON.parse(
+  readFileSync(
+    join(import.meta.dirname, '../../server/src/test/resources/recruitment/pity-vectors.json'),
+    'utf8',
+  ),
+).saved;
+
+describe('a manual record with named students, as the server saves it (direction.md 94.3)', () => {
+  it.each(SAVED)('$name', (vector) => {
+    const typed = {
+      startStack: String(vector.s),
+      gemPulls: String(vector.n),
+      endStack: String(vector.e),
+      students: vector.own.map((pityTag) => ({ ...PICKUP, pityTag })),
+    };
+    const result = live(typed, { pityAuto: false });
+    expect(result.reason).toBe('settingOff');
+    const sent = requestOf(form(typed), 'full', true, result.derived).students;
+    expect(sent.map((student) => student.pityTag)).toEqual(vector.sent);
+    expect(liveHalfFailures(result, form(typed))).toBe(vector.expect);
   });
 });

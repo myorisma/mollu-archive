@@ -414,7 +414,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     try {
       const manual = live !== null && live.reason !== null;
       const saved = await saveRecruitmentRecord(page.banner.id, {
-        ...requestOf(form, stack, manual),
+        ...requestOf(form, stack, manual, live?.derived ?? null),
         ...(line ? { pulls: numberOf(total) } : {}),
       });
       const offered = saved.newStudents?.offered ?? [];

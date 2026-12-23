@@ -1,5 +1,5 @@
 {
-  "_comment": "The 천장 rule of recruitment record plan 5.2 to 5.4 (derive) and the per-record warnings of 5.3, as test vectors. The server is the reference: RecruitmentPityVectorsTest checks RecruitmentPity against this file, and the screen's port (web/src/recruitmentPity.ts) is checked against the same file by recruitmentPity.test.ts, so the two cannot drift apart. s start stack, n all pulls, e end stack, k copies of this banner's pickup, others the ★3 entries that are not this banner's pickup (null: students not named). A derive expect of null is manual (k ≥ 2 beyond the bound). \"counted\" is the 반천장 실패 count of a manual record with named students (design standard 94.3): tags one per copy of this banner's pickup in pull order (null: no tag), s or e null when empty.",
+  "_comment": "The 천장 rule of recruitment record plan 5.2 to 5.4 (derive) and the per-record warnings of 5.3, as test vectors. The server is the reference: RecruitmentPityVectorsTest checks RecruitmentPity against this file, and the screen's port (web/src/recruitmentPity.ts) is checked against the same file by recruitmentPity.test.ts, so the two cannot drift apart. s start stack, n all pulls, e end stack, k copies of this banner's pickup, others the ★3 entries that are not this banner's pickup (null: students not named). A derive expect of null is manual (k ≥ 2 beyond the bound). \"counted\" is the 반천장 실패 count of a manual record with named students (design standard 94.3): tags one per copy of this banner's pickup in pull order (null: no tag), s or e null when empty. \"saved\" goes through the request: a manual record (the 천장 setting off) with named students, [own] the member's tag per pickup copy (null: none), [sent] the tags the form sends (RecruitmentApiTest saves them), [expect] the 반천장 실패 count both the form's line and the saved record show.",
   "derive": [
     {
       "name": "the official example: stack 58, a 10-pull with the pickup on the 3rd, leaves 7",
@@ -560,6 +560,97 @@
         "natural"
       ],
       "expect": 1
+    },
+    {
+      "name": "on 100: a first 천장 from a start of exactly 100 failed its 100 in an earlier record",
+      "s": 100,
+      "n": 100,
+      "e": 0,
+      "tags": [
+        "ceiling"
+      ],
+      "expect": 0
+    },
+    {
+      "name": "on 100: k = 0, the end reaches exactly 100 from below",
+      "s": 90,
+      "n": 10,
+      "e": 100,
+      "tags": [],
+      "expect": 1
+    },
+    {
+      "name": "on 100: k = 0, the start is exactly 100, so an earlier record reached it",
+      "s": 100,
+      "n": 10,
+      "e": 110,
+      "tags": [],
+      "expect": 0
+    }
+  ],
+  "saved": [
+    {
+      "name": "no own tag: the rule's 반천장 goes, no failure",
+      "s": 37,
+      "n": 70,
+      "e": 7,
+      "own": [
+        null
+      ],
+      "sent": [
+        "half"
+      ],
+      "expect": 0
+    },
+    {
+      "name": "an own 천장 from below 100: one failure",
+      "s": 37,
+      "n": 70,
+      "e": 7,
+      "own": [
+        "ceiling"
+      ],
+      "sent": [
+        "ceiling"
+      ],
+      "expect": 1
+    },
+    {
+      "name": "the rule's lone 그냥 나옴 after the 100 passed: one failure",
+      "s": 60,
+      "n": 60,
+      "e": 0,
+      "own": [
+        null
+      ],
+      "sent": [
+        "natural"
+      ],
+      "expect": 1
+    },
+    {
+      "name": "no pickup, the end past 100 from below: one failure",
+      "s": 80,
+      "n": 30,
+      "e": 110,
+      "own": [],
+      "sent": [],
+      "expect": 1
+    },
+    {
+      "name": "two copies, one own 반천장: the other takes the rule's 그냥 나옴",
+      "s": 10,
+      "n": 40,
+      "e": 0,
+      "own": [
+        null,
+        "half"
+      ],
+      "sent": [
+        "natural",
+        "half"
+      ],
+      "expect": 0
     }
   ]
 }

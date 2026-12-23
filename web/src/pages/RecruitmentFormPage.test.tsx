@@ -359,6 +359,26 @@ describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', ()
     ]);
   });
 
+  it('keeps the focus after a copy goes: the next tile, then the search box once none is left', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await add('코토네');
+    await add('미카');
+    tiles()[0].focus();
+    await key(tiles()[0], 'Delete');
+    expect(tiles()).toHaveLength(1);
+    expect(document.activeElement).toBe(tiles()[0]);
+    await key(tiles()[0], 'Delete');
+    expect(tiles()).toHaveLength(0);
+    expect(document.activeElement).toBe(search());
+    // A pointer press on the last tile does the same.
+    await add('코토네');
+    await click(tiles()[0]);
+    expect(tiles()).toHaveLength(0);
+    expect(document.activeElement).toBe(search());
+  });
+
   it('removes the last copy with its New: added again, the automatic rule decides', async () => {
     serve();
     await open('/me/recruitment/3');

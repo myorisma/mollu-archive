@@ -1679,9 +1679,14 @@
   margin-inline-start: auto;
 }
 
-/* A long name and the tag do not share a 320px row: under 24rem the tag goes under the name, lined
-   up with it, as the shared picker does with its reason (editor-pickers.css), so the name stays whole. */
-@media (width < 24rem) {
+/* The search's own width decides: a long name and the tag do not share a narrow row, so the tag goes
+   under the name, lined up with it, as the shared picker does with its reason (editor-pickers.css),
+   and the name stays whole. */
+.rr-star3 .rr-picker-box {
+  container: rr-search / inline-size;
+}
+
+@container rr-search (width < 22rem) {
   .rr-star3 .picker-row:has(.rr-row-pickup) {
     flex-wrap: wrap;
     row-gap: 0;
@@ -1840,6 +1845,18 @@
 .rr-stack-picture-mark.is-ceiling {
   left: 100%;
   transform: translateX(-100%);
+}
+
+/* Forced colours drop the backgrounds: the bar keeps an edge and its fill draws in the text colour. */
+@media (forced-colors: active) {
+  .rr-stack-picture-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .rr-stack-picture-fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 .rr-stack-picture-row:has(.rr-stack-picture-bar) {
