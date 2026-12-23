@@ -484,3 +484,36 @@
   height: 16px;
   margin-inline: 2px;
 }
+
+/*
+ * The Beta tag after an item's name (direction.md 86.3): 6px from the word, the word cutting
+ * itself short with an ellipsis before the tag ever wraps. A tile puts it under the name at .86;
+ * the collapsed rail keeps the top items' tag as a notch at the icon's top right (.62).
+ */
+.frame-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-beta {
+  flex: none;
+  margin-inline-start: -4px;
+}
+
+[data-nav="tiles"] .frame-nav-group[data-group="top"] .frame-beta {
+  margin-inline-start: 0;
+  transform: scale(0.86);
+}
+
+@media (width >= 64rem) {
+  .frame-side[data-collapsed] .frame-nav-group[data-group="top"] .frame-beta {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    margin: 0;
+    transform: scale(0.62);
+    transform-origin: top right;
+  }
+}

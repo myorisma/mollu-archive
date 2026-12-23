@@ -20,6 +20,11 @@ export type SiteNavItem = {
    * 총력전·대결전). An item with a built screen has none.
    */
   comingSoon?: string | true;
+  /**
+   * The screen is built but in beta: the menu shows a Beta tag after the name (direction.md 86.3).
+   * The PR that builds an item's screen sets it; read as "{name}, beta".
+   */
+  beta?: true;
 };
 
 /** Who sees a group: everyone, members (admins too), or admins only. */
