@@ -320,6 +320,23 @@ describe('the 미래시 kind colour', () => {
     },
   );
 
+  it('"Pick Up!" words are one shared .pickup-word class, its dark rule dropping the stroke', () => {
+    // The 미래시 and 내 모집 기록 stand-ins share it (55.1 A, 63.4); each keeps only its size.
+    expect(ROOT.get('--pickup-word')).toBe('#fff');
+    expect(ROOT.get('--pickup-stroke')).toBe('#1c3d6b');
+    const word = onlyRule('.pickup-word');
+    expect(word.get('color')).toBe('var(--pickup-word)');
+    expect(word.get('-webkit-text-stroke')).toBe('4px var(--pickup-stroke)');
+    expect(word.get('paint-order')).toBe('stroke fill');
+    expect(onlyRule(':root[data-theme="dark"] .pickup-word').get('-webkit-text-stroke')).toBe('0');
+    const copies = RULES.filter(
+      (rule) => rule.selector !== '.pickup-word' && rule.declarations.has('-webkit-text-stroke'),
+    ).map((rule) => rule.selector);
+    expect(copies).not.toContain('.pickup-tab.is-text');
+    expect(copies).not.toContain('.rr-pu.is-text');
+    expect(onlyRule('.rr-pu.is-text').get('-webkit-text-stroke-width')).toBe('3px');
+  });
+
   // Review of PR 377: "전술 대회" has a space, and the kind word sits in a flex row (.future-kind);
   // it is the shared tag now (direction.md 69).
   it('keeps the kind word on one line', () => {
@@ -647,6 +664,9 @@ describe('the type', () => {
       '.rr-owned: var(--size-2xs)',
       '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
+      // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
+      '.guide-meta: var(--size-2xs)',
+      '@container guide (inline-size < 24rem) .guide-track-zero, .guide-track-text: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -884,6 +904,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
+      // A home pickup group line, at most its side scroller's width (62.7, 77).
+      '.home-pickup-group > .home-pickup-line max-width: 100cqi',
       // The narrow 미래시 raid card's boss, sized and placed in its art box by the face point (52.1).
       '.future-card:not(.is-square-art) .ig-boss --h: calc(100cqh * var(--s, 1))',
       '.future-card:not(.is-square-art) .ig-boss top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100))',

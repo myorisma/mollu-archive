@@ -100,7 +100,12 @@
   max-width: 100%;
 }
 
+/* 이벤트 and the run's tag (direction.md 77). */
 .home-hero-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
 }
 
@@ -279,7 +284,21 @@
   min-width: 0;
 }
 
+/* "{event name} 픽업" and the run's tag on one row: the name is cut first (62.7, 77). */
+.home-pickup-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-pickup-name .plate-tag {
+  flex: none;
+}
+
 .home-pickup-line b {
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   font-size: var(--size-xs);
@@ -302,12 +321,19 @@
   min-width: 0;
   padding-left: var(--space-2);
   overflow-x: auto;
+  container-type: inline-size;
 }
 
 .home-pickup-group {
   display: grid;
   flex: none;
   align-content: start;
+}
+
+/* A group line is at most the scroller's width, so a long name is cut with "…" instead of
+   widening its group; the portraits still set a wider group (62.7, 77). */
+.home-pickup-group > .home-pickup-line {
+  max-width: 100cqi;
 }
 
 .home-pickups-scroll .portraits {
@@ -1075,19 +1101,18 @@
   white-space: nowrap;
 }
 
-/* A press target of 44px under a 40rem window and 28px from there, as 공지 게시판 (7.3, 71.5); the
-   negative block margin gives back the extra, so the head row keeps its height (1.7em: the body's). */
+/* A press target of 44px under a 40rem window and 28px from there, as 공지 게시판 (7.3, 71.5). Block
+   padding on an inline link adds to its press area and never to the line, so the head row keeps its
+   height exactly; an inline-block with a negative margin did not, as the engine rounds the row's
+   fractional half-leading and not the link's. */
 .home-panel-note a {
-  display: inline-block;
-  margin-block: calc(0.85em - 1.375rem);
+  padding-block: calc((2.75rem - 1em) / 2);
   font-weight: 700;
-  line-height: 2.75rem;
 }
 
 @media (width >= 40rem) {
   .home-panel-note a {
-    margin-block: calc(0.85em - 0.875rem);
-    line-height: 1.75rem;
+    padding-block: calc((1.75rem - 1em) / 2);
   }
 }
 

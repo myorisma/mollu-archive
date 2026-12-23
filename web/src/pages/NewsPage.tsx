@@ -37,18 +37,17 @@ export function NewsPage() {
               {KIND_LABEL[entry.kind]}
             </Tag>
           </p>
-          {entry.kind === 'notice'
-            ? entry.body.map((line) => <p key={line}>{line}</p>)
-            : patchGroups(entry).map((group) => (
-                <div key={group.name}>
-                  <h3>{group.name}</h3>
-                  <ul>
-                    {group.lines.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+          {entry.kind === 'notice' && entry.body.map((line) => <p key={line}>{line}</p>)}
+          {(entry.kind === 'notice' ? (entry.groups ?? []) : patchGroups(entry)).map((group) => (
+            <div key={group.name}>
+              <h3>{group.name}</h3>
+              <ul>
+                {group.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       ))}
     </article>

@@ -1,7 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { HelpButton } from './HelpButton';
 
 type Open = 'hover' | 'press' | null;
+
+/** How long a hover-open stays after the pointer leaves the "?" and its bubble. */
+export const HOVER_GRACE_MS = 300;
 
 /**
  * An inline "?" (direction.md 70, kind inline) and the bubble it opens, as the 미래시 title's
@@ -13,16 +16,23 @@ export function InlineHelp({
   label,
   lines,
   example,
+  more,
 }: {
   /** The visible label's words: the button is "{label} 도움말". */
   label: string;
   lines: readonly string[];
   example: string;
+  /** A link at the bubble's end, such as the guide's "자세히 보기" (72.5). */
+  more?: ReactNode;
 }) {
   const [open, setOpen] = useState<Open>(null);
   const button = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLSpanElement>(null);
   const id = useId();
+  // A hover-open closes a moment after the pointer leaves, so it can cross the gap under the "?"
+  // into the bubble and reach its link (WCAG 1.4.13); coming back in keeps it open.
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(closing.current), []);
 
   useEffect(() => {
     if (!open) return;
@@ -46,8 +56,13 @@ export function InlineHelp({
     <span
       ref={box}
       className="inline-help"
+      onPointerEnter={() => clearTimeout(closing.current)}
       onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && open === 'hover') setOpen(null);
+        if (event.pointerType !== 'mouse' || open !== 'hover') return;
+        closing.current = setTimeout(
+          () => setOpen((now) => (now === 'hover' ? null : now)),
+          HOVER_GRACE_MS,
+        );
       }}
     >
       <HelpButton
@@ -69,6 +84,7 @@ export function InlineHelp({
             </span>
           ))}
           <span className="inline-help-example">{example}</span>
+          {more}
         </span>
       )}
     </span>
