@@ -581,6 +581,110 @@
   white-space: nowrap;
 }
 
+/* The cells' compact form of the site field (direction.md 51.2d): an upright 32px ig-sub plate drawn
+   inside the 44px input, which is the press area. The plate stays light in dark, so its words and
+   its focus and error edges are the fixed colours of 51.2a, as on .ig-field. */
+.mys-cell {
+  --mys-cell-plate: var(--sub-plate);
+  --mys-cell-edge: inset 0 0 0 1px var(--sub-edge);
+  --mys-cell-drop: 0 2px 0 var(--sub-drop);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  margin-inline: var(--space-1);
+  vertical-align: middle;
+}
+
+.mys-cell::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  border-radius: var(--radius-s);
+  background: var(--mys-cell-plate);
+  box-shadow: var(--mys-cell-edge), var(--mys-cell-drop);
+}
+
+/* Over the editor cell's own box and its off and none looks (editor-spec-table.css). */
+.mys-table .mys-cell > .growth-input {
+  height: 2.75rem;
+  margin: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--sub-ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mys-table .mys-cell > .growth-input::placeholder {
+  color: #5f7189;
+  font-weight: 500;
+}
+
+.mys-cell:hover {
+  --mys-cell-edge: inset 0 0 0 1px var(--sub-ink);
+}
+
+/* Off (5성부터, 전무 before ★5, 능력 개방 before its level, equipment from the front): no plate, a
+   dashed outline of its shape, "–" muted; still focusable. No 애용품: the same with hatching. */
+.is-off > .mys-cell,
+.is-none > .mys-cell {
+  --mys-cell-plate: none;
+  --mys-cell-edge: none;
+  --mys-cell-drop: 0 0 transparent;
+}
+
+.is-off > .mys-cell::before,
+.is-none > .mys-cell::before {
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+}
+
+.is-none > .mys-cell::before {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--line-off) 35%, transparent) 5px 6px
+  );
+}
+
+.mys-table :is(.is-off, .is-none) > .mys-cell > .growth-input,
+.mys-table .is-off > .mys-cell > .growth-input::placeholder {
+  color: var(--ink-muted);
+}
+
+.mys-cell:has(> [aria-invalid="true"]) {
+  --mys-cell-edge: inset 0 0 0 2px #b42332;
+}
+
+/* Focus last, on every cell, off ones too: the 2px blue edge, no outer ring; a marked cell keeps
+   its red edge outside the blue. */
+.mys-cell:focus-within {
+  --mys-cell-edge: inset 0 0 0 2px #0b6fd6;
+}
+
+.mys-cell:has(> [aria-invalid="true"]:focus) {
+  --mys-cell-edge: inset 0 0 0 2px #b42332, inset 0 0 0 4px #0b6fd6;
+}
+
+/* Forced colors drop the plate and its edges: a real line keeps the cell and its focus seen. */
+@media (forced-colors: active) {
+  .mys-cell::before {
+    border: 1px solid CanvasText;
+  }
+
+  .is-off > .mys-cell::before,
+  .is-none > .mys-cell::before {
+    border-color: transparent;
+    outline-color: GrayText;
+  }
+
+  .mys-cell:focus-within::before {
+    border: 2px solid Highlight;
+  }
+}
+
 /* Narrower than in the editor, so the table fits on a wide screen; under 64rem it scrolls anyway and
    a finger needs the room (67.2). */
 @media (width >= 64rem) {
@@ -588,9 +692,12 @@
     padding-inline: var(--space-1);
   }
 
-  .mys-table .growth-input:not(.mys-table-date) {
-    width: 2.25rem;
+  .mys-table .mys-cell {
     margin-inline: 3px;
+  }
+
+  .mys-table .mys-cell > .growth-input:not(.mys-table-date) {
+    width: 2.25rem;
     padding: 0;
   }
 }

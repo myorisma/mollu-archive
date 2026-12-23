@@ -186,46 +186,53 @@ function Row({
                   .join(' ') || undefined
               }
             >
-              <input
-                className="growth-input"
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={3}
-                placeholder={none ? undefined : '–'}
-                aria-label={`${name} ${column.name}`}
-                value={why === null ? (form.texts[column.path] ?? '') : ''}
-                readOnly={why !== null}
-                aria-disabled={why !== null || undefined}
-                aria-invalid={wrong || undefined}
-                aria-describedby={wrong ? `${ids}-${column.path}-error` : undefined}
-                title={why ?? undefined}
-                onChange={(event) =>
-                  onChange({ ...form, texts: { ...form.texts, [column.path]: event.target.value } })
-                }
-                onBlur={() => {
-                  const closed = withoutGaps(form);
-                  if (closed !== form) onChange(closed);
-                }}
-              />
+              <span className="mys-cell">
+                <input
+                  className="growth-input"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={3}
+                  placeholder={none ? undefined : '–'}
+                  aria-label={`${name} ${column.name}`}
+                  value={why === null ? (form.texts[column.path] ?? '') : ''}
+                  readOnly={why !== null}
+                  aria-disabled={why !== null || undefined}
+                  aria-invalid={wrong || undefined}
+                  aria-describedby={wrong ? `${ids}-${column.path}-error` : undefined}
+                  title={why ?? undefined}
+                  onChange={(event) =>
+                    onChange({
+                      ...form,
+                      texts: { ...form.texts, [column.path]: event.target.value },
+                    })
+                  }
+                  onBlur={() => {
+                    const closed = withoutGaps(form);
+                    if (closed !== form) onChange(closed);
+                  }}
+                />
+              </span>
               {error(column.path)}
             </td>
           );
         }),
       )}
       <td className="growth-group">
-        <input
-          className="growth-input mys-table-date"
-          autoComplete="off"
-          spellCheck={false}
-          inputMode="numeric"
-          maxLength={10}
-          placeholder="YYYY-MM-DD"
-          aria-label={`${name} 모집한 날 YYYY-MM-DD`}
-          value={form.date}
-          aria-invalid={problems.date ? true : undefined}
-          aria-describedby={problems.date ? `${ids}-date-error` : undefined}
-          onChange={(event) => onChange({ ...form, date: event.target.value })}
-        />
+        <span className="mys-cell">
+          <input
+            className="growth-input mys-table-date"
+            autoComplete="off"
+            spellCheck={false}
+            inputMode="numeric"
+            maxLength={10}
+            placeholder="YYYY-MM-DD"
+            aria-label={`${name} 모집한 날 YYYY-MM-DD`}
+            value={form.date}
+            aria-invalid={problems.date ? true : undefined}
+            aria-describedby={problems.date ? `${ids}-date-error` : undefined}
+            onChange={(event) => onChange({ ...form, date: event.target.value })}
+          />
+        </span>
         {error('date')}
       </td>
     </tr>

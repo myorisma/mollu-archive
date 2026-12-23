@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
+import { expectFits } from './editor';
 import { inkRows, onWholePixel, settledBox } from './ink';
 
 // 내 학생's 표 view saves what is typed into it, and keeps a focused cell in sight (direction.md 67.2). In WebKit too: a pressed star
@@ -28,6 +29,7 @@ async function serveTable(
     level: 90,
     equipmentTiers: [10, 10, 10],
   })),
+  withoutItem: readonly string[] = [],
 ): Promise<void> {
   const students = names.map((name, i) => ({
     id: 91_000 + i,
@@ -36,7 +38,7 @@ async function serveTable(
     attackType: 'explosion',
     defenseType: 'light',
     exTags: [],
-    hasUniqueItem: true,
+    hasUniqueItem: !withoutItem.includes(name),
     releasedGlobal: true,
     releasedJp: true,
     role: 'striker',
@@ -171,6 +173,72 @@ test('a cell focused by Tab stands clear of the names and of the shade', async (
     }
     expect(covered, `cells covered at ${width}`).toEqual([]);
     expect(await page.evaluate(() => window.scrollY), `the page at ${width}`).toBe(top);
+  }
+});
+
+test('the cells are the 32px upright plate in the 44px row, text centred, at every width and theme', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  // Open cells, a ★4 row (5성부터 off, equipment from the front) and a student with no 애용품.
+  await serveTable(
+    page,
+    ['학생0', '학생1', '세리나(크리스마스)'],
+    [
+      { star: 5, weaponStar: 3, level: 90, equipmentTiers: [10, 10, 10] },
+      { star: 4, level: 80, equipmentTiers: [10] },
+      { star: 5, level: 90 },
+    ],
+    ['세리나(크리스마스)'],
+  );
+  for (const width of [1920, 1440, 390, 320]) {
+    for (const theme of ['light', 'dark']) {
+      const what = `${width} ${theme}`;
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/me/students');
+      await page.locator('html').evaluate((e, value) => e.setAttribute('data-theme', value), theme);
+      const main = page.getByRole('main');
+      // A marked cell (the focus leaves its row), then the focus on another.
+      await main.getByRole('textbox', { name: '학생0 레벨' }).fill('100');
+      await main.getByRole('group', { name: '보유 학생 성장 표' }).focus();
+      await main.getByRole('textbox', { name: '학생0 EX 스킬' }).focus();
+      await expect(main.getByRole('textbox', { name: '학생0 레벨' })).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      const found = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.mys-table tbody .mys-cell')].flatMap(
+          (cell) => {
+            const input = cell.querySelector('input') as HTMLInputElement;
+            const box = cell.getBoundingClientRect();
+            const field = input.getBoundingClientRect();
+            const plate = getComputedStyle(cell, '::before');
+            const top = Number.parseFloat(plate.top);
+            const plateHeight = box.height - top - Number.parseFloat(plate.bottom);
+            const style = getComputedStyle(input);
+            const cellMiddle = box.top + top + plateHeight / 2;
+            const off = [
+              plateHeight !== 32 && `plate ${plateHeight}`,
+              field.height !== 44 && `press area ${field.height}`,
+              Math.abs(field.top + field.height / 2 - cellMiddle) > 0.5 && 'not centred down',
+              Math.abs(field.left + field.width / 2 - (box.left + box.width / 2)) > 0.5 &&
+                'not centred across',
+              style.textAlign !== 'center' && `text-align ${style.textAlign}`,
+              style.paddingLeft !== style.paddingRight && 'uneven padding',
+            ].filter(Boolean);
+            return off.length ? [`${input.ariaLabel}: ${off.join(', ')}`] : [];
+          },
+        ),
+      );
+      expect(found, what).toEqual([]);
+      // The rows keep their height, the error line aside.
+      const rows = await main
+        .locator('.mys-table tbody tr')
+        .evaluateAll((trs) => trs.slice(1).map((tr) => tr.getBoundingClientRect().height));
+      for (const height of rows) expect(height, `row ${what}`).toBeLessThanOrEqual(45);
+      await expectFits(page, width, `내 학생 자세히 ${theme}`);
+    }
   }
 });
 
