@@ -173,44 +173,6 @@
   margin: 0;
 }
 
-/* The kind word is the kind colour pulled toward --ink, so it reads on paper and fog in both themes
-   (axe: sky and pink alone are under 4.5:1). */
-.future-k {
-  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  /* "전술 대회" has a space: one line in the flex row, as .future-next-badge. */
-  white-space: nowrap;
-}
-
-.future-row.k-other .future-k {
-  color: var(--ink-muted);
-}
-
-/* "확정" for confirmed rows only: 2xs Bold on --focus. */
-.future-confirmed {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--focus);
-  color: var(--paper);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 18px;
-}
-
-/* The next Total or Grand Assault (43.5 item 1): 2xs Bold, the page's ground on the kind word's
-   colour, like 확정. */
-.future-next-badge {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--kc) 35%, var(--ink));
-  color: var(--paper);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
 .future-name {
   display: flex;
   flex-wrap: wrap;
@@ -459,20 +421,10 @@
   height: 40px;
 }
 
-/* Without the picture: the words in the site font, slanted (.slant), white on a 4px navy stroke. */
+/* Without the picture: the shared .pickup-word at the picture's height. */
 .pickup-tab.is-text {
-  color: #fff;
   font-size: 28px;
-  font-weight: 700;
   line-height: 40px;
-  white-space: nowrap;
-  -webkit-text-stroke: 4px #1c3d6b;
-  paint-order: stroke fill;
-}
-
-/* In dark the navy stroke would vanish into the row: the white words alone (55.1 A). */
-:root[data-theme="dark"] .pickup-tab.is-text {
-  -webkit-text-stroke: 0;
 }
 
 /* "New" (55.3) over a 신규 student's top-left corner, tilted, clear of the face and the band. */

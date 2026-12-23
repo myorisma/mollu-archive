@@ -118,8 +118,8 @@ object AssetPrefixes {
 
     /**
      * The home's event key art (spec 11.1 v1.207), one per SchaleDB event ID: the picture of the
-     * event's official Korean notice, scaled to 1600px wide and encoded as WebP by the upload as
-     * [EVENT_MAIN]. Written only by the upload a person runs ([EventPictureUpload]); the server role
+     * event's official Korean notice, scaled to at most 1600px wide and encoded as WebP by the upload
+     * as [EVENT_MAIN]. Written only by the upload a person runs ([EventPictureUpload]); the server role
      * may only read and list it.
      */
     const val EVENT_KEY_ART = "events/key-art/"

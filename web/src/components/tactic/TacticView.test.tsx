@@ -423,11 +423,11 @@ describe('the members’ specs', () => {
     const { container } = render(<View document={document} />);
 
     const rows = [...container.querySelectorAll('.spec-details tbody tr')];
-    const tag = rows[0].querySelector('th .tag');
+    const tag = rows[0].querySelector('th .plate-tag');
     expect(tag?.textContent).toBe('퍼펙트');
-    expect(tag?.className).toBe('tag slant spec-perfect');
+    expect(tag?.className).toBe('plate-tag is-good is-soft is-m is-plain');
     expect(rows[0].querySelector('th')?.textContent).toBe('시험학생일 퍼펙트');
-    expect(rows[1].querySelector('.tag')).toBeNull();
+    expect(rows[1].querySelector('.plate-tag')).toBeNull();
   });
 
   it('shows the 퍼펙트 values of a member with 퍼펙트 적용 over its stored spec (S4)', () => {

@@ -113,11 +113,6 @@
 
 .home-hero-tag {
   margin: 0;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--mist);
-  font-size: var(--size-2xs);
-  font-weight: 700;
 }
 
 .home-hero-name {
@@ -198,12 +193,6 @@
 
 .home-hero-text > * {
   max-width: 100%;
-}
-
-.home-hero.is-scene .home-hero-tag {
-  background: #fff;
-  color: #1c3d6b;
-  text-shadow: none;
 }
 
 /* The white of .home-hero-text: base.css makes every h3 --ink, unreadable on the scrim. */
@@ -582,33 +571,6 @@
   --w: calc(var(--r, 3.25) * var(--h));
   left: max(100% - var(--w), 75% - var(--fx) * var(--w) / 100);
   mask-image: linear-gradient(to right, transparent, #000 4rem);
-}
-
-/* The server tag (design 69, soft, size s; 71.4, 71.5): 한국 info, 일본 warn. The home's own copy
-   until the shared tag of 69 reaches the code. */
-.home-server-tag {
-  --k: var(--server-tag-kr);
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  box-sizing: border-box;
-  height: 18px;
-  padding: 0 9px 0 7px;
-  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
-  background:
-    linear-gradient(180deg, var(--server-tag-shine) 0 3px, transparent 3px),
-    color-mix(in srgb, var(--k) 16%, var(--surface));
-  color: var(--server-tag-kr-word);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-}
-
-.home-server-tag.is-jp {
-  --k: var(--server-tag-jp);
-  color: var(--server-tag-jp-word);
 }
 
 /* 메인 스토리 (71.4): one item per server, the chapter key art (or its plate) in a 16:9 box and the
@@ -995,23 +957,6 @@
   gap: 2px 8px;
 }
 
-.home-note-kind {
-  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.home-note-run {
-  padding: 0 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 16px;
-}
-
 .home-note-until {
   margin-left: auto;
   color: var(--ink-muted);
@@ -1149,31 +1094,19 @@
   white-space: nowrap;
 }
 
-/* A press target of 44px under a 40rem window and 28px from there, as 공지 게시판 (7.3, 71.5); the
-   negative block margin gives back the extra, so the head row keeps its height (1.7em: the body's). */
+/* A press target of 44px under a 40rem window and 28px from there, as 공지 게시판 (7.3, 71.5). Block
+   padding on an inline link adds to its press area and never to the line, so the head row keeps its
+   height exactly; an inline-block with a negative margin did not, as the engine rounds the row's
+   fractional half-leading and not the link's. */
 .home-panel-note a {
-  display: inline-block;
-  margin-block: calc(0.85em - 1.375rem);
+  padding-block: calc((2.75rem - 1em) / 2);
   font-weight: 700;
-  line-height: 2.75rem;
 }
 
 @media (width >= 40rem) {
   .home-panel-note a {
-    margin-block: calc(0.85em - 0.875rem);
-    line-height: 1.75rem;
+    padding-block: calc((1.75rem - 1em) / 2);
   }
-}
-
-/* The kind tag (공지, 패치 노트), on the home and on /news: as the region tag of 메인 스토리. */
-.news-kind {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--mist);
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 /* 공식 링크 (62.9): the country, then its links, one line each, wrapping between links only. */

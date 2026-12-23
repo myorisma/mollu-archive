@@ -102,8 +102,11 @@ test('puts a copy in a party with the copier, and warns once the copier is out',
   // One chip for each member but the copier, each ending in the 사본 kind tag for the eye only.
   await expect(copies.getByRole('button')).toHaveCount(3);
   await expect(copies.getByRole('button', { name: '학생20041' })).toHaveCount(0);
-  await expect(copies.locator('.kind-tag.is-copy')).toHaveCount(3);
-  await expect(copies.locator('.kind-tag.is-copy').first()).toHaveAttribute('aria-hidden', 'true');
+  await expect(copies.locator('.plate-tag.is-archive')).toHaveCount(3);
+  await expect(copies.locator('.plate-tag.is-archive').first()).toHaveAttribute(
+    'aria-hidden',
+    'true',
+  );
 
   await page.locator('.steps-head').getByRole('button', { name: '카드 추가', exact: true }).click();
   await copies.getByRole('button', { name: '학생10001' }).click();

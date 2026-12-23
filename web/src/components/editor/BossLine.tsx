@@ -8,8 +8,12 @@ import { Dialog } from '../Dialog';
 import { focusMissing } from '../focusMissing';
 import { useGameButton } from '../GameButton';
 import { BossArmor, BossAttack, TerrainName } from '../GameIcons';
+import { Tag } from '../Tag';
 import { BossConditionsFields } from './BossConditionsFields';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
+
+/** 인세인 and up take the bad tone on the boss line (direction.md 69); the rest are muted. */
+const HIGH_DIFFICULTIES: ReadonlySet<string> = new Set(['insane', 'torment', 'lunatic']);
 
 /**
  * The boss line under the editor's bar (direction.md 5.8 "보스 줄"): the boss's name, the content
@@ -37,8 +41,12 @@ export function BossLine({
     <>
       <p className="boss-line">
         <strong>{boss?.name ?? content.bossKey}</strong>{' '}
-        <span className="tag slant">{CONTENT_LABELS[content.content]}</span>{' '}
-        <span className="tag slant">{DIFFICULTY_LABELS[content.difficulty]}</span>{' '}
+        <Tag tone="info" look="soft">
+          {CONTENT_LABELS[content.content]}
+        </Tag>{' '}
+        <Tag tone={HIGH_DIFFICULTIES.has(content.difficulty) ? 'bad' : 'muted'} look="soft">
+          {DIFFICULTY_LABELS[content.difficulty]}
+        </Tag>{' '}
         <TerrainName terrain={content.terrain} /> ·{' '}
         <BossArmor armorType={content.armorType} boss={boss} />{' '}
         {attackType && (

@@ -155,6 +155,9 @@ describe('the member form', () => {
     expect(body().value).toBe('');
     const row = document.querySelector('.inquiry-row') as HTMLElement;
     expect(row.querySelector('.inquiry-kind')?.textContent).toBe('제안');
+    expect(row.querySelector('.inquiry-kind .plate-tag')?.className).toBe(
+      'plate-tag is-muted is-soft is-m is-plain',
+    );
     expect(row.querySelector('.inquiry-row-line')?.textContent).toBe(
       '편성 복사 기능이 있으면 좋겠습니다',
     );

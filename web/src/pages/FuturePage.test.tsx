@@ -210,12 +210,25 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    expect(container.querySelectorAll('.future-confirmed')).toHaveLength(6);
+    // The kind word is the shared tag, info soft s, no glyph (direction.md 69).
+    expect(
+      [...container.querySelectorAll('.future-kind > .plate-tag:first-child')].map(
+        (tag) => tag.className,
+      ),
+    ).toHaveLength(container.querySelectorAll('.future-row').length);
+    for (const tag of container.querySelectorAll('.future-kind > .plate-tag:first-child'))
+      expect(tag.className).toBe('plate-tag is-info is-soft is-s is-plain');
+    // The shared tag (direction.md 69): 확정 is good, soft, size s, with the check glyph.
+    const confirmed = [...container.querySelectorAll('.future-kind .plate-tag.is-good')];
+    expect(confirmed).toHaveLength(6);
+    expect(confirmed[0].className).toBe('plate-tag is-good is-soft is-s');
+    expect(confirmed[0].textContent).toBe('확정');
+    expect(confirmed[0].querySelector('.plate-tag-icon svg')).not.toBeNull();
     const forecasts = [...container.querySelectorAll('.future-row.is-forecast')];
     expect(forecasts).toHaveLength(5);
     for (const row of forecasts) {
       expect(row.querySelector('.future-kind .visually-hidden')?.textContent).toBe('예상');
-      expect(row.querySelector('.future-confirmed')).toBeNull();
+      expect(row.querySelector('.plate-tag.is-good')).toBeNull();
     }
     expect(container.querySelector('.future-date time')?.getAttribute('datetime')).toBe(
       '2026-11-24T02:00:00Z',
@@ -376,6 +389,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       const tab = zone.querySelector('.pickup-tab');
       expect(tab?.tagName).toBe('SPAN');
       expect(tab?.textContent).toBe('Pick Up!');
+      expect(tab?.classList.contains('pickup-word')).toBe(true);
       expect(zone.firstElementChild).toBe(tab);
       const sticker = zone.querySelector('.portrait .pickup-new');
       expect(sticker?.tagName).toBe('SPAN');
@@ -412,8 +426,16 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    const badges = [...container.querySelectorAll('.future-next-badge')];
+    // The shared tag (direction.md 69): "다음 ○○" is info, soft, size s, with the arrow-up glyph.
+    const badges = [
+      ...container.querySelectorAll('.future-kind .plate-tag.is-info:not(.is-plain)'),
+    ];
     expect(badges.map((each) => each.textContent)).toEqual(['다음 총력전', '다음 대결전']);
+    expect(badges.map((each) => each.className)).toEqual([
+      'plate-tag is-info is-soft is-s',
+      'plate-tag is-info is-soft is-s',
+    ]);
+    expect(badges[0].querySelector('.plate-tag-icon svg')).not.toBeNull();
     expect(badges[0].closest('.future-row')?.classList.contains('k-total')).toBe(true);
     expect(badges[1].closest('.future-row')?.classList.contains('k-grand')).toBe(true);
     expect(container.querySelector('.future-band-head')).toBeNull();

@@ -168,8 +168,8 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   ]);
   await expect(tableRows(page)).toHaveCount(3);
   // 퍼펙트 적용 is the tag "퍼펙트" after the name (direction.md 27).
-  await expect(tableRows(page).first().locator('th .tag')).toHaveText('퍼펙트');
-  await expect(tableRows(page).nth(1).locator('.tag')).toHaveCount(0);
+  await expect(tableRows(page).first().locator('th .plate-tag')).toHaveText('퍼펙트');
+  await expect(tableRows(page).nth(1).locator('.plate-tag')).toHaveCount(0);
   if (testInfo.project.name === 'chromium') {
     const shoot = shooter(page, testInfo);
     for (const theme of ['light', 'dark']) {
