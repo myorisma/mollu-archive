@@ -57,7 +57,7 @@ object RecruitmentPity {
     const val CEILING = 200
 
     /** 모집 마일리지 counts that give a 10회 모집 티켓 (plan 2). */
-    private val MILEAGE_TICKETS = listOf(70, 130, 150, 170, 270, 330, 350, 370)
+    val MILEAGE_TICKETS = listOf(70, 130, 150, 170, 270, 330, 350, 370)
 
     fun mileageTickets(pulls: Int): Int = MILEAGE_TICKETS.count { it <= pulls }
 
