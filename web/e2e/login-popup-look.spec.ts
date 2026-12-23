@@ -31,6 +31,65 @@ async function headLook(page: Page, selector: string) {
   }, selector);
 }
 
+/**
+ * The passkey button's words and key mark against the plate behind them: the lowest contrast of
+ * their colour to any pixel of a shot of the button with them made transparent, over the box they
+ * take (the way contrast.ts measures the card words).
+ */
+async function passkeyContrast(page: Page): Promise<number> {
+  const button = page.locator('.login-popup .login-provider.is-passkey');
+  const { color, box } = await button.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const words = range.getBoundingClientRect();
+    const own = element.getBoundingClientRect();
+    return {
+      color: getComputedStyle(element).color,
+      box: [words.left - own.left, words.top - own.top, words.width, words.height],
+    };
+  });
+  const style = await page.addStyleTag({
+    content: '.login-popup .login-provider.is-passkey { color: transparent !important; }',
+  });
+  const bare = (await button.screenshot({ animations: 'disabled' })).toString('base64');
+  await style.evaluate((element) => (element as HTMLElement).remove());
+  return button.evaluate(
+    async (element, [shot, word, [left, top, width, height]]) => {
+      const image = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${shot}`)).blob(),
+      );
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(image, 0, 0);
+      const scale = image.width / element.getBoundingClientRect().width;
+      const [x, y, w, h] = [left, top, width, height].map((value) => Math.round(value * scale));
+      const data = context.getImageData(x, y, w, h).data;
+      const luminance = (rgb: ArrayLike<number>) => {
+        const [r, g, b] = [rgb[0], rgb[1], rgb[2]].map((value) => {
+          const part = value / 255;
+          return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ink = luminance((word.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
+      // No pixel read is 0: a shot that misses the words must not pass.
+      let contrast = 0;
+      for (let at = 0; at < data.length; at += 4) {
+        const [dark, light] = [ink, luminance([data[at], data[at + 1], data[at + 2]])].sort(
+          (p, q) => p - q,
+        );
+        const ratio = (light + 0.05) / (dark + 0.05);
+        contrast = at === 0 ? ratio : Math.min(contrast, ratio);
+      }
+      return Math.round(contrast * 100) / 100;
+    },
+    [bare, color, box] as const,
+  );
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`the login popup in the site's look, ${theme}`, async ({ page }) => {
     if (theme === 'dark') await applyDarkTheme(page);
@@ -82,6 +141,8 @@ for (const theme of ['light', 'dark'] as const) {
         );
       expect(shown).toEqual([theme === 'dark' ? 'dialog-logo-night' : 'dialog-logo-paper']);
     }
+    // The plate stays white in the dark theme, so the passkey words keep its navy word colour.
+    if (theme === 'dark') expect(await passkeyContrast(page)).toBeGreaterThanOrEqual(4.5);
   });
 }
 
