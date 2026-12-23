@@ -1231,6 +1231,11 @@
     font-size: var(--size-sm);
   }
 
+  /* 16px as the figures, so a seven-digit 총 모집 beside a seven-digit gem total stays in the box. */
+  .rr-stat-sum dd {
+    font-size: var(--size-sm);
+  }
+
   /* The pull count takes its own line under the name and tags, so the head cannot widen the page. */
   .rr-stat-head {
     flex-wrap: wrap;
