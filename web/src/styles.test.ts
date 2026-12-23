@@ -2785,6 +2785,14 @@ describe('the disabled policy (direction.md 51.4)', () => {
       '.admin-schedule .field label:has(> input[type="radio"][aria-disabled="true"])',
     );
     expect([word.get('color'), word.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule(`${off}:not(:focus-visible)`, forced).get('outline-color')).toBe('graytext');
+    expect(
+      onlyRule(
+        '.admin-schedule .field label:has(> input[type="radio"][aria-disabled="true"])',
+        forced,
+      ).get('color'),
+    ).toBe('graytext');
   });
 
   it('hides a move button at the first or the last place, its place kept, unless it has the focus', () => {

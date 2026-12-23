@@ -1305,7 +1305,8 @@ function UpdateNoticesSection() {
         </div>
         <p className="admin-actions">
           <SubmitButton busy={busy} describedBy={ids.hint} kind="final">
-            {editing ? '수정 저장' : '추가'}
+            {/* Busy is written on the button, not shown by the off radios alone (direction.md 51.5). */}
+            {busy ? (editing ? '저장하는 중' : '추가하는 중') : editing ? '수정 저장' : '추가'}
           </SubmitButton>
           {editing && (
             <button

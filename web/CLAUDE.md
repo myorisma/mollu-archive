@@ -46,14 +46,14 @@ marked [T]; its counts that may only go down live in `src/testing/design-baselin
 Colour
 1. A colour is a token from `src/styles/tokens.css`. No hex, `rgb()` or named colour in an area file [T: hex, `rgb()`] or in TSX. §2.6
 2. `light-dark()` only in `src/styles/tokens.css` `:root`; a new token also goes in the `@supports` fallback. §2.6
-3. Sky only for the timing band, the selected tab, a checked box, the current nav item; never text. `--sun` highlights at most one thing per screen, the one being looked at now, always with the 2px `--sun-edge`; the yellow `ig-final` button has its own rule (12) and the 페스 tag its yellow body (§69). §2.4, §2.5, §69
+3. Sky only for the timing band, the selected tab, a checked box, the current nav item and the 4px band line; never text; text on sky is `--on-sky`. `--sun` highlights at most one thing per screen, the one being looked at now, always with the 2px `--sun-edge`; the yellow `ig-final` button has its own rule (12) and the 페스 tag its yellow body (§69). §2.4, §2.5, §69
 4. Type colours (`--type-*`) only on type badges and marks, always with the word. §2.5, §64
 5. Never fade with `opacity`, no gray shadows, no `backdrop-filter`; shadows only on floating things. §4.3, §7.3
 Type
-6. `font-size` is a `--size-*` step (12 to 30px); off the steps only the 15, 17 and 19px figures of 내 모집 기록's 통계 (§63.3). 12px is the floor; 11px only for the face label tab, region and kind tags, swatch names, the "↗" mark and the 모집 rate line. Weights 500 and 700 only; slant only with `.slant`. §3.3, §3.4
+6. `font-size` is a `--size-*` step (12 to 30px); off the steps only the 15, 17 and 19px figures of 내 모집 기록's 통계 (§63.3), 13px Bold for the home 공식 링크 names and links (§62.9, §74.1), and the 13px inline and 17px page help "?" (§70). 12px is the floor; 11px only for the face label tab, region and kind tags, swatch names, the "↗" mark and the 모집 rate line. Weights 500 and 700 only; slant only with `.slant`. §3.3, §3.4
 7. Centre text by layout (flex + min-height), never by a nudge. §3.5
 Shape and space
-8. Radius is `--radius-s` (32px tall or less) or `--radius-m`; never a pill; circles only for dots and marks [T]. §4.1
+8. Radius is `--radius-s` (32px tall or less) or `--radius-m`; never a pill; circles only for dots and marks [T]. Game shapes keep their own: the in-game button plate is 6px (§5.2), the shared tag and the portrait panel are slanted (§69, §5.15). §4.1
 9. Layout gaps use `--space-*`. §4.6
 10. Every control has a 44px press area. Focus ring 2px `--focus`. §4.6, §4.8
 11. Motion only answers an action: colour 120ms; no lift, no slide. §4.7

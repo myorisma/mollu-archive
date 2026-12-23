@@ -384,3 +384,14 @@
   outline-offset: 1px;
   border-radius: var(--radius-pill);
 }
+
+/* Forced colours: the off word and ring take GrayText, as the other off controls (direction.md 7.3). */
+@media (forced-colors: active) {
+  .admin-schedule .field label:has(> input[type="radio"][aria-disabled="true"]) {
+    color: GrayText;
+  }
+
+  .admin-schedule .field input[type="radio"][aria-disabled="true"]:not(:focus-visible) {
+    outline-color: GrayText;
+  }
+}
