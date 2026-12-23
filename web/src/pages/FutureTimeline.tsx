@@ -11,10 +11,10 @@ type Props = { items: ForecastItem[]; now: Date };
  * "8주 일정" with its span on the right, in a --paper box: five lanes (이벤트, 메인 스토리, 총력전·대결전, 종합전술시험, 제약해제결전; names in a sticky column),
  * the weeks as columns headed by their Monday (the month at a month's first week), the bars with
  * the item's name (and its kind and dates for a screen reader; one that began before the span is
- * drawn from the first day with a "‹"; each label stays right of the lane names while it scrolls),
- * A main story is a mark on its release day, its whole name beside
- * it where there is room (measured after each draw and resize). Under about 49rem of box it
- * scrolls sideways inside itself; it starts at this week.
+ * drawn from the first day with a "‹"; each label stays right of the lane names while it scrolls).
+ * A main story is a mark on its release day, its whole name beside it where there is room (measured
+ * after each draw and resize). Under about 49rem of box it scrolls sideways inside itself; it starts
+ * at this week.
  */
 export function FutureTimeline({ items, now }: Props) {
   const lanesRef = useRef<HTMLDivElement>(null);
