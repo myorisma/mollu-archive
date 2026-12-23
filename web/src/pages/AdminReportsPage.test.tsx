@@ -141,9 +141,9 @@ describe('AdminReportsPage', () => {
       ['비공개로 바뀐 택틱', '신고 3건', '마지막 12.14 14:30'],
     );
     expect(within(region).getAllByText('부적절한 그림 2')).toHaveLength(1);
-    expect(
-      [...region.querySelectorAll('.report-quote')].map((each) => each.textContent),
-    ).toEqual(['“카드 그림이 문제입니다” 12.14 14:30']);
+    expect([...region.querySelectorAll('.report-quote')].map((each) => each.textContent)).toEqual([
+      '“카드 그림이 문제입니다” 12.14 14:30',
+    ]);
   });
 
   it('shows the hidden tab with the hide time and the reason', async () => {
