@@ -36,6 +36,12 @@
   min-width: 0;
 }
 
+/* A lone running event under 60rem: one card at most 40rem wide, no empty track beside it (rules
+   §8); full width on a phone. From 60rem it is the hero below. */
+.ev-grid.is-lone {
+  grid-template-columns: minmax(0, 40rem);
+}
+
 /* The whole card is the link: a card, not a raised section, so 8px and the surface ring. */
 .ev-card-link {
   display: flex;

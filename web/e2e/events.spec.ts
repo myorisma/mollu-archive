@@ -158,6 +158,18 @@ for (const theme of THEMES) {
         .evaluate((link) => getComputedStyle(link).display);
       expect.soft(hero, `${what}: hero`).toBe(width >= 1280 ? 'grid' : 'flex');
     }
+
+    // Under 60rem (1024 with the sidebar) the lone card is one track, at most 40rem, none empty.
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const lone = await page.locator('.ev-grid.is-lone').evaluate((grid) => {
+      const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ');
+      const card = grid.querySelector('.ev-card')?.getBoundingClientRect().width ?? 0;
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return { tracks: tracks.length, card: card / rem };
+    });
+    expect.soft(lone.tracks, `list ${theme} 1024: one track`).toBe(1);
+    expect.soft(lone.card, `list ${theme} 1024: card width in rem`).toBeLessThanOrEqual(40);
+    expect.soft(lone.card, `list ${theme} 1024: card width in rem`).toBeGreaterThan(30);
   });
 
   test(`the event page fits and reads at each width (${theme})`, async ({ page }) => {
