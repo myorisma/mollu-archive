@@ -497,6 +497,8 @@ export async function expectNamesOneLine(page: Page, where: string): Promise<voi
     const found: string[] = [];
     for (const element of document.querySelectorAll<HTMLElement>(selector)) {
       if (element.closest('.visually-hidden') || !element.checkVisibility()) continue;
+      // Hidden for the eye by its own CSS at this width (a 1px clipped box), read aloud only.
+      if (element.getBoundingClientRect().width <= 1) continue;
       const rects: DOMRect[] = [];
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {

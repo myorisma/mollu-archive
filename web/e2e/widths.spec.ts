@@ -1,12 +1,12 @@
-import { type Browser, type BrowserContext, test } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { comingSoonScreens } from '../src/siteNav';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
-import { createTactic, expectFits, expectNamesOneLine } from './editor';
+import { createTactic, expectNamesOneLine } from './editor';
 import { E2E_ADMIN_SUBJECT } from './fake-oidc';
 import { READ_EXAMPLE_ID, readPath } from './tactics';
 
 // Every screen at a phone's width and at the three desktop widths (design rules 5 and 6): no
-// sideways scroll (expectFits, without axe) and every name on one line (expectNamesOneLine). The
+// sideways scroll (expectNoSidewaysScroll) and every name on one line (expectNamesOneLine). The
 // routes are the route table of web/src/App.tsx; add a route there, add it here. Member and
 // admin screens use one sign-up each, made before the tests.
 
@@ -59,6 +59,42 @@ const ROUTES: { path: string; viewer: Viewer }[] = [
  */
 const KNOWN: Record<string, string> = {};
 
+/**
+ * Waits until [page] has drawn what it loads: no "불러오는 중" line or busy box left, every image
+ * in (a lazy one may wait for the scroll) and the fonts ready. Not networkidle: a guest's page never reaches it in the run.
+ */
+async function settle(page: Page) {
+  await page.waitForFunction(() => {
+    if (document.body.textContent.trim() === '') return false;
+    if (document.querySelector('[aria-busy="true"]')) return false;
+    if ([...document.images].some((image) => image.loading !== 'lazy' && !image.complete)) {
+      return false;
+    }
+    return ![...document.querySelectorAll<HTMLElement>('body *')].some(
+      (element) =>
+        element.childElementCount === 0 &&
+        element.textContent?.includes('불러오는 중') &&
+        element.checkVisibility(),
+    );
+  });
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/**
+ * No sideways scroll: scrolled as far right as it goes, the page stays at 0. Measured by scrollX,
+ * not scrollWidth against clientWidth, which in Chromium hides an overflow up to the scrollbar's
+ * 15px.
+ */
+async function expectNoSidewaysScroll(page: Page, where: string) {
+  const x = await page.evaluate(() => {
+    window.scrollTo(9999, window.scrollY);
+    const scrolled = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return scrolled;
+  });
+  expect.soft(x, `${where}: no sideways scroll`).toBe(0);
+}
+
 const signedIn: Partial<Record<Viewer, Awaited<ReturnType<BrowserContext['storageState']>>>> = {};
 let ownTactic = '';
 
@@ -96,8 +132,8 @@ for (const { path, viewer } of ROUTES) {
       });
       const page = await context.newPage();
       await page.goto(path.replace(OWN_TACTIC, ownTactic));
-      await page.waitForLoadState('networkidle');
-      await expectFits(page, width, where, { axe: false });
+      await settle(page);
+      await expectNoSidewaysScroll(page, where);
       await expectNamesOneLine(page, where);
       await context.close();
     });
