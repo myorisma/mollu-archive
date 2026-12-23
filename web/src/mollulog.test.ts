@@ -518,11 +518,9 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
       only,
     });
     expect(keepLine(counts(3, 0), true)).toBe('2명의 값 3개가 몰루로그 쪽이 더 낮습니다.');
-    expect(keepLine(counts(0, 2), true)).toBe(
-      '2명의 값 2개는 몰루로그 값이 맞지 않아 지금 값을 둡니다.',
-    );
+    expect(keepLine(counts(0, 2), true)).toBe('2명의 값 2개는 몰루로그 값이 맞지 않습니다.');
     expect(keepLine(counts(3, 2), true)).toBe(
-      '2명의 값 5개를 지금 값으로 둡니다. (더 낮음 3 · 맞지 않음 2)',
+      '2명의 값 5개가 더 낮거나 맞지 않습니다. (더 낮음 3 · 맞지 않음 2)',
     );
     expect(keepLine(counts(3, 0, 1), true)).toBe(
       '2명의 값 3개가 몰루로그 쪽이 더 낮습니다. 낮아지는 값만 있는 1명은 그대로 둡니다.',
@@ -533,7 +531,7 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     for (const keepLower of [true, false]) {
       const { lower } = one({ level: 85, skillEx: 7, skillSub: 10 }, keepLower, spec);
       expect(keepLine({ ...lower, only: 0 }, keepLower)).toBe(
-        '1명의 값 2개를 지금 값으로 둡니다. (더 낮음 1 · 맞지 않음 1)',
+        '1명의 값 2개가 더 낮거나 맞지 않습니다. (더 낮음 1 · 맞지 않음 1)',
       );
     }
   });

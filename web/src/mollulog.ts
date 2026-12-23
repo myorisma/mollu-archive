@@ -261,8 +261,8 @@ export function keepLine({ students, values, misfits, only }: KeepCounts, keepLo
     misfits === 0
       ? `${students}명의 값 ${values}개가 몰루로그 쪽이 더 낮습니다.`
       : values === 0
-        ? `${students}명의 값 ${misfits}개는 몰루로그 값이 맞지 않아 지금 값을 둡니다.`
-        : `${students}명의 값 ${values + misfits}개를 지금 값으로 둡니다. (더 낮음 ${values} · 맞지 않음 ${misfits})`;
+        ? `${students}명의 값 ${misfits}개는 몰루로그 값이 맞지 않습니다.`
+        : `${students}명의 값 ${values + misfits}개가 더 낮거나 맞지 않습니다. (더 낮음 ${values} · 맞지 않음 ${misfits})`;
   return keepLower && only > 0 ? `${first} 낮아지는 값만 있는 ${only}명은 그대로 둡니다.` : first;
 }
 
