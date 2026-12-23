@@ -12,7 +12,7 @@ import {
 import { PortraitName, PortraitPicture } from '../components/StudentPortrait';
 import { SoonTag } from '../components/Tag';
 import { errorMessage } from '../errorMessages';
-import { BOOK_PATH, defaultSort, type SortOrder } from '../myStudents';
+import { BOOK_PATH, defaultSort, type SortOrder, withFormDates } from '../myStudents';
 import {
   BOOK_ORDERS,
   type BookFilter,
@@ -104,7 +104,7 @@ export function StudentBookPage() {
   const count = useRef<HTMLParagraphElement>(null);
   const place = useFilterPlace(box, false);
   const shown = useMemo(
-    () => (data ? sortBook(filterBook(data.students, filter), order) : []),
+    () => (data ? sortBook(filterBook(withFormDates(data.students), filter), order) : []),
     [data, filter, order],
   );
   const line = bookCountLine(shown, order);
