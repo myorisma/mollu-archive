@@ -652,8 +652,9 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
       await serve(page, { stats: counts });
       // 63.3 names 324 (the half row at 40rem), 358 (a 390 phone) and 360 (the side column at 1440).
       // The one-column surface is the viewport less 47px, so 371 gives a 324px surface; 768 and 1024
-      // are the half row; 320 is the narrowest phone.
-      for (const width of [320, 324, 358, 360, 371, 390, 768, 1024, 1440]) {
+      // are the half row, and 704 its narrowest edge (40rem of content, a 320px surface); 320 is the
+      // narrowest phone.
+      for (const width of [320, 324, 358, 360, 371, 390, 704, 720, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/me/recruitment');
         const main = page.getByRole('main');
@@ -703,8 +704,9 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
           return out;
         });
         expect.soft(over, `overflow at ${at}`).toEqual([]);
-        // Under 22rem of list the result columns take their content width, not equal thirds.
-        if (width === 320) {
+        // Under 20rem inside the 통계 surface the result columns take their content width, not equal
+        // thirds: the 320 phone and the half row's narrow edge.
+        if (width === 320 || width === 704) {
           const tracks = await stats
             .locator('.rr-stat-results')
             .first()

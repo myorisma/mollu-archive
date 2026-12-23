@@ -1113,6 +1113,8 @@
 /* 통계, layout b (63.3): the summary box, the 일반 and 페스 cards, the three results. Every label,
    head and value one line, down to 324px of surface. */
 .rr-stats {
+  /* Its own width, not the list's: in the half row (40rem to 64rem) it is half the list. */
+  container: rrstats / inline-size;
   display: grid;
   gap: var(--space-3);
 }
@@ -1224,10 +1226,11 @@
   font-weight: 700;
 }
 
-/* Narrow (a 320 phone): 16px figures, the pull count on its own line and content-width results, so
-   100.00% and 1,426.7회 fit (design, PR 404). After the base stats rules: @container adds no
-   specificity, so the later rule would win. */
-@container rr (inline-size < 22rem) {
+/* Narrow, under 20rem inside the 통계 surface (a 320 phone, or the half row near 40rem): 16px
+   figures, the pull count on its own line and content-width results, so 100.00% and 1,426.7회 fit
+   (design, PR 404). After the base stats rules: @container adds no specificity, so the later rule
+   would win. */
+@container rrstats (inline-size < 20rem) {
   .rr-stat-figures strong {
     font-size: var(--size-sm);
   }
