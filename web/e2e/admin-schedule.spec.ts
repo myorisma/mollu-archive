@@ -233,9 +233,8 @@ test('a picked other-region chapter picture keeps its long key on one line at 39
     // The key is longer than its row, so it really is cut.
     expect(await key.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     const [optionBox, groupBox] = await Promise.all([option.boundingBox(), group.boundingBox()]);
-    expect(optionBox!.x + optionBox!.width).toBeLessThanOrEqual(
-      groupBox!.x + groupBox!.width + 0.5,
-    );
+    if (!optionBox || !groupBox) throw new Error('no option or group box');
+    expect(optionBox.x + optionBox.width).toBeLessThanOrEqual(groupBox.x + groupBox.width + 0.5);
     const scroll = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
