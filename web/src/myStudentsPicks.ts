@@ -54,22 +54,24 @@ export function removeBody(names: readonly string[]): string {
 const weaponOf = (form: SpecForm) => (form.star.startsWith('w') ? Number(form.star.slice(1)) : 0);
 const atFive = (form: SpecForm) => form.star === '5' || form.star.startsWith('w');
 
-/** [form] with 전무 레벨 emptied when 전무 has no star. */
-function withWeaponLevel(form: SpecForm): SpecForm {
-  return weaponOf(form) > 0 ? form : { ...form, texts: { ...form.texts, weaponLevel: '' } };
+/** [next] with 전무 레벨 emptied when the press took 전무's star away; a stored one is kept otherwise. */
+function withWeaponLevel(before: SpecForm, next: SpecForm): SpecForm {
+  return weaponOf(before) > 0 && weaponOf(next) === 0
+    ? { ...next, texts: { ...next.texts, weaponLevel: '' } }
+    : next;
 }
 
 /** The nth gold star pressed: ★n; ★5 pressed at ★5 keeps 전무. */
 export function starPress(form: SpecForm, star: number): SpecForm {
   if (star === 5 && atFive(form)) return form;
-  return withWeaponLevel(withStar(form, String(star)));
+  return withWeaponLevel(form, withStar(form, String(star)));
 }
 
 /** The nth blue star pressed (only at ★5): 전무 ★n; the set one lowers by one, ★1 clears. */
 export function weaponPress(form: SpecForm, weapon: number): SpecForm {
   if (!atFive(form)) return form;
   const next = weaponOf(form) === weapon ? weapon - 1 : weapon;
-  return withWeaponLevel({ ...form, star: next === 0 ? '5' : `w${next}` });
+  return withWeaponLevel(form, { ...form, star: next === 0 ? '5' : `w${next}` });
 }
 
 /** Why 전무 레벨 is off in the popup: under ★5, or 전무 without a star. */
@@ -79,6 +81,3 @@ export function weaponOff(form: SpecForm): string | null {
     (weaponOf(form) === 0 ? '전무 ★1부터 입력할 수 있습니다.' : null)
   );
 }
-
-/** What the popup saves: no 전무 레벨 without 전무's star. */
-export const formToSave = withWeaponLevel;

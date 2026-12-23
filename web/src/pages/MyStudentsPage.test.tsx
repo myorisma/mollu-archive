@@ -478,6 +478,24 @@ describe('내 학생 (direction.md 67)', () => {
     expect(router).not.toBe(next);
   });
 
+  it('keeps a stored 전무 레벨 without 전무 ★ when only another value changes (84.5)', async () => {
+    const server = serve([owned(10, { spec: { star: 5, weaponLevel: 30, bondRank: 10 } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    await more(dialog);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '인연 인연 랭크' }), {
+      target: { value: '11' },
+    });
+    await click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(puts(server).map((rows) => rows[0].spec)).toEqual([
+      { star: 5, weaponLevel: 30, bondRank: 11 },
+    ]);
+  });
+
   it('saves a star picked by a press that takes no focus (WebKit)', async () => {
     localStorage.setItem(VIEW_STORAGE_KEY, 'table');
     const server = serve([owned(10, { spec: { star: 3 } })], {
@@ -893,6 +911,11 @@ describe('내 학생 (direction.md 67)', () => {
       });
       await open();
       await click(entry());
+      // The live region is there before the first pick, so the first count is said.
+      const live = document.querySelector(
+        '.mys-main > p.visually-hidden[aria-live]',
+      ) as HTMLElement;
+      expect(live.textContent).toBe('');
       for (const name of ['히나, 미보유', '세리카, ★3', '아루, 미보유'])
         await click(screen.getByRole('button', { name }));
       await click(within(bar()).getByRole('button', { name: '2명 등록' }));
@@ -905,6 +928,10 @@ describe('내 학생 (direction.md 67)', () => {
         within(bar()).getByRole('button', { name: '1명 빼기' }).getAttribute('aria-disabled'),
       ).toBe('true');
       expect(grid().getAttribute('aria-busy')).toBe('true');
+      expect(live.textContent).toBe('3명 선택 · 미보유 2 · 보유 1');
+      // Select-all waits for the register too.
+      const all = within(bar()).getByRole('button', { name: /보이는 학생 모두 선택/ });
+      expect(all.getAttribute('aria-disabled')).toBe('true');
       await act(async () => {
         add.resolve(
           Response.json({
@@ -920,6 +947,8 @@ describe('내 학생 (direction.md 67)', () => {
       expect(screen.getAllByText('2명을 보유로 등록했습니다.').length).toBeGreaterThan(0);
       expect(within(bar()).getByText('1명 선택 · 보유 1')).toBeTruthy();
       expect(within(bar()).queryByRole('button', { name: /등록/ })).toBeNull();
+      // The pressed final went: the focus is on the one left.
+      expect(document.activeElement).toBe(within(bar()).getByRole('button', { name: '1명 빼기' }));
     });
 
     it('keeps the picks when the register fails', async () => {
@@ -947,6 +976,8 @@ describe('내 학생 (direction.md 67)', () => {
       const confirm = screen.getByRole('alertdialog', { name: '2명을 내 학생에서 뺄까요?' });
       expect(confirm.textContent).toContain('세리카, 아루의 레벨·스킬·장비');
       expect(confirm.textContent).toContain('선택한 미보유 1명은 함께 등록됩니다.');
+      const message = document.getElementById(confirm.getAttribute('aria-describedby') ?? '');
+      expect(message?.textContent).toContain('되돌릴 수 없습니다.');
       expect(server.requests()).not.toContain('POST /api/v1/me/students/remove');
       await click(within(confirm).getByRole('button', { name: '2명 빼기' }));
       expect(server.requests().filter((request) => request.startsWith('POST'))).toEqual([
@@ -964,6 +995,54 @@ describe('내 학생 (direction.md 67)', () => {
         '세리카, 미보유, 눌러서 보유로 추가',
         '아루, 미보유, 눌러서 보유로 추가',
       ]);
+    });
+
+    it('says the remove and keeps the 미보유 picks when the add after it fails', async () => {
+      const server = serve([owned(30, { spec: { star: 3 } })], {
+        'POST /api/v1/me/students/remove': () => Response.json({ students: [] }),
+        'POST /api/v1/me/students/add': () => new Response(null, { status: 500 }),
+      });
+      await open();
+      await click(entry());
+      for (const name of ['세리카, ★3', '히나, 미보유'])
+        await click(screen.getByRole('button', { name }));
+      await click(within(bar()).getByRole('button', { name: '1명 빼기' }));
+      const confirm = screen.getByRole('alertdialog', { name: '세리카를 내 학생에서 뺄까요?' });
+      await click(within(confirm).getByRole('button', { name: '1명 빼기' }));
+      expect(server.requests().filter((request) => request.startsWith('POST'))).toEqual([
+        'POST /api/v1/me/students/remove',
+        'POST /api/v1/me/students/add',
+      ]);
+      expect(screen.getAllByText('1명을 내 학생에서 뺐습니다.').length).toBeGreaterThan(0);
+      expect(screen.getByRole('alert').closest('.toast')).toBeTruthy();
+      expect(within(bar()).getByText('1명 선택 · 미보유 1')).toBeTruthy();
+      expect(document.activeElement).toBe(within(bar()).getByRole('button', { name: '1명 등록' }));
+    });
+
+    it('keeps the confirm, its error and the picks when the remove fails', async () => {
+      const server = serve([owned(30, { spec: { star: 3 } })], {
+        'POST /api/v1/me/students/remove': () => new Response(null, { status: 500 }),
+      });
+      await open();
+      await click(entry());
+      for (const name of ['세리카, ★3', '히나, 미보유'])
+        await click(screen.getByRole('button', { name }));
+      await click(within(bar()).getByRole('button', { name: '1명 빼기' }));
+      const confirm = screen.getByRole('alertdialog', { name: '세리카를 내 학생에서 뺄까요?' });
+      await click(within(confirm).getByRole('button', { name: '1명 빼기' }));
+      expect(within(confirm).getByRole('alert')).toBeTruthy();
+      expect(server.requests()).not.toContain('POST /api/v1/me/students/add');
+      expect(within(bar()).getByText('2명 선택 · 미보유 1 · 보유 1')).toBeTruthy();
+    });
+
+    it('does not enter the mode while a grey card is being added', async () => {
+      const add = deferred();
+      serve([], { 'POST /api/v1/me/students/add': () => add.promise });
+      await open();
+      await click(screen.getByRole('button', { name: /^아루, 미보유/ }));
+      await click(entry());
+      expect(entry().textContent).toBe('여러 명 선택');
+      expect(screen.queryByRole('region', { name: '선택한 학생' })).toBeNull();
     });
   });
 

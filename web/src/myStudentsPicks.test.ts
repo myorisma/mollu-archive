@@ -3,7 +3,6 @@ import type { MyStudent } from './api';
 import { specForm } from './myStudents';
 import {
   doneLine,
-  formToSave,
   pickLine,
   removeBody,
   removeTitle,
@@ -85,13 +84,15 @@ describe('the compact popup stars (direction.md 84.5)', () => {
     expect(weaponPress(form({ star: 4 }), 2).star).toBe('4');
   });
 
-  it('keeps 전무 레벨 off without 전무 ★1, and sends none then', () => {
+  it('keeps 전무 레벨 off without 전무 ★1, and empties it only when a press drops 전무 ★', () => {
     expect(weaponOff(form({ star: 4 }))).toBe('5성부터 입력할 수 있습니다.');
     expect(weaponOff(form({ star: 5 }))).toBe('전무 ★1부터 입력할 수 있습니다.');
     expect(weaponOff(form({ star: 5, weaponStar: 1 }))).toBeNull();
-    expect(formToSave(form({ star: 5, weaponLevel: 30 })).texts.weaponLevel).toBe('');
-    expect(formToSave(form({ star: 5, weaponStar: 1, weaponLevel: 30 })).texts.weaponLevel).toBe(
-      '30',
+    // A stored 전무 레벨 without 전무 ★ stays until a press takes 전무 ★ away (84.5 keeps values).
+    expect(starPress(form({ star: 5, weaponLevel: 30 }), 5).texts.weaponLevel).toBe('30');
+    expect(weaponPress(form({ star: 5, weaponLevel: 30 }), 1).texts.weaponLevel).toBe('30');
+    expect(starPress(form({ star: 5, weaponStar: 2, weaponLevel: 30 }), 4).texts.weaponLevel).toBe(
+      '',
     );
   });
 });

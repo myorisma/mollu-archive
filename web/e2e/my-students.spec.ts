@@ -979,14 +979,14 @@ const tokenColour = (page: Page, token: string) =>
   }, token);
 
 for (const theme of ['light', 'dark'] as const)
-  test(`the selection mode and the compact popup at 1440, 390 and 320, ${theme} (84.4, 84.5)`, async ({
+  test(`the selection mode and the compact popup at 1440, 1024, 390 and 320, ${theme} (84.4, 84.5)`, async ({
     page,
   }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     if (theme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '학생회원');
     await serveSelect(page);
-    for (const width of [1440, 390, 320]) {
+    for (const width of [1440, 1024, 390, 320]) {
       const phone = width < 640;
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/me/students');
@@ -1030,6 +1030,8 @@ for (const theme of ['light', 'dark'] as const)
             inWindow: bar.left >= 0 && bar.right <= document.documentElement.clientWidth,
             rows: actions.top >= picks.bottom - 1 ? 2 : 1,
             actionsIn: actions.left >= bar.left && actions.right <= bar.right + 1,
+            // 390: the count and select-all on one line, so the bar has two rows (84.4).
+            countLine: Math.abs(box('.mys-bar-count').top - box('.mys-bar-all').top) < 12 ? 1 : 2,
           };
         });
         expect(place, `the bar at ${width}`).toEqual({
@@ -1038,6 +1040,7 @@ for (const theme of ['light', 'dark'] as const)
           // Wide: one row, or the two-row form where one row does not fit the column (84.4).
           rows: phone ? 2 : place.rows,
           actionsIn: true,
+          countLine: width === 320 ? place.countLine : 1,
         });
         if (phone) {
           const button = filterButton(page);
@@ -1089,7 +1092,9 @@ for (const theme of ['light', 'dark'] as const)
           expect(Math.round((box?.y ?? 0) + (box?.height ?? 0)), 'on the foot').toBe(800);
         } else {
           expect(Math.round(box?.width ?? 0), 'popup width').toBe(360);
-          expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - width / 2)).toBeLessThan(2);
+          // Centred like every shared modal Dialog: in the window beside the page's scrollbar.
+          const seen = await page.evaluate(() => document.documentElement.clientWidth);
+          expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - seen / 2)).toBeLessThan(2);
           // 「내 학생에서 빼기」, 취소 and 저장 on one row.
           const tops = await popup
             .locator('.mys-dialog-actions > *')
@@ -1135,9 +1140,48 @@ for (const theme of ['light', 'dark'] as const)
         await expect(more).toHaveText(/접기/);
         await expect(popup.getByRole('textbox', { name: '모집한 날' })).toBeVisible();
         await expectFits(page, width, `compact popup ${theme}`);
+        // Nothing in a row lies over another part of it (the stars and 「레벨」 at 320).
+        const overlaps = await popup.evaluate((root) =>
+          [...root.querySelectorAll('.mys-pop-row')].flatMap((row) => {
+            const parts = [...row.children]
+              .filter((part) => !part.matches('legend, .field-error, .hint'))
+              .map((part) => part.getBoundingClientRect())
+              .filter((box) => box.width > 0);
+            return parts.flatMap((a, i) =>
+              parts
+                .slice(i + 1)
+                .filter(
+                  (b) =>
+                    a.left < b.right - 1 &&
+                    b.left < a.right - 1 &&
+                    a.top < b.bottom - 1 &&
+                    b.top < a.bottom - 1,
+                )
+                .map(() => row.textContent?.slice(0, 12)),
+            );
+          }),
+        );
+        expect(overlaps, `row parts over each other at ${width}`).toEqual([]);
+        // 44px stars (rules.md press areas).
+        const star = await popup.locator('.mys-pop-stars .star-pick-s').first().boundingBox();
+        expect([Math.round(star?.width ?? 0), Math.round(star?.height ?? 0)]).toEqual([44, 44]);
         await popup.getByRole('button', { name: '취소', exact: true }).click();
         await expect(popup).toBeHidden();
         await expect(card).toBeFocused();
+        // The longest costume name stays whole in the head, before the ×, with its title.
+        await main(page).locator('.mys-card-button').nth(3).click();
+        const long = page.getByRole('dialog', { name: '하나에(크리스마스)' });
+        await expect(long.locator('.mys-pop-name')).toHaveAttribute('title', '하나에(크리스마스)');
+        const fits = await long.evaluate((root) => {
+          const name = (root.querySelector('.mys-pop-name') as Element).getBoundingClientRect();
+          const close = (
+            root.querySelector('.dialog-head button') as Element
+          ).getBoundingClientRect();
+          return name.right <= close.left && name.height < 40;
+        });
+        expect(fits, `long name at ${width}`).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(long).toBeHidden();
         // Remembered on this device.
         await page.reload();
         await main(page).locator('.mys-card-button').nth(2).click();
@@ -1173,3 +1217,34 @@ for (const theme of ['light', 'dark'] as const)
       });
     }
   });
+
+test('a failed register keeps the picks, and picks keep a visible edge in forced colours (84.4)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveSelect(page);
+  // The later route answers first.
+  await page.route('**/api/v1/me/students/add', (route) => route.fulfill({ status: 500 }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/students');
+  await main(page).locator('.mys-select').click();
+  const missing = main(page).locator('.mys-card.is-missing .mys-card-button').first();
+  await missing.click();
+  const bar = main(page).getByRole('region', { name: '선택한 학생' });
+  await bar.getByRole('button', { name: '1명 등록' }).click();
+  await expect(
+    page.locator('.toast-text', { hasText: '학생을 추가하지 못했습니다.' }),
+  ).toBeVisible();
+  await expect(bar.getByText('1명 선택 · 미보유 1')).toBeVisible();
+  await expect(missing).toHaveAttribute('aria-pressed', 'true');
+
+  await page.emulateMedia({ forcedColors: 'active' });
+  const edge = await missing.evaluate((card) => {
+    const style = getComputedStyle(card);
+    const check = card.querySelector('.mys-check') as Element;
+    return [style.borderTopStyle, style.borderTopWidth, getComputedStyle(check).display];
+  });
+  expect(edge).toEqual(['solid', '2px', 'block']);
+  await expectFits(page, 1440, 'selection mode, forced colours');
+  await page.emulateMedia({ forcedColors: 'none' });
+});

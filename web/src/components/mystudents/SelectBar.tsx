@@ -22,6 +22,7 @@ export function SelectBar({
   allShownPicked,
   busy,
   removeButton,
+  registerButton,
   onSelectAll,
   onCancel,
   onRegister,
@@ -36,6 +37,7 @@ export function SelectBar({
   allShownPicked: boolean;
   busy: Busy;
   removeButton: RefObject<HTMLButtonElement | null>;
+  registerButton: RefObject<HTMLButtonElement | null>;
   onSelectAll: () => void;
   onCancel: () => void;
   onRegister: () => void;
@@ -63,9 +65,8 @@ export function SelectBar({
   return (
     <section ref={bar} className="mys-bar" aria-label="선택한 학생">
       <div className="mys-bar-picks">
-        <p className="mys-bar-count" aria-live="polite">
-          {pickLine(add, remove)}
-        </p>
+        {/* Said by the page's live region, mounted before the first pick (84.4). */}
+        <p className="mys-bar-count">{pickLine(add, remove)}</p>
         <span className="mys-bar-faces" aria-hidden="true">
           {faces.slice(0, 4).map((student) => (
             <BarFace key={student.id} student={student} />
@@ -74,9 +75,9 @@ export function SelectBar({
         <button
           type="button"
           className="text-action mys-bar-all"
-          aria-disabled={allShownPicked || undefined}
+          aria-disabled={allShownPicked || busy !== null || undefined}
           onClick={() => {
-            if (!allShownPicked) onSelectAll();
+            if (!allShownPicked && busy === null) onSelectAll();
           }}
         >
           {phone ? '보이는 학생 모두 선택' : `보이는 학생 모두 선택 (${shown})`}
@@ -102,6 +103,7 @@ export function SelectBar({
         )}
         {add > 0 && (
           <button
+            ref={registerButton}
             type="button"
             className={final.className}
             style={final.style}

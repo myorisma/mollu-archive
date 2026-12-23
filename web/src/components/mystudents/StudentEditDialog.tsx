@@ -19,7 +19,7 @@ import {
   specForm,
   withoutGaps,
 } from '../../myStudents';
-import { formToSave, starPress, weaponOff, weaponPress } from '../../myStudentsPicks';
+import { starPress, weaponOff, weaponPress } from '../../myStudentsPicks';
 import { useMediaQuery } from '../../navRail';
 import type { SpecPath } from '../../tactic/spec';
 import { storage } from '../../theme';
@@ -45,6 +45,8 @@ const FOLD_GROUPS: readonly { head: string; columns: readonly SpecColumn[] }[] =
   ...SPEC_GROUPS.slice(2),
 ];
 
+/** Letters from which the head name steps down from lg to sm (하나에(크리스마스) at 320). */
+const LONG_NAME = 8;
 const WEAPON_LEVEL: SpecColumn = { path: 'weaponLevel', head: '레벨', name: '전무 레벨' };
 const FOLDED = new Set<string>([
   ...FOLD_GROUPS.flatMap((group) => group.columns.map((column) => column.path)),
@@ -114,7 +116,7 @@ export function StudentEditDialog({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const read = readForm(formToSave(form), student.hasUniqueItem);
+    const read = readForm(form, student.hasUniqueItem);
     if (!read.ok) {
       setProblems(read.problems);
       setFailure('수정할 곳이 있어 저장하지 못했습니다.');
@@ -247,11 +249,13 @@ export function StudentEditDialog({
             ) : (
               <StudentFace face={face} size={44} className="mys-pop-face" />
             )}
-            <span className="mys-pop-who">
-              <span id={`${ids}-name`} className="mys-pop-name">
-                {name}
-              </span>
-              {added && <span className="mys-pop-added">보유로 추가했습니다</span>}
+            {/* A long name steps down a size, whole on one line (rules.md, names never wrap). */}
+            <span
+              id={`${ids}-name`}
+              className={[...name].length >= LONG_NAME ? 'mys-pop-name is-long' : 'mys-pop-name'}
+              title={name}
+            >
+              {name}
             </span>
           </>
         }
@@ -265,6 +269,7 @@ export function StudentEditDialog({
       >
         <form onSubmit={save} noValidate>
           <div ref={body} className="dialog-body mys-dialog-body">
+            {added && <p className="mys-pop-added">보유로 추가했습니다</p>}
             <div className="mys-pop-row">
               <span className="mys-pop-head" aria-hidden="true">
                 성급

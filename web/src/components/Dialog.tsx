@@ -25,9 +25,12 @@ export function Dialog({
   closeButton = false,
   backdropClose = true,
   alert = false,
+  describedBy,
 }: {
   /** A confirm that asks before something cannot be undone: role alertdialog. */
   alert?: boolean;
+  /** The id of the text that says what the window asks (an alertdialog's message). */
+  describedBy?: string;
   /**
    * A head band with the title and a × "닫기" that calls [onClose] (the login popup,
    * direction.md 5.10a).
@@ -100,6 +103,7 @@ export function Dialog({
       className={className ? `dialog ${className}` : 'dialog'}
       role={alert ? 'alertdialog' : undefined}
       aria-labelledby={nameId ?? titleId}
+      aria-describedby={describedBy}
       // Mousedown too: after a native link drag WebKit sends the next press no pointerdown.
       onPointerDown={(event) => {
         pressedOutside.current = onBackdrop(event);

@@ -1,4 +1,4 @@
-import { type RefObject, useState } from 'react';
+import { type RefObject, useId, useState } from 'react';
 import { errorMessage } from '../../errorMessages';
 import { removeBody, removeTitle } from '../../myStudentsPicks';
 import { Dialog } from '../Dialog';
@@ -26,6 +26,7 @@ export function RemoveConfirm({
 }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const said = useId();
   const yes = useGameButton('danger', { small: true });
   const no = useGameButton('sub', { small: true });
 
@@ -52,11 +53,12 @@ export function RemoveConfirm({
       onClose={cancel}
       className="mys-confirm"
       alert
+      describedBy={said}
       initialFocus=".dialog-cancel"
       returnFocus={returnFocus}
     >
       <div className="dialog-body">
-        <p>{removeBody(names)}</p>
+        <p id={said}>{removeBody(names)}</p>
         {also && <p className="hint">{also}</p>}
       </div>
       {failure && (

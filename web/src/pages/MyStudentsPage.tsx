@@ -39,7 +39,7 @@ import {
   type ViewMode,
   withFormDates,
 } from '../myStudents';
-import { doneLine, splitPicks, withShown } from '../myStudentsPicks';
+import { doneLine, pickLine, splitPicks, withShown } from '../myStudentsPicks';
 import { useMediaQuery } from '../navRail';
 import {
   type BookFilter,
@@ -182,6 +182,9 @@ function StudentsView({
   const [asking, setAsking] = useState(false);
   const selectButton = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
+  const registerButton = useRef<HTMLButtonElement>(null);
+  /** A final just went with its count: the focus moves to the one left (84.4; rules.md focus). */
+  const refocus = useRef<'remove' | 'register' | null>(null);
   /** The mode just closed: the focus goes back to 「여러 명 선택」 (84.4). */
   const left = useRef(false);
   const phone = useMediaQuery('(width < 40rem)');
@@ -272,6 +275,15 @@ function StudentsView({
     left.current = false;
   }, [selecting]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs after the picks change
+  useEffect(() => {
+    const target = refocus.current === 'remove' ? removeButton : registerButton;
+    if (refocus.current !== null && busy === null) {
+      refocus.current = null;
+      target.current?.focus();
+    }
+  }, [picks, busy, asking]);
+
   // Esc leaves the mode as 취소 does, while no window is open (84.4).
   // biome-ignore lint/correctness/useExhaustiveDependencies: leave only sets state
   useEffect(() => {
@@ -296,8 +308,10 @@ function StudentsView({
       takeList(await addMyStudents(split.add));
       toast('done', doneLine(split.add.length, 0));
       // The 보유 picks stay, with only their final (84.4 "Mixed picks").
-      if (split.remove.length > 0) setPicks(split.remove);
-      else leave();
+      if (split.remove.length > 0) {
+        refocus.current = 'remove';
+        setPicks(split.remove);
+      } else leave();
     } catch (error) {
       toast('error', errorMessage(error, '학생을 추가하지 못했습니다.'));
     } finally {
@@ -320,7 +334,10 @@ function StudentsView({
     try {
       if (split.add.length > 0) takeList(await addMyStudents(split.add));
     } catch (error) {
+      // The remove went through: say so before the add's error.
+      toast('done', doneLine(0, split.remove.length));
       toast('error', errorMessage(error, '학생을 추가하지 못했습니다.'));
+      refocus.current = 'register';
       setPicks(split.add);
       setBusy(null);
       return;
@@ -374,7 +391,8 @@ function StudentsView({
               type="button"
               className="text-action mys-select"
               onClick={() => {
-                if (busy !== null) return;
+                // Not while a grey card is being added or the table saves (its popup would open over the mode).
+                if (busy !== null || adding !== null || tableEdits.saving) return;
                 if (selecting) leave();
                 else setSelecting(true);
               }}
@@ -443,6 +461,10 @@ function StudentsView({
             ))}
           </ul>
         )}
+        {/* Mounted before the first pick, so the first count is said (84.4). */}
+        <p className="visually-hidden" aria-live="polite">
+          {selecting && picks.length > 0 ? pickLine(split.add.length, split.remove.length) : ''}
+        </p>
         {selecting && picks.length > 0 && (
           <SelectBar
             faces={picks.flatMap((id) => byId.get(id) ?? [])}
@@ -453,6 +475,7 @@ function StudentsView({
             allShownPicked={shownIds.every((id) => picked.has(id))}
             busy={busy}
             removeButton={removeButton}
+            registerButton={registerButton}
             onSelectAll={() => setPicks(withShown(picks, shownIds))}
             onCancel={() => {
               if (busy === null) leave();

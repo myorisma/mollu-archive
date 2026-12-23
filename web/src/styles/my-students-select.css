@@ -194,19 +194,18 @@
   background: var(--face-ground);
 }
 
-.mys-pop-who {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .mys-pop-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
   white-space: nowrap;
 }
 
+.mys-pop-name.is-long {
+  font-size: var(--size-sm);
+}
+
 .mys-pop-added {
+  margin: 0;
+  padding-top: var(--space-1);
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 500;
@@ -233,6 +232,7 @@
 .mys-pop-head {
   float: left;
   padding: 0;
+  white-space: nowrap;
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
@@ -271,7 +271,13 @@
   width: 10rem;
 }
 
-/* 전무 레벨 at the end of the 전무 row: its word before the box. */
+/* 전무 레벨 under the 전무 stars: four 44px stars and the box do not share 232px. Its word before the box. */
+.mys-pop-level {
+  grid-column: 2 / -1;
+  justify-self: start;
+  margin-top: var(--space-2);
+}
+
 .mys-pop-level .mys-dialog-field {
   flex-direction: row;
   align-items: center;
@@ -289,9 +295,10 @@
   margin: 0;
 }
 
+/* 44px press areas (rules.md): five fit in 232px. */
 .mys-pop-stars .star-pick-s {
-  width: 36px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 
 .mys-pop-stars .star-pick-s > i {
@@ -334,15 +341,20 @@
   }
 
   .mys-pop .mys-dialog-body {
-    padding-inline: var(--space-4);
+    padding-inline: var(--space-3);
   }
 
   .mys-pop .mys-dialog-actions {
-    padding-inline: var(--space-4);
+    padding-inline: var(--space-3);
   }
 
   .mys-pop .mys-dialog-fields .mys-dialog-field {
     width: auto;
     flex: 1;
+  }
+
+  /* 320: five 44px stars need 220px; after a 4rem head (능력 개방 whole) 224 are left. */
+  .mys-pop-row {
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
   }
 }
