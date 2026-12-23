@@ -478,6 +478,8 @@ test('a pressed 페스 keeps its edge and still shows the focus ring', async ({ 
   await expect(cards(page)).toHaveCount(STUDENTS.length);
   const group = sidePanel(page).getByRole('group', { name: '모집 유형' });
   const fes = group.getByRole('button', { name: '페스' });
+  // Playwright's WebKit on Windows does not land Tab back on the part (as in rail.spec.ts).
+  test.skip(test.info().project.name === 'webkit', 'WebKit Tab quirk');
   await fes.click();
   // Back and forth by keyboard, so the focus is :focus-visible.
   await page.keyboard.press('Shift+Tab');
@@ -524,6 +526,7 @@ test.describe('forced colours', () => {
     const fes = sidePanel(page)
       .getByRole('group', { name: '모집 유형' })
       .getByRole('button', { name: '페스' });
+    test.skip(test.info().project.name === 'webkit', 'WebKit Tab quirk (rail.spec.ts)');
     await fes.click();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
