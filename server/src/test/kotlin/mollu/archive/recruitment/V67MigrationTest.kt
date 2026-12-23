@@ -205,7 +205,9 @@ class V67MigrationTest {
 
         assertEquals(
             listOf("1 2 99999 99999 99999"),
-            rows("select user_id, period_id, gem_pulls, ticket_pulls, free_pulls from $schema.recruitment_period_splits"),
+            rows(
+                "select user_id, period_id, gem_pulls, ticket_pulls, free_pulls from $schema.recruitment_period_splits",
+            ),
         )
     }
 }
