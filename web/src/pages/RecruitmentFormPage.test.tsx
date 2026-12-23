@@ -789,7 +789,9 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
     await click(screen.getByRole('button', { name: '티켓·무료 나눠 적기' }));
     type('다른 티켓', '75');
     expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 0개');
-    const warning = within(pullsPart()).getByText('티켓·무료로 적은 횟수가 모집 횟수보다 많아요.');
+    const warning = within(pullsPart()).getByText(
+      '마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.',
+    );
     expect(warning.closest('li')?.className).toBe('rr-warning');
     expect(pullsPart().textContent).toContain(
       '이 기간 청휘석은 0개로 계산했어요. 다른 티켓과 무료 횟수를 확인해 주세요.',
@@ -797,6 +799,38 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
     // It never blocks the save.
     await click(screen.getByRole('button', { name: '저장' }));
     expect(putOf(server)).toMatchObject({ pulls: 80, gemPulls: 5, ticketPulls: 75, freePulls: 0 });
+  });
+
+  it('warns when the mileage ticket makes up the rest: 80 pulls, all 80 on other tickets', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '80');
+    await click(screen.getByRole('button', { name: '티켓·무료 나눠 적기' }));
+    type('다른 티켓', '80');
+    expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 0개');
+    expect(
+      within(pullsPart()).getByText(
+        '마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.',
+      ),
+    ).toBeTruthy();
+    // The fold toggle stays as it is while nothing forces it open.
+    expect(
+      screen.getByRole('button', { name: '티켓·무료 나눠 적기' }).getAttribute('aria-disabled'),
+    ).toBeNull();
+  });
+
+  it('keeps the fold open, its toggle off, while 다른 티켓 has an error', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    const fold = screen.getByRole('button', { name: '티켓·무료 나눠 적기' });
+    await click(fold);
+    type('다른 티켓', '20');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(fold.getAttribute('aria-disabled')).toBe('true');
+    await click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('textbox', { name: '다른 티켓' })).toBeTruthy();
   });
 
   it('shows the member’s own split of an overridden period with 직접 입력한 값', async () => {
@@ -833,6 +867,33 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
       ticketPulls: 30,
       freePulls: 10,
     });
+  });
+
+  it('carries the pulls to a banner before 2026-11-10 with no 청휘석 below 0', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment/banners?*': () =>
+        Response.json({
+          hasMore: false,
+          periods: [
+            { id: 10, startsAt: FRESH.startsAt, endsAt: FRESH.endsAt, banners: [FRESH] },
+            { id: 20, startsAt: OLD.startsAt, endsAt: OLD.endsAt, banners: [OLD] },
+          ],
+        }),
+      'GET /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: OLD, prefill: { value: null } })),
+      'PUT /api/v1/me/recruitment/records/5': () => Response.json(page({ banner: OLD })),
+    });
+    await open('/me/recruitment/new');
+    await click(screen.getAllByRole('radio')[0]);
+    type('모집', '10');
+    await click(screen.getByRole('button', { name: '티켓·무료 나눠 적기' }));
+    type('다른 티켓', '20');
+    await click(screen.getByRole('button', { name: '바꾸기' }));
+    await click(screen.getAllByRole('radio')[1]);
+    expect(screen.getByRole('textbox', { name: '청휘석' })).toHaveProperty('value', '0');
+    expect(screen.getByRole('textbox', { name: '티켓' })).toHaveProperty('value', '20');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).toMatchObject({ gemPulls: 0, ticketPulls: 20, freePulls: 0 });
   });
 
   it('refuses 다른 티켓 and 무료 above the banner’s own pulls at the field', async () => {
