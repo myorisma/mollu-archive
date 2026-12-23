@@ -9,13 +9,13 @@ import org.springframework.boot.test.context.SpringBootTest
 import javax.sql.DataSource
 import kotlin.test.assertEquals
 
-/** V71 (spec 11.1 "Exception: event currency names"): the currency names ship taken down. */
+/** V70 (spec 11.1 "Exception: event currency names"): the currency names ship taken down. */
 @SpringBootTest
-class V71MigrationTest {
+class V70MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val schema = "${TestDatabase.schema}_v71_currencies"
+    private val schema = "${TestDatabase.schema}_v70_currencies"
 
     @AfterEach
     fun dropSchema() {
@@ -23,13 +23,13 @@ class V71MigrationTest {
     }
 
     @Test
-    fun `V71 inserts the game_text_hidden currencies flag`() {
+    fun `V70 inserts the game_text_hidden currencies flag`() {
         Flyway
             .configure()
             .dataSource(dataSource)
             .schemas(schema)
             .defaultSchema(schema)
-            .target("71")
+            .target("70")
             .load()
             .migrate()
 
