@@ -220,7 +220,7 @@ class CouponApiTest : TacticDbTest() {
         val pool = Executors.newFixedThreadPool(2)
         try {
             dataSource.connection.use { holder ->
-                holder.createStatement().use { it.execute("select pg_advisory_lock(hashtext('${Coupons.LOCK_KEY}'))") }
+                holder.createStatement().use { it.execute("select pg_advisory_lock(${Coupons.LOCK_KEY})") }
                 val saving =
                     pool.submit {
                         save(draft(url = URL_B, codes = listOf("TESTCODE2"))).andExpect { status { isOk() } }
@@ -232,7 +232,7 @@ class CouponApiTest : TacticDbTest() {
                     assertEquals(0, dsl.fetchCount(COUPONS, COUPONS.SOURCE_URL.eq(URL_B)))
                 } finally {
                     holder.createStatement().use {
-                        it.execute("select pg_advisory_unlock(hashtext('${Coupons.LOCK_KEY}'))")
+                        it.execute("select pg_advisory_unlock(${Coupons.LOCK_KEY})")
                     }
                 }
                 saving.get(10, TimeUnit.SECONDS)
@@ -259,7 +259,7 @@ class CouponApiTest : TacticDbTest() {
             }
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
         while (true) {
-            val blocked = dsl.fetchValue("select count(*) from pg_stat_activity where ? = any(pg_blocking_pids(pid))", pid)
+            val blocked = dsl.fetchValue(BLOCKED_BY, pid)
             if ((blocked as Number).toInt() >= count) return
             assertTrue(System.nanoTime() < deadline, "only $blocked of $count sessions waited for the lock")
             Thread.sleep(50)
@@ -541,6 +541,7 @@ class CouponApiTest : TacticDbTest() {
 
     private companion object {
         const val ADMIN = "/api/v1/admin/coupons"
+        const val BLOCKED_BY = "select count(*) from pg_stat_activity where ? = any(pg_blocking_pids(pid))"
         const val URL_A = "https://example.invalid/notice/1"
         const val URL_B = "https://example.invalid/notice/2"
         const val PICTURE = "coupons/picture/0123456789ab.webp"

@@ -52,12 +52,12 @@ class Coupons(
 ) {
     /** The admin writes, one at a time: the code check and the replace see the same table. */
     fun lock() {
-        dsl.execute("select pg_advisory_xact_lock(hashtext('$LOCK_KEY'))")
+        dsl.execute("select pg_advisory_xact_lock($LOCK_KEY)")
     }
 
     /** A member's mark waits for an admin write, so it never lands on a code that is being deleted. */
     private fun lockShared() {
-        dsl.execute("select pg_advisory_xact_lock_shared(hashtext('$LOCK_KEY'))")
+        dsl.execute("select pg_advisory_xact_lock_shared($LOCK_KEY)")
     }
 
     /**
@@ -359,8 +359,11 @@ class Coupons(
         ScheduleDraftJson.mapper.readValue(row.rewards!!.data(), REWARDS)
 
     companion object {
-        /** The advisory lock of the coupon writes (`pg_advisory_xact_lock(hashtext(…))`). */
-        const val LOCK_KEY = "coupons"
+        /**
+         * The SQL key of the coupon writes' advisory lock, per schema like the import's, so parallel test
+         * runs on one database never wait for each other.
+         */
+        const val LOCK_KEY = "hashtext('mollu.coupons:' || current_schema())"
 
         /**
          * `coupons.code` is a varchar(32); letters and digits only, so it is a safe path segment (AI pick).
