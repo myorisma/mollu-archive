@@ -211,7 +211,7 @@ class CouponApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `a save replaces the coupons of its address, keeps pictures and marks of kept codes, and drops the marks of dropped codes`() {
+    fun `a save replaces its address, keeps the pictures and marks of kept codes, drops the marks of others`() {
         save(draft(codes = listOf("TESTCODE1", "TESTCODE2"), picture = PICTURE)).andExpect {
             status { isOk() }
             jsonPath("$.replaced") { value(0) }
@@ -223,10 +223,12 @@ class CouponApiTest : TacticDbTest() {
 
         // TESTCODE2 dropped, TESTCODE3 new; TESTCODE1 comes without a picture, so it keeps its own.
         val response =
-            save(draft(codes = listOf("TESTCODE1", "TESTCODE3"))).andExpect {
-                status { isOk() }
-                jsonPath("$.replaced") { value(2) }
-            }.andReturn().response
+            save(draft(codes = listOf("TESTCODE1", "TESTCODE3")))
+                .andExpect {
+                    status { isOk() }
+                    jsonPath("$.replaced") { value(2) }
+                }.andReturn()
+                .response
         val saved = body(response)["notice"]["coupons"].items().associateBy { it["code"].asString() }
         assertEquals(PICTURE, saved.getValue("TESTCODE1")["pictureKey"].asString())
         assertEquals(PICTURE_SOURCE, saved.getValue("TESTCODE1")["pictureSourceUrl"].asString())
@@ -249,7 +251,14 @@ class CouponApiTest : TacticDbTest() {
         mark("TESTCODE1").andExpect { status { isNoContent() } }
         mark("OTHERCODE").andExpect { status { isNoContent() } }
 
-        val list = body(mockMvc.get(ADMIN) { with(admin()) }.andExpect { status { isOk() } }.andReturn().response)
+        val list =
+            body(
+                mockMvc
+                    .get(ADMIN) { with(admin()) }
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response,
+            )
         assertEquals(listOf(URL_B, URL_A), list["notices"].items().map { it["sourceUrl"].asString() })
         val codes = list["notices"][1]["coupons"].items().map { it["code"].asString() }
         assertEquals(listOf("TESTCODE1", "TESTCODE2"), codes)

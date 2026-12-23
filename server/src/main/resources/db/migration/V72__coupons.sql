@@ -24,8 +24,11 @@ create table coupons (
   constraint coupons_picture_source_url_check check (picture_source_url like 'https://%'),
   constraint coupons_picture_pair_check check ((picture_key is null) = (picture_source_url is null))
 );
--- A code is one code in any case (AI pick): "ABC" and "abc" collide.
+-- A code is one code in any case (AI pick): "ABC" and "abc" collide. The jOOQ parser cannot read an
+-- expression index; the generated code loses nothing without it.
+/* [jooq ignore start] */
 create unique index coupons_code_key on coupons (lower(code));
+/* [jooq ignore stop] */
 -- The admin list and the replace go by notice; the public list by period.
 create index coupons_source_url_idx on coupons (source_url);
 create index coupons_ends_at_idx on coupons (ends_at);

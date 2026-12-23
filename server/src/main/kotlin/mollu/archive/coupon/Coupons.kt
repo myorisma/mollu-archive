@@ -308,7 +308,10 @@ class Coupons(
         lockShared()
         val at = now.atOffset(ZoneOffset.UTC)
         val open =
-            COUPONS.STARTS_AT.le(at).and(COUPONS.ENDS_AT.gt(at)).and(DSL.lower(COUPONS.CODE).eq(code.lowercase()))
+            COUPONS.STARTS_AT
+                .le(at)
+                .and(COUPONS.ENDS_AT.gt(at))
+                .and(DSL.lower(COUPONS.CODE).eq(code.lowercase()))
         if (!dsl.fetchExists(COUPONS, open)) throw CouponNotFoundException()
         dsl
             .insertInto(MEMBER_COUPON_CHECKS)
