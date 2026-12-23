@@ -5,6 +5,7 @@ import mollu.archive.jooq.tables.references.GAME_EVENTS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventIds
 import mollu.archive.schedule.KST
+import mollu.archive.schedule.openEnd
 import mollu.archive.tactic.document.CodeValue
 import org.jooq.DSLContext
 import org.slf4j.LoggerFactory
@@ -19,13 +20,15 @@ import java.time.format.DateTimeFormatter
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.writeLines
 
-/** One Korean event run: its own ID (a rerun 10000 + the event ID), name and Korean period. */
+/** One Korean event run: its own ID (a rerun 10000 + the event ID), name and Korean period (end null: no end). */
 data class EventRun(
     val eventId: Int,
     val name: String?,
     val startsAt: Instant,
-    val endsAt: Instant,
-)
+    val endsAt: Instant?,
+) {
+    fun endedBy(at: Instant) = endsAt != null && endsAt <= at
+}
 
 /** How the proposal was reached (old rule and banner pictures plan 4.3). */
 enum class EventMatchRule(
@@ -66,7 +69,7 @@ object RecruitmentEventMatch {
             runs
                 .filter {
                     !day.isBefore(it.startsAt.atOffset(KST).toLocalDate()) &&
-                        !day.isAfter(it.endsAt.atOffset(KST).toLocalDate())
+                        (it.endsAt == null || !day.isAfter(it.endsAt.atOffset(KST).toLocalDate()))
                 }.sortedWith(compareBy({ it.startsAt }, { it.eventId }))
         if (holding.isEmpty()) return EventMatch(null, EventMatchRule.NONE, holding)
         if (holding.size == 1) return EventMatch(holding.single().eventId, EventMatchRule.ONE, holding)
@@ -121,7 +124,8 @@ class RecruitmentEventProposal(
                     eventId = if (r.value2() == RERUN) id + EventIds.RERUN_ID_OFFSET else id,
                     name = r.value3(),
                     startsAt = r.value4()!!.toInstant(),
-                    endsAt = r.value5()!!.toInstant(),
+                    // The import stores SchaleDB's "no end" as null; an older row may still hold the far-off close.
+                    endsAt = openEnd(r.value5()?.toInstant()),
                 )
             }
 
@@ -131,7 +135,7 @@ class RecruitmentEventProposal(
                 it.eventId,
                 it.rule,
                 it.candidates,
-                it.candidates.any { run -> run.eventId == it.eventId && run.endsAt <= startsAt.toInstant() },
+                it.candidates.any { run -> run.eventId == it.eventId && run.endedBy(startsAt.toInstant()) },
             )
         }
 
@@ -214,13 +218,15 @@ class RecruitmentEventProposal(
     ): String {
         val notes =
             match.candidates
-                .map { "${it.eventId} ${it.name ?: "?"} (${time(it.startsAt)} – ${time(it.endsAt)})" }
-                .toMutableList()
+                .map {
+                    val end = it.endsAt?.let(::time) ?: "no end"
+                    "${it.eventId} ${it.name ?: "?"} (${time(it.startsAt)} – $end)"
+                }.toMutableList()
         if (proposed != null) {
             val rerunRun = proposed.eventId in EventIds.RERUN_IDS
             if (row.rerun && !rerunRun) notes += "marked 복각, but the run is a first run"
             if (!row.rerun && rerunRun) notes += "not marked 복각, but the run is a rerun"
-            if (proposed.endsAt <= row.start.toInstant()) notes += "the run ended before the banner started"
+            if (proposed.endedBy(row.start.toInstant())) notes += "the run ended before the banner started"
         }
         return notes.joinToString("; ").ifEmpty { "—" }
     }
