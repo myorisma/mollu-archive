@@ -365,7 +365,7 @@ describe('the members’ specs', () => {
         '학생',
         'Lv',
         '성급',
-        '전용무기 레벨',
+        '전무 레벨',
         '스킬 EX/기본/강화/서브',
         '장비',
         '애용품',
@@ -375,7 +375,7 @@ describe('the members’ specs', () => {
       [
         '시험학생일',
         '—없음',
-        '35성, 전용무기 3성',
+        '35성, 전무 3성',
         '—없음',
         '5/10/—/—',
         '—없음',
@@ -396,7 +396,7 @@ describe('the members’ specs', () => {
     expect(star?.getAttribute('aria-hidden')).toBe('true');
     // The unique weapon's 3 over the student's 5, as on the card.
     expect(star?.querySelector('.fcard-star.is-weapon .fcard-digit')?.textContent).toBe('3');
-    expect(first.querySelector(':scope > .visually-hidden')?.textContent).toBe('5성, 전용무기 3성');
+    expect(first.querySelector(':scope > .visually-hidden')?.textContent).toBe('5성, 전무 3성');
     // No star grade: the dash, no box.
     expect(second.querySelector('.spec-star')).toBeNull();
     expect(second.textContent).toBe('—없음');
@@ -440,7 +440,7 @@ describe('the members’ specs', () => {
     const rows = [...container.querySelectorAll('.spec-details tbody tr')].map((row) =>
       [...row.querySelectorAll('td')].map((cell) => cell.textContent),
     );
-    const top = ['90', '45성, 전용무기 4성', 'Lv60', '5/10/10/10', 'T10 T10 T10'];
+    const top = ['90', '45성, 전무 4성', 'Lv60', '5/10/10/10', 'T10 T10 T10'];
     expect(rows[0]).toEqual([...top, '2단계', '—없음', '—없음']);
     expect(rows[1]).toEqual([...top, '—없음', '—없음', '—없음']);
     // The cards take the 퍼펙트 star too: the weapon's 4.

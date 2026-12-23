@@ -11,7 +11,7 @@ import { CardStar, shownStar } from './FormationCard';
 const COLUMNS: readonly { key: keyof SpecRow; head: string; order?: string }[] = [
   { key: 'level', head: 'Lv' },
   { key: 'star', head: '성급' },
-  { key: 'weapon', head: '전용무기 레벨' },
+  { key: 'weapon', head: '전무 레벨' },
   { key: 'skills', head: '스킬', order: 'EX/기본/강화/서브' },
   { key: 'equipment', head: '장비' },
   { key: 'uniqueItem', head: '애용품' },

@@ -245,9 +245,7 @@ describe('the values (direction.md 67.3, the editor 성장 표 rules)', () => {
   it('names a card for a screen reader', () => {
     expect(cardLabel('아루', undefined)).toBe('아루, 미보유, 눌러서 보유로 추가');
     expect(cardLabel('아루', mine(1, { spec: { star: 5 } }))).toBe('아루, ★5');
-    expect(cardLabel('아루', mine(1, { spec: { star: 5, weaponStar: 3 } }))).toBe(
-      '아루, 전용무기 ★3',
-    );
+    expect(cardLabel('아루', mine(1, { spec: { star: 5, weaponStar: 3 } }))).toBe('아루, 전무 ★3');
     expect(cardLabel('아루', mine(1))).toBe('아루');
   });
 });

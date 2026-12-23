@@ -90,25 +90,47 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(main.querySelector('.future-help')).not.toBeNull();
   });
 
-  it('keeps the intro open when the pointer that opened it clicks the "?" (QA of PR 255)', async () => {
+  it('opens the intro on a click only, not on hover (user 2026-12-23)', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
     const help = within(main).getByRole('button', { name: '미래시 도움말' });
     const note = () => main.querySelector<HTMLElement>('.future-help');
 
-    // A mouse hovers (it opens), then clicks at a human pace: the click makes it a press, open.
+    // A mouse resting on the "?" opens nothing.
     fireEvent.pointerEnter(help, { pointerType: 'mouse' });
+    fireEvent.pointerOver(help, { pointerType: 'mouse' });
+    expect(note()).toBeNull();
+    expect(help.getAttribute('aria-expanded')).toBe('false');
+    // A click opens it; leaving does not close it; a second click does.
     fireEvent.pointerDown(help, { pointerType: 'mouse' });
-    act(() => help.focus());
-    fireEvent.pointerUp(help, { pointerType: 'mouse' });
     fireEvent.click(help);
     expect(note()).not.toBeNull();
-    // A press now: leaving does not close it, a second click does.
     fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
     expect(note()).not.toBeNull();
     fireEvent.pointerDown(help, { pointerType: 'mouse' });
     fireEvent.click(help);
+    expect(note()).toBeNull();
+  });
+
+  it('closes the intro on a press anywhere but the "?" and the bubble, the title too (2026-12-23)', async () => {
+    stubFetch(json(sampleForecast()));
+    render(<App />);
+    const main = screen.getByRole('main');
+    const help = within(main).getByRole('button', { name: '미래시 도움말' });
+    const note = () => main.querySelector<HTMLElement>('.future-help');
+
+    fireEvent.click(help);
+    // A press inside the bubble keeps it (its words can be selected).
+    fireEvent.pointerDown(note() as HTMLElement, { pointerType: 'mouse' });
+    expect(note()).not.toBeNull();
+    // The h1 and the rest of the title row are outside it: the old rule kept the bubble open there.
+    fireEvent.pointerDown(within(main).getByRole('heading', { level: 1 }), {
+      pointerType: 'mouse',
+    });
+    expect(note()).toBeNull();
+    fireEvent.click(help);
+    fireEvent.pointerDown(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
     expect(note()).toBeNull();
   });
 
@@ -131,7 +153,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(note()).toBeNull();
   });
 
-  it('opens the intro on hover and a press, and closes it (52.8)', async () => {
+  it('opens the intro on a press, and closes it (52.8)', async () => {
     stubFetch(json(sampleForecast()));
     render(<App />);
     const main = screen.getByRole('main');
@@ -140,7 +162,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
 
     // The bubble: a note the button controls, one paragraph per sentence, the words unchanged and
     // "1~3주 어긋날" kept together.
-    fireEvent.pointerEnter(help, { pointerType: 'mouse' });
+    fireEvent.click(help);
     expect(help.getAttribute('aria-expanded')).toBe('true');
     expect(note()?.getAttribute('role')).toBe('note');
     expect(help.getAttribute('aria-controls')).toBe(note()?.id);
@@ -150,16 +172,8 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '이벤트 기간 및 상세 내용은 상이할 수 있습니다.',
     ]);
     expect(note()?.querySelector('.future-intro-keep')?.textContent).toBe('1~3주 어긋날');
-    // Leaving with the pointer closes a hover.
-    fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'mouse' });
-    expect(note()).toBeNull();
 
-    // A tap opens it and leaving does not close it; a second press closes it, and so does a press
-    // outside.
-    fireEvent.pointerDown(help, { pointerType: 'touch' });
-    act(() => help.focus());
-    fireEvent.click(help);
-    expect(note()).not.toBeNull();
+    // A tap: leaving does not close it; a second press closes it, and so does a press outside.
     fireEvent.pointerLeave(help.closest('.future-title') as HTMLElement, { pointerType: 'touch' });
     expect(note()).not.toBeNull();
     fireEvent.pointerDown(help, { pointerType: 'touch' });
@@ -184,7 +198,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '2027년 1월',
     ]);
     expect(rows('진행 중')).toEqual([
-      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
+      '11/24 ~ 12/84일 남음이벤트확정복각시험 이벤트 하나Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
       '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외 방어 타입 경장',
       '11/24부터메인 스토리확정1부 Vol.5 3장',
     ]);
@@ -255,6 +269,25 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     ]);
     fireEvent.error(banners[0]);
     expect(container.querySelector('.future-banner')).toBeNull();
+  });
+
+  // direction.md 77: the run is a small soft tag in the kind row, after 확정; a first run has none.
+  it("puts an event's run as a tag in its kind row, not in its name", async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const kinds = [...container.querySelectorAll('.future-row.k-event .future-kind')];
+    const rerun = kinds.find((each) => each.textContent?.includes('복각'));
+    expect([...(rerun?.children ?? [])].map((each) => each.textContent)).toEqual([
+      '이벤트',
+      '확정',
+      '복각',
+    ]);
+    expect(rerun?.lastElementChild?.className).toBe('plate-tag is-archive is-soft is-s is-plain');
+    const name = rerun?.parentElement?.querySelector('.future-name');
+    expect(name?.textContent).toBe('시험 이벤트 하나');
+    expect(kinds.filter((each) => each.querySelector('.plate-tag.is-archive'))).toHaveLength(1);
   });
 
   // 43.5 item 6: an event's free student is a tile before its pickups, the band saying 배포.
@@ -389,6 +422,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       const tab = zone.querySelector('.pickup-tab');
       expect(tab?.tagName).toBe('SPAN');
       expect(tab?.textContent).toBe('Pick Up!');
+      expect(tab?.classList.contains('pickup-word')).toBe(true);
       expect(zone.firstElementChild).toBe(tab);
       const sticker = zone.querySelector('.portrait .pickup-new');
       expect(sticker?.tagName).toBe('SPAN');
@@ -638,20 +672,20 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       expect(bar.textContent).toMatch(/\([^,()]+, \d+\/\d+( ~ \d+\/\d+|부터)\)$/);
     }
     // It began before the span: drawn from the first day, a hidden "‹" first, the real dates kept.
-    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 · 복각 (이벤트, 11/24 ~ 12/8)');
+    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 (이벤트 복각, 11/24 ~ 12/8)');
     expect(bars[0].className).toContain('is-before');
     expect(bars[0].querySelector('.future-bar-label > [aria-hidden="true"]')?.textContent).toBe(
       '‹ ',
     );
   });
 
-  it('names the four lanes and keeps a pickup out of the timeline but in the list (2026-12-22)', async () => {
+  it('names the five lanes and keeps a pickup out of the timeline but in the list (2026-12-23)', async () => {
     stubFetch(json(sampleForecast()));
     const { container } = render(<App />);
 
     const band = await screen.findByRole('region', { name: '8주 일정' });
     expect([...band.querySelectorAll('.future-lane-name')].map((name) => name.textContent)).toEqual(
-      ['이벤트', '총력전·대결전', '제약해제결전', '기타'],
+      ['이벤트', '메인 스토리', '총력전·대결전', '종합전술시험', '제약해제결전'],
     );
     expect(band.querySelector('.future-bar.k-pickup')).toBeNull();
     expect(band.textContent).not.toContain('시험학생라');

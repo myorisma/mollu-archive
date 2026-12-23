@@ -4,10 +4,11 @@ import { item, sampleForecast } from '../src/testing/forecastFixtures';
 import { applyDarkTheme } from './theme-attribute';
 
 // 업데이트 소식's Korean notice that opens into its items (direction.md 71.6; home update news plan
-// 5.1), in Chromium and WebKit: the newest notice with items open until its last start, the 점검
-// line and the start groups, no sideways scroll and no name cut at 1920, 1440, 390 and 320, light
-// and dark; the native disclosure by keyboard; the 한국 and 일본 blocks together (no stretched gap
-// between them). Made-up names, titles and pictures only.
+// 5.1), in Chromium and WebKit: every notice closed on load, its title the outside link and its own
+// toggle (user 2026-12-23), the 점검 line and the start groups, no sideways scroll and no name cut
+// at 1920, 1440, 390 and 320, light and dark; the toggle by keyboard; the 한국 and 일본 blocks
+// together (no stretched gap between them); opening one never moves the left column. Made-up
+// names, titles and pictures only.
 
 type NewsItem = Home['updateNews']['kr'][number];
 type Entry = NewsItem['entries'][number];
@@ -129,6 +130,7 @@ function home(jp: 'three' | 'none' = 'three'): Home {
     mainStory: { kr: null, jp: null },
     tacticalChallengeNext: null,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
+    campaigns: [],
   };
 }
 
@@ -199,13 +201,17 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 900 });
       await open(page, home());
       const korea = page.getByRole('region', { name: /^한국\s?서버$/ });
-      const notes = korea.locator('details');
+      const notes = korea.locator('.home-note');
       await expect(notes).toHaveCount(2);
-      await expect(notes.nth(0)).toHaveJSProperty('open', true);
-      await expect(notes.nth(1)).toHaveJSProperty('open', false);
-      // The summary's name is the date, the whole title and the count.
-      await expect(notes.nth(0).locator('summary')).toHaveText(
-        /12월 21일\s*12\/22\(화\) 가짜 업데이트 상세 안내\s*8개/,
+      const toggles = korea.getByRole('button', { name: /항목/ });
+      await expect(toggles).toHaveCount(2);
+      await expect(toggles.nth(0)).toHaveAttribute('aria-expanded', 'false');
+      await toggles.nth(0).click();
+      await expect(toggles.nth(0)).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggles.nth(1)).toHaveAttribute('aria-expanded', 'false');
+      // The head is the date, the whole title and the count.
+      await expect(notes.nth(0).locator('.home-note-head')).toHaveText(
+        /12월 21일\s*12\/22\(화\) 가짜 업데이트 상세 안내\s*\(새 탭\)\s*8개$/,
       );
       await expect(notes.nth(0).locator('.home-note-maint')).toHaveText(
         '점검12월 22일 11:00 ~ 15:00',
@@ -218,12 +224,14 @@ for (const theme of ['light', 'dark'] as const) {
       // The plain notice and the Japanese ones stay 71.5 lines.
       await expect(korea.locator('.home-updates-lines > li:not(.home-note-line) a')).toHaveCount(1);
       await expect(
-        page.getByRole('region', { name: /^일본\s?서버$/ }).locator('details'),
+        page.getByRole('region', { name: /^일본\s?서버$/ }).locator('.home-note'),
       ).toHaveCount(0);
-      // Each closed line is 44px tall (the phone target).
-      expect(Math.round((await notes.nth(1).locator('summary').boundingBox())?.height ?? 0)).toBe(
-        44,
-      );
+      // Each closed line is 44px tall, and its toggle a 44px target (the phone target).
+      expect(
+        Math.round((await notes.nth(1).locator('.home-note-head').boundingBox())?.height ?? 0),
+      ).toBe(44);
+      const toggleBox = await toggles.nth(1).boundingBox();
+      expect(Math.min(toggleBox?.width ?? 0, toggleBox?.height ?? 0)).toBeGreaterThanOrEqual(44);
 
       // Each row is one column inside its kind strip: the top line, the name, the chips and the
       // sub line all start at the row's content edge and span its width; no rule above a row.
@@ -258,10 +266,8 @@ for (const theme of ['light', 'dark'] as const) {
           if (name === 'home-note-top') expect(Number(right), part).toBe(0);
         }
       }
-      // "공식 공지" is 2xs Bold, 44px tall under a 40rem window and 28px from 40rem.
-      const source = notes.nth(0).locator('.home-note-src');
-      expect(await source.evaluate((link) => getComputedStyle(link).fontSize)).toBe('12px');
-      expect(Math.round((await source.boundingBox())?.height ?? 0)).toBe(width < 640 ? 44 : 28);
+      // No foot link in the body: the title goes to the notice (design 79.3).
+      await expect(notes.nth(0).locator('.home-note-body a')).toHaveCount(0);
 
       const measured = await measure(page);
       console.log(`MEASURE ${width} ${theme}: ${JSON.stringify(measured)}`);
@@ -283,16 +289,23 @@ for (const width of [390, 320]) {
     const data = home();
     data.updateNews.kr[0].names.events[0].name = LONG_EVENT;
     await open(page, data);
-    const names = await page.locator('details[open] .home-note-name').evaluateAll((each) =>
-      each.map((name) => ({
-        title: name.getAttribute('title'),
-        text: name.textContent,
-        lines: Math.round(
-          name.getBoundingClientRect().height /
-            Number.parseFloat(getComputedStyle(name).lineHeight),
-        ),
-      })),
-    );
+    await page
+      .getByRole('region', { name: /^한국\s?서버$/ })
+      .getByRole('button')
+      .first()
+      .click();
+    const names = await page
+      .locator('.home-note-body:not([hidden]) .home-note-name')
+      .evaluateAll((each) =>
+        each.map((name) => ({
+          title: name.getAttribute('title'),
+          text: name.textContent,
+          lines: Math.round(
+            name.getBoundingClientRect().height /
+              Number.parseFloat(getComputedStyle(name).lineHeight),
+          ),
+        })),
+      );
     expect(names.map((name) => name.text)).toContain(LONG_EVENT);
     for (const name of names) {
       expect(name.lines, name.text ?? '').toBe(1);
@@ -303,22 +316,112 @@ for (const width of [390, 320]) {
   });
 }
 
-test('71.6: every notice is closed once the last start has passed, and opens by keyboard', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  // 12월 29일 11:00 in Korea: the notice's last start.
-  await open(page, home(), '2026-12-29T02:00:00Z');
-  const notes = page.getByRole('region', { name: /^한국\s?서버$/ }).locator('details');
-  await expect(notes.nth(0)).toHaveJSProperty('open', false);
-  await expect(notes.nth(1)).toHaveJSProperty('open', false);
-  const summary = notes.nth(0).locator('summary');
-  await summary.focus();
-  await page.keyboard.press('Enter');
-  await expect(notes.nth(0)).toHaveJSProperty('open', true);
-  await page.keyboard.press('Space');
-  await expect(notes.nth(0)).toHaveJSProperty('open', false);
-});
+// User 2026-12-23: "드롭다운 기본으로 모두 닫아놔. / 드롭다운 있는 메뉴도 폰트를 누르면 아웃링크로 보내.
+// / 아웃링크 마우스 반응이되는 영역은 폰트만".
+for (const at of ['2026-12-16T03:00:00Z', '2026-12-29T02:00:00Z']) {
+  test(`71.6 at ${at}: every notice is closed, its title goes out in a new tab, its toggle works by keyboard`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, home(), at);
+    const korea = page.getByRole('region', { name: /^한국\s?서버$/ });
+    const toggles = korea.getByRole('button', { name: /항목/ });
+    await expect(toggles).toHaveCount(2);
+    for (const toggle of await toggles.all()) {
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    }
+    await expect(korea.locator('.home-note-body:not([hidden])')).toHaveCount(0);
+
+    // The title of a notice that opens is the outside link, as on a plain line.
+    const title = korea.locator('.home-note').first().getByRole('link').first();
+    await expect(title).toHaveAttribute('href', `${KR}3`);
+    await expect(title).toHaveAttribute('target', '_blank');
+    await expect(title).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(title.locator('svg.external-icon')).toHaveCount(1);
+
+    // The link area is the words only: on every line the link is narrower than its row.
+    const spans = await page.locator('.home-updates-lines > li').evaluateAll((lines) =>
+      lines.map((line) => {
+        const link = line.querySelector('a') as HTMLElement;
+        const head = (line.querySelector('.home-note-head') ?? line) as HTMLElement;
+        const row = head.getBoundingClientRect();
+        const box = link.getBoundingClientRect();
+        const time = head.querySelector('time')?.getBoundingClientRect();
+        const words = link.querySelector('.home-updates-title') as HTMLElement;
+        const cut = words.scrollWidth > words.clientWidth;
+        return { link: box.width, free: row.right - (time?.right ?? row.left), cut };
+      }),
+    );
+    expect(spans).toHaveLength(6);
+    // A title cut with "…" fills its column; every other link ends with its words.
+    const whole = spans.filter((span) => !span.cut);
+    expect(whole.length).toBeGreaterThanOrEqual(1);
+    for (const span of whole) expect(span.link).toBeLessThan(span.free - 8);
+
+    // A click on the title opens a new tab and leaves the home where it is.
+    await page
+      .context()
+      .route(`${KR}3`, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<title>notice</title>' }),
+      );
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), title.click()]);
+    await tab.close();
+    expect(new URL(page.url()).pathname).toBe('/');
+    await expect(toggles.nth(0)).toHaveAttribute('aria-expanded', 'false');
+
+    // Enter and Space on the toggle open and close it.
+    await toggles.nth(0).focus();
+    await page.keyboard.press('Enter');
+    await expect(toggles.nth(0)).toHaveAttribute('aria-expanded', 'true');
+    await expect(korea.locator('.home-note-body:not([hidden])')).toHaveCount(1);
+    await page.keyboard.press('Space');
+    await expect(toggles.nth(0)).toHaveAttribute('aria-expanded', 'false');
+    await expect(korea.locator('.home-note-body:not([hidden])')).toHaveCount(0);
+  });
+}
+
+// User 2026-12-23: "업데이트 소식: 드롭다운을 열면 전술 대회 영역이 아래로 밀려나". Each column is its own
+// stack: opening a notice on the right never moves a panel on the left.
+for (const width of [1280, 1440, 1920]) {
+  test(`71.6 at ${width}: opening a notice leaves 전술 대회 where it is`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, home());
+    const place = () =>
+      page.evaluate(() => {
+        const box = (selector: string) => {
+          const at = document.querySelector(selector)?.getBoundingClientRect();
+          return at ? { top: at.top + window.scrollY, left: at.left, width: at.width } : null;
+        };
+        return {
+          tactical: box('.home-left > :last-child'),
+          battle: box('.home-left > :first-child'),
+          stack: box('.home-stack'),
+        };
+      });
+    const closed = await place();
+    expect(closed.tactical).not.toBeNull();
+    expect(closed.stack).not.toBeNull();
+    await page
+      .getByRole('region', { name: /^한국\s?서버$/ })
+      .getByRole('button')
+      .first()
+      .click();
+    const opened = await place();
+    expect(Math.abs((opened.tactical?.top ?? 0) - (closed.tactical?.top ?? 0))).toBeLessThanOrEqual(
+      0.5,
+    );
+    expect(Math.abs((opened.battle?.top ?? 0) - (closed.battle?.top ?? 0))).toBeLessThanOrEqual(
+      0.5,
+    );
+    // Order and widths stay: the left column first and twice as wide (2fr 1fr, 24px apart).
+    for (const at of [closed, opened]) {
+      expect((at.stack?.left ?? 0) > (at.tactical?.left ?? 0)).toBe(true);
+      const left = at.tactical?.width ?? 0;
+      const right = at.stack?.width ?? 0;
+      expect(Math.abs(left - 2 * right)).toBeLessThanOrEqual(1);
+    }
+  });
+}
 
 // QA's finding on 71.5: in the right stack the blocks stood apart by the stretched height. They
 // stay together now, with the leftover under 일본; the stack still ends with the left column while
@@ -351,7 +454,7 @@ for (const width of [1920, 1440]) {
       // Open: the stack grows past the left column, whose last panel keeps its own height.
       await page
         .getByRole('region', { name: /^한국\s?서버$/ })
-        .locator('summary')
+        .getByRole('button')
         .first()
         .click();
       const opened = await bottoms();

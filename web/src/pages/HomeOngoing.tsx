@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
-import { Tag } from '../components/Tag';
+import { RunTag, Tag } from '../components/Tag';
 import {
   dayLabel,
   dDay,
@@ -90,9 +90,13 @@ export function HomePanel({
   );
 }
 
-/** The dashed "예상" mark after a kind tag or a title (design 62.5). */
+/** "예상" after a kind tag or a title: the shared tag, soft, muted (design 79.4). */
 function Guess() {
-  return <span className="home-guess">예상</span>;
+  return (
+    <Tag tone="muted" look="soft" size="s">
+      예상
+    </Tag>
+  );
 }
 
 /**
@@ -146,11 +150,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
           />
         )}
         <div className="home-hero-text">
-          <p className="home-hero-tag">
-            <Tag tone="info" look="soft" size="s">
-              {KIND_LABELS.event}
-            </Tag>
-          </p>
+          <HeroTags run={event?.runType} />
           <h3 className="home-hero-name" title={name}>
             {name}
           </h3>
@@ -171,11 +171,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
         </div>
       )}
       <div className="home-hero-panel">
-        <p className="home-hero-tag">
-          <Tag tone="info" look="soft" size="s">
-            {KIND_LABELS.event}
-          </Tag>
-        </p>
+        <HeroTags run={event?.runType} />
         <h3 className="home-hero-name" title={name}>
           {name}
         </h3>
@@ -192,13 +188,30 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
   );
 }
 
+/** The hero's tag row (direction.md 77): 이벤트, then the run's tag. */
+function HeroTags({ run }: { run: string | undefined }) {
+  return (
+    <p className="home-hero-tag">
+      <Tag tone="info" look="soft" size="s">
+        {KIND_LABELS.event}
+      </Tag>
+      <RunTag run={run} size="s" />
+    </p>
+  );
+}
+
 /** A pickup group's line (design 62.7 "Which event"): the event's name + " 픽업", then its run. */
 function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
   const run = pickupRunLine(group, now);
   const title = group.eventName && `${group.eventName} 픽업`;
   return (
     <span className="home-pickup-line">
-      {title && <b title={title}>{title}</b>}
+      {title && (
+        <span className="home-pickup-name">
+          <b title={title}>{title}</b>
+          <RunTag run={group.eventRun} />
+        </span>
+      )}
       {run && <small>{run}</small>}
     </span>
   );
@@ -284,7 +297,13 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
           <details className="home-pickups-next">
             <summary>
               <span className="home-pickups-title">
-                다음 모집 예정{next.some((group) => group.state === 'forecast') && <Guess />}
+                다음 모집 예정
+                {next.some((group) => group.state === 'forecast') && (
+                  <>
+                    {' '}
+                    <Guess />
+                  </>
+                )}
               </span>
               {next.map((group) => (
                 <span className="home-pickup-sum" key={groupKey(group)}>

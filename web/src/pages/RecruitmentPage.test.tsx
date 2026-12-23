@@ -130,6 +130,31 @@ describe('the list', () => {
     expect(screen.queryByText('반천장까지 100')).toBeNull();
   });
 
+  it('links the guide in the h1 row, before 기록하기, in the same tab (72.8)', async () => {
+    serve();
+    await open('/me/recruitment');
+    const link = screen.getByRole('link', { name: '모집 규칙 안내' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+    expect(link.getAttribute('target')).toBeNull();
+    const group = link.parentElement as HTMLElement;
+    expect(
+      within(group)
+        .getAllByRole('link')
+        .map((each) => each.textContent),
+    ).toEqual(['모집 규칙 안내', '기록하기']);
+  });
+
+  it('links the guide while signed out too: the guide is public (72.8)', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => problem(500),
+      'GET /api/v1/signup': () => Response.json(signupStatus()),
+    });
+    await open('/me/recruitment');
+    expect(screen.getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeTruthy();
+    const link = screen.getByRole('link', { name: '모집 규칙 안내' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+  });
+
   it('shows the stacks, the period with its mileage, and a card per record', async () => {
     serve();
     await open('/me/recruitment');
@@ -358,6 +383,7 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       items.map((item) => item.querySelector('.portrait-name')?.getAttribute('title')),
     ).toEqual(['학생가(수영복)', '코토네']);
     expect(items[0].textContent).toContain('Pick Up!');
+    expect(items[0].querySelector('.rr-pu.pickup-word')?.textContent).toBe('Pick Up!');
     expect(items[0].querySelector('.pickup-new')).not.toBeNull();
     expect(items[1].textContent).not.toContain('Pick Up!');
     expect(items[1].querySelector('.pickup-new')).toBeNull();

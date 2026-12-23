@@ -496,11 +496,8 @@ export type DescriptionPart =
 /**
  * A skill description as parts (68.7): SchaleDB's `<?n>` becomes the n-th parameter at [level] (its
  * last when the list is shorter), coloured; `<b:…>`, `<d:…>`, `<c:…>` and `<s:…>` are the buff,
- * debuff, crowd-control and special words.
- *
- * shortcut: the data has the marks' codes, not their Korean words (SchaleDB keeps those in a
- * localization file the import does not fetch), so the word drawn is the code. A Korean word needs
- * a server field and the spec 11.2 OK for that file.
+ * debuff, crowd-control and special words. The import puts the localization's Korean word in the
+ * mark; a key it has no word for keeps its code.
  */
 export function describeSkill(
   description: string,

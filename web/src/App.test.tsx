@@ -44,13 +44,17 @@ describe('App', () => {
     stubFetch({});
     render(<App />);
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('몰루 아카이브');
-    // In the footer, and on the home as its guide (direction.md 5.7); never in the header.
+    // The home's h1 is for screen readers only and the content starts with 지금 진행 중 (user
+    // 2026-12-23: "캡쳐 영역: 모두 지워. 바로 컨텐츠 오도록 / 설명은 이미 푸터에 있어").
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.textContent).toBe('몰루 아카이브');
+    expect(title.className).toContain('visually-hidden');
+    // In the footer only: never in the header, and no longer repeated on the home.
     expect(within(screen.getByRole('banner')).queryByText(/비공식 팬 사이트/)).toBeNull();
     expect(within(screen.getByRole('contentinfo')).getAllByText(/비공식 팬 사이트/)).toHaveLength(
       1,
     );
-    expect(within(screen.getByRole('main')).getAllByText(/비공식 팬 사이트/)).toHaveLength(1);
+    expect(within(screen.getByRole('main')).queryByText(/비공식 팬 사이트/)).toBeNull();
   });
 
   it('shows the logo as the home link, named by its label (direction.md 5.1)', () => {
@@ -110,9 +114,6 @@ describe('App', () => {
 
     const main = screen.getByRole('main');
     await within(main).findByRole('region', { name: '전투 콘텐츠' });
-    expect(main.querySelector('p')?.textContent).toBe(
-      '몰루 아카이브는 <블루 아카이브>의 비공식 팬 사이트입니다. 넥슨 및 넥슨게임즈와 관련이 없고 상업적으로 운영하지 않습니다.',
-    );
     // The slots keep their place as "일정 없음"; the only links are the official ones (new tabs)
     // and the 몰루 아카이브 소식 panel's, to /news.
     expect(within(main).getAllByText('일정 없음')).toHaveLength(6);
@@ -625,7 +626,12 @@ describe('App by address', () => {
     expect(
       within(page).getByRole('link', { name: '폰트 라이선스' }).querySelector('svg'),
     ).toBeNull();
-    expect(within(page).getAllByRole('listitem')).toHaveLength(4);
+    // The X and YouTube marks' notice (direction.md 74.3), ours too: no external-link icon.
+    expect(
+      within(page).getByRole('link', { name: 'X·유튜브 마크 안내' }).getAttribute('href'),
+    ).toBe('/licenses/brand-marks.txt');
+    // Another is the recruitment guide, built on the official notice and video (plan 2026-12-22 9).
+    expect(within(page).getAllByRole('listitem')).toHaveLength(6);
     // The stat calculator's sources (Step 12 plan A5): 몰루로그's code and the 능력 개방 rate.
     const mollulog = within(page).getByRole('link', { name: '몰루로그' });
     expect(mollulog.getAttribute('href')).toBe('https://github.com/dtrippers/mollulog');
