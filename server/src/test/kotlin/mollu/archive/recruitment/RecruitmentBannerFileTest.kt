@@ -1,6 +1,7 @@
 package mollu.archive.recruitment
 
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.springframework.core.io.DefaultResourceLoader
 
@@ -18,8 +19,15 @@ class RecruitmentBannerFileTest {
     }
 
     @Test
-    fun `the event link is left empty, not inferred from dates`() {
-        assertThat(file.banners).allSatisfy { assertThat(it.event).isNull() }
+    fun `an event is set only on a row read against its notice`() {
+        assertThat(file.banners.filter { it.event != null }).allSatisfy { assertThat(it.eventChecked).isTrue() }
+    }
+
+    @Test
+    fun `every row is read against its notice`() {
+        // Skipped until the data PR (plan 4.3a) marks its first row; from then on no row may be left unread.
+        assumeTrue(file.banners.any { it.eventChecked })
+        assertThat(file.banners.filterNot { it.eventChecked }.map { it.source to it.students }).isEmpty()
     }
 
     @Test
