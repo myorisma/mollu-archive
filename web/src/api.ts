@@ -96,6 +96,7 @@ export type Home = components['schemas']['HomeResponse'];
 export type HomeUpdateNote = components['schemas']['HomeUpdateNote'];
 export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
+export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
 
 export type Me = components['schemas']['MeResponse'];
 /** Since when and why the admin suspended the member's writing (spec 11.3). */
