@@ -140,6 +140,11 @@ export function periodGemsText(
   return { parts, typed: false };
 }
 
+/** Whether a period ends by 2026-11-10, under the old rule (the server's RecruitmentPity.oldRule). */
+export function periodBefore(period: Pick<RecruitmentPeriodRecords, 'endsAt'>): boolean {
+  return Date.parse(period.endsAt) <= STACK_START;
+}
+
 /** The old rule's points of a period before 2026-11-10 (direction.md 78.1); null from then on. */
 export function pointsText(period: RecruitmentPeriodRecords): string | null {
   if (!period.exchanges) return null;
@@ -150,34 +155,6 @@ export function totalPulls(
   record: Pick<RecruitmentRecord, 'gemPulls' | 'ticketPulls' | 'freePulls'>,
 ): number {
   return record.gemPulls + record.ticketPulls + record.freePulls;
-}
-
-/** "청휘석 50 · 티켓 10 · 무료 10", the parts above 0. */
-export function pullSplit(record: RecruitmentRecord): string {
-  return [
-    ['청휘석', record.gemPulls],
-    ['티켓', record.ticketPulls],
-    ['무료', record.freePulls],
-  ]
-    .filter(([, value]) => (value as number) > 0)
-    .map(([label, value]) => `${label} ${value}`)
-    .join(' · ');
-}
-
-/** "다른 티켓 10 · 무료 10" from 2026-11-10 (design D2), the parts above 0; no 청휘석 per banner. */
-export function otherPullsText(record: RecruitmentRecord): string {
-  return [
-    ['다른 티켓', record.ticketPulls],
-    ['무료', record.freePulls],
-  ]
-    .filter(([, value]) => (value as number) > 0)
-    .map(([label, value]) => `${label} ${value}`)
-    .join(' · ');
-}
-
-/** 120 청휘석 a pull. */
-export function gemsText(gemPulls: number): string {
-  return `청휘석 ${gemsCount(gemPulls)}개`;
 }
 
 export function gemsCount(gemPulls: number): string {
@@ -200,11 +177,15 @@ const TAG_TEXT: Record<PityTag, ResultTag> = {
   natural: { kind: 'natural', text: '그냥 나옴' },
 };
 
-/** The result tags of 63.4 row 5, from the record as the server gave it. */
+/**
+ * The result tags of 63.4 row 5, from the record as the server gave it. Before 2026-11-10 every
+ * pulled pickup is 그냥 나옴, so that tag says nothing there and goes (85.2).
+ */
 export function resultTags(record: RecruitmentRecord): ResultTag[] {
   const pickups = record.students.filter((student) => student.kind === 'pickup');
+  const old = bannerStack(record.banner) === 'before';
   const tags: ResultTag[] = pickups.flatMap((student) =>
-    student.pityTag ? [TAG_TEXT[student.pityTag]] : [],
+    student.pityTag && !(old && student.pityTag === 'natural') ? [TAG_TEXT[student.pityTag]] : [],
   );
   if (pickups.length === 0 && !record.studentsUnnamed) {
     tags.push({ kind: 'noPickup', text: '픽업 못 얻음' });
@@ -248,13 +229,14 @@ export function eventGroups(records: readonly RecruitmentRecord[]): EventGroup[]
   return [...groups.values()];
 }
 
-/** A record's ★3 as tiles, one per student with its copies (63.4 "Result row"): this banner's pickup first. */
-export function resultTiles(record: RecruitmentRecord): PickTile[] {
-  const tiles = groupCopies(record.students);
-  return [
-    ...tiles.filter((tile) => tile.kind === 'pickup'),
-    ...tiles.filter((tile) => tile.kind !== 'pickup'),
-  ];
+/** A record's ★3, one tile per copy in the saved order; New on a student's first copy only (85.3). */
+export function resultTiles(record: RecruitmentRecord): Omit<PickTile, 'count'>[] {
+  const seen = new Set<number>();
+  return record.students.map(({ studentId, kind, isNew }) => {
+    const first = !seen.has(studentId);
+    seen.add(studentId);
+    return { studentId, kind, isNew: isNew && first };
+  });
 }
 
 /** The periods with only their matching records; a period with none goes. */

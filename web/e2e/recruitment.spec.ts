@@ -129,6 +129,7 @@ async function serve(
     owned = [] as number[],
     records = null as unknown[] | null,
     gacha = false,
+    older = [] as unknown[],
   } = {},
 ): Promise<Sent[]> {
   const sent: Sent[] = [];
@@ -184,6 +185,7 @@ async function serve(
                   record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
                 ],
               },
+              ...older,
             ],
         pityAuto: true,
         addNewStudents: 'ask',
@@ -1102,16 +1104,30 @@ test('the picker search is 44px, on the dropdown foot and at most 28rem wide', a
   }
 });
 
-// The record card rework (63.4, 2026-12-22): every ★3 as a portrait, the pickup first with the
-// Pick Up! picture and ×n above it, the names on one line, nothing past the window, in both themes.
-const CARD_STARS = [
-  student(81_001, '학생다섯(아르바이트)'),
-  student(81_002, '학생넷'),
-  student(81_003, '학생여섯(수영복)'),
-];
+// The list after the 2026-12-23 review (direction.md 85): the rule between the two rules, old-rule
+// cards without their empty tags, each ★3 copy as its own portrait, the stack help bubble and the
+// total only on a card, in both themes.
+const RULE = '2026년 11월 10일 모집 규칙 변경';
+const STACK_HELP =
+  '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.' +
+  '게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.';
+const CARD_STARS = Array.from({ length: 16 }, (_, index) =>
+  student(81_001 + index, index % 2 ? `학생${index + 1}(아르바이트)` : `학생${index + 1}`),
+);
+const OCTOBER = { periodId: 20, startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+const OLD = banner(4, '학생옛날', { ...OCTOBER, stackScope: 'none', event: null });
+const OLD_MISS = banner(5, '학생옛둘', { ...OCTOBER, stackScope: 'none', event: null });
+const NO_SCOPE = banner(6, '학생새것', { stackScope: 'none', event: null });
+const natural = (b: ReturnType<typeof banner>) => ({
+  studentId: b.pickups[0].id,
+  kind: 'pickup',
+  pityTag: 'natural',
+  tagSource: 'auto',
+  isNew: false,
+});
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the record card shows every ★3 with Pick Up! and ×n apart, from 320 to 1440 (${scheme})`, async ({
+  test(`the list shows the rule, bare old-rule cards, every ★3 copy and the stack help, 320 to 1920 (${scheme})`, async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -1119,67 +1135,180 @@ for (const scheme of ['light', 'dark'] as const) {
     if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     const pickupId = LONG.pickups[0].id;
-    const copy = (studentId: number, kind: string, isNew = false) => ({
+    // Twenty copies in the order entered: the pickup three times, every copy carrying its New.
+    const order = [
+      81_001,
+      pickupId,
+      81_002,
+      pickupId,
+      ...CARD_STARS.slice(2).map((each) => each.id),
+      pickupId,
+      81_003,
+    ];
+    const copies = order.map((studentId) => ({
       studentId,
-      kind,
-      pityTag: kind === 'pickup' ? 'half' : null,
+      kind: studentId === pickupId ? 'pickup' : 'other',
+      pityTag: studentId === pickupId ? 'natural' : null,
       tagSource: 'auto',
-      isNew,
-    });
+      isNew: studentId === pickupId || studentId === 81_001,
+    }));
     await serve(page, {
       gacha: true,
-      more: CARD_STARS,
+      more: [
+        ...CARD_STARS,
+        ...[OLD, OLD_MISS, NO_SCOPE].map((b) => student(b.pickups[0].id, b.pickups[0].name)),
+      ],
       records: [
-        record(LONG, {
-          star3Count: 6,
-          students: [
-            copy(81_001, 'other', true),
-            copy(pickupId, 'pickup', true),
-            copy(81_002, 'other'),
-            copy(pickupId, 'pickup', true),
-            copy(81_003, 'otherPickup'),
-            copy(81_002, 'other'),
-          ],
-        }),
+        record(LONG, { star3Count: copies.length, students: copies }),
         record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
+        record(NO_SCOPE, { students: [natural(NO_SCOPE)], memo: null }),
+      ],
+      older: [
+        {
+          id: 20,
+          startsAt: OCTOBER.startsAt,
+          endsAt: OCTOBER.endsAt,
+          pulls: 140,
+          mileageTickets: null,
+          exchanges: {
+            points: 140,
+            students: [],
+            pointsLeft: 140,
+            canExchange: false,
+            warnings: [],
+            checkNeeded: false,
+            pickups: [OLD.pickups[0], OLD_MISS.pickups[0]],
+          },
+          records: [
+            record(OLD, { students: [natural(OLD)], startStack: null, endStack: null, memo: null }),
+            record(OLD_MISS, {
+              students: [],
+              star3Count: 0,
+              startStack: null,
+              endStack: null,
+              memo: null,
+            }),
+          ],
+        },
       ],
     });
     await page.goto('/me/recruitment');
-    const card = page.getByRole('main').getByRole('article', { name: LONG_STUDENT });
-    const stars = card.getByRole('list', { name: '★3 6명' });
-    await expect(stars.locator('img.rr-pu')).toBeVisible();
-    // The pickup first, then the rest in the order they came.
+    const main = page.getByRole('main');
+
+    // 85.1: the rule between the period from 2026-11-10 and the one before it.
+    await expect(main.getByRole('separator', { name: RULE })).toHaveText(RULE);
+    expect(
+      await main
+        .locator('.rr-period, [role="separator"]')
+        .evaluateAll((all) => all.map((each) => (each.matches('.rr-period') ? 'period' : 'rule'))),
+    ).toEqual(['period', 'rule', 'period']);
+
+    // 85.2: an old-rule card says no 스택 없음, 그냥 나옴 or 11월 10일 이전 배너; a new-rule one keeps both.
+    const old = main.getByRole('article', { name: '학생옛날' });
+    for (const word of ['스택 없음', '그냥 나옴', '11월 10일 이전 배너']) {
+      await expect(old).not.toContainText(word);
+    }
+    await expect(old.locator('.rr-result')).toHaveCount(0);
+    await expect(main.getByRole('article', { name: '학생옛둘' }).locator('.rr-result')).toHaveText(
+      '픽업 못 얻음',
+    );
+    const fresh = main.getByRole('article', { name: '학생새것' });
+    await expect(fresh.getByText('스택 없음')).toBeVisible();
+    await expect(fresh.getByText('그냥 나옴')).toBeVisible();
+
+    // 85.5: every card shows the total only.
+    expect(
+      await main.locator('.rr-card .rr-pulls').evaluateAll((all) => all.map((e) => e.textContent)),
+    ).toEqual(Array(5).fill('70회'));
+
+    // 85.3: each copy its own portrait in the saved order, New on a student's first copy only.
+    const card = main.getByRole('article', { name: LONG_STUDENT });
+    const stars = card.getByRole('list', { name: '★3 20명' });
+    const names = new Map(
+      [...CARD_STARS, student(pickupId, LONG_STUDENT)].map((each) => [each.id, each.name]),
+    );
     expect(
       await stars
         .locator('.portrait-name')
-        .evaluateAll((names) => names.map((name) => name.getAttribute('title'))),
-    ).toEqual([LONG_STUDENT, '학생다섯(아르바이트)', '학생넷', '학생여섯(수영복)']);
-    for (const width of [320, 390, 768, 1440]) {
-      // No sideways scroll and no serious axe finding.
-      await expectFits(page, width, `card ${scheme} ${width}`);
-      await expectOneLine(page, `card ${scheme} ${width}`);
-      await card.scrollIntoViewIfNeeded();
-      const place = await card.evaluate((article) => {
-        const box = (element: Element | null) => element?.getBoundingClientRect() ?? null;
-        const own = box(article) as DOMRect;
-        const tile = article.querySelector('.rr-stars .portrait:has(.rr-pu)');
-        const sprite = box(tile?.querySelector('.rr-pu') ?? null);
-        const count = box(tile?.querySelector('.rr-count-badge') ?? null);
-        if (!sprite || !count) return 'missing';
-        const inside =
-          sprite.left >= own.left &&
-          sprite.right <= own.right &&
-          sprite.top >= own.top &&
-          sprite.bottom <= own.bottom;
-        // ×n ends above the sprite but for its tilt (the box of a −6° turn is a few px taller),
-        // and does not reach the sprite's middle. Pick Up! takes no pointer, so this is measured.
-        const middleY = sprite.top + sprite.height / 2;
-        const clear = count.bottom <= sprite.top + 3 && count.bottom < middleY;
-        return { inside, clear, gap: Math.round(sprite.top - count.bottom) };
+        .evaluateAll((all) => all.map((name) => name.getAttribute('title'))),
+    ).toEqual(order.map((id) => names.get(id)));
+    const marks = await stars.getByRole('listitem').evaluateAll((items) =>
+      items.map((item) => ({
+        isNew: item.querySelector('.pickup-new') !== null,
+        pickup: item.querySelector('.rr-pu') !== null,
+      })),
+    );
+    const at = (key: 'isNew' | 'pickup') =>
+      marks.flatMap((mark, index) => (mark[key] ? [index] : []));
+    expect(at('isNew')).toEqual([0, 1]);
+    expect(at('pickup')).toEqual([1, 3, 18]);
+    await expect(card.locator('.rr-count-badge')).toHaveCount(0);
+
+    // 85.4: the "?" after 모집 스택 opens on a key press, two sentences and no link; Esc closes it.
+    const stacks = main.locator('.rr-stacks');
+    await expect(stacks.locator('.hint')).toHaveCount(0);
+    const help = stacks.getByRole('button', { name: '모집 스택 도움말' });
+    await help.focus();
+    await page.keyboard.press('Enter');
+    const note = stacks.getByRole('note');
+    await expect(note).toHaveText(STACK_HELP);
+    await expect(note.getByRole('link')).toHaveCount(0);
+
+    for (const width of [320, 390, 1440, 1920]) {
+      // No sideways scroll, and no serious axe finding with the bubble open.
+      await expectFits(page, width, `85 ${scheme} ${width}`);
+      await expectOneLine(page, `85 ${scheme} ${width}`);
+      const sideways = await page.evaluate(() => {
+        window.scrollTo(9999, window.scrollY);
+        const x = window.scrollX;
+        window.scrollTo(0, window.scrollY);
+        return x;
       });
-      expect
-        .soft(place, `Pick Up! and ×n at ${width}`)
-        .toEqual(expect.objectContaining({ inside: true, clear: true }));
+      expect.soft(sideways, `85 ${scheme} ${width}: no sideways scroll`).toBe(0);
+      const inside = await page.evaluate(() => {
+        const bubble = document.querySelector('.rr-stacks [role="note"]')?.getBoundingClientRect();
+        const room = document.documentElement.getBoundingClientRect().width;
+        return bubble ? bubble.left >= 0 && bubble.right <= room : false;
+      });
+      expect.soft(inside, `85 ${scheme} ${width}: the bubble inside the window`).toBe(true);
+      // The long ★3 list wraps inside its card; every Pick Up! stays in it.
+      const kept = await card.evaluate((article) => {
+        const own = article.getBoundingClientRect();
+        return [...article.querySelectorAll('.rr-stars .portrait, .rr-stars .rr-pu')].every(
+          (each) => {
+            const box = each.getBoundingClientRect();
+            return box.left >= own.left - 0.5 && box.right <= own.right + 0.5;
+          },
+        );
+      });
+      expect.soft(kept, `85 ${scheme} ${width}: the ★3 list inside the card`).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(note).toHaveCount(0);
+    await expect(help).toBeFocused();
+    // A pointer opens it too, and a press outside closes it.
+    await help.click();
+    await expect(note).toHaveText(STACK_HELP);
+    await main.getByRole('heading', { level: 1 }).click();
+    await expect(note).toHaveCount(0);
+
+    // A search that leaves one side shows no rule.
+    await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('학생둘');
+    await expect(main.getByRole('article')).toHaveCount(1);
+    await expect(main.getByRole('separator', { name: RULE })).toHaveCount(0);
+
+    // 85.5: the split and the amount stay on the record's own page.
+    if (scheme === 'light') {
+      await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('');
+      await page.getByRole('link', { name: `${LONG_STUDENT} 기록 편집` }).click();
+      for (const [name, value] of [
+        ['청휘석', '50'],
+        ['티켓', '10'],
+        ['무료', '10'],
+      ]) {
+        await expect(main.getByRole('textbox', { name, exact: true })).toHaveValue(value);
+      }
+      await expect(main.getByText('6,000개').first()).toBeVisible();
     }
   });
 }

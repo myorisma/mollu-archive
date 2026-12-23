@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import {
@@ -16,6 +16,7 @@ import {
 import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
+import { InlineHelp } from '../components/InlineHelp';
 import { GuideLink } from '../components/recruitment/GuideLink';
 import { PeriodExchanges } from '../components/recruitment/PeriodExchanges';
 import { EventRecords } from '../components/recruitment/RecordCard';
@@ -29,6 +30,7 @@ import {
   count,
   eventGroups,
   filterPeriods,
+  periodBefore,
   periodGemsText,
   periodText,
   perPickupText,
@@ -180,13 +182,22 @@ function RecruitmentScreen() {
   );
 }
 
+/** The 모집 스택 help (85.4), the user's words (2026-12-23, 2026-12-24): two light sentences. */
+const STACK_HELP = [
+  '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.',
+  '게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.',
+];
+
 /** The 모집 스택 surface (63.2 "List page"): both scopes from their latest record. */
 function Stacks({ list }: { list: RecruitmentList }) {
   const id = useId();
   return (
     <section className="surface rr-stacks" aria-labelledby={id}>
-      <div className="rr-surface-head">
-        <h2 id={id}>모집 스택</h2>
+      <div className="rr-surface-head has-help">
+        <span className="rr-surface-title">
+          <h2 id={id}>모집 스택</h2>
+          <InlineHelp label="모집 스택" lines={STACK_HELP} />
+        </span>
         <span className="rr-surface-meta">마지막 기록 기준</span>
       </div>
       {(['regular', 'special'] as const).map((scope: Scope) => {
@@ -213,7 +224,6 @@ function Stacks({ list }: { list: RecruitmentList }) {
           />
         );
       })}
-      <p className="hint">게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.</p>
     </section>
   );
 }
@@ -505,6 +515,9 @@ function Empty() {
   );
 }
 
+/** The label on the rule between the two recruitment rules (85.1, AI pick). */
+const RULE_CHANGE = '2026년 11월 10일 모집 규칙 변경';
+
 /** The records by period, newest first, with the search (63.3 "Records"). */
 function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentList) => void }) {
   const toast = useToast();
@@ -524,6 +537,13 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
   }
   const [query, setQuery] = useState('');
   const periods = useMemo(() => filterPeriods(data.list.periods, query), [data, query]);
+  // The rule goes before the first period under the old rule, when records show on both sides (85.1).
+  const firstOld = periods.findIndex(periodBefore);
+  const shown = (some: typeof periods) => some.some((period) => period.records.length > 0);
+  const ruleAt =
+    firstOld > 0 && shown(periods.slice(0, firstOld)) && shown(periods.slice(firstOld))
+      ? firstOld
+      : -1;
   const total = data.list.periods.reduce((sum, period) => sum + period.records.length, 0);
   const headingId = useId();
   const saved = (useLocation().state as SavedState | null)?.savedBanner;
@@ -549,55 +569,62 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
         />
       </div>
       {periods.length === 0 && <p className="hint">찾는 기록이 없어요.</p>}
-      {periods.map((period) => {
+      {periods.map((period, index) => {
         const points = pointsText(period);
         const mileage =
           periodGemsText(period) ?? (points ? { parts: points.split(' · '), typed: false } : null);
         return (
-          <div key={period.id} className="rr-period">
-            {/* An old-rule period's heading takes the focus when its last exchange goes (78.1). */}
-            <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
-              <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
-              {mileage && (
-                <span className={`rr-period-mileage${period.exchanges ? ' is-points' : ''}`}>
-                  <Dotted parts={mileage.parts} />
-                  {mileage.typed && (
-                    <>
-                      {' '}
-                      <span className="rr-quiet">직접 입력한 값</span>
-                    </>
-                  )}
-                </span>
+          <Fragment key={period.id}>
+            {index === ruleAt && (
+              // biome-ignore lint/a11y/useSemanticElements: an <hr> cannot hold the label drawn on the line
+              <div role="separator" aria-label={RULE_CHANGE} className="rr-rule">
+                <span>{RULE_CHANGE}</span>
+              </div>
+            )}
+            <div className="rr-period">
+              {/* An old-rule period's heading takes the focus when its last exchange goes (78.1). */}
+              <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
+                <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
+                {mileage && (
+                  <span className={`rr-period-mileage${period.exchanges ? ' is-points' : ''}`}>
+                    <Dotted parts={mileage.parts} />
+                    {mileage.typed && (
+                      <>
+                        {' '}
+                        <span className="rr-quiet">직접 입력한 값</span>
+                      </>
+                    )}
+                  </span>
+                )}
+              </p>
+              {period.gems?.paidBelowZero && (
+                <ul className="rr-warnings">
+                  <li className="rr-warning">
+                    <span className="rr-warning-mark" aria-hidden="true">
+                      !
+                    </span>
+                    <span>
+                      마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.
+                    </span>
+                  </li>
+                </ul>
               )}
-            </p>
-            {period.gems?.paidBelowZero && (
-              <ul className="rr-warnings">
-                <li className="rr-warning">
-                  <span className="rr-warning-mark" aria-hidden="true">
-                    !
-                  </span>
-                  <span>
-                    마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.
-                  </span>
-                </li>
-              </ul>
-            )}
-            {period.exchanges && (
-              <PeriodExchanges
-                period={{ ...period, exchanges: period.exchanges }}
-                students={data.students}
-                onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
-              />
-            )}
-            {eventGroups(period.records).map((group) => (
-              <EventRecords
-                key={group.event?.id ?? 'none'}
-                group={group}
-                students={data.students}
-                newEra={period.gems != null}
-              />
-            ))}
-          </div>
+              {period.exchanges && (
+                <PeriodExchanges
+                  period={{ ...period, exchanges: period.exchanges }}
+                  students={data.students}
+                  onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
+                />
+              )}
+              {eventGroups(period.records).map((group) => (
+                <EventRecords
+                  key={group.event?.id ?? 'none'}
+                  group={group}
+                  students={data.students}
+                />
+              ))}
+            </div>
+          </Fragment>
         );
       })}
     </section>

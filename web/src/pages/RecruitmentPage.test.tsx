@@ -212,8 +212,8 @@ describe('the list', () => {
       within(card).getByRole('link', { name: '학생가(수영복) 기록 편집' }).getAttribute('href'),
     ).toBe('/me/recruitment/1');
     expect(main.querySelector('.rr-event-head')?.textContent).toBe('시험 이벤트');
-    expect(card.textContent).toContain('70회');
-    expect(card.textContent).toContain('다른 티켓 10 · 무료 10');
+    // The total only: the split stays on the record's own page (85.5).
+    expect(card.querySelector('.rr-pulls')?.textContent).toBe('70회');
     expect(card.textContent).not.toContain('청휘석');
     expect(card.textContent).toContain('반천장 성공');
     expect(card.textContent).toContain('✎ 메모');
@@ -281,7 +281,7 @@ describe('the list', () => {
     );
   });
 
-  it('keeps the typed split and its 청휘석 on a card before 2026-11-10', async () => {
+  it('shows only the total on a card before 2026-11-10 too: no split, no 청휘석 (85.5)', async () => {
     const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
     onePeriod({
       ...OCTOBER,
@@ -292,8 +292,8 @@ describe('the list', () => {
     await open('/me/recruitment');
     const main = screen.getByRole('main');
     const card = within(main).getByRole('article', { name: '학생가(수영복)' });
-    expect(card.textContent).toContain('청휘석 50 · 티켓 10 · 무료 10');
-    expect(card.textContent).toContain('청휘석 6,000개');
+    expect(card.querySelector('.rr-pulls')?.textContent).toBe('70회');
+    expect(card.textContent).not.toContain('청휘석');
     expect(main.textContent).not.toContain('기록한 모집');
     expect(main.querySelector('.rr-period .rr-warning')).toBeNull();
   });
@@ -453,7 +453,6 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       '통상 is-regular is-solid is-s is-plain',
       '통상 스택 is-info is-soft is-s is-plain',
       '반천장 성공 is-good is-soft is-s is-plain',
-      '×2 is-info is-soft is-s is-plain',
     ]);
     expect(first.textContent).not.toContain('복각');
     expect(tags(second)).toEqual([
@@ -475,7 +474,7 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
-  it('shows every ★3 as a portrait, the pickup first with Pick Up! and New, a copy as ×n', async () => {
+  it('shows each ★3 copy as its own portrait in the saved order, with Pick Up! and no ×n (85.3)', async () => {
     serveCards();
     await open('/me/recruitment');
     const card = screen.getAllByRole('article')[0];
@@ -483,18 +482,19 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     const items = within(tiles).getAllByRole('listitem');
     expect(
       items.map((item) => item.querySelector('.portrait-name')?.getAttribute('title')),
-    ).toEqual(['학생가(수영복)', '코토네']);
-    expect(items[0].textContent).toContain('Pick Up!');
-    expect(items[0].querySelector('.rr-pu.pickup-word')?.textContent).toBe('Pick Up!');
-    expect(items[0].querySelector('.pickup-new')).not.toBeNull();
-    expect(items[1].textContent).not.toContain('Pick Up!');
-    expect(items[1].querySelector('.pickup-new')).toBeNull();
+    ).toEqual(['코토네', '학생가(수영복)', '코토네']);
+    expect(items[1].textContent).toContain('Pick Up!');
+    expect(items[1].querySelector('.rr-pu.pickup-word')?.textContent).toBe('Pick Up!');
+    expect(items[1].querySelector('.pickup-new')).not.toBeNull();
+    expect(items[0].textContent).not.toContain('Pick Up!');
+    expect(items[0].querySelector('.pickup-new')).toBeNull();
     // The sticker is aria-hidden, so a reader hears "New" from hidden words.
-    expect([...items[0].querySelectorAll('.visually-hidden')].map((e) => e.textContent)).toContain(
+    expect([...items[1].querySelectorAll('.visually-hidden')].map((e) => e.textContent)).toContain(
       'New',
     );
-    expect(items[1].textContent).not.toContain('New');
-    expect(items[1].textContent).toContain('×2');
+    expect(items[0].textContent).not.toContain('New');
+    expect(card.textContent).not.toMatch(/×\d/);
+    expect(card.querySelector('.rr-count-badge')).toBeNull();
     // No 픽업 / 픽업 외 band any more.
     expect(card.querySelector('.portrait-badge')).toBeNull();
     // The left portrait wears the banner kind's rim.
@@ -544,6 +544,165 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     expect(tags(screen.getByRole('article')).at(-1)).toBe(
       '학생은 적지 않음 · ★3 2명 is-muted is-soft is-s is-plain',
     );
+  });
+});
+
+describe('the list after the 2026-12-23 review (direction.md 85)', () => {
+  const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+  const oldBanner = (over: Parameters<typeof banner>[0] = {}) =>
+    banner({ recorded: true, periodId: 20, stackScope: 'none', ...OCTOBER, ...over });
+  const oldPeriod = (records: RecruitmentPeriodRecords['records']): RecruitmentPeriodRecords => ({
+    id: 20,
+    ...OCTOBER,
+    pulls: 70,
+    mileageTickets: null,
+    gems: null,
+    exchanges: {
+      points: 70,
+      students: [],
+      pointsLeft: 70,
+      canExchange: false,
+      warnings: [],
+      checkNeeded: false,
+      pickups: [],
+    },
+    records,
+  });
+  const serveList = (periods: RecruitmentPeriodRecords[]) =>
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ periods })) });
+  const RULE = '2026년 11월 10일 모집 규칙 변경';
+
+  it('draws the rule between the last period before 2026-11-10 and the first from it (85.1)', async () => {
+    const old = record({
+      banner: oldBanner({ id: 3, pickups: [{ id: 7, name: '코토네' }] }),
+      students: [],
+      star3Count: 0,
+    });
+    serveList([list().periods[0], oldPeriod([old])]);
+    await open('/me/recruitment');
+    const rule = screen.getByRole('separator', { name: RULE });
+    expect(rule.textContent).toBe(RULE);
+    const periods = [...document.querySelectorAll('.rr-period')];
+    expect(periods).toHaveLength(2);
+    expect(periods[0].nextElementSibling).toBe(rule);
+    expect(rule.nextElementSibling).toBe(periods[1]);
+    // A search that leaves one side shows no rule.
+    fireEvent.change(screen.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }), {
+      target: { value: '학생가' },
+    });
+    expect(screen.queryByRole('separator', { name: RULE })).toBeNull();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+  });
+
+  it('draws no rule when the records are on one side only (85.1)', async () => {
+    serve();
+    await open('/me/recruitment');
+    expect(screen.queryByRole('separator', { name: RULE })).toBeNull();
+    cleanup();
+    serveList([oldPeriod([record({ banner: oldBanner() })])]);
+    await open('/me/recruitment');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.queryByRole('separator', { name: RULE })).toBeNull();
+  });
+
+  it('drops 스택 없음, 그냥 나옴 and 11월 10일 이전 배너 on an old-rule card, keeps 픽업 못 얻음 (85.2)', async () => {
+    const natural = {
+      studentId: 101,
+      kind: 'pickup' as const,
+      pityTag: 'natural' as const,
+      tagSource: 'auto' as const,
+      isNew: false,
+    };
+    serveList([
+      oldPeriod([
+        record({
+          banner: oldBanner({ id: 3 }),
+          students: [natural],
+          startStack: null,
+          endStack: null,
+        }),
+        record({
+          banner: oldBanner({ id: 4, pickups: [{ id: 7, name: '코토네' }] }),
+          students: [],
+          star3Count: 0,
+          startStack: null,
+          endStack: null,
+        }),
+      ]),
+    ]);
+    await open('/me/recruitment');
+    const pulled = document.getElementById('record-3') as HTMLElement;
+    const missed = document.getElementById('record-4') as HTMLElement;
+    for (const card of [pulled, missed]) {
+      expect(card.textContent).not.toContain('스택 없음');
+      expect(card.textContent).not.toContain('그냥 나옴');
+      expect(card.textContent).not.toContain('11월 10일 이전 배너');
+    }
+    // Nothing left in the result row: the row goes.
+    expect(pulled.querySelector('.rr-result')).toBeNull();
+    expect(missed.querySelector('.rr-result')?.textContent).toBe('픽업 못 얻음');
+  });
+
+  it('keeps every copy of a long list in the saved order, New on the first copy only (85.3)', async () => {
+    const many = [
+      student(101, '학생가(수영복)'),
+      ...Array.from({ length: 19 }, (_, index) => student(200 + index, `학생${index + 1}`)),
+    ];
+    const order = [101, 200, 101, ...Array.from({ length: 16 }, (_, index) => 201 + index), 101];
+    const students = order.map((id) => ({
+      studentId: id,
+      kind: id === 101 ? ('pickup' as const) : ('other' as const),
+      pityTag: id === 101 ? ('natural' as const) : null,
+      tagSource: 'auto' as const,
+      // Every copy of a student carries its New, as the form saves it (72.3).
+      isNew: id === 101 || id === 200,
+    }));
+    serve({
+      'GET /api/v1/students': () => Response.json({ students: many, anyReleasedOn: false }),
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              { ...list().periods[0], records: [record({ students, star3Count: order.length })] },
+            ],
+          }),
+        ),
+    });
+    await open('/me/recruitment');
+    const tiles = screen.getByRole('list', { name: '★3 20명' });
+    const items = within(tiles).getAllByRole('listitem');
+    expect(items).toHaveLength(20);
+    expect(
+      items.map((item) => item.querySelector('.portrait-name')?.getAttribute('title')),
+    ).toEqual(order.map((id) => many.find((each) => each.id === id)?.name));
+    const isNew = items.map((item) => item.querySelector('.pickup-new') !== null);
+    expect(isNew.flatMap((on, index) => (on ? [index] : []))).toEqual([0, 1]);
+    // Pick Up! on every copy of this banner's pickup.
+    expect(items.flatMap((item, index) => (item.querySelector('.rr-pu') ? [index] : []))).toEqual([
+      0, 2, 19,
+    ]);
+  });
+
+  it('puts the 모집 스택 help in a light "?" bubble: two sentences, no 자세히 보기 (85.4)', async () => {
+    serve();
+    await open('/me/recruitment');
+    const stacks = screen.getByRole('region', { name: '모집 스택' });
+    expect(stacks.querySelector('.hint')).toBeNull();
+    const help = within(stacks).getByRole('button', { name: '모집 스택 도움말' });
+    // Right after the h2, with 마지막 기록 기준 still in the row.
+    expect(help.closest('.rr-surface-head')?.textContent).toContain('마지막 기록 기준');
+    await click(help);
+    const note = within(stacks).getByRole('note');
+    expect(note.textContent).toBe(
+      '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.' +
+        '게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.',
+    );
+    expect(within(note).queryByRole('link')).toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+    });
+    expect(within(stacks).queryByRole('note')).toBeNull();
+    expect(document.activeElement).toBe(help);
   });
 });
 

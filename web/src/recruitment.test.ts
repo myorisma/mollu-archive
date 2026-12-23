@@ -9,14 +9,11 @@ import {
   eventLine,
   filterPeriods,
   formOf,
-  gemsText,
   groupCopies,
   manualReasonText,
   oneFormPerStudent,
-  otherPullsText,
   periodGemsText,
   periodText,
-  pullSplit,
   rekind,
   removeCopy,
   requestOf,
@@ -92,18 +89,6 @@ describe('the banner', () => {
 });
 
 describe('the record card', () => {
-  it('lists only the pull parts above 0, and the gems at 120 a pull', () => {
-    expect(pullSplit(record())).toBe('청휘석 50 · 티켓 10 · 무료 10');
-    expect(pullSplit(record({ gemPulls: 0, ticketPulls: 0 }))).toBe('무료 10');
-    expect(gemsText(50)).toBe('청휘석 6,000개');
-  });
-
-  it('lists the other tickets and the free pulls above 0 from 2026-11-10, no 청휘석 (design D2)', () => {
-    expect(otherPullsText(record())).toBe('다른 티켓 10 · 무료 10');
-    expect(otherPullsText(record({ ticketPulls: 0 }))).toBe('무료 10');
-    expect(otherPullsText(record({ ticketPulls: 0, freePulls: 0 }))).toBe('');
-  });
-
   it('gives each pickup its tag, then the 반천장 실패 count', () => {
     expect(resultTags(record())).toEqual([{ kind: 'half', text: '반천장 성공' }]);
     expect(
@@ -122,6 +107,21 @@ describe('the record card', () => {
       { kind: 'natural', text: '그냥 나옴' },
       { kind: 'halfFail', text: '반천장 실패 1' },
     ]);
+  });
+
+  it('drops 그냥 나옴 before 2026-11-10, where every pickup is one, and keeps 픽업 못 얻음 (85.2)', () => {
+    const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+    const natural = {
+      studentId: 101,
+      kind: 'pickup' as const,
+      pityTag: 'natural' as const,
+      tagSource: 'auto' as const,
+      isNew: false,
+    };
+    expect(resultTags(record({ banner: banner(OCTOBER), students: [natural] }))).toEqual([]);
+    expect(
+      resultTags(record({ banner: banner(OCTOBER), students: [] })).map((tag) => tag.text),
+    ).toEqual(['픽업 못 얻음']);
   });
 
   it('says "픽업 못 얻음" with no copy of the pickup, but not when the students are not named', () => {
@@ -563,7 +563,7 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
-  it("lists every ★3 once with its copies, this banner's pickup first", () => {
+  it('lists every ★3 copy in the saved order, New on a student’s first copy only (85.3)', () => {
     const copy = (studentId: number, kind: 'pickup' | 'otherPickup' | 'other', isNew = false) => ({
       studentId,
       kind,
@@ -583,9 +583,11 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       }),
     );
     expect(tiles).toEqual([
-      { studentId: 101, kind: 'pickup', count: 2, isNew: true },
-      { studentId: 7, kind: 'other', count: 2, isNew: false },
-      { studentId: 8, kind: 'otherPickup', count: 1, isNew: true },
+      { studentId: 7, kind: 'other', isNew: false },
+      { studentId: 8, kind: 'otherPickup', isNew: true },
+      { studentId: 101, kind: 'pickup', isNew: true },
+      { studentId: 7, kind: 'other', isNew: false },
+      { studentId: 101, kind: 'pickup', isNew: false },
     ]);
   });
 });
