@@ -345,14 +345,21 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       const opened = await fetchRecruitmentRecord(banner.id);
       if (sequence !== picks.current) return;
       setPage(opened);
-      // The pulls typed so far stay: as the total too, for a banner from 2026-11-10.
-      const sum = numberOf(form.gemPulls) + numberOf(form.ticketPulls) + numberOf(form.freePulls);
-      setTotal(sum > 0 ? String(sum) : '');
-      setForm((before) => ({
-        ...before,
-        students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
-        startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
-      }));
+      // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
+      const oldFields = context !== null && !computedGems(opened.banner, context.periods);
+      setForm((before) => {
+        // The pulls typed so far stay, read as they are now (an edit may land during the fetch):
+        // as the total too, for a banner from 2026-11-10. Setting it again gives the same value.
+        const sum =
+          numberOf(before.gemPulls) + numberOf(before.ticketPulls) + numberOf(before.freePulls);
+        setTotal(sum > 0 ? String(sum) : '');
+        return {
+          ...before,
+          ...(oldFields && numberOf(before.gemPulls) < 0 ? { gemPulls: '0' } : {}),
+          students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
+          startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
+        };
+      });
       setPicking(false);
       setErrors([]);
     } catch (error) {
@@ -758,8 +765,9 @@ function PullsPart({
   const [folded, setFolded] = useState(
     () => numberOf(form.ticketPulls) + numberOf(form.freePulls) === 0,
   );
-  // An error there opens the fold, so 저장 can focus its field.
-  const open = !folded || errorOf('ticketPulls') !== null || errorOf('freePulls') !== null;
+  // An error there holds the fold open, so 저장 can focus its field; the toggle is off meanwhile.
+  const forced = errorOf('ticketPulls') !== null || errorOf('freePulls') !== null;
+  const open = !folded || forced;
   return (
     <Part title="모집 횟수" meta="이 배너에서 한 모든 모집">
       <div className="rr-fields">
@@ -776,8 +784,11 @@ function PullsPart({
         type="button"
         className="text-action"
         aria-expanded={open}
+        aria-disabled={forced || undefined}
         aria-controls={foldId}
-        onClick={() => setFolded(open)}
+        onClick={() => {
+          if (!forced) setFolded(open);
+        }}
       >
         티켓·무료 나눠 적기
       </button>
@@ -804,8 +815,8 @@ function PullsPart({
           이벤트로 받은 모집 티켓은 '다른 티켓'에 적어요. 어느 칸에 적어도 청휘석 계산은 같아요.
         </p>
       </div>
-      <p className="rr-sum has-help" aria-live="polite">
-        <span>이번 기간 쓴 청휘석 {lineText(line)}</span>
+      <p className="rr-sum has-help">
+        <span aria-live="polite">이번 기간 쓴 청휘석 {lineText(line)}</span>
         {line.override && <span className="rr-quiet">직접 입력한 값</span>}
         <InlineHelp label="청휘석" {...GEMS_HELP} />
       </p>
@@ -816,7 +827,7 @@ function PullsPart({
               !
             </span>
             <span>
-              티켓·무료로 적은 횟수가 모집 횟수보다 많아요.
+              마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.
               <span className="rr-warning-check">
                 이 기간 청휘석은 0개로 계산했어요. 다른 티켓과 무료 횟수를 확인해 주세요.
               </span>
