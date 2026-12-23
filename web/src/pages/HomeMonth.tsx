@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import type { Home, HomeBirthday } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
+import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
 import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
-import { type NoteRow, noteBody, openNoteIndex, type UpdateNewsItem } from '../updateNote';
+import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
 import { HomePanel } from './HomeOngoing';
 
 /**
@@ -65,26 +66,24 @@ function monthDay(date: string): string {
   return `${month}월 ${day}일`;
 }
 
-/**
- * The server tag (design 69, soft, size s): 한국 info, 일본 warn. Drawn here until the shared tag
- * of design 69 is in the code; it keeps the same look.
- */
-function ServerTag({ server }: { server: 'kr' | 'jp' }) {
+/** The server tag (design 69, size s). */
+function ServerName({ server }: { server: 'kr' | 'jp' }) {
   return (
-    <span className={`home-server-tag is-${server}`}>{server === 'kr' ? '한국' : '일본'}</span>
+    <ServerTag region={server} size="s">
+      {server === 'kr' ? '한국' : '일본'}
+    </ServerTag>
   );
 }
 
 /**
  * 업데이트 소식 (design 71.5, home update news plan 3.4): one block per server, 한국 then 일본: the
- * server tag and "공지 게시판 ›" to its official board, then up to three official notices, newest
+ * server tag and "공식 공지 게시판" to its official board, then up to three official notices, newest
  * first, each the date and the title as it is (one line, cut with "…", the whole title in `title`
  * and the link's name), opening in a new tab. A server with none keeps its head and says so.
- * A Korean notice with schedule items under its address opens into them instead (71.6).
+ * A Korean notice with schedule items under its address also opens into them (71.6), closed at
+ * first (user 2026-12-23: "드롭다운 기본으로 모두 닫아놔").
  */
 export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date }) {
-  // Decided once per load (71.6): a notice whose last start passes while the page is open stays as it is.
-  const [openIndex] = useState(() => openNoteIndex(news.kr, now));
   return (
     <HomePanel id="home-updates" title="업데이트 소식" className="home-updates">
       <div className="home-updates-cols">
@@ -95,7 +94,7 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
             <section key={server.key} className="home-updates-server" aria-labelledby={headId}>
               <div className="home-updates-head">
                 <h4 id={headId}>
-                  <ServerTag server={server.key} />
+                  <ServerName server={server.key} />
                   <span className="visually-hidden"> 서버</span>
                 </h4>
                 <a
@@ -104,17 +103,18 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  공지 게시판 ›<span className="visually-hidden"> (새 탭)</span>
+                  <ExternalIcon />
+                  공식 공지 게시판<span className="visually-hidden"> (새 탭)</span>
                 </a>
               </div>
               {notices.length === 0 ? (
                 <p className="home-updates-empty">아직 올린 공지가 없습니다.</p>
               ) : (
                 <ul className="home-updates-lines">
-                  {notices.map((notice, index) =>
+                  {notices.map((notice) =>
                     server.key === 'kr' && notice.entries.length > 0 ? (
                       <li key={notice.sourceUrl} className="home-note-line">
-                        <UpdateNote notice={notice} open={index === openIndex} now={now} />
+                        <UpdateNote notice={notice} now={now} />
                       </li>
                     ) : (
                       <li key={notice.sourceUrl}>
@@ -145,22 +145,42 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
 }
 
 /**
- * A Korean notice with items (71.6): a native disclosure whose summary is the date, the official
- * title as plain text (whole in `title` and in the name), "{n}개" and a chevron; open, the 점검
- * line, the items grouped under their start, and "공식 공지" to the notice.
+ * A Korean notice with items (71.6): the date, the official title as the link to the notice (a new
+ * tab, whole in `title` and in the name, as on a plain line), then its own toggle, "{n}개" and a
+ * chevron (user 2026-12-23: "드롭다운 있는 메뉴도 폰트를 누르면 아웃링크로 보내"); open, the 점검
+ * line and the items grouped under their start (design 79.3). Closed on load.
  */
-function UpdateNote({ notice, open, now }: { notice: UpdateNewsItem; open: boolean; now: Date }) {
+function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const body = noteBody(notice, now);
   return (
-    <details className="home-note" open={open}>
-      <summary>
+    <div className="home-note">
+      <div className="home-note-head">
         <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
-        <span className="home-note-title" title={notice.title}>
-          {notice.title}
-        </span>
-        <span className="home-note-count">{notice.entries.length}개</span>
-      </summary>
-      <div className="home-note-body">
+        <a
+          className="home-note-title"
+          href={notice.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={notice.title}
+        >
+          <span className="home-updates-title">{notice.title}</span>
+          <ExternalIcon />
+          <span className="visually-hidden"> (새 탭)</span>
+        </a>
+        <button
+          type="button"
+          className="link-button home-note-toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          aria-label={`항목 ${notice.entries.length}개`}
+          onClick={() => setOpen((was) => !was)}
+        >
+          <span className="home-note-count">{notice.entries.length}개</span>
+        </button>
+      </div>
+      <div id={bodyId} className="home-note-body" hidden={!open}>
         {body.maintenance.map((window) => (
           <p key={window} className="home-note-maint">
             <span className="home-note-maint-k">점검</span>
@@ -177,27 +197,25 @@ function UpdateNote({ notice, open, now }: { notice: UpdateNewsItem; open: boole
             </ul>
           </section>
         ))}
-        <a
-          className="home-note-src"
-          href={notice.sourceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          공식 공지
-          <ExternalIcon />
-          <span className="visually-hidden"> (새 탭)</span>
-        </a>
       </div>
-    </details>
+    </div>
   );
 }
+
+/** The run tag's tone (design 79.3): 신규 good, 복각 archive, 상시 muted. */
+const RUN_TONES: Record<string, TagTone> = { 신규: 'good', 복각: 'archive', 상시: 'muted' };
 
 function UpdateNoteRow({ row }: { row: NoteRow }) {
   return (
     <li className={`home-note-row k-${row.tone}`}>
       <span className="home-note-top">
+        {/* The kind is plain text; the run is the row's only tag (design 79.3). */}
         <span className="home-note-kind">{row.word}</span>
-        {row.run && <span className="home-note-run">{row.run}</span>}
+        {row.run && (
+          <Tag tone={RUN_TONES[row.run] ?? 'muted'} look="soft" size="s">
+            {row.run}
+          </Tag>
+        )}
         {row.until && <span className="home-note-until">{row.until}</span>}
       </span>
       {row.name && (
@@ -277,6 +295,9 @@ function chapterKeyArt(url: string | null | undefined): string | undefined {
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
+  // A line one server lacks stays reserved, empty, so both date lines sit level (design 79.2).
+  const reserveTitle = lines.some((line) => line.title);
+  const reserveOriginal = lines.some((line) => line.original);
   return (
     <HomePanel
       id="home-story"
@@ -296,19 +317,31 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
               <span className="home-story-text">
                 <span className="home-story-tags">
                   {servers.map((server) => (
-                    <ServerTag key={server} server={server} />
+                    <ServerName key={server} server={server} />
                   ))}
                 </span>
                 <b title={line.name}>{line.name}</b>
-                {line.title && (
+                {line.title ? (
                   <span className="home-story-title" title={line.title}>
                     “{line.title}”
                   </span>
+                ) : (
+                  reserveTitle && (
+                    <span className="home-story-title" aria-hidden="true">
+                      {'\u00a0'}
+                    </span>
+                  )
                 )}
-                {line.original && (
+                {line.original ? (
                   <span className="home-story-original" lang="ja" title={line.original}>
                     {line.original}
                   </span>
+                ) : (
+                  reserveOriginal && (
+                    <span className="home-story-original" aria-hidden="true">
+                      {'\u00a0'}
+                    </span>
+                  )
                 )}
                 <small>
                   <span>{line.date}</span> · <span>{line.ago}</span>
@@ -322,36 +355,111 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
   );
 }
 
+type OfficialOwner = { owner: string; x?: string; youtube?: string; site: [string, string] };
+
 /**
- * 공식 링크 (design 62.9): the user's fixed list of official addresses by country, text links only
- * (no logos), each opening a new tab. When an address changes, only this list changes.
+ * 공식 링크 (design 62.9, 74): the user's fixed list of official addresses by country, one entry
+ * per owner: its X, its YouTube channel, then its site. When an address changes, only this list
+ * changes.
  */
-export const OFFICIAL_LINKS: { country: string; links: { name: string; href: string }[] }[] = [
+export const OFFICIAL_LINKS: { country: string; owners: OfficialOwner[] }[] = [
   {
     country: '한국',
-    links: [
-      { name: 'X 블루 아카이브', href: 'https://x.com/KR_BlueArchive' },
-      { name: 'X 카페 메모리얼', href: 'https://x.com/CAFE_MEMORIAL' },
+    owners: [
       {
-        name: 'YouTube 블루 아카이브',
-        href: 'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
+        owner: '블루 아카이브',
+        x: 'https://x.com/KR_BlueArchive',
+        youtube: 'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
+        site: ['넥슨 커뮤니티', 'https://forum.nexon.com/bluearchive/'],
       },
-      { name: '넥슨 커뮤니티', href: 'https://forum.nexon.com/bluearchive/' },
-      { name: '카페 메모리얼', href: 'https://www.bluearchivecafe.com/' },
+      {
+        owner: '카페 메모리얼',
+        x: 'https://x.com/CAFE_MEMORIAL',
+        site: ['홈페이지', 'https://www.bluearchivecafe.com/'],
+      },
     ],
   },
   {
     country: '일본',
-    links: [
-      { name: 'X 블루 아카이브', href: 'https://x.com/Blue_ArchiveJP' },
-      { name: 'YouTube 블루 아카이브', href: 'https://www.youtube.com/@BlueArchive_JP' },
-      { name: '공식 사이트', href: 'https://bluearchive.jp/' },
+    owners: [
+      {
+        owner: '블루 아카이브',
+        x: 'https://x.com/Blue_ArchiveJP',
+        youtube: 'https://www.youtube.com/@BlueArchive_JP',
+        site: ['공식 사이트', 'https://bluearchive.jp/'],
+      },
     ],
   },
 ];
 
-/** The 공식 링크 panel (design 62.9): a `dl` by country, one line per link. */
-export function HomeLinks() {
+type Marks = Home['officialMarks'];
+
+/** A mark as the owner's file at [url], or the word with the external-link icon (74.2 fallback). */
+function MarkImage({ url, word }: { url: string | null | undefined; word: string }) {
+  const mark = useFace(url);
+  return mark.src !== null ? (
+    <img src={mark.src} alt="" aria-hidden="true" onError={mark.fail} />
+  ) : (
+    <>
+      <ExternalIcon />
+      {word}
+    </>
+  );
+}
+
+/**
+ * A mark link (74.2): no visible words, the name "{owner} X (새 탭)" and a title without "(새 탭)".
+ * The X has a black file for the light theme and a white one for the dark; each side falls back to
+ * the word on its own. With neither file, one text link.
+ */
+function MarkLink({
+  href,
+  label,
+  word,
+  kind,
+  urls,
+}: {
+  href: string;
+  label: string;
+  word: string;
+  kind: 'x' | 'youtube';
+  urls: (string | null | undefined)[];
+}) {
+  const shown = urls.some((url) => url != null);
+  return (
+    <a
+      // The text stand-in keeps the mark's box, so its target width stays 44px / 32px (74.2).
+      className={`home-links-mark is-${kind}`}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${label} (새 탭)`}
+      title={label}
+    >
+      {!shown ? (
+        <MarkImage url={null} word={word} />
+      ) : urls.length === 1 ? (
+        <MarkImage url={urls[0]} word={word} />
+      ) : (
+        <>
+          <span className="is-light">
+            <MarkImage url={urls[0]} word={word} />
+          </span>
+          <span className="is-dark">
+            <MarkImage url={urls[1]} word={word} />
+          </span>
+        </>
+      )}
+    </a>
+  );
+}
+
+/**
+ * The 공식 링크 panel (design 74): a `dl` by country, one line per owner: its name, the X mark,
+ * the YouTube mark, then the text link to its site. The mark addresses come from `GET /home`;
+ * while they are null (or the home failed) the marks are the words "X" and "유튜브".
+ */
+export function HomeLinks({ marks }: { marks?: Marks }) {
   return (
     <HomePanel id="home-links" title="공식 링크" className="home-links">
       <dl>
@@ -359,11 +467,34 @@ export function HomeLinks() {
           <div key={group.country}>
             <dt>{group.country}</dt>
             <dd>
-              {group.links.map((link) => (
-                <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">
-                  <ExternalIcon />
-                  {link.name} <span className="visually-hidden">(새 탭)</span>
-                </a>
+              {group.owners.map((owner) => (
+                <div key={owner.site[1]} className="home-links-owner">
+                  <span className="home-links-name">{owner.owner}</span>
+                  <span className="home-links-row">
+                    {owner.x && (
+                      <MarkLink
+                        href={owner.x}
+                        label={`${owner.owner} X`}
+                        word="X"
+                        kind="x"
+                        urls={[marks?.xBlackUrl, marks?.xWhiteUrl]}
+                      />
+                    )}
+                    {owner.youtube && (
+                      <MarkLink
+                        href={owner.youtube}
+                        label={`${owner.owner} 유튜브`}
+                        word="유튜브"
+                        kind="youtube"
+                        urls={[marks?.youtubeUrl]}
+                      />
+                    )}
+                    <a href={owner.site[1]} target="_blank" rel="noopener noreferrer">
+                      <ExternalIcon />
+                      {owner.site[0]} <span className="visually-hidden">(새 탭)</span>
+                    </a>
+                  </span>
+                </div>
               ))}
             </dd>
           </div>
@@ -393,7 +524,9 @@ export function HomeNews() {
           return (
             <li key={entry.id}>
               <time dateTime={entry.date}>{newsDay(entry.date)}</time>
-              <span className="news-kind">{KIND_LABEL[entry.kind]}</span>
+              <Tag tone="muted" look="soft" size="s">
+                {KIND_LABEL[entry.kind]}
+              </Tag>
               <Link to={`${NEWS_PATH}#${entry.id}`} title={line}>
                 {line}
               </Link>

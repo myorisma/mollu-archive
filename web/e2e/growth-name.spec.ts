@@ -306,7 +306,7 @@ test("the read screen's fixed names are whole, the 퍼펙트 tag on their line",
       const left = element.getBoundingClientRect().left;
       return [...element.querySelectorAll('tbody th')].map((head) => {
         const cell = head.getBoundingClientRect();
-        const tag = head.querySelector('.tag')?.getBoundingClientRect();
+        const tag = head.querySelector('.plate-tag')?.getBoundingClientRect();
         const name = head.querySelector('.start-skill-name')?.getBoundingClientRect();
         if (!tag || !name) return 'no tag';
         const seen = document.elementFromPoint(tag.right - 4, tag.top + tag.height / 2);

@@ -23,6 +23,7 @@ import { GoHome, VisitorGuide } from '../components/Guards';
 import { IgField, IgTextArea } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
+import { GuideLink } from '../components/recruitment/GuideLink';
 import {
   ChipFace,
   Dotted,
@@ -100,7 +101,11 @@ export function RecruitmentFormPage() {
   return (
     <>
       <title>모집 기록하기 · 몰루 아카이브</title>
-      <h1>모집 기록하기</h1>
+      {/* The guide is public: the signed-out row has its link too (72.8). */}
+      <div className="rr-head">
+        <h1>모집 기록하기</h1>
+        <GuideLink newTab />
+      </div>
       {account.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {account.status === 'failed' && (
         <p role="alert" className="error">
@@ -386,9 +391,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       <Link className="text-action rr-back" to={LIST}>
         <span aria-hidden="true">‹</span> 내 모집 기록
       </Link>
-      <h1 ref={heading} tabIndex={-1}>
-        {title}
-      </h1>
+      {/* From the form the guide opens a new tab, so the typed record stays (72.8; design on R3). */}
+      <div className="rr-head">
+        <h1 ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
+        <GuideLink newTab />
+      </div>
       {failed ? (
         <div role="alert" className="error rr-error">
           <p>
@@ -706,6 +715,11 @@ function RecordFields({
   );
 }
 
+/** The end of every help bubble (72.5): the guide, in a new tab so the typed record stays. */
+const MORE = (
+  <GuideLink words="자세히 보기" newTab className="text-action is-compact inline-help-more" />
+);
+
 /** Help text 3 (72.5): the 천장 terms, on 나온 ★3 and 천장 계산. */
 const TERMS = {
   lines: [
@@ -769,7 +783,7 @@ function StarPart({
       <div className="rr-star3-head">
         <div className="rr-star3-title has-help">
           <h2 id={id}>나온 ★3</h2>
-          <InlineHelp label="나온 ★3" lines={TERMS.lines} example={TERMS.example} />
+          <InlineHelp label="나온 ★3" {...TERMS} more={MORE} />
           {!form.studentsUnnamed && (
             <output className="rr-tally" aria-live="polite">
               ★3 <strong>{stored ?? star3Of(form)}명</strong>
@@ -917,7 +931,7 @@ function SettingsPart({
           <div className="rr-setting-row has-help">
             <span className="rr-setting-label">
               <span id={pityId}>{form.studentsUnnamed ? '반천장 실패' : '천장 계산'}</span>
-              <InlineHelp label="천장 계산" lines={TERMS.lines} example={TERMS.example} />
+              <InlineHelp label="천장 계산" {...TERMS} more={MORE} />
             </span>
             {form.studentsUnnamed ? (
               <HalfFailures live={live} form={form} setForm={setForm} labelId={pityId} />
@@ -945,6 +959,7 @@ function SettingsPart({
                 label="New 학생을 내 학생에"
                 lines={NEW_HELP.lines}
                 example={NEW_HELP.example}
+                more={MORE}
               />
             </span>
             <TogglePlate<AddNewStudents>
@@ -970,7 +985,11 @@ function SettingsPart({
               </span>
             ))}
             <span className="rr-quiet">11월 10일 이전 규칙</span>
-            <InlineHelp label="11월 10일 이전 규칙" {...oldRule(pickupNames(page.banner))} />
+            <InlineHelp
+              label="11월 10일 이전 규칙"
+              {...oldRule(pickupNames(page.banner))}
+              more={MORE}
+            />
           </div>
         )}
       </div>

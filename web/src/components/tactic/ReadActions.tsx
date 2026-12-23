@@ -237,6 +237,7 @@ export function useReadActions({
           publicId={publicId}
           authorId={read.author.id ?? undefined}
           authorName={read.author.displayName}
+          authorAdmin={read.author.admin === true}
           hidden={adminHidden}
           onHiddenChanged={setAdminHidden}
         />

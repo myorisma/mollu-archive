@@ -36,6 +36,7 @@ import {
   type StudentFilter,
   sortStudents,
   type ViewMode,
+  withFormDates,
 } from '../myStudents';
 import { useMediaQuery } from '../navRail';
 import { storage } from '../theme';
@@ -185,7 +186,7 @@ function StudentsView({
   const shown = useMemo(
     () =>
       sortStudents(
-        filterStudents(students, owned, filter, table),
+        filterStudents(withFormDates(students), owned, filter, table),
         owned,
         order,
         filter.ownership.length === 0,

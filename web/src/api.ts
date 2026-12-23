@@ -95,11 +95,15 @@ export type ScheduleKind = ForecastItem['kind'];
 export type Home = components['schemas']['HomeResponse'];
 export type HomeUpdateNote = components['schemas']['HomeUpdateNote'];
 export type HomeBirthday = components['schemas']['HomeBirthday'];
+export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
+export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
 
 export type Me = components['schemas']['MeResponse'];
 /** Since when and why the admin suspended the member's writing (spec 11.3). */
 export type WriteSuspension = components['schemas']['WriteSuspensionResponse'];
+/** The new name after the admin's 닉네임 초기화. */
+export type DisplayNameResetDone = components['schemas']['DisplayNameResetDoneResponse'];
 export type Provider = components['schemas']['IdentityResponse']['provider'];
 export type SignupStatus = components['schemas']['SignupStatusResponse'];
 export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
@@ -827,6 +831,11 @@ export async function withdraw(): Promise<void> {
   await send('DELETE', '/api/v1/me');
 }
 
+/** Closes the 닉네임 초기화 notice (spec 8; 204), also under 쓰기 정지. */
+export async function closeDisplayNameReset(): Promise<void> {
+  await send('DELETE', '/api/v1/me/display-name-reset');
+}
+
 /** 탈퇴 at the login popup's re-consent step (204; spec 8, 2026-12-15): the waiting member leaves. */
 export async function withdrawAtReconsent(): Promise<void> {
   await send('DELETE', '/api/v1/signup/member');
@@ -984,6 +993,18 @@ export async function suspendMember(id: number, reason: string): Promise<void> {
   await send('POST', `/api/v1/admin/users/${id}/suspend`, { reason });
 }
 
+/**
+ * 닉네임 초기화 (spec 11.4): the member's name becomes 블평 and four digits, which this answers; the
+ * member reads [reason] verbatim.
+ *
+ * @throws ApiError 400 `invalidReason` or `adminNotSuspendable`, 404 `memberNotFound`.
+ */
+export function resetDisplayName(id: number, reason: string): Promise<DisplayNameResetDone> {
+  return sendJson<DisplayNameResetDone>('POST', `/api/v1/admin/users/${id}/reset-display-name`, {
+    reason,
+  });
+}
+
 // 설정 (spec 11.3; design standard 59.4). Admins only.
 
 const ADMIN = '/api/v1/admin';
@@ -1016,6 +1037,7 @@ export async function unsuspendMember(id: number): Promise<void> {
 export type RecruitmentList = components['schemas']['RecruitmentResponse'];
 export type RecruitmentPeriodRecords = components['schemas']['RecruitmentPeriodRecords'];
 export type RecruitmentRecord = components['schemas']['RecruitmentRecord'];
+export type RecruitmentPeriodExchanges = components['schemas']['RecruitmentPeriodExchanges'];
 export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
 export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
 export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
@@ -1081,6 +1103,23 @@ export function saveRecruitmentSettings(
     'PUT',
     '/api/v1/me/recruitment/settings',
     settings,
+  );
+}
+
+/**
+ * The old rule's exchanges of a period before 2026-11-10, the whole list in order (empty clears it);
+ * answers the period's block again.
+ *
+ * @throws ApiError 400 `invalidExchange` (a student who is no pickup of the period), `noExchange`.
+ */
+export function saveRecruitmentExchanges(
+  periodId: number,
+  studentIds: number[],
+): Promise<RecruitmentPeriodExchanges> {
+  return sendJson<RecruitmentPeriodExchanges>(
+    'PUT',
+    `/api/v1/me/recruitment/periods/${periodId}/exchanges`,
+    { studentIds },
   );
 }
 

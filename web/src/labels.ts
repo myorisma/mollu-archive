@@ -1,6 +1,7 @@
 import type {
   ArmorType,
   BossAttackType,
+  CampaignArea,
   DungeonType,
   ScheduleKind,
   Season,
@@ -57,7 +58,19 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   pickup: '픽업',
   tactical_challenge: '전술 대회',
   maintenance: '점검',
+  campaign: '캠페인',
   other: '기타',
+};
+
+/** A campaign's area, as the campaign notices name it (spec 4.1 v1.283). */
+export const CAMPAIGN_AREA_LABELS: Record<CampaignArea, string> = {
+  mission_normal: '임무(Normal)',
+  mission_hard: '임무(Hard)',
+  bounty: '현상수배',
+  commission: '특별의뢰',
+  schedule: '스케쥴',
+  scrimmage: '학원교류회',
+  account_exp: '계정 경험치',
 };
 
 /** A Joint Firing Drill's kind, in Korean (AI decision: the drill kinds of spec 4.1). */

@@ -4,8 +4,8 @@ import { item, sampleForecast } from '../src/testing/forecastFixtures';
 import { applyDarkTheme } from './theme-attribute';
 
 // The home of direction.md 71 (Chromium): both columns of the battle row end at the same pixel,
-// 이번 달 생일 is as wide as its cards with 공식 링크 the rest, 메인 스토리 has one picture per
-// server, and 업데이트 소식 one block per server. Made-up names, titles and pictures only.
+// the bottom row (이번 달 생일, 공식 링크) sits on the same two columns with the same gaps, 메인
+// 스토리 has one picture per server, both one height, and 업데이트 소식 one block per server. Made-up names, titles and pictures only.
 
 const THEMES = ['light', 'dark'] as const;
 
@@ -32,7 +32,8 @@ function birthdays(count: number): Home['birthdays'] {
 
 const NOTICE = (server: 'kr' | 'jp', n: number, title: string) => ({
   title,
-  // Titles only here; the notice that opens into its items is home-update-note.spec.ts's.
+  // Titles only here (the first 한국 notice gets one item to open, below); the items' own looks
+  // are home-update-note.spec.ts's.
   entries: [],
   names: { students: [], bosses: [], events: [], multiFloorRaids: [] },
   faces: [],
@@ -44,7 +45,16 @@ const NOTICE = (server: 'kr' | 'jp', n: number, title: string) => ({
 });
 
 const KR_NEWS = [
-  NOTICE('kr', 3, '12/22(화) 가짜 업데이트 상세 안내'),
+  {
+    ...NOTICE('kr', 3, '12/22(화) 가짜 업데이트 상세 안내'),
+    entries: [
+      {
+        kind: 'maintenance' as const,
+        startsAt: '2026-12-22T11:00+09:00',
+        endsAt: '2026-12-22T15:00+09:00',
+      },
+    ],
+  },
   NOTICE('kr', 2, '12/22(화) 가짜 업데이트 정기점검 예정 안내'),
   NOTICE('kr', 1, '(완료) 12/14(월) 가짜 임시점검 예정 안내 (12:30~14:30) (추가)'),
 ];
@@ -65,6 +75,7 @@ const KR_STORY: Home['mainStory']['kr'] = {
 function home(
   count: number,
   empty: 'none' | 'jp',
+  campaigns: Home['campaigns'] = [],
   story: Home['mainStory'] = {
     kr: KR_STORY,
     jp: {
@@ -81,12 +92,34 @@ function home(
     updateNotes: [],
     updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
     mainStory: story,
-    tacticalChallengeNext: null,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
+    campaigns,
   };
 }
 
-/** The 전술 대회 seasons: both slots filled, or the running one and "일정 없음". */
+/** Three made-up campaigns: two running, one next (design 81.3). */
+const CAMPAIGNS: Home['campaigns'] = [
+  {
+    areas: ['bounty', 'scrimmage'],
+    multiplier: 3,
+    startsAt: '2026-12-01T19:00:00Z',
+    endsAt: '2026-12-08T18:59:00Z',
+  },
+  {
+    areas: ['account_exp'],
+    multiplier: 2,
+    startsAt: '2026-11-30T19:00:00Z',
+    endsAt: '2026-12-10T18:59:00Z',
+  },
+  {
+    areas: ['mission_hard'],
+    multiplier: 2,
+    startsAt: '2026-12-08T19:00:00Z',
+    endsAt: '2026-12-15T18:59:00Z',
+  },
+];
+
+/** The 전술 대회 seasons: the running one, and a next one the home leaves out (81.2), or none. */
 function tactical(both: boolean): ForecastItem[] {
   const season = (group: 'ongoing' | 'upcoming', number: number, startsAt: string) =>
     item({
@@ -178,17 +211,17 @@ function measure(page: Page) {
     return {
       left: bottom('.home-left > :last-child'),
       // How far each dashed "일정 없음" box ends above its slot's padding edge (71.2: it fills).
-      emptyGap: [...document.querySelectorAll('.home-left > :last-child .home-slot-none')].map(
-        (box) => {
-          const slot = box.closest('.home-slot') as HTMLElement;
-          const style = getComputedStyle(slot);
-          const inner =
-            slot.getBoundingClientRect().bottom -
-            Number.parseFloat(style.paddingBottom) -
-            Number.parseFloat(style.borderBottomWidth);
-          return Math.round(inner - box.getBoundingClientRect().bottom);
-        },
-      ),
+      emptyGap: [
+        ...document.querySelectorAll('.home-left > :last-child .home-slot .home-slot-none'),
+      ].map((box) => {
+        const slot = box.closest('.home-slot') as HTMLElement;
+        const style = getComputedStyle(slot);
+        const inner =
+          slot.getBoundingClientRect().bottom -
+          Number.parseFloat(style.paddingBottom) -
+          Number.parseFloat(style.borderBottomWidth);
+        return Math.round(inner - box.getBoundingClientRect().bottom);
+      }),
       right: bottom('.home-stack > :last-child'),
       sideways: [...document.querySelectorAll('.home-panel')]
         .filter((each) => each.scrollWidth > each.clientWidth)
@@ -210,15 +243,26 @@ for (const theme of THEMES) {
       }) => {
         if (theme === 'dark') await applyDarkTheme(page);
         await page.setViewportSize({ width, height: 1000 });
-        // (1) both 전술 대회 slots filled, (2) one filled and one "일정 없음", (4) an empty
-        // 업데이트 소식 server. (3) 캠페인 is not drawn until its schedule kind exists (62.6).
+        // (1) a season and no campaign, (2) a season and three campaigns, (3) no season and one
+        // campaign, (4) an empty 업데이트 소식 server (81.4).
         const cases = [
-          { name: 'both slots', items: tactical(true), empty: 'none' as const },
-          { name: 'one slot', items: tactical(false), empty: 'none' as const },
-          { name: 'empty server', items: tactical(true), empty: 'jp' as const },
+          { name: 'season', items: tactical(true), empty: 'none' as const, campaigns: [] },
+          {
+            name: 'three campaigns',
+            items: tactical(true),
+            empty: 'none' as const,
+            campaigns: CAMPAIGNS,
+          },
+          {
+            name: 'no season',
+            items: [],
+            empty: 'none' as const,
+            campaigns: CAMPAIGNS.slice(0, 1),
+          },
+          { name: 'empty server', items: tactical(true), empty: 'jp' as const, campaigns: [] },
         ];
         for (const each of cases) {
-          await open(page, home(count, each.empty), each.items);
+          await open(page, home(count, each.empty, each.campaigns), each.items);
           const measured = await measure(page);
           console.log(
             `MEASURE ${width} ${theme} ${count} ${each.name}: left ${measured.left}, right ${measured.right}`,
@@ -231,6 +275,21 @@ for (const theme of THEMES) {
           ).toEqual([]);
           expect(measured.sideways, each.name).toEqual([]);
           expect(measured.names, each.name).toEqual([]);
+          // 71.6, 79.6: with a notice open the left column keeps its own height at the top. Its
+          // panels stay where they were, and only its bottom edge may rise above the right's.
+          const tops = () =>
+            page.evaluate(() =>
+              [...document.querySelectorAll('.home-left > *')].map((panel) =>
+                Math.round(panel.getBoundingClientRect().top + window.scrollY),
+              ),
+            );
+          const closedTops = await tops();
+          const toggle = page.locator('.home-note-toggle').first();
+          await toggle.click();
+          await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+          const opened = await measure(page);
+          expect(await tops(), `${each.name}, open`).toEqual(closedTops);
+          expect(opened.left, `${each.name}, open`).toBeLessThanOrEqual(opened.right);
           await page.unrouteAll({ behavior: 'wait' });
         }
       });
@@ -250,7 +309,7 @@ for (const count of [15, 8]) {
       { name: 'same chapter', story: { kr: KR_STORY, jp: KR_STORY } },
     ];
     for (const each of cases) {
-      await open(page, home(count, 'none', each.story), tactical(true));
+      await open(page, home(count, 'none', [], each.story), tactical(true));
       const story = page.getByRole('region', { name: '메인 스토리' });
       await expect(story.locator('.home-story-plate b')).toHaveText(['3장']);
       const shape = await storyForm(page);
@@ -267,38 +326,87 @@ for (const count of [15, 8]) {
   });
 }
 
-// 71.3: 이번 달 생일 shows every card in one row; 공식 링크 sits beside it, or under it at full
-// width when less than 22rem is left (1440 with 15).
-for (const [width, count, beside] of [
-  [1920, 15, true],
-  [1920, 8, true],
-  [1440, 15, false],
-  [1440, 8, true],
-] as const) {
-  test(`71.3 at ${width} with ${count} birthdays every card shows in one row`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await open(page, home(count, 'none'), tactical(true));
-    const band = await page.evaluate(() => {
-      const box = (element: Element | null) => element?.getBoundingClientRect();
-      const cards = [...document.querySelectorAll('.home-birthdays .portrait-list')].map(
-        (each) => box(each)?.top,
-      );
-      const panel = box(document.querySelector('.home-birthdays'));
-      const links = box(document.querySelector('.home-links'));
-      return {
-        rows: new Set(cards).size,
-        cards: cards.length,
-        beside: Boolean(panel && links && Math.round(links.top) === Math.round(panel.top)),
-        hidden: [...document.querySelectorAll('.home-birthdays .portrait-list')].filter((each) => {
-          const card = box(each);
-          return !card || !panel || card.right > panel.right + 0.5;
-        }).length,
-      };
+// 71.3 (user 2026-12-23: "해당 부분 여백 비율이 안 맞아 뒤틀려있어"): the bottom row is on the battle
+// row's columns, so the left edges and the right edges line up across the rows and the gap between
+// panels is the same across and down. 이번 달 생일 shows every card, wrapping when they do not fit.
+for (const width of [1920, 1440, 1280]) {
+  for (const count of [15, 8]) {
+    test(`71.3 at ${width} with ${count} birthdays the rows share their column edges and gaps`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      await open(page, home(count, 'none'), tactical(true));
+      const grid = await page.evaluate(() => {
+        const box = (selector: string) =>
+          document.querySelector(selector)?.getBoundingClientRect() as DOMRect;
+        const panel = box('.home-birthdays');
+        return {
+          tactical: box('.home-left > :last-child'),
+          updates: box('.home-stack > :last-child'),
+          birthdays: panel,
+          links: box('.home-links'),
+          cards: [...document.querySelectorAll('.home-birthdays .portrait-list')].filter((each) => {
+            const card = each.getBoundingClientRect();
+            return card.right <= panel.right + 0.5 && card.bottom <= panel.bottom + 0.5;
+          }).length,
+        };
+      });
+      const near = (a: number, b: number, what: string) =>
+        expect(Math.abs(a - b), `${what}: ${a} vs ${b}`).toBeLessThanOrEqual(0.5);
+      near(grid.birthdays.left, grid.tactical.left, 'left edge of the left column');
+      near(grid.birthdays.right, grid.tactical.right, 'right edge of the left column');
+      near(grid.links.left, grid.updates.left, 'left edge of the right column');
+      near(grid.links.right, grid.updates.right, 'right edge of the right column');
+      const across = grid.updates.left - grid.tactical.right;
+      near(grid.links.left - grid.birthdays.right, across, 'gap across, bottom row');
+      near(grid.birthdays.top - grid.tactical.bottom, across, 'gap down, left column');
+      near(grid.links.top - grid.updates.bottom, across, 'gap down, right column');
+      expect(grid.cards).toBe(count);
     });
-    expect(band.cards).toBe(count);
-    expect(band.rows).toBe(1);
-    expect(band.hidden).toBe(0);
-    expect(band.beside).toBe(beside);
+  }
+}
+
+// 메인 스토리 (user 2026-12-23: "하단 설명 높이가 달라 … 일본쪽 스토리에 부제가 없어서"): the Korean
+// item has a subtitle and the Japanese one none; both items are one height, the picture the same
+// size, so the words under or beside it take the same height.
+for (const width of [1920, 1440, 1280, 390]) {
+  test(`71.4 at ${width}: both 메인 스토리 items are one height with and without a subtitle`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const story: Home['mainStory'] = {
+      kr: { ...(KR_STORY as NonNullable<Home['mainStory']['kr']>), chapterTitle: '가짜 부제' },
+      jp: {
+        part: 2,
+        volume: 'Ex. 가짜추적 편',
+        chapter: 3,
+        startsAt: '2026-11-27T02:00:00Z',
+        pictureUrl: null,
+      },
+    };
+    await open(page, home(8, 'none', [], story), tactical(true));
+    const items = await page.locator('.home-story-row').evaluateAll((rows) =>
+      rows.map((row) => {
+        const box = row.getBoundingClientRect();
+        const pic = (row.querySelector('.home-story-pic') as HTMLElement).getBoundingClientRect();
+        const date = (
+          row.querySelector('.home-story-text > small') as HTMLElement
+        ).getBoundingClientRect();
+        return {
+          height: box.height,
+          pic: pic.height,
+          under: box.bottom - pic.bottom,
+          // The date line's place inside its item, so stacked items compare too.
+          date: date.top - box.top,
+        };
+      }),
+    );
+    expect(items).toHaveLength(2);
+    await expect(page.locator('.home-story-title[title]')).toHaveCount(1);
+    expect(Math.abs(items[0].height - items[1].height)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(items[0].pic - items[1].pic)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(items[0].under - items[1].under)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(items[0].date - items[1].date)).toBeLessThanOrEqual(0.5);
   });
 }
 
@@ -376,9 +484,26 @@ for (const [width, least] of [
         .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().height));
     const all = await story.getByRole('link', { name: '전체 보기 ›' }).boundingBox();
     expect(all?.height).toBeGreaterThanOrEqual(least);
+    // The block padding adds to the press area only: the head row is as tall as with a plain link.
+    const head = story
+      .locator('.home-panel-head')
+      .filter({ has: page.locator('.home-panel-note a') });
+    const tall = await head.evaluate((row) => row.getBoundingClientRect().height);
+    await page.addStyleTag({
+      content: '.home-panel-note a { padding-block: 0; }',
+    });
+    const plain = await head.evaluate((row) => row.getBoundingClientRect().height);
+    expect(Math.abs(tall - plain), `head ${tall} vs plain ${plain}`).toBeLessThanOrEqual(0.5);
     const links = await heights('.home-links a');
     expect(links).toHaveLength(8);
     expect(links.every((height) => height >= least)).toBe(true);
+    // 74.2 with no brand file: the mark's text stand-in ("X") keeps the mark's target width,
+    // 44px under a 40rem window and 32px from there.
+    const words = await page
+      .getByRole('link', { name: / X \(새 탭\)$/ })
+      .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().width));
+    expect(words.length).toBeGreaterThan(0);
+    expect(words.every((w) => w >= (width < 640 ? 44 : 32))).toBe(true);
     // The text keeps its size.
     expect(
       await page
@@ -387,4 +512,77 @@ for (const [width, least] of [
         .evaluate((link) => getComputedStyle(link).fontSize),
     ).toBe('13px');
   });
+}
+
+// 74: the 공식 링크 marks, made-up stand-ins at the owners' file ratios (the X about 2400×2453,
+// YouTube's icon with its clear space 43×37). Each mark keeps its ratio at its height (X 20px,
+// YouTube 37px), the X follows the theme, and the targets are 44px under a 40rem window, the
+// image box from there. Owner names stay on one line and nothing scrolls sideways.
+const MARK_X = svg(2400, 2453, '<rect width="2400" height="2453" fill="#000"/>');
+const MARK_YT = svg(430, 370, '<rect x="80" y="85" width="270" height="200" fill="#f00"/>');
+const MARKS: Home['officialMarks'] = {
+  xBlackUrl: '/images/brand/x-black-000000000000.png',
+  xWhiteUrl: '/images/brand/x-white-000000000000.svg',
+  youtubeUrl: '/images/brand/youtube-000000000000.png',
+};
+
+for (const theme of THEMES) {
+  for (const [width, least] of [
+    [390, 44],
+    [1440, 32],
+  ] as const) {
+    test(`74 at ${width} in ${theme}: the official marks keep their ratio and targets`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.setViewportSize({ width, height: 1000 });
+      await page.route('**/images/brand/**', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: route.request().url().includes('youtube') ? MARK_YT : MARK_X,
+        }),
+      );
+      await open(page, { ...home(8, 'none'), officialMarks: MARKS }, tactical(true));
+      const panel = page.getByRole('region', { name: '공식 링크' });
+      const x = panel.getByRole('link', { name: '블루 아카이브 X (새 탭)' }).first();
+      const youtube = panel.getByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' }).first();
+      await expect(x.locator('img:visible')).toHaveCount(1);
+      await expect(x.locator('img:visible')).toHaveAttribute(
+        'src',
+        theme === 'dark' ? (MARKS.xWhiteUrl ?? '') : (MARKS.xBlackUrl ?? ''),
+      );
+      const measured = await panel.evaluate((root) => {
+        const shown = (img: HTMLImageElement) => {
+          const box = img.getBoundingClientRect();
+          return { w: box.width, h: box.height, ratio: img.naturalWidth / img.naturalHeight };
+        };
+        const marks = [...root.querySelectorAll<HTMLImageElement>('img')]
+          .filter((img) => img.getBoundingClientRect().width > 0)
+          .map(shown);
+        const links = [...root.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
+        const names = [...root.querySelectorAll('.home-links-name')].map(
+          (name) => name.getBoundingClientRect().height,
+        );
+        return {
+          marks,
+          heights: links.map((box) => box.height),
+          widths: links.map((box) => box.width),
+          names,
+          sideways: root.scrollWidth > root.clientWidth + 0.5,
+        };
+      });
+      // Three X marks and two YouTube marks, each at its own ratio.
+      expect(measured.marks).toHaveLength(5);
+      for (const mark of measured.marks) {
+        expect(Math.abs(mark.w / mark.h - mark.ratio)).toBeLessThan(0.02);
+        expect([20, 37]).toContain(Math.round(mark.h));
+      }
+      expect(measured.heights.every((height) => height >= least)).toBe(true);
+      expect(measured.widths.every((each) => each >= least)).toBe(true);
+      // 13px Bold at line-height 1.6: one line.
+      expect(measured.names.every((height) => height < 25)).toBe(true);
+      expect(measured.sideways).toBe(false);
+      await expect(youtube.locator('img')).toHaveAttribute('src', MARKS.youtubeUrl ?? '');
+    });
+  }
 }

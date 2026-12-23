@@ -125,6 +125,14 @@ class ForecastApiTest {
         assertEquals(3, response.items.size)
     }
 
+    /** Spec 4.1 v1.283: campaigns are on the home only, never a 미래시 item. */
+    @Test
+    fun `a campaign is not a forecast item`() {
+        entry("campaign", """{"areas": ["bounty"], "multiplier": 2}""")
+
+        assertTrue(forecasts.forecast(now).items.none { it.kind == ScheduleKind.CAMPAIGN })
+    }
+
     @Test
     fun `a confirmed entry naming a rerun by its own ID (10000 + the event ID) is that rerun`() {
         entry("event", """{"eventId": 10844, "runType": "rerun"}""")

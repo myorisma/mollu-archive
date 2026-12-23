@@ -224,7 +224,7 @@ function ResultRow({
                   (tab.src ? (
                     <img className="rr-pu" src={tab.src} alt="Pick Up!" onError={tab.fail} />
                   ) : (
-                    <span className="rr-pu is-text slant">Pick Up!</span>
+                    <span className="rr-pu is-text pickup-word slant">Pick Up!</span>
                   ))}
                 {tile.count >= 2 && (
                   <>

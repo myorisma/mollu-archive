@@ -6,8 +6,11 @@
 export const NEWS_PATH = '/news';
 export const NEWS_TITLE = '몰루 아카이브 소식';
 
+/** A headed list: a patch note's fixed groups, or a notice's own (`groups`, after its body). */
+type NewsGroup = { name: string; lines: string[] };
+
 type NewsFile =
-  | { kind: 'notice'; date: string; title: string; body: string[] }
+  | { kind: 'notice'; date: string; title: string; body: string[]; groups?: NewsGroup[] }
   | {
       kind: 'patch';
       date: string;
@@ -26,7 +29,7 @@ export const PATCH_GROUPS = [
   ['fixed', '고친 것'],
 ] as const;
 
-export function patchGroups(entry: NewsEntry): { name: string; lines: string[] }[] {
+export function patchGroups(entry: NewsEntry): NewsGroup[] {
   if (entry.kind !== 'patch') return [];
   return PATCH_GROUPS.map(([key, name]) => ({ name, lines: entry[key] ?? [] })).filter(
     (group) => group.lines.length > 0,

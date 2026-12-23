@@ -136,7 +136,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4)', () => {
     // One, with no recruitedOn: the server keeps ours.
     expect(puts(server)).toEqual([[{ studentId: 10, spec: { star: 5, level: 90 } }]]);
     // The page shows the list the write answered.
-    expect(screen.getByRole('button', { name: '아루, 전용무기 ★2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '아루, 전무 ★2' })).toBeTruthy();
     expect(screen.getByRole('button', { name: '히나, ★4' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('.toast-text')?.textContent).toBe('1명을 가져왔습니다.');

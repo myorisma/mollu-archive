@@ -258,6 +258,11 @@ data class TacticAuthor(
      * left out for anyone else and on lists.
      */
     val id: Long? = null,
+    /**
+     * Whether the author is an admin, for the admin only: the read screen's admin row leaves out
+     * 작성자 닉네임 초기화 then (design 75.1). Left out for anyone else and on lists.
+     */
+    val admin: Boolean? = null,
 )
 
 data class TacticGimmick(

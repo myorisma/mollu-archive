@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 /**
  * `GET /api/v1/home` against the test database (spec 8, home plan 4, 5.1, 7): the birthdays of the
  * current Korean month (base forms only), the latest three Korean notices with their entries and
- * names, the latest main story chapter per region and the predicted next 전술 대회 season. Made-up
+ * names, the latest main story chapter per region and the running and next campaigns. Made-up
  * students and notices only.
  */
 @SpringBootTest
@@ -95,6 +95,24 @@ class HomeApiTest {
         // Names: the student the notice points at; an ID with no row is left out.
         assertEquals(listOf(10001 to "시험학생가"), pickupNotice.names.students.map { it.id to it.name })
         assertEquals(emptyList(), notes[0].names.students)
+    }
+
+    /** A campaign notice is never the maintenance notice, so its rows do not take a place. */
+    @Test
+    fun `campaign rows do not count in the update notes`() {
+        notice("thread=1", "2026-12-08", "maintenance", "{}", start = "2026-12-09T03:00", end = "2026-12-09T08:00")
+        // Three newer notices that hold only campaigns.
+        val bounty = """{"areas": ["bounty"], "multiplier": 2}"""
+        notice("thread=2", "2026-12-10", "campaign", bounty)
+        notice("thread=3", "2026-12-11", "campaign", bounty)
+        notice("thread=4", "2026-12-12", "campaign", bounty)
+        // An older mixed notice keeps its other entries.
+        notice("thread=5", "2026-11-30", "other", """{"label": "출석 이벤트"}""")
+        notice("thread=5", "2026-11-30", "campaign", bounty)
+
+        val notes = home.home(Instant.parse("2026-12-15T03:00:00Z")).updateNotes
+        assertEquals(listOf("$NOTICE?thread=1", "$NOTICE?thread=5"), notes.map { it.sourceUrl })
+        assertEquals(listOf("other"), notes[1].entries.map { it.kind.code })
     }
 
     @Test
@@ -176,40 +194,15 @@ class HomeApiTest {
         assertNull(down.pictureUrl)
     }
 
+    /** Spec 4.1 "The 전술 대회 forecast": the home shows no next season, so the field is gone. */
     @Test
-    fun `the next 전술 대회 season is the 미래시's prediction from the Japanese season's anchor`() {
-        val now = Instant.parse("2026-12-15T03:00:00Z")
-        // Event 300 opens in Korea on 12-20 (the global schedule).
-        dsl.execute(
-            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
-                "global_ends_at, name, created_at, updated_at) values (300, 'first', " +
-                "timestamptz '2026-09-01T02:00:00Z', timestamptz '2026-09-15T02:00:00Z', " +
-                "timestamptz '2026-12-20T02:00:00Z', timestamptz '2027-01-03T02:00:00Z', null, now(), now())",
+    fun `the home carries no next 전술 대회 season`() {
+        assertEquals(
+            emptyList(),
+            HomeResponse::class.java.declaredFields
+                .map { it.name }
+                .filter { it.startsWith("tacticalChallenge") },
         )
-        // The last two Korean seasons are 10 and 11: no interval rule any more.
-        tactical("thread=1", 10, "2026-03-24T11:00")
-        tactical("thread=2", 11, "2026-09-08T11:00")
-        assertNull(home.home(now).tacticalChallengeNext)
-
-        notice(
-            "thread=3",
-            "2026-09-01",
-            "tactical_challenge",
-            """{"season": 20, "mapKey": null, "anchor": {"eventId": 300}}""",
-            start = "2026-09-01T11:00",
-            end = null,
-            region = "jp",
-        )
-        val next = home.home(now).tacticalChallengeNext!!
-        assertEquals(12, next.season)
-        assertEquals(Instant.parse("2026-12-20T02:00:00Z"), next.startsAt)
-        assertEquals("forecast", next.state.code)
-        // At its start it is dropped, not rolled on.
-        assertNull(home.home(Instant.parse("2026-12-20T02:00:00Z")).tacticalChallengeNext)
-
-        // A confirmed season that has not started: no prediction.
-        tactical("thread=4", 12, "2026-12-16T11:00")
-        assertNull(home.home(now).tacticalChallengeNext)
     }
 
     @Test
@@ -290,6 +283,40 @@ class HomeApiTest {
         }
     }
 
+    /** Spec 4.1 v1.283: the running campaigns, ending soonest first, then the next to start. */
+    @Test
+    fun `the campaigns are the running ones, ending soonest first, then the next to start`() {
+        val now = Instant.parse("2026-12-23T03:00:00Z")
+        assertEquals(emptyList(), home.home(now).campaigns)
+
+        campaign("thread=1", """["commission"]""", 3, "2026-12-01T04:00", "2026-12-08T03:59")
+        campaign("thread=1", """["bounty", "scrimmage"]""", 2, "2026-12-22T04:00", "2026-12-29T03:59")
+        campaign("thread=1", """["mission_normal"]""", 3, "2026-12-23T04:00", "2026-12-26T03:59")
+        // Two start together next; a later one is left out.
+        campaign("thread=2", """["mission_hard"]""", 2, "2026-12-27T04:00", "2026-12-30T03:59")
+        campaign("thread=2", """["account_exp"]""", 2, "2026-12-27T04:00", "2026-12-28T03:59")
+        campaign("thread=2", """["schedule"]""", 2, "2027-01-05T04:00", "2027-01-12T03:59")
+
+        val campaigns = home.home(now).campaigns
+        assertEquals(
+            listOf(
+                listOf("mission_normal") to 3,
+                listOf("bounty", "scrimmage") to 2,
+                listOf("account_exp") to 2,
+                listOf("mission_hard") to 2,
+            ),
+            campaigns.map { c -> c.areas.map { it.code } to c.multiplier },
+        )
+        assertEquals(Instant.parse("2026-12-22T19:00:00Z"), campaigns[0].startsAt)
+        assertEquals(Instant.parse("2026-12-25T18:59:00Z"), campaigns[0].endsAt)
+
+        // At its end time a campaign is gone (12-29 03:59 Korean time ends the bounty one).
+        val atEnd = home.home(Instant.parse("2026-12-28T18:59:00Z")).campaigns
+        assertEquals(listOf(listOf("mission_hard"), listOf("schedule")), atEnd.map { c -> c.areas.map { it.code } })
+        // Nothing running and nothing to come: empty.
+        assertEquals(emptyList(), home.home(Instant.parse("2027-02-01T00:00:00Z")).campaigns)
+    }
+
     @Test
     fun `anyone may read the home, signed in or not`() {
         mockMvc.get("/api/v1/home").andExpect {
@@ -297,7 +324,9 @@ class HomeApiTest {
             jsonPath("$.birthdays") { isArray() }
             jsonPath("$.updateNotes") { isArray() }
             jsonPath("$.tacticalChallenge") { doesNotExist() }
+            jsonPath("$.tacticalChallengeNext") { doesNotExist() }
             jsonPath("$.mainStory") { exists() }
+            jsonPath("$.campaigns") { isArray() }
         }
     }
 
@@ -334,18 +363,13 @@ class HomeApiTest {
         region = region,
     )
 
-    private fun tactical(
+    private fun campaign(
         thread: String,
-        season: Int,
+        areas: String,
+        multiplier: Int,
         start: String,
-    ) = notice(
-        thread,
-        "2026-11-01",
-        "tactical_challenge",
-        """{"season": $season, "mapKey": null}""",
-        start = start,
-        end = null,
-    )
+        end: String,
+    ) = notice(thread, "2026-11-27", "campaign", """{"areas": $areas, "multiplier": $multiplier}""", start, end)
 
     private fun student(
         id: Int,

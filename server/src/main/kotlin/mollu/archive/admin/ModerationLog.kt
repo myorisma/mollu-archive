@@ -45,7 +45,15 @@ class ModerationLog(
     fun suspensionReason(memberId: Long): String? = suspensionReasons(listOf(memberId))[memberId]
 
     /** [suspensionReason] for each of [memberIds], in one query; a member with no row is left out. */
-    fun suspensionReasons(memberIds: Collection<Long>): Map<Long, String?> =
+    fun suspensionReasons(memberIds: Collection<Long>): Map<Long, String?> = latestReasons(memberIds, SUSPEND_WRITING)
+
+    /** The reason of member [memberId]'s latest `resetDisplayName` row (spec 11.4), or null. */
+    fun displayNameResetReason(memberId: Long): String? = latestReasons(listOf(memberId), RESET_DISPLAY_NAME)[memberId]
+
+    private fun latestReasons(
+        memberIds: Collection<Long>,
+        action: String,
+    ): Map<Long, String?> =
         if (memberIds.isEmpty()) {
             emptyMap()
         } else {
@@ -57,7 +65,7 @@ class ModerationLog(
                     MODERATION_ACTIONS.TARGET_KIND
                         .eq(MEMBER_TARGET)
                         .and(MODERATION_ACTIONS.TARGET_ID.`in`(memberIds))
-                        .and(MODERATION_ACTIONS.ACTION.eq(SUSPEND_WRITING)),
+                        .and(MODERATION_ACTIONS.ACTION.eq(action)),
                 ).orderBy(MODERATION_ACTIONS.TARGET_ID, MODERATION_ACTIONS.ID.desc())
                 .fetch()
                 .associate { it.value1()!! to it.value2() }
@@ -91,5 +99,6 @@ class ModerationLog(
         const val DISMISS_REPORT = "dismissReport"
         const val SUSPEND_WRITING = "suspendWriting"
         const val UNSUSPEND_WRITING = "unsuspendWriting"
+        const val RESET_DISPLAY_NAME = "resetDisplayName"
     }
 }

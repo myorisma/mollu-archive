@@ -145,7 +145,11 @@ enum class AddNewStudents(
 data class RecruitmentPeriodExchanges(
     /** 1 per recorded pull on the period's banners (청휘석, ticket and free). */
     val points: Int,
-    /** The exchanged students, in the member's order (교환 (천장)). */
+    /**
+     * The exchanged students, in the member's order (교환 (천장)). One no longer a pickup of the period
+     * (a banner correction) is left out here, from the exchange count behind [pointsLeft] and
+     * [canExchange], and from the stats; a save of the list drops it. [points] stays the recorded pulls.
+     */
     val students: List<RecruitmentPickup>,
     /** Toward the next exchange: points − 200 × exchanges, not below 0 (at the period's end, 기동석 조각). */
     val pointsLeft: Int,
@@ -155,6 +159,8 @@ data class RecruitmentPeriodExchanges(
     val warnings: List<RecruitmentWarning>,
     /** "이 기간의 교환 학생을 확인해 주세요": the rule change cleared a 천장 here; saving the exchanges clears it. */
     val checkNeeded: Boolean,
+    /** The period's pickup students, as its banners name them: the students an exchange may take. */
+    val pickups: List<RecruitmentPickup>,
 )
 
 /**

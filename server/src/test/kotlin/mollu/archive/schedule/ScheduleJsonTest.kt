@@ -143,6 +143,28 @@ class ScheduleJsonTest {
         assertThrows<UnreadableDetailsException> { ScheduleJson.read(ScheduleKind.MAINTENANCE, """{"label": "점검"}""") }
     }
 
+    /** Spec 6.2 v1.283: a campaign is one or more distinct areas and a multiplier from 2 to 9. */
+    @Test
+    fun `a campaign has distinct areas and a multiplier from 2 to 9`() {
+        val details = CampaignDetails(listOf(CampaignArea.MISSION_NORMAL, CampaignArea.ACCOUNT_EXP), 2)
+        assertEquals("""{"areas":["mission_normal","account_exp"],"multiplier":2}""", ScheduleJson.write(details))
+        assertEquals(details, ScheduleJson.read(ScheduleKind.CAMPAIGN, ScheduleJson.write(details)))
+        val rejected =
+            listOf(
+                """{"areas": [], "multiplier": 2}""",
+                """{"areas": ["bounty", "bounty"], "multiplier": 2}""",
+                """{"areas": ["bounty"], "multiplier": 1}""",
+                """{"areas": ["bounty"], "multiplier": 10}""",
+                """{"areas": ["Bounty"], "multiplier": 2}""",
+                """{"areas": ["bounty"], "multiplier": "2"}""",
+                """{"areas": ["bounty"]}""",
+                """{"areas": ["bounty"], "multiplier": 2, "label": "x"}""",
+            )
+        for (json in rejected) {
+            assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.CAMPAIGN, json) }
+        }
+    }
+
     @Test
     fun `the rules of the raid kinds are checked on reading`() {
         val timeAttack =
@@ -264,6 +286,10 @@ class ScheduleJsonTest {
 
             ScheduleKind.MAINTENANCE -> {
                 "{}"
+            }
+
+            ScheduleKind.CAMPAIGN -> {
+                """{"areas": ["bounty", "scrimmage"], "multiplier": 3}"""
             }
 
             ScheduleKind.OTHER -> {

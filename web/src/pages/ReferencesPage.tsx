@@ -1,4 +1,6 @@
+import { Link } from 'react-router';
 import { ExternalIcon } from '../components/icons';
+import { RECRUITMENT_GUIDE_PATH } from '../components/recruitment/GuideLink';
 import { REFERENCES_TITLE } from '../references';
 
 /**
@@ -41,7 +43,14 @@ export function ReferencesPage() {
           </a>
         </li>
         <li>
+          <Link to={RECRUITMENT_GUIDE_PATH}>모집 규칙 정리</Link>: 넥슨 포럼의 모집 개편 공지와 공식
+          유튜브 안내 영상을 우리 말로 정리한 페이지
+        </li>
+        <li>
           <a href="/licenses/fonts.txt">폰트 라이선스</a>
+        </li>
+        <li>
+          <a href="/licenses/brand-marks.txt">X·유튜브 마크 안내</a>
         </li>
       </ul>
     </article>

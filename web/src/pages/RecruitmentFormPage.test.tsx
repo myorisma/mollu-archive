@@ -13,6 +13,7 @@ import {
   clearCsrfCookie,
   fakeServer,
   member,
+  problem,
   type Sent,
   setCsrfCookie,
   settle,
@@ -422,7 +423,32 @@ describe('설정 and the old rule (72.6)', () => {
     await click(help);
     expect(help.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('note').textContent).toContain('200점을 모으면');
-    expect(screen.getByRole('note').textContent).not.toContain('자세히 보기');
+    // The bubble ends with the guide (72.5), in a new tab so the typed record stays.
+    const more = within(screen.getByRole('note')).getByRole('link', {
+      name: '자세히 보기 (새 탭)',
+    });
+    expect(more.getAttribute('href')).toBe('/guides/recruitment');
+    expect(more.getAttribute('target')).toBe('_blank');
+  });
+
+  it('links the guide while signed out too: the guide is public (72.8)', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => problem(500),
+      'GET /api/v1/signup': () => Response.json(signupStatus()),
+    });
+    await open('/me/recruitment/new');
+    expect(screen.getByRole('heading', { level: 1, name: '모집 기록하기' })).toBeTruthy();
+    const link = screen.getByRole('link', { name: '모집 규칙 안내 (새 탭)' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+  });
+
+  it('links the guide from the h1 row in a new tab (72.8)', async () => {
+    serve();
+    await open('/me/recruitment/new');
+    const link = screen.getByRole('link', { name: '모집 규칙 안내 (새 탭)' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.closest('.rr-head')?.querySelector('h1')).not.toBeNull();
   });
 
   it('shows the period’s exchange as its chip', async () => {
@@ -444,6 +470,7 @@ describe('설정 and the old rule (72.6)', () => {
                   canExchange: false,
                   warnings: [],
                   checkNeeded: false,
+                  pickups: [{ id: 101, name: '학생가(수영복)' }],
                 },
                 records: [],
               },

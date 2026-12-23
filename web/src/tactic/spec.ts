@@ -59,7 +59,7 @@ export function hasSpec(spec: MemberSpec | null | undefined): boolean {
 
 /**
  * The one line under a student (direction.md 5.7): the star and the unique weapon's star, as drawn
- * ("5성 · 전무 4") and as said ("5성, 전용무기 4성", "전무" being short). Null with neither.
+ * ("5성 · 전무 4") and as said ("5성, 전무 4성"). Null with neither.
  */
 export function specSummary(
   spec: MemberSpec | null | undefined,
@@ -74,7 +74,7 @@ export function specSummary(
   }
   if (weapon !== undefined) {
     shown.push(`전무 ${weapon}`);
-    spoken.push(`전용무기 ${weapon}성`);
+    spoken.push(`전무 ${weapon}성`);
   }
   return shown.length === 0 ? null : { shown: shown.join(' · '), spoken: spoken.join(', ') };
 }
