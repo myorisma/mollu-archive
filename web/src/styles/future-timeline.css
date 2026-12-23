@@ -65,10 +65,6 @@
   color: var(--ink);
 }
 
-.future-lanes {
-  position: relative;
-}
-
 /* A lane is as tall as its sub-rows (--rows), each 1.75rem. */
 .future-lane {
   display: grid;
@@ -194,12 +190,4 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.future-lanes > .future-today {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  background: var(--focus);
 }
