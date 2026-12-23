@@ -87,11 +87,12 @@ class V67__recruitment_split_data : BaseJavaMigration() {
                     val periods = member.groupBy { it.periodId }
                     val chain = mutableListOf<RecruitmentSplits.Period>()
                     for ((periodId, records) in periods) {
+                        // Kept within V66's check of 0 to 99999 a column.
                         val old =
                             RecruitmentSplits.Split(
-                                records.sumOf { it.gem },
-                                records.sumOf { it.ticket },
-                                records.sumOf { it.free },
+                                minOf(records.sumOf { it.gem }, SPLIT_MAX),
+                                minOf(records.sumOf { it.ticket }, SPLIT_MAX),
+                                minOf(records.sumOf { it.free }, SPLIT_MAX),
                             )
                         val banners =
                             records.map {
@@ -128,5 +129,10 @@ class V67__recruitment_split_data : BaseJavaMigration() {
                 }
                 insert.executeBatch()
             }
+    }
+
+    private companion object {
+        /** recruitment_period_splits_pulls_check (V66). */
+        const val SPLIT_MAX = 99_999
     }
 }
