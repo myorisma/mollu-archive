@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, render, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -31,7 +32,7 @@ function renderMenu(groups: FrameNavGroup[]) {
 }
 
 describe('a menu item in beta', () => {
-  it('shows a Beta tag after the name, read as "{name}, beta", and leaves the others bare', () => {
+  it('shows a beta tag after the name, read as "{name}, beta", and leaves the others bare', () => {
     const side = renderMenu([
       {
         id: 'top',
@@ -44,9 +45,19 @@ describe('a menu item in beta', () => {
     ]);
     const tagged = within(side).getByRole('link', { name: '가나, beta' });
     expect(tagged.querySelector('.frame-label')?.textContent).toBe('가나');
-    expect(tagged.querySelector('.frame-beta .plate-tag')?.textContent).toBe('Beta');
+    expect(tagged.querySelector('.frame-beta .plate-tag')?.textContent).toBe('beta');
     expect(tagged.querySelector('.plate-tag')?.getAttribute('aria-hidden')).toBe('true');
     const bare = within(side).getByRole('link', { name: '다라' });
     expect(bare.querySelector('.frame-beta')).toBeNull();
+  });
+});
+
+describe('the beta tag styles', () => {
+  const css = readFileSync('src/styles/site-frame.css', 'utf8');
+  const rules = (css.split('The beta tag after')[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('hides the tag on the collapsed rail and draws it with the Tag size, no transform', () => {
+    expect(rules).toMatch(/\[data-collapsed\][^{]*\.frame-beta\s*\{\s*display:\s*none/);
+    expect(rules).not.toMatch(/transform|scale\(/);
   });
 });

@@ -486,9 +486,9 @@
 }
 
 /*
- * The Beta tag after an item's name (direction.md 86.3): 6px from the word, the word cutting
- * itself short with an ellipsis before the tag ever wraps. A tile puts it under the name at .86;
- * the collapsed rail keeps the top items' tag as a notch at the icon's top right (.62).
+ * The beta tag after an item's name (direction.md 86.3): 6px from the word, the word cutting
+ * itself short with an ellipsis before the tag ever wraps. A tile puts it under the name. The
+ * folded rail's icons show no tag; a flyout's item names carry it.
  */
 .frame-label {
   min-width: 0;
@@ -504,16 +504,10 @@
 
 [data-nav="tiles"] .frame-nav-group[data-group="top"] .frame-beta {
   margin-inline-start: 0;
-  transform: scale(0.86);
 }
 
 @media (width >= 64rem) {
   .frame-side[data-collapsed] .frame-nav-group[data-group="top"] .frame-beta {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    margin: 0;
-    transform: scale(0.62);
-    transform-origin: top right;
+    display: none;
   }
 }

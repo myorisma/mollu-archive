@@ -439,7 +439,7 @@ function FrameNav({
                   <>
                     <span className="frame-beta">
                       <Tag tone="info" look="soft" size="s" hidden>
-                        Beta
+                        beta
                       </Tag>
                     </span>
                     <span className="visually-hidden">, beta</span>
