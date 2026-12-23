@@ -111,7 +111,12 @@
   max-width: 100%;
 }
 
+/* 이벤트 and the run's tag (direction.md 77). */
 .home-hero-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
 }
 
@@ -298,7 +303,21 @@
   min-width: 0;
 }
 
+/* "{event name} 픽업" and the run's tag on one row: the name is cut first (62.7, 77). */
+.home-pickup-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-pickup-name .plate-tag {
+  flex: none;
+}
+
 .home-pickup-line b {
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   font-size: var(--size-xs);
@@ -321,12 +340,19 @@
   min-width: 0;
   padding-left: var(--space-2);
   overflow-x: auto;
+  container-type: inline-size;
 }
 
 .home-pickup-group {
   display: grid;
   flex: none;
   align-content: start;
+}
+
+/* A group line is at most the scroller's width, so a long name is cut with "…" instead of
+   widening its group; the portraits still set a wider group (62.7, 77). */
+.home-pickup-group > .home-pickup-line {
+  max-width: 100cqi;
 }
 
 .home-pickups-scroll .portraits {

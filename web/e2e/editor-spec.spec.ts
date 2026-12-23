@@ -159,7 +159,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
     '학생',
     'Lv',
     '성급',
-    '전용무기 레벨',
+    '전무 레벨',
     '스킬 EX/기본/강화/서브',
     '장비',
     '애용품',
@@ -186,7 +186,7 @@ test('퍼펙트 적용 fills and shuts a row, is saved, and is shown in the prev
   }
   await expect(tableRows(page).first().locator('td')).toHaveText([
     '90',
-    /5성, 전용무기 4성$/,
+    /5성, 전무 4성$/,
     'Lv60',
     '5/10/10/10',
     'T10 T10 T10',
@@ -204,7 +204,7 @@ test('the star cell takes a press, a 전무 star at any star, a press again or D
 }) => {
   await open(page, context);
   const who = '학생10001';
-  const weaponLevel = cell(page, `${who} 전용무기 레벨 1~60`);
+  const weaponLevel = cell(page, `${who} 전무 레벨 1~60`);
   await expectStar(page, who, null);
   // No value: Tab from the switch lands on 1성.
   await perfect(page, who).focus();

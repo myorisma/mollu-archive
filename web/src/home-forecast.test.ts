@@ -226,9 +226,9 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     });
     const { current, next } = homePickups([rerun, following], now);
     expect(current).toEqual([]);
-    expect(next.map((group) => [group.eventName, group.state, group.late])).toEqual([
-      ['시험이벤트 · 복각', 'forecast', true],
-    ]);
+    expect(next.map((group) => [group.eventName, group.eventRun, group.state, group.late])).toEqual(
+      [['시험이벤트', 'rerun', 'forecast', true]],
+    );
     // No countdown into the past: the late line, never "D-day" or a negative count.
     expect(pickupRunLine(next[0], now)).toBe(LATE_LINE);
   });

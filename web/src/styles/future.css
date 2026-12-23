@@ -199,9 +199,25 @@
   font-size: var(--size-sm);
 }
 
-/* An event's name is the row's title (43.5 item 3). */
+/* An event's name is the row's title (43.5 item 3), on two lines (77): the main name with its run
+   mark, then the subtitle; each line one line, cut with "…". */
 .future-row.k-event .future-name {
+  display: grid;
+  gap: 0;
+  min-width: 0;
   font-size: var(--size-md);
+}
+
+.future-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.future-line.is-sub {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
 }
 
 /* "이 보스 택틱 보기 ›" (43.5 item 1): the shared 51.3 text action (.text-action). The negative

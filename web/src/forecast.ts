@@ -261,17 +261,23 @@ export function kindOnly(item: ForecastItem): boolean {
   }
 }
 
-/** An event's name as the row writes it: "{이름} · 복각", or "이벤트 {번호}" without a name. */
+/**
+ * An event's name, or "이벤트 {번호}" without a name. The run is not in it: it is a tag beside the
+ * kind (direction.md 77, `RunTag`).
+ */
 export function eventName(event: NonNullable<ForecastItem['event']>): string {
-  const name = event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
-  if (event.runType === 'rerun') return `${name} · 복각`;
-  if (event.runType === 'permanent') return `${name} · 상시 개방`;
-  return name;
+  return event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
 }
 
-/** The event's name without the run mark, for the banner's fallback card. */
-export function eventTitle(event: NonNullable<ForecastItem['event']>): string {
-  return event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
+/**
+ * The subtitle of an event name (direction.md 77): its last part that starts with "~" or "～"
+ * after a space and ends with the same mark at the very end. Without one, the whole name is main.
+ */
+export function splitEventName(name: string): { main: string; subtitle: string | null } {
+  const mark = name.at(-1);
+  const open = mark === '~' || mark === '～' ? name.lastIndexOf(` ${mark}`, name.length - 4) : -1;
+  const main = open < 0 ? '' : name.slice(0, open).trim();
+  return main ? { main, subtitle: name.slice(open + 1) } : { main: name, subtitle: null };
 }
 
 /** A student's name, or "학생 {번호}" when the base data has none (AI decision). */
@@ -595,7 +601,15 @@ export function placeMarks(
 export function markLabel(item: ForecastItem): string {
   const day = seoul(item.startsAt as string);
   const end = item.state === 'forecast' ? '공개 예상' : '공개';
-  return `${shortName(item)}, ${day.month}월 ${day.day}일 ${end}`;
+  return `${shortName(item)}${runWord(item)}, ${day.month}월 ${day.day}일 ${end}`;
+}
+
+/** An event's run, read aloud only: the bar shows it nowhere (direction.md 77). */
+function runWord(item: ForecastItem): string {
+  if (item.kind !== 'event') return '';
+  if (item.event?.runType === 'rerun') return ' 복각';
+  if (item.event?.runType === 'permanent') return ' 상시 개방';
+  return '';
 }
 
 /** What the next round of a kind is: the first upcoming row of it with a start. */
@@ -636,7 +650,7 @@ export function shortName(item: ForecastItem): string {
 /** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
 export function barLabel(item: ForecastItem): string {
   const start = shortDay(item.startsAt as string);
-  return `${KIND_LABELS[item.kind]}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
+  return `${KIND_LABELS[item.kind]}${runWord(item)}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
 }
 
 /**
@@ -811,10 +825,14 @@ export function homeEvents(items: readonly ForecastItem[]): ForecastItem[] {
   return items.filter((item) => item.kind === 'event' && item.group === 'ongoing');
 }
 
+type EventRun = NonNullable<ForecastItem['event']>['runType'];
+
 /** One pickup group on the home (design 62.7 "Which event"): its event's name, or none. */
 export type PickupGroup = {
   /** The event's name (`eventName`), null for a standalone pickup. */
   eventName: string | null;
+  /** The event's run, for its tag (direction.md 77); null for a standalone pickup. */
+  eventRun: EventRun | null;
   startsAt: string | null;
   endsAt: string | null;
   state: ForecastItem['state'];
@@ -829,6 +847,7 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
       return [
         {
           eventName: null,
+          eventRun: null,
           startsAt: item.startsAt ?? null,
           endsAt: item.endsAt ?? null,
           state: item.state,
@@ -840,6 +859,7 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
     const name = item.event ? eventName(item.event) : null;
     return item.pickups.map((pickup) => ({
       eventName: name,
+      eventRun: item.event?.runType ?? null,
       startsAt: pickup.startsAt,
       endsAt: pickup.endsAt ?? null,
       state: pickup.state,

@@ -122,9 +122,9 @@ export async function readMollulog(
  */
 const FIELDS: Record<SpecPath, { field: string; label: string }> = {
   star: { field: 'tier', label: '성급' },
-  weaponStar: { field: 'weaponTier', label: '전용무기 성급' },
+  weaponStar: { field: 'weaponTier', label: '전무 성급' },
   level: { field: 'level', label: '레벨' },
-  weaponLevel: { field: 'weaponLevel', label: '전용무기 레벨' },
+  weaponLevel: { field: 'weaponLevel', label: '전무 레벨' },
   bondRank: { field: 'bond', label: '인연 랭크' },
   'skills.ex': { field: 'skillEx', label: 'EX' },
   'skills.basic': { field: 'skillNormal', label: '기본' },

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ForecastItem } from './api';
 import {
+  barLabel,
   byMonth,
   dateCell,
   dayLabel,
@@ -15,6 +16,7 @@ import {
   placeInRows,
   raidCard,
   seoulYear,
+  splitEventName,
   statusLine,
   studentName,
   timeline,
@@ -189,12 +191,36 @@ describe('groupForecast', () => {
 });
 
 describe('the name line', () => {
-  it('names an event, its run, and one without a name by number', () => {
+  // direction.md 77: the run is a tag beside the kind, no longer in the name.
+  it('names an event without its run, and one without a name by number', () => {
     const base = { eventId: 9001, bannerUrl: null, enterUrl: null };
     expect(eventName({ ...base, runType: 'first', name: '이름' })).toBe('이름');
-    expect(eventName({ ...base, runType: 'rerun', name: '이름' })).toBe('이름 · 복각');
-    expect(eventName({ ...base, runType: 'permanent', name: '이름' })).toBe('이름 · 상시 개방');
+    expect(eventName({ ...base, runType: 'rerun', name: '이름' })).toBe('이름');
+    expect(eventName({ ...base, runType: 'permanent', name: '이름' })).toBe('이름');
     expect(eventName({ ...base, runType: 'first', name: null })).toBe('이벤트 9001');
+  });
+
+  // direction.md 77: the subtitle is the last " ~…~" (or " ～…～") part at the very end.
+  it('splits off the subtitle that closes the name, with either tilde', () => {
+    expect(splitEventName('시험 이벤트 ~가짜의 부제~')).toEqual({
+      main: '시험 이벤트',
+      subtitle: '~가짜의 부제~',
+    });
+    expect(splitEventName('It’s our Test! ～가짜 부제!～')).toEqual({
+      main: 'It’s our Test!',
+      subtitle: '～가짜 부제!～',
+    });
+    // The last such part when there are two.
+    expect(splitEventName('앞 ~하나~ ~둘~')).toEqual({ main: '앞 ~하나~', subtitle: '~둘~' });
+  });
+
+  it('keeps one line when the marks differ, a tilde is inside, or nothing is left before it', () => {
+    const one = (name: string) => ({ main: name, subtitle: null });
+    expect(splitEventName('시험 이벤트 ~부제～')).toEqual(one('시험 이벤트 ~부제～'));
+    expect(splitEventName('시험 ~ 이벤트')).toEqual(one('시험 ~ 이벤트'));
+    expect(splitEventName('시험~부제~')).toEqual(one('시험~부제~'));
+    expect(splitEventName('~부제만~')).toEqual(one('~부제만~'));
+    expect(splitEventName('2부 Vol.2 시험 편 1장 후반')).toEqual(one('2부 Vol.2 시험 편 1장 후반'));
   });
 
   it('shows the kind tag alone for a confirmed item without its detail ID', () => {
@@ -390,6 +416,23 @@ describe('timeline (43.5 item 5)', () => {
 
     it('is read as the whole name, the day in 월 and 일, and 공개', () => {
       expect(markLabel(story('2027-01-08T02:00:00Z'))).toBe('2부 Vol.1 4장, 1월 8일 공개');
+    });
+
+    // direction.md 77: the bar shows no run word, so the read-aloud text keeps it.
+    it("reads an event's run, which the bar no longer shows", () => {
+      const event = (runType: 'first' | 'rerun' | 'permanent') =>
+        item({
+          kind: 'event',
+          startsAt: '2026-12-08T02:00:00Z',
+          endsAt: '2026-12-22T02:00:00Z',
+          event: { eventId: 9001, runType, name: '시험 이벤트', bannerUrl: null, enterUrl: null },
+        });
+      expect(markLabel(event('rerun'))).toBe('시험 이벤트 복각, 12월 8일 공개');
+      expect(markLabel(event('permanent'))).toBe('시험 이벤트 상시 개방, 12월 8일 공개');
+      expect(markLabel(event('first'))).toBe('시험 이벤트, 12월 8일 공개');
+      expect(barLabel(event('rerun'))).toBe('이벤트 복각, 12/8 ~ 12/22');
+      expect(barLabel(event('permanent'))).toBe('이벤트 상시 개방, 12/8 ~ 12/22');
+      expect(barLabel(event('first'))).toBe('이벤트, 12/8 ~ 12/22');
     });
 
     it('is read as 공개 예상 when it is a forecast (direction.md 43.6)', () => {
