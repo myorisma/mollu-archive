@@ -79,20 +79,6 @@
   background: var(--fog);
 }
 
-/* 진행 중: the screen's one "지금" (rules §4): a --sun strip and the 2px --sun-edge. */
-.raid-row.is-now {
-  padding: 9px calc(var(--space-3) - 1px) 1px calc(var(--space-4) - 1px);
-  border: 2px solid var(--sun-edge);
-}
-
-.raid-row.is-now::before {
-  top: -2px;
-  bottom: -2px;
-  left: -2px;
-  width: 6px;
-  background: var(--sun);
-}
-
 /* A single 진행 중 row spans every column: never an empty half (rules §8). From two columns it is the
    hero card (per docs PR 584): at most 80rem, the card left (at most 40rem), the facts and links
    right in one column, at most 28rem. */
@@ -235,6 +221,17 @@
   .raid-seasons {
     order: 3;
   }
+
+  /* A card is at most 50rem (rules §8). */
+  .raid-side > *,
+  .raid-difficulties {
+    max-width: 50rem;
+  }
+}
+
+/* The head card's own width drives 52.1's stacking. */
+.raid-head {
+  container: card-column / inline-size;
 }
 
 /* From 70rem (per docs PR 584): left 28rem (head, facts, 기믹), sticky while it fits; right one
@@ -256,7 +253,7 @@
     max-width: 50rem;
   }
 
-  .raid-side {
+  .raid-side.is-sticky {
     position: sticky;
     top: var(--space-4);
   }
@@ -279,7 +276,6 @@
 
 .raid-head .future-card {
   --card-h: 10rem;
-  --info: min(17rem, 62%);
   max-width: none;
   margin: 0;
 }
@@ -287,8 +283,6 @@
 .page .raid-head h1.ig-boss-name {
   margin: 0;
   color: inherit;
-  font-size: var(--size-xl);
-  line-height: 1.25;
 }
 
 .raid-facts {
@@ -403,17 +397,12 @@
   font-size: var(--size-sm);
 }
 
-.raid-table .sd-badge {
+/* The facts' and the table's badges at 24px (rules §2). */
+.raid-boss .sd-badge {
   height: 24px;
 }
 
 .raid-check {
   display: block;
   color: var(--ink);
-}
-
-/* A boss's 일반 공격 타입 (64.2) on the type badge of 2.5. */
-.sd-badge.type-gray {
-  background: var(--type-gray);
-  color: var(--type-gray-on);
 }

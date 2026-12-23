@@ -33,6 +33,8 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
   await expect(rows(page, '예정').nth(1)).toHaveClass(/is-forecast/);
   await expect(rows(page, '예정').nth(1)).toContainText('예상');
   await expect(rows(page, '지난 시즌')).toHaveCount(20);
+  // 「{shown} / {total}」 beside 더 보기, as the rows shown.
+  await expect(group(page, '지난 시즌').locator('.raid-count')).toHaveText('20 / 24');
   await main(page).getByRole('button', { name: '더 보기' }).click();
   await expect(rows(page, '지난 시즌')).toHaveCount(24);
   await expect(main(page).getByRole('button', { name: '더 보기' })).toHaveCount(0);
@@ -43,6 +45,11 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
     '/tactics?boss=drum&content=total_assault&terrain=street&armorType=special&armorType=light',
   );
   const grand = rows(page, '예정').first();
+  // 대결전: one item per armor, its icon, the armor and the Bold difficulty.
+  const open = grand.getByRole('list', { name: '방어 타입별 열린 난이도' }).getByRole('listitem');
+  await expect(open).toHaveCount(3);
+  await expect(open.first().locator('b')).toHaveText('토먼트');
+  await expect(open.first().locator('img, svg')).toHaveCount(1);
   await expect(grand.getByRole('link', { name: '이 시즌 택틱 보기' })).toHaveAttribute(
     'href',
     '/tactics?boss=kaiten&content=grand_assault&terrain=outdoor',
@@ -165,10 +172,13 @@ for (const width of [1440, 1920]) {
     expect(box?.width ?? 0).toBeLessThanOrEqual(80 * 16);
     expect(card?.width ?? 0).toBeLessThanOrEqual(40 * 16);
     expect(actions?.x ?? 0).toBeGreaterThan((card?.x ?? 0) + (card?.width ?? 0));
+    // The right column is at most 28rem.
+    expect(actions?.width ?? 0).toBeLessThanOrEqual(28 * 16);
   });
 }
 
 for (const [width, count] of [
+  [1024, 1],
   [1440, 1],
   [1920, 2],
 ] as const) {
@@ -186,3 +196,26 @@ for (const [width, count] of [
     expect(table?.width ?? 0).toBeLessThanOrEqual(50 * 16);
   });
 }
+
+test("the boss page's left part sticks only while it fits the window", async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/raids/drum');
+  const side = main(page).locator('.raid-side');
+  await expect(side).toHaveClass(/is-sticky/);
+  await expect(side).toHaveCSS('position', 'sticky');
+  await page.setViewportSize({ width: 1440, height: 360 });
+  await expect(side).not.toHaveClass(/is-sticky/);
+});
+
+test('both pages fit with forced colours and reduced motion', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await serve(page);
+  for (const path of ['/raids', '/raids/drum']) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path);
+    await expect(main(page).locator('.raid-row').first()).toBeVisible();
+    await expectFits(page, 390, `${path} forced colours`);
+    await expectFits(page, 1440, `${path} forced colours`);
+  }
+});

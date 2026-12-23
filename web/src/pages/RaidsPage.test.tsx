@@ -79,6 +79,8 @@ function serve(gimmicks: Gimmick[] = [GIMMICK]) {
     'GET /api/v1/signup': () => Response.json(signupStatus()),
     'GET /api/v1/seasons': () => Response.json({ seasons: SEASONS }),
     'GET /api/v1/bosses': () => Response.json({ bosses: BOSSES }),
+    'GET /api/v1/forecast': () =>
+      Response.json({ lastImportAt: null, collectingSince: null, hiddenKinds: [], items: [] }),
     'GET /api/v1/bosses/drum/gimmicks': () => Response.json({ gimmicks }),
     'GET /api/v1/bosses/kaiten/gimmicks': () => Response.json({ gimmicks: [] }),
     'GET /api/v1/bosses/nope/gimmicks': () => new Response(null, { status: 404 }),
@@ -141,6 +143,8 @@ describe('/raids', () => {
     expect(screen.queryByRole('region', { name: '지난 시즌' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '총력전' }));
     expect(router.state.location.search).toBe('?content=total_assault');
+    // The filters replace the address entry (88.2), as the tactic list's.
+    expect(router.state.historyAction).toBe('REPLACE');
 
     await act(() => router.navigate('/raids?content=grand_assault&boss=drum'));
     expect(screen.getByText('조건에 맞는 시즌이 없습니다.')).toBeTruthy();
@@ -157,6 +161,8 @@ describe('/raids', () => {
       'GET /api/v1/signup': () => Response.json(signupStatus()),
       'GET /api/v1/seasons': () => Response.json({ seasons: [] }),
       'GET /api/v1/bosses': () => Response.json({ bosses: BOSSES }),
+      'GET /api/v1/forecast': () =>
+        Response.json({ lastImportAt: null, collectingSince: null, hiddenKinds: [], items: [] }),
     });
     await open('/raids', '시즌·보스 정보');
     expect(screen.getByText('아직 불러온 시즌이 없습니다.')).toBeTruthy();

@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { type Boss, fetchBosses, fetchSeasons, type Season } from '../api';
+import {
+  type Boss,
+  type ForecastItem,
+  fetchBosses,
+  fetchForecast,
+  fetchSeasons,
+  type Season,
+} from '../api';
 import { BossPicker } from '../components/BossPicker';
 import { Toggles } from '../components/list/FilterPanel';
 import { RaidGroups } from '../components/raids/RaidRows';
@@ -17,7 +24,7 @@ import {
 } from '../raids';
 import { useArrivalFocus } from '../useArrivalFocus';
 
-export type RaidData = { seasons: Season[]; bosses: Boss[] };
+export type RaidData = { seasons: Season[]; bosses: Boss[]; forecast: ForecastItem[] };
 
 type Answer = { status: 'loaded'; data: RaidData } | { status: 'failed' };
 
@@ -27,7 +34,8 @@ const CONTENTS = (Object.keys(CONTENT_LABELS) as RaidContent[]).map((value) => (
 }));
 
 /**
- * The seasons and the bosses, asked once per [reloads] (88.2: `GET /seasons` is one list). A
+ * The seasons, the bosses and the 미래시's items (for the Korean runs of Japan-only seasons), asked
+ * once per [reloads] (88.2: `GET /seasons` is one list). A
  * failure answers `failed`; [reloads] going up asks again.
  */
 export function useRaidData(reloads: number): Answer | null {
@@ -37,12 +45,16 @@ export function useRaidData(reloads: number): Answer | null {
   useEffect(() => {
     const controller = new AbortController();
     setAnswer(null);
-    Promise.all([fetchSeasons({}, controller.signal), fetchBosses(controller.signal)])
-      .then(([seasons, bosses]) => {
+    Promise.all([
+      fetchSeasons({}, controller.signal),
+      fetchBosses(controller.signal),
+      fetchForecast(controller.signal),
+    ])
+      .then(([seasons, bosses, forecast]) => {
         if (!controller.signal.aborted)
           setAnswer({
             status: 'loaded',
-            data: { seasons: seasons.seasons, bosses: bosses.bosses },
+            data: { seasons: seasons.seasons, bosses: bosses.bosses, forecast: forecast.items },
           });
       })
       .catch(() => {
@@ -150,7 +162,7 @@ function RaidList({
   now: Date;
   onReset: () => void;
 }) {
-  const all = raidRows(data.seasons, data.bosses, now);
+  const all = raidRows(data.seasons, data.bosses, now, data.forecast);
   if (all.length === 0)
     return (
       <div className="list-empty">

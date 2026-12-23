@@ -90,13 +90,42 @@ export const SEASONS = [
     jp: run('40', '2026-09-01T02:00:00Z'),
     global: run('37', '2027-01-05T02:00:00Z'),
   }),
-  // Japan only: forecast by the latest 대결전 lag.
+  // Japan only: the 미래시 forecasts it (FORECAST below).
   season(202, 'shirokuro', {
     content: 'grand_assault',
     armorTypes: GRAND_ARMORS,
     jp: run('41', '2026-10-01T02:00:00Z'),
   }),
 ];
+
+/** The 미래시's answer for season 202: its Japan round moved by the 대결전 lag. */
+const FORECAST = {
+  lastImportAt: null,
+  collectingSince: null,
+  hiddenKinds: [],
+  items: [
+    {
+      group: 'upcoming',
+      state: 'forecast',
+      kind: 'grand_assault',
+      startsAt: '2027-02-04T02:00:00Z',
+      endsAt: '2027-02-10T02:00:00Z',
+      afterMaintenance: false,
+      jpStartsAt: '2026-10-01T02:00:00Z',
+      late: false,
+      assault: {
+        bossKey: 'shirokuro',
+        terrain: 'street',
+        armorTypes: [],
+        portraitFace: { x: 50, y: 50, scale: 1 },
+      },
+      pickups: [],
+      students: [],
+      timeAttacks: [],
+      welfareStudents: [],
+    },
+  ],
+};
 
 const GIMMICKS = [
   {
@@ -132,6 +161,7 @@ export async function serve(page: Page): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-18T03:00:00Z'));
   await page.route('**/api/v1/seasons', (route) => route.fulfill({ json: { seasons: SEASONS } }));
   await page.route('**/api/v1/bosses', (route) => route.fulfill({ json: { bosses: BOSSES } }));
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: FORECAST }));
   await page.route('**/api/v1/bosses/*/gimmicks', (route) => {
     const key = new URL(route.request().url()).pathname.split('/')[4];
     if (!BOSSES.some((each) => each.key === key)) return route.fulfill({ status: 404, json: {} });

@@ -84,12 +84,7 @@ function RaidRowView({ row, now, onBoss }: { row: RaidRow; now: Date; onBoss: bo
   const { season, boss } = row;
   const grand = season.content === 'grand_assault';
   const pictures = bossPictures(boss, 'normal', season.terrain);
-  const classes = [
-    'raid-row',
-    grand ? 'k-grand' : 'k-total',
-    row.state === 'now' && 'is-now',
-    row.forecast && 'is-forecast',
-  ];
+  const classes = ['raid-row', grand ? 'k-grand' : 'k-total', row.forecast && 'is-forecast'];
   return (
     <li className={classes.filter(Boolean).join(' ')}>
       <p className="raid-kind">

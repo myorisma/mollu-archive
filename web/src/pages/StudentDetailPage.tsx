@@ -212,7 +212,7 @@ const STICKY_TOP = 16;
  * page (user 2026-12-22). Its 전신 frame takes the height left after the rest of it, 288–480px, set
  * as --zoom-h (68.13). Followed as either resizes.
  */
-function useFitsWindow(node: HTMLElement | null, active: boolean): boolean {
+export function useFitsWindow(node: HTMLElement | null, active: boolean): boolean {
   const [fits, setFits] = useState(false);
   useLayoutEffect(() => {
     if (!active || !node || typeof ResizeObserver === 'undefined') return;

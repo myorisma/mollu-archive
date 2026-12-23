@@ -1,4 +1,4 @@
-import type { ArmorType, Boss, Difficulty, Season } from './api';
+import type { ArmorType, Boss, Difficulty, ForecastItem, Season } from './api';
 import { DIFFICULTY_LABELS } from './labels';
 import { bossAttackType } from './tactic/editor/preview';
 import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
@@ -13,8 +13,8 @@ export type RaidContent = Season['content'];
 export type RaidState = 'now' | 'soon' | 'past';
 
 /**
- * One season as Korea sees it: its Korean run, or a Japan-only run moved by the content's latest
- * Japan → Korea lag (`forecast`, 88.2). [display] is the Korean "시즌 N"; null for a forecast.
+ * One season as Korea sees it: its Korean run, a confirmed Korean entry, or the 미래시's forecast
+ * of its Japan run (`forecast`, 88.2). [display] is the Korean "시즌 N"; null for a forecast.
  */
 export type RaidRow = {
   season: Season;
@@ -29,36 +29,78 @@ export type RaidRow = {
 
 const time = (value: string) => Date.parse(value);
 
-/**
- * Per content, Korea's start minus Japan's of the season paired on both sides with the latest
- * Korean start: the 미래시's rule of the latest pair (spec 4.1). Missing with no pair.
- */
-export function lagsOf(seasons: readonly Season[]): Partial<Record<RaidContent, number>> {
-  const lags: Partial<Record<RaidContent, number>> = {};
-  const latest: Partial<Record<RaidContent, number>> = {};
-  for (const season of seasons) {
-    if (!season.jp || !season.global) continue;
-    const start = time(season.global.startsAt);
-    if (start <= (latest[season.content] ?? Number.NEGATIVE_INFINITY)) continue;
-    latest[season.content] = start;
-    lags[season.content] = start - time(season.jp.startsAt);
-  }
-  return lags;
-}
+const overlaps = (a: [number, number | null], b: [number, number | null]) =>
+  a[0] < (b[1] ?? Number.POSITIVE_INFINITY) && b[0] < (a[1] ?? Number.POSITIVE_INFINITY);
 
 /**
- * Every season with a Korean run, or with a Japan run whose predicted Korean end is still ahead
- * (88.1, 88.2); a season of a boss `GET /bosses` does not return is left out. [lags] defaults to
- * the seasons' own; the boss page passes the full list's, as its seasons are only one boss's.
+ * The 미래시's own answer for each Japan-only season, so /raids reuses its rule (88.2, spec 4.1)
+ * instead of a copy: a confirmed Korean entry the season list has no row for yet (the entry wins
+ * over 예상), else the forecast of that Japan round. The server forecasts only Japan rounds after
+ * the latest pair, hides a kind whose order broke, and borrows the event lag for a kind with no
+ * pair; a Japan-only season it gives nothing for is not listed. The 미래시 keeps only what has
+ * not ended, so an ended Japan-only season drops out too.
+ */
+function koreanRuns(seasons: readonly Season[], forecast: readonly ForecastItem[]) {
+  const runs = new Map<number, { item: ForecastItem; confirmed: boolean }>();
+  const japanOnly = seasons.filter((season) => season.jp && !season.global);
+  for (const item of forecast) {
+    const content =
+      item.kind === 'total_assault' || item.kind === 'grand_assault' ? item.kind : null;
+    const assault = content ? item.assault : null;
+    if (!content || !assault || !item.startsAt) continue;
+    const span: [number, number | null] = [
+      time(item.startsAt),
+      item.endsAt ? time(item.endsAt) : null,
+    ];
+    const same = (season: Season) =>
+      season.content === content &&
+      season.bossKey === assault.bossKey &&
+      season.terrain === assault.terrain;
+    if (item.state === 'forecast') {
+      const jpStart = item.jpStartsAt ? time(item.jpStartsAt) : null;
+      const season = japanOnly.find(
+        (each) => same(each) && each.jp && time(each.jp.startsAt) === jpStart,
+      );
+      if (season && !runs.has(season.id)) runs.set(season.id, { item, confirmed: false });
+      continue;
+    }
+    // A confirmed entry already on a Korean season row is that row.
+    const onKorean = seasons.some(
+      (each) =>
+        same(each) &&
+        each.global &&
+        overlaps(span, [
+          time(each.global.startsAt),
+          each.global.endsAt ? time(each.global.endsAt) : null,
+        ]),
+    );
+    if (onKorean) continue;
+    // Else the latest Japan-only season of the same boss and terrain that opened before it.
+    const season = japanOnly
+      .filter((each) => same(each) && each.jp && time(each.jp.startsAt) <= span[0])
+      .sort((a, b) => time(b.jp?.startsAt ?? '') - time(a.jp?.startsAt ?? ''))[0];
+    if (season) runs.set(season.id, { item, confirmed: true });
+  }
+  return runs;
+}
+
+const stateOf = (startsAt: number, endsAt: number | null, today: number): RaidState =>
+  startsAt > today ? 'soon' : endsAt === null || today < endsAt ? 'now' : 'past';
+
+/**
+ * Every season with a Korean run, or with the 미래시's Korean run for its Japan round ([forecast],
+ * `GET /forecast`'s items; 88.1, 88.2). A season of a boss `GET /bosses` does not return is left
+ * out.
  */
 export function raidRows(
   seasons: readonly Season[],
   bosses: readonly Boss[],
   now: Date,
-  lags = lagsOf(seasons),
+  forecast: readonly ForecastItem[],
 ): RaidRow[] {
   const byKey = new Map(bosses.map((boss) => [boss.key, boss]));
   const today = now.getTime();
+  const korean = koreanRuns(seasons, forecast);
   const rows: RaidRow[] = [];
   for (const season of seasons) {
     const boss = byKey.get(season.bossKey);
@@ -66,11 +108,10 @@ export function raidRows(
     if (season.global) {
       const startsAt = time(season.global.startsAt);
       const endsAt = season.global.endsAt ? time(season.global.endsAt) : null;
-      const state = startsAt > today ? 'soon' : endsAt === null || today < endsAt ? 'now' : 'past';
       rows.push({
         season,
         boss,
-        state,
+        state: stateOf(startsAt, endsAt, today),
         startsAt,
         endsAt,
         forecast: false,
@@ -78,12 +119,22 @@ export function raidRows(
       });
       continue;
     }
-    const lag = lags[season.content];
-    if (!season.jp || lag === undefined) continue;
-    const startsAt = time(season.jp.startsAt) + lag;
-    const endsAt = season.jp.endsAt ? time(season.jp.endsAt) + lag : null;
-    if (endsAt !== null && endsAt <= today) continue;
-    rows.push({ season, boss, state: 'soon', startsAt, endsAt, forecast: true, display: null });
+    const found = korean.get(season.id);
+    if (!found?.item.startsAt) continue;
+    const startsAt = time(found.item.startsAt);
+    const endsAt = found.item.endsAt ? time(found.item.endsAt) : null;
+    // A forecast stays 예정 until its predicted end passes, as the 미래시's late 예상 (88.2).
+    const state = found.confirmed ? stateOf(startsAt, endsAt, today) : 'soon';
+    const number = found.item.assault?.season;
+    rows.push({
+      season,
+      boss,
+      state,
+      startsAt,
+      endsAt,
+      forecast: !found.confirmed,
+      display: found.confirmed && number != null ? String(number) : null,
+    });
   }
   return rows;
 }

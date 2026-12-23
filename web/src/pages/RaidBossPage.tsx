@@ -18,7 +18,6 @@ import {
 import {
   bossTacticsHref,
   difficultyRows,
-  lagsOf,
   RAIDS_PATH,
   type RaidContent,
   raidRows,
@@ -28,7 +27,7 @@ import { bossPictures } from '../tactic/editor/preview';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { RaidCardView } from './FuturePage';
 import { type RaidData, RaidsFailed, useRaidData } from './RaidsPage';
-import { TypeBadge } from './StudentDetailPage';
+import { TypeBadge, useFitsWindow } from './StudentDetailPage';
 
 /** "—" for the eye, "없음" for a screen reader (rules §12). */
 function None() {
@@ -135,6 +134,9 @@ function BossView({
   useArrivalFocus(heading);
   const icons = useIcons();
   const [content, setContent] = useState<RaidContent | null>(null);
+  // The left part sticks only while it fits the window (88.3, as 68.10).
+  const [side, setSide] = useState<HTMLDivElement | null>(null);
+  const fits = useFitsWindow(side, true);
   const now = new Date();
   const terrain = boss.terrains[0] ?? 'street';
   const pictures = bossPictures(boss, 'normal', terrain);
@@ -143,7 +145,7 @@ function BossView({
     data.seasons.filter((season) => season.bossKey === boss.key),
     data.bosses,
     now,
-    lagsOf(data.seasons),
+    data.forecast,
   ).filter((row) => content === null || row.season.content === content);
   const rows = difficultyRows(boss);
   const timed = boss.battleSeconds.length > 0;
@@ -156,7 +158,7 @@ function BossView({
       <title>{`${boss.name} · 몰루 아카이브`}</title>
       {back}
       <div className="raid-boss">
-        <div className="raid-side">
+        <div ref={setSide} className={fits ? 'raid-side is-sticky' : 'raid-side'}>
           <div className="raid-head">
             <RaidCardView
               heading={heading}
