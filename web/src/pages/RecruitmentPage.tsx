@@ -523,7 +523,13 @@ function Records({ data }: { data: Loaded }) {
               <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
               {mileage && (
                 <span className="rr-period-mileage">
-                  <Dotted parts={mileage.split(' · ')} />
+                  <Dotted parts={mileage.parts} />
+                  {mileage.typed && (
+                    <>
+                      {' '}
+                      <span className="rr-quiet">직접 입력한 값</span>
+                    </>
+                  )}
                 </span>
               )}
             </p>

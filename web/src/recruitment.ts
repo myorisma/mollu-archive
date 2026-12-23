@@ -118,19 +118,26 @@ export function perPickupText(namedPulls: number, pickups: number): string {
 }
 
 /**
- * The period's 청휘석 line (63.3, design D1, §78), from 2026-11-10 only: the server's result, or the
- * typed values of an override. 남은 티켓 only on the last period that carries one out (plan P3).
+ * The period's 청휘석 line (63.3, design D1, §78) as its dotted parts, from 2026-11-10 only: the
+ * server's result, or the typed values of an override (`typed`: the "직접 입력한 값" mark follows
+ * apart). 남은 티켓 only on the last period that carries one out (plan P3).
  */
-export function periodGemsText(period: RecruitmentPeriodRecords): string | null {
+export function periodGemsText(
+  period: RecruitmentPeriodRecords,
+): { parts: string[]; typed: boolean } | null {
   const { gems } = period;
   if (gems == null) return null;
   const head = `기록한 모집 ${count(period.pulls)}회`;
   if (gems.override) {
     const { gemPulls, ticketPulls } = gems.override;
-    return `${head} · 청휘석 ${gemsCount(gemPulls)}개 · 티켓 모집 ${count(ticketPulls)}회 · 직접 입력한 값`;
+    return {
+      parts: [head, `청휘석 ${gemsCount(gemPulls)}개`, `티켓 모집 ${count(ticketPulls)}회`],
+      typed: true,
+    };
   }
-  const left = gems.leftTickets > 0 ? ` · 남은 티켓 ${gems.leftTickets}장` : '';
-  return `${head} · 청휘석 ${count(gems.gems)}개 · 티켓 ${gems.ticketsUsed}장 사용${left}`;
+  const parts = [head, `청휘석 ${count(gems.gems)}개`, `티켓 ${gems.ticketsUsed}장 사용`];
+  if (gems.leftTickets > 0) parts.push(`남은 티켓 ${gems.leftTickets}장`);
+  return { parts, typed: false };
 }
 
 export function totalPulls(
