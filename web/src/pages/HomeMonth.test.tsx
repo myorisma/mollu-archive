@@ -280,13 +280,13 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
     expect(rows(groups[0])).toEqual([
       '이벤트|복각|~ 2027년 1월 5일|가짜 여름 이벤트',
       '메인 스토리|2부 Vol.2 가짜 편 1장 후반|「가짜 부제」',
-      '종합전술시험|~ 12월 29일|사격 시험|야외 · 특수장갑',
+      '종합전술시험|~ 12월 29일|사격 시험|야외 · 특수',
       '픽업|신규|~ 2027년 1월 5일|가짜학생가',
       '픽업|복각|~ 2027년 1월 5일|가짜학생나|가짜학생다',
     ]);
     expect(rows(groups[1])).toEqual([
       '이벤트|상시|가짜 상시 이벤트',
-      '대결전|~ 2027년 1월 5일|가짜보스|시가지 · 경장갑 · 탄력장갑',
+      '대결전|~ 2027년 1월 5일|가짜보스|시가지 · 경장 · 탄력',
     ]);
     // A face chip: the picture is decoration, the name follows.
     const face = notes[0].querySelector('.home-note-face img') as HTMLImageElement;
