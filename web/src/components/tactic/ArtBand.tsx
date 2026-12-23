@@ -111,17 +111,20 @@ export function BandWhere({
   sub?: boolean;
   attackType?: BossAttackType | null;
   attackHint?: string | null;
-  terrain: Terrain | null;
+  /** One terrain, or every terrain of a boss (the 시즌·보스 정보 boss page head, 88.3). */
+  terrain: Terrain | readonly Terrain[] | null;
 }) {
+  const terrains: readonly Terrain[] =
+    terrain === null ? [] : typeof terrain === 'string' ? [terrain] : terrain;
   return (
     <span className="ig-where">
-      {terrain && (
-        <span className="icon-name ig-terrain">
-          <TerrainIcon terrain={terrain} size={20} />
-          {TERRAIN_LABELS[terrain]}
+      {terrains.map((each) => (
+        <span key={each} className="icon-name ig-terrain">
+          <TerrainIcon terrain={each} size={20} />
+          {TERRAIN_LABELS[each]}
         </span>
-      )}
-      {terrain && (armorTypes.length > 0 || attackType) && ' '}
+      ))}
+      {terrains.length > 0 && (armorTypes.length > 0 || attackType) && ' '}
       {armorTypes.map((armorType, index) => (
         <span key={armorType} className={`icon-name ig-type is-${TYPE_COLORS[armorType]}`}>
           <BossArmorIcon armorType={armorType} size={20} />

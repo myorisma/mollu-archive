@@ -661,4 +661,9 @@
   .mine-link {
     border-color: CanvasText;
   }
+
+  /* The pale type colors are for the card's dark art, which forced colors take away. */
+  .ig-type:is(.is-red, .is-amber, .is-blue, .is-purple, .is-green, .is-gray) {
+    color: CanvasText;
+  }
 }

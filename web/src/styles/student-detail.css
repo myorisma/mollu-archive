@@ -368,6 +368,12 @@
   color: var(--type-amber-on);
 }
 
+/* A boss's 일반 공격 타입 (64.2) on the type badge of 2.5. */
+.sd-badge.type-gray {
+  background: var(--type-gray);
+  color: var(--type-gray-on);
+}
+
 .sd-badge.type-blue {
   background: var(--type-blue);
   color: var(--type-blue-on);

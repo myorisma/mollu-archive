@@ -249,6 +249,11 @@ data class BossResponse(
     /** The attack type from Insane up; null when unknown. */
     val attackTypeInsane: BossAttackType?,
     /**
+     * The battle time limit per difficulty in seconds, index 0 = Normal (SchaleDB `BattleDuration`,
+     * spec 8; the 시즌·보스 정보 boss page, design standard 88.3); empty when the import has none.
+     */
+    val battleSeconds: List<Int>,
+    /**
      * The address of the boss banner (step 11e, spec 7), made like a student's `imageUrl`. Null when
      * the banner is not in the store, or taken down (the boss's flag, or a takedown flag on
      * `bosses/banner/`): the screen then shows the name alone.

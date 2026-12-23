@@ -296,14 +296,15 @@ export function studentName(student: { id: number; name?: string | null }): stri
 export type RaidCard = {
   tone: 'boss' | 'drill' | 'arena';
   name: string;
-  season: number | null;
+  /** The season number; the 시즌·보스 정보 list passes the Korean `display` as it is. */
+  season: number | string | null;
   armorTypes: ArmorType[];
   /** A total assault's second armor is the boss's sub armor (direction.md 64.1). */
   subArmor?: boolean;
   /** The representative high-difficulty 공격 타입 and what it is heard with (64.2); null for none. */
   attackType?: BossAttackType | null;
   attackHint?: string | null;
-  terrain: Terrain | null;
+  terrain: Terrain | readonly Terrain[] | null;
   ground: Terrain;
   boss: BandBoss | null;
   background?: string | null;

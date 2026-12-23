@@ -277,6 +277,16 @@ class SchaleDbParser(
         return runCatching { MonthDay.of(match.groupValues[1].toInt(), match.groupValues[2].toInt()) }.getOrNull()
     }
 
+    /**
+     * `BattleDuration`: lenient, as [searchTags], but whole: one value that is not a positive whole
+     * number empties the list, since a dropped value would move the others to the wrong difficulty.
+     */
+    private fun JsonNode.battleSeconds(): List<Int> {
+        val list = field("BattleDuration")?.takeIf { it.isArray } ?: return emptyList()
+        val values = list.values().map { if (isInt(it) && it.intValue() > 0) it.intValue() else null }
+        return if (values.any { it == null }) emptyList() else values.filterNotNull()
+    }
+
     /** `SearchTags`: lenient, a bad value is left out instead of failing the student. */
     private fun JsonNode.searchTags(): List<String> {
         val list = field("SearchTags")?.takeIf { it.isArray } ?: return emptyList()
@@ -314,6 +324,7 @@ class SchaleDbParser(
                     maxDifficultyGlobal = if (releasedGlobal) node.requireDifficulty(Region.GLOBAL) else null,
                     attackType = node.optionalCode("BulletType", BossAttackType::fromSchaleDb),
                     attackTypeInsane = node.optionalCode("BulletTypeInsane", BossAttackType::fromSchaleDb),
+                    battleSeconds = node.battleSeconds(),
                 )
             }
         return failDuplicates(result, "PathName") { it.pathName to it.externalId }
