@@ -46,11 +46,11 @@
 
 /* The 44px ones draw their plate --control-h tall; the form's boss box keeps its full height. */
 :is(
-    .segments.is-plate,
-    .dropdown-box,
-    .filter-boss .boss-picker-box,
-    .season-picker .boss-picker-box
-  )::before {
+  .segments.is-plate,
+  .dropdown-box,
+  .filter-boss .boss-picker-box,
+  .season-picker .boss-picker-box
+)::before {
   inset-block: var(--plate-inset);
 }
 

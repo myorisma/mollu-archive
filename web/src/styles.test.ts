@@ -1858,9 +1858,9 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
   });
 
   it('keeps one size and no red-word rule for the family', () => {
-    expect(
-      RULES.filter((rule) => rule.selector.startsWith(`:is(${FAMILY}).is-compact`)),
-    ).toEqual([]);
+    expect(RULES.filter((rule) => rule.selector.startsWith(`:is(${FAMILY}).is-compact`))).toEqual(
+      [],
+    );
     // The red word retired (direction.md 5.2 "Four colours by role"): the red is ig-danger.
     expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toEqual([]);
     // No element has the old .button class either: a rule on it would style nothing.
