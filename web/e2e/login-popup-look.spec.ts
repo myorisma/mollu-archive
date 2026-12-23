@@ -8,6 +8,8 @@ import { applyDarkTheme } from './theme-attribute';
 // .dialog-head keeps the 5.8 look. The steps and texts are LoginPopup.test.tsx's.
 
 const SIZES = [390, 1440];
+/** A folder for photographs of the popup, when the run names one (the PR's pictures). */
+const SHOTS = process.env.LOGIN_SHOTS;
 
 /** The computed look of one dialog's head, as the shared 5.8 head and the login popup differ in it. */
 async function headLook(page: Page, selector: string) {
@@ -45,6 +47,7 @@ for (const theme of ['light', 'dark'] as const) {
       );
       if (width === 1440) expect(box?.width).toBeCloseTo(400, 0);
 
+      if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/login-${width}-${theme}.png` });
       const look = await headLook(page, 'dialog.login-popup');
       // The plate: white words on --title-plate, cut at its right end; the short sky bar is gone.
       expect(look.titleBackground).toBe(
@@ -70,7 +73,6 @@ for (const theme of ['light', 'dark'] as const) {
         );
       expect(shown).toEqual([theme === 'dark' ? 'dialog-logo-night' : 'dialog-logo-paper']);
     }
-    await page.screenshot({ path: test.info().outputPath(`login-${theme}.png`) });
   });
 }
 
