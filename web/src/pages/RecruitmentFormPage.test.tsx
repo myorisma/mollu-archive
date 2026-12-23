@@ -900,6 +900,25 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
     expect(putOf(server)).toMatchObject({ gemPulls: 0, ticketPulls: 20, freePulls: 0 });
   });
 
+  it.each([
+    ['raising 모집', '모집', '30'],
+    ['lowering 다른 티켓', '다른 티켓', '5'],
+  ])('clears the 다른 티켓 error once the pulls fit again, by %s', async (_, name, value) => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    const fold = screen.getByRole('button', { name: '티켓·무료 나눠 적기' });
+    await click(fold);
+    type('다른 티켓', '20');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const error = '다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.';
+    expect(screen.getByText(error)).toBeTruthy();
+    expect(fold.getAttribute('aria-disabled')).toBe('true');
+    type(name, value);
+    expect(screen.queryByText(error)).toBeNull();
+    expect(fold.getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('refuses 다른 티켓 and 무료 above the banner’s own pulls at the field', async () => {
     const server = serve();
     await open('/me/recruitment/3');

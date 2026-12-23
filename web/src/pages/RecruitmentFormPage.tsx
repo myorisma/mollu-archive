@@ -328,6 +328,13 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   function setPulls(change: { total?: string; ticketPulls?: string; freePulls?: string }) {
     const next = change.total ?? total;
     if (change.total !== undefined) setTotal(change.total);
+    // The P5 error goes as soon as the parts fit the total again; none appears while typing.
+    const now = formRef.current;
+    const parts =
+      numberOf(change.ticketPulls ?? now.ticketPulls) + numberOf(change.freePulls ?? now.freePulls);
+    if (parts <= numberOf(next)) {
+      setErrors((before) => before.filter((each) => each.text !== OVER_TOTAL));
+    }
     setForm((before) => {
       const ticketPulls = change.ticketPulls ?? before.ticketPulls;
       const freePulls = change.freePulls ?? before.freePulls;
@@ -381,7 +388,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
         ? [
             {
               field: numberOf(form.ticketPulls) > 0 ? 'ticketPulls' : 'freePulls',
-              text: '다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.',
+              text: OVER_TOTAL,
             } as const,
           ]
         : []),
@@ -563,6 +570,9 @@ async function periodPickups(banner: RecruitmentBanner): Promise<number[]> {
     .filter((each) => each.id !== banner.id)
     .flatMap((each) => each.pickups.map((pickup) => pickup.id));
 }
+
+/** Plan 5.7 P5: a banner's 다른 티켓 + 무료 above its total, refused by the server. */
+const OVER_TOTAL = '다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.';
 
 /** From the 2026-11-10 maintenance, 11:00 KST, a period's 청휘석 is computed (RecruitmentSplits.computed). */
 const COMPUTED_START = Date.parse('2026-11-10T02:00:00Z');
