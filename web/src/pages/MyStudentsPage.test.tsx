@@ -135,6 +135,28 @@ describe('내 학생 (direction.md 67)', () => {
     expect(screen.getByRole('link', { name: '내 학생' }).getAttribute('aria-current')).toBe('page');
   });
 
+  it("has no lead, and 학생부's groups after 보유 with the four dropdowns (direction.md 84)", async () => {
+    serve([owned(30)]);
+    await open();
+    expect(document.querySelector('.mys-lead')).toBeNull();
+    expect(document.querySelector('h1 + .mys-body .mys-count')).not.toBeNull();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    expect([...panel.querySelectorAll('legend')].map((legend) => legend.textContent)).toEqual([
+      '보기 방식',
+      '정렬',
+      '보유',
+      '모집 유형',
+      '클래스',
+      '공격 타입',
+      '방어 타입',
+      '지형 적성',
+    ]);
+    for (const name of ['학교', '포지션', '역할', '무기 종류'])
+      expect(within(panel).getByRole('combobox', { name })).toBeTruthy();
+    for (const name of ['최신순', '이름순', '★순 성급순', '모집순'])
+      expect(within(panel).getByRole('button', { name })).toBeTruthy();
+  });
+
   it('filters live and says when nothing matches, with 필터 초기화', async () => {
     serve([owned(30)]);
     await open();
