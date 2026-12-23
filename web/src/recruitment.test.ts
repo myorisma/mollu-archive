@@ -9,13 +9,11 @@ import {
   eventLine,
   filterPeriods,
   formOf,
-  gemsText,
   groupCopies,
   manualReasonText,
-  mileageText,
   oneFormPerStudent,
+  periodGemsText,
   periodText,
-  pullSplit,
   rekind,
   removeCopy,
   requestOf,
@@ -33,6 +31,8 @@ import {
 } from './recruitment';
 import { matchStudent } from './tactic/studentSearch';
 import { banner, record } from './testing/recruitmentFixtures';
+
+type RecruitmentPeriodGems = NonNullable<RecruitmentPeriodRecords['gems']>;
 
 describe('dates', () => {
   it('writes a period and a saved day in Korean time', () => {
@@ -89,12 +89,6 @@ describe('the banner', () => {
 });
 
 describe('the record card', () => {
-  it('lists only the pull parts above 0, and the gems at 120 a pull', () => {
-    expect(pullSplit(record())).toBe('청휘석 50 · 티켓 10 · 무료 10');
-    expect(pullSplit(record({ gemPulls: 0, ticketPulls: 0 }))).toBe('무료 10');
-    expect(gemsText(50)).toBe('청휘석 6,000개');
-  });
-
   it('gives each pickup its tag, then the 반천장 실패 count', () => {
     expect(resultTags(record())).toEqual([{ kind: 'half', text: '반천장 성공' }]);
     expect(
@@ -113,6 +107,21 @@ describe('the record card', () => {
       { kind: 'natural', text: '그냥 나옴' },
       { kind: 'halfFail', text: '반천장 실패 1' },
     ]);
+  });
+
+  it('drops 그냥 나옴 before 2026-11-10, where every pickup is one, and keeps 픽업 못 얻음 (85.2)', () => {
+    const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+    const natural = {
+      studentId: 101,
+      kind: 'pickup' as const,
+      pityTag: 'natural' as const,
+      tagSource: 'auto' as const,
+      isNew: false,
+    };
+    expect(resultTags(record({ banner: banner(OCTOBER), students: [natural] }))).toEqual([]);
+    expect(
+      resultTags(record({ banner: banner(OCTOBER), students: [] })).map((tag) => tag.text),
+    ).toEqual(['픽업 못 얻음']);
   });
 
   it('says "픽업 못 얻음" with no copy of the pickup, but not when the students are not named', () => {
@@ -146,9 +155,58 @@ describe('the periods', () => {
     ...over,
   });
 
-  it('give their mileage from 2026-11-10 only', () => {
-    expect(mileageText(period({}))).toBe('기록한 모집 1,000회 · 마일리지 티켓 4장');
-    expect(mileageText(period({ mileageTickets: null }))).toBeNull();
+  const gems = (over: Partial<RecruitmentPeriodGems> = {}): RecruitmentPeriodGems => ({
+    carriedIn: 0,
+    carriedOut: 0,
+    freePulls: 0,
+    gems: 19200,
+    leftTickets: 0,
+    mileageEarned: 200,
+    otherTicketPulls: 0,
+    override: null,
+    overrideMismatch: false,
+    paidBelowZero: false,
+    paidPulls: 160,
+    ticketsUsed: 4,
+    ...over,
+  });
+
+  it('give the total, the 청휘석 and no tickets left from 2026-11-10 only (78.2 C)', () => {
+    expect(periodGemsText(period({ pulls: 200, gems: gems() }))).toEqual({
+      pulls: '기록한 모집 200회',
+      gems: '청휘석 19,200개',
+      typed: false,
+      left: null,
+    });
+    expect(periodGemsText(period({ gems: null }))).toBeNull();
+    expect(periodGemsText(period({}))).toBeNull();
+  });
+
+  it('add the tickets left only when the last period carries one out (plan P3)', () => {
+    const last = gems({ carriedOut: 1, leftTickets: 1 });
+    expect(periodGemsText(period({ pulls: 175, gems: last }))?.left).toBe('남은 티켓 1장');
+    const carried = gems({ carriedOut: 1, leftTickets: 0 });
+    expect(periodGemsText(period({ pulls: 200, gems: carried }))?.left).toBeNull();
+  });
+
+  it('give the typed 청휘석 of an override and its own tickets left (78.2 C, plan 5.7 P2)', () => {
+    // 1 carried in + 2 earned − ⌊25 / 10⌋ used = 1 left; the server sends 0 for a typed period.
+    const typed = gems({
+      gems: 7200,
+      carriedIn: 1,
+      mileageEarned: 2,
+      leftTickets: 0,
+      override: { gemPulls: 60, ticketPulls: 25, freePulls: 10 },
+    });
+    expect(periodGemsText(period({ pulls: 110, gems: typed }))).toEqual({
+      pulls: '기록한 모집 110회',
+      gems: '청휘석 7,200개',
+      typed: true,
+      left: '남은 티켓 1장',
+    });
+    // More typed ticket pulls than tickets: none left, never below 0.
+    const used = gems({ ...typed, override: { gemPulls: 0, ticketPulls: 90, freePulls: 0 } });
+    expect(periodGemsText(period({ gems: used }))?.left).toBeNull();
   });
 
   it('keep the records whose student or event matches, spaces and case aside, and drop empty periods', () => {
@@ -503,7 +561,7 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
-  it("lists every ★3 once with its copies, this banner's pickup first", () => {
+  it('lists every ★3 copy in the saved order, New on a student’s first copy only (85.3)', () => {
     const copy = (studentId: number, kind: 'pickup' | 'otherPickup' | 'other', isNew = false) => ({
       studentId,
       kind,
@@ -523,9 +581,11 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       }),
     );
     expect(tiles).toEqual([
-      { studentId: 101, kind: 'pickup', count: 2, isNew: true },
-      { studentId: 7, kind: 'other', count: 2, isNew: false },
-      { studentId: 8, kind: 'otherPickup', count: 1, isNew: true },
+      { studentId: 7, kind: 'other', isNew: false },
+      { studentId: 8, kind: 'otherPickup', isNew: true },
+      { studentId: 101, kind: 'pickup', isNew: true },
+      { studentId: 7, kind: 'other', isNew: false },
+      { studentId: 101, kind: 'pickup', isNew: false },
     ]);
   });
 });

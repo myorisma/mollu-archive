@@ -735,6 +735,10 @@ class BaseDataImportTest : BaseDataDbTest() {
 
     private fun storedDetails(): JsonNode = BaseDataJson.mapper.readTree(runs().last().details!!.data())
 
+    /** Rows with array columns (`battle_seconds`) as lists, so two reads compare equal. */
+    private fun List<Map<String, Any?>>.comparable(): List<Map<String, Any?>> =
+        map { row -> row.mapValues { (_, value) -> if (value is Array<*>) value.toList() else value } }
+
     /** Every base data row, to show that a failed run changed nothing. */
     private fun snapshot(): List<List<Map<String, Any?>>> =
         listOf(
@@ -743,7 +747,8 @@ class BaseDataImportTest : BaseDataDbTest() {
                 .selectFrom(BOSSES)
                 .orderBy(BOSSES.KEY)
                 .fetch()
-                .intoMaps(),
+                .intoMaps()
+                .comparable(),
             dsl
                 .selectFrom(BOSS_TERRAINS)
                 .orderBy(BOSS_TERRAINS.BOSS_KEY, BOSS_TERRAINS.TERRAIN)
@@ -778,7 +783,8 @@ class BaseDataImportTest : BaseDataDbTest() {
                 .selectFrom(BOSSES)
                 .where(BOSSES.ORIGIN.eq("manual"))
                 .fetch()
-                .intoMaps(),
+                .intoMaps()
+                .comparable(),
             dsl
                 .selectFrom(SEASONS)
                 .where(SEASONS.ORIGIN.eq("manual"))

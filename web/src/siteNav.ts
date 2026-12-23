@@ -10,6 +10,8 @@ export type SiteNavItem = {
   label: string;
   /** Other paths that mark this item as the current page (the list's 작성 goes to /tactics/new). */
   alsoCurrentOn?: readonly string[];
+  /** Every path under [href] marks this item too (`/raids/{key}`, direction.md 88.3). */
+  currentBelow?: true;
   /**
    * The item's 20px line drawing (the menu's tiles and rows, and the rail's icons): path data
    * in a 20×20 box, drawn by us. Items of a named group have none.
@@ -61,7 +63,8 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         label: '시즌·보스 정보',
         // A shield with a line across.
         icon: 'M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5z M4.5 9.5h11',
-        comingSoon: '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
+        // Every boss page /raids/{key} too (direction.md 88.3).
+        currentBelow: true,
       },
       {
         href: '/tactics',
@@ -136,7 +139,11 @@ export const LOGIN_ICON = 'M11 3h5v14h-5 M3 10h9 M9 7l3 3-3 3';
 
 /** Whether the item is the screen at `path` (the router's tidied path). */
 export function isCurrentItem(item: SiteNavItem, path: string): boolean {
-  return path === item.href || (item.alsoCurrentOn?.includes(path) ?? false);
+  return (
+    path === item.href ||
+    (item.alsoCurrentOn?.includes(path) ?? false) ||
+    (item.currentBelow === true && path.startsWith(`${item.href}/`))
+  );
 }
 
 /**

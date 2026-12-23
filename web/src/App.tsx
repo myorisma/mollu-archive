@@ -34,6 +34,8 @@ import { NewsPage } from './pages/NewsPage';
 import { NewTacticPage } from './pages/NewTacticPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { RaidBossPage } from './pages/RaidBossPage';
+import { RaidsPage } from './pages/RaidsPage';
 import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
 import { RecruitmentGuidePage } from './pages/RecruitmentGuidePage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
@@ -76,6 +78,12 @@ function Layout() {
 function TacticRoute() {
   const { publicId = '' } = useParams();
   return <TacticPage key={publicId} publicId={publicId} />;
+}
+
+/** One boss of 시즌·보스 정보 (direction.md 88.3); a new key is a new page. */
+function RaidBossRoute() {
+  const { bossKey = '' } = useParams();
+  return <RaidBossPage key={bossKey} bossKey={bossKey} />;
 }
 
 /** One event of 이벤트 스토리 (direction.md 90.2); a new id is a new page. */
@@ -142,6 +150,8 @@ export const routes: RouteObject[] = [
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
       // Reached from the home only; no menu item (spec 7).
       { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
+      { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
+      { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
       { path: 'stories/events', caseSensitive: true, element: <EventsPage /> },
       { path: 'stories/events/treasure', caseSensitive: true, element: <TreasurePage /> },
       { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },

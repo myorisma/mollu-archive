@@ -232,7 +232,7 @@ class BaseDataMergerTest {
         )
 
         val alpha = parsed.bosses.items.single { it.pathName == "alpha" }
-        assertEquals(boss, alpha.toFacts())
+        assertEquals(boss.copy(battleSeconds = listOf(180, 180, 180, 180, 240, 240, 270, 270)), alpha.toFacts())
         assertEquals("kept", alpha.toFacts(key = "kept").key)
 
         val jpGrand = parsed.seasons.items.single { it.key() == season.key }

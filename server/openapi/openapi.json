@@ -4447,6 +4447,13 @@
           "bannerUrl" : {
             "type" : [ "string", "null" ]
           },
+          "battleSeconds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "insaneFace" : {
             "$ref" : "#/components/schemas/PortraitFace"
           },
@@ -4491,7 +4498,7 @@
             }
           }
         },
-        "required" : [ "armorType", "bannerFace", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+        "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
       "BossTarget" : {
         "type" : "object",
