@@ -290,6 +290,40 @@ class HomeApiTest {
         }
     }
 
+    /** Spec 4.1 v1.283: the running campaigns, ending soonest first, then the next to start. */
+    @Test
+    fun `the campaigns are the running ones, ending soonest first, then the next to start`() {
+        val now = Instant.parse("2026-12-23T03:00:00Z")
+        assertEquals(emptyList(), home.home(now).campaigns)
+
+        campaign("thread=1", """["commission"]""", 3, "2026-12-01T04:00", "2026-12-08T03:59")
+        campaign("thread=1", """["bounty", "scrimmage"]""", 2, "2026-12-22T04:00", "2026-12-29T03:59")
+        campaign("thread=1", """["mission_normal"]""", 3, "2026-12-23T04:00", "2026-12-26T03:59")
+        // Two start together next; a later one is left out.
+        campaign("thread=2", """["mission_hard"]""", 2, "2026-12-27T04:00", "2026-12-30T03:59")
+        campaign("thread=2", """["account_exp"]""", 2, "2026-12-27T04:00", "2026-12-28T03:59")
+        campaign("thread=2", """["schedule"]""", 2, "2027-01-05T04:00", "2027-01-12T03:59")
+
+        val campaigns = home.home(now).campaigns
+        assertEquals(
+            listOf(
+                listOf("mission_normal") to 3,
+                listOf("bounty", "scrimmage") to 2,
+                listOf("account_exp") to 2,
+                listOf("mission_hard") to 2,
+            ),
+            campaigns.map { c -> c.areas.map { it.code } to c.multiplier },
+        )
+        assertEquals(Instant.parse("2026-12-22T19:00:00Z"), campaigns[0].startsAt)
+        assertEquals(Instant.parse("2026-12-25T18:59:00Z"), campaigns[0].endsAt)
+
+        // At its end time a campaign is gone (12-29 03:59 Korean time ends the bounty one).
+        val atEnd = home.home(Instant.parse("2026-12-28T18:59:00Z")).campaigns
+        assertEquals(listOf(listOf("mission_hard"), listOf("schedule")), atEnd.map { c -> c.areas.map { it.code } })
+        // Nothing running and nothing to come: empty.
+        assertEquals(emptyList(), home.home(Instant.parse("2027-02-01T00:00:00Z")).campaigns)
+    }
+
     @Test
     fun `anyone may read the home, signed in or not`() {
         mockMvc.get("/api/v1/home").andExpect {
@@ -298,6 +332,7 @@ class HomeApiTest {
             jsonPath("$.updateNotes") { isArray() }
             jsonPath("$.tacticalChallenge") { doesNotExist() }
             jsonPath("$.mainStory") { exists() }
+            jsonPath("$.campaigns") { isArray() }
         }
     }
 
@@ -333,6 +368,14 @@ class HomeApiTest {
         start = start,
         region = region,
     )
+
+    private fun campaign(
+        thread: String,
+        areas: String,
+        multiplier: Int,
+        start: String,
+        end: String,
+    ) = notice(thread, "2026-11-27", "campaign", """{"areas": $areas, "multiplier": $multiplier}""", start, end)
 
     private fun tactical(
         thread: String,

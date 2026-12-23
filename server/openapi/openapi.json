@@ -1361,7 +1361,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the predicted next 전술 대회 season."
+            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region, the predicted next 전술 대회 season and the running and next campaigns."
           }
         },
         "tags" : [ "home-controller" ]
@@ -4156,7 +4156,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
           }
         },
         "required" : [ "backfilledCount", "ignored", "kind" ]
@@ -4369,6 +4369,39 @@
             "type" : [ "string", "null" ]
           }
         }
+      },
+      "CampaignEntry" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "areas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "mission_normal", "mission_hard", "bounty", "commission", "schedule", "scrimmage", "account_exp" ]
+            }
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "campaign"
+          },
+          "multiplier" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-02T15:00+09:00"
+          }
+        },
+        "required" : [ "areas", "kind", "multiplier", "startsAt" ]
       },
       "CardIcons" : {
         "type" : "object",
@@ -4899,7 +4932,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
           },
           "label" : {
             "type" : [ "string", "null" ]
@@ -5093,7 +5126,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "other" ]
+              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
             }
           },
           "items" : {
@@ -5429,6 +5462,31 @@
         },
         "required" : [ "day", "id", "month", "name" ]
       },
+      "HomeCampaign" : {
+        "type" : "object",
+        "properties" : {
+          "areas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "mission_normal", "mission_hard", "bounty", "commission", "schedule", "scrimmage", "account_exp" ]
+            }
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "multiplier" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "areas", "endsAt", "multiplier", "startsAt" ]
+      },
       "HomeMainStory" : {
         "type" : "object",
         "properties" : {
@@ -5508,6 +5566,12 @@
               "$ref" : "#/components/schemas/HomeBirthday"
             }
           },
+          "campaigns" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HomeCampaign"
+            }
+          },
           "mainStory" : {
             "$ref" : "#/components/schemas/HomeMainStory"
           },
@@ -5531,7 +5595,7 @@
             }
           }
         },
-        "required" : [ "birthdays", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -7386,6 +7450,7 @@
       "ScheduleEntryInput" : {
         "discriminator" : {
           "mapping" : {
+            "campaign" : "#/components/schemas/CampaignEntry",
             "event" : "#/components/schemas/EventEntry",
             "grand_assault" : "#/components/schemas/GrandAssaultEntry",
             "main_story" : "#/components/schemas/MainStoryEntry",
@@ -7400,6 +7465,8 @@
           "propertyName" : "kind"
         },
         "oneOf" : [ {
+          "$ref" : "#/components/schemas/CampaignEntry"
+        }, {
           "$ref" : "#/components/schemas/EventEntry"
         }, {
           "$ref" : "#/components/schemas/GrandAssaultEntry"

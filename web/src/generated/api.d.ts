@@ -1063,7 +1063,7 @@ export interface components {
             ignored: boolean;
             jpBackfillFrom?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "campaign" | "other";
         };
         BaselinesRequest: {
             /** Format: date */
@@ -1137,6 +1137,24 @@ export interface components {
             finalPattern?: string | null;
             okPattern?: string | null;
             subPattern?: string | null;
+        };
+        CampaignEntry: {
+            afterMaintenance?: boolean | null;
+            areas: ("mission_normal" | "mission_hard" | "bounty" | "commission" | "schedule" | "scrimmage" | "account_exp")[];
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "campaign";
+            /** Format: int32 */
+            multiplier: number;
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
         };
         CardIcons: {
             assist?: string | null;
@@ -1355,7 +1373,7 @@ export interface components {
             /** Format: date-time */
             jpStartsAt?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "campaign" | "other";
             label?: string | null;
             late: boolean;
             mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
@@ -1417,7 +1435,7 @@ export interface components {
         ForecastResponse: {
             /** Format: date */
             collectingSince?: string | null;
-            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "other")[];
+            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "campaign" | "other")[];
             items: components["schemas"]["ForecastItemResponse"][];
             /** Format: date-time */
             lastImportAt?: string | null;
@@ -1553,6 +1571,15 @@ export interface components {
             month: number;
             name: string;
         };
+        HomeCampaign: {
+            areas: ("mission_normal" | "mission_hard" | "bounty" | "commission" | "schedule" | "scrimmage" | "account_exp")[];
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int32 */
+            multiplier: number;
+            /** Format: date-time */
+            startsAt: string;
+        };
         HomeMainStory: {
             jp?: components["schemas"]["HomeMainStoryChapter"] | null;
             kr?: components["schemas"]["HomeMainStoryChapter"] | null;
@@ -1579,6 +1606,7 @@ export interface components {
         };
         HomeResponse: {
             birthdays: components["schemas"]["HomeBirthday"][];
+            campaigns: components["schemas"]["HomeCampaign"][];
             mainStory: components["schemas"]["HomeMainStory"];
             officialMarks: components["schemas"]["HomeOfficialMarks"];
             tacticalChallengeNext?: components["schemas"]["HomeTacticalChallengeNext"] | null;
@@ -2303,7 +2331,7 @@ export interface components {
             region?: "kr" | "jp" | null;
             sourceUrl: string;
         };
-        ScheduleEntryInput: components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MaintenanceEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
+        ScheduleEntryInput: components["schemas"]["CampaignEntry"] | components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MaintenanceEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
         ScheduleError: {
             path: string;
             /** @enum {string} */
@@ -4253,7 +4281,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the predicted next 전술 대회 season. */
+            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region, the predicted next 전술 대회 season and the running and next campaigns. */
             200: {
                 headers: {
                     [name: string]: unknown;

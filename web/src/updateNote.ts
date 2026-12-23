@@ -149,6 +149,7 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
     case 'other':
       return { ...base, name: entry.label };
     case 'maintenance':
+    case 'campaign':
       return base;
   }
 }

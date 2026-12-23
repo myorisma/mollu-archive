@@ -197,6 +197,8 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
     }
     case 'maintenance':
       return '점검 시간';
+    case 'campaign':
+      return `${entry.areas.join(' / ')} · ${entry.multiplier}배`;
     case 'other':
       return entry.label;
   }

@@ -57,6 +57,7 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   pickup: '픽업',
   tactical_challenge: '전술 대회',
   maintenance: '점검',
+  campaign: '캠페인',
   other: '기타',
 };
 

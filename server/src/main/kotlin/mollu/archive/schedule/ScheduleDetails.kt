@@ -294,6 +294,27 @@ data class TacticalChallengeAnchor(
  */
 data object MaintenanceDetails : ScheduleDetails
 
+/**
+ * `campaign` (보상 캠페인, spec 4.1 v1.283): one period of one notice row. Confirmed only, from
+ * Korean notices; the home shows it, the 미래시 does not.
+ */
+data class CampaignDetails(
+    /** One or more, distinct, in the notice's order. */
+    val areas: List<CampaignArea>,
+    /** 2 to 9 ("3배" = 3). */
+    val multiplier: Int,
+) : ScheduleDetails {
+    init {
+        require(areas.isNotEmpty()) { "areas is empty" }
+        require(areas.toSet().size == areas.size) { "areas repeats an area" }
+        require(multiplier in MULTIPLIERS) { "multiplier is not from 2 to 9" }
+    }
+
+    companion object {
+        val MULTIPLIERS = 2..9
+    }
+}
+
 /** `other` (기타): confirmed only, never forecast. */
 data class OtherDetails(
     /** A short name the service makes up, not the notice's wording (plan 3.1). */
