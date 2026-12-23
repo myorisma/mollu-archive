@@ -1280,10 +1280,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Even thirds, but never narrower than a value: an absurd 픽업 1명당 takes room from the others. */
+/* ★3 and 픽업 1명당 (95.1), one to two, but never narrower than a value: an absurd 픽업 1명당 takes
+   room from ★3. */
 .rr-stat-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 2fr);
   gap: 6px;
 }
 
@@ -1295,6 +1296,30 @@
 .rr-stat-figures strong {
   color: var(--ink);
   font-size: 19px;
+}
+
+/* 횟수 and 청휘석 환산 side by side, each a label over its figure. */
+.rr-stat-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
+  gap: 6px;
+}
+
+.rr-stats .rr-stat-pair dt {
+  font-size: var(--size-2xs);
+  font-weight: 700;
+}
+
+.rr-stats .rr-stat-basis {
+  font-size: var(--size-2xs);
+}
+
+/* ★3's figure on the line of the 픽업 1명당 figures: one value-label line, and its gap, above it. */
+.rr-stat-star dd::before {
+  content: "";
+  height: 1lh;
+  font-size: var(--size-2xs);
+  font-weight: 700;
 }
 
 .rr-stat-results {
@@ -1338,6 +1363,15 @@
   .rr-stat-pulls {
     flex-basis: 100%;
     margin-left: 0;
+  }
+
+  /* ★3, then 픽업 1명당 with its two values, in one column (95.1). */
+  .rr-stat-figures {
+    grid-template-columns: minmax(min-content, 1fr);
+  }
+
+  .rr-stat-star dd::before {
+    content: none;
   }
 
   /* Equal thirds are narrower than [반천장 성공] with its count; content-width columns fit. */

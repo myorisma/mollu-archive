@@ -648,7 +648,7 @@ test('large counts fit on a phone: 통계 on one line, and 9999 in each pull fie
 });
 
 // Large made-up counts: five-digit pulls, a seven-digit gem total, three-digit results; then the
-// widest figure in each column: 100.00% for ★3 and 픽업 ★3, and a four-digit 픽업 1명당 (1,426.7회).
+// widest figure in each column: 100.00% for ★3, and a four-digit 픽업 1명당 (1,426.7회, 171,200).
 const WIDE_STATS = [
   {
     total: '15,680회',
@@ -841,6 +841,110 @@ test('absurd totals keep the summary row on one line inside the 통계 surface',
       );
     expect.soft(figures, `figures overflow at ${width}`).toEqual([]);
   }
+});
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`the 통계 card r2: ★3 and 픽업 1명당 with 횟수 and 청휘석 환산, from 320 to 1920 (95.4, ${scheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    // Made-up counts: 2,469 named pulls over 2 pickups (1,234.5회, 148,140); 페스 with tickets only
+    // (no 청휘석 spent) still converts; then no pickup at all.
+    await serve(page, {
+      stats: {
+        gemsSpent: 192000,
+        gemPulls: 1600,
+        general: { pulls: 2500, star3: 70, pickups: 1, namedPulls: 2469, exchanges: 1 },
+        fes: { pulls: 300, star3: 9, pickups: 3, namedPulls: 300, exchanges: 0 },
+      },
+    });
+    for (const width of [320, 390, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/me/recruitment');
+      const stats = page.getByRole('main').getByRole('region', { name: '통계' });
+      const general = stats.getByRole('region', { name: '일반 확률' });
+      await expect(general.locator('.rr-stat-pair strong')).toHaveText(['1,234.5회', '148,140']);
+      await page.evaluate(() => document.fonts.ready);
+      const at = `${scheme} ${width}`;
+      // The 기준 count is pickups + old-rule exchanges.
+      await expect(general.locator('.rr-stat-basis')).toHaveText('2명 기준');
+      const fes = stats.getByRole('region', { name: '페스 확률' });
+      await expect(fes.locator('.rr-stat-pair strong')).toHaveText(['100회', '12,000']);
+      await expect(stats).not.toContainText('픽업 ★3');
+      await expect(stats).not.toContainText('쓴 청휘석');
+      await expect(stats.locator('.rr-stat-sum dt')).toHaveText(['총 모집 횟수', '사용한 청휘석']);
+      await expect(stats.locator('.rr-stat-sum dd').nth(1)).toHaveText('192,000');
+      // 횟수 and 청휘석 환산 at one size.
+      const labels = general.locator('.rr-stat-pair dt');
+      await expect(labels).toHaveText(['픽업 1명당 횟수', '픽업 1명당 청휘석 환산']);
+      const sizes = await labels.evaluateAll((cells) => [
+        ...new Set(cells.map((cell) => getComputedStyle(cell).fontSize)),
+      ]);
+      expect.soft(sizes, `label sizes at ${at}`).toEqual(['12px']);
+      const lines = await linesOf(page, STAT_TEXTS);
+      expect
+        .soft(
+          lines.filter((line) => !line.endsWith(': 1')),
+          `one line at ${at}`,
+        )
+        .toEqual([]);
+      const sideways = await page.evaluate(() => {
+        window.scrollTo(9999, window.scrollY);
+        const x = window.scrollX;
+        window.scrollTo(0, window.scrollY);
+        return x;
+      });
+      expect.soft(sideways, `no sideways scroll at ${at}`).toBe(0);
+      const over = await general.evaluate((card) => {
+        const style = getComputedStyle(card);
+        const right =
+          card.getBoundingClientRect().right -
+          Number.parseFloat(style.paddingRight) -
+          Number.parseFloat(style.borderRightWidth);
+        return [...card.querySelectorAll('strong, small, dt')].flatMap((text) => {
+          if (text.closest('.visually-hidden')) return [];
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          return range.getBoundingClientRect().right > right + 0.5 ? [text.textContent] : [];
+        });
+      });
+      expect.soft(over, `past the padding at ${at}`).toEqual([]);
+      // The parts: side by side, ★3's figure on the line of the 픽업 1명당 figures; at 320 one column.
+      const [star, per] = await Promise.all(
+        ['.rr-stat-star', '.rr-stat-figures > div:last-child'].map(
+          async (part) => await general.locator(part).boundingBox(),
+        ),
+      );
+      const [starFigure, perFigure] = await Promise.all(
+        ['.rr-stat-star strong', '.rr-stat-pair strong'].map(
+          async (part) => await general.locator(part).first().boundingBox(),
+        ),
+      );
+      if (width === 320) {
+        expect.soft(per?.y ?? 0, `stacked at ${at}`).toBeGreaterThanOrEqual(
+          (star?.y ?? 0) + (star?.height ?? 0),
+        );
+      } else {
+        expect.soft(per?.y, `side by side at ${at}`).toBe(star?.y);
+        expect
+          .soft(Math.abs((starFigure?.y ?? 0) - (perFigure?.y ?? 0)), `figure line at ${at}`)
+          .toBeLessThan(1);
+      }
+    }
+  });
+
+test('a group with no pickup shows "—" twice and no 기준 (95.4)', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  // 페스 holds only "학생은 적지 않기" records: pulls and ★3, no named pulls, no pickup.
+  await serve(page, {
+    stats: { fes: { pulls: 300, star3: 9, pickups: 0, namedPulls: 0, exchanges: 0 } },
+  });
+  await page.goto('/me/recruitment');
+  const fes = page.getByRole('main').getByRole('region', { name: '페스 확률' });
+  await expect(fes.locator('.rr-stat-pair strong')).toHaveText(['—', '—']);
+  await expect(fes.locator('.rr-stat-basis')).toHaveCount(0);
+  await expect(fes.locator('.rr-stat-star strong')).toHaveText('3.00%');
 });
 
 test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
