@@ -562,7 +562,7 @@ describe('App by address', () => {
 
   it('shows the terms and the privacy policy with their header lines, and no email address', () => {
     for (const [path, h2, lines] of [
-      ['/terms', '6. 권리 침해 신고', ['작성일: 2026년 12월 19일', '운영자: Myorisma']],
+      ['/terms', '6. 권리 침해 신고', ['작성일: 2026년 12월 23일', '운영자: Myorisma']],
       ['/privacy', '보관과 삭제', ['작성일: 2026년 12월 19일', '개인정보처리자: 운영자 Myorisma']],
     ] as const) {
       openAt(path);

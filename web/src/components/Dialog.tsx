@@ -71,7 +71,10 @@ export function Dialog({
       close.current();
     };
     // A second Esc with no press between closes it whatever cancel says (Chromium and WebKit).
+    // An open dialog was not closed by this event: it is the late close event of an earlier
+    // cleanup's close() (StrictMode mounts twice), which the browser sends in a task of its own.
     const onNativeClose = () => {
+      if (dialog.open) return;
       if (close.current() === false) dialog.showModal();
     };
     dialog.addEventListener('cancel', onCancel);

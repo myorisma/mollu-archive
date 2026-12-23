@@ -102,6 +102,8 @@ export type CampaignArea = components['schemas']['CampaignEntry']['areas'][numbe
 export type Me = components['schemas']['MeResponse'];
 /** Since when and why the admin suspended the member's writing (spec 11.3). */
 export type WriteSuspension = components['schemas']['WriteSuspensionResponse'];
+/** The new name after the admin's 닉네임 초기화. */
+export type DisplayNameResetDone = components['schemas']['DisplayNameResetDoneResponse'];
 export type Provider = components['schemas']['IdentityResponse']['provider'];
 export type SignupStatus = components['schemas']['SignupStatusResponse'];
 export type PendingIdentity = components['schemas']['PendingIdentityResponse'];
@@ -829,6 +831,11 @@ export async function withdraw(): Promise<void> {
   await send('DELETE', '/api/v1/me');
 }
 
+/** Closes the 닉네임 초기화 notice (spec 8; 204), also under 쓰기 정지. */
+export async function closeDisplayNameReset(): Promise<void> {
+  await send('DELETE', '/api/v1/me/display-name-reset');
+}
+
 /** 탈퇴 at the login popup's re-consent step (204; spec 8, 2026-12-15): the waiting member leaves. */
 export async function withdrawAtReconsent(): Promise<void> {
   await send('DELETE', '/api/v1/signup/member');
@@ -984,6 +991,18 @@ export async function unhideTactic(publicId: string): Promise<void> {
  */
 export async function suspendMember(id: number, reason: string): Promise<void> {
   await send('POST', `/api/v1/admin/users/${id}/suspend`, { reason });
+}
+
+/**
+ * 닉네임 초기화 (spec 11.4): the member's name becomes 블평 and four digits, which this answers; the
+ * member reads [reason] verbatim.
+ *
+ * @throws ApiError 400 `invalidReason` or `adminNotSuspendable`, 404 `memberNotFound`.
+ */
+export function resetDisplayName(id: number, reason: string): Promise<DisplayNameResetDone> {
+  return sendJson<DisplayNameResetDone>('POST', `/api/v1/admin/users/${id}/reset-display-name`, {
+    reason,
+  });
 }
 
 // 설정 (spec 11.3; design standard 59.4). Admins only.
