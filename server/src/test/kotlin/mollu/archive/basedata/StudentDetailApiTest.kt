@@ -98,6 +98,20 @@ class StudentDetailApiTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `the detail carries the stored family name, null without one`() {
+        assertTrue(getJson("/api/v1/students/$ID").get("familyName").isNull)
+
+        dsl
+            .update(STUDENTS)
+            .set(STUDENTS.FAMILY_NAME, "가짜성")
+            .where(STUDENTS.ID.eq(ID))
+            .execute()
+        assertEquals("가짜성", getJson("/api/v1/students/$ID").get("familyName").stringValue())
+        val listed = getJson("/api/v1/students").get("students").values().first { it.get("id").asInt() == ID }
+        assertTrue(listed.get("familyName") == null, "the list does not carry it")
+    }
+
+    @Test
     fun `a club code with no name gives a null clubName`() {
         dsl
             .update(STUDENTS)

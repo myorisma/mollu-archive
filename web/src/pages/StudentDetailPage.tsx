@@ -1,5 +1,8 @@
 import {
+  type CSSProperties,
+  Fragment,
   type KeyboardEvent,
+  type ReactElement,
   type RefObject,
   useEffect,
   useLayoutEffect,
@@ -31,7 +34,7 @@ import { ProfileTab } from '../components/student/ProfileTab';
 import { SkillTab, WeaponTab } from '../components/student/SkillTab';
 import { StatTab } from '../components/student/StatTab';
 import { ZoomFrame } from '../components/student/ZoomFrame';
-import { KindTag, SoonTag } from '../components/Tag';
+import { KindTag } from '../components/Tag';
 import { errorMessage } from '../errorMessages';
 import {
   ARMOR_TYPE_LABELS,
@@ -42,21 +45,24 @@ import {
   TYPE_COLORS,
 } from '../labels';
 import { BOOK_PATH } from '../myStudents';
+import { schoolName } from '../studentBook';
 import {
   aliasLine,
   allTacticsHref,
   calculatorStudent,
+  clubShown,
   costumeFaces,
   detailHref,
   formParts,
+  fullName,
   growthFromMyStudent,
   maxGrowth,
   openedFromBook,
   type PageGrowth,
-  type PictureView,
   parseStudentId,
   parseTab,
-  pictureView,
+  schoolColour,
+  soonDate,
   TABS,
   type Tab,
 } from '../studentDetail';
@@ -128,7 +134,7 @@ function StudentDetailView({ id }: { id: number }) {
   return (
     <div className={wide ? 'sd is-wide' : 'sd'} ref={page}>
       <title>{name ? `${name} · 학생부 · 몰루 아카이브` : '학생부 · 몰루 아카이브'}</title>
-      <BackLink />
+      {(profile.failed || !profile.data || !student) && <BackLink />}
       {profile.failed ? (
         <div role="alert" className="error">
           <p>{errorMessage(profile.failed, '학생 정보를 불러오지 못했습니다.')}</p>
@@ -144,15 +150,10 @@ function StudentDetailView({ id }: { id: number }) {
         </p>
       ) : (
         <div className="sd-parts">
-          {/* Part 1, the student: sticky on a wide screen only while it fits the window. */}
+          {/* Part 1, the student, with the back link: fixed on a wide screen while it fits. */}
           <div ref={setPart1} className={wide && fits ? 'sd-part1 is-sticky' : 'sd-part1'}>
-            <Header
-              profile={profile.data}
-              currentId={id}
-              tab={asked}
-              heading={heading}
-              wide={wide}
-            />
+            <BackLink />
+            <Header profile={profile.data} currentId={id} tab={asked} heading={heading} />
           </div>
           {wide && <div className="sd-part2">{statTab}</div>}
           <div className="sd-part3">
@@ -204,39 +205,29 @@ function useWide(element: RefObject<HTMLElement | null>): boolean {
   return wide;
 }
 
-/** The sticky part's top gap, as in student-detail.css. */
-const STICKY_TOP = 16;
+/** The window height part 1 leaves when fixed (68.17), as in student-detail.css. */
+const STICKY_LESS = 48;
+/** The least height of the 전신 frame in the fixed part: 15rem. */
+const FRAME_MIN = 240;
 
 /**
- * Whether [element] fits the window below the sticky gap; while it does not, it scrolls with the
- * page (user 2026-12-22). Its 전신 frame takes the height left after the rest of it, 288–480px, set
- * as --zoom-h (68.13). Followed as either resizes.
+ * Whether [node] fits the window with its 전신 frame at least FRAME_MIN high; while it does not
+ * (a window under about 660px), it scrolls with the page (68.17). Followed as either resizes.
  */
 function useFitsWindow(node: HTMLElement | null, active: boolean): boolean {
   const [fits, setFits] = useState(false);
   useLayoutEffect(() => {
     if (!active || !node || typeof ResizeObserver === 'undefined') return;
-    let frameId = 0;
     const check = () => {
       const frame = node.querySelector<HTMLElement>('.sd-zoom');
-      if (frame) {
-        const rest = node.offsetHeight - frame.offsetHeight;
-        const height = `${Math.min(480, Math.max(288, window.innerHeight - STICKY_TOP * 2 - rest))}px`;
-        // Set in the next frame, not inside the observer's callback: resizing the observed part
-        // there would be a "ResizeObserver loop". Only a new value is set, so it settles.
-        if (node.style.getPropertyValue('--zoom-h') !== height) {
-          cancelAnimationFrame(frameId);
-          frameId = requestAnimationFrame(() => node.style.setProperty('--zoom-h', height));
-        }
-      }
-      setFits(node.offsetHeight + STICKY_TOP * 2 <= window.innerHeight);
+      const rest = node.scrollHeight - (frame?.offsetHeight ?? 0);
+      setFits(rest + FRAME_MIN + STICKY_LESS <= window.innerHeight);
     };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(node);
     window.addEventListener('resize', check);
     return () => {
-      cancelAnimationFrame(frameId);
       observer.disconnect();
       window.removeEventListener('resize', check);
     };
@@ -316,28 +307,27 @@ function useArrivalFocusOnData(heading: RefObject<HTMLElement | null>, drawn: bo
   }, [drawn, heading]);
 }
 
-// Header (68.6) --------------------------------------------------------------------------------
+// Header (68.17, 68.21) ------------------------------------------------------------------------
 
 /**
- * "‹ 학생부" (68.2): opened from 학생부's grid it goes back to that entry, its filters and scroll
- * place, as the browser's Back; otherwise to 학생부.
+ * "‹ 학생부" (68.17): the quiet text action at the top of part 1. Opened from 학생부's grid it goes
+ * back to that entry, its filters and scroll place, as the browser's Back; otherwise to 학생부.
  */
 function BackLink() {
   const location = useLocation();
   const navigate = useNavigate();
   return (
-    <p className="sd-back">
-      <Link
-        to={BOOK_PATH}
-        onClick={(event) => {
-          if (!openedFromBook(location.state)) return;
-          event.preventDefault();
-          navigate(-1);
-        }}
-      >
-        <span aria-hidden="true">‹ </span>학생부
-      </Link>
-    </p>
+    <Link
+      className="text-action sd-back"
+      to={BOOK_PATH}
+      onClick={(event) => {
+        if (!openedFromBook(location.state)) return;
+        event.preventDefault();
+        navigate(-1);
+      }}
+    >
+      <span aria-hidden="true">‹ </span>학생부
+    </Link>
   );
 }
 
@@ -346,23 +336,24 @@ function Header({
   currentId,
   tab,
   heading,
-  wide,
 }: {
   profile: Profile;
   currentId: number;
   tab: Tab;
   heading: RefObject<HTMLHeadingElement | null>;
-  wide: boolean;
 }) {
   const { student, other } = profile;
   const costumes = costumeFaces(student);
   return (
     <div className="sd-header">
-      <Pictures student={student} heading={heading} wide={wide} />
+      <FullPicture student={student} />
       <div className="sd-identity">
         <StudentHeading student={student} heading={heading} />
+        {!student.releasedGlobal && <SoonLine releasedOn={student.releasedOn} />}
         <Aliases aliases={student.shortAliases} />
-        <Badges student={student} />
+        <SchoolLine student={student} />
+        <TypePair student={student} />
+        <QuietLine student={student} />
         {student.terrain && <TerrainRow terrain={student.terrain} />}
         {other && <FormRow student={student} other={other} currentId={currentId} tab={tab} />}
         {costumes.length > 0 && (
@@ -393,106 +384,39 @@ function Header({
   );
 }
 
-/** The picture block (68.6): the switch over the picture; none when there is no picture. */
-function Pictures({
-  student,
-  heading,
-  wide,
-}: {
-  student: StudentDetail;
-  heading: RefObject<HTMLHeadingElement | null>;
-  wide: boolean;
-}) {
-  // Starts at 상반신 on every student (5.11, plan 5.2), the other 폼's too; on a wide screen at
-  // 전신 (user 2026-12-22).
-  const opening: PictureView = wide ? 'full' : 'upper';
-  const [chosen, setChosen] = useState<{ id: number; view: PictureView } | null>(null);
-  const upper = useFace(student.collectionUrl);
+/**
+ * The 전신 frame (68.17): full body only, on the school's colour. Without a full-body picture the
+ * frame keeps its size and ground and shows the face with one line.
+ */
+function FullPicture({ student }: { student: StudentDetail }) {
   const full = useFace(student.portraitUrl);
-  const { view, both } = pictureView(
-    chosen?.id === student.id ? chosen.view : opening,
-    upper.src !== null,
-    full.src !== null,
-  );
-  const switchBox = useRef<HTMLSpanElement>(null);
-  if (view === null) return null;
+  const face = useFace(student.imageUrl);
   return (
-    <div className="sd-pictures">
-      {both && (
-        <PictureSwitch
-          box={switchBox}
-          view={view}
-          onChange={(next) => setChosen({ id: student.id, view: next })}
-        />
-      )}
-      {view === 'full' && full.src ? (
+    <div
+      className="sd-pictures"
+      style={{ '--school': schoolColour(student.school) } as CSSProperties}
+    >
+      {full.src ? (
         <ZoomFrame
           key={full.src}
           src={full.src}
           box={student.portraitBox ?? undefined}
-          onError={() => {
-            // Missing for this visit (plan 5.3): back to 상반신, the switch goes, and a focus that
-            // was on it goes to the name.
-            const onSwitch = switchBox.current?.contains(document.activeElement) ?? false;
-            full.fail();
-            if (onSwitch) heading.current?.focus();
-          }}
+          onError={full.fail}
         />
       ) : (
-        <img
-          key={upper.src}
-          className="sd-upper"
-          src={upper.src ?? undefined}
-          width={200}
-          height={226}
-          alt=""
-          onError={upper.fail}
-        />
+        <div className="sd-zoom is-empty">
+          {face.src && <img src={face.src} alt="" width={96} height={96} onError={face.fail} />}
+          <p>전신 그림이 아직 없습니다</p>
+        </div>
       )}
     </div>
   );
 }
 
-/** "상반신 | 전신" (5.11): two radios on the joined plate, the group named "학생 그림". */
-function PictureSwitch({
-  box,
-  view,
-  onChange,
-}: {
-  box: RefObject<HTMLSpanElement | null>;
-  view: PictureView;
-  onChange: (view: PictureView) => void;
-}) {
-  const options: { value: PictureView; label: string }[] = [
-    { value: 'upper', label: '상반신' },
-    { value: 'full', label: '전신' },
-  ];
-  return (
-    <span
-      ref={box}
-      className="segments toggle-segments is-plate sd-switch"
-      role="radiogroup"
-      aria-label="학생 그림"
-    >
-      {options.map((option) => (
-        <label key={option.value} className={option.value === view ? 'segment is-on' : 'segment'}>
-          <input
-            type="radio"
-            className="choice-input"
-            name="sd-picture"
-            checked={option.value === view}
-            onChange={() => onChange(option.value)}
-          />
-          {option.label}
-        </label>
-      ))}
-    </span>
-  );
-}
-
 /**
- * The h1 (68.6): the base name Bold and the variant smaller and muted, each on one line, then the
- * tags. Read as the whole name and the tags, "안나, 예정, 한정".
+ * The h1 (68.21): the full name, the 이격 word muted, then the 모집 유형 tag; read as "쿠로사키
+ * 코유키(수영복), 한정". One line always: xl, then lg where it overflows, then "…" with the full
+ * name in `title` (useNameFit).
  */
 function StudentHeading({
   student,
@@ -501,39 +425,77 @@ function StudentHeading({
   student: StudentDetail;
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
-  const [base, variant] = splitStudentName(student.name);
+  const full = fullName(student);
+  const [base, variant] = splitStudentName(full);
+  const kind =
+    student.recruitKind && student.recruitKind !== 'regular' ? student.recruitKind : null;
+  useNameFit(heading, full);
   return (
     <h1 ref={heading} tabIndex={-1} className="sd-name">
-      <span className="visually-hidden">{student.name}</span>
+      <span className="visually-hidden">{variant ? `${base} ${variant.slice(1, -1)}` : base}</span>
       <span className="sd-base" aria-hidden="true">
         {base}
       </span>
       {variant && (
-        <>
-          <span aria-hidden="true"> </span>
-          <span className="sd-variant" aria-hidden="true">
-            {variant.slice(1, -1)}
-          </span>
-        </>
+        <span className="sd-variant" aria-hidden="true">
+          {variant.slice(1, -1)}
+        </span>
       )}
-      {/* The tags 12px after the name: 예정 first, then 획득 유형 (통상 has none). */}
-      {(!student.releasedGlobal || (student.recruitKind && student.recruitKind !== 'regular')) && (
+      {kind && (
         <span className="sd-tags">
-          {!student.releasedGlobal && (
-            <>
-              <span className="visually-hidden">, </span>
-              <SoonTag />
-            </>
-          )}
-          {student.recruitKind && student.recruitKind !== 'regular' && (
-            <>
-              <span className="visually-hidden">, </span>
-              <KindTag kind={student.recruitKind} />
-            </>
-          )}
+          <span className="visually-hidden">, </span>
+          <KindTag kind={kind} />
         </span>
       )}
     </h1>
+  );
+}
+
+/**
+ * Keeps [heading] on one line (68.21, rules.md 6): from xl, one step to lg (`data-fit="step"`), then
+ * the name cut with "…" and the full name in `title` (`data-fit="cut"`), measured on the drawn line
+ * whenever its width changes. Attributes React does not own, so a render keeps them.
+ */
+function useNameFit(heading: RefObject<HTMLHeadingElement | null>, full: string) {
+  useLayoutEffect(() => {
+    const node = heading.current;
+    if (!node) return;
+    const over = () => node.scrollWidth > node.clientWidth + 1;
+    let width = -1;
+    const fit = () => {
+      if (node.clientWidth === width) return;
+      width = node.clientWidth;
+      node.removeAttribute('data-fit');
+      if (over()) node.setAttribute('data-fit', 'step');
+      if (over()) node.setAttribute('data-fit', 'cut');
+      if (node.dataset.fit === 'cut') node.title = full;
+      else node.removeAttribute('title');
+    };
+    fit();
+    // The font arrives late: measure again with it.
+    document.fonts?.ready.then(() => {
+      width = -1;
+      fit();
+    });
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [heading, full]);
+}
+
+/** The 예정 line under the name (68.21): "출시 예정 {M월 D일}", then what it means. */
+function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
+  const day = soonDate(releasedOn);
+  return (
+    <p className="sd-soon">
+      <svg className="sd-soon-clock" viewBox="0 0 18 18" aria-hidden="true">
+        <circle cx="9" cy="9" r="7" />
+        <path d="M9 5v4.5l3 1.5" />
+      </svg>
+      <b>출시 예정{day && ` ${day}`}</b>
+      <span>한국 서버에 아직 없는 학생</span>
+    </p>
   );
 }
 
@@ -560,79 +522,132 @@ function Aliases({ aliases }: { aliases: readonly string[] }) {
   );
 }
 
-/** A student's type badge (2.5): the type's fill, its icon and word on it. */
-function TypeBadge({ color, icon, word }: { color: string; icon: string | null; word: string }) {
+/** The school line (68.21): the emblem in ink, the school Bold, then the club muted ("없음": none). */
+function SchoolLine({ student }: { student: StudentDetail }) {
+  const school = schoolName(student.school) ?? student.school ?? null;
+  const club = clubShown(student.clubName);
+  const emblem = usePicture(student.schoolEmblemUrl);
+  if (!school) return null;
+  return (
+    <p className="sd-school-line">
+      {emblem && (
+        <span className="game-icon sd-emblem" style={maskStyle(emblem)} aria-hidden="true" />
+      )}
+      <b>{school}</b>
+      {club && (
+        <>
+          <span aria-hidden="true"> · </span>
+          <span className="visually-hidden">, </span>
+          <span className="sd-club">{club}</span>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** A student's type badge (2.5), large in the pair (68.21): the type's fill, its icon and word. */
+function TypeBadge({
+  color,
+  icon,
+  kind,
+  word,
+}: {
+  color: string;
+  icon: string | null;
+  kind: string;
+  word: string;
+}) {
   const url = usePicture(icon);
   return (
-    <li className={`sd-badge type-${color}`}>
+    <span className={`sd-badge type-${color}`}>
       {url && (
         <span className="game-icon sd-badge-icon" style={maskStyle(url)} aria-hidden="true" />
       )}
+      <span className="visually-hidden">{kind} </span>
       {word}
-    </li>
+    </span>
+  );
+}
+
+/** The type pair (68.21): 공격 and 방어 sharing the width. */
+function TypePair({ student }: { student: StudentDetail }) {
+  const icons = useIcons();
+  return (
+    <p className="sd-types">
+      <TypeBadge
+        color={BOSS_ATTACK_COLORS[student.attackType]}
+        icon={icons?.type.attack ?? null}
+        kind="공격 타입"
+        word={BOSS_ATTACK_LABELS[student.attackType]}
+      />
+      <TypeBadge
+        color={TYPE_COLORS[student.defenseType]}
+        icon={icons?.type.defense ?? null}
+        kind="방어 타입"
+        word={ARMOR_TYPE_LABELS[student.defenseType]}
+      />
+    </p>
+  );
+}
+
+/**
+ * The quiet line (68.21): the class lettering, the 전술 역할 icon and word, then the position, with
+ * hairline dividers; a missing value leaves its part out.
+ */
+function QuietLine({ student }: { student: StudentDetail }) {
+  const position = POSITIONS.find((each) => each.value === student.position);
+  const parts = [
+    <RoleName key="class" role={student.role} />,
+    student.tacticRole && (
+      <span key="role" className="sd-quiet-part">
+        <RoleIcon role={student.tacticRole} />
+        {TACTIC_ROLE_LABELS[student.tacticRole]}
+      </span>
+    ),
+    position && (
+      <span key="position" className="sd-quiet-part">
+        <EnglishWords en={position.en} ko={position.ko} />
+      </span>
+    ),
+  ].filter(Boolean);
+  return (
+    <p className="sd-quiet">
+      {parts.map((part, index) => (
+        <Fragment key={(part as ReactElement).key}>
+          {index > 0 && (
+            <>
+              <span className="sd-quiet-rule" aria-hidden="true" />
+              <span className="visually-hidden">, </span>
+            </>
+          )}
+          {part}
+        </Fragment>
+      ))}
+    </p>
   );
 }
 
 const TERRAIN_ORDER = ['street', 'outdoor', 'indoor'] as const;
 
 /**
- * The badge row (68.6): class lettering, role, attack and defense types and position; one wrapping
- * row, each a list item. A missing value leaves its chip out.
- */
-function Badges({ student }: { student: StudentDetail }) {
-  const icons = useIcons();
-  const position = POSITIONS.find((each) => each.value === student.position);
-  return (
-    <ul className="sd-badges" aria-label="학생 정보">
-      <li className="sd-class">
-        <RoleName role={student.role} />
-      </li>
-      {student.tacticRole && (
-        <li className="sd-chip">
-          <RoleIcon role={student.tacticRole} />
-          {TACTIC_ROLE_LABELS[student.tacticRole]}
-        </li>
-      )}
-      <TypeBadge
-        color={BOSS_ATTACK_COLORS[student.attackType]}
-        icon={icons?.type.attack ?? null}
-        word={BOSS_ATTACK_LABELS[student.attackType]}
-      />
-      <TypeBadge
-        color={TYPE_COLORS[student.defenseType]}
-        icon={icons?.type.defense ?? null}
-        word={ARMOR_TYPE_LABELS[student.defenseType]}
-      />
-      {position && (
-        <li className="sd-chip">
-          <EnglishWords en={position.en} ko={position.ko} />
-        </li>
-      )}
-    </ul>
-  );
-}
-
-/**
- * "지형" (user 2026-12-22): a labelled row of three equal cells, each the terrain icon and the grade
- * letter; the terrain word is read out, the label names the row.
+ * 지형 적성 (68.21): three tiles, each one centred unit, the terrain icon, the aptitude face and the
+ * letter, the terrain word centred under them; read "시가지 A".
  */
 function TerrainRow({ terrain }: { terrain: NonNullable<StudentDetail['terrain']> }) {
   return (
-    <div className="sd-row-field">
-      <span className="sd-field-label" id="sd-terrain-label">
-        지형
-      </span>
-      <ul className="sd-terrain" aria-labelledby="sd-terrain-label">
-        {TERRAIN_ORDER.map((each) => (
-          <li key={each} className="sd-terrain-cell">
-            <TerrainIcon terrain={each} size={20} />
-            <span className="visually-hidden">{TERRAIN_LABELS[each]} </span>
-            {/* shortcut: the in-game mood faces have no source yet (68.1); the letter alone. */}
-            <b lang="en">{terrain[each].toUpperCase()}</b>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="sd-terrain" aria-label="지형 적성">
+      {TERRAIN_ORDER.map((each) => (
+        <li key={each} className="sd-terrain-tile">
+          <span className="sd-terrain-word">{TERRAIN_LABELS[each]}</span>{' '}
+          <TerrainIcon terrain={each} size={32} />
+          {/* shortcut: the aptitude faces wait for their upload (spec 11.1); the letter, coloured by
+              grade, stands in (68.17). */}
+          <b className={`sd-grade is-${terrain[each]}`} lang="en">
+            {terrain[each].toUpperCase()}
+          </b>
+        </li>
+      ))}
+    </ul>
   );
 }
 

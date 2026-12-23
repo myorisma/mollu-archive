@@ -8120,6 +8120,9 @@
               "$ref" : "#/components/schemas/StudentExTag"
             }
           },
+          "familyName" : {
+            "type" : [ "string", "null" ]
+          },
           "favoriteGifts" : {
             "type" : "array",
             "items" : {

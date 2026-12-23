@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
 
 /**
- * A growth number (direction.md 68.12): the list pager's button (.pager-item) for − and +, around
- * the tactic editor's growth field (.growth-input). One press is one step; typing and the arrow
- * keys work too, Enter or leaving the field commits. The range is read out, not drawn.
+ * A growth number (direction.md 68.18): the joined plate of rules.md 9 split in three, − | value | +.
+ * One press is one step; typing and the arrow keys work too, Enter or leaving the field commits. At
+ * a limit its part stays focusable, `aria-disabled`, its symbol muted. The range is read out, not
+ * drawn.
  */
 export function GrowthField({
   label,
@@ -18,14 +19,14 @@ export function GrowthField({
 }: {
   label: string;
   labelHidden?: boolean;
-  /** A mark inside the field before the number: "T" for a tier. */
+  /** A mark inside the value before the number: "T" for a tier. */
   inner?: string;
   value: number;
   min: number;
   max: number;
   onChange: (value: number) => void;
   describedBy?: string;
-  /** The 장비 tier's size: 26px (36px under 40rem). */
+  /** The tiers' and 능력 개방's size: 30px (44px under 40rem, as every one). */
   small?: boolean;
 }) {
   const id = useId();
@@ -36,57 +37,57 @@ export function GrowthField({
     setText(null);
   };
   const shown = text ?? String(value);
+  const atMin = value <= min;
+  const atMax = value >= max;
   return (
     <span className={small ? 'sd-field is-small' : 'sd-field'}>
       <label htmlFor={id} className={labelHidden ? 'visually-hidden' : 'sd-field-label'}>
         {label}
       </label>
-      <span className="sd-field-box">
+      <span className="segments is-plate sd-step">
         <button
           type="button"
-          className="pager-item sd-field-step"
+          className="segment"
           aria-label={`${label} 낮추기`}
-          disabled={value <= min}
-          onClick={() => onChange(clamp(value - 1))}
+          aria-disabled={atMin}
+          onClick={() => atMin || onChange(clamp(value - 1))}
         >
           −
         </button>
-        {inner && (
-          <span className="sd-field-inner" aria-hidden="true">
-            {inner}
-          </span>
-        )}
-        <input
-          id={id}
-          className="growth-input"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={3}
-          aria-describedby={[`${id}-range`, describedBy].filter(Boolean).join(' ')}
-          value={shown}
-          onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
-          onBlur={(event) => commit(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commit(shown);
-            else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-              event.preventDefault();
-              setText(null);
-              onChange(clamp(value + (event.key === 'ArrowUp' ? 1 : -1)));
-            }
-          }}
-        />
+        <span className="segment sd-step-value">
+          {inner && <span aria-hidden="true">{inner}</span>}
+          <input
+            id={id}
+            className="sd-step-input"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={3}
+            aria-describedby={[`${id}-range`, describedBy].filter(Boolean).join(' ')}
+            value={shown}
+            onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
+            onBlur={(event) => commit(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') commit(shown);
+              else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                setText(null);
+                onChange(clamp(value + (event.key === 'ArrowUp' ? 1 : -1)));
+              }
+            }}
+          />
+        </span>
         <button
           type="button"
-          className="pager-item sd-field-step"
+          className="segment"
           aria-label={`${label} 높이기`}
-          disabled={value >= max}
-          onClick={() => onChange(clamp(value + 1))}
+          aria-disabled={atMax}
+          onClick={() => atMax || onChange(clamp(value + 1))}
         >
           +
         </button>
-        <span id={`${id}-range`} className="visually-hidden">
-          {min}부터 {max}까지
-        </span>
+      </span>
+      <span id={`${id}-range`} className="visually-hidden">
+        {min}부터 {max}까지
       </span>
     </span>
   );

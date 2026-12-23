@@ -3,11 +3,13 @@ import {
   aliasLine,
   allTacticsHref,
   calculatorStudent,
+  clubShown,
   costumeFaces,
   describeSkill,
   detailHref,
   equipmentUncounted,
   formParts,
+  fullName,
   giftLabel,
   giftsInOrder,
   growthFromMyStudent,
@@ -17,10 +19,11 @@ import {
   maxGrowth,
   parseStudentId,
   parseTab,
-  pictureView,
   potentialApplies,
   resolveGrowth,
+  schoolColour,
   skillRows,
+  soonDate,
   statText,
   weaponBonusLine,
   weaponStateLine,
@@ -60,10 +63,34 @@ describe('header', () => {
     expect(line?.more).toBe(2);
   });
 
-  it('chooses the picture view', () => {
-    expect(pictureView('full', true, true)).toEqual({ view: 'full', both: true });
-    expect(pictureView('full', true, false)).toEqual({ view: 'upper', both: false });
-    expect(pictureView('upper', false, false)).toEqual({ view: null, both: false });
+  it('joins the family name and the name for the h1 (68.21)', () => {
+    expect(fullName({ name: '가나(수영복)', familyName: '다라' })).toBe('다라 가나(수영복)');
+    // No family name: the name alone (a student without one, or before the import has it).
+    expect(fullName({ name: '마바', familyName: null })).toBe('마바');
+    expect(fullName({ name: '마바' })).toBe('마바');
+    // A name that already holds the family name is not doubled.
+    expect(fullName({ name: '사아 자차', familyName: '사아' })).toBe('사아 자차');
+  });
+
+  it('writes the 예정 day as M월 D일, none without a stored day (68.21)', () => {
+    expect(soonDate('2027-01-14')).toBe('1월 14일');
+    expect(soonDate('2027-11-03')).toBe('11월 3일');
+    expect(soonDate(null)).toBeNull();
+    expect(soonDate(undefined)).toBeNull();
+  });
+
+  it('shows no club for a missing name or the data\'s "없음"', () => {
+    expect(clubShown('가짜 동아리')).toBe('가짜 동아리');
+    expect(clubShown('없음')).toBeNull();
+    expect(clubShown(null)).toBeNull();
+  });
+
+  it("gives each school its colour token, ETC's for any other code (68.17)", () => {
+    expect(schoolColour('Abydos')).toBe('var(--school-abydos)');
+    expect(schoolColour('RedWinter')).toBe('var(--school-redwinter)');
+    expect(schoolColour('ETC')).toBe('var(--school-etc)');
+    expect(schoolColour('MadeUp')).toBe('var(--school-etc)');
+    expect(schoolColour(null)).toBe('var(--school-etc)');
   });
 
   it('labels the 폼 parts "폼 1 | 폼 2" in 폼 order with their roles', () => {

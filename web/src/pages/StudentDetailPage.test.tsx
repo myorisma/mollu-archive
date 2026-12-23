@@ -78,19 +78,21 @@ const statValue = (label: string) =>
 const stepper = (label: string) => screen.getByRole('textbox', { name: label }) as HTMLInputElement;
 const press = (name: string) => click(screen.getByRole('button', { name }));
 
-describe('header (68.6)', () => {
-  it('shows the name, the aliases, the badges, the 폼 plate and the costumes', async () => {
+describe('header (68.6, 68.21)', () => {
+  it('shows the name, the aliases, the grouped lines, the 폼 plate and the costumes', async () => {
     serve();
     await open('/students/101');
-    expect(spoken(heading())).toBe('가나(무장)');
+    expect(spoken(heading())).toBe('가나 무장');
     expect(document.title).toBe('가나(무장) · 학생부 · 몰루 아카이브');
-    const badges = screen.getByRole('list', { name: '학생 정보' });
-    expect(spoken(badges)).toContain('탱커');
-    expect(spoken(badges)).toContain('관통');
-    expect(spoken(badges)).toContain('중장');
-    // 통상 has no tag; the terrain has its own labelled row.
+    expect(spoken(document.querySelector('.sd-types') as HTMLElement)).toBe(
+      '공격 타입 관통방어 타입 중장',
+    );
+    expect(spoken(document.querySelector('.sd-quiet') as HTMLElement)).toBe(
+      '스트라이커, 탱커, FRONT 앞',
+    );
+    // 통상 has no tag; the terrain row names itself.
     expect(spoken(heading())).not.toContain('통상');
-    const terrain = screen.getByRole('list', { name: '지형' });
+    const terrain = screen.getByRole('list', { name: '지형 적성' });
     expect(within(terrain).getAllByRole('listitem').map(spoken)).toEqual([
       '시가지 A',
       '야외 S',
@@ -109,7 +111,49 @@ describe('header (68.6)', () => {
     ).toBe('page');
   });
 
-  it("marks a student not yet out in Korea '예정', and hides 내 학생 값 for it", async () => {
+  it('puts the family name before the name on the h1 only, with the tag after it', async () => {
+    serve({
+      'GET /api/v1/students/7': () =>
+        Response.json(
+          detailStudent(7, '가나(수영복)', { familyName: '다라', recruitKind: 'limited' }),
+        ),
+    });
+    await open('/students/7');
+    expect(spoken(heading())).toBe('다라 가나 수영복, 한정');
+    expect(document.querySelector('.sd-base')?.textContent).toBe('다라 가나');
+    expect(document.querySelector('.sd-variant')?.textContent).toBe('수영복');
+    // The document title keeps the name people search.
+    expect(document.title).toBe('가나(수영복) · 학생부 · 몰루 아카이브');
+  });
+
+  it('shows the school and the club, and no club for "없음"', async () => {
+    serve({
+      'GET /api/v1/students/7': () =>
+        Response.json(detailStudent(7, '안다', { clubName: '가짜 동아리' })),
+      'GET /api/v1/students/8': () => Response.json(detailStudent(8, '안다', { clubName: '없음' })),
+    });
+    await open('/students/7');
+    expect(spoken(document.querySelector('.sd-school-line') as HTMLElement)).toBe(
+      '아비도스, 가짜 동아리',
+    );
+    cleanup();
+    await open('/students/8');
+    expect(spoken(document.querySelector('.sd-school-line') as HTMLElement)).toBe('아비도스');
+  });
+
+  it('keeps the 전신 frame with the face and a line when there is no full-body picture', async () => {
+    serve({
+      'GET /api/v1/students/7': () =>
+        Response.json(detailStudent(7, '안다', { portraitUrl: null })),
+    });
+    await open('/students/7');
+    const frame = document.querySelector('.sd-zoom.is-empty') as HTMLElement;
+    expect(frame.textContent).toBe('전신 그림이 아직 없습니다');
+    expect(frame.querySelector('img')?.getAttribute('src')).toBe('/assets/i-7.webp');
+    expect(screen.queryByRole('radio', { name: '상반신' })).toBeNull();
+  });
+
+  it('marks a student not yet out in Korea with the 예정 line, and hides 내 학생 값 for it', async () => {
     serve({
       'GET /api/v1/me': () => Response.json(member()),
       'GET /api/v1/me/students': () =>
@@ -120,15 +164,25 @@ describe('header (68.6)', () => {
         Response.json(detailStudent(7, '안다', { releasedGlobal: false })),
     });
     await open('/students/7');
-    expect(spoken(heading())).toBe('안다, 예정');
+    // No 예정 in the h1 any more: the line under it says it, with no day when none is stored.
+    expect(spoken(heading())).toBe('안다');
+    expect(spoken(document.querySelector('.sd-soon') as HTMLElement)).toBe(
+      '출시 예정한국 서버에 아직 없는 학생',
+    );
     cleanup();
     serve({
       'GET /api/v1/students/7': () =>
-        Response.json(detailStudent(7, '안다', { releasedGlobal: false, recruitKind: 'limited' })),
+        Response.json(
+          detailStudent(7, '안다', {
+            releasedGlobal: false,
+            releasedOn: '2027-01-14',
+            recruitKind: 'limited',
+          }),
+        ),
     });
     await open('/students/7');
-    // 예정 first, then 획득 유형.
-    expect(spoken(heading())).toBe('안다, 예정, 한정');
+    expect(spoken(heading())).toBe('안다, 한정');
+    expect(document.querySelector('.sd-soon b')?.textContent).toBe('출시 예정 1월 14일');
     expect(screen.queryByRole('button', { name: '내 학생 값' })).toBeNull();
   });
 
@@ -199,17 +253,22 @@ describe('능력치 (68.7)', () => {
     expect(stepper('레벨').value).toBe('90');
     expect(stepper('인연').value).toBe('50');
     const potential = screen.getByRole('group', { name: '능력 개방' });
-    for (const name of ['최대 체력', '공격력', '치유력']) {
+    for (const name of ['체력', '공격력', '치유력']) {
       expect((within(potential).getByRole('textbox', { name }) as HTMLInputElement).value).toBe(
         '25',
       );
     }
-    expect(screen.getByText('고유 무기 ★4 · Lv.60')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', true);
+    // The weapon line is hidden text now (68.18).
+    expect(screen.getByText('고유 무기 ★4 · Lv.60').className).toBe('visually-hidden');
+    expect(screen.getByRole('button', { name: '최대로' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     const before = statValue('공격력');
     await press('레벨 낮추기');
     expect(statValue('공격력')).not.toBe(before);
-    expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', false);
+    expect(screen.getByRole('button', { name: '최대로' }).getAttribute('aria-disabled')).toBe(
+      'false',
+    );
     // Below Lv90 each potential keeps its value and only the hint says it does not count.
     await press('치유력 낮추기');
     expect(
@@ -244,7 +303,9 @@ describe('능력치 (68.7)', () => {
     const before = statValue('공격력');
     // "모자 − T2 +" (68.12): the small stepper, at its top.
     expect((screen.getByRole('textbox', { name: '모자' }) as HTMLInputElement).value).toBe('2');
-    expect(screen.getByRole('button', { name: '모자 높이기' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: '모자 높이기' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     await click(screen.getByRole('button', { name: '모자 낮추기' }));
     expect(statValue('공격력')).not.toBe(before);
     expect(screen.getByText('가짜 모자 1')).toBeTruthy();
@@ -375,7 +436,7 @@ describe('스킬 and 고유 무기 (68.7)', () => {
   });
 });
 
-describe('프로필 (68.8)', () => {
+describe('프로필 (68.8, 68.19)', () => {
   const withGifts = (changes: Partial<StudentDetail>) =>
     serve({ 'GET /api/v1/students/101': () => Response.json({ ...FORM_1, ...changes }) });
 
@@ -385,25 +446,22 @@ describe('프로필 (68.8)', () => {
     const labels = Array.from(document.querySelectorAll('.sd-facts dt')).map(
       (dt) => dt.textContent,
     );
-    expect(labels).toEqual(['학교', '학년', '나이', '키', '생일', '성우', '디자인', '일러스트']);
-    expect(screen.getByText('아비도스')).toBeTruthy();
+    expect(labels).toEqual(['학년', '나이', '키', '생일', '성우', '디자인', '일러스트']);
     expect(Array.from(document.querySelectorAll('.sd-intro')).map((p) => p.textContent)).toEqual([
       '가짜 소개 첫 줄.',
       '가짜 소개 둘째 줄.',
     ]);
   });
 
-  it('shows the 동아리 row only with a club name', async () => {
+  it('heads the facts with the school row, the club under the school only with a name', async () => {
     withGifts({ clubName: '가짜 동아리' });
     await open('/students/101?tab=profile');
-    const labels = () =>
-      Array.from(document.querySelectorAll('.sd-facts dt')).map((dt) => dt.textContent);
-    expect(labels().slice(0, 3)).toEqual(['학교', '동아리', '학년']);
-    expect(screen.getByText('가짜 동아리')).toBeTruthy();
+    const row = () => document.querySelector('.sd-school-name') as HTMLElement;
+    expect(row().textContent).toBe('학교 아비도스, 동아리 가짜 동아리');
     cleanup();
-    withGifts({ clubName: null });
+    withGifts({ clubName: '없음' });
     await open('/students/101?tab=profile');
-    expect(labels()).not.toContain('동아리');
+    expect(row().textContent).toBe('학교 아비도스');
   });
 
   it('lists the gifts in one row 가장 좋아함 → 좋아함, each tile with its grade word', async () => {
@@ -490,7 +548,10 @@ describe('tactic link (user 2026-12-22)', () => {
   });
 });
 
-/** A window [width] wide and [height] high with the student part [part] high, as jsdom draws none. */
+/**
+ * A window [width] wide and [height] high with the student part [part] high, its 전신 frame 300px
+ * of it, as jsdom draws none.
+ */
 function sized(width: number, height: number, part: number) {
   vi.stubGlobal(
     'ResizeObserver',
@@ -502,7 +563,8 @@ function sized(width: number, height: number, part: number) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
     width,
   } as DOMRect);
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(part);
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(part);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
   vi.stubGlobal('innerHeight', height);
 }
 
@@ -586,17 +648,20 @@ describe('wide screen (user 2026-12-22)', () => {
     expect(screen.getByRole('heading', { name: '능력치' })).toBeTruthy();
     // 능력치 is in view: no growth line pointing to it.
     expect(screen.queryByRole('button', { name: /능력치에서 바꾸기/ })).toBeNull();
-    // It opens at 전신, in the zoom frame.
-    expect(screen.getByRole('radio', { name: '전신' })).toHaveProperty('checked', true);
+    // The 전신 frame only (68.17): no 상반신 | 전신 switch.
+    expect(screen.queryByRole('radio', { name: '전신' })).toBeNull();
     expect(screen.getByRole('group', { name: '전신 그림, 100%' })).toBeTruthy();
   });
 
-  it('keeps the student part sticky only while it fits the window', async () => {
-    sized(1600, 1000, 600);
+  it('fixes the student part, with the back link in it, only while 15rem of frame fits', async () => {
+    // The rest of the part is 300px: it needs 300 + 240 + 48 = 588px of window.
+    sized(1600, 588, 600);
     await openServed('/students/101');
-    expect(document.querySelector('.sd-part1')?.classList.contains('is-sticky')).toBe(true);
+    const part1 = document.querySelector('.sd-part1') as HTMLElement;
+    expect(part1.classList.contains('is-sticky')).toBe(true);
+    expect(within(part1).getByRole('link', { name: '학생부' })).toBeTruthy();
     cleanup();
-    sized(1600, 500, 600);
+    sized(1600, 587, 600);
     await openServed('/students/101');
     expect(document.querySelector('.sd-part1')?.classList.contains('is-sticky')).toBe(false);
   });

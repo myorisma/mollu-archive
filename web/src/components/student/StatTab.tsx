@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type CSSProperties, useId } from 'react';
 import type { EquipmentSlot, StudentDetail, StudentGear } from '../../api';
 import { calculateStats, GAME_RULES, STAT_KEYS } from '../../student/statCalculator';
 import {
@@ -21,7 +21,10 @@ import { useGameButton } from '../GameButton';
 import { useFace } from '../StudentFace';
 import { GrowthField } from './GrowthField';
 
-// The student detail's 능력치 tab (direction.md 68.7): 성장 단계, 능력치 and 장비.
+// The student detail's 능력치 tab (direction.md 68.7, 68.18): 성장 단계, 능력치 and 장비.
+
+/** The two values that lead the 능력치 card, large (68.18, user: 최대 체력 and 공격력). */
+const LEAD_STATS: ReadonlySet<string> = new Set(['maxHp', 'attack']);
 
 /** The line shown where the stats cannot be computed (A6a): no 다시 시도, the data is not there. */
 export const NO_STATS = '이 학생의 능력치 정보가 아직 없습니다.';
@@ -64,21 +67,26 @@ export function StatTab({
       />
       <section className="sd-card" aria-labelledby="sd-stats-title">
         <h2 id="sd-stats-title">능력치</h2>
-        <dl className="sd-stats">
-          {STAT_KEYS.map((key, index) => (
-            <div key={key} className={index < 4 ? 'sd-stats-large' : undefined}>
-              <dt>{STAT_LABELS[key]}</dt>
-              <dd>{statText(key, stats[key], student.stats?.ammoCost)}</dd>
-            </div>
-          ))}
-        </dl>
+        {[true, false].map((lead) => (
+          <dl key={String(lead)} className={lead ? 'sd-stats is-lead' : 'sd-stats'}>
+            {STAT_KEYS.filter((key) => LEAD_STATS.has(key) === lead).map((key) => (
+              <div key={key}>
+                <dt>{STAT_LABELS[key]}</dt>
+                <dd>{statText(key, stats[key], student.stats?.ammoCost)}</dd>
+              </div>
+            ))}
+          </dl>
+        ))}
       </section>
       <section className="sd-card sd-equipment" aria-labelledby="sd-equipment-title">
         <h2 id="sd-equipment-title">장비</h2>
         {equipmentUncounted(student) && (
           <p className="sd-muted">장비 수치가 없어 능력치에 넣지 않았습니다.</p>
         )}
-        <ul className={`sd-items is-n${student.equipment.length + (student.gear ? 1 : 0)}`}>
+        <ul
+          className="sd-items"
+          style={{ '--items': student.equipment.length + (student.gear ? 1 : 0) } as CSSProperties}
+        >
           {student.equipment.map((slot, index) => (
             <EquipmentTile
               key={slot.category}
@@ -108,8 +116,8 @@ export function StatTab({
 }
 
 /**
- * 성장 단계 (68.12): row 1 레벨 · 인연 · 성급, row 2 능력 개방's three, packed from the left;
- * "최대로" and "내 학생 값" at the head.
+ * 성장 단계 (68.18, compact): row 1 레벨 · 인연 · 성급 (one line of stars), row 2 under a dotted
+ * hairline 능력 개방's three; "최대로" and "내 학생 값" at the head. The weapon line is read only.
  */
 function GrowthCard({
   student,
@@ -145,8 +153,8 @@ function GrowthCard({
             type="button"
             className={sub.className}
             style={sub.style}
-            disabled={atMax}
-            onClick={reset}
+            aria-disabled={atMax}
+            onClick={() => atMax || reset()}
           >
             최대로
           </button>
@@ -187,10 +195,10 @@ function GrowthCard({
               } else set({ star: Number(value), weaponStar: 0, weaponLevel: undefined });
             }}
           />
-          {weaponLine && <p className="sd-muted">{weaponLine}</p>}
+          {weaponLine && <p className="visually-hidden">{weaponLine}</p>}
         </div>
         <fieldset className="sd-growth-potential">
-          <legend className="sd-field-label">능력 개방</legend>
+          <legend className="sd-potential-label">능력 개방</legend>
           <span className="sd-potential-row">
             {POTENTIAL_LABELS.map(([key, label]) => (
               <GrowthField
@@ -199,6 +207,7 @@ function GrowthCard({
                 value={growth.potential[key]}
                 min={TACTIC_LIMITS.POTENTIAL_MIN}
                 max={TACTIC_LIMITS.POTENTIAL_MAX}
+                small
                 onChange={(value) => set({ potential: { ...growth.potential, [key]: value } })}
                 describedBy={applies ? undefined : hintId}
               />
@@ -217,7 +226,7 @@ function GrowthCard({
 
 /** The three 능력 개방 levels, in the tactic growth order. */
 const POTENTIAL_LABELS = [
-  ['maxHp', '최대 체력'],
+  ['maxHp', '체력'],
   ['attack', '공격력'],
   ['healing', '치유력'],
 ] as const;
@@ -232,23 +241,22 @@ function ItemIcon({ url }: { url: string | null | undefined }) {
   );
 }
 
-/** An item's stat lines (68.12): the name on the left, the value on the right, never split. */
+/** An item's own bonuses (68.18), stacked under its name: each stat's name above its value. */
 function StatLines({ lines }: { lines: ({ name: string; value: string } | null)[] }) {
+  const shown = lines.filter((line) => line !== null);
+  if (shown.length === 0) return null;
   return (
-    <>
-      {lines.map(
-        (line) =>
-          line && (
-            <span key={line.name} className="sd-item-stat">
-              {line.name} <b>{line.value}</b>
-            </span>
-          ),
-      )}
-    </>
+    <span className="sd-item-stats">
+      {shown.map((line) => (
+        <span key={line.name} className="sd-item-stat">
+          {line.name} <b>{line.value}</b>
+        </span>
+      ))}
+    </span>
   );
 }
 
-/** An equipment slot (68.12): picture, "모자 − T10 +", the item's name and its stat lines. */
+/** An equipment tile (68.18): picture, slot, "− T10 +", the item's name on one line, its bonuses. */
 function EquipmentTile({
   slot,
   tier,
@@ -283,7 +291,11 @@ function EquipmentTile({
             />
           )}
         </span>
-        {current?.name && <span className="sd-item-name">{current.name}</span>}
+        {current?.name && (
+          <span className="sd-item-name" title={current.name}>
+            {current.name}
+          </span>
+        )}
         <StatLines
           lines={
             current
@@ -331,7 +343,11 @@ function GearTile({
             onChange={onTier}
           />
         </span>
-        {gear.name && <span className="sd-item-name">{gear.name}</span>}
+        {gear.name && (
+          <span className="sd-item-name" title={gear.name}>
+            {gear.name}
+          </span>
+        )}
         <StatLines
           lines={gear.statTypes.map((type, k) =>
             itemStat(type, gear.statValues[k]?.[shownTier - 1] ?? 0),

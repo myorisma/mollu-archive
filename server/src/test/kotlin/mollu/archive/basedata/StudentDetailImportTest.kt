@@ -86,6 +86,8 @@ class StudentDetailImportTest : BaseDataDbTest() {
             listOf(student.streetAdaptation, student.outdoorAdaptation, student.indoorAdaptation),
         )
         assertEquals(listOf<Int?>(91002, 91003), student.favorAlts?.toList())
+        assertEquals("가짜성", student.familyName)
+        assertNull(row(91003).familyName, "a blank family name is stored empty")
         assertEquals(expected.detail, stored(91001))
         assertFalse("가짜" in student.source!!.data(), "no game text in the facts snapshot")
         assertEquals(0, dsl.fetchCount(STUDENTS, STUDENTS.DETAIL.isNull), "every student has a detail")
