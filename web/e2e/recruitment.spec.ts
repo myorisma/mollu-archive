@@ -164,6 +164,21 @@ async function serve(
                 ...PERIOD,
                 pulls: 140,
                 mileageTickets: 2,
+                // 140 pulls, 20 other tickets, 20 free: the tickets at 70 and 130 cover 20 (plan 5.3).
+                gems: {
+                  carriedIn: 0,
+                  carriedOut: 0,
+                  freePulls: 20,
+                  gems: 9600,
+                  leftTickets: 0,
+                  mileageEarned: 140,
+                  otherTicketPulls: 20,
+                  override: null,
+                  overrideMismatch: false,
+                  paidBelowZero: false,
+                  paidPulls: 80,
+                  ticketsUsed: 2,
+                },
                 records: records ?? [
                   record(LONG),
                   record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
@@ -313,7 +328,7 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
   await expect(main.getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeVisible();
   await expect(main.getByRole('img', { name: '통상 스택 7/200' })).toBeVisible();
   await expect(main.getByRole('img', { name: '한정 스택 77/200' })).toBeVisible();
-  await expect(main.getByText('기록한 모집 140회 · 마일리지 티켓 2장')).toBeVisible();
+  await expect(main.getByText('기록한 모집 140회 · 청휘석 9,600개 · 티켓 2장 사용')).toBeVisible();
   const card = main.getByRole('article', { name: LONG_STUDENT });
   await expect(card.getByText('반천장 성공')).toBeVisible();
   // The records sit under their event's head (63.4 rework); an event without its picture is the name.

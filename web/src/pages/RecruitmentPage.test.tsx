@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type {
   RecruitmentList,
-  RecruitmentPeriodGems,
   RecruitmentPeriodRecords,
   RecruitmentRecordPage,
   Student,
@@ -61,6 +60,8 @@ const OTHER = record({
   startStack: 7,
   endStack: 37,
 });
+
+type RecruitmentPeriodGems = NonNullable<RecruitmentPeriodRecords['gems']>;
 
 /** A period result from 2026-11-10 (plan 5.3): 100 pulls, 20 other tickets, 20 free, 1 ticket. */
 function gems(over: Partial<RecruitmentPeriodGems> = {}): RecruitmentPeriodGems {
@@ -209,7 +210,13 @@ describe('the list', () => {
     onePeriod({
       pulls: 200,
       records: [all],
-      gems: gems({ freePulls: 0, otherTicketPulls: 0, gems: 19200, paidPulls: 160, ticketsUsed: 4 }),
+      gems: gems({
+        freePulls: 0,
+        otherTicketPulls: 0,
+        gems: 19200,
+        paidPulls: 160,
+        ticketsUsed: 4,
+      }),
     });
     await open('/me/recruitment');
     const main = screen.getByRole('main');

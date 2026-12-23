@@ -26,7 +26,7 @@ import {
   count,
   eventGroups,
   filterPeriods,
-  mileageText,
+  periodGemsText,
   periodText,
   perPickupText,
   rateText,
@@ -516,7 +516,7 @@ function Records({ data }: { data: Loaded }) {
       </div>
       {periods.length === 0 && <p className="hint">찾는 기록이 없어요.</p>}
       {periods.map((period) => {
-        const mileage = mileageText(period);
+        const mileage = periodGemsText(period);
         return (
           <div key={period.id} className="rr-period">
             <p className="rr-period-head">
@@ -527,11 +527,22 @@ function Records({ data }: { data: Loaded }) {
                 </span>
               )}
             </p>
+            {period.gems?.paidBelowZero && (
+              <ul className="rr-warnings">
+                <li className="rr-warning">
+                  <span className="rr-warning-mark" aria-hidden="true">
+                    !
+                  </span>
+                  <span>티켓·무료로 적은 횟수가 모집 횟수보다 많아요.</span>
+                </li>
+              </ul>
+            )}
             {eventGroups(period.records).map((group) => (
               <EventRecords
                 key={group.event?.id ?? 'none'}
                 group={group}
                 students={data.students}
+                newEra={period.gems != null}
               />
             ))}
           </div>

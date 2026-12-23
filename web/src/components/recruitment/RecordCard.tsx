@@ -5,6 +5,7 @@ import {
   bannerStack,
   type EventGroup,
   gemsText,
+  otherPullsText,
   pickupNames,
   pullSplit,
   resultTags,
@@ -45,9 +46,12 @@ const SCOPE_TONES: Record<Scope, TagTone> = { regular: 'info', special: 'limited
 export function EventRecords({
   group,
   students,
+  newEra,
 }: {
   group: EventGroup;
   students: ReadonlyMap<number, Student>;
+  /** The period has its 청휘석 worked out (from 2026-11-10): the cards drop theirs (design D2). */
+  newEra: boolean;
 }) {
   const name = group.event?.name ?? null;
   return (
@@ -62,7 +66,7 @@ export function EventRecords({
       )}
       <div className="rr-cards">
         {group.records.map((record) => (
-          <RecordCard key={record.banner.id} record={record} students={students} />
+          <RecordCard key={record.banner.id} record={record} students={students} newEra={newEra} />
         ))}
       </div>
     </div>
@@ -85,15 +89,18 @@ function EventArt({ url }: { url: string | null | undefined }) {
 export function RecordCard({
   record,
   students,
+  newEra,
 }: {
   record: RecruitmentRecord;
   students: ReadonlyMap<number, Student>;
+  newEra: boolean;
 }) {
   const { banner } = record;
   const name = pickupNames(banner);
   const stack = bannerStack(banner);
   const scope = scopeOf(banner);
   const pickup = students.get(banner.pickups[0]?.id ?? -1);
+  const split = newEra ? otherPullsText(record) : pullSplit(record);
   return (
     <article
       className={`rr-card ${scopeClass(banner)} rr-kind-${KIND_TONES[banner.type]}`}
@@ -140,10 +147,12 @@ export function RecordCard({
         </p>
         <p className="rr-pulls">
           <span className="rr-pulls-total">{totalPulls(record)}회</span>
-          <span>
-            <Dotted parts={pullSplit(record).split(' · ')} />
-          </span>
-          <span>{gemsText(record.gemPulls)}</span>
+          {split && (
+            <span>
+              <Dotted parts={split.split(' · ')} />
+            </span>
+          )}
+          {!newEra && <span>{gemsText(record.gemPulls)}</span>}
         </p>
         <p className="rr-result">
           <ResultTags tags={resultTags(record)} manual={record.pityMode === 'manual'} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RecruitmentPeriodGems, RecruitmentPeriodRecords, Student } from './api';
+import type { RecruitmentPeriodRecords, Student } from './api';
 import {
   addCopy,
   bannerLabel,
@@ -34,6 +34,8 @@ import {
 } from './recruitment';
 import { matchStudent } from './tactic/studentSearch';
 import { banner, record } from './testing/recruitmentFixtures';
+
+type RecruitmentPeriodGems = NonNullable<RecruitmentPeriodRecords['gems']>;
 
 describe('dates', () => {
   it('writes a period and a saved day in Korean time', () => {
@@ -178,7 +180,13 @@ describe('the periods', () => {
   });
 
   it('add the tickets left only when the last period carries one out (plan P3)', () => {
-    const last = gems({ gems: 17400, paidPulls: 145, ticketsUsed: 3, carriedOut: 1, leftTickets: 1 });
+    const last = gems({
+      gems: 17400,
+      paidPulls: 145,
+      ticketsUsed: 3,
+      carriedOut: 1,
+      leftTickets: 1,
+    });
     expect(periodGemsText(period({ pulls: 175, gems: last }))).toBe(
       '기록한 모집 175회 · 청휘석 17,400개 · 티켓 3장 사용 · 남은 티켓 1장',
     );

@@ -117,10 +117,20 @@ export function perPickupText(namedPulls: number, pickups: number): string {
   return pickups > 0 ? `${count(Math.round((namedPulls / pickups) * 10) / 10)}회` : '—';
 }
 
-/** The period's mileage (plan 4.3), from 2026-11-10 only. */
-export function mileageText(period: RecruitmentPeriodRecords): string | null {
-  if (period.mileageTickets == null) return null;
-  return `기록한 모집 ${count(period.pulls)}회 · 마일리지 티켓 ${period.mileageTickets}장`;
+/**
+ * The period's 청휘석 line (63.3, design D1, §78), from 2026-11-10 only: the server's result, or the
+ * typed values of an override. 남은 티켓 only on the last period that carries one out (plan P3).
+ */
+export function periodGemsText(period: RecruitmentPeriodRecords): string | null {
+  const { gems } = period;
+  if (gems == null) return null;
+  const head = `기록한 모집 ${count(period.pulls)}회`;
+  if (gems.override) {
+    const { gemPulls, ticketPulls } = gems.override;
+    return `${head} · 청휘석 ${gemsCount(gemPulls)}개 · 티켓 모집 ${count(ticketPulls)}회 · 직접 입력한 값`;
+  }
+  const left = gems.leftTickets > 0 ? ` · 남은 티켓 ${gems.leftTickets}장` : '';
+  return `${head} · 청휘석 ${count(gems.gems)}개 · 티켓 ${gems.ticketsUsed}장 사용${left}`;
 }
 
 export function totalPulls(
@@ -134,6 +144,17 @@ export function pullSplit(record: RecruitmentRecord): string {
   return [
     ['청휘석', record.gemPulls],
     ['티켓', record.ticketPulls],
+    ['무료', record.freePulls],
+  ]
+    .filter(([, value]) => (value as number) > 0)
+    .map(([label, value]) => `${label} ${value}`)
+    .join(' · ');
+}
+
+/** "다른 티켓 10 · 무료 10" from 2026-11-10 (design D2), the parts above 0; no 청휘석 per banner. */
+export function otherPullsText(record: RecruitmentRecord): string {
+  return [
+    ['다른 티켓', record.ticketPulls],
     ['무료', record.freePulls],
   ]
     .filter(([, value]) => (value as number) > 0)
