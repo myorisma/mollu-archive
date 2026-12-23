@@ -130,7 +130,8 @@ function layout(page: Page) {
   });
 }
 
-for (const width of [1280, 1920]) {
+// 1024: one column, but the pair already side by side (from 35.5rem of content).
+for (const width of [1024, 1280, 1920]) {
   test(`81 at ${width}: nothing moves or grows when 캠페인's rows replace 불러오는 중`, async ({
     page,
   }) => {

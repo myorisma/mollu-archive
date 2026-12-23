@@ -1407,14 +1407,6 @@
     min-height: 8rem;
   }
 
-  /* 캠페인's body is as tall as its three rows whatever it holds (불러오는 중, 일정 없음, one to three
-     rows), so the row and 전술 대회 do not grow when the answer comes. A row is two xs lines (the
-     base 1.7 leading), 8px padding and 1px borders; 8px between rows. After the rule above, which
-     it overrides for the dashed box. */
-  .home-tac-row > .home-campaigns > :last-child {
-    min-height: calc(3 * (2 * 1.7 * var(--size-xs) + 18px) + 2 * 8px);
-  }
-
   /* The blocks stay together; the height left over sits under 일본 (a stretched gap between them
      was QA's finding on 71.5). */
   .home-stack > .home-updates .home-updates-cols {
@@ -1434,6 +1426,17 @@
 
   .home-birthdays .portraits {
     gap: 8px 6px;
+  }
+}
+
+/* From 35.5rem of content (two 17rem panels and the 24px gap: 81.1) 전술 대회 and 캠페인 sit side
+   by side, in one column or in the battle row's left one. 캠페인's body is then as tall as its three
+   rows whatever it holds (불러오는 중, 일정 없음, one to three rows), so the pair does not grow when
+   the answer comes. A row is two xs lines (the base 1.7 leading), 8px padding and 1px borders; 8px
+   between rows. After the 60rem block, whose dashed-box min-height it overrides. */
+@container home (inline-size >= 35.5rem) {
+  .home-tac-row > .home-campaigns > :last-child {
+    min-height: calc(3 * (2 * 1.7 * var(--size-xs) + 18px) + 2 * 8px);
   }
 }
 
