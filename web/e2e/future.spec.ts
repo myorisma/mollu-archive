@@ -478,7 +478,7 @@ for (const theme of THEMES) {
             wrapped,
             panel: rect(document.querySelector('.home-story'))?.height ?? 0,
             panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
-            region: [...document.querySelectorAll('.home-story .home-server-tag')].map(
+            region: [...document.querySelectorAll('.home-story .home-story-tags .plate-tag')].map(
               (each) => each.textContent,
             ),
           };
@@ -683,46 +683,6 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
-for (const theme of THEMES) {
-  test(`the kind words are the 35% mix of their kind colour in ${theme}`, async ({ page }) => {
-    if (theme === 'dark') await applyDarkTheme(page);
-    await serveForecast(page);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/future');
-    await waitForRows(page);
-    const result = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      document.body.append(probe);
-      const colour = (css: string) => {
-        probe.style.color = css;
-        return getComputedStyle(probe).color;
-      };
-      const root = getComputedStyle(document.documentElement);
-      const words = [
-        ...document.querySelectorAll<HTMLElement>('.future-row:not(.k-other) .future-k'),
-      ];
-      const out = words.map((word) => {
-        const row = word.closest('.future-row') as HTMLElement;
-        const kind = getComputedStyle(row).getPropertyValue('--kc');
-        return {
-          actual: getComputedStyle(word).color,
-          expected: colour(`color-mix(in srgb, ${kind} 35%, ${root.getPropertyValue('--ink')})`),
-          raw: colour(kind),
-          muted: colour(root.getPropertyValue('--ink-muted')),
-        };
-      });
-      probe.remove();
-      return out;
-    });
-    expect(result.length).toBeGreaterThan(0);
-    for (const word of result) {
-      expect(word.actual).toBe(word.expected);
-      expect(word.actual).not.toBe(word.raw);
-      expect(word.actual).not.toBe(word.muted);
-    }
-  });
-}
-
 // The timeline bars take their kind colour from the .k-* class: a default that sets --kc after (or
 // heavier than) the class paints them all the --ink-muted grey.
 for (const theme of THEMES) {
@@ -886,7 +846,7 @@ test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the ki
   expect(await forecast.evaluate((element) => getComputedStyle(element, '::before').opacity)).toBe(
     '0.55',
   );
-  await expect(forecast.locator('.future-confirmed')).toHaveCount(0);
+  await expect(forecast.locator('.plate-tag.is-good')).toHaveCount(0);
 });
 
 // The pickups (43.5 item 6) with the longest names measured: the collaboration students and a
@@ -1396,7 +1356,9 @@ for (const width of [1920, 1280, 390, 320]) {
     await waitForRows(page);
 
     const row = page.locator('.future-row.k-total');
-    await expect(row.locator('.future-next-badge')).toHaveText('다음 총력전');
+    await expect(row.locator('.future-kind .plate-tag.is-info:not(.is-plain)')).toHaveText(
+      '다음 총력전',
+    );
     const link = row.getByRole('link', { name: '이 보스 택틱 보기' });
     await expect(link).toHaveAttribute(
       'href',

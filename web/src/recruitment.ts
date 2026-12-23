@@ -123,6 +123,12 @@ export function mileageText(period: RecruitmentPeriodRecords): string | null {
   return `기록한 모집 ${count(period.pulls)}회 · 마일리지 티켓 ${period.mileageTickets}장`;
 }
 
+/** The old rule's points of a period before 2026-11-10 (direction.md 78.1); null from then on. */
+export function pointsText(period: RecruitmentPeriodRecords): string | null {
+  if (!period.exchanges) return null;
+  return `기록한 모집 ${count(period.pulls)}회 · 모집 포인트 ${count(period.exchanges.pointsLeft)} / 200`;
+}
+
 export function totalPulls(
   record: Pick<RecruitmentRecord, 'gemPulls' | 'ticketPulls' | 'freePulls'>,
 ): number {
@@ -299,6 +305,7 @@ export function warningText(
       return [`끝 스택이 ${other}의 숫자와 같아요.`, '다른 색 숫자를 읽지 않았나요?'];
     }
     case 'exchangesBeyondPoints':
+      if (value === 0) return ['기록한 모집이 200회가 안 돼서 아직 교환할 수 없어요.', null];
       return [`모집 포인트로는 ${value}번까지 교환할 수 있어요.`, '빠진 모집 기록이 있나요?'];
   }
 }

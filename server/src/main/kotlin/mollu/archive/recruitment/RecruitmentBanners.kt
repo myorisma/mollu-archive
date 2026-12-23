@@ -286,7 +286,7 @@ class RecruitmentBanners(
         /** The longest period: about two weeks is usual, and an event with no end must not slip in. */
         const val PERIOD_DAYS_MAX = 60L
 
-        /** Plan 3.1 (user): 픽업 → 통상 스택; 한정 픽업, 페스, 리콜렉트 and 앙코르 → 한정 스택. */
+        /** Plan 3.1 (user): 통상 (`pickup`) → 통상 스택; 한정, 페스, 리콜렉트 and 앙코르 → 한정 스택. */
         fun defaultScope(type: BannerType): StackScope =
             if (type == BannerType.PICKUP) StackScope.REGULAR else StackScope.SPECIAL
     }

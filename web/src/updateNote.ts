@@ -1,6 +1,6 @@
 import type { ArmorType, Home, ScheduleEntry, ScheduleKind } from './api';
 import { dayLabel, kindTone, seoulYear } from './forecast';
-import { DRILL_NAMES, KIND_LABELS, TERRAIN_LABELS } from './labels';
+import { ARMOR_TYPE_LABELS, DRILL_NAMES, KIND_LABELS, TERRAIN_LABELS } from './labels';
 import { mainStoryLabel } from './scheduleText';
 
 // 업데이트 소식's Korean notice opened into its items (direction.md 71.6; home update news plan
@@ -78,17 +78,9 @@ function maintenanceText(entry: ScheduleEntry, year: number): string {
   return `${start} ~ ${end}`;
 }
 
-/** The armour as the mock writes it (71.6): "경장갑", "특수장갑". */
-const ARMOUR_WORDS: Record<ArmorType, string> = {
-  light: '경장갑',
-  heavy: '중장갑',
-  special: '특수장갑',
-  elastic: '탄력장갑',
-  composite: '복합장갑',
-};
-
+/** The armour in the site-wide short words (direction.md 51.2c): "경장", "특수". */
 function armour(types: readonly ArmorType[]): string[] {
-  return types.map((type) => ARMOUR_WORDS[type]);
+  return types.map((type) => ARMOR_TYPE_LABELS[type]);
 }
 
 function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: number): NoteRow {

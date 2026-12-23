@@ -1,0 +1,530 @@
+{
+  "_comment": "The automatic 청휘석 of old-rule banners plan 5.3 to 5.6 (periods from 2026-11-10), as test vectors. The server is the reference: RecruitmentGemsVectorsTest checks RecruitmentGems against this file, and the screen's port (web/src/recruitmentGems.ts) is checked against the same file by recruitmentGems.test.ts. carriedIn is the ticket count carried into the first period; periods are one member's periods with records, in order; each expect entry is that period's result. carriedOut goes to the next period; leftTickets are unused tickets with no later period.",
+  "periods": [
+    {
+      "name": "5.6: one banner, 200 pulls",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 200,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 4,
+          "mileageEarned": 4,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 160,
+          "gems": 19200
+        }
+      ]
+    },
+    {
+      "name": "5.6: one banner, 380 pulls, the last ticket covers 371-380",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 380,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 8,
+          "mileageEarned": 8,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 300,
+          "gems": 36000
+        }
+      ]
+    },
+    {
+      "name": "5.6: two banners in one period, 120 + 60",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 120,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            },
+            {
+              "pulls": 60,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 4,
+          "mileageEarned": 4,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 140,
+          "gems": 16800
+        }
+      ]
+    },
+    {
+      "name": "5.6: two banners in one period, 120 + 55: the 170 ticket is left",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 120,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            },
+            {
+              "pulls": 55,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 3,
+          "mileageEarned": 4,
+          "carriedOut": 0,
+          "leftTickets": 1,
+          "paidBelowZero": false,
+          "paidPulls": 145,
+          "gems": 17400
+        }
+      ]
+    },
+    {
+      "name": "5.6: 70 in one period, then 30 in the next",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 70,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        },
+        {
+          "banners": [
+            {
+              "pulls": 30,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 0,
+          "mileageEarned": 1,
+          "carriedOut": 1,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 70,
+          "gems": 8400
+        },
+        {
+          "carriedIn": 1,
+          "ticketsUsed": 1,
+          "mileageEarned": 0,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 20,
+          "gems": 2400
+        }
+      ]
+    },
+    {
+      "name": "5.6: 70 then 30 on two banners of one period",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 70,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            },
+            {
+              "pulls": 30,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 1,
+          "mileageEarned": 1,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 90,
+          "gems": 10800
+        }
+      ]
+    },
+    {
+      "name": "5.6: 70, then 5, then 20: the carried ticket waits for 10 pulls",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 70,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        },
+        {
+          "banners": [
+            {
+              "pulls": 5,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        },
+        {
+          "banners": [
+            {
+              "pulls": 20,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 0,
+          "mileageEarned": 1,
+          "carriedOut": 1,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 70,
+          "gems": 8400
+        },
+        {
+          "carriedIn": 1,
+          "ticketsUsed": 0,
+          "mileageEarned": 0,
+          "carriedOut": 1,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 5,
+          "gems": 600
+        },
+        {
+          "carriedIn": 1,
+          "ticketsUsed": 1,
+          "mileageEarned": 0,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 10,
+          "gems": 1200
+        }
+      ]
+    },
+    {
+      "name": "help text example: 140 pulls, tickets at 70 and 130",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 140,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 2,
+          "mileageEarned": 2,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 120,
+          "gems": 14400
+        }
+      ]
+    },
+    {
+      "name": "a ticket earned with no later period is left, nothing is carried out",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 75,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 0,
+          "mileageEarned": 1,
+          "carriedOut": 0,
+          "leftTickets": 1,
+          "paidBelowZero": false,
+          "paidPulls": 75,
+          "gems": 9000
+        }
+      ]
+    },
+    {
+      "name": "a ticket carried in with too few pulls is left",
+      "carriedIn": 1,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 5,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 1,
+          "ticketsUsed": 0,
+          "mileageEarned": 0,
+          "carriedOut": 0,
+          "leftTickets": 1,
+          "paidBelowZero": false,
+          "paidPulls": 5,
+          "gems": 600
+        }
+      ]
+    },
+    {
+      "name": "a ticket carried in covers the first 10 pulls",
+      "carriedIn": 1,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 200,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 1,
+          "ticketsUsed": 5,
+          "mileageEarned": 4,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 150,
+          "gems": 18000
+        }
+      ]
+    },
+    {
+      "name": "other tickets and free pulls come off the paid pulls",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 150,
+              "otherTicketPulls": 20,
+              "freePulls": 0
+            },
+            {
+              "pulls": 50,
+              "otherTicketPulls": 0,
+              "freePulls": 10
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 4,
+          "mileageEarned": 4,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 130,
+          "gems": 15600
+        }
+      ]
+    },
+    {
+      "name": "other tickets and free pulls beyond the rest: 0 paid, flagged",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 50,
+              "otherTicketPulls": 50,
+              "freePulls": 0
+            },
+            {
+              "pulls": 30,
+              "otherTicketPulls": 0,
+              "freePulls": 25
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 1,
+          "mileageEarned": 1,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": true,
+          "paidPulls": 0,
+          "gems": 0
+        }
+      ]
+    },
+    {
+      "name": "379 pulls (against 380 above): the 370 ticket has 9 pulls after it and is left",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 379,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 7,
+          "mileageEarned": 8,
+          "carriedOut": 0,
+          "leftTickets": 1,
+          "paidBelowZero": false,
+          "paidPulls": 309,
+          "gems": 37080
+        }
+      ]
+    },
+    {
+      "name": "a carried ticket meets the period's own: carried on 1-10, the 70 ticket carried on",
+      "carriedIn": 0,
+      "periods": [
+        {
+          "banners": [
+            {
+              "pulls": 70,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        },
+        {
+          "banners": [
+            {
+              "pulls": 75,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        },
+        {
+          "banners": [
+            {
+              "pulls": 10,
+              "otherTicketPulls": 0,
+              "freePulls": 0
+            }
+          ]
+        }
+      ],
+      "expect": [
+        {
+          "carriedIn": 0,
+          "ticketsUsed": 0,
+          "mileageEarned": 1,
+          "carriedOut": 1,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 70,
+          "gems": 8400
+        },
+        {
+          "carriedIn": 1,
+          "ticketsUsed": 1,
+          "mileageEarned": 1,
+          "carriedOut": 1,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 65,
+          "gems": 7800
+        },
+        {
+          "carriedIn": 1,
+          "ticketsUsed": 1,
+          "mileageEarned": 0,
+          "carriedOut": 0,
+          "leftTickets": 0,
+          "paidBelowZero": false,
+          "paidPulls": 0,
+          "gems": 0
+        }
+      ]
+    }
+  ]
+}
