@@ -77,9 +77,8 @@ export function SelectBar({
             if (!allShownPicked && busy === null) onSelectAll();
           }}
         >
-          보이는 학생 모두 선택
-          {/* Gives way first in a narrow bar, with the faces; the count says it (84.4). */}
-          <span className="mys-bar-n"> ({shown})</span>
+          {/* The (n) gives way first in a narrow bar, with the faces; the count says it (84.4). */}
+          보이는 학생 모두 선택 <span className="mys-bar-n">({shown})</span>
         </button>
       </div>
       <div className="mys-bar-actions">

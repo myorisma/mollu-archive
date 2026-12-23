@@ -1039,13 +1039,14 @@ for (const theme of ['light', 'dark'] as const)
             // select-all may drop under the count only in a bar under 25rem.
             countLine: Math.abs(box('.mys-bar-count').top - box('.mys-bar-all').top) < 12 ? 1 : 2,
             narrow: bar.width < 25 * 16,
+            // Room left between the bar's inner edge and its widest-reaching part, wrapped or not.
             spare: Math.round(
-              bar.width -
-                24 -
-                [...(document.querySelector('.mys-bar-picks') as Element).children]
-                  .map((part) => part.getBoundingClientRect().width)
-                  .filter((each) => each > 0)
-                  .reduce((sum, each) => sum + each + 12, -12),
+              Math.min(
+                ...[...document.querySelectorAll('.mys-bar-picks > *, .mys-bar-actions > *')]
+                  .map((part) => part.getBoundingClientRect())
+                  .filter((part) => part.width > 0)
+                  .map((part) => bar.right - 1 - 12 - part.right),
+              ),
             ),
           };
         });
@@ -1057,7 +1058,7 @@ for (const theme of ['light', 'dark'] as const)
           actionsIn: true,
           countLine: place.narrow ? place.countLine : 1,
           narrow: place.narrow,
-          spare: place.spare,
+          spare: Math.max(place.spare, 0),
         });
         test
           .info()
@@ -1107,7 +1108,13 @@ for (const theme of ['light', 'dark'] as const)
         await expect(popup).toBeVisible();
         const box = await popup.boundingBox();
         if (phone) {
-          expect(Math.round(box?.width ?? 0), 'a full-width sheet').toBe(width);
+          // The shared sheet spans the root box: the window less any kept scrollbar room.
+          const root = await page.evaluate(() => document.documentElement.clientWidth);
+          test.info().annotations.push({
+            type: `sheet at ${width}`,
+            description: `sheet ${box?.width}, root ${root}`,
+          });
+          expect(Math.round(box?.width ?? 0), `a full-width sheet (root ${root})`).toBe(root);
           expect(Math.round((box?.y ?? 0) + (box?.height ?? 0)), 'on the foot').toBe(800);
         } else {
           expect(Math.round(box?.width ?? 0), 'popup width').toBe(360);
