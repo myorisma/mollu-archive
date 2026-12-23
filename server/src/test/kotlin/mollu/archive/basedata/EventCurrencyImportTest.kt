@@ -18,7 +18,8 @@ import kotlin.test.assertTrue
 /** `event_currencies` and `event_bonus_students` from `items.min.json` (spec 6.2, S-events). */
 @ExtendWith(OutputCaptureExtension::class)
 class EventCurrencyImportTest : BaseDataDbTest() {
-    private fun items(text: String) = SchaleDbSource { SchaleDbFixtures.files().copy(items = SchaleDbFixtures.text(text)) }
+    private fun items(text: String) =
+        SchaleDbSource { SchaleDbFixtures.files().copy(items = SchaleDbFixtures.text(text)) }
 
     private fun currencies() =
         dsl
@@ -67,7 +68,10 @@ class EventCurrencyImportTest : BaseDataDbTest() {
         assertEquals(ScheduleCounts(added = 2), result.details!!.schedule.eventCurrencies)
         assertEquals(
             ScheduleCounts(unchanged = 2),
-            importerWith().run(ImportTrigger.COMMAND).details!!.schedule.eventCurrencies,
+            importerWith()
+                .run(ImportTrigger.COMMAND)
+                .details!!
+                .schedule.eventCurrencies,
         )
     }
 

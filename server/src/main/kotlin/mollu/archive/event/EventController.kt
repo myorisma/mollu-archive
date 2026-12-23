@@ -154,7 +154,7 @@ class EventService(
             opened(dsl.selectFrom(GAME_EVENTS).where(GAME_EVENTS.EVENT_ID.eq(eventId)).fetch(), now).singleOrNull()
                 ?: throw ErrorResponseException(
                     HttpStatus.NOT_FOUND,
-                    ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No such event, or it has not opened.").apply {
+                    ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, NOT_FOUND_DETAIL).apply {
                         setProperty("code", "eventNotFound")
                     },
                     null,
@@ -231,7 +231,7 @@ class EventService(
             .groupBy { it.eventId!! }
             .values
             .filter { runs ->
-                runs.any { run -> listOfNotNull(run.jpStartsAt, run.globalStartsAt).any { !it.toInstant().isAfter(now) } }
+                runs.any { run -> listOfNotNull(run.jpStartsAt, run.globalStartsAt).any { it.toInstant() <= now } }
             }.map { runs -> runs.sortedBy { EventRunType.fromCode(it.runType!!)!!.ordinal } }
 
     /** The event pictures, read once; as the 미래시 serves them. */
@@ -261,8 +261,8 @@ class EventService(
                     runs.map {
                         EventRunResponse(
                             EventRunType.fromCode(it.runType!!)!!,
-                            it.globalStartsAt?.let { start -> EventPeriodResponse(start.toInstant(), it.globalEndsAt?.toInstant()) },
-                            it.jpStartsAt?.let { start -> EventPeriodResponse(start.toInstant(), it.jpEndsAt?.toInstant()) },
+                            period(it.globalStartsAt, it.globalEndsAt),
+                            period(it.jpStartsAt, it.jpEndsAt),
                         )
                     },
                 bannerUrl = url(id, EventPictureKind.BANNER),
@@ -270,5 +270,14 @@ class EventService(
                 keyArtUrl = url(id, EventPictureKind.KEY_ART),
             )
         }
+    }
+
+    private fun period(
+        start: OffsetDateTime?,
+        end: OffsetDateTime?,
+    ) = start?.let { EventPeriodResponse(it.toInstant(), end?.toInstant()) }
+
+    private companion object {
+        const val NOT_FOUND_DETAIL = "No such event, or it has not opened."
     }
 }

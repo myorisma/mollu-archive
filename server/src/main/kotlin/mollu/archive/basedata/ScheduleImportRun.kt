@@ -168,7 +168,13 @@ internal class ScheduleImportRun(
                 OPERATION_FLAGS,
                 OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(CURRENCIES_SCOPE)),
             )
-        if (hidden) dsl.update(c).setNull(c.NAME).where(c.NAME.isNotNull).execute()
+        if (hidden) {
+            dsl
+                .update(c)
+                .setNull(c.NAME)
+                .where(c.NAME.isNotNull)
+                .execute()
+        }
         val read = data.schedule.eventCurrencies ?: return ScheduleCounts()
 
         val kept = read.associate { cur -> cur.itemId to cur.bonuses.filter { it.studentId in releasedGlobalNow } }

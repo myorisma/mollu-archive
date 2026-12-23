@@ -261,8 +261,18 @@ internal object SchaleDbScheduleParser {
             )
         val currencies =
             root.values().mapNotNull { item ->
-                val id = item.get("Id")?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 } ?: return@mapNotNull null
-                val eventId = item.get("EventId")?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
+                val id =
+                    item
+                        .get("Id")
+                        ?.takeIf(::isInt)
+                        ?.intValue()
+                        ?.takeIf { it > 0 } ?: return@mapNotNull null
+                val eventId =
+                    item
+                        .get("EventId")
+                        ?.takeIf(::isInt)
+                        ?.intValue()
+                        ?.takeIf { it > 0 }
                 if (eventId == null) return@mapNotNull null
                 val bonuses =
                     lists.flatMap { (field, region, key) ->
@@ -270,8 +280,18 @@ internal object SchaleDbScheduleParser {
                         pairs
                             .values()
                             .mapNotNull { pair ->
-                                val student = pair.get(0)?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
-                                val bp = pair.get(1)?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
+                                val student =
+                                    pair
+                                        .get(0)
+                                        ?.takeIf(::isInt)
+                                        ?.intValue()
+                                        ?.takeIf { it > 0 }
+                                val bp =
+                                    pair
+                                        .get(1)
+                                        ?.takeIf(::isInt)
+                                        ?.intValue()
+                                        ?.takeIf { it > 0 }
                                 if (pair.isArray && student != null && bp != null) {
                                     EventBonus(key.first, key.second, student, bp)
                                 } else {
