@@ -107,11 +107,12 @@ describe('학생부 (direction.md 68.1)', () => {
     expect(document.title).toBe('학생부 · 몰루 아카이브');
     expect(count()).toBe('3명');
     expect(cardNames()).toEqual(['마바, 예정', '다라(수영복)', '가나']);
-    // The shared tag (direction.md 69), size s, not the pickup band.
+    // The portrait's foot band (the pickup band, 43.5 item 6), not the shared tag (user 2026-12-23).
     expect(
-      [...document.querySelectorAll('.book-card .plate-tag.is-s')].map((tag) => tag.textContent),
+      [...document.querySelectorAll('.book-card .portrait-badge')].map((band) => band.textContent),
     ).toEqual(['예정']);
-    expect(document.querySelector('.book-card .portrait-badge')).toBeNull();
+    expect(document.querySelector('.book-card .plate-tag')).toBeNull();
+    expect(cards()[0].querySelector('.portrait-badge')).not.toBeNull();
     expect(cards().map((link) => link.getAttribute('href'))).toEqual([
       '/students/30',
       '/students/20',

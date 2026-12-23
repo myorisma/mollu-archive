@@ -6,13 +6,6 @@
   color: var(--link-hover);
 }
 
-/* 예정 (direction.md 69): the shared tag at the picture's top left, 4px in. */
-.book-card > .plate-tag {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-}
-
 /* The count beside the panel title (82.2): xs Bold muted, 8px after it, its width kept while loading. */
 .mys-total {
   min-width: 5ch;
