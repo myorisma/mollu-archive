@@ -1583,15 +1583,25 @@ for (const scheme of ['light', 'dark'] as const) {
         .toBeLessThanOrEqual(4);
     }
 
-    // At 390 the dialog is the screen less 32px; the computed split fills it.
+    // At 390 the dialog takes the shared Dialog's narrow size: under 32rem, at least 16px inside
+    // each screen edge. The shared Dialog sizes against the viewport less the stable scrollbar
+    // gutter, under the browser's modal cap (100% − 6px − 2em), so not exactly clientWidth − 32.
     await page.setViewportSize({ width: 390, height: 800 });
     await fix.click();
     const dialog = page.getByRole('dialog', { name: '12월 8일 ~ 12월 22일 청휘석 고치기' });
     await expect(dialog).toBeVisible();
-    const room = await page.evaluate(() => document.documentElement.clientWidth);
-    expect(Math.abs(((await dialog.boundingBox())?.width ?? 0) - (room - 32))).toBeLessThanOrEqual(
-      1,
-    );
+    const narrow = await dialog.evaluate((box) => {
+      const rect = box.getBoundingClientRect();
+      const { innerWidth } = window;
+      const { clientWidth } = document.documentElement;
+      return { left: rect.left, right: rect.right, width: rect.width, innerWidth, clientWidth };
+    });
+    const sizes = JSON.stringify(narrow);
+    expect.soft(narrow.width, `390: under 32rem ${sizes}`).toBeLessThan(32 * 16);
+    expect.soft(narrow.left, `390: 16px from the left ${sizes}`).toBeGreaterThanOrEqual(16);
+    expect
+      .soft(narrow.right, `390: 16px from the right ${sizes}`)
+      .toBeLessThanOrEqual(narrow.clientWidth - 16);
     await expect(
       dialog.getByText('자동 계산과 다를 때만 적어요. 비우면 계산값으로 돌아가요.'),
     ).toBeVisible();
