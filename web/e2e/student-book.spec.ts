@@ -337,7 +337,9 @@ for (const width of [1920, 1280, 390, 320])
       await main(page)
         .getByRole('button', { name: /^필터 및 정렬/ })
         .click();
-      place = page.getByRole('dialog', { name: '필터 및 정렬' });
+      place = page.getByRole('dialog', { name: '필터 및 정렬', exact: true });
+      // The count is not part of the window's name.
+      await expect(place).toHaveAccessibleName('필터 및 정렬');
       head = place.locator('.dialog-title');
       scroller = place.locator('.mys-sheet-body');
     }
@@ -469,3 +471,25 @@ for (const name of ['역할', '무기 종류'])
     await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
     await expect(list.getByRole('option').nth(3)).toBeInViewport({ ratio: 1 });
   });
+
+test.describe('forced colours', () => {
+  test.use({ forcedColors: 'active' });
+  test('a focused, pressed 페스 shows the 2px Highlight outline', async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/students');
+    await expect(cards(page)).toHaveCount(STUDENTS.length);
+    const fes = sidePanel(page)
+      .getByRole('group', { name: '모집 유형' })
+      .getByRole('button', { name: '페스' });
+    await fes.click();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(fes).toBeFocused();
+    const outline = await fes.evaluate((e) => {
+      const style = getComputedStyle(e, '::before');
+      return [style.outlineWidth, style.outlineStyle, style.outlineOffset];
+    });
+    expect(outline).toEqual(['2px', 'solid', '1px']);
+  });
+});

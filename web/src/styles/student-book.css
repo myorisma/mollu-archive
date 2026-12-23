@@ -91,6 +91,15 @@
   outline-offset: -1px;
 }
 
+/* Forced colours draw the plate's focus as an outline (plate-controls.css): the edge gives way to it. */
+@media (forced-colors: active) {
+  .segments.is-plate
+    > .segment.book-recruit-fes.is-on:is(:focus-visible, :has(:focus-visible))::before {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
 /* 학교, 포지션, 역할, 무기 종류 (82.6): two dropdowns a row where the panel has 20rem, one under it. */
 .book-dropdowns {
   container-type: inline-size;

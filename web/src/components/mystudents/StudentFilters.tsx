@@ -541,17 +541,20 @@ function Sheet({
   children: ReactNode;
 }) {
   const counted = total !== undefined;
+  const nameId = useId();
   return (
     <Dialog
       title={
         counted ? (
           <>
-            필터 및 정렬 <Total total={total} />
+            <span id={nameId}>필터 및 정렬</span> <Total total={total} />
           </>
         ) : (
           '필터 및 정렬'
         )
       }
+      // The count is not part of the name (it is read out on its own).
+      nameId={counted ? nameId : undefined}
       onClose={onClose}
       className={counted ? 'mys-sheet is-fixed-head' : 'mys-sheet'}
       returnFocus={returnFocus}

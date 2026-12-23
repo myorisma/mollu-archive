@@ -16,6 +16,7 @@ import { useGameButton } from './GameButton';
  */
 export function Dialog({
   title,
+  nameId,
   onClose,
   children,
   className,
@@ -30,6 +31,8 @@ export function Dialog({
    */
   closeButton?: boolean;
   title: ReactNode;
+  /** The id of the element in [title] that names the window, when the title holds more than its name. */
+  nameId?: string;
   /** May answer false, "not now" (a save is out): the window stays. */
   onClose: () => unknown;
   children: ReactNode;
@@ -89,7 +92,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className={className ? `dialog ${className}` : 'dialog'}
-      aria-labelledby={titleId}
+      aria-labelledby={nameId ?? titleId}
       // Mousedown too: after a native link drag WebKit sends the next press no pointerdown.
       onPointerDown={(event) => {
         pressedOutside.current = onBackdrop(event);
