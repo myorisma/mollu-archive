@@ -1445,6 +1445,31 @@ describe('the old-rule period block (direction.md 78.1)', () => {
     );
   });
 
+  it.each([
+    ['the next chip ×', [KOTONE, LONG], 0, { canExchange: false }, '학생가(수영복) 교환 지우기'],
+    ['the chip × before', [KOTONE, LONG], 1, { canExchange: false }, '코토네 교환 지우기'],
+    ['천장 교환 추가 once it is back', [KOTONE], 0, {}, '천장 교환 추가'],
+    ['the heading with nothing left', [KOTONE], 0, { points: 150, canExchange: false }, null],
+  ] as const)('after a ×, moves the focus to %s', async (_, chips, at, over, name) => {
+    let now = block({ ...over, students: [...chips], canExchange: false });
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ ...over, students: chips.filter((__, index) => index !== at) });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    await click(
+      within(oldPeriod()).getByRole('button', { name: `${chips[at]?.name} 교환 지우기` }),
+    );
+    expect(document.activeElement).toBe(
+      name === null
+        ? oldPeriod().querySelector('.rr-period-head')
+        : within(oldPeriod()).getByRole('button', { name }),
+    );
+  });
+
   it('asks to check the exchanges under the heading, and a save clears it', async () => {
     let now = block({ students: [], checkNeeded: true, points: 150, canExchange: false });
     serve({

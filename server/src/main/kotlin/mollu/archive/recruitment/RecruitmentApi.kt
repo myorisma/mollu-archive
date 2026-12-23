@@ -141,7 +141,8 @@ data class RecruitmentPeriodExchanges(
     val points: Int,
     /**
      * The exchanged students, in the member's order (교환 (천장)). One no longer a pickup of the period
-     * (a banner correction) is left out here, in [points] and in the stats; a save of the list drops it.
+     * (a banner correction) is left out here, from the exchange count behind [pointsLeft] and
+     * [canExchange], and from the stats; a save of the list drops it. [points] stays the recorded pulls.
      */
     val students: List<RecruitmentPickup>,
     /** Toward the next exchange: points − 200 × exchanges, not below 0 (at the period's end, 기동석 조각). */

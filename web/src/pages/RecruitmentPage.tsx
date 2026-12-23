@@ -544,7 +544,8 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
         const mileage = mileageText(period) ?? pointsText(period);
         return (
           <div key={period.id} className="rr-period">
-            <p className="rr-period-head">
+            {/* An old-rule period's heading takes the focus when its last exchange goes (78.1). */}
+            <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
               <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
               {mileage && (
                 <span className={`rr-period-mileage${period.exchanges ? ' is-points' : ''}`}>

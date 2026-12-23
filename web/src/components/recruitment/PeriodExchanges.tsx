@@ -33,8 +33,9 @@ export function PeriodExchanges({
   const add = useGameButton('sub', { small: true });
   const opener = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
-  // Set by a pick; read once the saved block is drawn.
+  // Set by a pick or a ×; read once the saved block is drawn.
   const added = useRef(false);
+  const removed = useRef<{ at: number; period: Element | null } | null>(null);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -48,6 +49,18 @@ export function PeriodExchanges({
   );
   const names = useMemo(() => new TacticNames([...students.values()], []), [students]);
   useEffect(() => {
+    const gone = removed.current;
+    if (gone) {
+      removed.current = null;
+      // The next chip's ×, else the one before, else 추가 (it may have come back), else the heading.
+      const removes = [
+        ...(row.current?.querySelectorAll<HTMLElement>('.rr-exchange-remove') ?? []),
+      ];
+      const next = removes[gone.at] ?? removes[gone.at - 1] ?? opener.current;
+      if (next?.isConnected) next.focus();
+      else gone.period?.querySelector<HTMLElement>('.rr-period-head')?.focus();
+      return;
+    }
     if (!added.current || block.students.length === 0) return;
     added.current = false;
     if (opener.current?.isConnected) return;
@@ -67,6 +80,7 @@ export function PeriodExchanges({
       toast('done', '천장 교환을 저장했습니다.');
     } catch {
       added.current = false;
+      removed.current = null;
       setFailed(true);
     } finally {
       setSaving(false);
@@ -89,7 +103,13 @@ export function PeriodExchanges({
                 className="rr-exchange-remove"
                 aria-label={`${each.name} 교환 지우기`}
                 title="교환 지우기"
-                onClick={() => save(ids.filter((_, at) => at !== index))}
+                onClick={(event) => {
+                  removed.current = {
+                    at: index,
+                    period: event.currentTarget.closest('.rr-period'),
+                  };
+                  save(ids.filter((_, at) => at !== index));
+                }}
               >
                 <span aria-hidden="true">×</span>
               </button>

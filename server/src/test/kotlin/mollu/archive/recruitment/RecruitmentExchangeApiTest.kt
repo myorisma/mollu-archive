@@ -363,7 +363,9 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.periods[0].exchanges.pointsLeft") { value(200) }
             jsonPath("$.periods[0].exchanges.canExchange") { value(true) }
             // The choices of the add picker: the period's pickups as its banners name them.
-            jsonPath("$.periods[0].exchanges.pickups[*].id") { value(listOf(STRIKER_9001, SPECIAL_20002)) }
+            jsonPath("$.periods[0].exchanges.pickups.length()") { value(2) }
+            jsonPath("$.periods[0].exchanges.pickups[0].id") { value(STRIKER_9001) }
+            jsonPath("$.periods[0].exchanges.pickups[1].id") { value(SPECIAL_20002) }
         }
         // The member saves the list they see plus one; the hidden one is not sent and goes (plan 5.7).
         exchange(oldPeriod, STRIKER_9001, SPECIAL_20002).andExpect {
