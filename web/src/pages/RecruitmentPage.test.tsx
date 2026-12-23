@@ -2,7 +2,13 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
-import type { RecruitmentList, RecruitmentRecordPage, Student } from '../api';
+import type {
+  RecruitmentList,
+  RecruitmentPeriodGems,
+  RecruitmentPeriodRecords,
+  RecruitmentRecordPage,
+  Student,
+} from '../api';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -56,6 +62,25 @@ const OTHER = record({
   endStack: 37,
 });
 
+/** A period result from 2026-11-10 (plan 5.3): 100 pulls, 20 other tickets, 20 free, 1 ticket. */
+function gems(over: Partial<RecruitmentPeriodGems> = {}): RecruitmentPeriodGems {
+  return {
+    carriedIn: 0,
+    carriedOut: 0,
+    freePulls: 20,
+    gems: 6000,
+    leftTickets: 0,
+    mileageEarned: 100,
+    otherTicketPulls: 20,
+    override: null,
+    overrideMismatch: false,
+    paidBelowZero: false,
+    paidPulls: 50,
+    ticketsUsed: 1,
+    ...over,
+  };
+}
+
 function list(over: Partial<RecruitmentList> = {}): RecruitmentList {
   return {
     periods: [
@@ -65,6 +90,7 @@ function list(over: Partial<RecruitmentList> = {}): RecruitmentList {
         endsAt: '2026-12-22T01:59:00Z',
         pulls: 100,
         mileageTickets: 1,
+        gems: gems(),
         records: [SAVED, OTHER],
       },
     ],
@@ -154,14 +180,15 @@ describe('the list', () => {
     expect(stacks.querySelector('.rr-gauge-to')?.textContent).toBe('반천장까지 93');
 
     expect(main.textContent).toContain('12월 8일 ~ 12월 22일');
-    expect(main.textContent).toContain('기록한 모집 100회 · 마일리지 티켓 1장');
+    expect(main.textContent).toContain('기록한 모집 100회 · 청휘석 6,000개 · 티켓 1장 사용');
     const card = within(main).getByRole('article', { name: '학생가(수영복)' });
     expect(
       within(card).getByRole('link', { name: '학생가(수영복) 기록 편집' }).getAttribute('href'),
     ).toBe('/me/recruitment/1');
     expect(main.querySelector('.rr-event-head')?.textContent).toBe('시험 이벤트');
     expect(card.textContent).toContain('70회');
-    expect(card.textContent).toContain('청휘석 50 · 티켓 10 · 무료 10');
+    expect(card.textContent).toContain('다른 티켓 10 · 무료 10');
+    expect(card.textContent).not.toContain('청휘석');
     expect(card.textContent).toContain('반천장 성공');
     expect(card.textContent).toContain('✎ 메모');
     // The memo itself stays in the form.
@@ -169,6 +196,69 @@ describe('the list', () => {
     const other = within(main).getByRole('article', { name: '코토네' });
     expect(other.textContent).toContain('★3 없음');
     expect(other.textContent).toContain('픽업 못 얻음');
+  });
+
+  const onePeriod = (period: Partial<RecruitmentPeriodRecords>) =>
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [{ ...list().periods[0], ...period }] })),
+    });
+
+  it('shows the period 청휘석 in the heading and no 청휘석 on a card from 2026-11-10 (design D1, D2)', async () => {
+    const all = record({ pulls: 200, gemPulls: 200, ticketPulls: 0, freePulls: 0 });
+    onePeriod({
+      pulls: 200,
+      records: [all],
+      gems: gems({ freePulls: 0, otherTicketPulls: 0, gems: 19200, paidPulls: 160, ticketsUsed: 4 }),
+    });
+    await open('/me/recruitment');
+    const main = screen.getByRole('main');
+    expect(main.querySelector('.rr-period-head')?.textContent).toContain(
+      '기록한 모집 200회 · 청휘석 19,200개 · 티켓 4장 사용',
+    );
+    const card = within(main).getByRole('article', { name: '학생가(수영복)' });
+    expect(card.querySelector('.rr-pulls')?.textContent).toBe('200회');
+    expect(main.textContent).not.toContain('남은 티켓');
+  });
+
+  it('says the tickets left on a last period that carries one out (plan P3)', async () => {
+    onePeriod({ gems: gems({ carriedOut: 1, leftTickets: 1 }) });
+    await open('/me/recruitment');
+    expect(screen.getByRole('main').textContent).toContain('티켓 1장 사용 · 남은 티켓 1장');
+  });
+
+  it('shows an override with its typed values and no tickets left (§78)', async () => {
+    onePeriod({
+      gems: gems({ gems: 7200, override: { gemPulls: 60, ticketPulls: 30, freePulls: 10 } }),
+    });
+    await open('/me/recruitment');
+    expect(screen.getByRole('main').textContent).toContain(
+      '기록한 모집 100회 · 청휘석 7,200개 · 티켓 모집 30회 · 직접 입력한 값',
+    );
+  });
+
+  it('warns under the heading when tickets and free pulls pass the pulls (design D4)', async () => {
+    onePeriod({ gems: gems({ gems: 0, paidPulls: 0, paidBelowZero: true }) });
+    await open('/me/recruitment');
+    const warning = screen.getByRole('main').querySelector('.rr-period .rr-warning');
+    expect(warning?.textContent).toBe('!티켓·무료로 적은 횟수가 모집 횟수보다 많아요.');
+  });
+
+  it('keeps the typed split and its 청휘석 on a card before 2026-11-10', async () => {
+    const OCTOBER = { startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+    onePeriod({
+      ...OCTOBER,
+      mileageTickets: null,
+      gems: null,
+      records: [record({ banner: banner({ recorded: true, ...OCTOBER }) })],
+    });
+    await open('/me/recruitment');
+    const main = screen.getByRole('main');
+    const card = within(main).getByRole('article', { name: '학생가(수영복)' });
+    expect(card.textContent).toContain('청휘석 50 · 티켓 10 · 무료 10');
+    expect(card.textContent).toContain('청휘석 6,000개');
+    expect(main.textContent).not.toContain('기록한 모집');
+    expect(main.querySelector('.rr-period .rr-warning')).toBeNull();
   });
 
   it('finds records by student or event name', async () => {

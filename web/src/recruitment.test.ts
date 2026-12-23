@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RecruitmentPeriodRecords, Student } from './api';
+import type { RecruitmentPeriodGems, RecruitmentPeriodRecords, Student } from './api';
 import {
   addCopy,
   bannerLabel,
@@ -12,8 +12,9 @@ import {
   gemsText,
   groupCopies,
   manualReasonText,
-  mileageText,
   oneFormPerStudent,
+  otherPullsText,
+  periodGemsText,
   periodText,
   pullSplit,
   rekind,
@@ -95,6 +96,12 @@ describe('the record card', () => {
     expect(gemsText(50)).toBe('청휘석 6,000개');
   });
 
+  it('lists the other tickets and the free pulls above 0 from 2026-11-10, no 청휘석 (design D2)', () => {
+    expect(otherPullsText(record())).toBe('다른 티켓 10 · 무료 10');
+    expect(otherPullsText(record({ ticketPulls: 0 }))).toBe('무료 10');
+    expect(otherPullsText(record({ ticketPulls: 0, freePulls: 0 }))).toBe('');
+  });
+
   it('gives each pickup its tag, then the 반천장 실패 count', () => {
     expect(resultTags(record())).toEqual([{ kind: 'half', text: '반천장 성공' }]);
     expect(
@@ -146,9 +153,48 @@ describe('the periods', () => {
     ...over,
   });
 
-  it('give their mileage from 2026-11-10 only', () => {
-    expect(mileageText(period({}))).toBe('기록한 모집 1,000회 · 마일리지 티켓 4장');
-    expect(mileageText(period({ mileageTickets: null }))).toBeNull();
+  const gems = (over: Partial<RecruitmentPeriodGems> = {}): RecruitmentPeriodGems => ({
+    carriedIn: 0,
+    carriedOut: 0,
+    freePulls: 0,
+    gems: 19200,
+    leftTickets: 0,
+    mileageEarned: 200,
+    otherTicketPulls: 0,
+    override: null,
+    overrideMismatch: false,
+    paidBelowZero: false,
+    paidPulls: 160,
+    ticketsUsed: 4,
+    ...over,
+  });
+
+  it('give their 청휘석 and the tickets used from 2026-11-10 only (design D1)', () => {
+    expect(periodGemsText(period({ pulls: 200, gems: gems() }))).toBe(
+      '기록한 모집 200회 · 청휘석 19,200개 · 티켓 4장 사용',
+    );
+    expect(periodGemsText(period({ gems: null }))).toBeNull();
+    expect(periodGemsText(period({}))).toBeNull();
+  });
+
+  it('add the tickets left only when the last period carries one out (plan P3)', () => {
+    const last = gems({ gems: 17400, paidPulls: 145, ticketsUsed: 3, carriedOut: 1, leftTickets: 1 });
+    expect(periodGemsText(period({ pulls: 175, gems: last }))).toBe(
+      '기록한 모집 175회 · 청휘석 17,400개 · 티켓 3장 사용 · 남은 티켓 1장',
+    );
+    const carried = gems({ carriedOut: 1, leftTickets: 0 });
+    expect(periodGemsText(period({ pulls: 200, gems: carried }))).not.toContain('남은 티켓');
+  });
+
+  it('give the typed values of an override, with no tickets left (§78)', () => {
+    const typed = gems({
+      gems: 7200,
+      override: { gemPulls: 60, ticketPulls: 30, freePulls: 10 },
+      leftTickets: 0,
+    });
+    expect(periodGemsText(period({ pulls: 100, gems: typed }))).toBe(
+      '기록한 모집 100회 · 청휘석 7,200개 · 티켓 모집 30회 · 직접 입력한 값',
+    );
   });
 
   it('keep the records whose student or event matches, spaces and case aside, and drop empty periods', () => {
