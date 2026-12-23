@@ -41,6 +41,12 @@ class SchaleDbDetailParserTest {
 
     private fun SchaleDbData.detailOf(id: Int) = students.items.single { it.id == id }.detail!!
 
+    /** 91001's EX description, the one with the marks. */
+    private fun SchaleDbData.exDescription(): String? {
+        val skills = detailOf(91001).detail.text.skills!!
+        return skills.single { it.kind == SkillKind.EX }.description
+    }
+
     private val shoes =
         listOf(
             EquipmentTier(1, 10, listOf("AttackPower_Coefficient"), listOf(listOf(250, 400))),
@@ -59,7 +65,13 @@ class SchaleDbDetailParserTest {
             skills =
                 listOf(
                     SkillText(SkillKind.NORMAL, null, null, emptyList()),
-                    SkillText(SkillKind.EX, "가짜 EX", "가짜 EX 설명 <?1>", listOf(listOf("1%", "2%"))),
+                    // The marks carry the localization's BuffName words, or the mark's own label.
+                    SkillText(
+                        SkillKind.EX,
+                        "가짜 EX",
+                        "가짜 EX 설명 <?1> <b:가짜 능력치> <d:가짜 능력치 감소> <c:가짜 기절> <s:가짜 특수> <s:가짜 형태>",
+                        listOf(listOf("1%", "2%")),
+                    ),
                     SkillText(SkillKind.BASIC, "가짜 기본", "가짜 기본 설명", listOf(listOf("3%"))),
                     SkillText(SkillKind.BASIC_PLUS, "가짜 기본+", "가짜 기본+ 설명", emptyList()),
                     SkillText(SkillKind.ENHANCED, "가짜 강화", "가짜 강화 설명", listOf(listOf("4%"))),
@@ -332,6 +344,47 @@ class SchaleDbDetailParserTest {
     }
 
     @Test
+    fun `a mark whose key has no name keeps its code and is a problem`() {
+        val data =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization =
+                        SchaleDbFixtures.text(
+                            """
+                            {"EventName": {"901": "이름"}, "Club": {"FakeClub": "가짜동아리"},
+                             "BuffName": {"Buff_FakeStat": "가짜 능력치", "CC_FakeCc": "가짜 기절", "Special_FakeSpecial": "가짜 특수"}}
+                            """.trimIndent(),
+                        ),
+                ),
+            )
+
+        assertEquals(
+            "가짜 EX 설명 <?1> <b:가짜 능력치> <d:FakeStat> <c:가짜 기절> <s:가짜 특수> <s:가짜 형태>",
+            data.exDescription(),
+        )
+        val problem = data.schedule.problems.single { it.source == SchaleDbDetailParser.SKILL_MARKS }
+        assertEquals("localization: no BuffName for d:FakeStat", problem.message)
+    }
+
+    @Test
+    fun `with no localization file the marks keep their codes, and only the file is told`() {
+        val data =
+            parse(
+                SchaleDbFixtures.files(
+                    students = "students-detail.min.json",
+                    localization = OptionalFile.Unavailable("refused"),
+                ),
+            )
+
+        assertEquals(
+            "가짜 EX 설명 <?1> <b:FakeStat> <d:FakeStat> <c:FakeCc> <s:FakeSpecial> <s:가짜 형태>",
+            data.exDescription(),
+        )
+        assertTrue(data.schedule.problems.none { it.source == SchaleDbDetailParser.SKILL_MARKS })
+    }
+
+    @Test
     fun `a good localization file without a Club map is a clubs problem, an unusable one is not`() {
         val noClub =
             parse(
@@ -341,7 +394,11 @@ class SchaleDbDetailParserTest {
                 ),
             )
         assertFalse(noClub.clubsRead)
-        assertEquals(listOf(SchaleDbDetailParser.CLUBS), noClub.schedule.problems.map { it.source })
+        // No BuffName either: the skill marks are a problem of their own.
+        assertEquals(
+            listOf(SchaleDbDetailParser.CLUBS, SchaleDbDetailParser.SKILL_MARKS),
+            noClub.schedule.problems.map { it.source },
+        )
 
         val noNames =
             parse(
