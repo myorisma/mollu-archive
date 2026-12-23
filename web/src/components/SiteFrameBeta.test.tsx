@@ -56,6 +56,12 @@ describe('the beta tag styles', () => {
   const css = readFileSync('src/styles/site-frame.css', 'utf8');
   const rules = (css.split('The beta tag after')[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
 
+  it('holds a tile tag out of flow, so a tagged tile keeps the icon and name line of a bare one', () => {
+    expect(rules).toMatch(
+      /\[data-nav="tiles"\][^{]*\.frame-beta\s*\{[^}]*position:\s*absolute[^}]*inset-block-end:\s*3px[^}]*translate:\s*-50% 0/,
+    );
+  });
+
   it('hides the tag on the collapsed rail and draws it with the Tag size, no transform', () => {
     expect(rules).toMatch(/\[data-collapsed\][^{]*\.frame-beta\s*\{\s*display:\s*none/);
     expect(rules).not.toMatch(/transform|scale\(/);
