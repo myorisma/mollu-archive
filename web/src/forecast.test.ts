@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ForecastItem } from './api';
 import {
+  barLabel,
   byMonth,
   dateCell,
   dayLabel,
@@ -415,6 +416,23 @@ describe('timeline (43.5 item 5)', () => {
 
     it('is read as the whole name, the day in 월 and 일, and 공개', () => {
       expect(markLabel(story('2027-01-08T02:00:00Z'))).toBe('2부 Vol.1 4장, 1월 8일 공개');
+    });
+
+    // direction.md 77: the bar shows no run word, so the read-aloud text keeps it.
+    it("reads an event's run, which the bar no longer shows", () => {
+      const event = (runType: 'first' | 'rerun' | 'permanent') =>
+        item({
+          kind: 'event',
+          startsAt: '2026-12-08T02:00:00Z',
+          endsAt: '2026-12-22T02:00:00Z',
+          event: { eventId: 9001, runType, name: '시험 이벤트', bannerUrl: null, enterUrl: null },
+        });
+      expect(markLabel(event('rerun'))).toBe('시험 이벤트 복각, 12월 8일 공개');
+      expect(markLabel(event('permanent'))).toBe('시험 이벤트 상시 개방, 12월 8일 공개');
+      expect(markLabel(event('first'))).toBe('시험 이벤트, 12월 8일 공개');
+      expect(barLabel(event('rerun'))).toBe('이벤트 복각, 12/8 ~ 12/22');
+      expect(barLabel(event('permanent'))).toBe('이벤트 상시 개방, 12/8 ~ 12/22');
+      expect(barLabel(event('first'))).toBe('이벤트, 12/8 ~ 12/22');
     });
 
     it('is read as 공개 예상 when it is a forecast (direction.md 43.6)', () => {

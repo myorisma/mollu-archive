@@ -2431,24 +2431,44 @@ for (const theme of THEMES) {
   }
 }
 
-// direction.md 77: the home's 픽업 학생 group line reads "{event name} 픽업", then the run's tag.
-for (const width of [1280, 390]) {
-  test(`at ${width} the home's pickup group line puts the rerun tag after its name`, async ({
+// direction.md 77 and 62.7: the home's 픽업 학생 group line reads "{event name} 픽업", then the
+// run's tag on the same row; a long name is cut with "…" (its title whole) before the tag moves.
+for (const width of [390, 320]) {
+  test(`at ${width} the home's pickup group line keeps the rerun tag on the name's row`, async ({
     page,
   }) => {
     await serveForecast(page);
+    const long = 'Code: BOX 가짜학원에 다가오는 그림자 ~두 가지의 시험과 세 가지 정답~';
+    const forecast = sampleForecast();
+    const running = forecast.items.find(
+      (each) => each.kind === 'event' && each.group === 'ongoing',
+    );
+    if (!running?.event) throw new Error('no running event');
+    running.event.name = long;
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const line = page.locator('.home-pickup-line', { hasText: '시험 이벤트 하나 픽업' }).first();
-    await expect(line.locator('b')).toHaveText('시험 이벤트 하나 픽업');
+    await page.evaluate(() => document.fonts.ready);
+    const line = page.locator('.home-pickup-line', { hasText: 'Code: BOX' }).first();
+    const name = line.locator('b');
+    await expect(name).toHaveText(`${long} 픽업`);
+    await expect(name).toHaveAttribute('title', `${long} 픽업`);
     await expect(line.locator('.plate-tag')).toHaveText('복각');
-    const [name, tag] = await Promise.all([
-      line.locator('b').boundingBox(),
+    const fit = await name.evaluate((element) => ({
+      cut: element.scrollWidth > element.clientWidth,
+      overflow: getComputedStyle(element).textOverflow,
+      lines: element.getClientRects().length,
+    }));
+    expect(fit).toEqual({ cut: true, overflow: 'ellipsis', lines: 1 });
+    const [box, tag, row] = await Promise.all([
+      name.boundingBox(),
       line.locator('.plate-tag').boundingBox(),
+      line.boundingBox(),
     ]);
-    if (!name || !tag) throw new Error('the group line is not drawn');
-    // Beside the name on its row.
-    expect(tag.x).toBeGreaterThan(name.x + name.width);
-    expect(tag.y).toBeLessThan(name.y + name.height);
+    if (!box || !tag || !row) throw new Error('the group line is not drawn');
+    // The tag 12px after the name, on its row, inside the line.
+    expect(Math.round(tag.x - (box.x + box.width))).toBe(12);
+    expect(Math.abs(tag.y + tag.height / 2 - (box.y + box.height / 2))).toBeLessThan(2);
+    expect(tag.x + tag.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   });
 }

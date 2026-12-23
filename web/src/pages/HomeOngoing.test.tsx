@@ -461,6 +461,12 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     expect(pickups.querySelector('summary .plate-tag')?.className).toBe(
       'plate-tag is-archive is-soft is-m is-plain',
     );
+    // 62.7: the name and the tag share one row that does not wrap, so the name is cut first.
+    const row = pickups.querySelector('summary .home-pickup-name');
+    expect([...(row?.children ?? [])].map((each) => each.textContent)).toEqual([
+      '시험이벤트 픽업',
+      '복각',
+    ]);
     expect(said(pickups.querySelector('summary') as HTMLElement)).toBe(
       '다음 모집 예정 예상 시험이벤트 픽업 복각 예상보다 늦어지고 있습니다 가나',
     );

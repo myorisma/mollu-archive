@@ -200,8 +200,12 @@ function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
   const title = group.eventName && `${group.eventName} 픽업`;
   return (
     <span className="home-pickup-line">
-      {title && <b title={title}>{title}</b>}
-      <RunTag run={group.eventRun} />
+      {title && (
+        <span className="home-pickup-name">
+          <b title={title}>{title}</b>
+          <RunTag run={group.eventRun} />
+        </span>
+      )}
       {run && <small>{run}</small>}
     </span>
   );

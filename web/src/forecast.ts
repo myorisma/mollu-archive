@@ -601,7 +601,15 @@ export function placeMarks(
 export function markLabel(item: ForecastItem): string {
   const day = seoul(item.startsAt as string);
   const end = item.state === 'forecast' ? '공개 예상' : '공개';
-  return `${shortName(item)}, ${day.month}월 ${day.day}일 ${end}`;
+  return `${shortName(item)}${runWord(item)}, ${day.month}월 ${day.day}일 ${end}`;
+}
+
+/** An event's run, read aloud only: the bar shows it nowhere (direction.md 77). */
+function runWord(item: ForecastItem): string {
+  if (item.kind !== 'event') return '';
+  if (item.event?.runType === 'rerun') return ' 복각';
+  if (item.event?.runType === 'permanent') return ' 상시 개방';
+  return '';
 }
 
 /** What the next round of a kind is: the first upcoming row of it with a start. */
@@ -642,7 +650,7 @@ export function shortName(item: ForecastItem): string {
 /** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
 export function barLabel(item: ForecastItem): string {
   const start = shortDay(item.startsAt as string);
-  return `${KIND_LABELS[item.kind]}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
+  return `${KIND_LABELS[item.kind]}${runWord(item)}, ${item.endsAt ? `${start} ~ ${shortDay(item.endsAt)}` : `${start}부터`}`;
 }
 
 /**

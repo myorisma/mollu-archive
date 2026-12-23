@@ -638,7 +638,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       expect(bar.textContent).toMatch(/\([^,()]+, \d+\/\d+( ~ \d+\/\d+|부터)\)$/);
     }
     // It began before the span: drawn from the first day, a hidden "‹" first, the real dates kept.
-    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 (이벤트, 11/24 ~ 12/8)');
+    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 (이벤트 복각, 11/24 ~ 12/8)');
     expect(bars[0].className).toContain('is-before');
     expect(bars[0].querySelector('.future-bar-label > [aria-hidden="true"]')?.textContent).toBe(
       '‹ ',

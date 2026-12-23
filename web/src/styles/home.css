@@ -317,7 +317,21 @@
   min-width: 0;
 }
 
+/* "{event name} 픽업" and the run's tag on one row: the name is cut first (62.7, 77). */
+.home-pickup-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-pickup-name .plate-tag {
+  flex: none;
+}
+
 .home-pickup-line b {
+  min-width: 0;
   max-width: 100%;
   overflow: hidden;
   font-size: var(--size-xs);
