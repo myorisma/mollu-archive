@@ -125,7 +125,6 @@ function news(jp: 'three' | 'none'): Home['updateNews'] {
 function home(jp: 'three' | 'none' = 'three'): Home {
   return {
     birthdays: [],
-    updateNotes: [],
     updateNews: news(jp),
     mainStory: { kr: null, jp: null },
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },

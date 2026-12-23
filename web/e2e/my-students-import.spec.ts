@@ -1,16 +1,9 @@
-import {
-  expect,
-  type Locator,
-  type Page,
-  type Request,
-  type TestInfo,
-  test,
-} from '@playwright/test';
+import { expect, type Page, type Request, type TestInfo, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits, seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
-// 몰루로그에서 가져오기 (direction.md 67.4): the dialog, with Mollulog answered here, never the real
+// 몰루로그에서 가져오기 (direction.md 67.4, 93): the dialog, with Mollulog answered here, never the real
 // site. With MOLLU_SCREENSHOTS=1 each state is also taken for the review by eye.
 
 test.beforeEach(async () => {
@@ -82,9 +75,15 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
   await page.keyboard.type(KEY);
   await page.keyboard.press('Enter');
 
-  await expect(dialog(page).getByText('바뀌는 학생 2명')).toBeFocused();
-  await expect(dialog(page).getByText('우리 사이트에 아직 없는 학생 1명: 새 학생')).toBeVisible();
-  await expect(dialog(page).getByText('범위를 벗어나 비운 값 1개')).toBeVisible();
+  // Nothing owned yet: two new faces, one unknown.
+  const tiles = dialog(page).locator('.mys-import-tiles');
+  await expect(tiles).toBeFocused();
+  await expect(tiles).toHaveText('0 바뀌는 학생2 새로 추가1 건너뜀');
+  await expect(dialog(page).locator('.mys-import-unknown')).toHaveText(
+    '우리 사이트에 아직 없는 학생 1명새 학생',
+  );
+  // Its 인연 101 is out of range, but a new face shows no values: no 「비움」 line.
+  await expect(dialog(page).getByText(/비워 두고/)).toHaveCount(0);
   expect(reads.map((request) => `${request.method()} ${request.url()}`)).toEqual([
     `GET ${MOLLULOG}/me/students?limit=100`,
     `GET ${MOLLULOG}/me/students?limit=100&cursor=second`,
@@ -97,11 +96,15 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
     expect(headers.referer).toBeUndefined();
   }
 
-  const keep = dialog(page).getByRole('checkbox', { name: '유지 동명학생(무장)' });
-  await keep.focus();
+  // Tab order (93.8): 새로 추가 「모두」, then each face.
+  await page.keyboard.press('Tab');
+  await expect(dialog(page).getByRole('checkbox', { name: '새로 추가 모두' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const face = dialog(page).getByRole('checkbox', { name: '동명학생(무장) 가져오기' });
+  await expect(face).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(keep).toBeChecked();
-  await dialog(page).getByRole('button', { name: '가져오기' }).focus();
+  await expect(face).not.toBeChecked();
+  await dialog(page).getByRole('button', { name: '1명 가져오기' }).focus();
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toBeHidden();
   await expect(page.locator('.toast-text', { hasText: '1명을 가져왔습니다.' })).toBeVisible();
@@ -193,14 +196,24 @@ const brokenLines = (page: Page) =>
     const box = window_.getBoundingClientRect();
     const lines = [
       ...window_.querySelectorAll(
-        '.mys-table-name, .mys-import-values > span, .mys-import-unknown > span, .dialog-actions > button',
+        '.mys-table-name, .mys-import-value, .mys-import-tile-word, .mys-import-unknown > span, .dialog-actions > button',
       ),
     ].filter((line) => {
+      // A value holds hidden words for the ear and a tag: its own box says it, one line (a 22px
+      // tag at most) inside the window.
+      if (line.matches('.mys-import-value')) {
+        const value = line.getBoundingClientRect();
+        return value.height > 32 || value.left < box.left || value.right > box.right;
+      }
       const range = document.createRange();
       range.selectNodeContents(line);
       const text = range.getBoundingClientRect();
       const heights = new Set([...range.getClientRects()].map((each) => Math.round(each.top)));
-      return heights.size > 1 || text.left < box.left || text.right > box.right;
+      // A tile's word stays inside its --fog tile, not only the window.
+      const edge = line.matches('.mys-import-tile-word')
+        ? (line.parentElement as HTMLElement).getBoundingClientRect()
+        : box;
+      return heights.size > 1 || text.left < edge.left || text.right > edge.right;
     });
     // A name and what is beside it in its row.
     const over = [...window_.querySelectorAll('.mys-import-list > li')].filter((row) => {
@@ -275,27 +288,45 @@ for (const theme of ['light', 'dark'] as const) {
               students: [
                 theirs('91000', FULL),
                 ...Array.from({ length: 29 }, (_, i) =>
-                  // 91002's level does not fit, so ours is cleared.
-                  theirs(`${91_001 + i}`, { level: i === 1 ? 95 : 90, skillEx: 5, bond: 20 }),
+                  // 91002's level does not fit, so ours is cleared; 91006's is lower than ours.
+                  theirs(`${91_001 + i}`, {
+                    level: i === 1 ? 95 : i === 5 ? 70 : 90,
+                    skillEx: 5,
+                    bond: 20,
+                  }),
                 ),
                 ...LONG_NAMES.map((_, i) => theirs(`${92_000 + i}`)),
               ],
             };
       await read();
-      await expect(dialog(page).getByText('바뀌는 학생 30명')).toBeFocused();
+      const tiles = dialog(page).locator('.mys-import-tiles');
+      await expect(tiles).toBeFocused();
+      await expect(tiles).toHaveText('15 바뀌는 학생15 새로 추가4 건너뜀');
       await check('preview');
-      const cleared = dialog(page).getByText('레벨 80 → 없음');
-      await cleared.scrollIntoViewIfNeeded();
-      const color = (of: Locator) => of.evaluate((line) => getComputedStyle(line).color);
-      expect(await color(cleared)).not.toBe(
-        await color(dialog(page).getByText('새로 추가', { exact: true }).first()),
-      );
+      const value = (text: string) => dialog(page).locator('.mys-import-value', { hasText: text });
+      await value('비움').scrollIntoViewIfNeeded();
       await check('cleared');
+      await expect(value('유지')).toHaveText('레벨 80 → 70, 지금 값 유지');
+      await value('유지').scrollIntoViewIfNeeded();
+      await check('kept');
       await dialog(page).getByText('값 새로 추가').scrollIntoViewIfNeeded();
       await check('blank');
-      await dialog(page).getByRole('checkbox').nth(1).check();
+      const faces = dialog(page).getByRole('list', { name: '새로 추가' });
+      await faces.getByRole('checkbox').first().uncheck();
+      await faces.scrollIntoViewIfNeeded();
+      // 4 a row at 390 (93.1).
+      if (width === 390)
+        expect(
+          await faces.evaluate(
+            (list) => getComputedStyle(list).gridTemplateColumns.split(' ').length,
+          ),
+        ).toBe(4);
+      await check('faces');
+      await dialog(page).getByRole('checkbox', { name: '낮아지는 값은 지금 값 유지' }).uncheck();
+      await expect(value('70 ▼')).toBeVisible();
+      await check('switch-off');
       await dialog(page).getByRole('button', { name: '더 보기' }).click();
-      await dialog(page).getByText('범위를 벗어나 비운 값 1개').scrollIntoViewIfNeeded();
+      await dialog(page).getByText('범위를 벗어나 비운 값').scrollIntoViewIfNeeded();
       await check('unknown');
       await page.keyboard.press('Escape');
       await expect(dialog(page)).toBeHidden();

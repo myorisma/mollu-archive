@@ -492,43 +492,235 @@
   margin-top: 6px;
 }
 
-.mys-import-count {
+/* The preview (93.1): 45rem; a fixed head (the tiles, the switch), one scroll area, a fixed foot. */
+.dialog.mys-dialog.mys-import {
+  width: min(45rem, calc(100% - 2rem));
+}
+
+.mys-import-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+/* 93.2: three flat --fog tiles, the number then its word; not pressable. */
+.mys-import-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.mys-import-tile {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
   margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.mys-import-tile-count {
+  color: var(--ink-deep);
+  font-size: var(--size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mys-import-tile-word {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  white-space: nowrap;
+}
+
+/* 93.5: the checkbox row, its label Bold, the muted sub-line under the label's words. */
+.mys-import-switch {
   font-weight: 700;
 }
 
-.mys-import-list {
+.mys-import-switch-note {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding-inline-start: 2rem;
+}
+
+.mys-import-body {
+  gap: 0;
+}
+
+.mys-import-none {
+  margin: 0;
+}
+
+/* Section heads stick to the scroll area's top, on the window's ground. */
+.mys-import-section-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+:root[data-theme="dark"] .mys-import-section-head {
+  background: var(--mist);
+}
+
+.mys-import-body h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.mys-import-body section + section {
+  margin-top: var(--space-4);
+}
+
+.mys-import-list,
+.mys-import-faces {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* The name, what changes and 유지 side by side; on a phone what changes goes under the two. */
+/* The box, the face and the name, then the values; on a phone the values go under them. */
 .mys-import-list > li {
   display: grid;
-  grid-template-columns: 11.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 14rem minmax(0, 1fr);
   column-gap: var(--space-4);
   align-items: center;
+}
+
+.mys-import-list > li + li {
   border-top: 1px solid var(--line);
 }
 
+.mys-import-who {
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mys-import-who .growth-who-in {
+  min-width: 0;
+}
+
+/* The name, "…" when long (its full name in title). */
+.mys-import-who .growth-who-in > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 93.3: values 12px apart, a row wrapping only between them. */
 .mys-import-values {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px var(--space-3);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   padding-block: var(--space-2);
+  color: var(--ink-deep);
   font-size: var(--size-sm);
   font-variant-numeric: tabular-nums;
 }
 
-.mys-import-values > span {
+/* Its words and its tag centred on each other by layout; the spaces between are its own gaps. */
+.mys-import-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   white-space: nowrap;
 }
 
-/* A value of ours that goes ("레벨 90 → 없음"); the word says it without the colour. */
-.mys-import-values > .is-cleared {
-  color: var(--error);
+.mys-import-mark.is-up {
+  color: var(--ink);
+}
+
+.mys-import-mark.is-down {
+  color: var(--ink-muted);
+}
+
+.mys-import-note {
+  margin: var(--space-2) 0;
+}
+
+/* 93.4: 44px faces, about 10 a row at 45rem and 4 at 390. */
+.mys-import-faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  gap: var(--space-2);
+}
+
+.mys-import-face {
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+  border-radius: var(--radius-m);
+}
+
+.mys-import-face-pic {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-m);
+}
+
+/* The box is the check on the face's corner; unticked it is not drawn (the face says it). */
+.check.mys-import-face > input {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: calc(50% + 0.75rem);
+}
+
+.check.mys-import-face > input:not(:checked) {
+  opacity: 0;
+}
+
+.check.mys-import-face > input:focus-visible {
+  outline: none;
+}
+
+.mys-import-face:has(> input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic {
+  filter: grayscale(1) contrast(0.85);
+}
+
+.mys-import-face-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mys-import-face:has(> input:not(:checked)) .mys-import-face-name {
+  color: var(--ink-muted);
+}
+
+.mys-import-skipped {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mys-import-skipped p {
+  margin: 0;
+}
+
+.mys-import-skipped strong {
+  display: block;
 }
 
 /* A name whole on one line; one longer than the line itself breaks. */
@@ -539,20 +731,37 @@
   white-space: pre-wrap;
 }
 
-/* 6px, so the longest name stands clear of the box at 320. */
+/* 93.1 under 40rem: full height, the tiles' words under their numbers, the values under the name. */
 @media (width < 40rem) {
-  .mys-import-list > li {
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 6px;
+  .dialog.mys-dialog.mys-import {
+    width: calc(100% - 1rem);
+    max-width: none;
+    height: calc(100dvh - 1rem);
+    max-height: none;
+    padding: var(--space-4);
   }
 
-  .mys-import-list .check {
-    gap: 6px;
+  .mys-import .mys-dialog-body {
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+  }
+
+  /* 「바뀌는 학생」 fits its tile at 320 (272px for three). */
+  .mys-import-tiles {
+    gap: var(--space-1);
+  }
+
+  .mys-import-tile {
+    flex-direction: column;
+    gap: 0;
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .mys-import-list > li {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .mys-import-values {
-    grid-row: 2;
-    grid-column: 1 / -1;
     padding-top: 0;
   }
 }

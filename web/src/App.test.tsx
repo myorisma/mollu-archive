@@ -100,7 +100,6 @@ describe('App', () => {
       '/api/v1/home': () =>
         Response.json({
           birthdays: [],
-          updateNotes: [],
           updateNews: { kr: [], jp: [] },
           mainStory: { kr: null, jp: null },
           campaigns: [],

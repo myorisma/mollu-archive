@@ -581,7 +581,6 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     );
     const home = {
       birthdays: [],
-      updateNotes: [],
       updateNews: { kr: [], jp: [] },
       mainStory: { kr: null, jp: null },
       campaigns: [],
