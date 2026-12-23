@@ -594,7 +594,6 @@ describe('the type', () => {
       // story's date and link, the birthday tiles' three lines and the link countries (direction.md
       // 62.2–62.9).
       '.home-hero-tag: var(--size-2xs)',
-      '.home-guess: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
       // The home's server tag, the 메인 스토리 plate's part, and the 공지 게시판 link (direction.md 69,
@@ -612,7 +611,6 @@ describe('the type', () => {
       '.home-note-run: var(--size-2xs)',
       '.home-note-until: var(--size-2xs)',
       '.home-note-sub: var(--size-2xs)',
-      '.home-note-src: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
       '.home-links dt: var(--size-2xs)',
@@ -3059,5 +3057,34 @@ describe('the record cards (63.4)', () => {
     const name = onlyRule('.page .rr-name');
     expect(name.get('line-height')).toBe('1.2');
     expect(name.get('letter-spacing')).toBe('var(--tracking-short)');
+  });
+});
+
+describe('the home after the user feedback of 2026-12-23', () => {
+  const WIDE = ['@container home (inline-size >= 60rem)'];
+
+  it('puts "12월" right after 이번 달 생일, not at the far end of the head', () => {
+    expect(onlyRule('.home-birthdays > .home-panel-head').get('justify-content')).toBe(
+      'flex-start',
+    );
+  });
+
+  it('makes only the words of an update line its link, not the whole row', () => {
+    expect(onlyRule('.home-updates-lines > li > a').get('justify-self')).toBe('start');
+    expect(onlyRule('.home-note-title').get('justify-self')).toBe('start');
+  });
+
+  it('lays the battle row and the bottom row on the same two columns', () => {
+    const columns = 'minmax(0, 2fr) minmax(0, 1fr)';
+    expect(
+      onlyRule('.home-battle-row:has(> .home-left):has(> .home-stack:not(:empty))', WIDE).get(
+        'grid-template-columns',
+      ),
+    ).toBe(columns);
+    expect(onlyRule('.home-bottom-row', WIDE).get('grid-template-columns')).toBe(columns);
+  });
+
+  it('never stretches the left column to follow the right stack (79.6)', () => {
+    expect(onlyRule('.home-battle-row > .home-left', WIDE).get('align-self')).toBe('start');
   });
 });

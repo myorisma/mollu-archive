@@ -199,16 +199,3 @@ export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
       })),
   };
 }
-
-/**
- * The notice open by default (71.6): the newest Korean notice with items, until the last start
- * among its items has passed; else none (-1). Not remembered.
- */
-export function openNoteIndex(notices: readonly UpdateNewsItem[], now: Date): number {
-  const index = notices.findIndex((notice) => notice.entries.length > 0);
-  if (index < 0) return -1;
-  const last = Math.max(
-    ...notices[index].entries.map((entry) => new Date(entry.startsAt).getTime()),
-  );
-  return now.getTime() < last ? index : -1;
-}

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
+import { Tag } from '../components/Tag';
 import {
   dayLabel,
   dDay,
@@ -89,9 +90,13 @@ export function HomePanel({
   );
 }
 
-/** The dashed "예상" mark after a kind tag or a title (design 62.5). */
+/** "예상" after a kind tag or a title: the shared tag, soft, muted (design 79.4). */
 function Guess() {
-  return <span className="home-guess">예상</span>;
+  return (
+    <Tag tone="muted" look="soft" size="s">
+      예상
+    </Tag>
+  );
 }
 
 /**
@@ -275,7 +280,13 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
           <details className="home-pickups-next">
             <summary>
               <span className="home-pickups-title">
-                다음 모집 예정{next.some((group) => group.state === 'forecast') && <Guess />}
+                다음 모집 예정
+                {next.some((group) => group.state === 'forecast') && (
+                  <>
+                    {' '}
+                    <Guess />
+                  </>
+                )}
               </span>
               {next.map((group) => (
                 <span className="home-pickup-sum" key={groupKey(group)}>

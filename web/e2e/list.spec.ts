@@ -786,7 +786,7 @@ test('the home, the 총력전·대결전 screen, the list and the liked filter f
       await each.setViewportSize({ width, height: 900 });
 
       await each.goto('/');
-      await expect(each.locator('.home-notice')).toBeVisible();
+      await expect(each.locator('.home-ongoing-head')).toBeVisible();
       await expectFits(each, width, `the home, ${at}`);
       await shot(each, `${theme}-home-${width}`);
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import type { Home, HomeBirthday } from '../api';
 import { ExternalIcon } from '../components/icons';
@@ -6,7 +6,7 @@ import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { homeBirthdays, mainStoryLines } from '../forecast';
 import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
-import { type NoteRow, noteBody, openNoteIndex, type UpdateNewsItem } from '../updateNote';
+import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
 import { HomePanel } from './HomeOngoing';
 
 /**
@@ -77,14 +77,13 @@ function ServerTag({ server }: { server: 'kr' | 'jp' }) {
 
 /**
  * 업데이트 소식 (design 71.5, home update news plan 3.4): one block per server, 한국 then 일본: the
- * server tag and "공지 게시판 ›" to its official board, then up to three official notices, newest
+ * server tag and "공식 공지 게시판" to its official board, then up to three official notices, newest
  * first, each the date and the title as it is (one line, cut with "…", the whole title in `title`
  * and the link's name), opening in a new tab. A server with none keeps its head and says so.
- * A Korean notice with schedule items under its address opens into them instead (71.6).
+ * A Korean notice with schedule items under its address also opens into them (71.6), closed at
+ * first (user 2026-12-23: "드롭다운 기본으로 모두 닫아놔").
  */
 export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date }) {
-  // Decided once per load (71.6): a notice whose last start passes while the page is open stays as it is.
-  const [openIndex] = useState(() => openNoteIndex(news.kr, now));
   return (
     <HomePanel id="home-updates" title="업데이트 소식" className="home-updates">
       <div className="home-updates-cols">
@@ -104,17 +103,18 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  공지 게시판 ›<span className="visually-hidden"> (새 탭)</span>
+                  <ExternalIcon />
+                  공식 공지 게시판<span className="visually-hidden"> (새 탭)</span>
                 </a>
               </div>
               {notices.length === 0 ? (
                 <p className="home-updates-empty">아직 올린 공지가 없습니다.</p>
               ) : (
                 <ul className="home-updates-lines">
-                  {notices.map((notice, index) =>
+                  {notices.map((notice) =>
                     server.key === 'kr' && notice.entries.length > 0 ? (
                       <li key={notice.sourceUrl} className="home-note-line">
-                        <UpdateNote notice={notice} open={index === openIndex} now={now} />
+                        <UpdateNote notice={notice} now={now} />
                       </li>
                     ) : (
                       <li key={notice.sourceUrl}>
@@ -145,22 +145,42 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
 }
 
 /**
- * A Korean notice with items (71.6): a native disclosure whose summary is the date, the official
- * title as plain text (whole in `title` and in the name), "{n}개" and a chevron; open, the 점검
- * line, the items grouped under their start, and "공식 공지" to the notice.
+ * A Korean notice with items (71.6): the date, the official title as the link to the notice (a new
+ * tab, whole in `title` and in the name, as on a plain line), then its own toggle, "{n}개" and a
+ * chevron (user 2026-12-23: "드롭다운 있는 메뉴도 폰트를 누르면 아웃링크로 보내"); open, the 점검
+ * line and the items grouped under their start (design 79.3). Closed on load.
  */
-function UpdateNote({ notice, open, now }: { notice: UpdateNewsItem; open: boolean; now: Date }) {
+function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
   const body = noteBody(notice, now);
   return (
-    <details className="home-note" open={open}>
-      <summary>
+    <div className="home-note">
+      <div className="home-note-head">
         <time dateTime={notice.noticeDate}>{monthDay(notice.noticeDate)}</time>
-        <span className="home-note-title" title={notice.title}>
-          {notice.title}
-        </span>
-        <span className="home-note-count">{notice.entries.length}개</span>
-      </summary>
-      <div className="home-note-body">
+        <a
+          className="home-note-title"
+          href={notice.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={notice.title}
+        >
+          <span className="home-updates-title">{notice.title}</span>
+          <ExternalIcon />
+          <span className="visually-hidden"> (새 탭)</span>
+        </a>
+        <button
+          type="button"
+          className="link-button home-note-toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          aria-label={`항목 ${notice.entries.length}개`}
+          onClick={() => setOpen((was) => !was)}
+        >
+          <span className="home-note-count">{notice.entries.length}개</span>
+        </button>
+      </div>
+      <div id={bodyId} className="home-note-body" hidden={!open}>
         {body.maintenance.map((window) => (
           <p key={window} className="home-note-maint">
             <span className="home-note-maint-k">점검</span>
@@ -177,18 +197,8 @@ function UpdateNote({ notice, open, now }: { notice: UpdateNewsItem; open: boole
             </ul>
           </section>
         ))}
-        <a
-          className="home-note-src"
-          href={notice.sourceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          공식 공지
-          <ExternalIcon />
-          <span className="visually-hidden"> (새 탭)</span>
-        </a>
       </div>
-    </details>
+    </div>
   );
 }
 
@@ -277,6 +287,9 @@ function chapterKeyArt(url: string | null | undefined): string | undefined {
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
+  // A line one server lacks stays reserved, empty, so both date lines sit level (design 79.2).
+  const reserveTitle = lines.some((line) => line.title);
+  const reserveOriginal = lines.some((line) => line.original);
   return (
     <HomePanel
       id="home-story"
@@ -300,15 +313,27 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
                   ))}
                 </span>
                 <b title={line.name}>{line.name}</b>
-                {line.title && (
+                {line.title ? (
                   <span className="home-story-title" title={line.title}>
                     “{line.title}”
                   </span>
+                ) : (
+                  reserveTitle && (
+                    <span className="home-story-title" aria-hidden="true">
+                      {'\u00a0'}
+                    </span>
+                  )
                 )}
-                {line.original && (
+                {line.original ? (
                   <span className="home-story-original" lang="ja" title={line.original}>
                     {line.original}
                   </span>
+                ) : (
+                  reserveOriginal && (
+                    <span className="home-story-original" aria-hidden="true">
+                      {'\u00a0'}
+                    </span>
+                  )
                 )}
                 <small>
                   <span>{line.date}</span> · <span>{line.ago}</span>
