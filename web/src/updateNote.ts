@@ -1,6 +1,12 @@
 import type { ArmorType, Home, ScheduleEntry, ScheduleKind } from './api';
 import { dayLabel, kindTone, seoulYear } from './forecast';
-import { ARMOR_TYPE_LABELS, DRILL_NAMES, KIND_LABELS, TERRAIN_LABELS } from './labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CAMPAIGN_AREA_LABELS,
+  DRILL_NAMES,
+  KIND_LABELS,
+  TERRAIN_LABELS,
+} from './labels';
 import { mainStoryLabel } from './scheduleText';
 
 // 업데이트 소식's Korean notice opened into its items (direction.md 71.6; home update news plan
@@ -22,6 +28,7 @@ const KIND_ORDER: readonly ScheduleKind[] = [
   'multi_floor_raid',
   'pickup',
   'tactical_challenge',
+  'campaign',
   'other',
 ];
 
@@ -148,8 +155,13 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
       return { ...base, name: `시즌 ${entry.season}` };
     case 'other':
       return { ...base, name: entry.label };
-    case 'maintenance':
     case 'campaign':
+      return {
+        ...base,
+        name: entry.areas.map((area) => CAMPAIGN_AREA_LABELS[area]).join(' / '),
+        sub: `${entry.multiplier}배`,
+      };
+    case 'maintenance':
       return base;
   }
 }

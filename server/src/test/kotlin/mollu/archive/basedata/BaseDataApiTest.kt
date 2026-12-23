@@ -24,6 +24,7 @@ import mollu.archive.recruitment.StackScope
 import mollu.archive.recruitment.StudentKind
 import mollu.archive.recruitment.WarningCode
 import mollu.archive.report.ReportReason
+import mollu.archive.schedule.CampaignArea
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastGroup
@@ -836,6 +837,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     BossAttackType.entries,
                     // A main story chapter's half (spec 6.2 v1.219).
                     MainStoryHalf.entries,
+                    // A campaign entry's areas (spec 6.2 v1.283).
+                    CampaignArea.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
