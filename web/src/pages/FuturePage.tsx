@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useLayoutEffect,
@@ -19,6 +20,7 @@ import {
   type DatePart,
   dateCell,
   eventName,
+  eventNameLines,
   FALLBACK_NOTE,
   groupForecast,
   INTRO,
@@ -429,7 +431,7 @@ function Banner({ src }: { src: string }) {
 function NameLine({ item }: { item: ForecastItem }) {
   switch (item.kind) {
     case 'event':
-      return item.event ? <span className="future-name">{eventName(item.event)}</span> : null;
+      return item.event ? <EventName event={item.event} /> : null;
     case 'time_attack':
       // A fallback line names its drills on one line (43.4); a dated drill is a card (52.1).
       return item.startsBy ? (
@@ -455,36 +457,70 @@ function NameLine({ item }: { item: ForecastItem }) {
  */
 function FitName({ text }: { text: string }) {
   const name = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const element = name.current;
-    if (!element) return;
-    const step = () => {
-      element.classList.remove('is-step');
-      if (element.scrollWidth > element.clientWidth) element.classList.add('is-step');
-      if (element.scrollWidth > element.clientWidth) element.title = text;
-      else element.removeAttribute('title');
-    };
-    step();
-    // A font that arrives after this measure changes the width but not the box: measure again.
-    let live = true;
-    const fonts = typeof document.fonts === 'object' ? document.fonts : null;
-    fonts?.ready.then(() => {
-      if (live) step();
-    });
-    fonts?.addEventListener('loadingdone', step);
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(step) : null;
-    observer?.observe(element);
-    return () => {
-      live = false;
-      fonts?.removeEventListener('loadingdone', step);
-      observer?.disconnect();
-    };
-  }, [text]);
+  useMeasure(name, text, fitStep);
   return (
     <span ref={name} className="future-name future-fit">
       {text}
     </span>
   );
+}
+
+/**
+ * An event's name on two lines (direction.md 77): the main name with its run mark, then the
+ * subtitle; each line one line, cut with "…", the whole name in `title` while a line is cut.
+ */
+function EventName({ event }: { event: NonNullable<ForecastItem['event']> }) {
+  const name = useRef<HTMLSpanElement>(null);
+  const whole = eventName(event);
+  const { first, second } = eventNameLines(event);
+  useMeasure(name, whole, titleIfCut);
+  return (
+    <span ref={name} className="future-name">
+      <span className="future-line">{first}</span>
+      {second && <span className="future-line is-sub">{second}</span>}
+    </span>
+  );
+}
+
+function fitStep(element: HTMLElement, text: string) {
+  element.classList.remove('is-step');
+  if (element.scrollWidth > element.clientWidth) element.classList.add('is-step');
+  if (element.scrollWidth > element.clientWidth) element.title = text;
+  else element.removeAttribute('title');
+}
+
+function titleIfCut(element: HTMLElement, whole: string) {
+  const cut = [...element.children].some((line) => line.scrollWidth > line.clientWidth);
+  if (cut) element.title = whole;
+  else element.removeAttribute('title');
+}
+
+/** Runs [step] on mount, on a size change and once the fonts load, again when [text] changes. */
+function useMeasure(
+  ref: RefObject<HTMLElement | null>,
+  text: string,
+  step: (element: HTMLElement, text: string) => void,
+) {
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const run = () => step(element, text);
+    run();
+    // A font that arrives after this measure changes the width but not the box: measure again.
+    let live = true;
+    const fonts = typeof document.fonts === 'object' ? document.fonts : null;
+    fonts?.ready.then(() => {
+      if (live) run();
+    });
+    fonts?.addEventListener('loadingdone', run);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(run) : null;
+    observer?.observe(element);
+    return () => {
+      live = false;
+      fonts?.removeEventListener('loadingdone', run);
+      observer?.disconnect();
+    };
+  }, [ref, text, step]);
 }
 
 /** Who opened the intro: a mouse resting on the button, or a click (a press, Enter or Space). */

@@ -5,6 +5,7 @@ import {
   dateCell,
   dayLabel,
   eventName,
+  eventNameLines,
   groupForecast,
   isNewPickup,
   kindOnly,
@@ -15,6 +16,7 @@ import {
   placeInRows,
   raidCard,
   seoulYear,
+  splitEventName,
   statusLine,
   studentName,
   timeline,
@@ -195,6 +197,45 @@ describe('the name line', () => {
     expect(eventName({ ...base, runType: 'rerun', name: '이름' })).toBe('이름 · 복각');
     expect(eventName({ ...base, runType: 'permanent', name: '이름' })).toBe('이름 · 상시 개방');
     expect(eventName({ ...base, runType: 'first', name: null })).toBe('이벤트 9001');
+  });
+
+  // direction.md 77: the subtitle is the last " ~…~" (or " ～…～") part at the very end.
+  it('splits off the subtitle that closes the name, with either tilde', () => {
+    expect(splitEventName('시험 이벤트 ~가짜의 부제~')).toEqual({
+      main: '시험 이벤트',
+      subtitle: '~가짜의 부제~',
+    });
+    expect(splitEventName('It’s our Test! ～가짜 부제!～')).toEqual({
+      main: 'It’s our Test!',
+      subtitle: '～가짜 부제!～',
+    });
+    // The last such part when there are two.
+    expect(splitEventName('앞 ~하나~ ~둘~')).toEqual({ main: '앞 ~하나~', subtitle: '~둘~' });
+  });
+
+  it('keeps one line when the marks differ, a tilde is inside, or nothing is left before it', () => {
+    const one = (name: string) => ({ main: name, subtitle: null });
+    expect(splitEventName('시험 이벤트 ~부제～')).toEqual(one('시험 이벤트 ~부제～'));
+    expect(splitEventName('시험 ~ 이벤트')).toEqual(one('시험 ~ 이벤트'));
+    expect(splitEventName('시험~부제~')).toEqual(one('시험~부제~'));
+    expect(splitEventName('~부제만~')).toEqual(one('~부제만~'));
+    expect(splitEventName('2부 Vol.2 시험 편 1장 후반')).toEqual(one('2부 Vol.2 시험 편 1장 후반'));
+  });
+
+  it('puts the run mark on the first line, never the subtitle', () => {
+    const base = { eventId: 9001, bannerUrl: null, enterUrl: null };
+    expect(eventNameLines({ ...base, runType: 'rerun', name: '시험 ~부제~' })).toEqual({
+      first: '시험 · 복각',
+      second: '~부제~',
+    });
+    expect(eventNameLines({ ...base, runType: 'permanent', name: 'Test-Bing!' })).toEqual({
+      first: 'Test-Bing! · 상시 개방',
+      second: null,
+    });
+    expect(eventNameLines({ ...base, runType: 'first', name: null })).toEqual({
+      first: '이벤트 9001',
+      second: null,
+    });
   });
 
   it('shows the kind tag alone for a confirmed item without its detail ID', () => {

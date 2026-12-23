@@ -263,10 +263,33 @@ export function kindOnly(item: ForecastItem): boolean {
 
 /** An event's name as the row writes it: "{이름} · 복각", or "이벤트 {번호}" without a name. */
 export function eventName(event: NonNullable<ForecastItem['event']>): string {
-  const name = event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
-  if (event.runType === 'rerun') return `${name} · 복각`;
-  if (event.runType === 'permanent') return `${name} · 상시 개방`;
-  return name;
+  return `${eventTitle(event)}${runMark(event)}`;
+}
+
+function runMark(event: NonNullable<ForecastItem['event']>): string {
+  if (event.runType === 'rerun') return ' · 복각';
+  if (event.runType === 'permanent') return ' · 상시 개방';
+  return '';
+}
+
+/**
+ * The subtitle of an event name (direction.md 77): its last part that starts with "~" or "～"
+ * after a space and ends with the same mark at the very end. Without one, the whole name is main.
+ */
+export function splitEventName(name: string): { main: string; subtitle: string | null } {
+  const mark = name.at(-1);
+  const open = mark === '~' || mark === '～' ? name.lastIndexOf(` ${mark}`, name.length - 4) : -1;
+  const main = open < 0 ? '' : name.slice(0, open).trim();
+  return main ? { main, subtitle: name.slice(open + 1) } : { main: name, subtitle: null };
+}
+
+/** The 미래시's two name lines (77): the main name with the run mark, then the subtitle or null. */
+export function eventNameLines(event: NonNullable<ForecastItem['event']>): {
+  first: string;
+  second: string | null;
+} {
+  const { main, subtitle } = splitEventName(eventTitle(event));
+  return { first: `${main}${runMark(event)}`, second: subtitle };
 }
 
 /** The event's name without the run mark, for the banner's fallback card. */

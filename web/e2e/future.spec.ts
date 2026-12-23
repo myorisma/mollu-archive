@@ -2309,3 +2309,106 @@ for (const theme of THEMES) {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+// direction.md 77: an event name is two single lines, the main name with its run mark, then the
+// "~…~" subtitle at 14px Medium, muted. Made-up names as long as the longest real ones: line 1
+// "우리는 오컬트 연구회! · 복각", line 2 "~에라의 야망과 정의의 자격~", and the 44-character
+// "Code: BOX …" name (63.0), whose long main name and subtitle are the widest pair.
+const TWO_LINE_NAMES = {
+  longest: { name: '가짜는 오컬트 시험회! ~가짜의 야망과 시험의 자격~', runType: 'rerun' },
+  codeBox: {
+    name: 'Code: BOX 가짜학원에 다가오는 그림자 ~두 가지의 시험과 세 가지 정답~',
+    runType: 'first',
+  },
+  plain: { name: 'Test-Bing!', runType: 'permanent' },
+} as const;
+
+function twoLineForecast() {
+  const forecast = sampleForecast();
+  Object.values(TWO_LINE_NAMES).forEach(({ name, runType }, index) => {
+    forecast.items.push(
+      item({
+        kind: 'event',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-29T02:00:00Z',
+        event: { eventId: 9800 + index, runType, name, bannerUrl: null, enterUrl: null },
+      }),
+    );
+  });
+  return forecast;
+}
+
+for (const theme of THEMES) {
+  for (const width of [1920, 1280, 390, 320]) {
+    test(`at ${width} in ${theme} an event name is two single lines, the subtitle under it`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: twoLineForecast() }));
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      await waitForRows(page);
+      await page.evaluate(() => document.fonts.ready);
+
+      const measure = (eventName: string) =>
+        page.locator('.future-name', { hasText: eventName }).evaluate((element) =>
+          [...element.children].map((line) => {
+            const style = getComputedStyle(line);
+            return {
+              text: line.textContent,
+              lines: line.getClientRects().length,
+              height: line.getBoundingClientRect().height,
+              lineHeight: Number.parseFloat(style.lineHeight),
+              cut: line.scrollWidth > line.clientWidth,
+              size: style.fontSize,
+              weight: style.fontWeight,
+              color: style.color,
+              title: element.getAttribute('title'),
+            };
+          }),
+        );
+      const longest = await measure('가짜는 오컬트 시험회!');
+      const codeBox = await measure('Code: BOX');
+      const plain = await measure('Test-Bing!');
+      console.log(`MEASURE ${width} ${theme}: ${JSON.stringify({ longest, codeBox })}`);
+
+      // The longest real-length pair: two lines, the run mark on line 1, nothing cut, no title.
+      expect(longest.map((line) => line.text)).toEqual([
+        '가짜는 오컬트 시험회! · 복각',
+        '~가짜의 야망과 시험의 자격~',
+      ]);
+      expect(longest.map((line) => line.cut)).toEqual([false, false]);
+      expect(longest[0].title).toBeNull();
+      expect(longest.map((line) => [line.size, line.weight])).toEqual([
+        ['18px', '700'],
+        ['14px', '500'],
+      ]);
+      expect(longest[1].color).not.toBe(longest[0].color);
+      // Each line is one line, also when cut.
+      for (const line of [...longest, ...codeBox, ...plain]) {
+        expect(line.lines).toBe(1);
+        expect(line.height).toBeLessThan(line.lineHeight * 1.5);
+      }
+
+      // The "Code: BOX …" name: where a line is cut it ends in "…" and the whole name is the title.
+      expect(codeBox.map((line) => line.text)).toEqual([
+        'Code: BOX 가짜학원에 다가오는 그림자',
+        '~두 가지의 시험과 세 가지 정답~',
+      ]);
+      if (codeBox.some((line) => line.cut))
+        expect(codeBox[0].title).toBe(TWO_LINE_NAMES.codeBox.name);
+      else expect(codeBox[0].title).toBeNull();
+
+      // No subtitle: one line, no reserved second line.
+      expect(plain.map((line) => line.text)).toEqual(['Test-Bing! · 상시 개방']);
+
+      // No sideways scroll.
+      const scrollX = await page.evaluate(() => {
+        window.scrollTo(9999, window.scrollY);
+        return window.scrollX;
+      });
+      expect(scrollX).toBe(0);
+    });
+  }
+}
