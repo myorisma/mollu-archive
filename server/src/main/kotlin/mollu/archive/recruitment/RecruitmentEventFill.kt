@@ -34,7 +34,10 @@ class RecruitmentEventFill(
         val notFound: Int = 0,
     )
 
-    /** The CLI (`fill-recruitment-events`): exit 0 when the file was read and filled, 1 otherwise. */
+    /**
+     * The CLI (`fill-recruitment-events`): exit 0 when the file was read and the run finished (also with
+     * 0 filled or with conflicts), 1 otherwise.
+     */
     @Transactional
     fun run(location: String = RecruitmentBannerImport.LOCATION): Int {
         val rows =
