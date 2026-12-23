@@ -83,6 +83,7 @@ function home(
     mainStory: story,
     tacticalChallengeNext: null,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
+    campaigns: [],
   };
 }
 

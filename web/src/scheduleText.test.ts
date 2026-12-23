@@ -168,6 +168,20 @@ describe('entryText', () => {
       '시로코, 학생 99999 · 복각 · 이벤트와 같이',
     ],
     [{ kind: 'other', startsAt: START, endsAt: END, label: '출석 이벤트' }, '출석 이벤트'],
+    [
+      {
+        kind: 'campaign',
+        startsAt: START,
+        endsAt: END,
+        areas: ['bounty', 'scrimmage'],
+        multiplier: 3,
+      },
+      '현상수배 / 학원교류회 · 3배',
+    ],
+    [
+      { kind: 'campaign', startsAt: START, endsAt: END, areas: ['mission_normal'], multiplier: 2 },
+      '임무(Normal) · 2배',
+    ],
   ])('%j', (entry, words) => {
     expect(entryText(entry, NAMES)).toBe(words);
   });

@@ -73,6 +73,7 @@ object ScheduleJson {
             ScheduleKind.PICKUP -> PickupDetails::class.java
             ScheduleKind.TACTICAL_CHALLENGE -> TacticalChallengeDetails::class.java
             ScheduleKind.MAINTENANCE -> MaintenanceDetails::class.java
+            ScheduleKind.CAMPAIGN -> CampaignDetails::class.java
             ScheduleKind.OTHER -> OtherDetails::class.java
         }
 
@@ -88,6 +89,7 @@ object ScheduleJson {
             is PickupDetails -> ScheduleKind.PICKUP
             is TacticalChallengeDetails -> ScheduleKind.TACTICAL_CHALLENGE
             MaintenanceDetails -> ScheduleKind.MAINTENANCE
+            is CampaignDetails -> ScheduleKind.CAMPAIGN
             is OtherDetails -> ScheduleKind.OTHER
         }
 

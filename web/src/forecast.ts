@@ -253,8 +253,9 @@ export function kindOnly(item: ForecastItem): boolean {
       return !item.label;
     case 'tactical_challenge':
       return !item.tacticalChallenge;
-    // The period is the whole window.
+    // The period is the whole window; a campaign is not a 미래시 item (spec 4.1).
     case 'maintenance':
+    case 'campaign':
       return false;
     case 'pickup':
       return item.students.length === 0;
@@ -643,6 +644,7 @@ export function shortName(item: ForecastItem): string {
     // Neither is drawn on the 미래시 (spec 4.1, plan 5).
     case 'tactical_challenge':
     case 'maintenance':
+    case 'campaign':
       return KIND_LABELS[item.kind];
   }
 }

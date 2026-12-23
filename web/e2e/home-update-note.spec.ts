@@ -129,6 +129,7 @@ function home(jp: 'three' | 'none' = 'three'): Home {
     mainStory: { kr: null, jp: null },
     tacticalChallengeNext: null,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
+    campaigns: [],
   };
 }
 

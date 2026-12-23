@@ -222,6 +222,17 @@ class ScheduleDraftCheck(
             // The period is the whole window; its end is required by [mayHaveNoEnd].
             is ScheduleEntryInput.Maintenance -> {}
 
+            is ScheduleEntryInput.Campaign -> {
+                if (entry.areas.isEmpty()) refuse(ScheduleReason.INVALID_VALUE, "$at/areas")
+                val seen = mutableSetOf<CampaignArea>()
+                entry.areas.forEachIndexed { i, area ->
+                    if (!seen.add(area)) refuse(ScheduleReason.DUPLICATE_ID, "$at/areas/$i")
+                }
+                if (entry.multiplier !in CampaignDetails.MULTIPLIERS) {
+                    refuse(ScheduleReason.NUMBER_OUT_OF_RANGE, "$at/multiplier")
+                }
+            }
+
             is ScheduleEntryInput.Other -> {
                 val label = entry.label
                 val ok =
@@ -371,6 +382,10 @@ class ScheduleDraftCheck(
 
             is ScheduleEntryInput.Maintenance -> {
                 MaintenanceDetails
+            }
+
+            is ScheduleEntryInput.Campaign -> {
+                CampaignDetails(entry.areas, entry.multiplier)
             }
 
             is ScheduleEntryInput.Other -> {
