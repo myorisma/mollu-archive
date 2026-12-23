@@ -445,7 +445,8 @@ for (const theme of THEMES) {
         );
         await page.goto('/');
         const panel = page.locator('.home-story');
-        await expect(panel.locator('.home-story-original')).toHaveText(
+        // The other row's empty original is an aria-hidden spacer that keeps the rows level.
+        await expect(panel.locator('.home-story-original:not([aria-hidden])')).toHaveText(
           'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
         );
         // No chapter key art in these rows: the 16:9 plates, never the volume banner (71.4).
