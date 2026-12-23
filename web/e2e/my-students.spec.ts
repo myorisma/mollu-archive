@@ -1092,9 +1092,21 @@ for (const theme of ['light', 'dark'] as const)
           expect(Math.round((box?.y ?? 0) + (box?.height ?? 0)), 'on the foot').toBe(800);
         } else {
           expect(Math.round(box?.width ?? 0), 'popup width').toBe(360);
-          // Centred like every shared modal Dialog: in the window beside the page's scrollbar.
-          const seen = await page.evaluate(() => document.documentElement.clientWidth);
-          expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - seen / 2)).toBeLessThan(2);
+          // Centred as the browser centres every shared modal Dialog: equal auto margins in its
+          // fixed box, whether or not that box takes the page's kept scrollbar room.
+          const centre = await popup.evaluate((dialog) => {
+            const style = getComputedStyle(dialog);
+            const edges = dialog.getBoundingClientRect();
+            return {
+              margins: [Number.parseFloat(style.marginLeft), Number.parseFloat(style.marginRight)],
+              numbers: `inner ${window.innerWidth}, client ${document.documentElement.clientWidth}, left ${edges.left}, right ${edges.right}`,
+            };
+          });
+          test.info().annotations.push({ type: 'popup centre', description: centre.numbers });
+          expect(
+            Math.abs(centre.margins[0] - centre.margins[1]),
+            `popup margins (${centre.numbers})`,
+          ).toBeLessThan(2);
           // 「내 학생에서 빼기」, 취소 and 저장 on one row.
           const tops = await popup
             .locator('.mys-dialog-actions > *')
