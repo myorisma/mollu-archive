@@ -12,6 +12,7 @@ import { AccountProvider } from './account';
 import { IconsProvider } from './components/GameIcons';
 import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
+import { RECRUITMENT_GUIDE_PATH } from './components/recruitment/GuideLink';
 import { SiteFrame } from './components/SiteFrame';
 import { tidyPath } from './navigation';
 import { NEWS_PATH } from './news';
@@ -32,6 +33,7 @@ import { NewTacticPage } from './pages/NewTacticPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
+import { RecruitmentGuidePage } from './pages/RecruitmentGuidePage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
 import { ReferencesPage } from './pages/ReferencesPage';
 import { StudentBookPage } from './pages/StudentBookPage';
@@ -119,6 +121,12 @@ export const routes: RouteObject[] = [
       { path: 'me/recruitment', caseSensitive: true, element: <RecruitmentPage /> },
       { path: 'me/recruitment/new', caseSensitive: true, element: <RecruitmentFormPage /> },
       { path: 'me/recruitment/:bannerId', caseSensitive: true, element: <RecruitmentFormPage /> },
+      // Public and not in the sidebar: reached from 내 모집 기록 and /references (plan 2026-12-22 9).
+      {
+        path: RECRUITMENT_GUIDE_PATH.slice(1),
+        caseSensitive: true,
+        element: <RecruitmentGuidePage />,
+      },
       { path: 'terms', caseSensitive: true, element: <TermsPage /> },
       { path: 'privacy', caseSensitive: true, element: <PrivacyPage /> },
       { path: 'inquiry', caseSensitive: true, element: <InquiryPage /> },
