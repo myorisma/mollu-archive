@@ -207,8 +207,8 @@ function useWide(element: RefObject<HTMLElement | null>): boolean {
 
 /** The window height part 1 leaves when fixed (68.17), as in student-detail.css. */
 const STICKY_LESS = 48;
-/** The least height of the 전신 frame in the fixed part: 15rem. */
-const FRAME_MIN = 240;
+/** The least height of the 전신 frame in the fixed part, in rem. */
+const FRAME_MIN_REM = 15;
 
 /**
  * Whether [node] fits the window with its 전신 frame at least FRAME_MIN high; while it does not
@@ -221,11 +221,16 @@ function useFitsWindow(node: HTMLElement | null, active: boolean): boolean {
     const check = () => {
       const frame = node.querySelector<HTMLElement>('.sd-zoom');
       const rest = node.scrollHeight - (frame?.offsetHeight ?? 0);
-      setFits(rest + FRAME_MIN + STICKY_LESS <= window.innerHeight);
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      setFits(rest + FRAME_MIN_REM * rem + STICKY_LESS <= window.innerHeight);
     };
     check();
     const observer = new ResizeObserver(check);
     observer.observe(node);
+    // Fixed, the part keeps its height while a 폼 swap or a costume changes the identity block:
+    // follow that block too, or a taller one would stay fixed and cut off.
+    const identity = node.querySelector('.sd-identity');
+    if (identity) observer.observe(identity);
     window.addEventListener('resize', check);
     return () => {
       observer.disconnect();
@@ -414,8 +419,8 @@ function FullPicture({ student }: { student: StudentDetail }) {
 }
 
 /**
- * The h1 (68.21): the full name, the 이격 word muted, then the 모집 유형 tag; read as "쿠로사키
- * 코유키(수영복), 한정". One line always: xl, then lg where it overflows, then "…" with the full
+ * The h1 (68.21): the full name, the 이격 word muted, then the 모집 유형 tag; read without brackets
+ * as "쿠로사키 코유키 수영복, 한정". One line always: xl, then lg where it overflows, then "…" with the full
  * name in `title` (useNameFit).
  */
 function StudentHeading({
@@ -432,7 +437,11 @@ function StudentHeading({
   useNameFit(heading, full);
   return (
     <h1 ref={heading} tabIndex={-1} className="sd-name">
-      <span className="visually-hidden">{variant ? `${base} ${variant.slice(1, -1)}` : base}</span>
+      {/* The comma sits in the same hidden text: one after the tag box would gain a space. */}
+      <span className="visually-hidden">
+        {variant ? `${base} ${variant.slice(1, -1)}` : base}
+        {kind && ', '}
+      </span>
       <span className="sd-base" aria-hidden="true">
         {base}
       </span>
@@ -443,7 +452,6 @@ function StudentHeading({
       )}
       {kind && (
         <span className="sd-tags">
-          <span className="visually-hidden">, </span>
           <KindTag kind={kind} />
         </span>
       )}
@@ -494,7 +502,8 @@ function SoonLine({ releasedOn }: { releasedOn: string | null | undefined }) {
         <path d="M9 5v4.5l3 1.5" />
       </svg>
       <b>출시 예정{day && ` ${day}`}</b>
-      <span>한국 서버에 아직 없는 학생</span>
+      <span className="visually-hidden">, </span>
+      <span title="한국 서버에 아직 없는 학생">한국 서버에 아직 없는 학생</span>
     </p>
   );
 }
@@ -538,7 +547,9 @@ function SchoolLine({ student }: { student: StudentDetail }) {
         <>
           <span aria-hidden="true"> · </span>
           <span className="visually-hidden">, </span>
-          <span className="sd-club">{club}</span>
+          <span className="sd-club" title={club}>
+            {club}
+          </span>
         </>
       )}
     </p>
@@ -580,6 +591,7 @@ function TypePair({ student }: { student: StudentDetail }) {
         kind="공격 타입"
         word={BOSS_ATTACK_LABELS[student.attackType]}
       />
+      <span className="visually-hidden">, </span>
       <TypeBadge
         color={TYPE_COLORS[student.defenseType]}
         icon={icons?.type.defense ?? null}

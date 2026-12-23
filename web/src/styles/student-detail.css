@@ -389,8 +389,8 @@
 /* The school line (68.21): the emblem in ink, the school Bold, the club muted. */
 .sd-school-line {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 6px;
+  gap: 6px;
+  white-space: nowrap;
   align-items: center;
   margin: -4px 0 0;
   font-size: var(--size-sm);
@@ -403,9 +403,13 @@
   background-color: var(--ink);
 }
 
+/* A long club ends in "…" with its name in title, so the line stays one. */
 .sd-club {
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-muted);
   font-weight: 500;
+  text-overflow: ellipsis;
 }
 
 /* The type pair (68.21): 34px, md, 8px corners, the two sharing the width. */
@@ -806,7 +810,7 @@
   flex-wrap: nowrap;
 }
 
-.sd-step > .segment {
+.segments.is-plate.sd-step > .segment {
   flex: none;
   min-width: 34px;
   min-height: 36px;
@@ -815,16 +819,40 @@
   font-weight: 700;
 }
 
-.sd-step > button.segment[aria-disabled="true"] {
+.segments.is-plate.sd-step > button.segment[aria-disabled="true"] {
   color: var(--sub-off);
   cursor: default;
 }
 
-.sd-step > button.segment[aria-disabled="true"]:hover {
+.segments.is-plate.sd-step > button.segment[aria-disabled="true"]:hover {
   background: none;
 }
 
-.sd-step > .sd-step-value {
+/* − and + as 2px bars, 12px wide, centred by the part's layout. */
+.sd-step-mark {
+  position: relative;
+  width: 12px;
+  height: 2px;
+  background: currentColor;
+  forced-color-adjust: none;
+}
+
+.sd-step-mark.is-plus::after {
+  content: "";
+  position: absolute;
+  inset: -5px 5px;
+  background: currentColor;
+}
+
+/* A press area 44px high round every end, whatever its drawn height (rules.md 2). */
+.sd-step-hit {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.segments.is-plate.sd-step > .sd-step-value {
   gap: 0;
   min-width: 2.75rem;
   padding: 0 6px;
@@ -853,20 +881,20 @@
   outline: none;
 }
 
-.sd-field.is-small .sd-step > .segment {
+.sd-field.is-small .segments.is-plate.sd-step > .segment {
   min-width: 28px;
   min-height: 30px;
   font-size: var(--size-xs);
 }
 
-.sd-field.is-small .sd-step > .sd-step-value {
+.sd-field.is-small .segments.is-plate.sd-step > .sd-step-value {
   min-width: 2.5rem;
 }
 
 /* Touch: 44px; 레벨 and 인연 side by side, 성급 under them, 능력 개방 as three "label | stepper". */
 @media (width < 40rem) {
-  .sd-step > .segment,
-  .sd-field.is-small .sd-step > .segment {
+  .segments.is-plate.sd-step > .segment,
+  .sd-field.is-small .segments.is-plate.sd-step > .segment {
     min-width: 44px;
     min-height: 44px;
   }
@@ -953,15 +981,17 @@
   line-height: 1.1;
 }
 
+/* On the narrow page only: in three parts, part 2 is its own 34rem container. */
 @container sd (inline-size < 40rem) {
-  .sd-stats:not(.is-lead) {
+  .sd:not(.is-wide) .sd-stats:not(.is-lead) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /* 장비 (68.18): every item in one row of flat --fog tiles; each tile its icon, slot, tier
    stepper, name on one line and its own bonuses stacked. The row's tiles grow to the longest
-   list. Under 40rem two to a row. */
+   list. On the narrow page under 40rem two to a row, under 22rem one (AI pick: two 44px stepper
+   ends and the value need about 128px). */
 .sd-items {
   display: grid;
   grid-template-columns: repeat(var(--items, 4), minmax(0, 1fr));
@@ -972,8 +1002,24 @@
 }
 
 @container sd (inline-size < 40rem) {
-  .sd-items {
+  .sd:not(.is-wide) .sd-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container sd (inline-size < 22rem) {
+  .sd:not(.is-wide) .sd-items {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sd-quiet {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  /* 레벨 and 인연 one above the other: two 128px steppers do not fit side by side (AI pick). */
+  .sd:not(.is-wide) .sd-growth {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1309,7 +1355,11 @@
 }
 
 :root[data-theme="dark"] .sd-school .sd-school-emblem {
-  background-color: color-mix(in srgb, var(--school, var(--school-etc)) 55%, #fff);
+  background-color: color-mix(
+    in srgb,
+    var(--school, var(--school-etc)) 55%,
+    var(--school-emblem-lift)
+  );
 }
 
 .sd-school-name {
@@ -1424,6 +1474,10 @@
 }
 
 @media (forced-colors: active) {
+  .segments.is-plate.sd-step > button.segment[aria-disabled="true"] {
+    color: GrayText;
+  }
+
   .sd-tab[aria-selected="true"] {
     border-bottom-color: Highlight;
   }

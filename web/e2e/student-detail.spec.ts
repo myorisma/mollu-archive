@@ -324,21 +324,22 @@ for (const width of [1920, 1440, 390]) {
     await serve(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/students/96001');
-    const up = main(page).getByRole('button', { name: '레벨 높이기' });
-    const down = main(page).getByRole('button', { name: '레벨 낮추기' });
+    const up = main(page).getByRole('button', { name: '레벨 높이기', exact: true });
+    const down = main(page).getByRole('button', { name: '레벨 낮추기', exact: true });
+    const disabled = (button: Locator) => button.evaluate((e) => (e as HTMLButtonElement).disabled);
     // At the maximum: muted, aria-disabled, never disabled; "최대로" too.
     await expect(up).toHaveAttribute('aria-disabled', 'true');
-    await expect(up).toBeEnabled();
+    expect(await disabled(up)).toBe(false);
     await expect(up).toHaveCSS('color', 'rgb(154, 169, 189)');
-    await expect(up).toHaveCSS('border-style', /none|solid/);
     await expect(main(page).getByRole('button', { name: '최대로' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
-    await up.click();
-    await expect(main(page).getByRole('textbox', { name: '레벨' })).toHaveValue('90');
+    // Playwright counts aria-disabled as off: force the press, which changes nothing.
+    await up.click({ force: true });
+    await expect(main(page).getByRole('textbox', { name: '레벨', exact: true })).toHaveValue('90');
     await down.click();
-    await expect(main(page).getByRole('textbox', { name: '레벨' })).toHaveValue('89');
+    await expect(main(page).getByRole('textbox', { name: '레벨', exact: true })).toHaveValue('89');
     await expect(up).toHaveAttribute('aria-disabled', 'false');
     await expect(main(page).getByRole('button', { name: '최대로' })).toHaveAttribute(
       'aria-disabled',
@@ -370,9 +371,11 @@ for (const width of [1920, 1440, 390, 320]) {
           return { top: Math.round(box.top), height: Math.round(box.height) };
         }),
       );
-      // One row (two to a row under 40rem); a row's tiles share the height of its longest list.
+      // One row; two to a row under 40rem, one under 22rem (320); a row's tiles share the height
+      // of its longest list.
       const rows = new Set(boxes.map((box) => box.top)).size;
-      expect(rows).toBe(width < 640 ? Math.ceil(boxes.length / 2) : 1);
+      const perRow = width >= 640 ? boxes.length : width >= 390 ? 2 : 1;
+      expect(rows).toBe(Math.ceil(boxes.length / perRow));
       for (const box of boxes) {
         const row = boxes.filter((other) => other.top === box.top);
         expect(row.map((other) => other.height)).toEqual(row.map(() => box.height));

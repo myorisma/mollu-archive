@@ -85,7 +85,7 @@ describe('header (68.6, 68.21)', () => {
     expect(spoken(heading())).toBe('가나 무장');
     expect(document.title).toBe('가나(무장) · 학생부 · 몰루 아카이브');
     expect(spoken(document.querySelector('.sd-types') as HTMLElement)).toBe(
-      '공격 타입 관통방어 타입 중장',
+      '공격 타입 관통, 방어 타입 중장',
     );
     expect(spoken(document.querySelector('.sd-quiet') as HTMLElement)).toBe(
       '스트라이커, 탱커, FRONT 앞',
@@ -167,7 +167,7 @@ describe('header (68.6, 68.21)', () => {
     // No 예정 in the h1 any more: the line under it says it, with no day when none is stored.
     expect(spoken(heading())).toBe('안다');
     expect(spoken(document.querySelector('.sd-soon') as HTMLElement)).toBe(
-      '출시 예정한국 서버에 아직 없는 학생',
+      '출시 예정, 한국 서버에 아직 없는 학생',
     );
     cleanup();
     serve({
@@ -664,6 +664,38 @@ describe('wide screen (user 2026-12-22)', () => {
     sized(1600, 587, 600);
     await openServed('/students/101');
     expect(document.querySelector('.sd-part1')?.classList.contains('is-sticky')).toBe(false);
+  });
+
+  it('lets go of the fixed part when a 폼 swap makes the identity block taller', async () => {
+    sized(1600, 588, 600);
+    const observed: Element[] = [];
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe(node: Element) {
+          observed.push(node);
+        }
+        disconnect() {}
+      },
+    );
+    await openServed('/students/101');
+    const part1 = document.querySelector('.sd-part1') as HTMLElement;
+    expect(part1.classList.contains('is-sticky')).toBe(true);
+    // The identity block is followed, since the fixed part keeps its own height.
+    expect(observed).toContain(part1.querySelector('.sd-identity'));
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(700);
+    await click(
+      within(screen.getByRole('group', { name: '폼' })).getByRole('link', { name: /폼 2/ }),
+    );
+    act(() => {
+      const entry = { contentRect: { width: 400, height: 600 } } as ResizeObserverEntry;
+      for (const callback of callbacks) callback([entry], {} as ResizeObserver);
+    });
+    expect(part1.classList.contains('is-sticky')).toBe(false);
   });
 
   it('keeps the tabs alone below 96rem', async () => {

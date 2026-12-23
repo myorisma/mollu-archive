@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GrowthField } from './GrowthField';
 
 // The − n + stepper (direction.md 68.18) on a made-up 1–90 level.
@@ -43,6 +43,15 @@ describe('GrowthField', () => {
     expect(button('레벨 높이기').disabled).toBe(false);
     fireEvent.click(button('레벨 높이기'));
     expect(field().value).toBe('90');
+  });
+
+  it('calls nothing at a limit', () => {
+    const onChange = vi.fn();
+    render(<GrowthField label="인연" value={50} min={1} max={50} onChange={onChange} />);
+    fireEvent.click(button('인연 높이기'));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(button('인연 낮추기'));
+    expect(onChange).toHaveBeenCalledWith(49);
   });
 
   it('draws one joined plate split in three: − | value | +', () => {

@@ -52,7 +52,7 @@ export function GrowthField({
           aria-disabled={atMin}
           onClick={() => atMin || onChange(clamp(value - 1))}
         >
-          −
+          <StepMark />
         </button>
         <span className="segment sd-step-value">
           {inner && <span aria-hidden="true">{inner}</span>}
@@ -83,12 +83,25 @@ export function GrowthField({
           aria-disabled={atMax}
           onClick={() => atMax || onChange(clamp(value + 1))}
         >
-          +
+          <StepMark plus />
         </button>
       </span>
       <span id={`${id}-range`} className="visually-hidden">
         {min}부터 {max}까지
       </span>
     </span>
+  );
+}
+
+/**
+ * The − or + of a stepper end (68.18): drawn bars centred by layout, not a glyph (a glyph sits off
+ * centre), and a press area 44px high round a 30px part (rules.md 2).
+ */
+function StepMark({ plus = false }: { plus?: boolean }) {
+  return (
+    <>
+      <span className={plus ? 'sd-step-mark is-plus' : 'sd-step-mark'} aria-hidden="true" />
+      <span className="sd-step-hit" aria-hidden="true" />
+    </>
   );
 }
