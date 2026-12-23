@@ -37,8 +37,9 @@ describe('GrowthField', () => {
     expect(field().value).toBe('49');
     fireEvent.change(field(), { target: { value: '90' } });
     fireEvent.keyDown(field(), { key: 'Enter' });
-    expect(button('레벨 높이기').disabled).toBe(true);
-    expect(button('레벨 낮추기').disabled).toBe(false);
+    expect(button('레벨 높이기').getAttribute('aria-disabled')).toBe('true');
+    expect(button('레벨 높이기').disabled).toBe(false);
+    expect(button('레벨 낮추기').hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('commits a typed number on Enter or on leaving, clamped to the range', () => {

@@ -622,7 +622,7 @@
   cursor: pointer;
 }
 
-.sd-field-step:disabled {
+.sd-field-step[aria-disabled="true"] {
   border-style: dashed;
   border-color: var(--line-off);
   background: none;

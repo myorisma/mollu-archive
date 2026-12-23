@@ -205,11 +205,15 @@ describe('능력치 (68.7)', () => {
       );
     }
     expect(screen.getByText('고유 무기 ★4 · Lv.60')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: '최대로' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     const before = statValue('공격력');
     await press('레벨 낮추기');
     expect(statValue('공격력')).not.toBe(before);
-    expect(screen.getByRole('button', { name: '최대로' })).toHaveProperty('disabled', false);
+    expect(screen.getByRole('button', { name: '최대로' }).hasAttribute('aria-disabled')).toBe(
+      false,
+    );
     // Below Lv90 each potential keeps its value and only the hint says it does not count.
     await press('치유력 낮추기');
     expect(
@@ -244,7 +248,9 @@ describe('능력치 (68.7)', () => {
     const before = statValue('공격력');
     // "모자 − T2 +" (68.12): the small stepper, at its top.
     expect((screen.getByRole('textbox', { name: '모자' }) as HTMLInputElement).value).toBe('2');
-    expect(screen.getByRole('button', { name: '모자 높이기' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: '모자 높이기' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
     await click(screen.getByRole('button', { name: '모자 낮추기' }));
     expect(statValue('공격력')).not.toBe(before);
     expect(screen.getByText('가짜 모자 1')).toBeTruthy();

@@ -145,7 +145,7 @@ function GrowthCard({
             type="button"
             className={sub.className}
             style={sub.style}
-            disabled={atMax}
+            aria-disabled={atMax || undefined}
             onClick={reset}
           >
             최대로

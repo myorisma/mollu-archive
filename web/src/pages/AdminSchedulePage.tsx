@@ -1269,8 +1269,8 @@ function UpdateNoticesSection() {
                 type="radio"
                 name={ids.region}
                 checked={form.region === region}
-                disabled={busy}
-                onChange={() => change({ region })}
+                aria-disabled={busy || undefined}
+                onChange={() => busy || change({ region })}
               />
               {region === 'kr' ? '한국' : '일본'}
             </label>

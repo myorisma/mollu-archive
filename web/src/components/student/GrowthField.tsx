@@ -46,7 +46,7 @@ export function GrowthField({
           type="button"
           className="pager-item sd-field-step"
           aria-label={`${label} 낮추기`}
-          disabled={value <= min}
+          aria-disabled={value <= min || undefined}
           onClick={() => onChange(clamp(value - 1))}
         >
           −
@@ -79,7 +79,7 @@ export function GrowthField({
           type="button"
           className="pager-item sd-field-step"
           aria-label={`${label} 높이기`}
-          disabled={value >= max}
+          aria-disabled={value >= max || undefined}
           onClick={() => onChange(clamp(value + 1))}
         >
           +
