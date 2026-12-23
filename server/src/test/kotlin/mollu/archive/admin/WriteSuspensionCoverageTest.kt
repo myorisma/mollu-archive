@@ -82,6 +82,9 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
                 HttpMethod.DELETE to "/api/v1/me/students/*",
                 // 제안/문의, appeals and content reports included (spec 11.4, Step 11k).
                 HttpMethod.POST to "/api/v1/inquiries",
+                // 쿠폰's 등록했어요 marks are a private note, as 내 학생 (spec 8).
+                HttpMethod.PUT to "/api/v1/me/coupons/*",
+                HttpMethod.DELETE to "/api/v1/me/coupons/*",
             )
     }
 }
