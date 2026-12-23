@@ -305,7 +305,7 @@
                 }
               }
             },
-            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice."
+            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice."
           },
           "403" : {
             "content" : {
@@ -4112,9 +4112,6 @@
               "$ref" : "#/components/schemas/EventRun"
             }
           },
-          "endedBeforeStart" : {
-            "type" : "boolean"
-          },
           "eventId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -4124,7 +4121,7 @@
             "enum" : [ "one", "sameDayStart", "ambiguous", "none" ]
           }
         },
-        "required" : [ "candidates", "endedBeforeStart", "rule" ]
+        "required" : [ "candidates", "rule" ]
       },
       "AdminReport" : {
         "type" : "object",

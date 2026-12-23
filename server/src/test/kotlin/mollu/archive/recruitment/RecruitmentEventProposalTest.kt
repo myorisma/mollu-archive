@@ -77,25 +77,24 @@ class RecruitmentEventProposalTest : TacticDbTest() {
 
     @Test
     fun `a new banner on a change day gets the run that starts that day`() {
+        // The first run ends that morning and does not hold the day.
         get("2026-11-18T11:00+09:00").andExpect {
             status { isOk() }
             jsonPath("$.eventId") { value(10790) }
-            jsonPath("$.rule") { value("sameDayStart") }
-            jsonPath("$.endedBeforeStart") { value(false) }
-            jsonPath("$.candidates.length()") { value(2) }
-            jsonPath("$.candidates[0].eventId") { value(801) }
-            jsonPath("$.candidates[1].name") { value("시험 복각") }
+            jsonPath("$.rule") { value("one") }
+            jsonPath("$.candidates.length()") { value(1) }
+            jsonPath("$.candidates[0].name") { value("시험 복각") }
         }
     }
 
     @Test
-    fun `a run that ended that morning is proposed with the sign that it ended before the banner`() {
-        // The rerun ends 12-02 10:59 and nothing starts that day: the day rule still proposes it.
+    fun `a run that ends on the banner's start day is not proposed`() {
+        // The rerun ends 12-02 10:59 and nothing starts that day.
         get("2026-12-02T11:00+09:00").andExpect {
             status { isOk() }
-            jsonPath("$.eventId") { value(10790) }
-            jsonPath("$.rule") { value("one") }
-            jsonPath("$.endedBeforeStart") { value(true) }
+            jsonPath("$.eventId") { doesNotExist() }
+            jsonPath("$.rule") { value("none") }
+            jsonPath("$.candidates.length()") { value(0) }
         }
     }
 
@@ -105,7 +104,6 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             status { isOk() }
             jsonPath("$.eventId") { value(806) }
             jsonPath("$.rule") { value("one") }
-            jsonPath("$.endedBeforeStart") { value(false) }
             jsonPath("$.candidates[0].endsAt") { doesNotExist() }
         }
     }
@@ -119,7 +117,6 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             status { isOk() }
             jsonPath("$.eventId") { value(807) }
             jsonPath("$.rule") { value("one") }
-            jsonPath("$.endedBeforeStart") { value(false) }
             jsonPath("$.candidates[0].endsAt") { doesNotExist() }
         }
     }
@@ -130,7 +127,6 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             status { isOk() }
             jsonPath("$.eventId") { doesNotExist() }
             jsonPath("$.rule") { value("none") }
-            jsonPath("$.endedBeforeStart") { value(false) }
             jsonPath("$.candidates.length()") { value(0) }
         }
     }
@@ -165,13 +161,13 @@ class RecruitmentEventProposalTest : TacticDbTest() {
                 out,
             )
         assertEquals(
-            mapOf(EventMatchRule.ONE to 2, EventMatchRule.SAME_DAY_START to 1, EventMatchRule.NONE to 1),
+            mapOf(EventMatchRule.ONE to 3, EventMatchRule.NONE to 1),
             counts,
         )
         val banners = out.readLines().filter { it.startsWith("| ") && it.substringAfter("| ").first().isDigit() }
         assertThat(banners).hasSize(4)
         assertThat(banners[0]).contains("| 1 | 2026-11-11 11:00 |", "$STRIKER_9001", "| 801 | 시험 이벤트 |", "| one |")
-        assertThat(banners[1]).contains("| 10790 | 시험 복각 |", "| sameDayStart |", "801", "not marked 복각")
+        assertThat(banners[1]).contains("| 10790 | 시험 복각 |", "| one |", "not marked 복각")
         assertThat(banners[2]).contains("| — |", "| none |")
         assertThat(banners[3]).contains("| 806 | 끝 없음 |", "| one |", "2027-01-06 11:00 – no end")
     }
