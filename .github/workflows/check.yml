@@ -110,9 +110,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Build the JAR
         run: ./server/gradlew -p server --console=plain bootJar
+      # A stuck download once held this step until the job's 45-minute limit. Each try gets 5 minutes,
+      # and a second try runs once; the step itself stops at 12.
       - name: Install WebKit
+        timeout-minutes: 12
         working-directory: web
-        run: npx playwright install --with-deps webkit
+        run: |
+          for try in 1 2; do
+            timeout 5m npx playwright install --with-deps webkit && exit 0
+            echo "::warning::WebKit install try $try failed or timed out"
+          done
+          exit 1
       # WebKit's first page on a new machine takes 10-20 s (caches on disk; a later browser on the
       # same machine does not pay it again). Paid here, it no longer eats the first test's 30 s.
       - name: Warm up WebKit

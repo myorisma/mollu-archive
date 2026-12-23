@@ -63,7 +63,7 @@ const KNOWN: Record<string, string> = {};
 
 /**
  * Waits until [page] has drawn what it loads: no "불러오는 중" line or busy box left, every image
- * in (a lazy one may wait for the scroll) and the fonts ready. Not networkidle: a guest's page never reaches it in the run.
+ * in (a lazy one may wait for the scroll) and the fonts ready.
  */
 async function settle(page: Page) {
   await page.waitForFunction(() => {

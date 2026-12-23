@@ -217,6 +217,17 @@ describe('fetchMe', () => {
     expect(await fetchMe()).toBeNull();
   });
 
+  // A body left unread keeps the request open in Chromium: it never finishes, so the page never
+  // goes network-idle.
+  it('reads the 401 body to its end', async () => {
+    const answer = notLoggedIn();
+    fakeServer({ 'GET /api/v1/me': () => answer });
+
+    await fetchMe();
+
+    expect(answer.bodyUsed).toBe(true);
+  });
+
   it('throws for any other failure', async () => {
     fakeServer({ 'GET /api/v1/me': () => problem(500) });
 
