@@ -100,8 +100,10 @@
     flex-direction: column;
   }
 
+  /* The column's width (design 2026-12-24): its nowrap lines no longer set it. */
   .sd-header > .sd-identity {
     flex: none;
+    width: 100%;
   }
 }
 
@@ -315,7 +317,21 @@
   font-size: var(--size-lg);
 }
 
-.sd-name[data-fit="cut"] > .sd-base {
+/* The name with its costume: one unit, never wrapped. */
+.sd-full {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.sd-name[data-fit="cut"] > .sd-full {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.sd-name[data-fit="cut"] .sd-base {
   flex-shrink: 1;
   min-width: 0;
   overflow: hidden;
@@ -326,6 +342,33 @@
 .sd-variant,
 .sd-tags {
   flex: none;
+}
+
+/* The narrow page (design 2026-12-24): the size goes by the column, xl from 24rem, lg under it,
+   md under 20rem; the tag drops to the start of the next line when it does not fit after the
+   name; "…" with title only at md as the last resort. */
+@container sd (inline-size < 40rem) {
+  .page .sd:not(.is-wide) .sd-name {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+
+  .sd:not(.is-wide) .sd-name > .sd-tags {
+    margin-left: 0;
+  }
+}
+
+@container sd (inline-size < 24rem) {
+  .page .sd:not(.is-wide) .sd-name {
+    font-size: var(--size-lg);
+  }
+}
+
+@container sd (inline-size < 20rem) {
+  .page .sd:not(.is-wide) .sd-name,
+  .page .sd:not(.is-wide) .sd-name[data-fit] {
+    font-size: var(--size-md);
+  }
 }
 
 .sd-variant {
@@ -417,6 +460,14 @@
   display: flex;
   gap: 8px;
   margin: 0;
+}
+
+/* The narrow page: two equal columns of the column's width (design 2026-12-24). */
+@container sd (inline-size < 40rem) {
+  .sd-types {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* The type badge (2.5): filled, the type's fill, word and icon --type-*-on; also the boss page's
@@ -1011,8 +1062,9 @@
 
 /* 장비 (68.18): every item in one row of flat --fog tiles; each tile its icon, slot, tier
    stepper, name on one line and its own bonuses stacked. The row's tiles grow to the longest
-   list. On the narrow page under 40rem two to a row, under 22rem one (AI pick: two 44px stepper
-   ends and the value need about 128px). */
+   list. On the narrow page under 40rem two to a row, under 20rem one (design 2026-12-24: two
+   tiles of a 128px stepper and 6px padding a side, 8px apart, need 288px, and the card adds 16px
+   a side). */
 .sd-items {
   display: grid;
   grid-template-columns: repeat(var(--items, 4), minmax(0, 1fr));
@@ -1028,11 +1080,13 @@
   }
 }
 
-@container sd (inline-size < 22rem) {
+@container sd (inline-size < 20rem) {
   .sd:not(.is-wide) .sd-items {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+@container sd (inline-size < 22rem) {
   .sd-quiet {
     flex-wrap: wrap;
     row-gap: 4px;

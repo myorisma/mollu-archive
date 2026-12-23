@@ -422,8 +422,9 @@ function FullPicture({ student }: { student: StudentDetail }) {
 
 /**
  * The h1 (68.21): the full name, the 이격 word muted, then the 모집 유형 tag; read without brackets
- * as "쿠로사키 코유키 수영복, 한정". One line always: xl, then lg where it overflows, then "…" with the full
- * name in `title` (useNameFit).
+ * as "쿠로사키 코유키 수영복, 한정". The name on one line always: xl, then lg where it overflows, then "…"
+ * with the full name in `title` (useNameFit); on the narrow page the size goes by the width and the
+ * tag drops below the name when the two do not fit.
  */
 function StudentHeading({
   student,
@@ -444,14 +445,11 @@ function StudentHeading({
         {variant ? `${base} ${variant.slice(1, -1)}` : base}
         {kind && ', '}
       </span>
-      <span className="sd-base" aria-hidden="true">
-        {base}
+      {/* The name with its costume: one unit that never wraps; under 40rem the tag may go below. */}
+      <span className="sd-full" aria-hidden="true">
+        <span className="sd-base">{base}</span>
+        {variant && <span className="sd-variant">{variant.slice(1, -1)}</span>}
       </span>
-      {variant && (
-        <span className="sd-variant" aria-hidden="true">
-          {variant.slice(1, -1)}
-        </span>
-      )}
       {kind && (
         <span className="sd-tags">
           <KindTag kind={kind} />

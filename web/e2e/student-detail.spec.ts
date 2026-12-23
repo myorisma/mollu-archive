@@ -243,11 +243,11 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width, height: 927 });
       await page.goto('/students/96010');
       await expect(main(page).locator('.sd-zoom img')).toBeVisible();
-      // The full name and the tag on one line; the h1 reads the full name, then the tag.
+      // The full name on one line, the tag whole; the h1 reads the full name, then the tag.
       await expect(main(page).getByRole('heading', { level: 1 })).toHaveAccessibleName(
         '가나다라 가나 크리스마스, 한정',
       );
-      expect(await cutLines(main(page).locator('.sd-name'))).toEqual([]);
+      expect(await cutLines(main(page).locator('.sd-full, .sd-tags'))).toEqual([]);
       expect(
         await cutLines(
           main(page).locator(
@@ -263,7 +263,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const width of [1920, 1440, 390, 320]) {
-  test(`the full names stay on one line at ${width}: xl, then lg, then "…" with title`, async ({
+  test(`the full names stay on one line at ${width}: sized by the width, then "…" with title`, async ({
     page,
   }) => {
     await serve(page);
@@ -272,12 +272,15 @@ for (const width of [1920, 1440, 390, 320]) {
       await page.goto(`/students/${each.id}`);
       const name = main(page).getByRole('heading', { level: 1 });
       await expect(name).toBeVisible();
-      expect(await cutLines(name)).toEqual([]);
+      // The name with its costume never wraps; under 40rem the tag may go below it.
+      expect(await cutLines(name.locator('.sd-full, .sd-tags'))).toEqual([]);
+      expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
       const fit = await name.getAttribute('data-fit');
       const size = await name.evaluate((e) => getComputedStyle(e).fontSize);
-      // xl at 390 and up, as measured in the mock.
-      if (width >= 390) expect([fit, size]).toEqual([null, '24px']);
-      else expect(size).toBe(fit ? '21px' : '24px');
+      // xl on the wide page; on the narrow one by the column (design 2026-12-24): lg under 24rem
+      // (390: 343px), md under 20rem (320: 273px).
+      if (width >= 1440) expect([fit, size]).toEqual([null, '24px']);
+      else expect([fit, size]).toEqual([null, width >= 390 ? '21px' : '18px']);
       // Only a cut name carries the full name in title.
       expect(await name.getAttribute('title')).toBe(
         fit === 'cut' ? `${each.familyName} ${each.name}` : null,
@@ -395,7 +398,7 @@ for (const width of [1920, 1440, 390, 320]) {
           return { top: Math.round(box.top), height: Math.round(box.height) };
         }),
       );
-      // One row; two to a row under 40rem, one under 22rem (320); a row's tiles share the height
+      // One row; two to a row under 40rem, one under 20rem (320); a row's tiles share the height
       // of its longest list.
       const rows = new Set(boxes.map((box) => box.top)).size;
       const perRow = width >= 640 ? boxes.length : width >= 390 ? 2 : 1;
