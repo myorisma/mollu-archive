@@ -23,7 +23,10 @@ const PIXEL = Buffer.from(
   'base64',
 );
 
-const LONG_CODE = 'WWWWMMMM0000WWWWMMMM0000WWWWMMMM';
+// 32 characters (89.2: a code is at most 32), capitals and digits mixed as notices write them.
+const LONG_CODE = 'K7QM2WX9'.repeat(4);
+// A reward label of the most our words allow (89.7: 1 to 20 characters).
+const LONG_LABEL = '가나다라마바사아자차카타파하가나다라마바';
 
 const COUPONS = [
   {
@@ -31,7 +34,7 @@ const COUPONS = [
     rewards: [
       { item: 'pyroxene', amount: 1200 },
       { item: 'credit', amount: 1_000_000 },
-      { item: 'other', amount: 20, label: '가짜 보고서 꾸러미 이름' },
+      { item: 'other', amount: 20, label: LONG_LABEL },
     ],
     startsAt: '2026-12-20T05:00:00+09:00',
     endsAt: '2026-12-31T23:59:00+09:00',
@@ -96,7 +99,7 @@ test('a guest sees each card whole, the 로그인 line, and no checkbox', async 
   await expect(cards(page).nth(1).locator('.cp-fallback')).toHaveAttribute('aria-hidden', 'true');
 });
 
-/** The code's box, its line height and its copy icon's box. */
+/** The code's box, its line height and its copy icon's box, and the card body's inner right edge. */
 async function codeBoxes(page: Page, at: number) {
   const card = cards(page).nth(at);
   const code = await card.locator('.cp-code').evaluate((each) => {
@@ -106,11 +109,17 @@ async function codeBoxes(page: Page, at: number) {
       height: box.height,
       line: Number.parseFloat(getComputedStyle(each).lineHeight),
       size: getComputedStyle(each).fontSize,
+      right: box.right,
       clipped: each.scrollWidth > each.clientWidth + 1,
     };
   });
   const copy = await card.getByRole('button', { name: '쿠폰 코드 복사' }).boundingBox();
-  return { code, copy };
+  // The card hides what runs past it, so the code's own edge is measured against the body's.
+  const inner = await card.locator('.cp-body').evaluate((body) => {
+    const box = body.getBoundingClientRect();
+    return box.right - Number.parseFloat(getComputedStyle(body).paddingRight);
+  });
+  return { code, copy, inner };
 }
 
 for (const [width, size, iconSameLine] of [
@@ -121,22 +130,28 @@ for (const [width, size, iconSameLine] of [
   test(`a 32-character code stays on one line at ${width}`, async ({ page }) => {
     await serve(page);
     await openCoupons(page, width);
-    const { code, copy } = await codeBoxes(page, 0);
+    const { code, copy, inner } = await codeBoxes(page, 0);
     expect(code.height, 'one line').toBeLessThanOrEqual(code.line + 1);
     expect(code.clipped, 'not cut').toBe(false);
+    expect(code.right, 'inside the card body').toBeLessThanOrEqual(inner + 0.5);
     if (size) expect(code.size).toBe(size);
     // The icon follows on the code's line; only at 320 may it drop under it.
     if (iconSameLine) expect(Math.abs((copy?.y ?? 0) - code.top)).toBeLessThan(code.line);
   });
 
-test('rewards sit side by side and break only between rewards', async ({ page }) => {
+test('rewards break only between rewards; one longer than the card ends in "…" with its title', async ({
+  page,
+}) => {
   await serve(page);
   await openCoupons(page, 320);
   const rewards = cards(page).first().locator('.cp-rewards > li');
   for (const reward of await rewards.all()) {
-    const lines = await reward.evaluate(
-      (each) => each.getClientRects().length === 1 && each.scrollWidth <= each.clientWidth + 1,
-    );
+    const lines = await reward.evaluate((each) => {
+      const style = getComputedStyle(each);
+      const whole = each.scrollWidth <= each.clientWidth + 1;
+      const marked = style.textOverflow === 'ellipsis' && each.getAttribute('title') === each.textContent;
+      return each.getClientRects().length === 1 && (whole || marked);
+    });
     expect(lines).toBe(true);
   }
 });
@@ -212,6 +227,45 @@ for (const theme of ['light', 'dark'] as const)
       expect.soft(sideways, `/coupons ${theme} ${width}: sideways scroll`).toBe(0);
     }
   });
+
+// An ended coupon (89.2): its unticked box is off and sends nothing; a member is stubbed, as the
+// server lists no ended coupon.
+test('an ended coupon keeps its unticked box off: focusable, no request, the reason told', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  await serve(page, [
+    { ...COUPONS[1], endsAt: '2026-12-28T11:59:00+09:00', redeemed: false },
+  ]);
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/v1/me/coupons/')) sent.push(request.method());
+  });
+  await openCoupons(page, 390);
+  const card = cards(page).first();
+  await expect(card.locator('.cp-until')).toHaveClass(/is-ended/);
+  await expect(card.locator('.plate-tag', { hasText: '종료' })).toBeVisible();
+  const box = card.getByRole('checkbox', { name: '등록했어요' });
+  await expect(box).toHaveAttribute('aria-disabled', 'true');
+  await expect(box).toHaveAccessibleDescription('SHORTCODE1 · 기간이 끝나 표시할 수 없어요');
+  await box.focus();
+  await expect(box).toBeFocused();
+  // Off by aria-disabled, so Playwright would wait for it to turn on: the press is forced.
+  await box.click({ force: true });
+  await expect(box).not.toBeChecked();
+  expect(sent).toEqual([]);
+});
 
 test.describe('a member', () => {
   const CODE = 'E2EMEMBER1';

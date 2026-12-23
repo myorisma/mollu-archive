@@ -26,11 +26,15 @@ export function untilLine(
   endsAt: string,
   now: Date,
 ): { text: string; left: string | null; ended: boolean } {
-  const ended = Date.parse(endsAt) <= now.getTime();
-  const days = seoulDay(endsAt) - seoulDay(now);
-  if (!ended && days === 0) return { text: `오늘 ${clock(endsAt)}까지`, left: null, ended };
+  const end = Date.parse(endsAt);
+  const ended = end <= now.getTime();
+  // Counted by the last open minute: an end at 00:00 closes the day before ("오늘 24:00까지").
+  const days = seoulDay(new Date(end - 1)) - seoulDay(now);
+  const time = clock(endsAt);
+  if (!ended && days === 0)
+    return { text: `오늘 ${time === '00:00' ? '24:00' : time}까지`, left: null, ended };
   return {
-    text: `${dayLabel(endsAt, seoulYear(now))} ${clock(endsAt)}까지`,
+    text: `${dayLabel(endsAt, seoulYear(now))} ${time}까지`,
     left: ended ? null : `${days}일 남음`,
     ended,
   };

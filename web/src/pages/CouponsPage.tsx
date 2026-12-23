@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../account';
 import { type Coupon, fetchCoupons, setCouponRedeemed } from '../api';
@@ -143,21 +143,32 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
   const copyText = useCopyText();
   const toast = useToast();
   const [redeemed, setRedeemed] = useState(coupon.redeemed === true);
-  const [busy, setBusy] = useState(false);
+  // A ref, not state: a second press before the next render is turned away too.
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const ids = useId();
   const until = untilLine(coupon.endsAt, now);
+  // An ended coupon can no longer be marked (the server refuses it), only unmarked: an unticked box
+  // is off, with the reason in its description (rules §2 "Disabled"; main's pick between review and
+  // design, AI pick).
+  const off = until.ended && !redeemed;
 
   async function mark(next: boolean) {
-    if (busy) return;
-    setBusy(true);
+    if (busy.current || (next && off)) return;
+    busy.current = true;
+    setSaving(true);
     setRedeemed(next);
     try {
       await setCouponRedeemed(coupon.code, next);
       toast('done', next ? '등록함으로 표시했습니다.' : '등록 표시를 지웠습니다.');
     } catch (error) {
       setRedeemed(!next);
+      // A coupon that ended in the up to 30 s before the page saw it: 404 couponNotFound reads
+      // "등록 표시를 저장하지 못했습니다. 기간이 끝난 쿠폰입니다."
       toast('error', errorMessage(error, '등록 표시를 저장하지 못했습니다.'));
     } finally {
-      setBusy(false);
+      busy.current = false;
+      setSaving(false);
     }
   }
 
@@ -166,7 +177,11 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
       <CouponPicture url={coupon.pictureUrl} code={coupon.code} />
       <div className="cp-body">
         <p className="cp-code-row">
-          <span ref={codeText} className={`cp-code num is-${codeLength(coupon.code)}`}>
+          <span
+            ref={codeText}
+            id={`${ids}-code`}
+            className={`cp-code num is-${codeLength(coupon.code)}`}
+          >
             {coupon.code}
           </span>
           <CopyButton
@@ -183,7 +198,9 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
           {coupon.rewards.map((reward, at) => (
             // A notice may list the same item twice; the list never changes order.
             // biome-ignore lint/suspicious/noArrayIndexKey: see above
-            <li key={at}>{rewardLabel(reward)}</li>
+            <li key={at} title={rewardLabel(reward)}>
+              {rewardLabel(reward)}
+            </li>
           ))}
         </ul>
         <p className={until.ended ? 'cp-until is-ended' : 'cp-until'}>
@@ -207,11 +224,19 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
             <input
               type="checkbox"
               checked={redeemed}
-              aria-busy={busy || undefined}
+              aria-busy={saving || undefined}
+              aria-disabled={off || undefined}
+              aria-describedby={off ? `${ids}-code ${ids}-off` : `${ids}-code`}
               onChange={(event) => mark(event.target.checked)}
             />
             <span>등록했어요</span>
           </label>
+        )}
+        {/* Outside the label, so it is the box's description and not its name. */}
+        {member && off && (
+          <span id={`${ids}-off`} className="visually-hidden">
+            {' · 기간이 끝나 표시할 수 없어요'}
+          </span>
         )}
         <ExternalLink href={coupon.sourceUrl} className="text-action cp-source">
           공지 보기

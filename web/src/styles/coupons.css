@@ -54,9 +54,8 @@
   list-style: none;
 }
 
-/* A card, not a raised section: 8px and the surface ring. Its own width sets the code's size. */
+/* A card, not a raised section: 8px and the surface ring. */
 .cp-card {
-  container: cp-card / inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -153,15 +152,15 @@
   font-size: var(--size-sm);
 }
 
-/* A card about 390 windows wide. */
-@container cp-card (max-width: 23.99rem) {
+/* The steps go by the window, as 89.2 names them (390, 320), so a wide screen keeps sm: up to a
+   26rem window xs, up to a 22rem window 2xs. */
+@media (width < 26rem) {
   .cp-code.is-long {
     font-size: var(--size-xs);
   }
 }
 
-/* A card about 320 windows wide. */
-@container cp-card (max-width: 19.99rem) {
+@media (width < 22rem) {
   .cp-code.is-mid {
     font-size: var(--size-xs);
   }
@@ -182,7 +181,12 @@
   font-weight: 700;
 }
 
+/* One reward never breaks; one longer than the card (a 20-character label) ends in "…", the
+   whole in its title. */
 .cp-rewards > li {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

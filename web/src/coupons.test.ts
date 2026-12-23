@@ -36,6 +36,21 @@ describe('untilLine', () => {
     expect(untilLine('2027-01-02T14:59:00Z', now).text).toBe('2027년 1월 2일 23:59까지');
   });
 
+  it('counts an end at 00:00 as the day before it: the evening before is its last day', () => {
+    // 2026-12-29 00:00 in Korea, seen on 2026-12-28 12:00.
+    expect(untilLine('2026-12-28T15:00:00Z', now)).toEqual({
+      text: '오늘 24:00까지',
+      left: null,
+      ended: false,
+    });
+    // 2026-12-31 00:00: the 28th, 29th and 30th are open, so two days after today.
+    expect(untilLine('2026-12-30T15:00:00Z', now)).toEqual({
+      text: '12월 31일 00:00까지',
+      left: '2일 남음',
+      ended: false,
+    });
+  });
+
   it('has no days left once ended', () => {
     expect(untilLine('2026-12-28T02:59:00Z', now)).toEqual({
       text: '12월 28일 11:59까지',

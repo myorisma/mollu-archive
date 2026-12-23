@@ -5,6 +5,7 @@ import { App, routes } from '../App';
 import type { Coupon, Me } from '../api';
 import {
   fakeServer,
+  heldAnswer,
   member,
   notLoggedIn,
   problem,
@@ -224,13 +225,97 @@ describe('/coupons for a member', () => {
     );
   });
 
-  it('shows an ended coupon with a muted until line and the 종료 tag, its checkbox still there', async () => {
-    serve([coupon('GOOD1', { endsAt: '2026-12-28T02:59:00Z', redeemed: false })], member());
+  it('sends one PUT for two presses while the first is saving', async () => {
+    const held = heldAnswer();
+    const server = fakeServer({
+      'GET /api/v1/me': () => Response.json(member()),
+      'GET /api/v1/signup': () => Response.json(signupStatus()),
+      'GET /api/v1/coupons': () => Response.json([coupon('GOOD1', { redeemed: false })]),
+      'PUT /api/v1/me/coupons/GOOD1': held.answer,
+    });
     await open();
-    const card = cards()[0] as HTMLElement;
-    const until = card.querySelector('.cp-until') as HTMLElement;
-    expect(until.classList.contains('is-ended')).toBe(true);
-    expect(until.textContent).toBe('12월 28일 11:59까지종료');
-    expect(within(card).getByRole('checkbox', { name: '등록했어요' })).toBeTruthy();
+    const box = screen.getByRole('checkbox', { name: '등록했어요' });
+    fireEvent.click(box);
+    await act(() => settle());
+    fireEvent.click(box);
+    await act(() => settle());
+    held.release(new Response(null, { status: 204 }));
+    await act(() => settle());
+    expect(server.requests().filter((each) => each.startsWith('PUT '))).toHaveLength(1);
+    expect(server.requests().filter((each) => each.startsWith('DELETE '))).toHaveLength(0);
+    expect(box).toHaveProperty('checked', true);
+  });
+
+  it('describes each box by its coupon code', async () => {
+    serve([coupon('GOOD1', { redeemed: false })], member());
+    await open();
+    const box = screen.getByRole('checkbox', { name: '등록했어요' });
+    expect(document.getElementById(box.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'GOOD1',
+    );
+  });
+
+  it('turns a card ended once its end passes while the page is open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-28T03:00:00Z'));
+    serve([coupon('GOOD1', { endsAt: '2026-12-28T03:00:10Z', redeemed: false })], member());
+    await open();
+    const until = () => cards()[0]?.querySelector('.cp-until') as HTMLElement;
+    expect(until().classList.contains('is-ended')).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(until().classList.contains('is-ended')).toBe(true);
+    expect(until().textContent).toBe('12월 28일 12:00까지종료');
+  });
+
+  it('keeps the unticked box of an ended coupon off: no request, no toast, the reason told', async () => {
+    const server = serve(
+      [coupon('GOOD1', { endsAt: '2026-12-28T02:59:00Z', redeemed: false })],
+      member(),
+    );
+    await open();
+    const box = screen.getByRole('checkbox', { name: '등록했어요' });
+    expect(box.getAttribute('aria-disabled')).toBe('true');
+    expect(box.hasAttribute('disabled')).toBe(false);
+    const described = (box.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent)
+      .join('');
+    expect(described).toBe('GOOD1 · 기간이 끝나 표시할 수 없어요');
+    fireEvent.click(box);
+    await act(() => settle());
+    expect(box).toHaveProperty('checked', false);
+    expect(server.requests().some((each) => each.startsWith('PUT '))).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(doneToast()).toBe('');
+  });
+
+  it('keeps the ticked box of an ended coupon live, so it can be unmarked', async () => {
+    const server = serve(
+      [coupon('GOOD1', { endsAt: '2026-12-28T02:59:00Z', redeemed: true })],
+      member(),
+    );
+    await open();
+    const box = screen.getByRole('checkbox', { name: '등록했어요' });
+    expect(box.hasAttribute('aria-disabled')).toBe(false);
+    fireEvent.click(box);
+    await act(() => settle());
+    expect(server.requests()).toContain('DELETE /api/v1/me/coupons/GOOD1');
+    expect(box).toHaveProperty('checked', false);
+    expect(doneToast()).toBe('등록 표시를 지웠습니다.');
+    // Unticked now, and ended: off.
+    expect(box.getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('a long reward', () => {
+  it('carries its whole words in its title, for the "…" of a narrow card', async () => {
+    const label = '가나다라마바사아자차카타파하가나다라마바';
+    serve([coupon('GOOD1', { rewards: [{ item: 'other', amount: 20, label }] })]);
+    await open();
+    const reward = within(cards()[0] as HTMLElement).getByRole('listitem');
+    expect(label).toHaveLength(20);
+    expect(reward.getAttribute('title')).toBe(`${label} ×20`);
   });
 });
