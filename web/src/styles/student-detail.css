@@ -419,28 +419,40 @@
   margin: 0;
 }
 
-/* The student type badge (2.5): filled, the type's fill, word and icon --type-*-on. */
+/* The type badge (2.5): filled, the type's fill, word and icon --type-*-on; also the boss page's
+   (88.3). */
 .sd-badge {
   display: inline-flex;
-  flex: 1;
   gap: 6px;
   align-items: center;
-  justify-content: center;
   box-sizing: border-box;
-  height: 34px;
-  padding: 0 14px 0 10px;
-  border-radius: var(--radius-m);
-  font-size: var(--size-md);
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .sd-badge .sd-badge-icon {
-  width: 22px;
-  height: 22px;
   margin: 0;
   background-color: currentColor;
   vertical-align: 0;
+}
+
+/* Large in the student's type pair (68.21). */
+.sd-types > .sd-badge {
+  flex: 1;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--radius-m);
+  font-size: var(--size-md);
+}
+
+.sd-types .sd-badge-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .sd-badge.type-red {
@@ -451,6 +463,12 @@
 .sd-badge.type-amber {
   background: var(--type-amber);
   color: var(--type-amber-on);
+}
+
+/* A boss's 일반 공격 타입 (64.2) on the type badge of 2.5. */
+.sd-badge.type-gray {
+  background: var(--type-gray);
+  color: var(--type-gray-on);
 }
 
 .sd-badge.type-blue {

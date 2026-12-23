@@ -630,10 +630,17 @@ describe('the type', () => {
       '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
+      // 보물찾기: the legend swatch letter, the % sign, 「추천」 and a small cell's text (direction.md 92.3).
+      '.tr-swatch.is-small: var(--size-2xs)',
+      '.tr-pct small: var(--size-2xs)',
+      '.tr-top-word: var(--size-2xs)',
+      '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
       // A report's note with its time on the admin's report list (direction.md 59.2).
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // The name under a new face in the Mollulog preview (direction.md 93.4).
+      '.mys-import-face-name: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); a gift's name and grade word (68.8).
       // Redo 3 (68.18, 68.21): the terrain words, the 성장 단계 labels, and a 장비 tile's slot,
@@ -770,12 +777,13 @@ describe('the student faces', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
-    // user's decision (67.2), with the drawn shape that stands in for a missing picture. Nothing
-    // else, and no other face.
+    // user's decision (67.2), with the drawn shape that stands in for a missing picture; and a new
+    // face the Mollulog preview leaves out, as a 미보유 card (93.4). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
       '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
+      '.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic: grayscale(1) contrast(0.85)',
     ]);
   });
 });
@@ -920,6 +928,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.future-card:not(.is-square-art) .ig-boss left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - var(--lane-name)) / 8)',
+      // The 보물찾기 board's cell, a share of the board's own box (never zoomed; direction.md 92.3).
+      '.tr-board-wrap --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols))',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
@@ -1033,6 +1043,28 @@ describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
     const handle = onlyRule('.drag-handle');
     expect(lock.get('left')).toBe(handle.get('left'));
     expect(lock.get('width')).toBe(handle.get('width'));
+  });
+});
+
+describe('the ★3 picker grid', () => {
+  it('leaves room at its sides and bottom for the focus and 픽업 rings of its edge tiles', () => {
+    const px = (value: string | undefined) => Number.parseFloat(value ?? '0');
+    const ring = (selector: string) => {
+      const rule = onlyRule(selector);
+      return px(rule.get('outline')?.split(' ')[0]) + px(rule.get('outline-offset'));
+    };
+    const needed = Math.max(ring('.rr-tile:focus-visible'), ring('.rr-spick-pickup'));
+    // padding: top [right [bottom [left]]]
+    const [top, right = top, bottom = top, left = right] = (
+      onlyRule('.rr-spick-grid').get('padding') ?? ''
+    )
+      .split(' ')
+      .map(px);
+    expect(needed).toBeGreaterThan(0);
+    expect(
+      Math.min(right, bottom, left),
+      `padding ${top} ${right} ${bottom} ${left}`,
+    ).toBeGreaterThanOrEqual(needed);
   });
 });
 
@@ -3055,6 +3087,17 @@ describe('the shared tag tones', () => {
   });
 });
 
+describe('the period heading C (78.2)', () => {
+  it('shows the 청휘석 part only on a list of 40rem or more, and the tickets left in Bold ink', () => {
+    expect(onlyRule('.rr-period-gems').get('display')).toBe('none');
+    expect(
+      onlyRule('.rr-period-gems', ['@container rr (inline-size >= 40rem)']).get('display'),
+    ).toBe('inline');
+    const left = onlyRule('.rr-period-left');
+    expect([left.get('color'), left.get('font-weight')]).toEqual(['var(--ink)', '700']);
+  });
+});
+
 describe('the record cards (63.4)', () => {
   it('keeps a card and its text at the top when the grid row is taller (design, 1920)', () => {
     expect(onlyRule('.rr-card').get('align-content')).toBe('start');
@@ -3099,5 +3142,35 @@ describe('the home after the user feedback of 2026-12-23', () => {
         WIDE,
       ).get('align-self'),
     ).toBe('start');
+  });
+});
+
+// direction.md 5.10a (2026-12-24): only the login popup takes the restyled head; every other dialog
+// keeps the 5.8 head with its short sky bar.
+describe('the login popup head', () => {
+  it('uses the band and plate tokens only in .login-popup rules', () => {
+    const outside = RULES.filter(
+      (rule) =>
+        rule.declarations !== ROOT &&
+        !rule.selector.includes('.login-popup') &&
+        [...rule.declarations.values()].some((value) =>
+          /--(dialog-band-top|dialog-band-foot|title-plate)\b/.test(value),
+        ),
+    ).map((rule) => rule.selector);
+    expect(outside).toEqual([]);
+  });
+
+  it('leaves the shared .dialog-head and its sky bar as they were', () => {
+    const head = onlyRule('.dialog-head');
+    expect(head.get('background')).toContain('var(--login-head-top)');
+    expect(head.get('display')).toBe('flex');
+    expect(onlyRule('.dialog-head .dialog-title::before').get('background')).toBe('var(--sky)');
+  });
+
+  it("writes no raw hex colour for the head, except the title plate's white", () => {
+    const hex = RULES.filter((rule) => rule.selector.includes('.login-popup .dialog-head'))
+      .flatMap((rule) => [...rule.declarations.values()])
+      .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
+    expect(hex).toEqual([]);
   });
 });

@@ -109,7 +109,7 @@ function StudentDetailView({ id }: { id: number }) {
   useArrivalFocusOnData(heading, student !== null);
   // In state, not a ref: an error branch takes the part away and a retry draws a new one.
   const [part1, setPart1] = useState<HTMLDivElement | null>(null);
-  const fits = useFitsWindow(part1, wide);
+  const fits = usePart1Fits(part1, wide);
 
   if (profile.failed instanceof ApiError && profile.failed.status === 404) {
     return <GoHome notice="missing" />;
@@ -213,8 +213,10 @@ const FRAME_MIN_REM = 15;
 /**
  * Whether [node] fits the window with its 전신 frame at least FRAME_MIN high; while it does not
  * (a window under about 660px), it scrolls with the page (68.17). Followed as either resizes.
+ * Not the shared [useFitsWindow]: fixed, part 1 has the window's height, so it is measured with
+ * its frame at the least height instead.
  */
-function useFitsWindow(node: HTMLElement | null, active: boolean): boolean {
+function usePart1Fits(node: HTMLElement | null, active: boolean): boolean {
   const [fits, setFits] = useState(false);
   useLayoutEffect(() => {
     if (!active || !node || typeof ResizeObserver === 'undefined') return;
@@ -556,27 +558,33 @@ function SchoolLine({ student }: { student: StudentDetail }) {
   );
 }
 
-/** A student's type badge (2.5), large in the pair (68.21): the type's fill, its icon and word. */
-function TypeBadge({
+/**
+ * A type badge (2.5): the type's fill, its icon and word on it; [hidden] names the kind ("부 방어
+ * 타입 ") for a screen reader. An `li` in the 시즌·보스 정보 boss page's lists (88.3); a `span` in
+ * the student's type pair (68.21), large there.
+ */
+export function TypeBadge({
   color,
   icon,
-  kind,
   word,
+  hidden,
+  as: Element = 'li',
 }: {
   color: string;
   icon: string | null;
-  kind: string;
   word: string;
+  hidden?: string;
+  as?: 'li' | 'span';
 }) {
   const url = usePicture(icon);
   return (
-    <span className={`sd-badge type-${color}`}>
+    <Element className={`sd-badge type-${color}`}>
       {url && (
         <span className="game-icon sd-badge-icon" style={maskStyle(url)} aria-hidden="true" />
       )}
-      <span className="visually-hidden">{kind} </span>
+      {hidden && <span className="visually-hidden">{hidden}</span>}
       {word}
-    </span>
+    </Element>
   );
 }
 
@@ -588,15 +596,17 @@ function TypePair({ student }: { student: StudentDetail }) {
       <TypeBadge
         color={BOSS_ATTACK_COLORS[student.attackType]}
         icon={icons?.type.attack ?? null}
-        kind="공격 타입"
+        hidden="공격 타입 "
         word={BOSS_ATTACK_LABELS[student.attackType]}
+        as="span"
       />
       <span className="visually-hidden">, </span>
       <TypeBadge
         color={TYPE_COLORS[student.defenseType]}
         icon={icons?.type.defense ?? null}
-        kind="방어 타입"
+        hidden="방어 타입 "
         word={ARMOR_TYPE_LABELS[student.defenseType]}
+        as="span"
       />
     </p>
   );

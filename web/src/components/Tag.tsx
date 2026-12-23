@@ -142,6 +142,15 @@ export function RunTag({ run, size }: { run: string | null | undefined; size?: '
   return null;
 }
 
+/** "예정": a student not yet out in Korea. */
+export function SoonTag({ size }: { size?: 'm' | 's' }) {
+  return (
+    <Tag tone="info" look="soft" glyph="soon" size={size}>
+      예정
+    </Tag>
+  );
+}
+
 /** The server or region (direction.md 69): 한국 info, 일본 warn, soft, no glyph. */
 export function ServerTag({
   region,

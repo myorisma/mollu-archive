@@ -21,6 +21,7 @@ function boss(key: string, name: string, changes: Partial<Boss> = {}): Boss {
     bannerFace: { x: 50, y: 50, scale: 1 },
     insaneFace: { x: 50, y: 50, scale: 1 },
     lobbyBackgrounds: [],
+    battleSeconds: [],
     ...changes,
   };
 }

@@ -100,7 +100,6 @@ describe('App', () => {
       '/api/v1/home': () =>
         Response.json({
           birthdays: [],
-          updateNotes: [],
           updateNews: { kr: [], jp: [] },
           mainStory: { kr: null, jp: null },
           campaigns: [],
@@ -160,7 +159,7 @@ describe('the tactic list', () => {
 const sidebar = () => document.querySelector('.frame-side') as HTMLElement;
 
 describe('the 총력전·대결전 screen', () => {
-  it('is a placeholder with its title and one line, for anyone', async () => {
+  it('is the built screen (beta, direction.md 88), with its title, for anyone', async () => {
     openAt('/raids');
     stubFetch({});
     render(<App />);
@@ -168,9 +167,7 @@ describe('the 총력전·대결전 screen', () => {
 
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('시즌·보스 정보');
-    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-      '시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
-    ]);
+    expect(main.textContent).not.toContain('준비하고 있습니다');
     expect(document.title).toBe('시즌·보스 정보 · 몰루 아카이브');
     // Opened by its address: the focus stays where the browser put it.
     expect(document.activeElement).toBe(document.body);

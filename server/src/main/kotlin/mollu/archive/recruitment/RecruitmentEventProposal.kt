@@ -26,9 +26,7 @@ data class EventRun(
     val name: String?,
     val startsAt: Instant,
     val endsAt: Instant?,
-) {
-    fun endedBy(at: Instant) = endsAt != null && endsAt <= at
-}
+)
 
 /** How the proposal was reached (old rule and banner pictures plan 4.3). */
 enum class EventMatchRule(
@@ -37,7 +35,7 @@ enum class EventMatchRule(
     /** One run holds the banner's start day. */
     ONE("one"),
 
-    /** Several hold it (a change day); the one that starts that day. */
+    /** Several hold it; the one that starts that day. */
     SAME_DAY_START("sameDayStart"),
 
     /** Several hold it and not exactly one starts that day: left empty for the reviewer. */
@@ -56,8 +54,9 @@ data class EventMatch(
 
 /**
  * The rule of plan 4.3 (AI pick): a banner's event is the run whose Korean period holds the banner's
- * start, by KST day. Not "overlaps": on a change day the old run ends at 10:59 and the banner starts
- * with the new run at 11:00, so the run that starts that day wins.
+ * start, by KST day. A run holds the day only if it ends on a later day (or has no end): on a change
+ * day the old run ends that morning and the banner starts with the new run, so the old run is out.
+ * Of several runs that hold the day, the one that starts that day wins.
  */
 object RecruitmentEventMatch {
     fun propose(
@@ -69,7 +68,7 @@ object RecruitmentEventMatch {
             runs
                 .filter {
                     !day.isBefore(it.startsAt.atOffset(KST).toLocalDate()) &&
-                        (it.endsAt == null || !day.isAfter(it.endsAt.atOffset(KST).toLocalDate()))
+                        (it.endsAt == null || day.isBefore(it.endsAt.atOffset(KST).toLocalDate()))
                 }.sortedWith(compareBy({ it.startsAt }, { it.eventId }))
         if (holding.isEmpty()) return EventMatch(null, EventMatchRule.NONE, holding)
         if (holding.size == 1) return EventMatch(holding.single().eventId, EventMatchRule.ONE, holding)
@@ -89,8 +88,6 @@ data class AdminRecruitmentEventProposal(
     val rule: EventMatchRule,
     /** Every Korean run that holds the banner's start day, earliest start first. */
     val candidates: List<EventRun>,
-    /** The proposed run ended at or before the banner's start (the day rule still holds it): check it first. */
-    val endedBeforeStart: Boolean,
 )
 
 /**
@@ -131,12 +128,7 @@ class RecruitmentEventProposal(
 
     fun propose(startsAt: OffsetDateTime): AdminRecruitmentEventProposal =
         RecruitmentEventMatch.propose(startsAt.toInstant(), runs()).let {
-            AdminRecruitmentEventProposal(
-                it.eventId,
-                it.rule,
-                it.candidates,
-                it.candidates.any { run -> run.eventId == it.eventId && run.endedBy(startsAt.toInstant()) },
-            )
+            AdminRecruitmentEventProposal(it.eventId, it.rule, it.candidates)
         }
 
     /** The CLI (`propose-recruitment-events`): the list of the shipped banner file. Exit 0 when written. */
@@ -183,7 +175,8 @@ class RecruitmentEventProposal(
                     "recruitment-banners.json only after that review.",
                 "",
                 "Rule: the Korean run (first or rerun, a rerun under 10000 + its event ID) whose period holds the " +
-                    "banner's start, by KST day; on a change day the run that starts that day; otherwise empty.",
+                    "banner's start, by KST day (a run ending that day does not hold it); of several, the run " +
+                    "that starts that day; otherwise empty.",
                 "",
                 "- Banners: ${rows.size}; Korean runs read: ${runs.size}",
                 EventMatchRule.entries.joinToString("; ", prefix = "- ") { "${it.code}: ${counts[it] ?: 0}" },
@@ -226,7 +219,6 @@ class RecruitmentEventProposal(
             val rerunRun = proposed.eventId in EventIds.RERUN_IDS
             if (row.rerun && !rerunRun) notes += "marked 복각, but the run is a first run"
             if (!row.rerun && rerunRun) notes += "not marked 복각, but the run is a rerun"
-            if (proposed.endedBy(row.start.toInstant())) notes += "the run ended before the banner started"
         }
         return notes.joinToString("; ").ifEmpty { "—" }
     }

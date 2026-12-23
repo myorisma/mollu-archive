@@ -987,6 +987,7 @@ class ForecastCalculator(
                 timeAttacks = drills,
                 season = season,
                 endForecast = endForecast,
+                sourceUrl = sourceUrl,
             )
 
         companion object {

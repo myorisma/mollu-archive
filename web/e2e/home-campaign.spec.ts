@@ -48,7 +48,6 @@ const SEASON: ForecastItem = item({
 function home(campaigns: Home['campaigns']): Home {
   return {
     birthdays: [],
-    updateNotes: [],
     updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },

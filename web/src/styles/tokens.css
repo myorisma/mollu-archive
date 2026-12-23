@@ -380,6 +380,11 @@
   --login-head-top: light-dark(#cdeeff, #24497a);
   --login-head-bottom: light-dark(#eef9ff, #1a3558);
   --login-close: light-dark(#2d4664, #0b1a2e);
+  /* The login popup's restyled head (5.10a): the sidebar's sky band and the title plate on its foot
+     (white on the plate 9.67:1 light, 4.64:1 dark). */
+  --dialog-band-top: light-dark(#e3f4ff, #12305a);
+  --dialog-band-foot: light-dark(#f6fbff, #0d2140);
+  --title-plate: light-dark(#2d4664, #2f74d0);
   /* The 3안 sidebar panel (direction.md 31.4): its ground, a gradient over a base, with a soft
      shadow on its right edge in place of a line; the white plate of a hovered row, the account and
      a tile; the head word of the group holding the current page; the foot strip with its hairline;
@@ -604,6 +609,9 @@
     --login-head-top: #cdeeff;
     --login-head-bottom: #eef9ff;
     --login-close: #2d4664;
+    --dialog-band-top: #e3f4ff;
+    --dialog-band-foot: #f6fbff;
+    --title-plate: #2d4664;
     --panel-ground: #eef6ff;
     --panel-top: #f6fbff;
     --panel-bottom: #e4f1fd;

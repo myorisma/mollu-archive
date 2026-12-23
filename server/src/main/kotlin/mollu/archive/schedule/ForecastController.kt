@@ -257,6 +257,7 @@ class ForecastService(
                             item.endForecast,
                         )
                     },
+                sourceUrl = item.sourceUrl,
             )
         }
 

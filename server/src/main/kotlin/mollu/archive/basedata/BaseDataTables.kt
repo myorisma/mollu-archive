@@ -133,6 +133,9 @@ const val OFFICIAL_LINES_HIDDEN = "official_lines_hidden"
 /** `operation_flags.flag` of the student detail's game text takedown, scope a [GameTextKind] (V57). */
 const val GAME_TEXT_HIDDEN = "game_text_hidden"
 
+/** The [GAME_TEXT_HIDDEN] scope of the event currency names (V70; spec 11.1): not a [GameTextKind]. */
+const val CURRENCIES_SCOPE = "currencies"
+
 /** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
 internal data class StudentDetailRow(
     val school: String?,
@@ -818,6 +821,7 @@ internal class BaseDataTables(
                 BOSSES.MAX_DIFFICULTY_GLOBAL to effective.maxDifficultyGlobal?.code,
                 BOSSES.ATTACK_TYPE to effective.attackType?.code,
                 BOSSES.ATTACK_TYPE_INSANE to effective.attackTypeInsane?.code,
+                BOSSES.BATTLE_SECONDS to effective.battleSeconds.map<Int, Int?> { it }.toTypedArray(),
                 BOSSES.SOURCE to BaseDataJson.write(source),
                 BOSSES.SOURCE_MISSING_SINCE to null,
                 BOSSES.UPDATED_AT to now,
@@ -1026,6 +1030,7 @@ internal class BaseDataTables(
             maxDifficultyGlobal = maxDifficultyGlobal?.let { code<Difficulty>(it) },
             attackType = attackType?.let { code<BossAttackType>(it) },
             attackTypeInsane = attackTypeInsane?.let { code<BossAttackType>(it) },
+            battleSeconds = battleSeconds?.map { it!! }.orEmpty(),
         )
 
     private fun SeasonsRecord.toFacts(armorTypes: Map<ArmorType, Difficulty>) =

@@ -117,8 +117,8 @@ class AdminRecruitmentController(
         responseCode = "200",
         description =
             "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures " +
-                "plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts " +
-                "that day. A proposal only: the person checks it against the notice.",
+                "plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of " +
+                "several the one that starts that day. A proposal only: the person checks it against the notice.",
         content = [Content(schema = Schema(implementation = AdminRecruitmentEventProposal::class))],
     )
     @ApiResponse(
