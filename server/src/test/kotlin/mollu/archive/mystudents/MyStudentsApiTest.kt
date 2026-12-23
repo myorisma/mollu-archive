@@ -249,6 +249,60 @@ class MyStudentsApiTest : TacticDbTest() {
         assertEquals(1, dsl.fetchCount(MEMBER_STUDENTS, MEMBER_STUDENTS.USER_ID.eq(other)))
     }
 
+    private fun removeMany(
+        body: String,
+        session: Cookie = member,
+    ) = mockMvc.post("/api/v1/me/students/remove") {
+        cookie(session)
+        with(mockMvc.withCsrf())
+        contentType = MediaType.APPLICATION_JSON
+        content = body
+    }
+
+    @Test
+    fun `remove takes many own students out, skips a known one not owned, and answers the list`() {
+        val other = insertMember("other-subject")
+        put(
+            """{"students": [{"studentId": $STRIKER_9001, "spec": {"level": 9}},
+                {"studentId": $STRIKER_10001, "spec": {}}, {"studentId": $SPECIAL_20001, "spec": {}}]}""",
+        ).andExpect { status { isOk() } }
+        put(
+            """{"students": [{"studentId": $STRIKER_9001, "spec": {}}]}""",
+            memberSessionCookie(other, Role.MEMBER),
+        ).andExpect { status { isOk() } }
+
+        removeMany("""{"studentIds": [$STRIKER_9001, $SPECIAL_20001]}""").andExpect {
+            status { isOk() }
+            jsonPath("$.students.length()") { value(1) }
+            jsonPath("$.students[0].studentId") { value(STRIKER_10001) }
+        }
+        // Again: the two are known but no longer owned, so they are skipped.
+        removeMany("""{"studentIds": [$STRIKER_9001, $SPECIAL_20001]}""").andExpect {
+            status { isOk() }
+            jsonPath("$.students.length()") { value(1) }
+        }
+        assertEquals(1, dsl.fetchCount(MEMBER_STUDENTS, MEMBER_STUDENTS.USER_ID.eq(other)))
+    }
+
+    @Test
+    fun `remove refuses an unknown student, a student twice and a null, and removes nothing`() {
+        put("""{"students": [{"studentId": $STRIKER_9001, "spec": {}}]}""").andExpect { status { isOk() } }
+        removeMany("""{"studentIds": [$STRIKER_9001, 1]}""").andExpect {
+            problem(400, "studentNotFound")
+            jsonPath("$.field") { value("/studentIds/1") }
+        }
+        removeMany("""{"studentIds": [$STRIKER_9001, $STRIKER_9001]}""").andExpect { problem(400, "invalidStudents") }
+        removeMany("""{"studentIds": [$STRIKER_9001, null]}""").andExpect { problem(400, "invalidStudents") }
+        removeMany("""{"studentIds": [${(1..501).joinToString()}]}""").andExpect { problem(400, "invalidStudents") }
+        assertEquals(1, dsl.fetchCount(MEMBER_STUDENTS, MEMBER_STUDENTS.USER_ID.eq(memberId)))
+        mockMvc
+            .post("/api/v1/me/students/remove") {
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"studentIds": []}"""
+            }.andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
+    }
+
     @Test
     fun `a member whose writing is suspended still changes their own list`() {
         dsl

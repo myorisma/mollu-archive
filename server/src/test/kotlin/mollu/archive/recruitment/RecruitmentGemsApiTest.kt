@@ -286,7 +286,8 @@ class RecruitmentGemsApiTest : TacticDbTest() {
         list().andExpect {
             jsonPath("$.periods[1].gems.carriedIn") { value(1) }
             jsonPath("$.periods[1].gems.carriedOut") { value(0) }
-            jsonPath("$.periods[1].gems.leftTickets") { value(0) }
+            // Its own n (plan 5.7 P2, from 2026-12-24): 1 carried in + 1 earned at 70 − 1 typed.
+            jsonPath("$.periods[1].gems.leftTickets") { value(1) }
             jsonPath("$.periods[1].gems.paidPulls") { value(65) }
             // Neither the carried ticket nor the one at 70 reaches the next period.
             jsonPath("$.periods[0].gems.carriedIn") { value(0) }
@@ -298,11 +299,11 @@ class RecruitmentGemsApiTest : TacticDbTest() {
             jsonPath("$.periods[1].gems.paidPulls") { value(65) }
             jsonPath("$.periods[1].gems.overrideMismatch") { value(true) }
         }
-        // The last period overridden: no 남은 티켓 there.
+        // The last period overridden: the ticket earned at 70 and not typed as used is left there.
         override(periods[2], 30, 0, 0)
         save(pickups[2], """{"pulls": 75}""").andExpect { status { isOk() } }
         list().andExpect {
-            jsonPath("$.periods[0].gems.leftTickets") { value(0) }
+            jsonPath("$.periods[0].gems.leftTickets") { value(1) }
             jsonPath("$.periods[0].gems.paidPulls") { value(30) }
         }
     }

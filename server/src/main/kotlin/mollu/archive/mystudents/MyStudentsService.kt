@@ -115,6 +115,21 @@ class MyStudentsService(
         return list(memberId)
     }
 
+    /** `POST /me/students/remove`: the selection mode's 빼기 (design standard 84.4); not owned is skipped. */
+    @Transactional
+    fun remove(
+        memberId: Long,
+        body: MyStudentsRemoveRequest,
+    ): MyStudentsResponse {
+        checkIds(body.studentIds)
+        known(body.studentIds) { "/studentIds/$it" }
+        dsl
+            .deleteFrom(MEMBER_STUDENTS)
+            .where(MEMBER_STUDENTS.USER_ID.eq(memberId), MEMBER_STUDENTS.STUDENT_ID.`in`(body.studentIds))
+            .execute()
+        return list(memberId)
+    }
+
     @Transactional
     fun delete(
         memberId: Long,

@@ -157,6 +157,71 @@ class RecruitmentController(
         @RequestBody body: RecruitmentExchangesRequest,
     ): RecruitmentPeriodExchanges = service.exchanges(memberId(), periodId, body)
 
+    @PutMapping("/periods/{periodId}/split")
+    @ApiResponse(
+        responseCode = "200",
+        description =
+            "The member's own 청휘석, ticket and free pulls of a period from 2026-11-10 11:00 KST (직접 고치기), " +
+                "saved in place of the computed split; three counts that do not add up to the period's pulls " +
+                "only set `overrideMismatch`. The answer is the whole list, as the later periods and the stats " +
+                "follow.",
+        content = [Content(schema = Schema(implementation = RecruitmentResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "`code`: `invalidSplit`, a count below 0 or above 99999; `noSplit`, a period before the rule change " +
+                "or one without a record of the member; nothing is saved. Without a `code`: the body is not " +
+                "readable (a count missing included).",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `csrf`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `periodNotFound`, no such period or it has not started.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    fun split(
+        @PathVariable periodId: Long,
+        @RequestBody body: RecruitmentPeriodSplit,
+    ): RecruitmentResponse = service.split(memberId(), periodId, body)
+
+    @DeleteMapping("/periods/{periodId}/split")
+    @ApiResponse(
+        responseCode = "200",
+        description =
+            "The member's split of the period cleared (none is no error): the computed one comes back. The " +
+                "answer is the whole list.",
+        content = [Content(schema = Schema(implementation = RecruitmentResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `csrf`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `periodNotFound`, no such period or it has not started.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    fun clearSplit(
+        @PathVariable periodId: Long,
+    ): RecruitmentResponse = service.clearSplit(memberId(), periodId)
+
     @DeleteMapping("/records/{bannerId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(responseCode = "204", description = "Deleted; the later start stack prefills follow.")
