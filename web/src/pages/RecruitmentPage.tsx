@@ -33,12 +33,14 @@ import {
   periodBefore,
   periodGemsText,
   periodText,
+  perPickupGemsText,
   perPickupText,
   pointsText,
   rateText,
   type Scope,
   stackDistance,
 } from '../recruitment';
+import { GEMS_PER_PULL } from '../recruitmentGems';
 import { objectOf } from '../tactic/particles';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -294,45 +296,67 @@ function Stats({ stats }: { stats: Stats }) {
           <dd>{count(stats.general.pulls + stats.fes.pulls)}회</dd>
         </div>
         <div>
-          <dt>쓴 청휘석</dt>
-          <dd>
-            {count(stats.gemsSpent)} <small>{count(stats.gemPulls)}회</small>
-          </dd>
+          {/* Really spent (95.2); its pull count is the tile on its left (95.3). */}
+          <dt>사용한 청휘석</dt>
+          <dd>{count(stats.gemsSpent)}</dd>
         </div>
       </dl>
-      {groups.map(([name, row, tags], index) => (
-        <section key={name} className="rr-stat-card" aria-labelledby={`${id}-${index}`}>
-          <div className="rr-stat-head">
-            <h3 id={`${id}-${index}`}>{name}</h3>
-            {tags}
-            <span className="rr-stat-pulls">{count(row.pulls)}회 모집</span>
-          </div>
-          <dl className="rr-stat-figures">
-            <div>
-              <dt>★3</dt>
-              <dd>
-                <strong>{rateText(row.star3, row.pulls) ?? '—'}</strong>
-                <small>{count(row.star3)}명</small>
-              </dd>
+      {groups.map(([name, row, tags], index) => {
+        // An old-rule exchange is a pickup obtained (old-rule plan 3.6). "학생은 적지 않기" records
+        // count in 모집 and ★3 only (plan 6).
+        const pickups = row.pickups + row.exchanges;
+        return (
+          <section key={name} className="rr-stat-card" aria-labelledby={`${id}-${index}`}>
+            <div className="rr-stat-head">
+              <h3 id={`${id}-${index}`}>{name}</h3>
+              {tags}
+              <span className="rr-stat-pulls">{count(row.pulls)}회 모집</span>
             </div>
-            <div>
-              {/* "학생은 적지 않기" records count in 모집 and ★3 only (plan 6). */}
-              <dt>픽업 ★3</dt>
-              <dd>
-                <strong>{rateText(row.pickups, row.namedPulls) ?? '—'}</strong>
-                <small>{count(row.pickups)}명</small>
-              </dd>
-            </div>
-            <div>
-              <dt>픽업 1명당</dt>
-              <dd>
-                {/* An old-rule exchange is a pickup obtained (old-rule plan 3.6). */}
-                <strong>{perPickupText(row.namedPulls, row.pickups + row.exchanges)}</strong>
-              </dd>
-            </div>
-          </dl>
-        </section>
-      ))}
+            <dl className="rr-stat-figures">
+              <div className="rr-stat-star">
+                <dt>★3</dt>
+                <dd>
+                  <strong>{rateText(row.star3, row.pulls) ?? '—'}</strong>
+                  <small>{count(row.star3)}명</small>
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  픽업 1명당
+                  {pickups > 0 && (
+                    <>
+                      {' '}
+                      <small className="rr-stat-basis">{count(pickups)}명 기준</small>
+                    </>
+                  )}
+                </dt>
+                <dd>
+                  <dl className="rr-stat-pair">
+                    <div>
+                      <dt>
+                        <span className="visually-hidden">픽업 1명당 </span>횟수
+                      </dt>
+                      <dd>
+                        <strong>{perPickupText(row.namedPulls, pickups)}</strong>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <span className="visually-hidden">픽업 1명당 </span>청휘석 환산
+                      </dt>
+                      <dd>
+                        <strong title={`모집 1회 = 청휘석 ${GEMS_PER_PULL}으로 환산`}>
+                          {perPickupGemsText(row.namedPulls, pickups)}
+                        </strong>
+                      </dd>
+                    </div>
+                  </dl>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        );
+      })}
       <dl className="rr-stat-results">
         {results.map(([word, tone, n]) => (
           <div key={word}>

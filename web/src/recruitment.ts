@@ -10,6 +10,7 @@ import type {
   StackPrefill,
   Student,
 } from './api';
+import { GEMS_PER_PULL } from './recruitmentGems';
 import { type Derived, derive, pityWarnings } from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
 import { costumeFirst } from './tactic/studentSearch';
@@ -118,6 +119,14 @@ export function perPickupText(namedPulls: number, pickups: number): string {
 }
 
 /**
+ * 픽업 1명당 청휘석 환산 (direction.md 95.2): the same average × 120, from the unrounded one, as a
+ * whole number; ticket and free pulls converted too. "—" with no pickup.
+ */
+export function perPickupGemsText(namedPulls: number, pickups: number): string {
+  return pickups > 0 ? count(Math.round((namedPulls * GEMS_PER_PULL) / pickups)) : '—';
+}
+
+/**
  * The period heading's parts (direction.md 78.2 "The period heading C"), from 2026-11-10 only:
  * the total, the 청휘석 (the server's, or the typed 청휘석 pulls × 120), whether the values were
  * typed, and 남은 티켓 only when n > 0 (plan 5.7 P3; for a typed period P2's 2026-12-24 line).
@@ -157,7 +166,7 @@ export function totalPulls(
 }
 
 export function gemsCount(gemPulls: number): string {
-  return count(gemPulls * 120);
+  return count(gemPulls * GEMS_PER_PULL);
 }
 
 /** The distance to the next mark (63.2). */
