@@ -2009,4 +2009,52 @@ describe('직접 고치기 (78.2)', () => {
       false,
     );
   });
+
+  it('closes with no request when the computed split is saved unchanged, by 저장 or Enter', async () => {
+    // A save would make the period typed, and it would pass no ticket on (plan 5.7 P2).
+    const server = serve({
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(fix());
+    await click(fix());
+    // Changed and changed back is unchanged too; Enter in a field submits the form.
+    await type('청휘석 모집', '51');
+    await type('청휘석 모집', '50');
+    await act(async () => {
+      fireEvent.submit(field('청휘석 모집').form as HTMLFormElement);
+    });
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('marks the footer off while a save is out', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    serve({
+      'PUT /api/v1/me/recruitment/periods/10/split': async () => {
+        await gate;
+        return Response.json(typed());
+      },
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '70');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    for (const name of ['저장하는 중', '취소']) {
+      expect(within(dialog).getByRole('button', { name }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+    }
+    release();
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
