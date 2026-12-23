@@ -1355,18 +1355,20 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(main.getByRole('article')).toHaveCount(1);
     await expect(main.getByRole('separator', { name: RULE })).toHaveCount(0);
 
-    // 85.5: the split and the amount stay on the record's own page.
+    // 85.5: the split and the amount stay on the record's own page. From 2026-11-10 that is the
+    // total with 다른 티켓 and 무료 (72.1), and the period's 청휘석: three 70/10/10 records make 210
+    // pulls, 4 mileage tickets and 30 + 30 more, so 110 paid × 120.
     if (scheme === 'light') {
       await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('');
       await page.getByRole('link', { name: `${LONG_STUDENT} 기록 편집` }).click();
       for (const [name, value] of [
-        ['청휘석', '50'],
-        ['티켓', '10'],
+        ['모집', '70'],
+        ['다른 티켓', '10'],
         ['무료', '10'],
       ]) {
         await expect(main.getByRole('textbox', { name, exact: true })).toHaveValue(value);
       }
-      await expect(main.getByText('6,000개').first()).toBeVisible();
+      await expect(main.locator('.rr-sum')).toContainText('이번 기간 쓴 청휘석 13,200개');
     }
   });
 }

@@ -3081,9 +3081,9 @@ describe('the shared tag tones', () => {
 describe('the period heading C (78.2)', () => {
   it('shows the 청휘석 part only on a list of 40rem or more, and the tickets left in Bold ink', () => {
     expect(onlyRule('.rr-period-gems').get('display')).toBe('none');
-    expect(onlyRule('.rr-period-gems', ['@container rr (inline-size >= 40rem)']).get('display')).toBe(
-      'inline',
-    );
+    expect(
+      onlyRule('.rr-period-gems', ['@container rr (inline-size >= 40rem)']).get('display'),
+    ).toBe('inline');
     const left = onlyRule('.rr-period-left');
     expect([left.get('color'), left.get('font-weight')]).toEqual(['var(--ink)', '700']);
   });
