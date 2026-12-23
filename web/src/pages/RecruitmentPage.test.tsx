@@ -1423,6 +1423,79 @@ describe('the old-rule period block (direction.md 78.1)', () => {
     );
   });
 
+  it('moves the focus to the new chip × when the add used the last exchange', async () => {
+    let now = block();
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [KOTONE, LONG], pointsLeft: 50, canExchange: false });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' }));
+    const dialog = screen.getByRole('dialog', { name: /천장 교환$/ });
+    await act(async () => {
+      fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '학생가' } });
+    });
+    await click(within(dialog).getByRole('option', { name: /학생가\(수영복\)/ }));
+    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+    expect(document.activeElement).toBe(
+      within(oldPeriod()).getByRole('button', { name: '학생가(수영복) 교환 지우기' }),
+    );
+  });
+
+  it('asks to check the exchanges under the heading, and a save clears it', async () => {
+    let now = block({ students: [], checkNeeded: true, points: 150, canExchange: false });
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [KOTONE], checkNeeded: false });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    // No chips: the row sits right under the heading.
+    expect(oldPeriod().querySelector('.rr-exchange-row')).toBeNull();
+    const rows = () => [...oldPeriod().querySelectorAll('.rr-warning')].map((li) => li.textContent);
+    expect(rows()).toEqual(['!이 기간의 교환 학생을 확인해 주세요.']);
+    cleanup();
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [], checkNeeded: false });
+        return Response.json(now);
+      },
+    });
+    now = block({ checkNeeded: true });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
+    expect(oldPeriod().textContent).not.toContain('이 기간의 교환 학생을 확인해 주세요.');
+  });
+
+  it('puts the check row after the too-many warning', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(
+            block({
+              points: 250,
+              students: [KOTONE, LONG],
+              pointsLeft: 0,
+              canExchange: false,
+              warnings: [{ code: 'exchangesBeyondPoints', value: 1 }],
+              checkNeeded: true,
+            }),
+          ),
+        ),
+    });
+    await open('/me/recruitment');
+    const rows = [...oldPeriod().querySelectorAll('.rr-warning')].map((li) => li.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('모집 포인트로는 1번까지 교환할 수 있어요.');
+    expect(rows[1]).toBe('!이 기간의 교환 학생을 확인해 주세요.');
+  });
+
   it('offers no add button for a period with no pickup student', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
