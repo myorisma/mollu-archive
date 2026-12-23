@@ -71,12 +71,12 @@
 
 /*
  * 내 정보's areas (direction.md 65.2, 65.3 option A): an h3 head row with a note or an action at
- * its end, then the area's rows as one block on --field, 12px round, no border. Rows inside a
+ * its end, then the area's rows as one block on --field, 8px round, no border. Rows inside a
  * block are parted by a neutral 1px hairline that starts after the 28px mark (52px in) and runs to
- * the block's end. Areas stand 28px apart.
+ * the block's end. Areas stand 24px apart.
  */
 .me-area + .me-area {
-  margin-top: 28px;
+  margin-top: var(--space-5);
 }
 
 .me-area-head {
@@ -101,13 +101,23 @@
 .me-block {
   margin: 0;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-m);
   background: var(--field);
   list-style: none;
 }
 
+/* The area head's action keeps its 44px box on the 22px heading line. */
+.me-area-head > .text-action {
+  margin-block: -11px;
+  margin-inline-end: -12px;
+}
+
 .me-block-empty {
-  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--control-hit);
+  padding: 0 12px;
   color: var(--ink-muted);
   font-size: var(--size-xs);
 }
@@ -118,10 +128,10 @@
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 10px;
-  min-height: 3.25rem;
+  column-gap: 12px;
+  min-height: var(--control-hit);
   box-sizing: border-box;
-  padding: 12px 14px;
+  padding: 4px 12px;
 }
 
 .me-row + .me-row::before {
@@ -142,9 +152,9 @@
   color: var(--ink-muted);
 }
 
-/* The row's text action keeps its 44px target inside the row's 12px padding. */
+/* The row's text action keeps its 44px target inside the row's 4px padding. */
 .me-row > .text-action {
-  margin-block: -12px;
+  margin-block: -4px;
 }
 
 /* Forced colors: the block keeps an edge, the hairlines their line. */
@@ -240,43 +250,48 @@
   max-width: 40rem;
 }
 
-.me > section + section {
+.me > .namecard + .me-main,
+.me-main > section + section {
   margin-top: var(--space-5);
 }
 
-/* A small text action (로그아웃, 회원 탈퇴; 5.10b): xs Medium muted, a 44px target, 8px sides. */
-.quiet-action {
-  display: inline-flex;
+/* 계정: the join date, then 로그아웃 and 회원 탈퇴 at the end of one line. */
+.me-account {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  box-sizing: border-box;
-  min-height: 2.75rem;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: none;
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 500;
-  cursor: pointer;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin: 0;
 }
 
-.quiet-action:hover {
-  background: var(--fog);
-  color: var(--ink);
+.me-account-actions {
+  display: flex;
+  margin-inline-end: -12px;
 }
 
-.quiet-action:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 0;
-}
+/* Wide (rules §8): the 명함 in a 24rem column that stays in view, the settings beside it. */
+@media (width >= 80rem) {
+  .me {
+    display: grid;
+    grid-template-columns: 24rem minmax(0, 40rem);
+    column-gap: var(--space-6);
+    align-items: start;
+    max-width: 66rem;
+  }
 
-.me-leave {
-  margin: var(--space-3) 0 0;
-}
+  .me > :not(.namecard, .me-main) {
+    grid-column: 1 / -1;
+  }
 
-p.hint.me-leave {
-  padding-inline: 8px;
+  .me > .namecard {
+    position: sticky;
+    top: var(--space-5);
+  }
+
+  .me > .namecard + .me-main {
+    margin-top: 0;
+  }
 }
 
 /*
@@ -339,7 +354,7 @@ p.hint.me-leave {
 }
 
 /*
- * 명함 꾸미기 (5.10b): the pill is 36px of look inside a 44px target, at the band's top left at
+ * 명함 꾸미기 (5.10b): a --control-h round rect inside a 44px target, at the band's top left at
  * every width and background. The same colours
  * in both themes, so it reads on every background.
  */
@@ -362,12 +377,12 @@ p.hint.me-leave {
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 18px;
+  height: var(--control-h);
+  padding: 0 12px;
+  border-radius: var(--radius-m);
   background: rgb(255 255 255 / 0.82);
-  color: #2d4664;
-  font-size: 13px;
+  color: var(--sub-ink);
+  font-size: var(--size-xs);
   font-weight: 700;
   letter-spacing: var(--tracking-text);
   white-space: nowrap;
@@ -650,7 +665,7 @@ p.hint.me-leave {
 
 .namecard-quote p {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--size-sm);
   white-space: pre-line;
 }
 
@@ -660,16 +675,18 @@ p.hint.me-leave {
   font-size: var(--size-xs);
 }
 
-/* The codes: two columns from 40rem, one below, 20px under the name line or the 대표 대사 (65.3). */
+/* The codes: two columns once the card body is 36rem wide, one below, 24px under the name line or
+   the 대표 대사 (65.3). */
 .namecard-codes {
   display: grid;
   gap: var(--space-3) var(--space-5);
-  margin-top: 20px;
+  margin-block: var(--space-5);
 }
 
-@media (width >= 40rem) {
+@container (inline-size >= 36rem) {
   .namecard-codes {
     grid-template-columns: 1fr 1fr;
+    align-items: start;
   }
 }
 
@@ -686,34 +703,19 @@ p.hint.me-leave {
   font-weight: 700;
 }
 
-.namecard-code.field > .namecard-code-label {
-  min-height: 0;
-}
-
-/*
- * An empty or opened code (65.1): a field of the input family, at most 22rem, with "저장" inside its
- * end once the value differs from the saved one (the field keeps 7rem for it, as wide as "저장하는 중").
- */
-.code-field {
-  position: relative;
+/* An empty or opened code (65.1): the ig-field, at most 22rem, "저장" inside its end once the value
+   differs from the saved one. The label keeps its 44px line in both states, so the field does not
+   move when ✎ opens it. */
+.ig-field.code-field {
   max-width: 22rem;
 }
 
-.field .code-field > input {
-  max-width: none;
-  padding-inline-end: 7rem;
+.code-field > .ig-field-input {
   letter-spacing: 0.06em;
 }
 
-.field .code-field > input::placeholder {
+.code-field > .ig-field-input::placeholder {
   letter-spacing: normal;
-}
-
-.code-field > .text-action {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  padding-inline: 12px;
 }
 
 .namecard-code-value {
@@ -727,25 +729,6 @@ p.hint.me-leave {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
-}
-
-/* The foot (65.3): a --field band across the card's bottom, inside its rounded corners. */
-.namecard-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: 20px 0 0;
-  padding: 12px 20px;
-  background: var(--field);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-/* 로그아웃 keeps its 44px target inside the band's padding. */
-.namecard-foot > .quiet-action {
-  margin-block: -12px;
-  margin-inline-end: -8px;
 }
 
 .passkey-name-line,
@@ -763,6 +746,7 @@ p.hint.me-leave {
 }
 
 .passkey-label-row > .edit-button {
+  margin-block: -8px;
   margin-inline-start: -4px;
 }
 

@@ -494,13 +494,11 @@ describe('the type', () => {
       '.help-button-face: 17px',
       '.help-button.is-inline .help-button-face: 13px',
       '.fcard-digit: calc(20.8 * var(--fc-ch))',
-      // The 명함 꾸미기 pill, 13px Bold, and the swatch names, 11px Bold (direction.md 5.10b).
-      '.namecard-decorate > span: 13px',
+      // The swatch names, 11px Bold (direction.md 5.10b).
       '.namecard-swatch-name: 11px',
-      // The 명함's name, shrunk with the card so the longest name stays one line, and its 대표
-      // 대사 at 15px (direction.md 5.10b "Name fit").
+      // The 명함's name, shrunk with the card so the longest name stays one line (direction.md
+      // 5.10b "Name fit").
       '.namecard-name: min(var(--size-lg), (100cqi - 32px) / 17)',
-      '.namecard-quote p: 15px',
       // The home's event hero: the name and the time left as a share of the content width, the
       // run 15px (13px on the scene at a phone) (direction.md 62.2).
       '.home-hero-name: clamp(1.25rem, 2.2cqi, 2rem)',
@@ -1282,7 +1280,7 @@ describe('the shared help button (2026-12-22, direction A "버튼 판")', () => 
 
 describe('the small text actions (direction.md 72.3, 72.7)', () => {
   it('are 44px tall under a 40rem window and 28px from 40rem', () => {
-    expect(onlyRule('.text-action').get('min-height')).toBe('2.75rem');
+    expect(onlyRule('.text-action').get('min-height')).toBe('var(--control-hit)');
     expect(onlyRule('.text-action.is-compact', ['@media (width >= 40rem)']).get('min-height')).toBe(
       '28px',
     );
@@ -1648,10 +1646,11 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
       'auto',
       'var(--line-strong)',
     ]);
-    // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
-    expect(
-      onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
-    ).toBe('2.75rem');
+    // One size for the family: a 44px press box with the plate drawn --control-h tall inside it.
+    const plate = onlyRule(
+      ':is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::before, :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::after',
+    );
+    expect(plate.get('inset')).toBe('var(--plate-inset) 0');
   });
 
   it("gives 되돌리기 the lock's off look in the locked editor", () => {
@@ -1712,7 +1711,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     expect(onlyRule('.season-picker .boss-picker-anchor').get('width')).toBe('100%');
     const box = onlyRule('.season-picker .boss-picker-box');
     expect(['min-height', 'padding', 'background'].map((name) => box.get(name))).toEqual([
-      '2.75rem',
+      'var(--control-hit)',
       '0 2.5rem 0 0.75rem',
       undefined,
     ]);
@@ -1858,8 +1857,10 @@ describe('the game button family as the primary (direction.md 5.2, 30)', () => {
     }
   });
 
-  it('keeps one compact size and no red-word rule for the family', () => {
-    expect(RULES.filter((rule) => rule.selector === `:is(${FAMILY}).is-compact`)).toHaveLength(1);
+  it('keeps one size and no red-word rule for the family', () => {
+    expect(
+      RULES.filter((rule) => rule.selector.startsWith(`:is(${FAMILY}).is-compact`)),
+    ).toEqual([]);
     // The red word retired (direction.md 5.2 "Four colours by role"): the red is ig-danger.
     expect(RULES.filter((rule) => rule.selector.includes('.is-danger'))).toEqual([]);
     // No element has the old .button class either: a rule on it would style nothing.
@@ -1994,7 +1995,7 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
 
   it('makes every condition box 44px at every width', () => {
     for (const selector of BOXES) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-hit)');
       const narrower = RULES.filter(
         (rule) =>
           rule.selector === selector &&
@@ -2005,10 +2006,10 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
     }
     // The shared controls are 44px in a filter and outside it (51.2c).
     for (const selector of ['.dropdown-box', '.segments.is-plate > .segment', '.ig-field']) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-hit)');
     }
     // The boss box is that tall and no taller: one name line, no block padding.
-    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('2.75rem');
+    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('var(--control-hit)');
   });
 
   it('makes the boss box 240px with a small picture, its open list still 384px (40.1b)', () => {
@@ -2418,16 +2419,28 @@ describe('the quiet text action (direction.md 51.3)', () => {
         'font-weight',
         'white-space',
       ].map((name) => action.get(name)),
-    ).toEqual(['2.75rem', '0 12px', '0', 'none', 'var(--link)', 'var(--size-sm)', '700', 'nowrap']);
+    ).toEqual([
+      'var(--control-hit)',
+      '0 12px',
+      '0',
+      'none',
+      'var(--link)',
+      'var(--size-sm)',
+      '700',
+      'nowrap',
+    ]);
     expect(action.get('border-radius')).toBe('var(--radius-s)');
   });
 
-  it('takes a --fog ground on hover and the focus ring on focus-visible', () => {
-    expect(onlyRule('.text-action:hover').get('background')).toBe('var(--fog)');
+  it('takes a 32px --fog ground on hover and the focus ring on it on focus-visible', () => {
+    expect(onlyRule('.text-action::before').get('inset')).toBe('var(--plate-inset-s) 0');
+    expect(onlyRule('.text-action:hover::before').get('background')).toBe('var(--fog)');
     // The base a:hover turns a link --ink; the action keeps its --link words.
     expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
-    const focus = onlyRule('.text-action:focus-visible');
-    expect(focus.get('outline')).toBe('2px solid var(--focus)');
+    expect(onlyRule('.text-action:focus-visible').get('outline')).toBe('none');
+    expect(onlyRule('.text-action:focus-visible::before').get('outline')).toBe(
+      '2px solid var(--focus)',
+    );
   });
 
   it('rests a danger action muted, and turns it --error only under the pointer and the focus', () => {
@@ -2435,21 +2448,23 @@ describe('the quiet text action (direction.md 51.3)', () => {
     const live = onlyRule(
       '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])',
     );
-    expect([live.get('color'), live.get('background')]).toEqual([
-      'var(--error)',
-      'color-mix(in srgb, var(--error) 8%, transparent)',
-    ]);
+    expect(live.get('color')).toBe('var(--error)');
+    expect(
+      onlyRule(
+        '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])::before',
+      ).get('background'),
+    ).toBe('color-mix(in srgb, var(--error) 8%, transparent)');
     // One that cannot act now reads off, at rest and under the pointer (51.4).
     const off = onlyRule('.text-action[aria-disabled="true"]');
     expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
     const offHover = onlyRule('.text-action[aria-disabled="true"]:hover');
-    expect([offHover.get('color'), offHover.get('background')]).toEqual([
-      'var(--ink-muted)',
+    expect(offHover.get('color')).toBe('var(--ink-muted)');
+    expect(onlyRule('.text-action[aria-disabled="true"]:hover::before').get('background')).toBe(
       'none',
-    ]);
+    );
     // The danger one keeps its muted words under the pointer too, not .text-action's --link.
     const kept = onlyRule('.text-action-danger[aria-disabled="true"]:hover');
-    expect([kept.get('color'), kept.get('background')]).toEqual(['var(--ink-muted)', 'none']);
+    expect(kept.get('color')).toBe('var(--ink-muted)');
     // --error nowhere else on the danger action.
     const others = RULES.filter(
       (rule) =>
@@ -2532,7 +2547,7 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--sub-plate)',
       '6px',
       'skewx(-10deg)',
-      'var(--plate-edge), 0 3px 0 var(--sub-drop)',
+      'var(--plate-edge), 0 var(--control-foot) 0 var(--sub-drop)',
     ]);
     // In :where(), as the hover is: in the shell rule it would outrank the hover and hide it.
     expect(onlyRule(SHELL).has('--plate-edge')).toBe(false);
@@ -2582,10 +2597,13 @@ describe('the input family (direction.md 51.2)', () => {
       'nowrap',
     ]);
     expect(onlyRule('.segments.is-plate > .segment + .segment::after').get('inset-block')).toBe(
-      '10px',
+      'calc(var(--plate-inset) + 8px)',
     );
     const pressed = onlyRule('.segments.is-plate > .segment::before');
-    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual(['4px 3px', '4px']);
+    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual([
+      'calc(var(--plate-inset) + 3px) 3px',
+      '4px',
+    ]);
     expect(onlyRule('.segments.is-plate > .segment.is-on::before').get('background')).toBe(
       'var(--part-fill, #2d4664)',
     );
@@ -2607,7 +2625,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
         (name) => field.get(name),
       ),
     ).toEqual([
-      '2.75rem',
+      'var(--control-hit)',
       '16px 14px',
       '24rem',
       'var(--sub-plate)',
@@ -2619,7 +2637,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
     ).toEqual([
       '6px',
       'var(--ig-field-plate)',
-      'var(--ig-field-edge), 0 3px 0 var(--sub-drop)',
+      'var(--ig-field-edge), 0 var(--control-foot) 0 var(--sub-drop)',
       'skewx(-10deg)',
     ]);
     // The plate stays light in both themes, as ig-sub does.
@@ -2689,11 +2707,8 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
     }
     // Under the pointer a stronger blue, no underline (51.2b): the light --link-hover, as the plate stays light.
     const hover = onlyRule('.ig-field > .text-action:hover');
-    expect([hover.get('background'), hover.get('color'), hover.get('text-decoration')]).toEqual([
-      'none',
-      '#07407f',
-      undefined,
-    ]);
+    expect([hover.get('color'), hover.get('text-decoration')]).toEqual(['#07407f', undefined]);
+    expect(onlyRule('.ig-field > .text-action:hover::before').get('background')).toBe('none');
   });
 
   it('multi-line kind: a fixed 8px clip-path slant, three layers, 4 lines of sm Medium at rest', () => {

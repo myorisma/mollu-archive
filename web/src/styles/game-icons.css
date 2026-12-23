@@ -211,8 +211,8 @@
 .filter-boss .boss-picker-box {
   justify-content: space-between;
   gap: 0;
-  height: 2.75rem;
-  min-height: 2.75rem;
+  height: var(--control-hit);
+  min-height: var(--control-hit);
   padding: 0 32px 0 16px;
 }
 
@@ -443,7 +443,7 @@
 
 .season-picker .boss-picker-box {
   gap: var(--space-2);
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 2.5rem 0 0.75rem;
 }
 

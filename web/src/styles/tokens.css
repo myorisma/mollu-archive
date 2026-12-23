@@ -422,6 +422,16 @@
   /* A raised surface (direction.md 51.1). */
   --radius-surface: 14px;
 
+  /* Control heights (design proposal 2026-12-24, AI pick for the user to confirm): every control
+     keeps a 44px press box and draws its plate --control-h tall inside it. 36px or 40px: change
+     --control-h only (2.25rem or 2.5rem). */
+  --control-hit: 2.75rem;
+  --control-h: 2.25rem;
+  --control-h-s: 2rem; /* a text action's hover ground */
+  --control-foot: 2px; /* the drop band under a plate */
+  --plate-inset: calc((var(--control-hit) - var(--control-h)) / 2);
+  --plate-inset-s: calc((var(--control-hit) - var(--control-h-s)) / 2);
+
   /* The space at the screen's left and right edges (direction.md 4.6). */
   --gutter: 1rem;
 }

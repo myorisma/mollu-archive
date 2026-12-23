@@ -22,14 +22,11 @@ import {
 import { TacticNames } from '../tactic/names';
 import { COPY_FAILED, CopyButton } from './CopyButton';
 import { StudentPicker } from './editor/StudentPicker';
+import { IgField } from './IgField';
 import { EditButton, InlineEdit } from './InlineEdit';
-import { LogoutButton } from './LogoutButton';
 import { NamecardDialog } from './NamecardDialog';
 import { useFace } from './StudentFace';
 import { useToast } from './Toast';
-
-/** The service is for the Korean players: the join date is the date in Korea. */
-const joinDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
 
 const byName = (a: Student, b: Student) => a.name.localeCompare(b.name, 'ko') || a.id - b.id;
 
@@ -211,12 +208,6 @@ export function Namecard({ me }: { me: Me }) {
           <Code field="memberCode" value={me.memberCode ?? ''} send={send} />
         </div>
       </div>
-      <p className="namecard-foot">
-        <span>
-          <time dateTime={me.joinedAt}>{joinDate.format(new Date(me.joinedAt))}</time> 가입
-        </span>
-        <LogoutButton className="quiet-action" />
-      </p>
       {decorating && (
         <NamecardDialog
           me={me}
@@ -463,40 +454,40 @@ function Code({
       <label htmlFor={fieldId} className="namecard-code-label">
         {label}
       </label>
-      <span className="code-field">
-        <input
-          ref={input}
-          id={fieldId}
-          type="text"
-          value={draft}
-          placeholder={placeholder}
-          aria-invalid={problem !== null || undefined}
-          aria-describedby={describedBy || undefined}
-          readOnly={sending}
-          spellCheck={false}
-          autoComplete="off"
-          autoCapitalize="characters"
-          onChange={onChange}
-          onCompositionStart={() => {
-            composing.current = true;
-          }}
-          onCompositionEnd={(event) => {
-            composing.current = false;
-            upper(event.currentTarget);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== 'Escape') return;
-            event.preventDefault();
-            event.stopPropagation();
-            reset();
-          }}
-        />
-        {dirty && (
-          <button type="submit" className="text-action">
-            {sending ? '저장하는 중' : '저장'}
-          </button>
-        )}
-      </span>
+      <IgField
+        ref={input}
+        id={fieldId}
+        className="code-field"
+        value={draft}
+        placeholder={placeholder}
+        aria-invalid={problem !== null || undefined}
+        aria-describedby={describedBy || undefined}
+        readOnly={sending}
+        spellCheck={false}
+        autoComplete="off"
+        autoCapitalize="characters"
+        onChange={onChange}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(event) => {
+          composing.current = false;
+          upper(event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          event.stopPropagation();
+          reset();
+        }}
+        end={
+          dirty && (
+            <button type="submit" className="text-action">
+              {sending ? '저장하는 중' : '저장'}
+            </button>
+          )
+        }
+      />
       {problem && (
         <p id={errorId} role="alert" className="hint error">
           {problem}

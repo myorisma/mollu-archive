@@ -96,16 +96,17 @@ async function landedHome() {
 }
 
 describe('MePage', () => {
-  it('shows the 명함: the name line, no role, the join date and 로그아웃 at the foot', async () => {
+  it('shows the 명함 with the name line and no role, and 계정 with the join date', async () => {
     serveMember(member());
     await openCard();
 
     expect(card().querySelector('.namecard-name')?.textContent).toBe('테스트선생 선생님');
     expect(card().textContent).not.toContain('역할');
-    const foot = card().querySelector('.namecard-foot') as HTMLElement;
+    const account = screen.getByRole('region', { name: '계정' });
     // 01:00 UTC is 10:00 in Korea, the same day.
-    expect(foot.textContent).toContain('2026년 11월 27일 가입');
-    expect(within(foot).getByRole('button', { name: '로그아웃' }).className).toBe('quiet-action');
+    expect(account.textContent).toContain('2026년 11월 27일 가입');
+    const logout = within(account).getByRole('button', { name: '로그아웃' });
+    expect(logout.className).toBe('text-action');
     // No 당번 yet: the empty tile and "당번 학생 선택".
     expect(card().querySelector('.namecard-face.is-empty')?.textContent).toBe('+');
     expect(pencil('당번 학생 선택')).toBeTruthy();
@@ -120,16 +121,16 @@ describe('MePage', () => {
     serveMember(member({ joinedAt: '2026-11-26T15:30:00Z' }));
     await openCard();
 
-    expect(card().textContent).toContain('2026년 11월 27일 가입');
+    const account = screen.getByRole('region', { name: '계정' });
+    expect(account.textContent).toContain('2026년 11월 27일 가입');
   });
 
-  it('draws 회원 탈퇴 as small text on the ground, and the admin gets the reason instead', async () => {
+  it('puts 회원 탈퇴 in 계정 as a danger action, and the admin gets the reason instead', async () => {
     serveMember(member());
     await openCard();
     const leave = within(screen.getByRole('main')).getByRole('button', { name: '회원 탈퇴' });
     expect(leave.classList).toContain('text-action-danger');
-    expect(leave.closest('.surface')).toBeNull();
-    expect(screen.queryByRole('heading', { name: '계정' })).toBeNull();
+    expect(leave.closest('section')).toBe(screen.getByRole('region', { name: '계정' }));
     cleanup();
 
     serveMember(member({ role: 'admin' }));

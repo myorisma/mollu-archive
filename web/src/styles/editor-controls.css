@@ -149,7 +149,7 @@
   --ig-facet: rgb(185 203 224 / 0.45);
   --ig-facet-far: rgb(185 203 224 / 0.25);
   --ig-ink: var(--sub-ink);
-  --ig-drop: 0 3px 0 var(--sub-drop);
+  --ig-drop: 0 var(--control-foot) 0 var(--sub-drop);
   --ig-art: 0.6;
   position: relative;
   isolation: isolate;
@@ -157,14 +157,14 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-width: 8rem;
-  min-height: 3rem;
-  padding: 0 2rem;
+  min-width: 6.5rem;
+  min-height: var(--control-hit);
+  padding: 0 20px;
   border: none;
   background: none;
   color: var(--ig-ink);
   font: inherit;
-  font-size: var(--size-md);
+  font-size: var(--size-sm);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: var(--tracking-text);
@@ -204,10 +204,6 @@
   --ig-ink: var(--danger-ink);
 }
 
-:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-small {
-  min-height: 2.75rem;
-}
-
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger):hover {
   color: var(--ig-ink);
   text-decoration: none;
@@ -217,7 +213,8 @@
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::after {
   content: "";
   position: absolute;
-  inset: 0;
+  /* The plate is drawn --control-h tall inside the 44px press box. */
+  inset: var(--plate-inset) 0;
   border-radius: 6px;
   transform: skewX(-10deg);
 }
@@ -330,20 +327,6 @@
     border: 1px dashed GrayText;
     outline: none;
   }
-}
-
-/* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
-   for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
-:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact {
-  min-width: 6.5rem;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  font-size: var(--size-sm);
-}
-
-:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::before,
-:is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::after {
-  inset-block: 5px;
 }
 
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
@@ -732,8 +715,3 @@
   gap: var(--space-3);
 }
 
-.login-body .dialog-actions :is(.ig-sub, .ig-ok, .ig-final) {
-  min-width: 6.5rem;
-  padding: 0 var(--space-5);
-  font-size: var(--size-sm);
-}

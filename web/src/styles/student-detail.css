@@ -476,24 +476,27 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* The line is an inset shadow, not a border, so the whole 44px box centres the word; a whole-pixel
+   20px line box keeps it from sitting high. */
 .sd-tab {
   min-width: 7.5rem;
-  height: 48px;
+  height: var(--control-hit);
   margin-bottom: -1px;
   padding: 0 14px;
   border: 0;
-  border-bottom: 3px solid transparent;
+  box-shadow: inset 0 -3px 0 transparent;
   background: none;
   color: var(--ink-muted);
   font: inherit;
-  font-size: var(--size-md);
+  font-size: var(--size-sm);
   font-weight: 700;
+  line-height: 1.25rem;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .sd-tab[aria-selected="true"] {
-  border-bottom-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
   color: var(--ink-deep);
 }
 
@@ -614,12 +617,31 @@
 }
 
 .sd-field-step {
+  position: relative;
   min-width: 30px;
   min-height: 30px;
   padding: 0;
   background: var(--paper);
-  font-size: var(--size-sm);
   cursor: pointer;
+}
+
+/* − and + are drawn as 2px bars centred in the box: the glyphs' ink sat 1-1.6px high. */
+.sd-field-step::before,
+.sd-field-step.is-up::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  translate: -50% -50%;
+}
+
+.sd-field-step.is-up::after {
+  width: 2px;
+  height: 10px;
 }
 
 .sd-field-step:disabled {
@@ -1188,7 +1210,8 @@
 }
 
 @media (forced-colors: active) {
+  /* Forced colors drop the shadow: the line comes back as a border. */
   .sd-tab[aria-selected="true"] {
-    border-bottom-color: Highlight;
+    border-bottom: 3px solid Highlight;
   }
 }

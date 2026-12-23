@@ -29,6 +29,7 @@ import { Dialog } from '../components/Dialog';
 import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { DiscordMark, GoogleMark } from '../components/LoginMarks';
+import { LogoutButton } from '../components/LogoutButton';
 import { Namecard } from '../components/Namecard';
 import { PasskeySection } from '../components/PasskeySection';
 import { SuspensionNotice } from '../components/SuspensionNotice';
@@ -78,8 +79,10 @@ function MemberInfo({ me }: { me: Me }) {
       </h1>
       <SuspensionNotice />
       <Namecard me={me} />
-      <SignInSecurity me={me} />
-      <Leave me={me} />
+      <div className="me-main">
+        <SignInSecurity me={me} />
+        <Account me={me} />
+      </div>
     </div>
   );
 }
@@ -409,31 +412,45 @@ function UnlinkDialog({
   );
 }
 
+/** The service is for the Korean players: the join date is the date in Korea. */
+const joinDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
+
 /**
- * 회원 탈퇴 (spec 6.6, direction.md 5.10b): a small text action on the ground under the last
- * surface, danger colours only under the pointer and the focus; the admin gets the reason instead.
+ * 계정 (design proposal 2026-12-24, AI pick for the user to confirm): one row with the join date,
+ * 로그아웃 and 회원 탈퇴 (spec 6.6), the danger colours only under the pointer and the focus; the
+ * admin gets the reason instead of 회원 탈퇴.
  */
-function Leave({ me }: { me: Me }) {
+function Account({ me }: { me: Me }) {
+  const titleId = useId();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
 
-  if (me.role === 'admin') return <p className="hint me-leave">{ADMIN_CANNOT_WITHDRAW_LINE}</p>;
   return (
-    <>
-      <p className="me-leave">
-        <button
-          ref={opener}
-          type="button"
-          className="quiet-action text-action-danger"
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
-        >
-          회원 탈퇴
-        </button>
+    <section aria-labelledby={titleId} className="surface">
+      <h2 id={titleId}>계정</h2>
+      <p className="me-account">
+        <span className="hint">
+          <time dateTime={me.joinedAt}>{joinDate.format(new Date(me.joinedAt))}</time> 가입
+        </span>
+        <span className="me-account-actions">
+          <LogoutButton className="text-action" />
+          {me.role !== 'admin' && (
+            <button
+              ref={opener}
+              type="button"
+              className="text-action text-action-danger"
+              aria-haspopup="dialog"
+              onClick={() => setOpen(true)}
+            >
+              회원 탈퇴
+            </button>
+          )}
+        </span>
       </p>
+      {me.role === 'admin' && <p className="hint">{ADMIN_CANNOT_WITHDRAW_LINE}</p>}
       {open && (
         <WithdrawDialog leave={withdraw} onClose={() => setOpen(false)} returnFocus={opener} />
       )}
-    </>
+    </section>
   );
 }
