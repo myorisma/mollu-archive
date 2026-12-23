@@ -2196,7 +2196,7 @@ describe('EditorPage: the growth table', () => {
       '능력 개방',
       '성급',
       'Lv',
-      '전용무기 레벨',
+      '전무 레벨',
       '랭크',
       'EX',
       '기본',
@@ -2249,7 +2249,7 @@ describe('EditorPage: the growth table', () => {
     await openEditor();
     pressStar('전무 4');
     enter(`${ME} 레벨 1~90`, '88');
-    enter(`${ME} 전용무기 레벨 1~60`, '60');
+    enter(`${ME} 전무 레벨 1~60`, '60');
     enter(`${ME} EX 스킬 1~5`, '');
     enter(`${ME} 능력 개방 체력 0~25`, '0');
     expect(screen.getByText('저장하지 않은 편집 내용이 있습니다')).toBeTruthy();
@@ -2268,13 +2268,13 @@ describe('EditorPage: the growth table', () => {
   it('clears the weapon level and the potential when the star goes under 5, and turns them off', async () => {
     const { sent } = serveExample();
     await openEditor();
-    enter(`${ME} 전용무기 레벨 1~60`, '50');
+    enter(`${ME} 전무 레벨 1~60`, '50');
     enter(`${ME} 능력 개방 공격력 0~25`, '3');
     pressStar('4성');
 
     // Nothing is said under the table after an action (direction.md 29.4).
     expect(screen.queryByText(/비웠습니다/)).toBeNull();
-    for (const name of ['전용무기 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
+    for (const name of ['전무 레벨 1~60', '능력 개방 공격력 0~25', '능력 개방 치유력 0~25']) {
       const off = cell(`${ME} ${name}`);
       expect(off.value).toBe('');
       expect(off.getAttribute('aria-disabled')).toBe('true');
@@ -2284,7 +2284,7 @@ describe('EditorPage: the growth table', () => {
     // An empty star turns nothing off: pressed again, the lit last star empties the cell.
     pressStar('4성');
     expect(starValue()).toBe('');
-    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
+    expect(cell(`${ME} 전무 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
     pressStar('3성');
     await save();
     expect(sentMember(sent)?.spec).toEqual({ star: 3, skills: { ex: 5, basic: 10 } });
@@ -2294,13 +2294,13 @@ describe('EditorPage: the growth table', () => {
     const { sent } = serveExample();
     await openEditor();
     pressStar('3성');
-    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBe('true');
+    expect(cell(`${ME} 전무 레벨 1~60`).getAttribute('aria-disabled')).toBe('true');
     // The 전무 stars are not off on a 3성 row: one press is 5성 and 전무 2, and opens the cells.
     expect(starRadio('전무 2').getAttribute('aria-disabled')).toBeNull();
     pressStar('전무 2');
     expect(starValue()).toBe('w2');
-    expect(cell(`${ME} 전용무기 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
-    enter(`${ME} 전용무기 레벨 1~60`, '40');
+    expect(cell(`${ME} 전무 레벨 1~60`).getAttribute('aria-disabled')).toBeNull();
+    enter(`${ME} 전무 레벨 1~60`, '40');
     await save();
     expect(sentMember(sent)?.spec).toEqual({
       star: 5,
@@ -2333,7 +2333,7 @@ describe('EditorPage: the growth table', () => {
     // The cells it writes are shut, the bond and the potential stay open (direction.md 27).
     for (const name of [
       '레벨 1~90',
-      '전용무기 레벨 1~60',
+      '전무 레벨 1~60',
       'EX 스킬 1~5',
       '기본 스킬 1~10',
       '강화 스킬 1~10',
@@ -2447,7 +2447,7 @@ describe('EditorPage: the growth table', () => {
     await openEditor();
     expect(specSummary().className).toBe('fold-summary');
     expect(specSummary().textContent).toBe(
-      '학생 상세 스펙 성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용',
+      '학생 상세 스펙 성급, 레벨, 전무, 스킬, 장비, 애용품 · 퍼펙트 적용',
     );
     expect(specFold()?.open).toBe(true);
     const group = screen.getByRole('group', { name: '학생 상세 스펙' });

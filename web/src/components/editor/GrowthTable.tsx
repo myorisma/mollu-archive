@@ -35,7 +35,7 @@ const GROUPS: readonly Group[] = [
     columns: [
       { path: 'star', head: '성급', name: '성급' },
       { path: 'level', head: 'Lv', name: '레벨' },
-      { path: 'weaponLevel', head: '전용무기 레벨', name: '전용무기 레벨' },
+      { path: 'weaponLevel', head: '전무 레벨', name: '전무 레벨' },
     ],
   },
   { head: '인연', columns: [{ path: 'bondRank', head: '랭크', name: '인연 랭크' }] },
@@ -196,16 +196,14 @@ export function GrowthTable({ index }: { index: number }) {
       >
         <summary className="fold-summary">
           <span id={headId}>학생 상세 스펙</span>{' '}
-          <span className="summary-hint">
-            성급, 레벨, 전용무기, 스킬, 장비, 애용품 · 퍼펙트 적용
-          </span>
+          <span className="summary-hint">성급, 레벨, 전무, 스킬, 장비, 애용품 · 퍼펙트 적용</span>
         </summary>
         <div className="growth-body">
           <GrowthFill index={index} onFill={setFilled} />
           {/* The function guides, together above the table (direction.md 29.4 "표 위로 가자"). */}
           <div className="growth-guides">
             <p className="growth-hint">
-              퍼펙트 적용을 켜면 성급·레벨·전용무기·스킬·장비·애용품이 최고값으로 잠깁니다.
+              퍼펙트 적용을 켜면 성급·레벨·전무·스킬·장비·애용품이 최고값으로 잠깁니다.
               {/* Visible while a row is on, and what its shut cells point at (PR 128 review). */}
               {party.members.some((member) => member.perfect) && (
                 <>
@@ -215,8 +213,8 @@ export function GrowthTable({ index }: { index: number }) {
               )}
             </p>
             <p className="growth-note">
-              점선 칸은 막힌 칸입니다. 전용무기와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다.
-              빗금 칸은 애용품이 없는 학생입니다.
+              점선 칸은 막힌 칸입니다. 전무와 능력 개방은 5성부터, 장비는 앞 칸부터 입력합니다. 빗금
+              칸은 애용품이 없는 학생입니다.
             </p>
           </div>
           <TableScroll

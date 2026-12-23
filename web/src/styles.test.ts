@@ -665,6 +665,9 @@ describe('the type', () => {
       '.rr-owned: var(--size-2xs)',
       '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
+      // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
+      '.guide-meta: var(--size-2xs)',
+      '@container guide (inline-size < 24rem) .guide-track-zero, .guide-track-text: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -902,6 +905,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
+      // A home pickup group line, at most its side scroller's width (62.7, 77).
+      '.home-pickup-group > .home-pickup-line max-width: 100cqi',
       // The narrow 미래시 raid card's boss, sized and placed in its art box by the face point (52.1).
       '.future-card:not(.is-square-art) .ig-boss --h: calc(100cqh * var(--s, 1))',
       '.future-card:not(.is-square-art) .ig-boss top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100))',

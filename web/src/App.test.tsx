@@ -625,7 +625,8 @@ describe('App by address', () => {
     expect(
       within(page).getByRole('link', { name: '폰트 라이선스' }).querySelector('svg'),
     ).toBeNull();
-    expect(within(page).getAllByRole('listitem')).toHaveLength(4);
+    // The fifth is the recruitment guide, built on the official notice and video (plan 2026-12-22 9).
+    expect(within(page).getAllByRole('listitem')).toHaveLength(5);
     // The stat calculator's sources (Step 12 plan A5): 몰루로그's code and the 능력 개방 rate.
     const mollulog = within(page).getByRole('link', { name: '몰루로그' });
     expect(mollulog.getAttribute('href')).toBe('https://github.com/dtrippers/mollulog');

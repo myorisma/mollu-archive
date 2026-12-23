@@ -184,7 +184,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       '2027년 1월',
     ]);
     expect(rows('진행 중')).toEqual([
-      '11/24 ~ 12/84일 남음이벤트확정시험 이벤트 하나 · 복각Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
+      '11/24 ~ 12/84일 남음이벤트확정복각시험 이벤트 하나Pick Up!시험학생가복각시험학생나(아르바이트)복각 한정',
       '12/1 ~ 12/84일 남음제약해제결전확정시험보스가야외 방어 타입 경장',
       '11/24부터메인 스토리확정1부 Vol.5 3장',
     ]);
@@ -255,6 +255,25 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     ]);
     fireEvent.error(banners[0]);
     expect(container.querySelector('.future-banner')).toBeNull();
+  });
+
+  // direction.md 77: the run is a small soft tag in the kind row, after 확정; a first run has none.
+  it("puts an event's run as a tag in its kind row, not in its name", async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const kinds = [...container.querySelectorAll('.future-row.k-event .future-kind')];
+    const rerun = kinds.find((each) => each.textContent?.includes('복각'));
+    expect([...(rerun?.children ?? [])].map((each) => each.textContent)).toEqual([
+      '이벤트',
+      '확정',
+      '복각',
+    ]);
+    expect(rerun?.lastElementChild?.className).toBe('plate-tag is-archive is-soft is-s is-plain');
+    const name = rerun?.parentElement?.querySelector('.future-name');
+    expect(name?.textContent).toBe('시험 이벤트 하나');
+    expect(kinds.filter((each) => each.querySelector('.plate-tag.is-archive'))).toHaveLength(1);
   });
 
   // 43.5 item 6: an event's free student is a tile before its pickups, the band saying 배포.
@@ -639,7 +658,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       expect(bar.textContent).toMatch(/\([^,()]+, \d+\/\d+( ~ \d+\/\d+|부터)\)$/);
     }
     // It began before the span: drawn from the first day, a hidden "‹" first, the real dates kept.
-    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 · 복각 (이벤트, 11/24 ~ 12/8)');
+    expect(bars[0].textContent).toBe('‹ 시험 이벤트 하나 (이벤트 복각, 11/24 ~ 12/8)');
     expect(bars[0].className).toContain('is-before');
     expect(bars[0].querySelector('.future-bar-label > [aria-hidden="true"]')?.textContent).toBe(
       '‹ ',
