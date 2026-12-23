@@ -301,7 +301,7 @@ test('decorating the 명함 saves the background and an own line, whole at 320',
 });
 
 // An empty code is an inline field (direction.md 65.1): its 저장 stays inside it at 320, and the
-// result is a toast under the 56px top bar at 390 (65.4, 65.7), the focus on the code's ✎.
+// result is a toast under the 56px top bar at 390 (65.4, 65.7), the focus kept in the field.
 test('an empty code saves from its own field, and the result is a toast under the top bar', async ({
   page,
 }) => {
@@ -312,7 +312,8 @@ test('an empty code saves from its own field, and the result is a toast under th
   await code.fill('abcdefgh');
   await expect(code).toHaveValue('ABCDEFGH');
   const save = page.locator('.code-field').getByRole('button', { name: '저장' });
-  const field = await code.boundingBox();
+  const plate = page.locator('.code-field', { has: code });
+  const field = await plate.boundingBox();
   const button = await save.boundingBox();
   if (!field || !button) throw new Error('no field or 저장');
   expect(button.x, '저장 inside the field').toBeGreaterThanOrEqual(field.x);
@@ -334,8 +335,8 @@ test('an empty code saves from its own field, and the result is a toast under th
   await save.click();
   const toast = page.locator('.toast', { hasText: '친구 코드를 수정했습니다.' });
   await expect(toast).toBeVisible();
-  await expect(page.getByRole('button', { name: '친구 코드 수정' })).toBeFocused();
-  await expect(page.locator('.namecard-code-text')).toHaveText('ABCDEFGH');
+  await expect(code).toBeFocused();
+  await expect(code).toHaveValue('ABCDEFGH');
   const top = (await toast.boundingBox())?.y ?? 0;
   expect(top, 'the toast is under the top bar').toBeGreaterThanOrEqual(60);
   // The copy icon (66.8): a 32px square in a 44px hit area.
@@ -343,7 +344,7 @@ test('an empty code saves from its own field, and the result is a toast under th
   const hit = await copy.boundingBox();
   const face = await copy.locator('.copy-face').boundingBox();
   expect([hit?.width, hit?.height, face?.width, face?.height]).toEqual([44, 44, 32, 32]);
-  // "저장하는 중" stays inside the end the field keeps free, also over a 13-character code at 320.
+  // "저장하는 중" stays inside the plate, also beside a 13-character code at 320.
   await page.setViewportSize({ width: 320, height: 800 });
   const member = page.getByRole('textbox', { name: '회원 코드' });
   await member.fill('a1b2c3d4e5f6g');
@@ -358,13 +359,12 @@ test('an empty code saves from its own field, and the result is a toast under th
   const sending = page.locator('.code-field').getByRole('button', { name: '저장하는 중' });
   await page.locator('.code-field').getByRole('button', { name: '저장' }).click();
   await expect(sending).toBeVisible();
-  const reserve = await member.evaluate((input) =>
-    Number.parseFloat(getComputedStyle(input).paddingInlineEnd),
+  const memberPlate = await page.locator('.code-field', { has: member }).boundingBox();
+  const sendingBox = await sending.boundingBox();
+  if (!memberPlate || !sendingBox) throw new Error('no plate or 저장하는 중');
+  expect(sendingBox.x + sendingBox.width, '저장하는 중 fits the end').toBeLessThanOrEqual(
+    memberPlate.x + memberPlate.width + 1,
   );
-  expect(
-    (await sending.boundingBox())?.width ?? Infinity,
-    '저장하는 중 fits the end',
-  ).toBeLessThanOrEqual(reserve);
   release();
   await expect(page.locator('.toast', { hasText: '회원 코드를 수정했습니다.' })).toBeVisible();
   await page.unroute('**/api/v1/me');

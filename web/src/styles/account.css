@@ -250,7 +250,8 @@
   max-width: 40rem;
 }
 
-.me > .namecard + .me-main,
+.me > .namecard + .me-info,
+.me > .me-info + .me-main,
 .me-main > section + section {
   margin-top: var(--space-5);
 }
@@ -260,17 +261,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0 var(--space-3);
   margin: 0;
 }
 
-.me-account-actions {
-  display: flex;
+/* 회원 탈퇴 at the far end, apart from 로그아웃. */
+.me-account-leave {
+  margin-inline-start: auto;
   margin-inline-end: -12px;
 }
 
-/* Wide (rules §8): the 명함 in a 24rem column that stays in view, the settings beside it. */
+/* Wide (rules §8; design proposal 2026-12-24, AI pick): from 80rem the 명함 in a 24rem column that
+   stays in view and the settings beside it; from 110rem three columns within 90rem, 명함 | 기본 정보 |
+   인증 및 보안 and 계정. */
 @media (width >= 80rem) {
   .me {
     display: grid;
@@ -280,16 +283,32 @@
     max-width: 66rem;
   }
 
-  .me > :not(.namecard, .me-main) {
+  .me > :not(.namecard, .me-info, .me-main) {
     grid-column: 1 / -1;
   }
 
   .me > .namecard {
     position: sticky;
     top: var(--space-5);
+    grid-row: span 2;
   }
 
-  .me > .namecard + .me-main {
+  .me > .namecard + .me-info {
+    margin-top: 0;
+  }
+}
+
+@media (width >= 110rem) {
+  .me {
+    grid-template-columns: 24rem minmax(0, 1fr) minmax(0, 1fr);
+    max-width: 90rem;
+  }
+
+  .me > .namecard {
+    grid-row: auto;
+  }
+
+  .me > .me-info + .me-main {
     margin-top: 0;
   }
 }
@@ -489,7 +508,7 @@
 
 .namecard-body {
   container-type: inline-size;
-  padding: 0 var(--surface-pad-x);
+  padding: 0 var(--surface-pad-x) var(--space-5);
 }
 
 @media (width < 22.5rem) {
@@ -675,37 +694,33 @@
   font-size: var(--size-xs);
 }
 
-/* The codes: two columns once the card body is 36rem wide, one below, 24px under the name line or
-   the 대표 대사 (65.3). */
-.namecard-codes {
-  display: grid;
-  gap: var(--space-3) var(--space-5);
-  margin-block: var(--space-5);
-}
-
-@container (inline-size >= 36rem) {
-  .namecard-codes {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
+/* 기본 정보's codes (65.1; design proposal 2026-12-24 round 2): one ig-field each, at most 22rem,
+   the copy icon or 저장 at the plate's end. The keys line under it keeps its place while hidden, so
+   nothing below moves when a value changes. The label stands left of the field from 64rem. */
+.me-info > .namecard-code + .namecard-code {
+  margin-top: var(--space-2);
 }
 
 .namecard-code {
   min-width: 0;
 }
 
-.namecard-code .namecard-code-label {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 700;
+@media (width >= 64rem) {
+  .namecard-code {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    column-gap: var(--space-4);
+    align-items: center;
+  }
+
+  .namecard-code > :not(.namecard-code-label) {
+    grid-column: 2;
+  }
 }
 
-/* An empty or opened code (65.1): the ig-field, at most 22rem, "저장" inside its end once the value
-   differs from the saved one. The label keeps its 44px line in both states, so the field does not
-   move when ✎ opens it. */
+.namecard-code > .hint.is-idle {
+  visibility: hidden;
+}
+
 .ig-field.code-field {
   max-width: 22rem;
 }
@@ -718,17 +733,10 @@
   letter-spacing: normal;
 }
 
-.namecard-code-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-1);
-}
-
-.namecard-code-text {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
+/* The copy icon at the plate's end, in the plate's ink (it stays light in dark). */
+.code-field > .copy-button {
+  margin-inline-end: -10px;
+  color: var(--sub-ink);
 }
 
 .passkey-name-line,

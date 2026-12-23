@@ -48,6 +48,9 @@ const CODES = {
 
 type CodeField = keyof typeof CODES;
 
+/** Saves part of the member and says [done]; the error's words when it did not go. */
+type Send = (request: UpdateMeRequest, done: string) => Promise<string | null>;
+
 /** A code as the server stores it: no white space anywhere, uppercase. */
 export function codeOf(raw: string): string {
   return raw.replace(/\s/g, '').toUpperCase();
@@ -132,90 +135,104 @@ export function Namecard({ me }: { me: Me }) {
   const legacyName = displayNameLength(me.displayName) > DISPLAY_NAME_MAX_LENGTH;
 
   return (
-    <section aria-labelledby={titleId} className="surface namecard">
-      <div className="namecard-cover">
-        <div className={`namecard-band is-${me.namecardBackground}`} aria-hidden="true" />
-        <button
-          ref={decorate}
-          type="button"
-          className="namecard-decorate"
-          aria-haspopup="dialog"
-          onClick={() => setDecorating(true)}
-        >
-          <span>
-            <span aria-hidden="true">✎</span> 명함 꾸미기
-          </span>
-        </button>
-      </div>
-      <div className="namecard-body">
-        <h2 id={titleId} className="visually-hidden">
-          명함
-        </h2>
-        <DutyStudent
-          me={me}
-          students={students}
-          failed={studentsFailed}
-          load={loadStudents}
-          onPick={async (student) => {
-            const failed = await send({ dutyStudentId: student.id }, '당번 학생을 변경했습니다.');
-            if (failed !== null) toast('error', failed);
-          }}
-        />
-        <InlineEdit
-          className="namecard-name-line"
-          label="닉네임"
-          autoOpen={editName}
-          value={me.displayName}
-          view={(opener) => (
-            <p className="namecard-name-row">
-              <span className={legacyName ? 'namecard-name is-legacy' : 'namecard-name'}>
-                <b>{me.displayName}</b>
-                <span className="namecard-teacher"> 선생님</span>
-              </span>
-              <EditButton label="닉네임 수정" opener={opener} />
-            </p>
-          )}
-          check={(draft) =>
-            hasDisplayNameLength(draft)
-              ? null
-              : `앞뒤 공백을 뺀 1~${DISPLAY_NAME_MAX_LENGTH}자로 입력해 주세요.`
-          }
-          save={(draft) => {
-            // The same name again is no change: the field closes without a request.
-            if (draft.trim().normalize('NFC') === me.displayName) return Promise.resolve(null);
-            return send({ displayName: draft }, '닉네임을 수정했습니다.', '이름을 바꿀');
-          }}
-          hint={(draft) => {
-            const length = displayNameLength(draft);
-            return `화면에는 "이름 선생님"으로 보입니다. 앞뒤 공백을 뺀 1~${DISPLAY_NAME_MAX_LENGTH}자입니다. (${length}/${DISPLAY_NAME_MAX_LENGTH}자)`;
-          }}
-        />
-        {me.cardLine && (
-          <figure className="namecard-quote">
-            <blockquote>
-              <p>{`“${me.cardLine}”`}</p>
-            </blockquote>
-            {/* The 당번's name only under the official recruit line; the member's own line has none
-                (direction.md 5.10b), also when official mode falls back to it for a 당번 with no
-                recruit line. */}
-            {duty && me.namecardLineMode === 'official' && me.officialLine != null && (
-              <figcaption>{duty.name}</figcaption>
-            )}
-          </figure>
-        )}
-        <div className="namecard-codes">
-          <Code field="friendCode" value={me.friendCode ?? ''} send={send} />
-          <Code field="memberCode" value={me.memberCode ?? ''} send={send} />
+    <>
+      <section aria-labelledby={titleId} className="surface namecard">
+        <div className="namecard-cover">
+          <div className={`namecard-band is-${me.namecardBackground}`} aria-hidden="true" />
+          <button
+            ref={decorate}
+            type="button"
+            className="namecard-decorate"
+            aria-haspopup="dialog"
+            onClick={() => setDecorating(true)}
+          >
+            <span>
+              <span aria-hidden="true">✎</span> 명함 꾸미기
+            </span>
+          </button>
         </div>
-      </div>
-      {decorating && (
-        <NamecardDialog
-          me={me}
-          returnFocus={decorate}
-          save={(request) => send(request, '명함을 꾸몄습니다.')}
-          onClose={() => setDecorating(false)}
-        />
-      )}
+        <div className="namecard-body">
+          <h2 id={titleId} className="visually-hidden">
+            명함
+          </h2>
+          <DutyStudent
+            me={me}
+            students={students}
+            failed={studentsFailed}
+            load={loadStudents}
+            onPick={async (student) => {
+              const failed = await send({ dutyStudentId: student.id }, '당번 학생을 변경했습니다.');
+              if (failed !== null) toast('error', failed);
+            }}
+          />
+          <InlineEdit
+            className="namecard-name-line"
+            label="닉네임"
+            autoOpen={editName}
+            value={me.displayName}
+            view={(opener) => (
+              <p className="namecard-name-row">
+                <span className={legacyName ? 'namecard-name is-legacy' : 'namecard-name'}>
+                  <b>{me.displayName}</b>
+                  <span className="namecard-teacher"> 선생님</span>
+                </span>
+                <EditButton label="닉네임 수정" opener={opener} />
+              </p>
+            )}
+            check={(draft) =>
+              hasDisplayNameLength(draft)
+                ? null
+                : `앞뒤 공백을 뺀 1~${DISPLAY_NAME_MAX_LENGTH}자로 입력해 주세요.`
+            }
+            save={(draft) => {
+              // The same name again is no change: the field closes without a request.
+              if (draft.trim().normalize('NFC') === me.displayName) return Promise.resolve(null);
+              return send({ displayName: draft }, '닉네임을 수정했습니다.', '이름을 바꿀');
+            }}
+            hint={(draft) => {
+              const length = displayNameLength(draft);
+              return `화면에는 "이름 선생님"으로 보입니다. 앞뒤 공백을 뺀 1~${DISPLAY_NAME_MAX_LENGTH}자입니다. (${length}/${DISPLAY_NAME_MAX_LENGTH}자)`;
+            }}
+          />
+          {me.cardLine && (
+            <figure className="namecard-quote">
+              <blockquote>
+                <p>{`“${me.cardLine}”`}</p>
+              </blockquote>
+              {/* The 당번's name only under the official recruit line; the member's own line has none
+                  (direction.md 5.10b), also when official mode falls back to it for a 당번 with no
+                  recruit line. */}
+              {duty && me.namecardLineMode === 'official' && me.officialLine != null && (
+                <figcaption>{duty.name}</figcaption>
+              )}
+            </figure>
+          )}
+        </div>
+        {decorating && (
+          <NamecardDialog
+            me={me}
+            returnFocus={decorate}
+            save={(request) => send(request, '명함을 꾸몄습니다.')}
+            onClose={() => setDecorating(false)}
+          />
+        )}
+      </section>
+      <NamecardCodes me={me} send={send} />
+    </>
+  );
+}
+
+/**
+ * 기본 정보 (2026-12-24 design proposal, AI pick for the user to confirm): the two codes, out of
+ * the 명함 so the page can stand in columns on wide screens.
+ */
+function NamecardCodes({ me, send }: { me: Me; send: Send }) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="surface me-info">
+      <h2 id={titleId}>기본 정보</h2>
+      <Code field="friendCode" value={me.friendCode ?? ''} send={send} />
+      <Code field="memberCode" value={me.memberCode ?? ''} send={send} />
     </section>
   );
 }
@@ -309,9 +326,10 @@ function DutyStudent({
 }
 
 /**
- * One code (direction.md 65.1): empty, its label over an inline field whose placeholder is the
- * format; set, the code with "복사" and a ✎ that turns it into the same field, filled and selected.
- * "저장" shows inside the field's end once the value differs from the saved one; Enter or 저장
+ * One code (direction.md 65.1; round 2 of the 2026-12-24 design proposal, AI pick for the user to
+ * confirm): always the same field, its placeholder the format. Saved, the copy icon sits at the
+ * plate's end; once the value differs from the saved one, "저장" takes its place and the keys line
+ * shows. The keys line keeps its place at rest (hidden), so nothing below moves. Enter or 저장
  * saves, Escape puts the saved value back, leaving the field saves nothing. Saved empty it is
  * cleared. Letters turn uppercase as they are typed or pasted, in the value itself, with the caret
  * and the selection kept; during an IME composition the value is left alone until it ends (5.10b).
@@ -323,36 +341,29 @@ function Code({
 }: {
   field: CodeField;
   value: string;
-  send: (request: UpdateMeRequest, done: string) => Promise<string | null>;
+  send: Send;
 }) {
   const { label, pattern, error, placeholder } = CODES[field];
   const fieldId = useId();
   const errorId = useId();
   const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const pencil = useRef<HTMLButtonElement>(null);
-  // A set code opened by its ✎; an empty code is always the field.
-  const [editing, setEditing] = useState(false);
+  const toast = useToast();
   const [draft, setDraft] = useState(value);
+  // The value the server stored may differ from the one sent: the field follows the stored one.
+  const [stored, setStored] = useState(value);
+  if (value !== stored) {
+    setStored(value);
+    setDraft(value);
+  }
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // Where the focus goes after the next draw.
-  const [focus, setFocus] = useState<'field' | 'pencil' | null>(null);
   const composing = useRef(false);
   const caret = useRef<{
     start: number;
     end: number;
     direction: 'forward' | 'backward' | 'none';
   } | null>(null);
-
-  useEffect(() => {
-    if (focus === 'field') {
-      input.current?.focus();
-      input.current?.select();
-    }
-    if (focus === 'pencil') pencil.current?.focus();
-    if (focus !== null) setFocus(null);
-  }, [focus]);
 
   // The caret and the selection where they were before the letters turned uppercase.
   useLayoutEffect(() => {
@@ -385,23 +396,13 @@ function Code({
     upper(event.currentTarget);
   }
 
-  /** Back to the saved value; a set code shows its value line again. */
-  function reset() {
-    if (sending) return;
-    setDraft(value);
-    setProblem(null);
-    if (editing) {
-      setEditing(false);
-      setFocus('pencil');
-    }
-  }
-
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
     const code = codeOf(draft);
     if (code === value) {
-      reset();
+      setDraft(value);
+      setProblem(null);
       return;
     }
     if (code !== '' && !pattern.test(code)) {
@@ -419,32 +420,21 @@ function Code({
       return;
     }
     setDraft(code);
-    setEditing(false);
-    // Set: the focus goes to its ✎ (65.1); cleared, to the field, as 저장 that may hold it goes.
-    setFocus(code === '' ? 'field' : 'pencil');
+    // 저장, which may hold the focus, goes: the focus stays in the field.
+    input.current?.focus();
   }
 
-  if (value !== '' && !editing) {
-    return (
-      <div className="namecard-code">
-        <span className="namecard-code-label">
-          {label}
-          <EditButton
-            label={`${label} 수정`}
-            opener={{
-              ref: pencil,
-              open: () => {
-                setDraft(value);
-                setProblem(null);
-                setEditing(true);
-                setFocus('field');
-              },
-            }}
-          />
-        </span>
-        <CopyCode code={value} label={label} />
-      </div>
-    );
+  /** The copy icon (66.8): a done toast, or the code selected in the field and an error toast. */
+  async function copy(): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast('done', `${label}를 복사했습니다.`);
+      return true;
+    } catch {
+      input.current?.select();
+      toast('error', COPY_FAILED);
+      return false;
+    }
   }
 
   const dirty = draft !== value;
@@ -475,16 +465,19 @@ function Code({
           upper(event.currentTarget);
         }}
         onKeyDown={(event) => {
-          if (event.key !== 'Escape') return;
+          if (event.key !== 'Escape' || sending) return;
           event.preventDefault();
           event.stopPropagation();
-          reset();
+          setDraft(value);
+          setProblem(null);
         }}
         end={
-          dirty && (
+          dirty ? (
             <button type="submit" className="text-action">
               {sending ? '저장하는 중' : '저장'}
             </button>
+          ) : (
+            value !== '' && <CopyButton label={`${label} 복사`} copy={copy} />
           )
         }
       />
@@ -493,39 +486,9 @@ function Code({
           {problem}
         </p>
       )}
-      {dirty && (
-        <p id={hintId} className="hint">
-          Enter로 저장 · Esc로 취소
-        </p>
-      )}
+      <p id={hintId} className={dirty ? 'hint' : 'hint is-idle'} aria-hidden={!dirty || undefined}>
+        Enter로 저장 · Esc로 취소
+      </p>
     </form>
-  );
-}
-
-/** A set code, then its copy icon (66.8): a done toast, or the code selected and an error toast. */
-function CopyCode({ code, label }: { code: string; label: string }) {
-  const text = useRef<HTMLSpanElement>(null);
-  const toast = useToast();
-
-  async function copy(): Promise<boolean> {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast('done', `${label}를 복사했습니다.`);
-      return true;
-    } catch {
-      const selection = window.getSelection();
-      if (text.current && selection) selection.selectAllChildren(text.current);
-      toast('error', COPY_FAILED);
-      return false;
-    }
-  }
-
-  return (
-    <span className="namecard-code-value">
-      <span ref={text} className="namecard-code-text">
-        {code}
-      </span>
-      <CopyButton label={`${label} 복사`} copy={copy} />
-    </span>
   );
 }

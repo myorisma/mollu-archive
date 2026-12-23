@@ -416,9 +416,9 @@ function UnlinkDialog({
 const joinDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
 
 /**
- * 계정 (design proposal 2026-12-24, AI pick for the user to confirm): one row with the join date,
- * 로그아웃 and 회원 탈퇴 (spec 6.6), the danger colours only under the pointer and the focus; the
- * admin gets the reason instead of 회원 탈퇴.
+ * 계정 (design proposal 2026-12-24, AI pick for the user to confirm): one row with the join date
+ * and 로그아웃 at its start and 회원 탈퇴 (spec 6.6) at its far end, the danger colours only under
+ * the pointer and the focus; the admin gets the reason instead of 회원 탈퇴.
  */
 function Account({ me }: { me: Me }) {
   const titleId = useId();
@@ -432,20 +432,18 @@ function Account({ me }: { me: Me }) {
         <span className="hint">
           <time dateTime={me.joinedAt}>{joinDate.format(new Date(me.joinedAt))}</time> 가입
         </span>
-        <span className="me-account-actions">
-          <LogoutButton className="text-action" />
-          {me.role !== 'admin' && (
-            <button
-              ref={opener}
-              type="button"
-              className="text-action text-action-danger"
-              aria-haspopup="dialog"
-              onClick={() => setOpen(true)}
-            >
-              회원 탈퇴
-            </button>
-          )}
-        </span>
+        <LogoutButton className="text-action" />
+        {me.role !== 'admin' && (
+          <button
+            ref={opener}
+            type="button"
+            className="text-action text-action-danger me-account-leave"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+          >
+            회원 탈퇴
+          </button>
+        )}
       </p>
       {me.role === 'admin' && <p className="hint">{ADMIN_CANNOT_WITHDRAW_LINE}</p>}
       {open && (

@@ -77,11 +77,14 @@ function pencil(name: string): HTMLButtonElement {
   return within(card()).getByRole('button', { name }) as HTMLButtonElement;
 }
 
+/** The page's main area: the 명함 and 기본 정보 hold the fields. */
+const main = () => screen.getByRole('main');
+
 function field(name: string): HTMLInputElement {
-  return within(card()).getByRole('textbox', { name }) as HTMLInputElement;
+  return within(main()).getByRole('textbox', { name }) as HTMLInputElement;
 }
 
-const save = () => within(card()).getByRole('button', { name: /^저장/ }) as HTMLButtonElement;
+const save = () => within(main()).getByRole('button', { name: /^저장/ }) as HTMLButtonElement;
 
 /** The sidebar, whose foot holds the account row (direction.md 31.1). */
 function accountPlace(): HTMLElement {
@@ -113,7 +116,7 @@ describe('MePage', () => {
     // No codes yet: each is an inline field with its format as the placeholder (65.1).
     expect(field('친구 코드').placeholder).toBe('영문 8자');
     expect(field('회원 코드').placeholder).toBe('영문·숫자 13자');
-    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+    expect(within(main()).queryByRole('button', { name: '저장' })).toBeNull();
   });
 
   it('gives the join date as the date in Korea', async () => {
@@ -333,8 +336,10 @@ describe('the 명함 codes', () => {
       friendCode: 'ABXDEFGH',
     });
     expect(doneToast()).toBe('친구 코드를 수정했습니다.');
-    expect(card().querySelector('.namecard-code-text')?.textContent).toBe('ABCDEFGH');
-    expect(document.activeElement).toBe(pencil('친구 코드 수정'));
+    // The field follows the stored value, keeps the focus, and has the copy icon at its end.
+    expect(field('친구 코드').value).toBe('ABCDEFGH');
+    expect(document.activeElement).toBe(field('친구 코드'));
+    expect(within(main()).getByRole('button', { name: '친구 코드 복사' })).toBeTruthy();
   });
 
   it('shows 저장 and the keys once the value differs, and Escape puts the saved value back', async () => {
@@ -343,25 +348,31 @@ describe('the 명함 codes', () => {
 
     // Empty: typing shows 저장 inside the field and the hint; Escape empties it again.
     const friend = field('친구 코드');
+    const hint = friend.closest('form')?.querySelector('.hint') as HTMLElement;
+    // At rest the keys line keeps its place, hidden (round 2: nothing below moves).
+    expect([hint.textContent, hint.className, hint.getAttribute('aria-hidden')]).toEqual([
+      'Enter로 저장 · Esc로 취소',
+      'hint is-idle',
+      'true',
+    ]);
     fireEvent.change(friend, { target: { value: 'ABC' } });
     expect(save()).toBeTruthy();
-    const hint = document.getElementById(friend.getAttribute('aria-describedby') ?? '');
-    expect(hint?.textContent).toBe('Enter로 저장 · Esc로 취소');
+    expect(document.getElementById(friend.getAttribute('aria-describedby') ?? '')).toBe(hint);
+    expect(hint.getAttribute('aria-hidden')).toBeNull();
     fireEvent.keyDown(friend, { key: 'Escape' });
     expect(friend.value).toBe('');
-    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+    expect(within(main()).queryByRole('button', { name: '저장' })).toBeNull();
 
-    // Set: the ✎ turns it into the same field, filled and selected, with no 저장 until it changes.
-    fireEvent.click(pencil('회원 코드 수정'));
-    await act(() => settle());
+    // Saved: the same field with the value and the copy icon; a change puts 저장 in its place.
     const member13 = field('회원 코드');
-    expect(document.activeElement).toBe(member13);
-    expect([member13.selectionStart, member13.selectionEnd]).toEqual([0, 13]);
-    expect(within(card()).queryByRole('button', { name: '저장' })).toBeNull();
+    expect(member13.value).toBe('A1B2C3D4E5F6G');
+    expect(within(main()).getByRole('button', { name: '회원 코드 복사' })).toBeTruthy();
+    fireEvent.change(member13, { target: { value: 'A1B2C3D4E5F6H' } });
+    expect(save()).toBeTruthy();
+    expect(within(main()).queryByRole('button', { name: '회원 코드 복사' })).toBeNull();
     fireEvent.keyDown(member13, { key: 'Escape' });
-    await act(() => settle());
-    expect(within(card()).queryByRole('textbox', { name: '회원 코드' })).toBeNull();
-    expect(document.activeElement).toBe(pencil('회원 코드 수정'));
+    expect(member13.value).toBe('A1B2C3D4E5F6G');
+    expect(within(main()).getByRole('button', { name: '회원 코드 복사' })).toBeTruthy();
     expect(server.requests()).not.toContain('PATCH /api/v1/me');
   });
 
@@ -382,14 +393,13 @@ describe('the 명함 codes', () => {
       Response.json(member({ friendCode: null })),
     );
     await openCard();
-    fireEvent.click(pencil('친구 코드 수정'));
 
     // A stored code of an older rule shows as it is; a new save needs exactly eight letters.
     for (const value of ['AB1', 'ABCDEFGHI']) {
       fireEvent.change(field('친구 코드'), { target: { value } });
       fireEvent.click(save());
       await act(() => settle());
-      expect(within(card()).getByRole('alert').textContent).toBe(
+      expect(within(main()).getByRole('alert').textContent).toBe(
         '친구 코드는 영문 대문자 8자입니다.',
       );
     }
@@ -418,7 +428,7 @@ describe('the 명함 codes', () => {
       fireEvent.change(field('회원 코드'), { target: { value } });
       fireEvent.click(save());
       await act(() => settle());
-      expect(within(card()).getByRole('alert').textContent).toBe(
+      expect(within(main()).getByRole('alert').textContent).toBe(
         '회원 코드는 영문 대문자와 숫자 13자입니다.',
       );
     }
@@ -438,7 +448,7 @@ describe('the 명함 codes', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     await openCard();
 
-    const icon = within(card()).getByRole('button', { name: '회원 코드 복사' });
+    const icon = within(main()).getByRole('button', { name: '회원 코드 복사' });
     expect(icon.textContent).toBe('');
     expect(icon.title).toBe('회원 코드 복사');
     fireEvent.click(icon);
@@ -446,7 +456,6 @@ describe('the 명함 codes', () => {
     expect(writeText).toHaveBeenCalledWith('AB12CD34EF');
     expect(doneToast()).toBe('회원 코드를 복사했습니다.');
     expect(icon.querySelector('.copy-check')).not.toBeNull();
-    expect(card().querySelector('.namecard-copied')).toBeNull();
 
     writeText.mockImplementation(() => Promise.reject(new DOMException('no', 'NotAllowedError')));
     fireEvent.click(icon);
@@ -454,7 +463,9 @@ describe('the 명함 codes', () => {
     expect(document.querySelector('.toast.is-error [role="alert"]')?.textContent).toBe(
       '복사하지 못했습니다. 길게 눌러 복사해 주세요.',
     );
-    expect(window.getSelection()?.toString()).toBe('AB12CD34EF');
+    // The code selected in its field, for the person to copy.
+    const code = field('회원 코드');
+    expect([code.selectionStart, code.selectionEnd]).toEqual([0, 10]);
   });
 });
 
