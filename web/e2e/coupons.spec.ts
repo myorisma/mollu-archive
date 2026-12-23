@@ -149,7 +149,8 @@ test('rewards break only between rewards; one longer than the card ends in "…"
     const lines = await reward.evaluate((each) => {
       const style = getComputedStyle(each);
       const whole = each.scrollWidth <= each.clientWidth + 1;
-      const marked = style.textOverflow === 'ellipsis' && each.getAttribute('title') === each.textContent;
+      const marked =
+        style.textOverflow === 'ellipsis' && each.getAttribute('title') === each.textContent;
       return each.getClientRects().length === 1 && (whole || marked);
     });
     expect(lines).toBe(true);
@@ -245,9 +246,7 @@ test('an ended coupon keeps its unticked box off: focusable, no request, the rea
       },
     }),
   );
-  await serve(page, [
-    { ...COUPONS[1], endsAt: '2026-12-28T11:59:00+09:00', redeemed: false },
-  ]);
+  await serve(page, [{ ...COUPONS[1], endsAt: '2026-12-28T11:59:00+09:00', redeemed: false }]);
   const sent: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/api/v1/me/coupons/')) sent.push(request.method());
