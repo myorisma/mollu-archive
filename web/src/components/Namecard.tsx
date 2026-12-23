@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
@@ -47,6 +48,21 @@ const CODES = {
 } as const;
 
 type CodeField = keyof typeof CODES;
+
+/** From 80rem 기본 정보 is a card of its own beside the 명함; below, it sits in the 명함. */
+const WIDE = '(width >= 80rem)';
+
+/** Follows the wide query. jsdom has no matchMedia. */
+function subscribeWide(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const media = window.matchMedia(WIDE);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+
+function wideNow(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(WIDE).matches;
+}
 
 /** Saves part of the member and says [done]; the error's words when it did not go. */
 type Send = (request: UpdateMeRequest, done: string) => Promise<string | null>;
@@ -133,6 +149,7 @@ export function Namecard({ me }: { me: Me }) {
   const duty =
     me.dutyStudentId != null ? (students?.names.student(me.dutyStudentId) ?? null) : null;
   const legacyName = displayNameLength(me.displayName) > DISPLAY_NAME_MAX_LENGTH;
+  const wide = useSyncExternalStore(subscribeWide, wideNow, () => false);
 
   return (
     <>
@@ -207,6 +224,14 @@ export function Namecard({ me }: { me: Me }) {
               )}
             </figure>
           )}
+          {/* shortcut: a code typed but not saved is dropped when the window crosses 80rem; one
+              place for the codes (CSS only) if that ever matters. */}
+          {!wide && (
+            <div className="namecard-codes">
+              <Code field="friendCode" value={me.friendCode ?? ''} send={send} />
+              <Code field="memberCode" value={me.memberCode ?? ''} send={send} />
+            </div>
+          )}
         </div>
         {decorating && (
           <NamecardDialog
@@ -217,14 +242,14 @@ export function Namecard({ me }: { me: Me }) {
           />
         )}
       </section>
-      <NamecardCodes me={me} send={send} />
+      {wide && <NamecardCodes me={me} send={send} />}
     </>
   );
 }
 
 /**
- * 기본 정보 (2026-12-24 design proposal, AI pick for the user to confirm): the two codes, out of
- * the 명함 so the page can stand in columns on wide screens.
+ * 기본 정보 (2026-12-24 design proposal, AI pick for the user to confirm): from 80rem the two codes
+ * stand in a card of their own, so the page can stand in columns.
  */
 function NamecardCodes({ me, send }: { me: Me; send: Send }) {
   const titleId = useId();
@@ -328,8 +353,8 @@ function DutyStudent({
 /**
  * One code (direction.md 65.1; round 2 of the 2026-12-24 design proposal, AI pick for the user to
  * confirm): always the same field, its placeholder the format. Saved, the copy icon sits at the
- * plate's end; once the value differs from the saved one, "저장" takes its place and the keys line
- * shows. The keys line keeps its place at rest (hidden), so nothing below moves. Enter or 저장
+ * plate's end; once the value differs from the saved one, "저장" takes its place and the keys
+ * show beside the label (round 3), taking no line, so nothing below moves. Enter or 저장
  * saves, Escape puts the saved value back, leaving the field saves nothing. Saved empty it is
  * cleared. Letters turn uppercase as they are typed or pasted, in the value itself, with the caret
  * and the selection kept; during an IME composition the value is left alone until it ends (5.10b).
@@ -433,9 +458,17 @@ function Code({ field, value, send }: { field: CodeField; value: string; send: S
   const describedBy = [problem ? errorId : null, dirty ? hintId : null].filter(Boolean).join(' ');
   return (
     <form className="namecard-code field" onSubmit={onSubmit}>
-      <label htmlFor={fieldId} className="namecard-code-label">
-        {label}
-      </label>
+      <span className="namecard-code-head">
+        <label htmlFor={fieldId} className="namecard-code-label">
+          {label}
+        </label>
+        {/* Only while changed, and only for a keyboard and a mouse (account.css): no line of its own. */}
+        {dirty && (
+          <span id={hintId} className="namecard-code-keys">
+            Enter로 저장 · Esc로 취소
+          </span>
+        )}
+      </span>
       <IgField
         ref={input}
         id={fieldId}
@@ -478,9 +511,6 @@ function Code({ field, value, send }: { field: CodeField; value: string; send: S
           {problem}
         </p>
       )}
-      <p id={hintId} className={dirty ? 'hint' : 'hint is-idle'} aria-hidden={!dirty || undefined}>
-        Enter로 저장 · Esc로 취소
-      </p>
     </form>
   );
 }

@@ -2375,7 +2375,7 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     expect(['box-shadow', 'background', 'padding'].map((n) => inner.get(n))).toEqual([
       'none',
       'none',
-      'var(--space-4)',
+      'var(--space-4) var(--space-4) calc(var(--space-4) - var(--plate-give))',
     ]);
   });
 });

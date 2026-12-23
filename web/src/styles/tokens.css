@@ -431,6 +431,11 @@
   --control-foot: 2px; /* the drop band under a plate */
   --plate-inset: calc((var(--control-hit) - var(--control-h)) / 2);
   --plate-inset-s: calc((var(--control-hit) - var(--control-h-s)) / 2);
+  /* The stack rule (round 3, AI pick): two stacked press boxes stand --control-stack-gap apart
+     (12px between their plates); a label, text or container edge meeting a box gives back
+     --plate-give, the plate's inset, so the distance it shows stays as before. */
+  --control-stack-gap: 4px;
+  --plate-give: var(--plate-inset);
 
   /* The space at the screen's left and right edges (direction.md 4.6). */
   --gutter: 1rem;

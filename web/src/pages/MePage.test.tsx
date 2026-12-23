@@ -77,6 +77,9 @@ function pencil(name: string): HTMLButtonElement {
   return within(card()).getByRole('button', { name }) as HTMLButtonElement;
 }
 
+/** 계정, a plain row under the last card: the join date, 로그아웃 and 회원 탈퇴. */
+const account = () => document.querySelector('.me-account-row') as HTMLElement;
+
 /** The page's main area: the 명함 and 기본 정보 hold the fields. */
 const main = () => screen.getByRole('main');
 
@@ -105,10 +108,9 @@ describe('MePage', () => {
 
     expect(card().querySelector('.namecard-name')?.textContent).toBe('테스트선생 선생님');
     expect(card().textContent).not.toContain('역할');
-    const account = screen.getByRole('region', { name: '계정' });
     // 01:00 UTC is 10:00 in Korea, the same day.
-    expect(account.textContent).toContain('2026년 11월 27일 가입');
-    const logout = within(account).getByRole('button', { name: '로그아웃' });
+    expect(account().textContent).toContain('2026년 11월 27일 가입');
+    const logout = within(account()).getByRole('button', { name: '로그아웃' });
     expect(logout.className).toBe('text-action');
     // No 당번 yet: the empty tile and "당번 학생 선택".
     expect(card().querySelector('.namecard-face.is-empty')?.textContent).toBe('+');
@@ -124,8 +126,7 @@ describe('MePage', () => {
     serveMember(member({ joinedAt: '2026-11-26T15:30:00Z' }));
     await openCard();
 
-    const account = screen.getByRole('region', { name: '계정' });
-    expect(account.textContent).toContain('2026년 11월 27일 가입');
+    expect(account().textContent).toContain('2026년 11월 27일 가입');
   });
 
   it('puts 회원 탈퇴 in 계정 as a danger action, and the admin gets the reason instead', async () => {
@@ -133,7 +134,8 @@ describe('MePage', () => {
     await openCard();
     const leave = within(screen.getByRole('main')).getByRole('button', { name: '회원 탈퇴' });
     expect(leave.classList).toContain('text-action-danger');
-    expect(leave.closest('section')).toBe(screen.getByRole('region', { name: '계정' }));
+    expect(leave.closest('.me-account-row')).toBe(account());
+    expect(leave.closest('.surface')).toBeNull();
     cleanup();
 
     serveMember(member({ role: 'admin' }));
@@ -271,11 +273,11 @@ describe('MePage', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('logs out from the foot', async () => {
+  it('logs out from 계정', async () => {
     const server = serveMember(member());
     await openCard();
 
-    fireEvent.click(within(card()).getByRole('button', { name: '로그아웃' }));
+    fireEvent.click(within(account()).getByRole('button', { name: '로그아웃' }));
 
     await landedHome();
     // Logging out is no surprise: no alert.
@@ -290,7 +292,7 @@ describe('MePage', () => {
     fireEvent.click(pencil('닉네임 수정'));
     fireEvent.change(field('닉네임'), { target: { value: '새이름' } });
     fireEvent.click(save());
-    fireEvent.click(within(card()).getByRole('button', { name: '로그아웃' }));
+    fireEvent.click(within(account()).getByRole('button', { name: '로그아웃' }));
     await landedHome();
 
     await act(async () => {
@@ -348,19 +350,16 @@ describe('the 명함 codes', () => {
 
     // Empty: typing shows 저장 inside the field and the hint; Escape empties it again.
     const friend = field('친구 코드');
-    const hint = friend.closest('form')?.querySelector('.hint') as HTMLElement;
-    // At rest the keys line keeps its place, hidden (round 2: nothing below moves).
-    expect([hint.textContent, hint.className, hint.getAttribute('aria-hidden')]).toEqual([
-      'Enter로 저장 · Esc로 취소',
-      'hint is-idle',
-      'true',
-    ]);
+    const keys = () => friend.closest('form')?.querySelector('.namecard-code-keys');
+    // At rest no keys; changed, they stand in the label row (round 3), joined to the field.
+    expect(keys()).toBeNull();
     fireEvent.change(friend, { target: { value: 'ABC' } });
     expect(save()).toBeTruthy();
-    expect(document.getElementById(friend.getAttribute('aria-describedby') ?? '')).toBe(hint);
-    expect(hint.getAttribute('aria-hidden')).toBeNull();
+    expect(keys()?.textContent).toBe('Enter로 저장 · Esc로 취소');
+    expect(document.getElementById(friend.getAttribute('aria-describedby') ?? '')).toBe(keys());
     fireEvent.keyDown(friend, { key: 'Escape' });
     expect(friend.value).toBe('');
+    expect(keys()).toBeNull();
     expect(within(main()).queryByRole('button', { name: '저장' })).toBeNull();
 
     // Saved: the same field with the value and the copy icon; a change puts 저장 in its place.
