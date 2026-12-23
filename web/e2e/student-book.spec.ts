@@ -342,6 +342,9 @@ for (const width of [1920, 1280, 390, 320])
       scroller = place.locator('.mys-sheet-body');
     }
     await expect(head.locator('.mys-total')).toHaveText(/^\d+명$/);
+    // The count is read out as the filters change, in the sheet too (82.2).
+    await expect(head.locator('.mys-total')).toHaveAttribute('aria-live', 'polite');
+    await expect(head.locator('.mys-total')).not.toHaveAttribute('aria-hidden', /.*/);
     // Each word of the head row on one line, nothing past the row.
     const wrapped = await head.evaluate((row) => {
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
@@ -423,3 +426,46 @@ test('the 모집 유형 parts press in the kind colours, 배포 plain', async ({
     await token('--tag-fes'),
   ]).not.toContain(plain);
 });
+
+test('a pressed 페스 keeps its edge and still shows the focus ring', async ({ page }) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/students');
+  await expect(cards(page)).toHaveCount(STUDENTS.length);
+  const group = sidePanel(page).getByRole('group', { name: '모집 유형' });
+  const fes = group.getByRole('button', { name: '페스' });
+  await fes.click();
+  // Back and forth by keyboard, so the focus is :focus-visible.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(fes).toBeFocused();
+  const ring = await fes.evaluate((e) => getComputedStyle(e, '::before').boxShadow);
+  expect(ring).toContain('rgb(11, 111, 214)');
+  const edge = await fes.evaluate((e) => getComputedStyle(e, '::before').outlineStyle);
+  expect(edge).toBe('solid');
+});
+
+for (const name of ['역할', '무기 종류'])
+  test(`the ${name} list opens whole in sight inside the scrolling groups, at 1440 × 900`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/students');
+    await expect(cards(page)).toHaveCount(STUDENTS.length);
+    const box = sidePanel(page).getByRole('combobox', { name });
+    await box.click();
+    const list = sidePanel(page).getByRole('listbox', { name });
+    await expect(list).toBeVisible();
+    // The list in the window and inside the groups' scroll area, its rows with it.
+    // Less a sub-pixel of rounding.
+    await expect(list).toBeInViewport({ ratio: 0.99 });
+    const inside = await list.evaluate((e) => {
+      const area = e.closest('.mys-groups')?.getBoundingClientRect();
+      const own = e.getBoundingClientRect();
+      return !!area && own.top >= area.top - 0.5 && own.bottom <= area.bottom + 0.5;
+    });
+    expect(inside, 'list inside the scroll area').toBe(true);
+    await expect(list.getByRole('option').first()).toBeInViewport({ ratio: 1 });
+    await expect(list.getByRole('option').nth(3)).toBeInViewport({ ratio: 1 });
+  });

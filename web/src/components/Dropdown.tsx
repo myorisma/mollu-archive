@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useSelectOnly } from './useSelectOnly';
 
 /**
@@ -172,6 +172,11 @@ export function MultiDropdown<T extends string>({
     keepOpen: true,
   });
   const { list, atEnd } = useListAtEnd(open);
+  // In a scrolling panel (82.2) the list may open past the area's end: the area scrolls to show it
+  // whole, after the active row was brought in.
+  useEffect(() => {
+    if (open) list.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, list]);
 
   return (
     <div className="mini-field dropdown is-multi">

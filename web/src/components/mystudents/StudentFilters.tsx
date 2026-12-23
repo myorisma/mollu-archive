@@ -354,15 +354,11 @@ export function ImportLink({ onPress }: { onPress: (button: HTMLButtonElement) =
 
 /**
  * 학생부's count beside the title (82.2): "{n}명", "—명" while loading so the row keeps its width; a
- * live region where the page shows it. In the sheet the 보기 button already says it ([hidden]).
+ * live region, so a change of filter is read out.
  */
-function Total({ total, hidden = false }: { total: number | null; hidden?: boolean }) {
+function Total({ total }: { total: number | null }) {
   return (
-    <span
-      className="mys-total"
-      aria-live={hidden ? undefined : 'polite'}
-      aria-hidden={hidden || undefined}
-    >
+    <span className="mys-total" aria-live="polite">
       {`${total ?? '—'}명`}
     </span>
   );
@@ -550,7 +546,7 @@ function Sheet({
       title={
         counted ? (
           <>
-            필터 및 정렬 <Total total={total} hidden />
+            필터 및 정렬 <Total total={total} />
           </>
         ) : (
           '필터 및 정렬'

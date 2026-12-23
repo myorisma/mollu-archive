@@ -6,19 +6,6 @@
   color: var(--link-hover);
 }
 
-/* A 학교 chip's drawn name cuts with "…" rather than spill past its part (the full name is in the
-   hidden text and the title). */
-.segments.is-plate > .segment.book-school {
-  min-width: 0;
-}
-
-.book-school-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* 예정 (direction.md 69): the shared tag at the picture's top left, 4px in. */
 .book-card > .plate-tag {
   position: absolute;
@@ -98,8 +85,10 @@
   --part-on: var(--tag-fes-word);
 }
 
+/* The 1px edge is an outline, so the plate's focus ring (its box-shadow) still shows on it. */
 .segments.is-plate > .segment.book-recruit-fes.is-on::before {
-  box-shadow: inset 0 0 0 1px var(--tag-fes-edge);
+  outline: 1px solid var(--tag-fes-edge);
+  outline-offset: -1px;
 }
 
 /* 학교, 포지션, 역할, 무기 종류 (82.6): two dropdowns a row where the panel has 20rem, one under it. */
