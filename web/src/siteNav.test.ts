@@ -112,7 +112,7 @@ describe('comingSoonScreens', () => {
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
-    expect(screens).toHaveLength(8);
+    expect(screens).toHaveLength(7);
   });
 });
 

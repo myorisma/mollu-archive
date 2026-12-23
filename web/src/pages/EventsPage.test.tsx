@@ -195,7 +195,8 @@ describe('the event page (90.2, 90.3)', () => {
     render(<App />);
 
     const main = screen.getByRole('main');
-    const h1 = await within(main).findByRole('heading', { level: 1 });
+    // By name: while it loads, the page's h1 is 이벤트 스토리.
+    const h1 = await within(main).findByRole('heading', { level: 1, name: '가짜 축제' });
     // The main name; the subtitle on its own line under the title row (77).
     expect(h1.textContent).toBe('가짜 축제');
     expect(h1.getAttribute('title')).toBe('가짜 축제 ~첫눈의 약속~');
