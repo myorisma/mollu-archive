@@ -123,7 +123,9 @@ test('writing starts from the 작성 of the list, for a member only; the home is
   await page.goto('/');
   const home = page.getByRole('main');
   await expect(home.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-  await expect(home.getByText(/비공식 팬 사이트입니다/)).toBeVisible();
+  // The content starts with 지금 진행 중; the notice is the footer's alone (direction.md 79.1).
+  await expect(home.locator('.home-ongoing-head')).toBeVisible();
+  await expect(page.getByRole('contentinfo').getByText(/비공식 팬 사이트입니다/)).toBeVisible();
   await expect(page.getByRole('region', { name: '최근 공개 택틱' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '택틱 쓰기' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: '새 택틱' })).toHaveCount(0);
