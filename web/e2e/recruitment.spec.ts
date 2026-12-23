@@ -322,7 +322,7 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
   await expect(heads.first().locator('.rr-event-art')).toBeVisible();
   await expect(heads.nth(1).locator('.rr-event-art')).toHaveCount(0);
 
-  for (const width of [320, 390, 1280, 1440, 1920]) {
+  for (const width of [320, 390, 768, 1024, 1280, 1440, 1920]) {
     await expectFits(page, width, `list ${width}`);
     await expectOneLine(page, `list ${width}`);
     await expectNoTrailingDot(page, `list ${width}`);
@@ -345,7 +345,27 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
         async (part) => (await main.locator(part).boundingBox())?.y ?? -1,
       ),
     );
-    if (width < 1440) {
+    // From 40rem to under 64rem of content, 모집 스택 and 통계 share the first row, half each, as
+    // one surface (63.3); the records and the setting follow.
+    const content = await main.locator('.rr-page').evaluate((page) => page.clientWidth / 16);
+    if (content >= 40 && content < 64) {
+      const [stack, stats] = await Promise.all(
+        ['.rr-stacks', '.rr-stats'].map(async (part) => await main.locator(part).boundingBox()),
+      );
+      const at = `list ${width} (content ${content}rem): the half row`;
+      expect.soft(stack && stats && Math.abs(stack.y - stats.y), `${at}, one row`).toBeLessThan(1);
+      expect
+        .soft(stack && stats && Math.abs(stack.height - stats.height), `${at}, one height`)
+        .toBeLessThan(1);
+      expect
+        .soft(stack && stats && Math.abs(stack.width - stats.width), `${at}, halves`)
+        .toBeLessThan(2);
+      expect
+        .soft(stack && stats && Math.abs(stack.x + stack.width - stats.x), `${at}, joined`)
+        .toBeLessThan(1);
+      expect.soft(tops[1], `${at}, the records under it`).toBeGreaterThan(tops[2]);
+      expect.soft(tops[3], `${at}, then the setting`).toBeGreaterThan(tops[1]);
+    } else if (width < 1440) {
       expect.soft(tops, `list ${width}: the order`).toEqual([...tops].sort((a, b) => a - b));
     }
   }
@@ -630,10 +650,11 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
       await page.emulateMedia({ colorScheme: scheme });
       await signUp(page, MEMBER_SUBJECT, '모집회원');
       await serve(page, { stats: counts });
-      // 63.3 names 324 (the half row at 40rem, not built yet: its own check comes with the mid-width
-      // layout), 358 (a 390 phone) and 360 (the side column at 1440). Here the one-column surface is
-      // the viewport less 47px, so 371 gives a 324px surface too; 320 is the narrowest phone.
-      for (const width of [320, 324, 358, 360, 371, 390, 1440]) {
+      // 63.3 names 324 (the half row at 40rem), 358 (a 390 phone) and 360 (the side column at 1440).
+      // The one-column surface is the viewport less 47px, so 371 gives a 324px surface; 768 and 1024
+      // are the half row, and 704 its narrowest edge (40rem of content, a 320px surface); 320 is the
+      // narrowest phone.
+      for (const width of [320, 324, 358, 360, 371, 390, 704, 720, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/me/recruitment');
         const main = page.getByRole('main');
@@ -683,8 +704,9 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
           return out;
         });
         expect.soft(over, `overflow at ${at}`).toEqual([]);
-        // Under 22rem of list the result columns take their content width, not equal thirds.
-        if (width === 320) {
+        // Under 20rem inside the 통계 surface the result columns take their content width, not equal
+        // thirds: the 320 phone and the half row's narrow edge.
+        if (width === 320 || width === 704) {
           const tracks = await stats
             .locator('.rr-stat-results')
             .first()
