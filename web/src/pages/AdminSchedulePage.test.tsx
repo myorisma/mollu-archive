@@ -839,14 +839,30 @@ describe('AdminSchedulePage update notices', () => {
     expect([isOff(radio('한국')), isOff(radio('일본'))]).toEqual([false, false]);
     fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
     await waitFor(() => expect(isOff(radio('일본'))).toBe(true));
-    expect(isOff(within(section()).getByRole('button', { name: '추가하는 중' }))).toBe(true);
+    const sending = within(section()).getByRole('button', { name: '추가하는 중' });
+    expect(isOff(sending)).toBe(true);
+    // Both words stay in the button (it keeps its width); only the shown one is announced.
+    expect(
+      [...sending.querySelectorAll('.notice-submit-words > span')].map((s) => [
+        s.textContent,
+        s.getAttribute('aria-hidden'),
+      ]),
+    ).toEqual([
+      ['추가', 'true'],
+      ['추가하는 중', null],
+    ]);
     expect([radio('한국').disabled, radio('일본').disabled]).toEqual([false, false]);
     fireEvent.click(radio('일본'));
     expect([radio('한국').checked, radio('일본').checked]).toEqual([true, false]);
     release(Response.json({ ...STORED, id: 1 }, { status: 201 }));
     expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
     expect(isOff(radio('일본'))).toBe(false);
-    expect(within(section()).getByRole('button', { name: '추가' })).toBeTruthy();
+    const idle = within(section()).getByRole('button', { name: '추가' });
+    expect(
+      [...idle.querySelectorAll('.notice-submit-words > span')].map((s) =>
+        s.getAttribute('aria-hidden'),
+      ),
+    ).toEqual([null, 'true']);
   });
 
   it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {

@@ -1305,8 +1305,17 @@ function UpdateNoticesSection() {
         </div>
         <p className="admin-actions">
           <SubmitButton busy={busy} describedBy={ids.hint} kind="final">
-            {/* Busy is written on the button, not shown by the off radios alone (direction.md 51.5). */}
-            {busy ? (editing ? '저장하는 중' : '추가하는 중') : editing ? '수정 저장' : '추가'}
+            {/* Busy is written on the button, not shown by the off radios alone (direction.md 51.5).
+                Both words share one cell, so the button keeps the longer width; only the shown one is
+                read. */}
+            <span className="notice-submit-words">
+              <span aria-hidden={busy || undefined} className={busy ? 'is-hidden' : undefined}>
+                {editing ? '수정 저장' : '추가'}
+              </span>
+              <span aria-hidden={!busy || undefined} className={busy ? undefined : 'is-hidden'}>
+                {editing ? '저장하는 중' : '추가하는 중'}
+              </span>
+            </span>
           </SubmitButton>
           {editing && (
             <button
