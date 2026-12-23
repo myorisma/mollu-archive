@@ -111,6 +111,20 @@ class RecruitmentEventProposalTest : TacticDbTest() {
     }
 
     @Test
+    fun `a run an older import stored with the far-off close reads as no end`() {
+        dsl.execute("delete from game_events where event_id = 806")
+        event(807, "first", "2027-01-06T11:00+09:00", "2099-12-31T15:00:00Z", "예전 끝 없음")
+        // After the stored close itself: only a run read as open-ended still holds this day.
+        get("2100-01-02T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(807) }
+            jsonPath("$.rule") { value("one") }
+            jsonPath("$.endedBeforeStart") { value(false) }
+            jsonPath("$.candidates[0].endsAt") { doesNotExist() }
+        }
+    }
+
+    @Test
     fun `a new banner outside every run gets none`() {
         get("2026-12-16T11:00+09:00").andExpect {
             status { isOk() }
