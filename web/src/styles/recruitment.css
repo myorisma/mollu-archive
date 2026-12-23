@@ -185,6 +185,41 @@
   font-size: var(--size-md);
 }
 
+/* The h2 and its inline "?" right after it (85.4); the head row is the bubble's box. */
+.rr-surface-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* On a phone the "?" is 44px with an 8px hang: the wider gap keeps its focus ring off the h2. */
+@media (width < 40rem) {
+  .rr-surface-title {
+    gap: var(--space-4);
+  }
+}
+
+/* The rule between the two recruitment rules (85.1): 1px across, the label centred on it. */
+.rr-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.rr-rule::before,
+.rr-rule::after {
+  content: "";
+  flex: 1 1 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.rr-rule span {
+  white-space: nowrap;
+}
+
 .rr-surface-meta,
 .rr-quiet,
 .rr-count {
@@ -381,6 +416,22 @@
   }
 }
 
+/* 78.2 C: the 청휘석 part only on a list of 40rem or more; the tickets left in Bold ink. */
+.rr-period-gems {
+  display: none;
+}
+
+@container rr (inline-size >= 40rem) {
+  .rr-period-gems {
+    display: inline;
+  }
+}
+
+.rr-period-left {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .rr-cards {
   display: grid;
   gap: 12px;
@@ -555,6 +606,13 @@
 
 .rr-card-head .text-action {
   margin-inline-end: -12px;
+}
+
+/* A narrow card's padding cannot take the 12px hang: the link stays inside the card. */
+@container rr (inline-size < 30rem) {
+  .rr-card-head .text-action {
+    margin-inline-end: 0;
+  }
 }
 
 /* The name: one line, a step smaller from 10 letters, then "…" (direction.md 53). */
@@ -850,7 +908,41 @@
 .rr-fields {
   display: flex;
   flex-wrap: wrap;
+  /* A field's error under it must not stretch or drop its neighbour. */
+  align-items: flex-start;
   gap: var(--space-3) var(--space-4);
+}
+
+/* "티켓·무료 나눠 적기" (72.1): as wide as its words, 44px tall, with the 12px line chevron (29.2)
+   that turns over when the fold is open. */
+.rr-fold {
+  width: fit-content;
+  gap: var(--space-2);
+}
+
+.rr-fold::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("../assets/fold-chevron.svg") center / contain no-repeat;
+}
+
+.rr-fold[aria-expanded="true"]::after {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rr-fold::after {
+    transition: rotate 0.2s ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .rr-fold::after {
+    forced-color-adjust: none;
+    background-color: LinkText;
+  }
 }
 
 .rr-number {
@@ -1469,6 +1561,8 @@
   font: inherit;
   text-align: center;
   cursor: pointer;
+  /* Room for the 2px ring at 2px offset when arrowing scrolls a tile into view. */
+  scroll-margin: 4px;
 }
 
 .rr-tile:focus-visible {
@@ -1651,7 +1745,8 @@
   justify-content: space-between;
   gap: 14px 8px;
   margin: 0;
-  padding: 10px 2px 2px;
+  /* 4px at the sides and bottom: the tile and 픽업 rings (2px outline, 2px offset) are not cut. */
+  padding: 10px 4px 4px;
   list-style: none;
 }
 

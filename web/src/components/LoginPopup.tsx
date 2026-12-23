@@ -237,6 +237,7 @@ function LoginPopup({
       title={TITLES[step]}
       className="login-popup"
       closeButton
+      headLogo
       onClose={close}
       // A stray press must not drop the typed name and the ticks, nor the waiting login.
       backdropClose={!pending}
@@ -296,6 +297,7 @@ function LoginStep({
   onConsent: () => Promise<void>;
 }) {
   const noteId = useId();
+  const passkeyButton = useGameButton('sub', { className: 'login-provider is-passkey' });
   const [busy, setBusy] = useState(false);
   const providers = offeredProviders(status);
   const methods = useRef<HTMLDivElement>(null);
@@ -362,7 +364,8 @@ function LoginStep({
         </p>
         <button
           type="button"
-          className="login-provider is-passkey"
+          className={passkeyButton.className}
+          style={passkeyButton.style}
           aria-disabled={busy || undefined}
           aria-describedby={noteId}
           data-autofocus={providers.length === 0 || undefined}

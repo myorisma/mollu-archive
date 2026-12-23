@@ -20,7 +20,6 @@ import {
   HomePickups,
   HomeTactical,
   MaintenanceNote,
-  maintenanceSource,
 } from './HomeOngoing';
 
 /**
@@ -171,12 +170,7 @@ function HomeBody({
             진행 중인 일정을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
           </p>
         )}
-        {maintenance && (
-          <MaintenanceNote
-            line={maintenance}
-            source={maintenanceSource(home?.updateNotes ?? [], maintenance)}
-          />
-        )}
+        {maintenance && <MaintenanceNote line={maintenance} />}
         {items && <HomeHeroes items={items} now={now} />}
       </section>
       <div className="home-grid">

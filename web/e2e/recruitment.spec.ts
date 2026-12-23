@@ -60,6 +60,7 @@ const record = (b: ReturnType<typeof banner>, over: Record<string, unknown> = {}
   banner: b,
   createdAt: '2026-12-16T03:00:00Z',
   updatedAt: '2026-12-16T03:00:00Z',
+  pulls: 70,
   gemPulls: 50,
   ticketPulls: 10,
   freePulls: 10,
@@ -129,6 +130,7 @@ async function serve(
     owned = [] as number[],
     records = null as unknown[] | null,
     gacha = false,
+    older = [] as unknown[],
   } = {},
 ): Promise<Sent[]> {
   const sent: Sent[] = [];
@@ -164,11 +166,27 @@ async function serve(
                 ...PERIOD,
                 pulls: 140,
                 mileageTickets: 2,
+                // 140 pulls, 20 other tickets, 20 free: the tickets at 70 and 130 cover 20 (plan 5.3).
+                gems: {
+                  carriedIn: 0,
+                  carriedOut: 0,
+                  freePulls: 20,
+                  gems: 9600,
+                  leftTickets: 0,
+                  mileageEarned: 2,
+                  otherTicketPulls: 20,
+                  override: null,
+                  overrideMismatch: false,
+                  paidBelowZero: false,
+                  paidPulls: 80,
+                  ticketsUsed: 2,
+                },
                 records: records ?? [
                   record(LONG),
                   record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
                 ],
               },
+              ...older,
             ],
         pityAuto: true,
         addNewStudents: 'ask',
@@ -313,7 +331,7 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
   await expect(main.getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeVisible();
   await expect(main.getByRole('img', { name: '통상 스택 7/200' })).toBeVisible();
   await expect(main.getByRole('img', { name: '한정 스택 77/200' })).toBeVisible();
-  await expect(main.getByText('기록한 모집 140회 · 마일리지 티켓 2장')).toBeVisible();
+  await expect(main.getByText('기록한 모집 140회 · 청휘석 9,600개')).toBeVisible();
   const card = main.getByRole('article', { name: LONG_STUDENT });
   await expect(card.getByText('반천장 성공')).toBeVisible();
   // The records sit under their event's head (63.4 rework); an event without its picture is the name.
@@ -438,7 +456,11 @@ test('a new record: pick a banner, type the pulls, save, back on the list', asyn
   await expect(page).toHaveURL(/\/me\/recruitment\/new$/);
   await main.locator('.rr-pick-row').filter({ hasText: '학생셋' }).click();
   await expect(main.getByRole('textbox', { name: '시작 스택' })).toHaveValue('7');
-  await main.getByRole('textbox', { name: '청휘석' }).fill('30');
+  await main.getByRole('textbox', { name: '모집' }).fill('30');
+  // The period's 청휘석 as typed, with the two saved records' 140: 170 pulls, the 170 ticket left.
+  await expect(main.getByRole('region', { name: '모집 횟수' })).toContainText(
+    '이번 기간 쓴 청휘석 12,000개 · 남은 티켓 1장',
+  );
   await main.getByRole('textbox', { name: /^끝 스택/ }).fill('37');
   await main.getByRole('button', { name: '저장' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment$/);
@@ -446,7 +468,13 @@ test('a new record: pick a banner, type the pulls, save, back on the list', asyn
   expect(sent).toHaveLength(1);
   expect(sent[0].method).toBe('PUT');
   expect(sent[0].url).toMatch(/\/records\/3$/);
-  expect(sent[0].body).toMatchObject({ gemPulls: 30, startStack: 7, endStack: 37, students: [] });
+  expect(sent[0].body).toMatchObject({
+    pulls: 30,
+    gemPulls: 30,
+    startStack: 7,
+    endStack: 37,
+    students: [],
+  });
 });
 
 test('an existing record opens from its card, edits at every width, and deletes after one question', async ({
@@ -459,7 +487,7 @@ test('an existing record opens from its card, edits at every width, and deletes 
   await page.getByRole('link', { name: `${LONG_STUDENT} 기록 편집` }).click();
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1, name: '모집 기록 고치기' })).toBeVisible();
-  await expect(main.getByRole('textbox', { name: '청휘석' })).toHaveValue('50');
+  await expect(main.getByRole('textbox', { name: '모집' })).toHaveValue('70');
   for (const width of [320, 390, 1280, 1920]) {
     await expectFits(page, width, `form ${width}`);
     await expectOneLine(page, `form ${width}`);
@@ -584,16 +612,22 @@ test('large counts fit on a phone: 통계 on one line, and 9999 in each pull fie
 
     await page.goto('/me/recruitment/1');
     const main = page.getByRole('main');
-    for (const name of ['청휘석', '티켓', '무료']) {
+    // The total takes the three parts' 9999 each; 다른 티켓 and 무료 show with the record's own.
+    for (const [name, value] of [
+      ['모집', '29997'],
+      ['다른 티켓', '9999'],
+      ['무료', '9999'],
+    ]) {
       const field = main.getByRole('textbox', { name, exact: true });
-      await field.fill('9999');
+      await field.fill(value);
       const fits = await field.evaluate(
         (input) =>
           `${input.scrollWidth} <= ${input.clientWidth}: ${input.scrollWidth <= input.clientWidth}`,
       );
-      expect.soft(fits, `9999 in ${name} at ${width}`).toMatch(/true$/);
+      expect.soft(fits, `${value} in ${name} at ${width}`).toMatch(/true$/);
     }
-    await expect(main.locator('.rr-sum')).toContainText('29997회');
+    // 학생둘's 70 (10 other, 10 free) and these: 30067 pulls, all eight tickets used.
+    await expect(main.locator('.rr-sum')).toContainText('이번 기간 쓴 청휘석 1,196,280개');
     // With the students unnamed, the typed ★3 count fits its pull-sized number too (72.2).
     await main.getByRole('switch', { name: '학생은 적지 않기' }).check();
     const star3 = main.getByRole('textbox', { name: '★3 학생 수' });
@@ -833,7 +867,10 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
       else if (seen.length > 0) break;
     }
     expect.soft(seen, `tab order at ${width}`).toEqual([...seen].sort((a, b) => a - b));
-    expect.soft(new Set(seen), `the records and the setting at ${width}`).toEqual(new Set([1, 3]));
+    // The stacks hold the 모집 스택 "?" (85.4).
+    expect
+      .soft(new Set(seen), `the stacks, the records and the setting at ${width}`)
+      .toEqual(new Set([0, 1, 3]));
   }
 });
 
@@ -1006,6 +1043,44 @@ test('ArrowDown in the ★3 grid moves one row, ArrowUp back (72.3)', async ({ p
   await expect(tiles.first()).toBeFocused();
 });
 
+test('the ★3 grid keeps the focus ring of its edge tiles inside its box at 390 and 1440', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, { more: MORE });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment/1');
+    const grid = page.getByRole('main').getByRole('list', { name: '★3 학생' });
+    await expect(grid).toBeVisible();
+    const tiles = grid.locator('.rr-tile');
+    const { perRow } = await rowOf(page, '.rr-spick-grid');
+    // The first and last of the top row, and the last tile (bottom row).
+    for (const index of [0, perRow - 1, (await tiles.count()) - 1]) {
+      await tiles.nth(index).focus();
+      const fit = await tiles.nth(index).evaluate((tile) => {
+        const list = tile.closest('ul') as HTMLElement;
+        const style = getComputedStyle(tile);
+        const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+        const box = tile.getBoundingClientRect();
+        const outer = list.getBoundingClientRect();
+        const left = outer.left + list.clientLeft;
+        const right = left + list.clientWidth;
+        const bottom = outer.top + list.clientTop - list.scrollTop + list.scrollHeight;
+        const cut = [
+          box.left - ring < left - 0.5 ? 'left' : '',
+          box.right + ring > right + 0.5 ? 'right' : '',
+          box.bottom + ring > bottom + 0.5 ? 'bottom' : '',
+        ].filter(Boolean);
+        return { ring, cut };
+      });
+      expect.soft(fit.ring, `ring drawn on tile ${index} at ${width}`).toBeGreaterThan(0);
+      expect.soft(fit.cut, `ring of tile ${index} inside the grid at ${width}`).toEqual([]);
+    }
+  }
+});
+
 test('the New 학생을 내 학생에 help opens on screen at 390 and Esc closes it (72.5)', async ({
   page,
 }) => {
@@ -1087,16 +1162,30 @@ test('the picker search is 44px, on the dropdown foot and at most 28rem wide', a
   }
 });
 
-// The record card rework (63.4, 2026-12-22): every ★3 as a portrait, the pickup first with the
-// Pick Up! picture and ×n above it, the names on one line, nothing past the window, in both themes.
-const CARD_STARS = [
-  student(81_001, '학생다섯(아르바이트)'),
-  student(81_002, '학생넷'),
-  student(81_003, '학생여섯(수영복)'),
-];
+// The list after the 2026-12-23 review (direction.md 85): the rule between the two rules, old-rule
+// cards without their empty tags, each ★3 copy as its own portrait, the stack help bubble and the
+// total only on a card, in both themes.
+const RULE = '2026년 11월 10일 모집 규칙 변경';
+const STACK_HELP =
+  '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.' +
+  '게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.';
+const CARD_STARS = Array.from({ length: 16 }, (_, index) =>
+  student(81_001 + index, index % 2 ? `학생${index + 1}(아르바이트)` : `학생${index + 1}`),
+);
+const OCTOBER = { periodId: 20, startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+const OLD = banner(4, '학생옛날', { ...OCTOBER, stackScope: 'none', event: null });
+const OLD_MISS = banner(5, '학생옛둘', { ...OCTOBER, stackScope: 'none', event: null });
+const NO_SCOPE = banner(6, '학생새것', { stackScope: 'none', event: null });
+const natural = (b: ReturnType<typeof banner>) => ({
+  studentId: b.pickups[0].id,
+  kind: 'pickup',
+  pityTag: 'natural',
+  tagSource: 'auto',
+  isNew: false,
+});
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`the record card shows every ★3 with Pick Up! and ×n apart, from 320 to 1440 (${scheme})`, async ({
+  test(`the list shows the rule, bare old-rule cards, every ★3 copy and the stack help, 320 to 1920 (${scheme})`, async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -1104,70 +1193,212 @@ for (const scheme of ['light', 'dark'] as const) {
     if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     const pickupId = LONG.pickups[0].id;
-    const copy = (studentId: number, kind: string, isNew = false) => ({
+    // Twenty copies in the order entered: the pickup three times, every copy carrying its New.
+    const order = [
+      81_001,
+      pickupId,
+      81_002,
+      pickupId,
+      ...CARD_STARS.slice(2).map((each) => each.id),
+      pickupId,
+      81_003,
+    ];
+    const copies = order.map((studentId) => ({
       studentId,
-      kind,
-      pityTag: kind === 'pickup' ? 'half' : null,
+      kind: studentId === pickupId ? 'pickup' : 'other',
+      pityTag: studentId === pickupId ? 'natural' : null,
       tagSource: 'auto',
-      isNew,
-    });
+      isNew: studentId === pickupId || studentId === 81_001,
+    }));
     await serve(page, {
       gacha: true,
-      more: CARD_STARS,
+      more: [
+        ...CARD_STARS,
+        ...[OLD, OLD_MISS, NO_SCOPE].map((b) => student(b.pickups[0].id, b.pickups[0].name)),
+      ],
       records: [
-        record(LONG, {
-          star3Count: 6,
-          students: [
-            copy(81_001, 'other', true),
-            copy(pickupId, 'pickup', true),
-            copy(81_002, 'other'),
-            copy(pickupId, 'pickup', true),
-            copy(81_003, 'otherPickup'),
-            copy(81_002, 'other'),
-          ],
-        }),
+        record(LONG, { star3Count: copies.length, students: copies }),
         record(PLAIN, { students: [], star3Count: 0, startStack: 7, endStack: 77 }),
+        record(NO_SCOPE, { students: [natural(NO_SCOPE)], memo: null }),
+      ],
+      older: [
+        {
+          id: 20,
+          startsAt: OCTOBER.startsAt,
+          endsAt: OCTOBER.endsAt,
+          pulls: 140,
+          mileageTickets: null,
+          exchanges: {
+            points: 140,
+            students: [],
+            pointsLeft: 140,
+            canExchange: false,
+            warnings: [],
+            checkNeeded: false,
+            pickups: [OLD.pickups[0], OLD_MISS.pickups[0]],
+          },
+          records: [
+            record(OLD, { students: [natural(OLD)], startStack: null, endStack: null, memo: null }),
+            record(OLD_MISS, {
+              students: [],
+              star3Count: 0,
+              startStack: null,
+              endStack: null,
+              memo: null,
+            }),
+          ],
+        },
       ],
     });
     await page.goto('/me/recruitment');
-    const card = page.getByRole('main').getByRole('article', { name: LONG_STUDENT });
-    const stars = card.getByRole('list', { name: '★3 6명' });
-    await expect(stars.locator('img.rr-pu')).toBeVisible();
-    // The pickup first, then the rest in the order they came.
+    const main = page.getByRole('main');
+
+    // 85.1: the rule between the period from 2026-11-10 and the one before it.
+    await expect(main.getByRole('separator', { name: RULE })).toHaveText(RULE);
+    expect(
+      await main
+        .locator('.rr-period, [role="separator"]')
+        .evaluateAll((all) => all.map((each) => (each.matches('.rr-period') ? 'period' : 'rule'))),
+    ).toEqual(['period', 'rule', 'period']);
+
+    // 85.2: an old-rule card says no 스택 없음, 그냥 나옴 or 11월 10일 이전 배너; a new-rule one keeps both.
+    const old = main.getByRole('article', { name: '학생옛날' });
+    for (const word of ['스택 없음', '그냥 나옴', '11월 10일 이전 배너']) {
+      await expect(old).not.toContainText(word);
+    }
+    await expect(old.locator('.rr-result')).toHaveCount(0);
+    await expect(main.getByRole('article', { name: '학생옛둘' }).locator('.rr-result')).toHaveText(
+      '픽업 못 얻음',
+    );
+    const fresh = main.getByRole('article', { name: '학생새것' });
+    await expect(fresh.getByText('스택 없음')).toBeVisible();
+    await expect(fresh.getByText('그냥 나옴')).toBeVisible();
+
+    // 85.5: every card shows the total only.
+    expect(
+      await main.locator('.rr-card .rr-pulls').evaluateAll((all) => all.map((e) => e.textContent)),
+    ).toEqual(Array(5).fill('70회'));
+
+    // 85.3: each copy its own portrait in the saved order, New on a student's first copy only.
+    const card = main.getByRole('article', { name: LONG_STUDENT });
+    const stars = card.getByRole('list', { name: '★3 20명' });
+    const names = new Map(
+      [...CARD_STARS, student(pickupId, LONG_STUDENT)].map((each) => [each.id, each.name]),
+    );
     expect(
       await stars
         .locator('.portrait-name')
-        .evaluateAll((names) => names.map((name) => name.getAttribute('title'))),
-    ).toEqual([LONG_STUDENT, '학생다섯(아르바이트)', '학생넷', '학생여섯(수영복)']);
-    for (const width of [320, 390, 768, 1440]) {
-      // No sideways scroll and no serious axe finding.
-      await expectFits(page, width, `card ${scheme} ${width}`);
-      await expectOneLine(page, `card ${scheme} ${width}`);
-      await card.scrollIntoViewIfNeeded();
-      const place = await card.evaluate((article) => {
-        const box = (element: Element | null) => element?.getBoundingClientRect() ?? null;
-        const own = box(article) as DOMRect;
-        const tile = article.querySelector('.rr-stars .portrait:has(.rr-pu)');
-        const sprite = box(tile?.querySelector('.rr-pu') ?? null);
-        const count = box(tile?.querySelector('.rr-count-badge') ?? null);
-        if (!sprite || !count) return 'missing';
-        const inside =
-          sprite.left >= own.left &&
-          sprite.right <= own.right &&
-          sprite.top >= own.top &&
-          sprite.bottom <= own.bottom;
-        // ×n ends above the sprite but for its tilt (the box of a −6° turn is a few px taller),
-        // and does not reach the sprite's middle. Pick Up! takes no pointer, so this is measured.
-        const middleY = sprite.top + sprite.height / 2;
-        const clear = count.bottom <= sprite.top + 3 && count.bottom < middleY;
-        return { inside, clear, gap: Math.round(sprite.top - count.bottom) };
+        .evaluateAll((all) => all.map((name) => name.getAttribute('title'))),
+    ).toEqual(order.map((id) => names.get(id)));
+    const marks = await stars.getByRole('listitem').evaluateAll((items) =>
+      items.map((item) => ({
+        isNew: item.querySelector('.pickup-new') !== null,
+        pickup: item.querySelector('.rr-pu') !== null,
+      })),
+    );
+    const at = (key: 'isNew' | 'pickup') =>
+      marks.flatMap((mark, index) => (mark[key] ? [index] : []));
+    expect(at('isNew')).toEqual([0, 1]);
+    expect(at('pickup')).toEqual([1, 3, 18]);
+    await expect(card.locator('.rr-count-badge')).toHaveCount(0);
+
+    // 85.4: the "?" after 모집 스택 opens on a key press, two sentences and no link; Esc closes it.
+    const stacks = main.locator('.rr-stacks');
+    await expect(stacks.locator('.hint')).toHaveCount(0);
+    const help = stacks.getByRole('button', { name: '모집 스택 도움말' });
+    await help.focus();
+    await page.keyboard.press('Enter');
+    const note = stacks.getByRole('note');
+    await expect(note).toHaveText(STACK_HELP);
+    await expect(note.getByRole('link')).toHaveCount(0);
+
+    for (const width of [320, 390, 1440, 1920]) {
+      // No sideways scroll, and no serious axe finding with the bubble open.
+      await expectFits(page, width, `85 ${scheme} ${width}`);
+      await expectOneLine(page, `85 ${scheme} ${width}`);
+      const sideways = await page.evaluate(() => {
+        window.scrollTo(9999, window.scrollY);
+        const x = window.scrollX;
+        window.scrollTo(0, window.scrollY);
+        return x;
       });
-      expect
-        .soft(place, `Pick Up! and ×n at ${width}`)
-        .toEqual(expect.objectContaining({ inside: true, clear: true }));
+      expect.soft(sideways, `85 ${scheme} ${width}: no sideways scroll`).toBe(0);
+      const inside = await page.evaluate(() => {
+        const bubble = document.querySelector('.rr-stacks [role="note"]')?.getBoundingClientRect();
+        const room = document.documentElement.getBoundingClientRect().width;
+        return bubble ? bubble.left >= 0 && bubble.right <= room : false;
+      });
+      expect.soft(inside, `85 ${scheme} ${width}: the bubble inside the window`).toBe(true);
+      // The long ★3 list wraps inside its card; every Pick Up! stays in it.
+      const kept = await card.evaluate((article) => {
+        const own = article.getBoundingClientRect();
+        return [...article.querySelectorAll('.rr-stars .portrait, .rr-stars .rr-pu')].every(
+          (each) => {
+            const box = each.getBoundingClientRect();
+            return box.left >= own.left - 0.5 && box.right <= own.right + 0.5;
+          },
+        );
+      });
+      expect.soft(kept, `85 ${scheme} ${width}: the ★3 list inside the card`).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(note).toHaveCount(0);
+    await expect(help).toBeFocused();
+    // A pointer opens it too, and a press outside closes it.
+    await help.click();
+    await expect(note).toHaveText(STACK_HELP);
+    await main.getByRole('heading', { level: 1 }).click();
+    await expect(note).toHaveCount(0);
+
+    // A search that leaves one side shows no rule.
+    await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('학생둘');
+    await expect(main.getByRole('article')).toHaveCount(1);
+    await expect(main.getByRole('separator', { name: RULE })).toHaveCount(0);
+
+    // 85.5: the split and the amount stay on the record's own page. From 2026-11-10 that is the
+    // total with 다른 티켓 and 무료 (72.1), and the period's 청휘석: three 70/10/10 records make 210
+    // pulls, 4 mileage tickets and 30 + 30 more, so 110 paid × 120.
+    if (scheme === 'light') {
+      await main.getByRole('textbox', { name: '학생·이벤트 이름 찾기' }).fill('');
+      await page.getByRole('link', { name: `${LONG_STUDENT} 기록 편집` }).click();
+      for (const [name, value] of [
+        ['모집', '70'],
+        ['다른 티켓', '10'],
+        ['무료', '10'],
+      ]) {
+        await expect(main.getByRole('textbox', { name, exact: true })).toHaveValue(value);
+      }
+      await expect(main.locator('.rr-sum')).toContainText('이번 기간 쓴 청휘석 13,200개');
     }
   });
 }
+
+test('the 다른 티켓 error keeps 무료 level, and the fold toggle is as wide as its words (72.1)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment/1');
+    const main = page.getByRole('main');
+    // The record's 10 다른 티켓 and 10 무료 open the fold; 5 pulls is fewer than both (plan 5.7 P5).
+    await main.getByRole('textbox', { name: '모집' }).fill('5');
+    await main.getByRole('button', { name: '저장' }).click();
+    await expect(main.getByText('다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.')).toBeVisible();
+    const top = async (name: string) =>
+      (await main.getByRole('textbox', { name, exact: true }).boundingBox())?.y ?? -1;
+    const drop = Math.abs((await top('다른 티켓')) - (await top('무료')));
+    expect.soft(drop, `다른 티켓 and 무료 tops at ${width}`).toBeLessThanOrEqual(1);
+    const fold = main.getByRole('button', { name: '티켓·무료 나눠 적기' });
+    const box = await fold.boundingBox();
+    const part = await main.getByRole('region', { name: '모집 횟수' }).boundingBox();
+    expect.soft(box?.height ?? 0, `fold toggle height at ${width}`).toBeGreaterThanOrEqual(44);
+    expect
+      .soft(box?.width ?? 0, `fold toggle width at ${width}`)
+      .toBeLessThan((part?.width ?? 0) / 2);
+  }
+});
 
 // The old rule's period block (direction.md 78.1): add, remove and the limit, then the warning.
 const MISAKI = student(95_001, '쇼쿠호 미사키');

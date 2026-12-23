@@ -296,14 +296,15 @@ export function studentName(student: { id: number; name?: string | null }): stri
 export type RaidCard = {
   tone: 'boss' | 'drill' | 'arena';
   name: string;
-  season: number | null;
+  /** The season number; the 시즌·보스 정보 list passes the Korean `display` as it is. */
+  season: number | string | null;
   armorTypes: ArmorType[];
   /** A total assault's second armor is the boss's sub armor (direction.md 64.1). */
   subArmor?: boolean;
   /** The representative high-difficulty 공격 타입 and what it is heard with (64.2); null for none. */
   attackType?: BossAttackType | null;
   attackHint?: string | null;
-  terrain: Terrain | null;
+  terrain: Terrain | readonly Terrain[] | null;
   ground: Terrain;
   boss: BandBoss | null;
   background?: string | null;
@@ -894,7 +895,8 @@ export type MaintenanceLine = {
   /** "12월 18일 03:00 ~ 08:00" before, "08:00까지" during. */
   when: string;
   during: boolean;
-  startsAt: string;
+  /** The notice of the maintenance entry, for the "공식 공지" link. */
+  sourceUrl: string | null;
 };
 
 /**
@@ -911,13 +913,14 @@ export function maintenanceLine(items: readonly ForecastItem[], now: Date): Main
     const end = sameDay(item.startsAt, item.endsAt)
       ? clock(item.endsAt)
       : `${dayLabel(item.endsAt, year)} ${clock(item.endsAt)}`;
+    const sourceUrl = item.sourceUrl ?? null;
     return during
-      ? { head: '점검 중', when: `${end}까지`, during, startsAt: item.startsAt }
+      ? { head: '점검 중', when: `${end}까지`, during, sourceUrl }
       : {
           head: `점검 ${dDay(item.startsAt, now)}`,
           when: `${dayLabel(item.startsAt, year)} ${clock(item.startsAt)} ~ ${end}`,
           during,
-          startsAt: item.startsAt,
+          sourceUrl,
         };
   }
   return null;

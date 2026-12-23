@@ -102,6 +102,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*", permitAll)
                 // 함께 쓰는 학생 (Step 12 plan A6.3): the same tactics, for everyone.
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*/partners", permitAll)
+                // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
+                authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/me", hasRole(MEMBER))
                 // The member's own tactics (plan step 8, section 3.2).
                 authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))
@@ -302,6 +304,8 @@ class SecurityConfig {
                 "/api/v1/forecast",
                 // The home's birthdays and update notes (spec 8): everyone, as the 미래시.
                 "/api/v1/home",
+                // The 이벤트 스토리 (spec 8, S-events): everyone, as the 미래시.
+                "/api/v1/events",
             )
     }
 }

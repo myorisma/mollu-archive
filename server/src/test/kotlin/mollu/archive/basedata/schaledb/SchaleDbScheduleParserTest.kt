@@ -451,7 +451,10 @@ class SchaleDbScheduleParserTest {
 
         assertNull(schedule.welfareEvents)
         // This items file has no gift either: the student detail's problem (SchaleDbDetailParserTest).
-        assertEquals(listOf("welfare_student"), schedule.problems.map { it.source } - SchaleDbDetailParser.GIFTS)
+        assertEquals(
+            listOf("welfare_student", "event_currency"),
+            schedule.problems.map { it.source } - SchaleDbDetailParser.GIFTS,
+        )
     }
 
     @Test
@@ -477,5 +480,81 @@ class SchaleDbScheduleParserTest {
 
         assertEquals(emptyMap(), schedule.welfareEvents)
         assertEquals(emptyList(), schedule.problems.filter { it.source != SchaleDbDetailParser.GIFTS })
+    }
+
+    private fun currencies(items: String) =
+        parse(SchaleDbFixtures.files().copy(items = SchaleDbFixtures.text(items))).eventCurrencies
+
+    @Test
+    fun `the fixture's event currencies give both regions of EventBonus and the name`() {
+        val currencies = assertNotNull(parse().eventCurrencies)
+
+        assertEquals(
+            listOf(
+                SchaleDbEventCurrency(
+                    80001,
+                    901,
+                    "가짜 재화 하나",
+                    listOf(
+                        EventBonus(EventRunType.FIRST, Region.GLOBAL, 91001, 1500),
+                        EventBonus(EventRunType.FIRST, Region.JP, 91018, 2000),
+                        EventBonus(EventRunType.FIRST, Region.JP, 91001, 1500),
+                    ),
+                ),
+                SchaleDbEventCurrency(
+                    80002,
+                    902,
+                    "가짜 재화 둘",
+                    listOf(
+                        EventBonus(EventRunType.FIRST, Region.JP, 91018, 1000),
+                        EventBonus(EventRunType.FIRST, Region.JP, 91017, 2000),
+                    ),
+                ),
+            ),
+            currencies,
+        )
+    }
+
+    @Test
+    fun `EventBonusRerun Jp is the rerun list, and bad items and pairs give nothing`() {
+        val currencies =
+            currencies(
+                """{"9": {"Id": 9, "Name": "가짜 재화 셋", "EventId": 905, "EventBonus": {"Jp": [[91018, 2000]]}, """ +
+                    """"EventBonusRerun": {"Jp": [[91017, 1500], [91017, 900], ["x", 1], [91001, 0]]}}, """ +
+                    // No EventId, a text EventId, an empty EventBonus, a rerun list alone: not currencies.
+                    """"10": {"Id": 10, "EventBonus": {"Jp": [[91018, 2000]]}}, """ +
+                    """"11": {"Id": 11, "EventId": "905", "EventBonus": {"Jp": [[91018, 2000]]}}, """ +
+                    """"12": {"Id": 12, "EventId": 905, "EventBonus": {"Jp": []}}, """ +
+                    """"13": {"Id": 13, "EventId": 905, "EventBonusRerun": {"Jp": [[91018, 2000]]}}, """ +
+                    // A name that is not a usable text is none.
+                    """"8": {"Id": 8, "Name": " ", "EventId": 905, "EventBonus": {"Global": [[91001, 500]]}}}""",
+            )
+
+        assertEquals(
+            listOf(
+                SchaleDbEventCurrency(8, 905, null, listOf(EventBonus(EventRunType.FIRST, Region.GLOBAL, 91001, 500))),
+                SchaleDbEventCurrency(
+                    9,
+                    905,
+                    "가짜 재화 셋",
+                    listOf(
+                        EventBonus(EventRunType.FIRST, Region.JP, 91018, 2000),
+                        EventBonus(EventRunType.RERUN, Region.JP, 91017, 1500),
+                    ),
+                ),
+            ),
+            currencies,
+        )
+    }
+
+    @Test
+    fun `an items file without a bonus list, or none at all, is an event currency problem`() {
+        val none = parse(SchaleDbFixtures.files().copy(items = SchaleDbFixtures.text("""{"1": {"Id": 1}}""")))
+        assertNull(none.eventCurrencies)
+        assertTrue(none.problems.any { it.source == SchaleDbScheduleParser.EVENT_CURRENCY })
+
+        val missing = parse(SchaleDbFixtures.files().copy(items = OptionalFile.Unavailable("test")))
+        assertNull(missing.eventCurrencies)
+        assertTrue(missing.problems.any { it.source == SchaleDbScheduleParser.EVENT_CURRENCY })
     }
 }

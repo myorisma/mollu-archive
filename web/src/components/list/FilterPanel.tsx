@@ -254,7 +254,7 @@ export function Segments<T extends string>({
 const MOVE_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 /** One pressed at most (40.6): pressing another moves the press, the pressed one lets it go. */
-function Toggles<T extends string>({
+export function Toggles<T extends string>({
   label,
   value,
   options,

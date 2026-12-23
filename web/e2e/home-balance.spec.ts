@@ -89,7 +89,6 @@ function home(
 ): Home {
   return {
     birthdays: birthdays(count),
-    updateNotes: [],
     updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
     mainStory: story,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },

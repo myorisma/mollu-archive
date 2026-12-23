@@ -1,18 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
-import type { ForecastItem, Home, HomeUpdateNote } from '../api';
+import type { ForecastItem, Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 
-function stubFetch(
-  items: ForecastItem[],
-  notes: HomeUpdateNote[] = [],
-  campaigns: Home['campaigns'] = [],
-) {
+function stubFetch(items: ForecastItem[], campaigns: Home['campaigns'] = []) {
   const home: Home = {
     birthdays: [],
-    updateNotes: notes,
     updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
@@ -251,7 +246,6 @@ describe('the home 캠페인 (direction.md 81.3)', () => {
     // 12월 13일 04:00 to 12월 20일 03:59 in Korea.
     stubFetch(
       [],
-      [],
       [campaign(['bounty', 'scrimmage'], 3, '2026-12-12T19:00:00Z', '2026-12-19T18:59:00Z')],
     );
     render(<App />);
@@ -265,7 +259,6 @@ describe('the home 캠페인 (direction.md 81.3)', () => {
 
   it('keeps the order of GET /home, at most 3 rows, "D-n" for the next and hours on the last day', async () => {
     stubFetch(
-      [],
       [],
       [
         // Made-up end at 23:59 the same Korean day: hours left.
@@ -396,31 +389,15 @@ describe('the home event hero (direction.md 62.2)', () => {
     expect(screen.getAllByRole('article')[0].className).toBe('home-hero is-text');
   });
 
-  it('puts the maintenance line first, with its notice link', async () => {
-    stubFetch(
-      [
-        item({
-          kind: 'maintenance',
-          startsAt: '2026-12-17T18:00:00Z',
-          endsAt: '2026-12-17T23:00:00Z',
-        }),
-      ],
-      [
-        {
-          sourceUrl: 'https://forum.nexon.com/bluearchive/board_view?thread=9',
-          noticeDate: '2026-12-15',
-          entries: [
-            {
-              kind: 'maintenance',
-              startsAt: '2026-12-18T03:00+09:00',
-              endsAt: '2026-12-18T08:00+09:00',
-              afterMaintenance: false,
-            },
-          ],
-          names: { students: [], bosses: [], events: [], multiFloorRaids: [] },
-        },
-      ],
-    );
+  it("puts the maintenance line first, with its own entry's notice link", async () => {
+    stubFetch([
+      item({
+        kind: 'maintenance',
+        startsAt: '2026-12-17T18:00:00Z',
+        endsAt: '2026-12-17T23:00:00Z',
+        sourceUrl: 'https://forum.nexon.com/bluearchive/board_view?thread=9',
+      }),
+    ]);
     render(<App />);
 
     const block = await screen.findByRole('region', { name: /지금 진행 중/ });
@@ -436,6 +413,21 @@ describe('the home event hero (direction.md 62.2)', () => {
         .getByRole('link', { name: /공식 공지/ })
         .getAttribute('href'),
     ).toBe('https://forum.nexon.com/bluearchive/board_view?thread=9');
+  });
+
+  it('draws the maintenance line without a link when its entry has no notice address', async () => {
+    stubFetch([
+      item({
+        kind: 'maintenance',
+        startsAt: '2026-12-17T18:00:00Z',
+        endsAt: '2026-12-17T23:00:00Z',
+      }),
+    ]);
+    render(<App />);
+    const block = await screen.findByRole('region', { name: /지금 진행 중/ });
+    expect(said(block.querySelector('.home-maintenance') as HTMLElement)).toBe(
+      '점검 D-2 12월 18일 03:00 ~ 08:00 게임에 접속할 수 없습니다',
+    );
   });
 });
 

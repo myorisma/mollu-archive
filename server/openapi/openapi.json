@@ -117,7 +117,7 @@
     },
     "/api/v1/admin/inquiries" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -305,7 +305,7 @@
                 }
               }
             },
-            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice."
+            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice."
           },
           "403" : {
             "content" : {
@@ -1352,6 +1352,61 @@
         "tags" : [ "gimmick-controller" ]
       }
     },
+    "/api/v1/events" : {
+      "get" : {
+        "operationId" : "list_3",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventListResponse"
+                }
+              }
+            },
+            "description" : "Every event opened on some server, with all its runs, newest Korean start first."
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventDetailResponse"
+                }
+              }
+            },
+            "description" : "One event: the list item plus its currencies' bonus students."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `eventNotFound`."
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
     "/api/v1/forecast" : {
       "get" : {
         "operationId" : "forecast",
@@ -1428,7 +1483,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
+            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
           }
         },
         "tags" : [ "home-controller" ]
@@ -4170,9 +4225,6 @@
               "$ref" : "#/components/schemas/EventRun"
             }
           },
-          "endedBeforeStart" : {
-            "type" : "boolean"
-          },
           "eventId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -4182,7 +4234,7 @@
             "enum" : [ "one", "sameDayStart", "ambiguous", "none" ]
           }
         },
-        "required" : [ "candidates", "endedBeforeStart", "rule" ]
+        "required" : [ "candidates", "rule" ]
       },
       "AdminReport" : {
         "type" : "object",
@@ -4213,14 +4265,14 @@
         "type" : "object",
         "properties" : {
           "authorId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "authorName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "bossName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "hiddenAt" : {
             "type" : [ "string", "null" ],
@@ -4245,14 +4297,14 @@
             }
           },
           "title" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "visibility" : {
             "type" : "string",
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "authorId", "authorName", "bossName", "pictures", "publicId", "reports", "title", "visibility" ]
+        "required" : [ "pictures", "publicId", "reports", "visibility" ]
       },
       "AdminReportsResponse" : {
         "type" : "object",
@@ -4453,6 +4505,13 @@
           "bannerUrl" : {
             "type" : [ "string", "null" ]
           },
+          "battleSeconds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "insaneFace" : {
             "$ref" : "#/components/schemas/PortraitFace"
           },
@@ -4497,7 +4556,7 @@
             }
           }
         },
-        "required" : [ "armorType", "bannerFace", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+        "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
       "BossTarget" : {
         "type" : "object",
@@ -4885,6 +4944,85 @@
         },
         "required" : [ "statTypes", "statValues", "tier" ]
       },
+      "EventBonusStudentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bonusBp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bonusBp", "studentId" ]
+      },
+      "EventCurrencyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "list" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun", "permanent" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "order" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "jp", "global" ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventBonusStudentResponse"
+            }
+          }
+        },
+        "required" : [ "itemId", "list", "order", "region", "students" ]
+      },
+      "EventDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "currencies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventCurrencyResponse"
+            }
+          },
+          "enterUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "eventId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keyArtUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventRunResponse"
+            }
+          }
+        },
+        "required" : [ "currencies", "eventId", "runs" ]
+      },
       "EventEntry" : {
         "type" : "object",
         "properties" : {
@@ -4915,6 +5053,60 @@
         },
         "required" : [ "kind", "runType", "startsAt" ]
       },
+      "EventItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "enterUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "eventId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keyArtUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventRunResponse"
+            }
+          }
+        },
+        "required" : [ "eventId", "runs" ]
+      },
+      "EventListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventItemResponse"
+            }
+          }
+        },
+        "required" : [ "events" ]
+      },
+      "EventPeriodResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "startsAt" ]
+      },
       "EventRun" : {
         "type" : "object",
         "properties" : {
@@ -4935,6 +5127,30 @@
           }
         },
         "required" : [ "eventId", "startsAt" ]
+      },
+      "EventRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "global" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/EventPeriodResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "jp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/EventPeriodResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "runType" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun", "permanent" ]
+          }
+        },
+        "required" : [ "runType" ]
       },
       "ExBlock" : {
         "type" : "object",
@@ -5141,6 +5357,9 @@
             "items" : {
               "$ref" : "#/components/schemas/ForecastPickupResponse"
             }
+          },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ]
           },
           "startsAt" : {
             "type" : [ "string", "null" ],
@@ -5762,15 +5981,9 @@
           },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
-          },
-          "updateNotes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HomeUpdateNote"
-            }
           }
         },
-        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -5832,27 +6045,6 @@
           }
         },
         "required" : [ "entries", "faces", "names", "noticeDate", "sourceUrl", "title" ]
-      },
-      "HomeUpdateNote" : {
-        "type" : "object",
-        "properties" : {
-          "entries" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ScheduleEntryInput"
-            }
-          },
-          "names" : {
-            "$ref" : "#/components/schemas/ScheduleNames"
-          },
-          "noticeDate" : {
-            "type" : "string"
-          },
-          "sourceUrl" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "entries", "names", "noticeDate", "sourceUrl" ]
       },
       "IconsResponse" : {
         "type" : "object",
