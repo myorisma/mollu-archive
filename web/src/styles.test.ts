@@ -3180,3 +3180,19 @@ describe('the login popup head', () => {
     expect(hex).toEqual([]);
   });
 });
+
+describe('the 내 학생 selection bar (84.4)', () => {
+  it('spaces select-all from its (n), and hides the (n) with the faces in a narrow bar', () => {
+    expect(onlyRule('.mys-bar-n').get('margin-inline-start')).toBe('0.25em');
+    expect(
+      onlyRule('.mys-bar-faces, .mys-bar-n', ['@container mys-bar (inline-size < 36rem)']).get(
+        'display',
+      ),
+    ).toBe('none');
+  });
+
+  it('keeps each final on one line, a size down when a count has 3 digits', () => {
+    expect(onlyRule('.mys-bar-actions > button').get('white-space')).toBe('nowrap');
+    expect(onlyRule('.mys-bar-actions.is-long > button').get('font-size')).toBe('var(--size-xs)');
+  });
+});

@@ -920,9 +920,9 @@ test('the selection mode registers and removes many through the server (84.4)', 
 });
 
 /** 12 students, 4 owned, a costume and a long name among them; adds and removes kept in the page. */
-async function serveSelect(page: Page): Promise<void> {
+async function serveSelect(page: Page, total = 12, owned = 4): Promise<void> {
   const names = ['이오리(수영복)', '미사카 미코토', '하나에(크리스마스)', '쇼쿠호 미사키'];
-  const students = Array.from({ length: 12 }, (_, i) => ({
+  const students = Array.from({ length: total }, (_, i) => ({
     id: 94_000 + i,
     name: names[i] ?? `학생${i}`,
     aliases: [],
@@ -936,7 +936,7 @@ async function serveSelect(page: Page): Promise<void> {
     tacticRole: 'dealer',
   }));
   const mine = new Map(
-    [0, 1, 2, 3].map((i) => [
+    Array.from({ length: owned }, (_, i) => [
       94_000 + i,
       {
         studentId: 94_000 + i,
@@ -1310,4 +1310,57 @@ test('a failed register keeps the picks, and picks keep a visible edge in forced
   expect(edge).toEqual(['solid', '2px', 'block']);
   await expectFits(page, 1440, 'selection mode, forced colours');
   await page.emulateMedia({ forcedColors: 'none' });
+});
+
+test('the phone bar keeps each final on one line inside its edge with 2 and 3 digit counts (84.4)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  // The measured widths, in the run's output.
+  page.on('console', (message) => {
+    if (message.text().startsWith('bar ')) console.log(message.text());
+  });
+  // The whole roster picked gives 3 digit counts on both finals (215: 110 out, 105 in).
+  for (const [total, owned, width] of [
+    [30, 12, 320],
+    [215, 110, 320],
+    [215, 110, 390],
+  ]) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await serveSelect(page, total, owned);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/me/students');
+    await expect(main(page).locator('.mys-card')).toHaveCount(total);
+    await page.evaluate(() => document.fonts.ready);
+    await main(page).locator('.mys-select').click();
+    await main(page).locator('.mys-card-button').first().click();
+    const bar = main(page).getByRole('region', { name: '선택한 학생' });
+    await bar.getByRole('button', { name: /^보이는 학생 모두 선택/ }).click();
+    await expect(bar.getByRole('button', { name: `${owned}명 빼기` })).toBeVisible();
+    await expect(bar.getByRole('button', { name: `${total - owned}명 등록` })).toBeVisible();
+    const found = await bar.evaluate((root) => {
+      const style = getComputedStyle(root);
+      const right = root.getBoundingClientRect().right - Number.parseFloat(style.paddingRight);
+      const widths = [...root.querySelectorAll('.mys-bar-actions > button')].map((button) => {
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        return `${button.textContent} ${Math.round(button.getBoundingClientRect().width)}/${Math.round(words.getBoundingClientRect().width)}`;
+      });
+      console.log(
+        `bar ${Math.round(right - root.getBoundingClientRect().left)}: ${widths.join(', ')}`,
+      );
+      return [...root.querySelectorAll('.mys-bar-actions > button')].map((button) => {
+        const words = document.createRange();
+        words.selectNodeContents(button);
+        const lines = new Set([...words.getClientRects()].map((line) => Math.round(line.top)));
+        return [button.textContent, lines.size, button.getBoundingClientRect().right <= right + 1];
+      });
+    });
+    expect(found, `${total} picked at ${width}`).toEqual([
+      ['취소', 1, true],
+      [`${owned}명 빼기`, 1, true],
+      [`${total - owned}명 등록`, 1, true],
+    ]);
+    await expectFits(page, width, `phone bar with ${total}`);
+  }
 });

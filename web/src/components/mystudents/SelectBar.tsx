@@ -81,7 +81,8 @@ export function SelectBar({
           보이는 학생 모두 선택 <span className="mys-bar-n">({shown})</span>
         </button>
       </div>
-      <div className="mys-bar-actions">
+      {/* A 3 digit count steps all three labels down a size, still on one row (84.4, rules §6). */}
+      <div className={add >= 100 || remove >= 100 ? 'mys-bar-actions is-long' : 'mys-bar-actions'}>
         <button type="button" className={sub.className} style={sub.style} onClick={onCancel}>
           취소
         </button>
