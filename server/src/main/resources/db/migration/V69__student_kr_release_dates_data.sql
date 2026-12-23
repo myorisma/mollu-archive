@@ -1,6 +1,9 @@
 -- Korean release dates from official notices (docs research 2026-12-23, docs PR 565 at 6553dc7),
 -- one row per student.
--- A student the schema does not have yet (a fresh test schema has none) is skipped.
+-- A student the schema does not have yet (a fresh test schema has none) is skipped. A database where
+-- Flyway runs before the first base-data import (a fresh clone, e2e, a rebuilt database) skips every
+-- row, so an empty table there is expected.
+-- A future row for a two-form student stores both forms, one row each.
 
 -- Plain PostgreSQL inserts, which the jOOQ schema reader skips.
 /* [jooq ignore start] */
