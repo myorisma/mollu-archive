@@ -122,21 +122,27 @@ async function codeBoxes(page: Page, at: number) {
   return { code, copy, inner };
 }
 
-for (const [width, size, iconSameLine] of [
+// 390 and 1440 hold a 32-character code on one line; at 320 none of the steps does (2xs is about
+// 20px too wide), so it breaks there, inside the card (AI pick, see the PR).
+for (const [width, size, oneLine] of [
   [390, '14px', true],
-  [320, '12px', null],
-  [1440, null, true],
+  [320, '12px', false],
+  [1440, '14px', true],
 ] as const)
-  test(`a 32-character code stays on one line at ${width}`, async ({ page }) => {
+  test(`a 32-character code stays inside the card body at ${width}${oneLine ? ', on one line' : ''}`, async ({
+    page,
+  }) => {
     await serve(page);
     await openCoupons(page, width);
     const { code, copy, inner } = await codeBoxes(page, 0);
-    expect(code.height, 'one line').toBeLessThanOrEqual(code.line + 1);
     expect(code.clipped, 'not cut').toBe(false);
     expect(code.right, 'inside the card body').toBeLessThanOrEqual(inner + 0.5);
-    if (size) expect(code.size).toBe(size);
-    // The icon follows on the code's line; only at 320 may it drop under it.
-    if (iconSameLine) expect(Math.abs((copy?.y ?? 0) - code.top)).toBeLessThan(code.line);
+    expect(code.size).toBe(size);
+    if (oneLine) {
+      expect(code.height, 'one line').toBeLessThanOrEqual(code.line + 1);
+      // The icon follows on the code's line.
+      expect(Math.abs((copy?.y ?? 0) - code.top)).toBeLessThan(code.line);
+    }
   });
 
 // The worst code: 32 of the widest capitals fits no size step, so it breaks inside the card body
