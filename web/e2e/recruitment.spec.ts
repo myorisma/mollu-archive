@@ -850,7 +850,10 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
       else if (seen.length > 0) break;
     }
     expect.soft(seen, `tab order at ${width}`).toEqual([...seen].sort((a, b) => a - b));
-    expect.soft(new Set(seen), `the records and the setting at ${width}`).toEqual(new Set([1, 3]));
+    // The stacks hold the 모집 스택 "?" (85.4).
+    expect
+      .soft(new Set(seen), `the stacks, the records and the setting at ${width}`)
+      .toEqual(new Set([0, 1, 3]));
   }
 });
 
