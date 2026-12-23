@@ -264,6 +264,29 @@ class ReportApiTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a tactic made private shows only its public ID and reports until it is shared again`() {
+        insertPicture(tacticId(publicId), author, state = "attached")
+        report("picture", "얼굴 사진")
+        setVisibility(publicId, Visibility.PRIVATE)
+
+        val row = list()["tactics"][0]
+        assertEquals(publicId, row["publicId"].asString())
+        assertEquals("private", row["visibility"].asString())
+        assertNull(row.get("title"))
+        assertNull(row.get("bossName"))
+        assertNull(row.get("authorId"))
+        assertNull(row.get("authorName"))
+        assertEquals(0, row["pictures"].size())
+        assertEquals("얼굴 사진", row["reports"][0]["note"].asString())
+
+        setVisibility(publicId, Visibility.PUBLIC)
+        val again = list()["tactics"][0]
+        assertNotNull(again.get("title"))
+        assertEquals("보스 alpha", again["bossName"].asString())
+        assertEquals(1, again["pictures"].size())
+    }
+
+    @Test
     fun `the suspended list carries each member's latest reason`() {
         adminPost("users/$author/suspend", "처음 사유").andExpect { status { isOk() } }
         adminPost("users/$author/unsuspend", "풀어 줌").andExpect { status { isNoContent() } }
