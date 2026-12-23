@@ -201,7 +201,7 @@ function HomeBody({
             {home && <HomeUpdates news={home.updateNews} now={now} />}
           </div>
         </div>
-        <div className="home-bottom-row">
+        <div className="home-bottom-row" aria-busy={homeLoading || undefined}>
           {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
           <HomeLinks marks={home?.officialMarks} />
         </div>
