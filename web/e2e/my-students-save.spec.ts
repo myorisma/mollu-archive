@@ -234,18 +234,18 @@ test('the cells are the 32px upright plate in the 44px row, text centred, at eve
       expect(found, what).toEqual([]);
       // The cells never make a row taller: it is as tall as its 성급 picker (two star lines) or
       // the 44px cell, plus its line. A row with an error message under a cell grows by design.
-      const grown = await main
-        .locator('.mys-table tbody tr:not(:has(.growth-error))')
-        .evaluateAll((trs) =>
-          trs.flatMap((tr) => {
-            const pick = tr.querySelector('.star-pick') as HTMLElement;
-            const { marginTop, marginBottom } = getComputedStyle(pick);
-            const star =
-              pick.offsetHeight + Number.parseFloat(marginTop) + Number.parseFloat(marginBottom);
-            const height = tr.getBoundingClientRect().height;
-            return height > Math.max(star, 44) + 1.5 ? [`${height} for ${star}`] : [];
-          }),
-        );
+      const rows = main.locator('.mys-table tbody tr:has(.star-pick):not(:has(.growth-error))');
+      expect(await rows.count(), `measured rows ${what}`).toBeGreaterThan(0);
+      const grown = await rows.evaluateAll((trs) =>
+        trs.flatMap((tr) => {
+          const pick = tr.querySelector('.star-pick') as HTMLElement;
+          const { marginTop, marginBottom } = getComputedStyle(pick);
+          const star =
+            pick.offsetHeight + Number.parseFloat(marginTop) + Number.parseFloat(marginBottom);
+          const height = tr.getBoundingClientRect().height;
+          return height > Math.max(star, 44) + 1.5 ? [`${height} for ${star}`] : [];
+        }),
+      );
       expect(grown, `rows ${what}`).toEqual([]);
       await expectFits(page, width, `내 학생 자세히 ${theme}`);
     }
