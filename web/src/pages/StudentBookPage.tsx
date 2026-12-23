@@ -16,7 +16,6 @@ import { BOOK_PATH, defaultSort, type SortOrder, withFormDates } from '../myStud
 import {
   BOOK_ORDERS,
   type BookFilter,
-  bookCountLine,
   bookFilterCount,
   bookQuery,
   bookSchools,
@@ -36,7 +35,8 @@ const TITLE = '학생부';
 /**
  * `/students` (spec 7 "학생부"; Step 12 plan 5.1 and A2.1; direction.md 68.1): every student, the
  * 예정 ones too, as 내 학생's grid of portrait cards with its filters and sorts less what is about the member.
- * Open to everyone. A card is a link to the student's detail. The filters and the order live in
+ * Open to everyone. A card is a link to the student's detail. From 2026-12-23 (direction.md 82) no lead,
+ * the count beside the panel title, and the groups in the user's order. The filters and the order live in
  * the address, replaced as they change, so Back from a detail finds the same grid.
  */
 export function StudentBookPage() {
@@ -76,6 +76,10 @@ export function StudentBookPage() {
     if (cleaned.schools.length < parsed.filter.schools.length)
       setSearchParams(bookQuery(cleaned, parsed.order, defaultOrder), { replace: true });
   }, [data, search, schools, defaultOrder, setSearchParams]);
+  const shown = useMemo(
+    () => (data ? sortBook(filterBook(withFormDates(data.students), filter), order) : []),
+    [data, filter, order],
+  );
   const filters = bookFilterCount(filter);
   const reset = () => setBoth(EMPTY_BOOK, order);
   const state: FilterState = {
@@ -85,7 +89,7 @@ export function StudentBookPage() {
     order,
     setOrder: (next) => setBoth(filter, next),
     orders: BOOK_ORDERS,
-    moreGroups: (
+    groups: (
       <BookGroups
         filter={filter}
         set={(part) => setBoth({ ...filter, ...part }, order)}
@@ -94,6 +98,7 @@ export function StudentBookPage() {
     ),
     count: filters,
     reset,
+    total: data ? shown.length : null,
   };
 
   const heading = useRef<HTMLHeadingElement>(null);
@@ -101,13 +106,7 @@ export function StudentBookPage() {
   // Back from a detail comes back to the grid's scroll place (68.1).
   useScrollPlace(data !== null);
   const box = useRef<HTMLDivElement>(null);
-  const count = useRef<HTMLParagraphElement>(null);
   const place = useFilterPlace(box, false);
-  const shown = useMemo(
-    () => (data ? sortBook(filterBook(withFormDates(data.students), filter), order) : []),
-    [data, filter, order],
-  );
-  const line = bookCountLine(shown, order);
 
   return (
     <div className="mys">
@@ -115,23 +114,9 @@ export function StudentBookPage() {
       <h1 ref={heading} tabIndex={-1}>
         {TITLE}
       </h1>
-      <p className="mys-lead">학생을 누르면 학생 정보와 이 학생이 쓰인 택틱을 볼 수 있습니다.</p>
       <div ref={box} className={`mys-body is-${place}`}>
         <div className="mys-main">
           {place === 'dropdown' && <DropdownFilters state={state} />}
-          {/* The count line keeps its height while loading (68.1 "States"). */}
-          <p ref={count} className="mys-count" aria-live="polite" tabIndex={-1}>
-            {data ? (
-              <>
-                <span className="mys-count-n">{line.count}</span>{' '}
-                <span className="mys-count-detail">{line.detail}</span>
-              </>
-            ) : (
-              <span className="mys-count-n" aria-hidden="true">
-                {'\u00a0'}
-              </span>
-            )}
-          </p>
           {data ? (
             shown.length === 0 ? (
               <div className="list-empty">
@@ -142,7 +127,8 @@ export function StudentBookPage() {
                       type="button"
                       className="text-action"
                       onClick={() => {
-                        count.current?.focus();
+                        // The count line is gone (82.2): the focus goes to the h1 over the grid.
+                        heading.current?.focus();
                         reset();
                       }}
                     >
@@ -176,7 +162,7 @@ export function StudentBookPage() {
           )}
         </div>
         {place === 'side' && (
-          <div className="mys-side">
+          <div className="mys-side is-fixed-head">
             <SidePanel state={state} />
           </div>
         )}
