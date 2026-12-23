@@ -144,6 +144,12 @@ for (const theme of ['light', 'dark'] as const)
     await expect(cards(page)).toHaveCount(STUDENTS.length);
     await page.evaluate(() => document.fonts.ready);
     for (const width of [390, 1440]) {
+      // The filters move to the sheet (390) or the side (1440) once React has seen the resize; a
+      // look in the same task still reads the old place, the side panel 432px wide at 390.
+      await page.setViewportSize({ width, height: 800 });
+      await expect(main(page).locator('.mys-body')).toHaveClass(
+        width < 640 ? /\bis-sheet\b/ : /\bis-side\b/,
+      );
       // No sideways scroll and no axe finding.
       await expectFits(page, width, `예정 band ${theme} ${width}`);
       const bands = await main(page)
