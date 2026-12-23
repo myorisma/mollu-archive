@@ -127,6 +127,44 @@
   }
 }
 
+/* From 40rem to under 64rem (63.3, user 2026-12-22): 모집 스택 and 통계 share one row, half each,
+   stretched to the taller one and read as one surface joined by a 1px divider. The markup keeps
+   the phone order. With no record there is no 통계, so the stacks keep the whole row. */
+@container rr (40rem <= inline-size < 64rem) {
+  .rr-list-columns:not(.is-empty) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0;
+    grid-template-areas:
+      "stack stats"
+      "records records"
+      "setting setting";
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-stacks {
+    grid-area: stack;
+    align-self: stretch;
+    border-inline-end-width: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-stats {
+    grid-area: stats;
+    align-self: stretch;
+    border-inline-start-color: var(--line);
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-records {
+    grid-area: records;
+  }
+
+  .rr-list-columns:not(.is-empty) > .rr-settings-side {
+    grid-area: setting;
+  }
+}
+
 @container rr (inline-size >= 84rem) {
   .rr-columns {
     grid-template-columns: minmax(0, 1fr) 25rem;
@@ -1168,7 +1206,6 @@
   font-size: 19px;
 }
 
-/* Narrow (a 320 phone): 16px, so 100.00% and 1,426.7회 fit three equal columns (design, PR 404). */
 .rr-stat-results {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1187,7 +1224,9 @@
   font-weight: 700;
 }
 
-/* After the base stats rules: @container adds no specificity, so the later rule would win. */
+/* Narrow (a 320 phone): 16px figures, the pull count on its own line and content-width results, so
+   100.00% and 1,426.7회 fit (design, PR 404). After the base stats rules: @container adds no
+   specificity, so the later rule would win. */
 @container rr (inline-size < 22rem) {
   .rr-stat-figures strong {
     font-size: var(--size-sm);
