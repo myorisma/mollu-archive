@@ -6804,6 +6804,61 @@
         },
         "required" : [ "canExchange", "checkNeeded", "points", "pointsLeft", "students", "warnings" ]
       },
+      "RecruitmentPeriodGems" : {
+        "type" : "object",
+        "properties" : {
+          "carriedIn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "carriedOut" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "freePulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gems" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "leftTickets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mileageEarned" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "otherTicketPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "override" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentPeriodSplit"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "overrideMismatch" : {
+            "type" : "boolean"
+          },
+          "paidBelowZero" : {
+            "type" : "boolean"
+          },
+          "paidPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ticketsUsed" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "carriedIn", "carriedOut", "freePulls", "gems", "leftTickets", "mileageEarned", "otherTicketPulls", "overrideMismatch", "paidBelowZero", "paidPulls", "ticketsUsed" ]
+      },
       "RecruitmentPeriodRecords" : {
         "type" : "object",
         "properties" : {
@@ -6814,6 +6869,13 @@
           "exchanges" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "gems" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentPeriodGems"
             }, {
               "type" : "null"
             } ]
@@ -6842,6 +6904,24 @@
           }
         },
         "required" : [ "endsAt", "id", "pulls", "records", "startsAt" ]
+      },
+      "RecruitmentPeriodSplit" : {
+        "type" : "object",
+        "properties" : {
+          "freePulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gemPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ticketPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "freePulls", "gemPulls", "ticketPulls" ]
       },
       "RecruitmentPickup" : {
         "type" : "object",
@@ -6879,11 +6959,13 @@
           },
           "freePulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Free pulls."
           },
           "gemPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석."
           },
           "halfFailures" : {
             "type" : "integer",
@@ -6902,6 +6984,10 @@
           "pityMode" : {
             "type" : "string",
             "enum" : [ "auto", "manual" ]
+          },
+          "pulls" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "star3Count" : {
             "type" : "integer",
@@ -6925,7 +7011,8 @@
           },
           "ticketPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket."
           },
           "updatedAt" : {
             "type" : "string",
@@ -6938,7 +7025,7 @@
             }
           }
         },
-        "required" : [ "banner", "createdAt", "freePulls", "gemPulls", "halfFailures", "ownChoice", "pityMode", "star3Count", "startStackTyped", "students", "studentsUnnamed", "ticketPulls", "updatedAt", "warnings" ]
+        "required" : [ "banner", "createdAt", "freePulls", "gemPulls", "halfFailures", "ownChoice", "pityMode", "pulls", "star3Count", "startStackTyped", "students", "studentsUnnamed", "ticketPulls", "updatedAt", "warnings" ]
       },
       "RecruitmentRecordPage" : {
         "type" : "object",
@@ -6975,11 +7062,13 @@
           },
           "freePulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Free pulls."
           },
           "gemPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석. Ignored when pulls is sent for a banner from 2026-11-10."
           },
           "manualHalfFailures" : {
             "type" : [ "integer", "null" ],
@@ -6990,6 +7079,10 @@
           },
           "ownChoice" : {
             "type" : "boolean"
+          },
+          "pulls" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "star3Count" : {
             "type" : [ "integer", "null" ],
@@ -7010,7 +7103,8 @@
           },
           "ticketPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket."
           }
         },
         "required" : [ "freePulls", "gemPulls", "ownChoice", "students", "studentsUnnamed", "ticketPulls" ]
