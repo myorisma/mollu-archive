@@ -274,6 +274,10 @@
   --kind-total: light-dark(#d9486f, #ff8fae);
   --kind-grand: light-dark(#6a4fe0, #b6a4ff);
   --kind-pickup: light-dark(#e0952b, #f2b14a);
+  /* The "Pick Up!" words without the picture (55.1 A): white on navy, the same in both themes;
+     dark drops the stroke (.pickup-word). */
+  --pickup-word: #fff;
+  --pickup-stroke: #1c3d6b;
 
   /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
      tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,

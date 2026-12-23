@@ -704,7 +704,7 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
           return out;
         });
         expect.soft(over, `overflow at ${at}`).toEqual([]);
-        // Under 20rem inside the 통계 surface the result columns take their content width, not equal
+        // Under 18rem inside the 통계 surface the result columns take their content width, not equal
         // thirds: the 320 phone and the half row's narrow edge.
         if (width === 320 || width === 704) {
           const tracks = await stats
@@ -723,6 +723,16 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
             )
             .toBeGreaterThan(5);
         }
+        // The narrow edge is 18rem of surface: the half row at 1024 keeps its 19px figures, the half
+        // row's narrow edge at 704 takes 16px (design, 2026-12-23).
+        if (width === 704 || width === 1024) {
+          const sizes = await stats
+            .locator('.rr-stat-figures strong')
+            .evaluateAll((cells) => [
+              ...new Set(cells.map((cell) => getComputedStyle(cell).fontSize)),
+            ]);
+          expect.soft(sizes, `figures at ${at}`).toEqual([width === 1024 ? '19px' : '16px']);
+        }
         // The stack panel's foot: [통상] under 통상 스택, [한정][페스] under 한정 스택 (63.2).
         const stacks = main.getByRole('region', { name: '모집 스택' });
         const tags = stacks.locator('.rr-gauge-foot .plate-tag');
@@ -732,6 +742,63 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
       }
     });
   }
+
+test('absurd totals keep the summary row on one line inside the 통계 surface', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  // Made-up totals far past any real account: a seven-digit 총 모집 and gem total, five-digit gem
+  // pulls (QA 12-23: the row ran ~5px past the surface at 320).
+  const pulls = {
+    pulls: 1_000_000,
+    star3: 30_000,
+    pickups: 9_000,
+    namedPulls: 1_000_000,
+    exchanges: 0,
+  };
+  await serve(page, {
+    stats: {
+      gemsSpent: 9_876_000,
+      gemPulls: 82_300,
+      general: pulls,
+      fes: { ...pulls, pulls: 234_567, namedPulls: 234_567 },
+    },
+  });
+  for (const width of [320, 324, 358, 371, 390, 704, 720, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment');
+    const stats = page.getByRole('main').getByRole('region', { name: '통계' });
+    const sum = stats.locator('.rr-stat-sum');
+    await expect(sum).toContainText('1,234,567회');
+    await page.evaluate(() => document.fonts.ready);
+    const lines = await linesOf(page, '.rr-stat-sum :is(dt, dd)');
+    expect
+      .soft(
+        lines.filter((line) => !line.endsWith(': 1')),
+        `one line at ${width}`,
+      )
+      .toEqual([]);
+    const over = await sum.evaluate((box) => {
+      const style = getComputedStyle(box);
+      const inner =
+        box.getBoundingClientRect().right -
+        Number.parseFloat(style.paddingRight) -
+        Number.parseFloat(style.borderRightWidth);
+      const surface = box.closest('.rr-stats')?.getBoundingClientRect().right ?? 0;
+      const out: string[] = [];
+      if (box.scrollWidth > box.clientWidth)
+        out.push(`row ${box.scrollWidth} > ${box.clientWidth}`);
+      if (box.getBoundingClientRect().right > surface + 0.5) out.push('row past the surface');
+      for (const text of box.querySelectorAll('dd')) {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const right = range.getBoundingClientRect().right;
+        if (right > inner + 0.5)
+          out.push(`${text.textContent} ${Math.round(right - inner)}px over`);
+      }
+      return out;
+    });
+    expect.soft(over, `summary overflow at ${width}`).toEqual([]);
+  }
+});
 
 test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
   page,

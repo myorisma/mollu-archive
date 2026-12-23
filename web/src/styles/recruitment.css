@@ -531,15 +531,11 @@
   pointer-events: none;
 }
 
-/* Without the picture: the words, white on a navy stroke, as the 미래시 Pick Up! (55.1 A). */
+/* Without the picture: the shared .pickup-word at the picture's height, on a 3px stroke. */
 .rr-pu.is-text {
-  color: #fff;
   font-size: 18px;
-  font-weight: 700;
   line-height: 27px;
-  white-space: nowrap;
-  -webkit-text-stroke: 3px #1c3d6b;
-  paint-order: stroke fill;
+  -webkit-text-stroke-width: 3px;
 }
 
 .rr-card-text {
@@ -1226,11 +1222,11 @@
   font-weight: 700;
 }
 
-/* Narrow, under 20rem inside the 통계 surface (a 320 phone, or the half row near 40rem): 16px
+/* Narrow, under 18rem inside the 통계 surface (a 320 phone, or the half row near 40rem): 16px
    figures, the pull count on its own line and content-width results, so 100.00% and 1,426.7회 fit
    (design, PR 404). After the base stats rules: @container adds no specificity, so the later rule
    would win. */
-@container rrstats (inline-size < 20rem) {
+@container rrstats (inline-size < 18rem) {
   .rr-stat-figures strong {
     font-size: var(--size-sm);
   }

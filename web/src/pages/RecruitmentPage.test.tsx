@@ -358,6 +358,7 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       items.map((item) => item.querySelector('.portrait-name')?.getAttribute('title')),
     ).toEqual(['학생가(수영복)', '코토네']);
     expect(items[0].textContent).toContain('Pick Up!');
+    expect(items[0].querySelector('.rr-pu.pickup-word')?.textContent).toBe('Pick Up!');
     expect(items[0].querySelector('.pickup-new')).not.toBeNull();
     expect(items[1].textContent).not.toContain('Pick Up!');
     expect(items[1].querySelector('.pickup-new')).toBeNull();

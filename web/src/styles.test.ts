@@ -325,6 +325,23 @@ describe('the 미래시 kind colour', () => {
     },
   );
 
+  it('"Pick Up!" words are one shared .pickup-word class, its dark rule dropping the stroke', () => {
+    // The 미래시 and 내 모집 기록 stand-ins share it (55.1 A, 63.4); each keeps only its size.
+    expect(ROOT.get('--pickup-word')).toBe('#fff');
+    expect(ROOT.get('--pickup-stroke')).toBe('#1c3d6b');
+    const word = onlyRule('.pickup-word');
+    expect(word.get('color')).toBe('var(--pickup-word)');
+    expect(word.get('-webkit-text-stroke')).toBe('4px var(--pickup-stroke)');
+    expect(word.get('paint-order')).toBe('stroke fill');
+    expect(onlyRule(':root[data-theme="dark"] .pickup-word').get('-webkit-text-stroke')).toBe('0');
+    const copies = RULES.filter(
+      (rule) => rule.selector !== '.pickup-word' && rule.declarations.has('-webkit-text-stroke'),
+    ).map((rule) => rule.selector);
+    expect(copies).not.toContain('.pickup-tab.is-text');
+    expect(copies).not.toContain('.rr-pu.is-text');
+    expect(onlyRule('.rr-pu.is-text').get('-webkit-text-stroke-width')).toBe('3px');
+  });
+
   it('words are 35% kind colour over --ink', () => {
     expect(onlyRule('.future-k').get('color')).toBe(
       'color-mix(in srgb, var(--kc) 35%, var(--ink))',

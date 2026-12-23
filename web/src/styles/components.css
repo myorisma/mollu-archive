@@ -464,3 +464,18 @@
   line-height: 1.2;
   letter-spacing: var(--tracking-text);
 }
+
+/* "Pick Up!" without its picture (55.1 A, 63.4): the words in the site font, slanted (.slant),
+   white on a 4px navy stroke. Each place sets only its size (and a thinner stroke if small). */
+.pickup-word {
+  color: var(--pickup-word);
+  font-weight: 700;
+  white-space: nowrap;
+  -webkit-text-stroke: 4px var(--pickup-stroke);
+  paint-order: stroke fill;
+}
+
+/* In dark the navy stroke would vanish into the row: the white words alone (55.1 A). */
+:root[data-theme="dark"] .pickup-word {
+  -webkit-text-stroke: 0;
+}
