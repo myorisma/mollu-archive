@@ -62,6 +62,19 @@ describe('raidRows', () => {
     ]);
   });
 
+  it('keeps the first confirmed entry for a season, over a later one and a forecast', () => {
+    const [row] = raidRows([season(1, { jp: run('82', '2026-10-01T02:00:00Z') })], bosses, NOW, [
+      forecastItem('forecast', '2027-01-09T02:00:00Z', { jpStart: '2026-10-01T02:00:00Z' }),
+      forecastItem('confirmed', '2027-01-05T02:00:00Z', { season: 90 }),
+      forecastItem('confirmed', '2027-02-05T02:00:00Z', { season: 91 }),
+    ]);
+    expect([row?.forecast, row?.display, row?.startsAt]).toEqual([
+      false,
+      '90',
+      Date.parse('2027-01-05T02:00:00Z'),
+    ]);
+  });
+
   it('leaves out a Japan-only season the 미래시 does not forecast (Korea skipped it)', () => {
     // The server forecasts only Japan rounds after the latest pair: Japan S94, before it, has none.
     const rows = raidRows(

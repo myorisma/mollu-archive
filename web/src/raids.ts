@@ -79,7 +79,8 @@ function koreanRuns(seasons: readonly Season[], forecast: readonly ForecastItem[
     const season = japanOnly
       .filter((each) => same(each) && each.jp && time(each.jp.startsAt) <= span[0])
       .sort((a, b) => time(b.jp?.startsAt ?? '') - time(a.jp?.startsAt ?? ''))[0];
-    if (season) runs.set(season.id, { item, confirmed: true });
+    // The first confirmed entry wins; a confirmed one wins over a forecast.
+    if (season && !runs.get(season.id)?.confirmed) runs.set(season.id, { item, confirmed: true });
   }
   return runs;
 }

@@ -25,9 +25,10 @@ import {
 } from '../raids';
 import { bossPictures } from '../tactic/editor/preview';
 import { useArrivalFocus } from '../useArrivalFocus';
+import { useFitsWindow } from '../useFitsWindow';
 import { RaidCardView } from './FuturePage';
 import { type RaidData, RaidsFailed, useRaidData } from './RaidsPage';
-import { TypeBadge, useFitsWindow } from './StudentDetailPage';
+import { TypeBadge } from './StudentDetailPage';
 
 /** "—" for the eye, "없음" for a screen reader (rules §12). */
 function None() {
