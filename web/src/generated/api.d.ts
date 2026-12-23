@@ -2117,6 +2117,7 @@ export interface components {
         RecruitmentPeriodExchanges: {
             canExchange: boolean;
             checkNeeded: boolean;
+            pickups: components["schemas"]["RecruitmentPickup"][];
             /** Format: int32 */
             points: number;
             /** Format: int32 */

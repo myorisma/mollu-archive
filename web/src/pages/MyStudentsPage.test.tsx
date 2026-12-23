@@ -677,15 +677,15 @@ describe('내 학생 (direction.md 67)', () => {
     const cell = (name: string) => screen.getByRole('textbox', { name: `아루 ${name}` });
     const wrong = (name: string) => cell(name).getAttribute('aria-invalid') === 'true';
     fireEvent.change(cell('레벨'), { target: { value: '999' } });
-    fireEvent.change(cell('전용무기 레벨'), { target: { value: '999' } });
+    fireEvent.change(cell('전무 레벨'), { target: { value: '999' } });
     vi.useFakeTimers();
     fireEvent.focusOut(cell('레벨'), { relatedTarget: document.body });
     await tick(ROW_SAVE_DELAY_MS);
-    expect([wrong('레벨'), wrong('전용무기 레벨')]).toEqual([true, true]);
+    expect([wrong('레벨'), wrong('전무 레벨')]).toEqual([true, true]);
     fireEvent.change(cell('레벨'), { target: { value: '90' } });
-    expect([wrong('레벨'), wrong('전용무기 레벨')]).toEqual([false, true]);
+    expect([wrong('레벨'), wrong('전무 레벨')]).toEqual([false, true]);
     fireEvent.click(screen.getByRole('radio', { name: '3성' }));
-    expect(wrong('전용무기 레벨')).toBe(false);
+    expect(wrong('전무 레벨')).toBe(false);
   });
 
   it('writes a wrong value under its field, and on a phone under its row with its name (67.3)', async () => {

@@ -456,13 +456,19 @@
   white-space: nowrap;
 }
 
-/* A short tag (direction.md 3.4): xs Bold in --tag, slanted with .slant. */
-.tag {
-  color: var(--tag);
-  font-size: var(--size-xs);
+/* "Pick Up!" without its picture (55.1 A, 63.4): the words in the site font, slanted (.slant),
+   white on a 4px navy stroke. Each place sets only its size (and a thinner stroke if small). */
+.pickup-word {
+  color: var(--pickup-word);
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
+  white-space: nowrap;
+  -webkit-text-stroke: 4px var(--pickup-stroke);
+  paint-order: stroke fill;
+}
+
+/* In dark the navy stroke would vanish into the row: the white words alone (55.1 A). */
+:root[data-theme="dark"] .pickup-word {
+  -webkit-text-stroke: 0;
 }
 
 /* The member's notice after a display name reset (direction.md 75.2): the reason in a quiet box. */

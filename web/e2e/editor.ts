@@ -444,3 +444,84 @@ export async function expectFits(
     expect.soft(await seriousViolations(page), `${what} at ${width}px: axe`).toEqual([]);
   }
 }
+
+/**
+ * The names and titles a screen shows, which never wrap (design rules 5, direction.md 36, 44,
+ * 53): student, boss and account names, tactic titles, headings, the menu's items and tags. Taken
+ * from the specs' own one-line checks (recruitment, 학생부, 내 학생, the student detail, the growth
+ * table, the account plate). The read screen's h1 is left out: it wraps by rule (5.10c).
+ */
+const NAME_SELECTOR = [
+  // Student names
+  '.portrait-base',
+  '.portrait-costume',
+  '.student-name',
+  '.growth-name-base',
+  '.mys-table-name',
+  '.sd-base',
+  '.sd-variant',
+  '.rr-name',
+  '.rr-pick-name',
+  '.target-name',
+  // Bosses, tactics, events and accounts
+  '.ig-boss-name',
+  '.boss-row-name',
+  '.ig-title',
+  '.future-name',
+  '.future-lane-name',
+  '.home-hero-name',
+  '.rr-event-name',
+  '.account-name',
+  '.namecard-name',
+  // Headings and the menu's items
+  ':is(h1, h2, h3):not(.read-title)',
+  '.frame-word',
+  // Tags and tabs
+  '.plate-tag',
+  '.kind-tag',
+  '.lock-tag',
+  '.schedule-tag',
+  '.rr-band-tab',
+  '.sd-tab',
+].join(', ');
+
+/**
+ * That every name of [NAME_SELECTOR] drawn on [page] keeps one line: no drawn text of it starts
+ * below the bottom of another (the top count of its text's Range rects is 1). One cut shorter than
+ * its text has to end in "…" with the full name in a `title`. Soft, so every name is told, as
+ * "tag.class "text": what".
+ */
+export async function expectNamesOneLine(page: Page, where: string): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  const broken = await page.evaluate((selector) => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+      if (element.closest('.visually-hidden') || !element.checkVisibility()) continue;
+      // Hidden for the eye by its own CSS at this width (a 1px clipped box), read aloud only.
+      if (element.getBoundingClientRect().width <= 1) continue;
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.visually-hidden') || !node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+      }
+      if (rects.length === 0) continue;
+      const wraps =
+        Math.max(...rects.map((rect) => rect.top)) >=
+        Math.min(...rects.map((rect) => rect.bottom)) - 1;
+      // Inline boxes have no client width: only a box of its own can be cut.
+      const cut = element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
+      const told =
+        getComputedStyle(element).textOverflow === 'ellipsis' &&
+        element.closest('[title]') !== null;
+      const what = wraps ? 'wraps' : cut && !told ? 'cut without a "…" and a title' : null;
+      if (what === null) continue;
+      const name = `${element.localName}${element.classList[0] ? `.${element.classList[0]}` : ''}`;
+      found.push(`${name} "${element.textContent?.trim()}": ${what}`);
+    }
+    return found;
+  }, NAME_SELECTOR);
+  expect.soft(broken, `${where}: names on one line`).toEqual([]);
+}

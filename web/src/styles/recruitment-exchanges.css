@@ -1,0 +1,70 @@
+/* 내 모집 기록: the old rule's exchange row of a period before 2026-11-10 (direction.md 78.1). */
+.rr-period-mileage.is-points {
+  font-variant-numeric: tabular-nums;
+}
+
+.rr-exchanges {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* The chips break only between chips, 8px apart; the add button follows the last. */
+.rr-exchange-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rr-exchanges .rr-exchange-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 36px;
+  padding-block: 0;
+  padding-inline-end: 0;
+}
+
+/* A name never wraps: "…" with the full name in the title. */
+.rr-exchange-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* × 교환 지우기: drawn small inside the chip, a 44px press area around it. */
+.rr-exchange-remove {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: var(--size-md);
+  cursor: pointer;
+  transition: color 120ms;
+}
+
+.rr-exchange-remove::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.rr-exchange-remove:hover {
+  background: var(--fog);
+  color: var(--ink);
+}
+
+.rr-exchange-remove:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
