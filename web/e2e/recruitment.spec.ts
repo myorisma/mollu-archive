@@ -1088,3 +1088,124 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+// The old rule's period block (direction.md 78.1): add, remove and the limit, then the warning.
+const MISAKI = student(95_001, '쇼쿠호 미사키');
+const OLD_PERIOD = { id: 20, startsAt: '2026-10-27T02:00:00Z', endsAt: '2026-11-10T02:00:00Z' };
+
+/** Serves a period before 2026-11-10 with [points] and the exchanges a PUT leaves, in place of the list. */
+async function serveOldPeriod(page: Page, start: { points: number; students: number[] }) {
+  const state = { ...start };
+  const pickups = [LONG.pickups[0], { id: MISAKI.id, name: MISAKI.name, collectionUrl: ART }];
+  const block = () => {
+    const allowed = Math.floor(state.points / 200);
+    const n = state.students.length;
+    return {
+      points: state.points,
+      students: state.students.map((id) => pickups.find((each) => each.id === id)),
+      pointsLeft: Math.max(0, state.points - 200 * n),
+      canExchange: n < allowed,
+      warnings: n > allowed ? [{ code: 'exchangesBeyondPoints', value: allowed }] : [],
+      checkNeeded: false,
+      pickups,
+    };
+  };
+  await page.route('**/api/v1/me/recruitment', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.periods.push({
+      ...OLD_PERIOD,
+      pulls: state.points,
+      mileageTickets: null,
+      exchanges: block(),
+      records: [],
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await page.route('**/api/v1/me/recruitment/periods/20/exchanges', (route) => {
+    state.students = (route.request().postDataJSON() as { studentIds: number[] }).studentIds;
+    return route.fulfill({ json: block() });
+  });
+  return state;
+}
+
+/** At each width: nothing sideways, the chips' names on one line and whole (78.3). */
+async function expectExchangeRowFits(page: Page, what: string) {
+  for (const width of [320, 390, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      const x = window.scrollX;
+      window.scrollTo(0, window.scrollY);
+      return x;
+    });
+    expect.soft(sideways, `${what} ${width}: no sideways scroll`).toBe(0);
+    await expectFits(page, width, `${what} ${width}`);
+    const names = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.rr-exchange-name, .rr-exchanges .ig-sub')]
+        .filter((element) => {
+          const line = Number.parseFloat(getComputedStyle(element).lineHeight) || 24;
+          return (
+            element.getBoundingClientRect().height > line * 1.5 ||
+            element.scrollWidth > element.clientWidth
+          );
+        })
+        .map((element) => element.textContent),
+    );
+    expect.soft(names, `${what} ${width}: one line, not cut`).toEqual([]);
+  }
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the old-rule period block adds, removes and stops at the points, 320 to 1920 (${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page, { more: [MISAKI] });
+    const state = await serveOldPeriod(page, { points: 650, students: [LONG.pickups[0].id] });
+    await page.goto('/me/recruitment');
+    // The list is the real (empty) one with this period added.
+    const block = page.locator('.rr-period:has(.is-points)');
+    await expect(block.locator('.rr-period-head')).toContainText(
+      '기록한 모집 650회 · 모집 포인트 450 / 200',
+    );
+    await expect(block.getByText(`천장 교환: ${LONG_STUDENT}`)).toBeVisible();
+    const add = block.getByRole('button', { name: '천장 교환 추가' });
+
+    // Two more up to floor(650 / 200) = 3, then the button goes.
+    for (const [query, name] of [
+      ['쇼쿠호', MISAKI.name],
+      ['세리나', LONG_STUDENT],
+    ]) {
+      await add.click();
+      const dialog = page.getByRole('dialog', { name: /천장 교환$/ });
+      await expect(dialog.getByText('이 기간 픽업 학생 중 한 명을 고릅니다.')).toBeVisible();
+      await dialog.getByRole('combobox').fill(query);
+      await dialog.getByRole('option', { name: new RegExp(name.replace(/[()]/g, '\\$&')) }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    await expect(block.locator('.rr-exchange-chip')).toHaveCount(3);
+    await expect(add).toHaveCount(0);
+    await expect(block.locator('.rr-period-head')).toContainText('모집 포인트 50 / 200');
+    expect(state.students).toEqual([LONG.pickups[0].id, MISAKI.id, LONG.pickups[0].id]);
+    await expectExchangeRowFits(page, `three exchanges ${scheme}`);
+
+    // × takes one out at once; the button comes back.
+    await block.getByRole('button', { name: `${MISAKI.name} 교환 지우기` }).click();
+    await expect(block.locator('.rr-exchange-chip')).toHaveCount(2);
+    await expect(add).toBeVisible();
+    expect(state.students).toEqual([LONG.pickups[0].id, LONG.pickups[0].id]);
+
+    // Records corrected under 200 after two exchanges: the 0-case warning, no button (78.3).
+    state.points = 199;
+    await page.reload();
+    await expect(
+      block.getByText('기록한 모집이 200회가 안 돼서 아직 교환할 수 없어요.'),
+    ).toBeVisible();
+    await expect(add).toHaveCount(0);
+    await expectExchangeRowFits(page, `past the points ${scheme}`);
+  });
+}
