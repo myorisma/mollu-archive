@@ -239,9 +239,12 @@ describe('the list', () => {
       gems: gems({ gems: 7200, override: { gemPulls: 60, ticketPulls: 30, freePulls: 10 } }),
     });
     await open('/me/recruitment');
-    expect(screen.getByRole('main').textContent).toContain(
-      '기록한 모집 100회 · 청휘석 7,200개 · 티켓 모집 30회 · 직접 입력한 값',
-    );
+    const main = screen.getByRole('main');
+    expect(main.textContent).toContain('기록한 모집 100회 · 청휘석 7,200개 · 티켓 모집 30회');
+    // The mark after the line in 2xs --ink-muted (.rr-quiet), not one more "·" part (§78.2, 72.1).
+    const mark = main.querySelector('.rr-period-mileage .rr-quiet');
+    expect(mark?.textContent).toBe('직접 입력한 값');
+    expect(main.textContent).not.toContain('· 직접 입력한 값');
   });
 
   it('warns under the heading when tickets and free pulls pass the pulls (design D4)', async () => {

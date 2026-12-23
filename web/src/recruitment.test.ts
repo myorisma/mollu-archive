@@ -172,9 +172,10 @@ describe('the periods', () => {
   });
 
   it('give their 청휘석 and the tickets used from 2026-11-10 only (design D1)', () => {
-    expect(periodGemsText(period({ pulls: 200, gems: gems() }))).toBe(
-      '기록한 모집 200회 · 청휘석 19,200개 · 티켓 4장 사용',
-    );
+    expect(periodGemsText(period({ pulls: 200, gems: gems() }))).toEqual({
+      parts: ['기록한 모집 200회', '청휘석 19,200개', '티켓 4장 사용'],
+      typed: false,
+    });
     expect(periodGemsText(period({ gems: null }))).toBeNull();
     expect(periodGemsText(period({}))).toBeNull();
   });
@@ -187,11 +188,14 @@ describe('the periods', () => {
       carriedOut: 1,
       leftTickets: 1,
     });
-    expect(periodGemsText(period({ pulls: 175, gems: last }))).toBe(
-      '기록한 모집 175회 · 청휘석 17,400개 · 티켓 3장 사용 · 남은 티켓 1장',
-    );
+    expect(periodGemsText(period({ pulls: 175, gems: last }))?.parts).toEqual([
+      '기록한 모집 175회',
+      '청휘석 17,400개',
+      '티켓 3장 사용',
+      '남은 티켓 1장',
+    ]);
     const carried = gems({ carriedOut: 1, leftTickets: 0 });
-    expect(periodGemsText(period({ pulls: 200, gems: carried }))).not.toContain('남은 티켓');
+    expect(periodGemsText(period({ pulls: 200, gems: carried }))?.parts).toHaveLength(3);
   });
 
   it('give the typed values of an override, with no tickets left (§78)', () => {
@@ -200,9 +204,11 @@ describe('the periods', () => {
       override: { gemPulls: 60, ticketPulls: 30, freePulls: 10 },
       leftTickets: 0,
     });
-    expect(periodGemsText(period({ pulls: 100, gems: typed }))).toBe(
-      '기록한 모집 100회 · 청휘석 7,200개 · 티켓 모집 30회 · 직접 입력한 값',
-    );
+    // The mark "직접 입력한 값" is drawn apart from the parts, in 2xs --ink-muted (§78.2).
+    expect(periodGemsText(period({ pulls: 100, gems: typed }))).toEqual({
+      parts: ['기록한 모집 100회', '청휘석 7,200개', '티켓 모집 30회'],
+      typed: true,
+    });
   });
 
   it('keep the records whose student or event matches, spaces and case aside, and drop empty periods', () => {
