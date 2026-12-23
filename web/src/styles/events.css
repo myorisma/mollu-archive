@@ -70,42 +70,43 @@
 
 /* Every picture in one 16:9 box: the key art fills it, the banner whole on --fog, or the fallback
    card (5.14) inside it. */
+/* The box alone sets its size: no padding (aspect-ratio would then size only the content box) and
+   no shrinking in the card's column; what is inside is laid over it and cannot push it. */
 .ev-art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--fog);
 }
 
-.ev-art img {
+.ev-art > img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.ev-art.is-banner {
-  padding: var(--space-3);
-}
-
-.ev-art.is-banner img {
+.ev-art.is-banner > img {
+  inset: var(--space-3);
+  width: calc(100% - 2 * var(--space-3));
+  height: calc(100% - 2 * var(--space-3));
   object-fit: contain;
 }
 
-.ev-art.is-fallback {
-  padding: var(--space-4);
-}
-
 .ev-fallback {
+  position: absolute;
+  inset: var(--space-4);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
   box-sizing: border-box;
-  width: 100%;
-  height: 100%;
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
