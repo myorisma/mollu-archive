@@ -1,6 +1,7 @@
 import {
   type CSSProperties,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useLayoutEffect,
@@ -13,7 +14,7 @@ import { useIcons } from '../components/GameIcons';
 import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
-import { Tag } from '../components/Tag';
+import { RunTag, Tag } from '../components/Tag';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
 import {
   byMonth,
@@ -35,6 +36,7 @@ import {
   raidCard,
   STATE_LABELS,
   seoulYear,
+  splitEventName,
   statusLine,
   studentName,
   tacticQuery,
@@ -274,6 +276,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
               {STATE_LABELS.confirmed}
             </Tag>
           )}
+          <RunTag run={item.kind === 'event' ? item.event?.runType : null} size="s" />
           {next && (
             <Tag tone="info" look="soft" glyph="up" size="s">
               다음 {KIND_LABELS[item.kind]}
@@ -438,7 +441,7 @@ function Banner({ src }: { src: string }) {
 function NameLine({ item }: { item: ForecastItem }) {
   switch (item.kind) {
     case 'event':
-      return item.event ? <span className="future-name">{eventName(item.event)}</span> : null;
+      return item.event ? <EventName event={item.event} /> : null;
     case 'time_attack':
       // A fallback line names its drills on one line (43.4); a dated drill is a card (52.1).
       return item.startsBy ? (
@@ -464,36 +467,69 @@ function NameLine({ item }: { item: ForecastItem }) {
  */
 function FitName({ text }: { text: string }) {
   const name = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const element = name.current;
-    if (!element) return;
-    const step = () => {
-      element.classList.remove('is-step');
-      if (element.scrollWidth > element.clientWidth) element.classList.add('is-step');
-      if (element.scrollWidth > element.clientWidth) element.title = text;
-      else element.removeAttribute('title');
-    };
-    step();
-    // A font that arrives after this measure changes the width but not the box: measure again.
-    let live = true;
-    const fonts = typeof document.fonts === 'object' ? document.fonts : null;
-    fonts?.ready.then(() => {
-      if (live) step();
-    });
-    fonts?.addEventListener('loadingdone', step);
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(step) : null;
-    observer?.observe(element);
-    return () => {
-      live = false;
-      fonts?.removeEventListener('loadingdone', step);
-      observer?.disconnect();
-    };
-  }, [text]);
+  useMeasure(name, text, fitStep);
   return (
     <span ref={name} className="future-name future-fit">
       {text}
     </span>
   );
+}
+
+/**
+ * An event's name on two lines (direction.md 77): the main name, then the subtitle; each line one line, cut with "…", the whole name in `title` while a line is cut.
+ */
+function EventName({ event }: { event: NonNullable<ForecastItem['event']> }) {
+  const name = useRef<HTMLSpanElement>(null);
+  const whole = eventName(event);
+  const { main, subtitle } = splitEventName(whole);
+  useMeasure(name, whole, titleIfCut);
+  return (
+    <span ref={name} className="future-name">
+      <span className="future-line">{main}</span>
+      {subtitle && <span className="future-line is-sub">{subtitle}</span>}
+    </span>
+  );
+}
+
+function fitStep(element: HTMLElement, text: string) {
+  element.classList.remove('is-step');
+  if (element.scrollWidth > element.clientWidth) element.classList.add('is-step');
+  if (element.scrollWidth > element.clientWidth) element.title = text;
+  else element.removeAttribute('title');
+}
+
+function titleIfCut(element: HTMLElement, whole: string) {
+  const cut = [...element.children].some((line) => line.scrollWidth > line.clientWidth);
+  if (cut) element.title = whole;
+  else element.removeAttribute('title');
+}
+
+/** Runs [step] on mount, on a size change and once the fonts load, again when [text] changes. */
+function useMeasure(
+  ref: RefObject<HTMLElement | null>,
+  text: string,
+  step: (element: HTMLElement, text: string) => void,
+) {
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const run = () => step(element, text);
+    run();
+    // A font that arrives after this measure changes the width but not the box: measure again.
+    let live = true;
+    const fonts = typeof document.fonts === 'object' ? document.fonts : null;
+    fonts?.ready.then(() => {
+      if (live) run();
+    });
+    fonts?.addEventListener('loadingdone', run);
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(run) : null;
+    observer?.observe(element);
+    return () => {
+      live = false;
+      fonts?.removeEventListener('loadingdone', run);
+      observer?.disconnect();
+    };
+  }, [ref, text, step]);
 }
 
 /** Who opened the intro: a mouse resting on the button, or a click (a press, Enter or Space). */
