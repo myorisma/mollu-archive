@@ -30,7 +30,7 @@ const OFFICE = [
     '내 택틱 /me/tactics',
     '내 학생 /me/students',
     '내 모집 기록 /me/recruitment',
-    '내 총력전/대결전 기록 /me/raids',
+    '내 총·대결전 기록 /me/raids',
     '내 정보 /me',
   ],
 ] as const;
