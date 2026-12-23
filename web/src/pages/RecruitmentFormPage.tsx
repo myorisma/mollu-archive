@@ -169,6 +169,9 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
   const [form, setForm] = useState<RecordForm>(() => formOf(null, { value: null }));
   // From 2026-11-10 the member types the banner's total; the form's 청휘석 field holds the rest.
   const [total, setTotal] = useState('');
+  // The form as last drawn, for a pick whose banner comes back after an edit.
+  const formRef = useRef(form);
+  formRef.current = form;
   const [picking, setPicking] = useState(bannerId === null);
   const [failed, setFailed] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -347,19 +350,17 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
       setPage(opened);
       // The old fields show the rest as 청휘석, never below 0 (more 다른 티켓 than pulls).
       const oldFields = context !== null && !computedGems(opened.banner, context.periods);
-      setForm((before) => {
-        // The pulls typed so far stay, read as they are now (an edit may land during the fetch):
-        // as the total too, for a banner from 2026-11-10. Setting it again gives the same value.
-        const sum =
-          numberOf(before.gemPulls) + numberOf(before.ticketPulls) + numberOf(before.freePulls);
-        setTotal(sum > 0 ? String(sum) : '');
-        return {
-          ...before,
-          ...(oldFields && numberOf(before.gemPulls) < 0 ? { gemPulls: '0' } : {}),
-          students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
-          startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
-        };
-      });
+      // The pulls typed so far stay, read as they are now (an edit may land during the fetch):
+      // as the total too, for a banner from 2026-11-10.
+      const now = formRef.current;
+      const sum = numberOf(now.gemPulls) + numberOf(now.ticketPulls) + numberOf(now.freePulls);
+      setTotal(sum > 0 ? String(sum) : '');
+      setForm((before) => ({
+        ...before,
+        ...(oldFields && numberOf(before.gemPulls) < 0 ? { gemPulls: '0' } : {}),
+        students: rekind(before.students, keep(opened.banner.pickups.map((pickup) => pickup.id))),
+        startStack: opened.prefill.value == null ? '' : String(opened.prefill.value),
+      }));
       setPicking(false);
       setErrors([]);
     } catch (error) {

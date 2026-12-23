@@ -889,7 +889,11 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
     await click(screen.getByRole('button', { name: '티켓·무료 나눠 적기' }));
     type('다른 티켓', '20');
     await click(screen.getByRole('button', { name: '바꾸기' }));
+    // A pure state update: React warns in dev about an update scheduled inside another's updater.
+    const errors = vi.spyOn(console, 'error');
     await click(screen.getAllByRole('radio')[1]);
+    expect(errors.mock.calls.flat().join(' ')).not.toContain('inside an update function');
+    errors.mockRestore();
     expect(screen.getByRole('textbox', { name: '청휘석' })).toHaveProperty('value', '0');
     expect(screen.getByRole('textbox', { name: '티켓' })).toHaveProperty('value', '20');
     await click(screen.getByRole('button', { name: '저장' }));
