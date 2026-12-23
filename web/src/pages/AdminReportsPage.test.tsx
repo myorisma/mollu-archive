@@ -102,9 +102,10 @@ describe('AdminReportsPage', () => {
     expect([...meta.querySelectorAll('.report-meta-part')].map((each) => each.textContent)).toEqual(
       ['비나', '작성자 작성자 선생님', '신고 3건', '마지막 12.14 14:30'],
     );
-    expect([...section().querySelectorAll('.report-chip')].map((each) => each.textContent)).toEqual(
-      ['부적절한 그림 2', '부적절한 내용 1'],
-    );
+    const reasons = [...section().querySelectorAll('.report-chips .plate-tag')];
+    expect(reasons.map((each) => each.textContent)).toEqual(['부적절한 그림 2', '부적절한 내용 1']);
+    // Display-only labels: the shared tag, muted soft m (direction.md 69).
+    expect(reasons[0].className).toBe('plate-tag is-muted is-soft is-m is-plain');
     expect(
       [...section().querySelectorAll('.report-quote')].map((each) => each.textContent),
     ).toEqual(['“카드 그림이 문제입니다” 12.14 14:30']);

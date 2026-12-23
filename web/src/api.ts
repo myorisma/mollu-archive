@@ -1016,6 +1016,7 @@ export async function unsuspendMember(id: number): Promise<void> {
 export type RecruitmentList = components['schemas']['RecruitmentResponse'];
 export type RecruitmentPeriodRecords = components['schemas']['RecruitmentPeriodRecords'];
 export type RecruitmentRecord = components['schemas']['RecruitmentRecord'];
+export type RecruitmentPeriodExchanges = components['schemas']['RecruitmentPeriodExchanges'];
 export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
 export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
 export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
@@ -1081,6 +1082,23 @@ export function saveRecruitmentSettings(
     'PUT',
     '/api/v1/me/recruitment/settings',
     settings,
+  );
+}
+
+/**
+ * The old rule's exchanges of a period before 2026-11-10, the whole list in order (empty clears it);
+ * answers the period's block again.
+ *
+ * @throws ApiError 400 `invalidExchange` (a student who is no pickup of the period), `noExchange`.
+ */
+export function saveRecruitmentExchanges(
+  periodId: number,
+  studentIds: number[],
+): Promise<RecruitmentPeriodExchanges> {
+  return sendJson<RecruitmentPeriodExchanges>(
+    'PUT',
+    `/api/v1/me/recruitment/periods/${periodId}/exchanges`,
+    { studentIds },
   );
 }
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
+import { RunTag, Tag } from '../components/Tag';
 import {
   dayLabel,
   dDay,
@@ -145,7 +146,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
           />
         )}
         <div className="home-hero-text">
-          <p className="home-hero-tag">{KIND_LABELS.event}</p>
+          <HeroTags run={event?.runType} />
           <h3 className="home-hero-name" title={name}>
             {name}
           </h3>
@@ -166,7 +167,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
         </div>
       )}
       <div className="home-hero-panel">
-        <p className="home-hero-tag">{KIND_LABELS.event}</p>
+        <HeroTags run={event?.runType} />
         <h3 className="home-hero-name" title={name}>
           {name}
         </h3>
@@ -183,13 +184,30 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
   );
 }
 
+/** The hero's tag row (direction.md 77): 이벤트, then the run's tag. */
+function HeroTags({ run }: { run: string | undefined }) {
+  return (
+    <p className="home-hero-tag">
+      <Tag tone="info" look="soft" size="s">
+        {KIND_LABELS.event}
+      </Tag>
+      <RunTag run={run} size="s" />
+    </p>
+  );
+}
+
 /** A pickup group's line (design 62.7 "Which event"): the event's name + " 픽업", then its run. */
 function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
   const run = pickupRunLine(group, now);
   const title = group.eventName && `${group.eventName} 픽업`;
   return (
     <span className="home-pickup-line">
-      {title && <b title={title}>{title}</b>}
+      {title && (
+        <span className="home-pickup-name">
+          <b title={title}>{title}</b>
+          <RunTag run={group.eventRun} />
+        </span>
+      )}
       {run && <small>{run}</small>}
     </span>
   );
@@ -355,7 +373,9 @@ function Slot({
       <li className={`${tone} is-empty`}>
         <SlotDate item={null} now={now} />
         <p className="future-kind">
-          <span className="future-k">{KIND_LABELS[kind]}</span>
+          <Tag tone="info" look="soft" size="s">
+            {KIND_LABELS[kind]}
+          </Tag>
         </p>
         <p className="home-slot-none">일정 없음</p>
       </li>
@@ -366,7 +386,9 @@ function Slot({
     <li className={tone}>
       <SlotDate item={item} now={now} />
       <p className="future-kind">
-        <span className="future-k">{KIND_LABELS[kind]}</span>
+        <Tag tone="info" look="soft" size="s">
+          {KIND_LABELS[kind]}
+        </Tag>
         {item.state === 'forecast' && <Guess />}
       </p>
       {!card && <SlotTbdBox item={item} />}
