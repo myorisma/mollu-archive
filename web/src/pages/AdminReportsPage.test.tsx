@@ -112,6 +112,40 @@ describe('AdminReportsPage', () => {
     expect(within(section()).getByRole('img', { name: '카드 그림 1' })).toBeTruthy();
   });
 
+  it('shows a tactic made private by its public ID only, with no link, boss, author or pictures', async () => {
+    fakeServer({
+      'GET /api/v1/me': () => Response.json(member({ role: 'admin' })),
+      'GET /api/v1/icons': () => problem(404),
+      'GET /api/v1/admin/inquiries/summary': () => Response.json({ received: 0 }),
+      // As the server answers it: no title, boss, author or pictures.
+      [LIST('pending')]: () =>
+        Response.json(
+          adminReports([
+            reportedTactic({
+              title: undefined,
+              bossName: undefined,
+              authorId: undefined,
+              authorName: undefined,
+              visibility: 'private',
+              pictures: [],
+            }),
+          ]),
+        ),
+    });
+    await open();
+    const region = screen.getByRole('region', { name: 'tc_reported1' });
+    expect(within(region).queryByRole('link')).toBeNull();
+    expect(within(region).queryByRole('img')).toBeNull();
+    const meta = region.querySelector('.report-meta') as HTMLElement;
+    expect([...meta.querySelectorAll('.report-meta-part')].map((each) => each.textContent)).toEqual(
+      ['비공개로 바뀐 택틱', '신고 3건', '마지막 12.14 14:30'],
+    );
+    expect(within(region).getAllByText('부적절한 그림 2')).toHaveLength(1);
+    expect([...region.querySelectorAll('.report-quote')].map((each) => each.textContent)).toEqual([
+      '“카드 그림이 문제입니다” 12.14 14:30',
+    ]);
+  });
+
   it('shows the hidden tab with the hide time and the reason', async () => {
     serve();
     await open();

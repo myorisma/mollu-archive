@@ -4152,14 +4152,14 @@
         "type" : "object",
         "properties" : {
           "authorId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "authorName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "bossName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "hiddenAt" : {
             "type" : [ "string", "null" ],
@@ -4184,14 +4184,14 @@
             }
           },
           "title" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "visibility" : {
             "type" : "string",
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "authorId", "authorName", "bossName", "pictures", "publicId", "reports", "title", "visibility" ]
+        "required" : [ "pictures", "publicId", "reports", "visibility" ]
       },
       "AdminReportsResponse" : {
         "type" : "object",
