@@ -18,8 +18,8 @@ import kotlin.test.assertNull
 
 /**
  * `GET /api/v1/home` against the test database (spec 8, home plan 4, 5.1, 7): the birthdays of the
- * current Korean month (base forms only), the latest three Korean notices with their entries and
- * names, the latest main story chapter per region and the running and next campaigns. Made-up
+ * current Korean month (base forms only), the latest update notices per server with their entries
+ * and names, the latest main story chapter per region and the running and next campaigns. Made-up
  * students and notices only.
  */
 @SpringBootTest
@@ -71,48 +71,6 @@ class HomeApiTest {
         assertEquals(emptyList(), home.home(Instant.parse("2026-11-30T14:59:00Z")).birthdays)
         // 2026-12-31T15:00Z is January in Korea.
         assertEquals(listOf(10006), home.home(Instant.parse("2026-12-31T15:00:00Z")).birthdays.map { it.id })
-    }
-
-    @Test
-    fun `the update notes are the latest three Korean notices, each with its entries and names`() {
-        student(10001, "시험학생가", null, null)
-        // Four Korean notices and a Japanese one; the oldest Korean one is left out.
-        notice("thread=1", "2026-12-01", "maintenance", "{}")
-        notice("thread=2", "2026-12-08", "pickup", """{"studentIds": [10001, 19999], "runType": "first"}""")
-        notice("thread=2", "2026-12-08", "maintenance", "{}", start = "2026-12-09T03:00", end = "2026-12-09T08:00")
-        notice("thread=3", "2026-12-10", "other", """{"label": "출석 이벤트"}""")
-        notice("thread=4", "2026-12-12", "tactical_challenge", """{"season": 12, "mapKey": null}""")
-        notice("thread=5", "2026-12-14", "pickup", """{"studentIds": [10001], "runType": "first"}""", region = "jp")
-
-        val notes = home.home(Instant.parse("2026-12-15T03:00:00Z")).updateNotes
-        assertEquals(listOf("2026-12-12", "2026-12-10", "2026-12-08"), notes.map { it.noticeDate })
-        assertEquals(listOf("$NOTICE?thread=4", "$NOTICE?thread=3", "$NOTICE?thread=2"), notes.map { it.sourceUrl })
-        // By start: the maintenance window first, then the pickup.
-        val pickupNotice = notes[2]
-        assertEquals(listOf("maintenance", "pickup"), pickupNotice.entries.map { it.kind.code })
-        assertEquals("2026-12-09T03:00+09:00", pickupNotice.entries[0].startsAt)
-        assertEquals("2026-12-09T08:00+09:00", pickupNotice.entries[0].endsAt)
-        // Names: the student the notice points at; an ID with no row is left out.
-        assertEquals(listOf(10001 to "시험학생가"), pickupNotice.names.students.map { it.id to it.name })
-        assertEquals(emptyList(), notes[0].names.students)
-    }
-
-    /** A campaign notice is never the maintenance notice, so its rows do not take a place. */
-    @Test
-    fun `campaign rows do not count in the update notes`() {
-        notice("thread=1", "2026-12-08", "maintenance", "{}", start = "2026-12-09T03:00", end = "2026-12-09T08:00")
-        // Three newer notices that hold only campaigns.
-        val bounty = """{"areas": ["bounty"], "multiplier": 2}"""
-        notice("thread=2", "2026-12-10", "campaign", bounty)
-        notice("thread=3", "2026-12-11", "campaign", bounty)
-        notice("thread=4", "2026-12-12", "campaign", bounty)
-        // An older mixed notice keeps its other entries.
-        notice("thread=5", "2026-11-30", "other", """{"label": "출석 이벤트"}""")
-        notice("thread=5", "2026-11-30", "campaign", bounty)
-
-        val notes = home.home(Instant.parse("2026-12-15T03:00:00Z")).updateNotes
-        assertEquals(listOf("$NOTICE?thread=1", "$NOTICE?thread=5"), notes.map { it.sourceUrl })
-        assertEquals(listOf("other"), notes[1].entries.map { it.kind.code })
     }
 
     @Test
@@ -226,8 +184,6 @@ class HomeApiTest {
             jsonPath("$.updateNews.jp.length()") { value(1) }
             jsonPath("$.updateNews.jp[0].title") { value("テストのお知らせ") }
             jsonPath("$.updateNews.jp[0].sourceUrl") { value("$JP_NEWS/1") }
-            // The old notes stay for the maintenance line (plan 3.3).
-            jsonPath("$.updateNotes") { isArray() }
         }
     }
 
@@ -322,7 +278,8 @@ class HomeApiTest {
         mockMvc.get("/api/v1/home").andExpect {
             status { isOk() }
             jsonPath("$.birthdays") { isArray() }
-            jsonPath("$.updateNotes") { isArray() }
+            // Dropped by home plan H2: the maintenance line reads its own entry's address.
+            jsonPath("$.updateNotes") { doesNotExist() }
             jsonPath("$.tacticalChallenge") { doesNotExist() }
             jsonPath("$.tacticalChallengeNext") { doesNotExist() }
             jsonPath("$.mainStory") { exists() }

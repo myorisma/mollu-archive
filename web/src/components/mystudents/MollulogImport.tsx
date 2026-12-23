@@ -2,16 +2,19 @@ import { type FormEvent, type RefObject, useEffect, useId, useRef, useState } fr
 import { type MyStudent, type MyStudents, type Student, saveMyStudents } from '../../api';
 import { errorMessage } from '../../errorMessages';
 import {
+  type ImportChange,
+  type ImportValue,
   importPreview,
   type MollulogError,
   type MollulogStudents,
   readMollulog,
 } from '../../mollulog';
-import { toggled } from '../../myStudents';
 import { Dialog } from '../Dialog';
 import { useGameButton } from '../GameButton';
 import { IgField } from '../IgField';
 import { ExternalIcon } from '../icons';
+import { StudentFace, useFace } from '../StudentFace';
+import { Tag } from '../Tag';
 import { useToast } from '../Toast';
 import { FaceAndName } from './StudentsTable';
 import type { TableEdits } from './tableEdits';
@@ -20,8 +23,8 @@ import type { TableEdits } from './tableEdits';
 const NAMES_SHOWN = 3;
 
 /**
- * 몰루로그에서 가져오기 (direction.md 67.4; my students plan 5): the key, then a preview of the
- * students that change, each with 유지 to keep ours. Nothing is written before 가져오기.
+ * 몰루로그에서 가져오기 (direction.md 67.4, 93; my students plan 5): the key, then a preview of the
+ * students that change, each with its box. Nothing is written before 가져오기.
  */
 export function MollulogImport({
   students,
@@ -49,7 +52,7 @@ export function MollulogImport({
     <Dialog
       title="몰루로그에서 가져오기"
       onClose={close}
-      className="mys-dialog"
+      className={read === null ? 'mys-dialog' : 'mys-dialog mys-import'}
       returnFocus={returnFocus}
       backdropClose={false}
     >
@@ -176,7 +179,11 @@ function KeyStep({
   );
 }
 
-/** Step 2: what would change, and 가져오기. */
+/**
+ * Step 2 (direction.md 93): the counts and the switch fixed at the head, then the owned students
+ * that change, the new ones as faces and what is skipped, and the count's 가져오기. Every box starts
+ * ticked; an untick is kept by student while the window is open.
+ */
 function PreviewStep({
   read,
   students,
@@ -197,23 +204,41 @@ function PreviewStep({
   onClose: () => void;
   onCancel: () => void;
 }) {
-  const [kept, setKept] = useState<readonly number[]>([]);
+  const ids = useId();
+  const [keepLower, setKeepLower] = useState(true);
+  const [unticked, setUnticked] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const head = useRef<HTMLParagraphElement>(null);
+  const head = useRef<HTMLDivElement>(null);
   const toast = useToast();
   const final = useGameButton('final', { small: true });
   const sub = useGameButton('sub', { small: true });
-  const { changes, unknown, unsaved } = importPreview(
+  const { updates, adds, unknown, unsaved, lower } = importPreview(
     read.rows,
     students,
     owned,
     new Set(table.edits.keys()),
+    keepLower,
   );
-  const writing = changes.filter(({ student }) => !kept.includes(student.id));
-  const emptied = writing.reduce((sum, change) => sum + change.emptied, 0);
+  const writing = [...updates, ...adds].filter(({ student }) => !unticked.has(student.id));
+  // The 「비움」 tags of the ticked rows; a new face shows no values, so none of its own.
+  const emptied = updates
+    .filter(({ student }) => !unticked.has(student.id))
+    .flatMap(({ values }) => values)
+    .filter(({ kind }) => kind === 'emptied').length;
+  const nothing = updates.length + adds.length === 0;
   // While a table save is out, what it saves is not known yet.
-  const held = busy || table.saving;
+  const held = busy || table.saving || writing.length === 0;
+  const tick = (items: readonly ImportChange[], on: boolean) => {
+    if (busy) return;
+    const next = new Set(unticked);
+    for (const { student } of items) {
+      if (on) next.delete(student.id);
+      else next.add(student.id);
+    }
+    setUnticked(next);
+    setFailure(null);
+  };
 
   // The button that was pressed went with step 1.
   useEffect(() => head.current?.focus(), []);
@@ -221,10 +246,6 @@ function PreviewStep({
   async function write() {
     if (held) return;
     const rows = writing.map(({ student, spec }) => ({ studentId: student.id, spec }));
-    if (rows.length === 0) {
-      setFailure('모든 학생을 유지로 두어 가져올 학생이 없습니다.');
-      return;
-    }
     saving.current = true;
     setBusy(true);
     setFailure(null);
@@ -241,61 +262,144 @@ function PreviewStep({
     }
   }
 
+  const lowerLine = `${lower.students}명의 값 ${lower.values}개가 몰루로그 쪽이 더 낮습니다.${
+    keepLower && lower.only > 0 ? ` 낮아지는 값만 있는 ${lower.only}명은 그대로 둡니다.` : ''
+  }`;
+  const unsavedShown = unsaved > 0 && !table.saving;
+
   return (
     <>
-      <div className="mys-dialog-body">
-        <p ref={head} tabIndex={-1} className="mys-import-count">
-          {changes.length > 0 ? `바뀌는 학생 ${changes.length}명` : '바뀌는 학생이 없습니다.'}
-        </p>
-        {changes.length > 0 && (
-          <ul className="mys-import-list" aria-label="바뀌는 학생">
-            {changes.map(({ student, values }) => (
-              <li key={student.id}>
-                <FaceAndName student={student} />
-                <p className="mys-import-values">
-                  {values.map(({ text, cleared }) => (
-                    <span key={text} className={cleared ? 'is-cleared' : undefined}>
-                      {text}{' '}
-                    </span>
-                  ))}
-                </p>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={kept.includes(student.id)}
-                    aria-disabled={busy || undefined}
-                    onChange={() => {
-                      if (busy) return;
-                      setKept(toggled(kept, student.id));
-                      setFailure(null);
-                    }}
+      <div className="mys-import-head">
+        <div ref={head} tabIndex={-1} className="mys-import-tiles" aria-live="polite">
+          {(
+            [
+              [updates.length, '바뀌는 학생'],
+              [adds.length, '새로 추가'],
+              [unknown.length + unsaved, '건너뜀'],
+            ] as const
+          ).map(([count, word]) => (
+            <p key={word} className="mys-import-tile">
+              <span className="mys-import-tile-count">{count}</span>{' '}
+              <span className="mys-import-tile-word">{word}</span>
+            </p>
+          ))}
+        </div>
+        {lower.students > 0 && (
+          <div>
+            <label className="check mys-import-switch">
+              <input
+                type="checkbox"
+                checked={keepLower}
+                aria-disabled={busy || undefined}
+                aria-describedby={`${ids}-lower`}
+                onChange={() => {
+                  if (busy) return;
+                  setKeepLower(!keepLower);
+                  setFailure(null);
+                }}
+              />
+              <span>낮아지는 값은 지금 값 유지</span>
+            </label>
+            <p id={`${ids}-lower`} className="hint mys-import-switch-note">
+              {lowerLine}
+            </p>
+          </div>
+        )}
+      </div>
+      <div className="mys-dialog-body mys-import-body">
+        {nothing && <p className="mys-import-none">바뀌는 학생이 없습니다.</p>}
+        {updates.length > 0 && (
+          <section aria-labelledby={`${ids}-updates`}>
+            <SectionHead
+              id={`${ids}-updates`}
+              title={`바뀌는 학생 ${updates.length}명`}
+              name="바뀌는 학생"
+              items={updates}
+              unticked={unticked}
+              busy={busy}
+              onTick={tick}
+            />
+            <ul className="mys-import-list" aria-label="바뀌는 학생">
+              {updates.map((change) => (
+                <li key={change.student.id}>
+                  <label className="check mys-import-who">
+                    <input
+                      type="checkbox"
+                      checked={!unticked.has(change.student.id)}
+                      aria-disabled={busy || undefined}
+                      onChange={(event) => tick([change], event.currentTarget.checked)}
+                    />
+                    <FaceAndName student={change.student} />{' '}
+                    <span className="visually-hidden">가져오기</span>
+                  </label>
+                  <p className="mys-import-values">
+                    {change.blank ? (
+                      <span className="mys-import-value">값 새로 추가</span>
+                    ) : (
+                      change.values.map((value) => <ValueText key={value.label} value={value} />)
+                    )}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {adds.length > 0 && (
+          <section aria-labelledby={`${ids}-adds`}>
+            <SectionHead
+              id={`${ids}-adds`}
+              title={`새로 추가 ${adds.length}명`}
+              name="새로 추가"
+              items={adds}
+              unticked={unticked}
+              busy={busy}
+              onTick={tick}
+            />
+            <p className="hint mys-import-note">
+              몰루로그 값 그대로 보유로 추가합니다. 얼굴을 눌러 빼고 넣을 수 있습니다.
+            </p>
+            <ul className="mys-import-faces" aria-label="새로 추가">
+              {adds.map((change) => (
+                <li key={change.student.id}>
+                  <FaceBox
+                    student={change.student}
+                    checked={!unticked.has(change.student.id)}
+                    busy={busy}
+                    onChange={(on) => tick([change], on)}
                   />
-                  <span>
-                    유지 <span className="visually-hidden">{student.name}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-        {unsaved > 0 && !table.saving && (
-          <p className="hint">{`표에 저장하지 못한 값이 남은 학생 ${unsaved}명은 가져오지 않습니다.`}</p>
+        {(unknown.length > 0 || emptied > 0 || unsavedShown) && (
+          <section className="mys-import-skipped" aria-labelledby={`${ids}-skipped`}>
+            <h3 id={`${ids}-skipped`}>건너뛰는 것</h3>
+            {unknown.length > 0 && (
+              <UnknownStudents names={unknown.map((uid) => read.names.get(uid) ?? `번호 ${uid}`)} />
+            )}
+            {emptied > 0 && (
+              <p className="hint">
+                <strong>범위를 벗어나 비운 값</strong>
+                {`값 ${emptied}개는 비워 두고 가져옵니다(위 목록의 「비움」).`}
+              </p>
+            )}
+            {unsavedShown && (
+              <p className="hint">{`표에 저장하지 못한 값이 남은 학생 ${unsaved}명은 가져오지 않습니다.`}</p>
+            )}
+          </section>
         )}
-        {unknown.length > 0 && (
-          <UnknownStudents names={unknown.map((uid) => read.names.get(uid) ?? `번호 ${uid}`)} />
-        )}
-        {emptied > 0 && <p className="hint">{`범위를 벗어나 비운 값 ${emptied}개`}</p>}
       </div>
       {failure && (
         <p role="alert" className="error dialog-error">
           {failure}
         </p>
       )}
-      <p className={changes.length > 0 ? 'dialog-actions mys-dialog-actions' : 'dialog-actions'}>
+      <p className={nothing ? 'dialog-actions' : 'dialog-actions mys-dialog-actions'}>
         <button type="button" className={sub.className} style={sub.style} onClick={onCancel}>
-          {changes.length > 0 ? '취소' : '닫기'}
+          {nothing ? '닫기' : '취소'}
         </button>
-        {changes.length > 0 && (
+        {!nothing && (
           <button
             type="button"
             className={final.className}
@@ -303,7 +407,11 @@ function PreviewStep({
             aria-disabled={held || undefined}
             onClick={write}
           >
-            {busy ? '가져오는 중…' : '가져오기'}
+            {busy
+              ? '가져오는 중…'
+              : writing.length === 0
+                ? '가져올 학생 없음'
+                : `${writing.length}명 가져오기`}
           </button>
         )}
       </p>
@@ -311,14 +419,143 @@ function PreviewStep({
   );
 }
 
-/** "우리 사이트에 아직 없는 학생 5명: …", folded after three names. */
+/** A section's sticky head: its h3 and the 「모두」 box, mixed while only some are ticked (93.6). */
+function SectionHead({
+  id,
+  title,
+  name,
+  items,
+  unticked,
+  busy,
+  onTick,
+}: {
+  id: string;
+  title: string;
+  /** The box's accessible name before 모두. */
+  name: string;
+  items: readonly ImportChange[];
+  unticked: ReadonlySet<number>;
+  busy: boolean;
+  onTick: (items: readonly ImportChange[], on: boolean) => void;
+}) {
+  const box = useRef<HTMLInputElement>(null);
+  const ticked = items.filter(({ student }) => !unticked.has(student.id)).length;
+  const all = ticked === items.length;
+  const mixed = ticked > 0 && !all;
+  useEffect(() => {
+    if (box.current) box.current.indeterminate = mixed;
+  }, [mixed]);
+  return (
+    <div className="mys-import-section-head">
+      <h3 id={id}>{title}</h3>
+      <label className="check">
+        <input
+          ref={box}
+          type="checkbox"
+          checked={all}
+          aria-disabled={busy || undefined}
+          // A mixed box ticks all.
+          onChange={() => onTick(items, !all)}
+        />
+        <span>
+          <span className="visually-hidden">{name}</span> 모두
+        </span>
+      </label>
+    </div>
+  );
+}
+
+/** A new student as a 44px face with its box (93.4): greyed with no check when unticked. */
+function FaceBox({
+  student,
+  checked,
+  busy,
+  onChange,
+}: {
+  student: Student;
+  checked: boolean;
+  busy: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const face = useFace(student.imageUrl);
+  return (
+    <label className="check mys-import-face">
+      <input
+        type="checkbox"
+        checked={checked}
+        aria-disabled={busy || undefined}
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
+      {face.src === null ? (
+        <span className="student-face mys-import-face-pic mys-no-face" aria-hidden="true">
+          <span className="portrait-shape">
+            <span />
+          </span>
+        </span>
+      ) : (
+        <StudentFace face={face} size={44} className="student-face mys-import-face-pic" />
+      )}
+      <span className="mys-import-face-name" title={student.name}>
+        {student.name}
+      </span>{' '}
+      <span className="visually-hidden">가져오기</span>
+    </label>
+  );
+}
+
+/** An empty value: 「—」 for the eye, 「없음」 for the ear (rules.md 12). */
+function Value({ of }: { of: number | undefined }) {
+  if (of !== undefined) return of;
+  return (
+    <>
+      <span aria-hidden="true">—</span>
+      <span className="visually-hidden">없음</span>
+    </>
+  );
+}
+
+/** 「{label} {old} → {new}」 with its mark or tag (93.3, 93.8). */
+function ValueText({ value: { label, from, to, kind } }: { value: ImportValue }) {
+  return (
+    <span className="mys-import-value">
+      {label} <Value of={from} /> →{' '}
+      {kind === 'kept' ? (
+        <>
+          <s>{to ?? '없음'}</s>
+          <span className="visually-hidden">, 지금 값</span>{' '}
+          <Tag tone="muted" look="soft">
+            유지
+          </Tag>
+        </>
+      ) : kind === 'emptied' ? (
+        <>
+          <Value of={to} />{' '}
+          <Tag tone="bad" look="soft">
+            비움
+          </Tag>
+        </>
+      ) : (
+        <>
+          {/* Mollulog's own "none" (전용무기 0) is a word, not an empty place. */}
+          {to ?? '없음'}{' '}
+          <span className={`mys-import-mark is-${kind}`} aria-hidden="true">
+            {kind === 'up' ? '▲' : '▼'}
+          </span>
+          <span className="visually-hidden">{kind === 'up' ? '오름' : '내림'}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** 「우리 사이트에 아직 없는 학생 5명」 and the names, folded after three. */
 function UnknownStudents({ names }: { names: readonly string[] }) {
   const [open, setOpen] = useState(false);
   const shown = open ? names : names.slice(0, NAMES_SHOWN);
   return (
     <div>
       <p className="hint mys-import-unknown">
-        {`우리 사이트에 아직 없는 학생 ${names.length}명: `}
+        <strong>{`우리 사이트에 아직 없는 학생 ${names.length}명`}</strong>
         {shown.map((name, at) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: two students may have one name there
           <span key={at}>{`${name}${at < shown.length - 1 ? ', ' : ''}`}</span>

@@ -93,7 +93,6 @@ export type ForecastPickup = components['schemas']['ForecastPickupResponse'];
 export type ForecastStudent = components['schemas']['ForecastStudentResponse'];
 export type ScheduleKind = ForecastItem['kind'];
 export type Home = components['schemas']['HomeResponse'];
-export type HomeUpdateNote = components['schemas']['HomeUpdateNote'];
 export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
