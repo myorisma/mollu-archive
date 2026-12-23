@@ -667,6 +667,9 @@ describe('the type', () => {
       '.rr-owned: var(--size-2xs)',
       '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
+      // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
+      '.guide-meta: var(--size-2xs)',
+      '@container guide (inline-size < 24rem) .guide-track-zero, .guide-track-text: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
