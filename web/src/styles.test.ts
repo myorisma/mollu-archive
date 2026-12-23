@@ -228,7 +228,6 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // A skill piece's kind tab and tag: 12px Bold words on their fill (direction.md 2.6).
   { foreground: '--on-kind-basic', backgrounds: ['--kind-basic'], minimum: 4.5 },
   { foreground: '--on-kind-copy', backgrounds: ['--kind-copy'], minimum: 4.5 },
-  { foreground: '--on-kind-ex', backgrounds: ['--kind-ex'], minimum: 4.5 },
   // The game's type colours (direction.md 2.5): the white word on the fill, and a word on the page
   // surfaces it sits on (paper, surface, fog, ground; never mist, where marks keep 3:1).
   ...TYPES.map((type) => ({
@@ -308,10 +307,6 @@ describe('the 미래시 kind colour', () => {
     expect(setters).not.toContain('.future-next > li');
   });
 
-  it('kind word never wraps', () => {
-    expect(onlyRule('.future-k').get('white-space')).toBe('nowrap');
-  });
-
   it.each(['light', 'dark'] as const)(
     '%s: the text "New" is the page paper on --focus, at least 4.5:1',
     (theme) => {
@@ -325,15 +320,10 @@ describe('the 미래시 kind colour', () => {
     },
   );
 
-  it('words are 35% kind colour over --ink', () => {
-    expect(onlyRule('.future-k').get('color')).toBe(
-      'color-mix(in srgb, var(--kc) 35%, var(--ink))',
-    );
-  });
-
-  // Review of PR 377: "전술 대회" has a space, and the kind word sits in a flex row (.future-kind).
+  // Review of PR 377: "전술 대회" has a space, and the kind word sits in a flex row (.future-kind);
+  // it is the shared tag now (direction.md 69).
   it('keeps the kind word on one line', () => {
-    expect(onlyRule('.future-k').get('white-space')).toBe('nowrap');
+    expect(onlyRule('.plate-tag').get('white-space')).toBe('nowrap');
   });
 });
 
@@ -505,8 +495,6 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-original: 11px',
-      // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
-      '.news-kind: 11px',
       '.home-links a: 13px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
@@ -529,8 +517,7 @@ describe('the type', () => {
       '.future-lane-name: 13px',
       '.future-bar: 13px',
       '.future-mark: 13px',
-      // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
-      '.inquiry-kind: 11px',
+      // The 관리 문의 count, 11px Bold (direction.md 66.6).
       '.nav-badge: 11px',
       // The student detail's variant at 0.75em of the name (direction.md 68.2).
       '.sd-variant: 0.75em',
@@ -577,7 +564,6 @@ describe('the type', () => {
       '.growth-error: var(--size-2xs)',
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
-      '.kind-tag: var(--size-2xs)',
       // The tag's name under the student's name on a palette step-tag row (direction.md 36.3).
       '.pal-ex-tag-name: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
@@ -593,12 +579,9 @@ describe('the type', () => {
       // The home's small lines: the hero's tag, the 예상 mark, the pickup run and costume, the main
       // story's date and link, the birthday tiles' three lines and the link countries (direction.md
       // 62.2–62.9).
-      '.home-hero-tag: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
-      // The home's server tag, the 메인 스토리 plate's part, and the 공지 게시판 link (direction.md 69,
-      // 71.4, 71.5).
-      '.home-server-tag: var(--size-2xs)',
+      // The 메인 스토리 plate's part and the 공지 게시판 link (direction.md 71.4, 71.5).
       '.home-story-plate small: var(--size-2xs)',
       '.home-story-title: var(--size-2xs)',
       '.home-story-text small: var(--size-2xs)',
@@ -607,8 +590,6 @@ describe('the type', () => {
       // and "공식 공지" (direction.md 71.6).
       '.home-note-count: var(--size-2xs)',
       '.home-note-maint-k: var(--size-2xs)',
-      '.home-note-kind: var(--size-2xs)',
-      '.home-note-run: var(--size-2xs)',
       '.home-note-until: var(--size-2xs)',
       '.home-note-sub: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
@@ -624,10 +605,6 @@ describe('the type', () => {
       '.portrait-badge: var(--size-2xs)',
       // The 미래시 row's small lines: the date cell's, the kind, the state, the notes and the links (direction.md 43.1).
       '.future-date small: var(--size-2xs)',
-      '.future-k: var(--size-2xs)',
-      '.future-confirmed: var(--size-2xs)',
-      // The next assault's badge (direction.md 43.5).
-      '.future-next-badge: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
       // The raid card's season chip, 12px Bold (direction.md 52.2).
       '.future-season: var(--size-2xs)',

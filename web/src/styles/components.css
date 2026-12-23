@@ -455,12 +455,3 @@
   border: 0;
   white-space: nowrap;
 }
-
-/* A short tag (direction.md 3.4): xs Bold in --tag, slanted with .slant. */
-.tag {
-  color: var(--tag);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-text);
-}

@@ -296,7 +296,7 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
       [...group.querySelectorAll('.home-note-row')].map((row) =>
         [
           ...row.querySelectorAll(
-            '.home-note-kind, .home-note-run, .home-note-until, .home-note-name, .home-note-face, .home-note-sub',
+            '.home-note-top .plate-tag, .home-note-until, .home-note-name, .home-note-face, .home-note-sub',
           ),
         ]
           .map((part) => part.textContent)
@@ -314,6 +314,21 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
       '이벤트|상시|가짜 상시 이벤트',
       '대결전|~ 2027년 1월 5일|가짜보스|시가지 · 경장 · 탄력',
     ]);
+    // The kind and the run are shared tags, soft s, no glyph (direction.md 69): the kind info;
+    // 신규 good, 복각 archive, 상시 muted (direction.md 79.3).
+    const tones = (group: Element) =>
+      [...group.querySelectorAll('.home-note-top')].map((top) =>
+        [...top.querySelectorAll('.plate-tag')].map((tag) => tag.className),
+      );
+    const tag = (tone: string) => `plate-tag is-${tone} is-soft is-s is-plain`;
+    expect(tones(groups[0])).toEqual([
+      [tag('info'), tag('archive')],
+      [tag('info')],
+      [tag('info')],
+      [tag('info'), tag('good')],
+      [tag('info'), tag('archive')],
+    ]);
+    expect(tones(groups[1])).toEqual([[tag('info'), tag('muted')], [tag('info')]]);
     // A face chip: the picture is decoration, the name follows.
     const face = notes[0].querySelector('.home-note-face img') as HTMLImageElement;
     expect(face.getAttribute('alt')).toBe('');
@@ -407,9 +422,12 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
       ['2부 Vol.4', '3장 전반'],
       ['2부 Ex.', '4장'],
     ]);
-    expect(rows.map((each) => each.querySelector('.home-server-tag')?.className)).toEqual([
-      'home-server-tag is-kr',
-      'home-server-tag is-jp',
+    // The shared tag (direction.md 69): 한국 info, 일본 warn, soft, size s, no glyph.
+    expect(
+      rows.map((each) => each.querySelector('.home-story-tags .plate-tag')?.className),
+    ).toEqual([
+      'plate-tag is-info is-soft is-s is-plain',
+      'plate-tag is-warn is-soft is-s is-plain',
     ]);
     expect(rows[1].querySelector('.home-story-original')?.getAttribute('lang')).toBe('ja');
     expect(rows[0].querySelector('.home-story-text b')?.getAttribute('title')).toBe(
@@ -483,9 +501,9 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     const block = await screen.findByRole('region', { name: '메인 스토리' });
     const rows = within(block).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
-    expect([...rows[0].querySelectorAll('.home-server-tag')].map((tag) => tag.textContent)).toEqual(
-      ['한국', '일본'],
-    );
+    expect(
+      [...rows[0].querySelectorAll('.home-story-tags .plate-tag')].map((tag) => tag.textContent),
+    ).toEqual(['한국', '일본']);
   });
 
   it('draws no 메인 스토리 without a chapter, and always the eight official links in new tabs', async () => {

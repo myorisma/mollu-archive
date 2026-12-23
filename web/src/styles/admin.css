@@ -89,14 +89,6 @@
   list-style: none;
 }
 
-.report-chip {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
 .report-quotes,
 .reason-notes {
   display: grid;
@@ -240,21 +232,6 @@
 /* The period and the kind stay on their lines on a wide screen. */
 .admin-schedule .schedule-table td:nth-child(-n + 2) {
   min-width: 7rem;
-}
-
-.schedule-tag {
-  padding: 2px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.schedule-tag.is-jp {
-  border-style: dashed;
-  color: var(--ink-muted);
 }
 
 /* The notice title sits in a line of text: Bold, as links inside sentences are (WCAG 1.4.1). */

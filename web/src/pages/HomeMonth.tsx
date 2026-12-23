@@ -4,6 +4,7 @@ import type { Home, HomeBirthday } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
+import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
 import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
 import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
@@ -65,13 +66,12 @@ function monthDay(date: string): string {
   return `${month}월 ${day}일`;
 }
 
-/**
- * The server tag (design 69, soft, size s): 한국 info, 일본 warn. Drawn here until the shared tag
- * of design 69 is in the code; it keeps the same look.
- */
-function ServerTag({ server }: { server: 'kr' | 'jp' }) {
+/** The server tag (design 69, size s). */
+function ServerName({ server }: { server: 'kr' | 'jp' }) {
   return (
-    <span className={`home-server-tag is-${server}`}>{server === 'kr' ? '한국' : '일본'}</span>
+    <ServerTag region={server} size="s">
+      {server === 'kr' ? '한국' : '일본'}
+    </ServerTag>
   );
 }
 
@@ -94,7 +94,7 @@ export function HomeUpdates({ news, now }: { news: Home['updateNews']; now: Date
             <section key={server.key} className="home-updates-server" aria-labelledby={headId}>
               <div className="home-updates-head">
                 <h4 id={headId}>
-                  <ServerTag server={server.key} />
+                  <ServerName server={server.key} />
                   <span className="visually-hidden"> 서버</span>
                 </h4>
                 <a
@@ -202,12 +202,21 @@ function UpdateNote({ notice, now }: { notice: UpdateNewsItem; now: Date }) {
   );
 }
 
+/** The run tag's tone (design 79.3): 신규 good, 복각 archive, 상시 muted. */
+const RUN_TONES: Record<string, TagTone> = { 신규: 'good', 복각: 'archive', 상시: 'muted' };
+
 function UpdateNoteRow({ row }: { row: NoteRow }) {
   return (
     <li className={`home-note-row k-${row.tone}`}>
       <span className="home-note-top">
-        <span className="home-note-kind">{row.word}</span>
-        {row.run && <span className="home-note-run">{row.run}</span>}
+        <Tag tone="info" look="soft" size="s">
+          {row.word}
+        </Tag>
+        {row.run && (
+          <Tag tone={RUN_TONES[row.run] ?? 'muted'} look="soft" size="s">
+            {row.run}
+          </Tag>
+        )}
         {row.until && <span className="home-note-until">{row.until}</span>}
       </span>
       {row.name && (
@@ -309,7 +318,7 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
               <span className="home-story-text">
                 <span className="home-story-tags">
                   {servers.map((server) => (
-                    <ServerTag key={server} server={server} />
+                    <ServerName key={server} server={server} />
                   ))}
                 </span>
                 <b title={line.name}>{line.name}</b>
@@ -418,7 +427,9 @@ export function HomeNews() {
           return (
             <li key={entry.id}>
               <time dateTime={entry.date}>{newsDay(entry.date)}</time>
-              <span className="news-kind">{KIND_LABEL[entry.kind]}</span>
+              <Tag tone="muted" look="soft" size="s">
+                {KIND_LABEL[entry.kind]}
+              </Tag>
               <Link to={`${NEWS_PATH}#${entry.id}`} title={line}>
                 {line}
               </Link>

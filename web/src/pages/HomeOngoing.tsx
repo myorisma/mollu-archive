@@ -150,7 +150,11 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
           />
         )}
         <div className="home-hero-text">
-          <p className="home-hero-tag">{KIND_LABELS.event}</p>
+          <p className="home-hero-tag">
+            <Tag tone="info" look="soft" size="s">
+              {KIND_LABELS.event}
+            </Tag>
+          </p>
           <h3 className="home-hero-name" title={name}>
             {name}
           </h3>
@@ -171,7 +175,11 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
         </div>
       )}
       <div className="home-hero-panel">
-        <p className="home-hero-tag">{KIND_LABELS.event}</p>
+        <p className="home-hero-tag">
+          <Tag tone="info" look="soft" size="s">
+            {KIND_LABELS.event}
+          </Tag>
+        </p>
         <h3 className="home-hero-name" title={name}>
           {name}
         </h3>
@@ -366,7 +374,9 @@ function Slot({
       <li className={`${tone} is-empty`}>
         <SlotDate item={null} now={now} />
         <p className="future-kind">
-          <span className="future-k">{KIND_LABELS[kind]}</span>
+          <Tag tone="info" look="soft" size="s">
+            {KIND_LABELS[kind]}
+          </Tag>
         </p>
         <p className="home-slot-none">일정 없음</p>
       </li>
@@ -377,7 +387,9 @@ function Slot({
     <li className={tone}>
       <SlotDate item={item} now={now} />
       <p className="future-kind">
-        <span className="future-k">{KIND_LABELS[kind]}</span>
+        <Tag tone="info" look="soft" size="s">
+          {KIND_LABELS[kind]}
+        </Tag>
         {item.state === 'forecast' && <Guess />}
       </p>
       {!card && <SlotTbdBox item={item} />}
