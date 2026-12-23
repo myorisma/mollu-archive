@@ -34,6 +34,8 @@ class MemberService(
         val user = users.findById(memberId).orElse(null) ?: return null
         request.displayName?.let {
             user.displayName = DisplayName.parse(it) ?: throw AccountException(AccountError.INVALID_DISPLAY_NAME)
+            // A rename answers the reset notice (spec 11.4).
+            user.displayNameResetAt = null
         }
         request.dutyStudentId?.let { picked ->
             val id = picked.orElse(null)
@@ -54,6 +56,12 @@ class MemberService(
             user.namecardLine = cleared(it, Namecard::line, AccountError.INVALID_NAMECARD_LINE)
         }
         return toResponse(user)
+    }
+
+    /** Closes the reset notice (spec 8 `DELETE /me/display-name-reset`); nothing to close is fine. */
+    @Transactional
+    fun closeDisplayNameReset(memberId: Long) {
+        users.findById(memberId).orElse(null)?.displayNameResetAt = null
     }
 
     /** Null for a blank [raw] (the field is cleared), else what [rule] keeps of it. */
@@ -94,6 +102,10 @@ class MemberService(
                 },
             writeSuspension =
                 user.writeSuspendedAt?.let { WriteSuspensionResponse(it, moderation.suspensionReason(user.id!!)) },
+            displayNameReset =
+                user.displayNameResetAt?.let {
+                    DisplayNameResetResponse(it, moderation.displayNameResetReason(user.id!!))
+                },
         )
     }
 }

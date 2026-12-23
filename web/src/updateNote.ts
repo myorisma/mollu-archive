@@ -1,6 +1,12 @@
 import type { ArmorType, Home, ScheduleEntry, ScheduleKind } from './api';
 import { dayLabel, kindTone, seoulYear } from './forecast';
-import { ARMOR_TYPE_LABELS, DRILL_NAMES, KIND_LABELS, TERRAIN_LABELS } from './labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CAMPAIGN_AREA_LABELS,
+  DRILL_NAMES,
+  KIND_LABELS,
+  TERRAIN_LABELS,
+} from './labels';
 import { mainStoryLabel } from './scheduleText';
 
 // 업데이트 소식's Korean notice opened into its items (direction.md 71.6; home update news plan
@@ -22,6 +28,7 @@ const KIND_ORDER: readonly ScheduleKind[] = [
   'multi_floor_raid',
   'pickup',
   'tactical_challenge',
+  'campaign',
   'other',
 ];
 
@@ -148,6 +155,12 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
       return { ...base, name: `시즌 ${entry.season}` };
     case 'other':
       return { ...base, name: entry.label };
+    case 'campaign':
+      return {
+        ...base,
+        name: entry.areas.map((area) => CAMPAIGN_AREA_LABELS[area]).join(' / '),
+        sub: `${entry.multiplier}배`,
+      };
     case 'maintenance':
       return base;
   }
@@ -198,17 +211,4 @@ export function noteBody(item: UpdateNewsItem, now: Date): NoteBody {
         ),
       })),
   };
-}
-
-/**
- * The notice open by default (71.6): the newest Korean notice with items, until the last start
- * among its items has passed; else none (-1). Not remembered.
- */
-export function openNoteIndex(notices: readonly UpdateNewsItem[], now: Date): number {
-  const index = notices.findIndex((notice) => notice.entries.length > 0);
-  if (index < 0) return -1;
-  const last = Math.max(
-    ...notices[index].entries.map((entry) => new Date(entry.startsAt).getTime()),
-  );
-  return now.getTime() < last ? index : -1;
 }

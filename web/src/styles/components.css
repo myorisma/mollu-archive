@@ -470,3 +470,34 @@
 :root[data-theme="dark"] .pickup-word {
   -webkit-text-stroke: 0;
 }
+
+/* The member's notice after a display name reset (direction.md 75.2): the reason in a quiet box. */
+.name-reset-reason {
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.name-reset-reason p {
+  margin: 0;
+}
+
+.name-reset-reason .name-reset-reason-label {
+  margin-bottom: var(--space-1);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.name-reset-note {
+  color: var(--ink-muted);
+  font-size: var(--size-sm);
+}
+
+/* At 390 the two buttons stack, each the dialog's width (75.2). */
+@media (width < 30rem) {
+  .name-reset-notice .dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import type { ForecastItem, HomeUpdateNote } from '../api';
+import type { ForecastItem, HomeCampaign, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
 import { RunTag, Tag } from '../components/Tag';
@@ -23,11 +23,10 @@ import {
   slotFromLabel,
   slotTbd,
   slotUntilLabel,
-  type TacticalNext,
   timeLeft,
   untilLabel,
 } from '../forecast';
-import { KIND_LABELS } from '../labels';
+import { CAMPAIGN_AREA_LABELS, KIND_LABELS } from '../labels';
 import { splitStudentName } from '../tactic/studentName';
 import { PickupPortraits, RaidCardView } from './FuturePage';
 
@@ -90,9 +89,13 @@ export function HomePanel({
   );
 }
 
-/** The dashed "예상" mark after a kind tag or a title (design 62.5). */
+/** "예상" after a kind tag or a title: the shared tag, soft, muted (design 79.4). */
 function Guess() {
-  return <span className="home-guess">예상</span>;
+  return (
+    <Tag tone="muted" look="soft" size="s">
+      예상
+    </Tag>
+  );
 }
 
 /**
@@ -293,7 +296,13 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
           <details className="home-pickups-next">
             <summary>
               <span className="home-pickups-title">
-                다음 모집 예정{next.some((group) => group.state === 'forecast') && <Guess />}
+                다음 모집 예정
+                {next.some((group) => group.state === 'forecast') && (
+                  <>
+                    {' '}
+                    <Guess />
+                  </>
+                )}
               </span>
               {next.map((group) => (
                 <span className="home-pickup-sum" key={groupKey(group)}>
@@ -321,6 +330,14 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
  * "D-11"; nothing for a next one with no Korean date yet or a late forecast.
  */
 function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
+  // A running 전술 대회 season always runs until the next one starts: no date, count or 예상
+  // (spec 4.1, design 81.2).
+  if (item?.group === 'ongoing' && item.kind === 'tactical_challenge')
+    return (
+      <p className="home-slot-date">
+        <b>{OPEN_SEASON}</b>
+      </p>
+    );
   if (item?.group === 'ongoing' && item.endsAt)
     return (
       <p className="home-slot-date">
@@ -332,14 +349,6 @@ function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
           </>
         )}
         <small className="is-now">{timeLeft(item.endsAt, now)}</small>
-      </p>
-    );
-  // A 전술 대회 season with no end runs until the next one starts (plan 2026-12-22 3.4); no count,
-  // also once its predicted next start has passed.
-  if (item?.group === 'ongoing' && item.kind === 'tactical_challenge')
-    return (
-      <p className="home-slot-date">
-        <b>{OPEN_SEASON}</b>
       </p>
     );
   if (item?.group === 'upcoming' && item.startsAt && !item.late)
@@ -439,23 +448,63 @@ export function HomeBattle({ items, now }: { items: ForecastItem[]; now: Date })
   );
 }
 
-/** 전술 대회 (design 62.7): two fixed slots, the running season and the next one. */
-export function HomeTactical({
-  items,
-  predicted,
-  now,
-}: {
-  items: ForecastItem[];
-  predicted: TacticalNext | null | undefined;
-  now: Date;
-}) {
-  const [running, next] = homeTactical(items, predicted);
+/** 전술 대회 (design 81.2): one slot, the running season only. */
+export function HomeTactical({ items, now }: { items: ForecastItem[]; now: Date }) {
   return (
-    <HomePanel id="home-tactical" title="전술 대회" note="진행 중과 다음 시즌">
-      <ul className="home-slots">
-        <Slot kind="tactical_challenge" item={running} now={now} />
-        <Slot kind="tactical_challenge" item={next} now={now} />
+    <HomePanel id="home-tactical" title="전술 대회" note="진행 중인 시즌">
+      <ul className="home-slots is-one">
+        <Slot kind="tactical_challenge" item={homeTactical(items)} now={now} />
       </ul>
+    </HomePanel>
+  );
+}
+
+/** "12월 22일": a campaign's day, never with the year (design 81.3, 62.5). */
+function campaignDay(time: string): string {
+  return dayLabel(time, seoulYear(new Date(time)));
+}
+
+/**
+ * 캠페인 (design 81.3): the rows of `GET /home` in its order (running, then the next to start), at
+ * most 3; one dashed "일정 없음" card when there are none. Not links. While `GET /home` loads
+ * ([campaigns] null) the same box says "불러오는 중", so the row does not halve later.
+ */
+export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[] | null; now: Date }) {
+  const rows = campaigns?.slice(0, 3) ?? [];
+  return (
+    <HomePanel id="home-campaigns" title="캠페인" note="보상 배수">
+      {!campaigns ? (
+        <p className="home-slot-none" aria-busy="true">
+          불러오는 중
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="home-slot-none">일정 없음</p>
+      ) : (
+        <ul className="home-camps">
+          {rows.map((row) => {
+            const area = row.areas.map((each) => CAMPAIGN_AREA_LABELS[each]).join(' · ');
+            const running = new Date(row.startsAt).getTime() <= now.getTime();
+            return (
+              <li key={`${row.areas.join()}-${row.startsAt}`} className="home-camp">
+                <b className="home-camp-x slant">{row.multiplier}배</b>
+                <span className="home-camp-what">
+                  <b className="home-camp-area" title={area}>
+                    {area}
+                  </b>
+                  {/* Each day whole; a narrow row breaks after "~" (design review, 320). */}
+                  <small className="home-camp-run">
+                    <span className="home-camp-day">{campaignDay(row.startsAt)} ~</span>{' '}
+                    <span className="home-camp-day">{campaignDay(row.endsAt)}</span>
+                  </small>
+                </span>
+                <small className="home-camp-left">
+                  {running ? timeLeft(row.endsAt, now) : dDay(row.startsAt, now)}
+                </small>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </HomePanel>
   );
 }

@@ -253,8 +253,9 @@ export function kindOnly(item: ForecastItem): boolean {
       return !item.label;
     case 'tactical_challenge':
       return !item.tacticalChallenge;
-    // The period is the whole window.
+    // The period is the whole window; a campaign is not a 미래시 item (spec 4.1).
     case 'maintenance':
+    case 'campaign':
       return false;
     case 'pickup':
       return item.students.length === 0;
@@ -427,31 +428,22 @@ export function kindTone(kind: ForecastItem['kind']): string {
 }
 
 /**
- * The four lanes of the 8-week timeline (direction.md 43.5 item 5), in reading order, with the kinds
- * each draws (user request 2026-12-22): 총력전 and 대결전 share a lane, each bar keeping its own
- * colour; 제약해제결전 has its own; 기타 takes the rest but pickups, which the timeline leaves to the
- * list.
+ * The five lanes of the 8-week timeline (direction.md 43.5 item 5), in the user's order, with the
+ * kinds each draws as bars (user requests 2026-12-22 and 2026-12-23): 총력전 and 대결전 share a lane,
+ * each bar keeping its own colour; the main story lane has only release marks (it has no end). No
+ * 기타 lane: a kind with no lane (a pickup, a 기타 row) draws no bar and stays in the list.
  */
 export const LANES: readonly {
   key: string;
   label: string;
-  kinds: readonly ForecastItem['kind'][] | null;
+  kinds: readonly ForecastItem['kind'][];
 }[] = [
   { key: 'event', label: '이벤트', kinds: ['event'] },
+  { key: 'story', label: KIND_LABELS.main_story, kinds: [] },
   { key: 'raid', label: '총력전·대결전', kinds: ['total_assault', 'grand_assault'] },
+  { key: 'drill', label: KIND_LABELS.time_attack, kinds: ['time_attack'] },
   { key: 'floor', label: KIND_LABELS.multi_floor_raid, kinds: ['multi_floor_raid'] },
-  { key: 'other', label: '기타', kinds: null },
 ];
-
-/**
- * The kinds with a lane of their own, the pickup, which has no bar, and the main story, a mark in
- * 기타 (it has no end).
- */
-const NOT_OTHER = new Set<ForecastItem['kind']>([
-  'pickup',
-  'main_story',
-  ...LANES.flatMap((lane) => lane.kinds ?? []),
-]);
 
 /** 8 weeks at every width (43.5 item 5): a wide screen gets wider weeks, not a longer span. */
 export const WEEKS = 8;
@@ -483,7 +475,7 @@ export type Mark = { item: ForecastItem; at: number; flip: boolean; row: number;
  * "2월 1일"), today's place, and each lane's bars in start order. A row with no end lasts 14 days,
  * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup has no bar. A
  * 총력전 and a 대결전 that run at once stack in sub-rows of their lane (placeInRows). A main story
- * is a mark in 기타 on its release day, none when that day is outside the 8 weeks; [markSpan] is a
+ * is a mark in its lane on its release day, none when that day is outside the 8 weeks; [markSpan] is a
  * mark's drawn width (tick and whole name) as a share of the 8 weeks, measured on the screen (0
  * before the first measure), which places its name (placeMarks).
  */
@@ -508,11 +500,7 @@ export function timeline(
   const span = { from: dayText(first), to: dayText(first + WEEKS * 7 - 1) };
   const lanes = LANES.map((lane) => {
     const bars = items
-      .filter(
-        (item) =>
-          item.startsAt &&
-          (lane.kinds ? lane.kinds.includes(item.kind) : !NOT_OTHER.has(item.kind)),
-      )
+      .filter((item) => item.startsAt && lane.kinds.includes(item.kind))
       .map((item) => {
         const start = seoulDay(item.startsAt as string);
         const end = item.endsAt ? seoulDay(item.endsAt) : start + 14;
@@ -527,7 +515,7 @@ export function timeline(
       .filter((bar) => bar.to > bar.from)
       .sort((a, b) => a.from - b.from || a.to - b.to);
     const placed = placeInRows(bars);
-    if (lane.kinds) return { ...lane, ...placed, marks: [] as Mark[] };
+    if (lane.key !== 'story') return { ...lane, ...placed, marks: [] as Mark[] };
     const days = items
       .filter((item) => item.kind === 'main_story' && item.startsAt)
       .map((item) => ({ item, day: seoulDay(item.startsAt as string) }))
@@ -643,6 +631,7 @@ export function shortName(item: ForecastItem): string {
     // Neither is drawn on the 미래시 (spec 4.1, plan 5).
     case 'tactical_challenge':
     case 'maintenance':
+    case 'campaign':
       return KIND_LABELS[item.kind];
   }
 }
@@ -777,47 +766,11 @@ export function homeSlots(items: readonly ForecastItem[]): HomeSlot[] {
   return HOME_SLOT_KINDS.map((kind) => ({ kind, item: runningOrNext(items, kind) }));
 }
 
-/** `GET /home` `tacticalChallengeNext`: the predicted next season (spec 4.1). */
-export type TacticalNext = { season: number; startsAt: string };
-
-/**
- * The 전술 대회 panel's two slots (design 62.7): the running season, and the next one: the
- * confirmed upcoming season, else the server's prediction (예상). Null for "일정 없음".
- */
-export function homeTactical(
-  items: readonly ForecastItem[],
-  predicted: TacticalNext | null | undefined,
-): [ForecastItem | null, ForecastItem | null] {
-  const seasons = items.filter((item) => item.kind === 'tactical_challenge');
-  const running = seasons.find((item) => item.group === 'ongoing') ?? null;
-  const next =
-    seasons.find((item) => item.group === 'upcoming') ??
-    (predicted ? predictedSeason(predicted) : null);
-  return [running, next];
-}
-
-/** The predicted season as a forecast item, so the slot draws it as any other. */
-function predictedSeason(next: TacticalNext): ForecastItem {
-  return {
-    kind: 'tactical_challenge',
-    group: 'upcoming',
-    state: 'forecast',
-    startsAt: next.startsAt,
-    endsAt: null,
-    afterMaintenance: false,
-    late: false,
-    pickups: [],
-    students: [],
-    timeAttacks: [],
-    welfareStudents: [],
-    tacticalChallenge: {
-      season: next.season,
-      terrain: null,
-      mapKey: null,
-      mapUrl: null,
-      endForecast: false,
-    },
-  } as ForecastItem;
+/** The 전술 대회 panel's one slot (design 81.2): the running season only; null for "일정 없음". */
+export function homeTactical(items: readonly ForecastItem[]): ForecastItem | null {
+  return (
+    items.find((item) => item.kind === 'tactical_challenge' && item.group === 'ongoing') ?? null
+  );
 }
 
 /** The running events: the hero (design 62.2), one per event. */

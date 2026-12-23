@@ -44,20 +44,11 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     ]);
   });
 
-  it('takes the confirmed next 전술 대회 season over the prediction, and the prediction otherwise', () => {
+  it('takes the running 전술 대회 season only, never the next one (design 81.2)', () => {
     const running = item({ group: 'ongoing', kind: 'tactical_challenge' });
     const next = item({ group: 'upcoming', kind: 'tactical_challenge' });
-    const predicted = { season: 13, startsAt: '2026-12-24T02:00:00Z' };
-    expect(homeTactical([running, next], predicted)).toEqual([running, next]);
-    const [, guessed] = homeTactical([running], predicted);
-    expect(guessed).toMatchObject({
-      kind: 'tactical_challenge',
-      group: 'upcoming',
-      state: 'forecast',
-      startsAt: '2026-12-24T02:00:00Z',
-      tacticalChallenge: { season: 13 },
-    });
-    expect(homeTactical([], null)).toEqual([null, null]);
+    expect(homeTactical([next, running])).toBe(running);
+    expect(homeTactical([next])).toBeNull();
   });
 
   it('splits the pickups into the running groups and the next one, each with its event', () => {

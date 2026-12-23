@@ -439,13 +439,14 @@ for (const theme of THEMES) {
               updateNotes: [],
               updateNews: { kr: [], jp: [] },
               mainStory: { kr, jp: LONG_STORIES.original },
-              tacticalChallengeNext: null,
+              campaigns: [],
             },
           }),
         );
         await page.goto('/');
         const panel = page.locator('.home-story');
-        await expect(panel.locator('.home-story-original')).toHaveText(
+        // The other row's empty original is an aria-hidden spacer that keeps the rows level.
+        await expect(panel.locator('.home-story-original:not([aria-hidden])')).toHaveText(
           'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
         );
         // No chapter key art in these rows: the 16:9 plates, never the volume banner (71.4).
@@ -649,6 +650,63 @@ test('the intro opens on a click and stays, and on Enter, not on focus', async (
   await expect(note).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(note).toHaveCount(0);
+});
+
+// The user on 2026-12-23: "상단 ? 아이콘: 호버가 아니라 클릭해야 열리도록 / 닫는 범위가 이상함". Hover
+// opens nothing; a press anywhere but the "?" and the bubble closes it, the h1 and the empty end of
+// the title row included (they kept it open: the old "outside" was the whole full-width row).
+test('the intro opens on a press of the "?" only, and closes on a press outside, the "?" or Esc', async ({
+  page,
+}) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/future');
+  const help = page.getByRole('button', { name: '미래시 도움말' });
+  const note = page.getByRole('note');
+  await help.hover();
+  await page.waitForTimeout(400);
+  await expect(note, 'hover opens nothing').toHaveCount(0);
+  await expect(help).toHaveAttribute('aria-expanded', 'false');
+
+  await help.click();
+  await expect(note).toBeVisible();
+  await page.mouse.move(0, 400);
+  await page.waitForTimeout(300);
+  await expect(note, 'leaving keeps it').toBeVisible();
+  await note.click();
+  await expect(note, 'a press in the bubble keeps it').toBeVisible();
+
+  const row = await page.locator('.future-title').boundingBox();
+  const button = await help.boundingBox();
+  if (!row || !button) throw new Error('no title row');
+  expect(row.x + row.width - 20, 'the row runs on past the "?"').toBeGreaterThan(
+    button.x + button.width,
+  );
+  await page.mouse.click(row.x + row.width - 20, row.y + row.height / 2);
+  await expect(note, 'a press on the empty end of the title row closes it').toHaveCount(0);
+
+  await help.click();
+  await page.locator('main h1').click();
+  await expect(note, 'a press on the h1 closes it').toHaveCount(0);
+
+  await help.click();
+  await page.locator('main').click({ position: { x: 5, y: 300 } });
+  await expect(note, 'a press below closes it').toHaveCount(0);
+
+  await help.click();
+  await help.click();
+  await expect(note, 'the "?" again closes it').toHaveCount(0);
+
+  await help.click();
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(0);
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(note).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(note, 'Space closes it').toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(note, 'Space opens it').toBeVisible();
 });
 
 // axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
@@ -1831,12 +1889,13 @@ for (const width of [1920, 1280, 390, 320]) {
     if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
-    // The four lanes (2026-12-22), each name on one line in the lane column.
+    // The five lanes in the user's order (2026-12-23), each name on one line in the lane column.
     await expect(region.locator('.future-lane-name')).toHaveText([
       '이벤트',
+      '메인 스토리',
       '총력전·대결전',
+      '종합전술시험',
       '제약해제결전',
-      '기타',
     ]);
     const tooWide = await region.locator('.future-lane-name').evaluateAll((names) =>
       names

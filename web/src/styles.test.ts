@@ -512,6 +512,8 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-original: 11px',
+      // The 링크 owner's name, 13px Bold like its links (direction.md 74.1).
+      '.home-links-name: 13px',
       '.home-links a: 13px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
@@ -596,7 +598,6 @@ describe('the type', () => {
       // The home's small lines: the hero's tag, the 예상 mark, the pickup run and costume, the main
       // story's date and link, the birthday tiles' three lines and the link countries (direction.md
       // 62.2–62.9).
-      '.home-guess: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
       // The 메인 스토리 plate's part and the 공지 게시판 link (direction.md 71.4, 71.5).
@@ -608,9 +609,9 @@ describe('the type', () => {
       // and "공식 공지" (direction.md 71.6).
       '.home-note-count: var(--size-2xs)',
       '.home-note-maint-k: var(--size-2xs)',
+      '.home-note-kind: var(--size-2xs)',
       '.home-note-until: var(--size-2xs)',
       '.home-note-sub: var(--size-2xs)',
-      '.home-note-src: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
       '.home-links dt: var(--size-2xs)',
@@ -3058,5 +3059,39 @@ describe('the record cards (63.4)', () => {
     const name = onlyRule('.page .rr-name');
     expect(name.get('line-height')).toBe('1.2');
     expect(name.get('letter-spacing')).toBe('var(--tracking-short)');
+  });
+});
+
+describe('the home after the user feedback of 2026-12-23', () => {
+  const WIDE = ['@container home (inline-size >= 60rem)'];
+
+  it('puts "12월" right after 이번 달 생일, not at the far end of the head', () => {
+    expect(onlyRule('.home-birthdays > .home-panel-head').get('justify-content')).toBe(
+      'flex-start',
+    );
+  });
+
+  it('makes only the words of an update line its link, not the whole row', () => {
+    expect(onlyRule('.home-updates-lines > li > a').get('justify-self')).toBe('start');
+    expect(onlyRule('.home-note-title').get('justify-self')).toBe('start');
+  });
+
+  it('lays the battle row and the bottom row on the same two columns', () => {
+    const columns = 'minmax(0, 2fr) minmax(0, 1fr)';
+    expect(
+      onlyRule('.home-battle-row:has(> .home-left):has(> .home-stack:not(:empty))', WIDE).get(
+        'grid-template-columns',
+      ),
+    ).toBe(columns);
+    expect(onlyRule('.home-bottom-row', WIDE).get('grid-template-columns')).toBe(columns);
+  });
+
+  it('stretches the left column only while every notice is closed (71.2, 71.6, 79.6)', () => {
+    expect(
+      onlyRule(
+        '.home-battle-row:has(.home-note-toggle[aria-expanded="true"]) > .home-left',
+        WIDE,
+      ).get('align-self'),
+    ).toBe('start');
   });
 });

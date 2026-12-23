@@ -49,6 +49,9 @@ export function ReferencesPage() {
         <li>
           <a href="/licenses/fonts.txt">폰트 라이선스</a>
         </li>
+        <li>
+          <a href="/licenses/brand-marks.txt">X·유튜브 마크 안내</a>
+        </li>
       </ul>
     </article>
   );
