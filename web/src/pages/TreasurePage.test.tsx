@@ -89,4 +89,43 @@ describe('TreasurePage', () => {
       0,
     );
   });
+
+  it("lists a certain open cell as the item's best cell, and reads the status out", () => {
+    const { container } = renderPage();
+    const status = screen.getByRole('status');
+    expect(status.textContent).toBe('');
+    type('가로', '3');
+    type('세로', '1');
+    fireEvent.click(screen.getByRole('button', { name: '+ 보물 추가' }));
+    type('보물 A 가로', '2');
+    type('보물 A 세로', '1');
+    const best = container.querySelector('.tr-best li');
+    expect(best?.textContent).toContain('1줄 2칸');
+    expect(best?.textContent).toContain('100%');
+    expect(status.textContent).toBe('남은 보물 1개, 남은 칸 3개');
+  });
+
+  it('marks a size out of range with its error line', () => {
+    renderPage();
+    type('가로', '12');
+    const field = document.querySelector('#tr-cols') as HTMLInputElement;
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    const hint = document.getElementById(field.getAttribute('aria-describedby') ?? '');
+    expect(hint?.className).toBe('hint error');
+    type('가로', '9');
+    expect(field.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('keeps 남은 티켓 0장 for a ticket count of 0', () => {
+    renderPage();
+    type('가로', '2');
+    type('세로', '1');
+    fireEvent.click(screen.getByRole('button', { name: '+ 보물 추가' }));
+    type('보물 A 가로', '1');
+    type('보물 A 세로', '1');
+    type('티켓 (선택)', '0');
+    expect(screen.getAllByText('남은 보물 1개, 남은 칸 2개, 남은 티켓 0장').length).toBeGreaterThan(
+      0,
+    );
+  });
 });

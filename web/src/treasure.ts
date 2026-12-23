@@ -39,15 +39,18 @@ const MASK_BITS = 30;
 
 class TooBig extends Error {}
 
-/** Items whose whole shape is marked with their id, per type. */
-export function foundCounts(round: TreasureRound, marks: CellMark[]): Record<string, number> {
+/**
+ * The found items: each lone rectangle of cells marked with one id, of that item's shape, as cell
+ * indexes (row * cols + col). The solver places them as they are.
+ */
+function foundGroups(round: TreasureRound, marks: CellMark[]): { id: string; cells: number[] }[] {
   const at = new Map<number, string>();
   for (const m of marks) if (m.kind === 'item') at.set(m.r * round.cols + m.c, m.id);
   const seen = new Set<number>();
-  const out: Record<string, number> = {};
-  for (const it of round.items) out[it.id] = 0;
+  const out: { id: string; cells: number[] }[] = [];
   // shortcut: a found item is a lone rectangle of its marks; two found items of one type that
-  // touch read as none found. Fine for the status line; revisit if users mark such boards.
+  // touch read as one unknown group (no item found, each cell only fixed to the type). Revisit if
+  // users mark such boards.
   for (const [start, id] of at) {
     if (seen.has(start)) continue;
     const group: number[] = [];
@@ -84,8 +87,17 @@ export function foundCounts(round: TreasureRound, marks: CellMark[]): Record<str
     const w = Math.max(...cs) - Math.min(...cs) + 1;
     const it = round.items.find((x) => x.id === id);
     if (!it || group.length !== w * h) continue;
-    if ((w === it.w && h === it.h) || (round.rotate && w === it.h && h === it.w)) out[id]++;
+    if ((w === it.w && h === it.h) || (round.rotate && w === it.h && h === it.w))
+      out.push({ id, cells: group });
   }
+  return out;
+}
+
+/** Items whose whole shape is marked with their id, per type. */
+export function foundCounts(round: TreasureRound, marks: CellMark[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const it of round.items) out[it.id] = 0;
+  for (const g of foundGroups(round, marks)) out[g.id]++;
   return out;
 }
 
@@ -94,6 +106,7 @@ export function solve(
   marks: CellMark[],
   opts: { maxStates: number },
 ): SolveResult {
+  const groups = foundGroups(round, marks);
   const found = foundCounts(round, marks);
   const itemsLeft: Record<string, number> = {};
   for (const it of round.items) itemsLeft[it.id] = Math.max(0, it.count - found[it.id]);
@@ -113,17 +126,32 @@ export function solve(
   const R = turn ? round.cols : round.rows;
   const W = turn ? round.rows : round.cols;
   const N = R * W;
-  const items = round.items.filter((it) => it.count > 0);
+  if (round.items.some((it) => found[it.id] > it.count)) return fail('inconsistent');
+  // The found items stand where they were marked; the counter places only the ones left.
+  const items = round.items
+    .map((it) => ({ ...it, count: it.count - found[it.id] }))
+    .filter((it) => it.count > 0);
   const T = items.length;
 
-  // Mark per scanned cell: -1 none, -2 empty, -3 hit, else the item type index (-4: unknown id).
+  const scan = (r: number, c: number) => (turn ? c * W + r : r * W + c);
+  // Mark per scanned cell: -1 none, -2 empty, -3 hit, -5 a found item's, else the item type index
+  // (-4: an id with none left to place).
   const mark = new Int32Array(N).fill(-1);
   for (const m of marks) {
-    const i = turn ? m.c * W + m.r : m.r * W + m.c;
+    const i = scan(m.r, m.c);
     mark[i] =
       m.kind === 'empty' ? -2 : m.kind === 'hit' ? -3 : items.findIndex((it) => it.id === m.id);
     if (mark[i] === -1) mark[i] = -4;
   }
+  const foundAt = new Map<number, string>();
+  for (const g of groups)
+    for (const k of g.cells) {
+      const i = scan(Math.floor(k / round.cols), k % round.cols);
+      mark[i] = -5;
+      foundAt.set(i, g.id);
+    }
+  /** A cell no new item has to cover. */
+  const mayStayOpen = (i: number) => mark[i] === -1 || mark[i] === -2 || mark[i] === -5;
 
   // Shapes per type in scan space: [w, h, bit mask from its top-left cell, cell offsets].
   type Shape = { w: number; h: number; bits: number; cells: number[] };
@@ -164,7 +192,7 @@ export function solve(
     if ((i % W) + s.w > W || Math.floor(i / W) + s.h > R || (mask & s.bits) !== 0) return false;
     for (const o of s.cells) {
       const m = mark[i + o];
-      if (m === -2 || m === -4 || (m >= 0 && m !== t)) return false;
+      if (m === -2 || m === -4 || m === -5 || (m >= 0 && m !== t)) return false;
     }
     return true;
   };
@@ -178,7 +206,7 @@ export function solve(
     let sum = 0;
     if (mask & 1) sum = completions(i + 1, mask >>> 1, cnt);
     else {
-      if (mark[i] === -1 || mark[i] === -2) sum = completions(i + 1, mask >>> 1, cnt);
+      if (mayStayOpen(i)) sum = completions(i + 1, mask >>> 1, cnt);
       for (let t = 0; t < T; t++) {
         if (Math.floor(cnt / radixOf[t]) % (items[t].count + 1) === 0) continue;
         for (const s of shapes[t]) {
@@ -221,7 +249,7 @@ export function solve(
         add((mask >>> 1) * radix + cnt, ways);
         continue;
       }
-      if ((mark[i] === -1 || mark[i] === -2) && after(i + 1, (mask >>> 1) * radix + cnt) > 0)
+      if (mayStayOpen(i) && after(i + 1, (mask >>> 1) * radix + cnt) > 0)
         add((mask >>> 1) * radix + cnt, ways);
       for (let t = 0; t < T; t++) {
         if (Math.floor(cnt / radixOf[t]) % (items[t].count + 1) === 0) continue;
@@ -242,13 +270,15 @@ export function solve(
 
   const grid = (vals: (i: number) => number) =>
     Array.from({ length: round.rows }, (_, r) =>
-      Array.from({ length: round.cols }, (_, c) => vals(turn ? c * W + r : r * W + c)),
+      Array.from({ length: round.cols }, (_, c) => vals(scan(r, c))),
     );
   const chanceByItem: Record<string, number[][]> = {};
   for (const it of round.items) {
-    const t = items.indexOf(it);
-    chanceByItem[it.id] = grid((i) => (t < 0 ? 0 : cover[t][i] / total));
+    const t = items.findIndex((x) => x.id === it.id);
+    chanceByItem[it.id] = grid((i) =>
+      foundAt.has(i) ? (foundAt.get(i) === it.id ? 1 : 0) : t < 0 ? 0 : cover[t][i] / total,
+    );
   }
-  const chance = grid((i) => cover.reduce((s, c) => s + c[i], 0) / total);
+  const chance = grid((i) => (foundAt.has(i) ? 1 : cover.reduce((s, c) => s + c[i], 0) / total));
   return { status: 'ok', total, chance, chanceByItem, itemsLeft, cellsLeft };
 }

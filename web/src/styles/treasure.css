@@ -45,18 +45,6 @@
 }
 
 /* Setup */
-.tr-field {
-  display: grid;
-  gap: 6px;
-}
-
-.tr-label {
-  color: var(--ink);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .ig-field.tr-num {
   width: 5.5rem;
 }
@@ -209,10 +197,14 @@
 
 /* Board: square cells sharing the width, at most 80px (so 9 columns fit the three columns at
    1920). Cells keep 32px where the width allows (rules §2); a 9-column board at 320 goes under it
-   rather than scroll sideways. */
+   (about 26px) rather than scroll sideways. Each cell is a size container, so its text steps down
+   with its own width and never wraps. */
 .tr-board-wrap {
+  --cell: calc((100cqi - (var(--cols) - 1) * 4px) / var(--cols));
+
   position: relative;
   width: min(100%, calc(var(--cols) * 80px + (var(--cols) - 1) * 4px));
+  container: tr-board / inline-size;
 }
 
 .tr-board {
@@ -221,6 +213,7 @@
   gap: 4px;
 }
 
+/* 8px corners above 32px, 4px at 32px or less (rules §3): a step made of clamp(). */
 .tr-cell {
   display: grid;
   place-content: center;
@@ -228,13 +221,22 @@
   min-width: 0;
   aspect-ratio: 1;
   padding: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: clamp(var(--radius-s), (var(--cell) - 32px) * 1000, var(--radius-m));
   background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  container-type: inline-size;
+}
+
+.tr-face {
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+  line-height: 1;
 }
 
 .tr-cell:focus-visible {
@@ -251,10 +253,9 @@
 }
 
 .tr-pct {
-  font-size: var(--size-sm);
+  font-size: var(--size-md);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
 
 .tr-pct small {
@@ -274,7 +275,6 @@
 .tr-top-word {
   margin-top: 2px;
   font-size: var(--size-2xs);
-  line-height: 1.2;
 }
 
 .tr-cell.is-empty {
@@ -288,18 +288,48 @@
 .tr-cell.is-hit {
   border: 1.5px solid var(--ink);
   background: var(--fog);
-  font-size: var(--size-md);
 }
 
 .tr-cell.is-item {
   border: none;
   color: #fff;
+}
+
+.tr-cell.is-hit .tr-face,
+.tr-cell.is-item .tr-face {
   font-size: var(--size-md);
 }
 
+/* The cell whose menu is open: a 2px ink edge (the --focus ring is for keyboard focus only). */
 .tr-cell.is-menu {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+@container (width < 3.5rem) {
+  .tr-pct {
+    font-size: var(--size-sm);
+  }
+}
+
+/* Small cells (390 with 7 or more columns, 320): one line at 2xs; the edge and the name say 추천. */
+@container (width < 2.5rem) {
+  .tr-pct,
+  .tr-cell.is-hit .tr-face,
+  .tr-cell.is-item .tr-face {
+    font-size: var(--size-2xs);
+  }
+
+  .tr-top-word {
+    display: none;
+  }
+}
+
+/* Under 30px the % sign goes; the number and the cell's name keep it. */
+@container (width < 1.9rem) {
+  .tr-pct small {
+    display: none;
+  }
 }
 
 .tr-board-hint {
@@ -421,10 +451,6 @@
   line-height: 1.6;
 }
 
-.tr-assume .plate-tag {
-  flex: none;
-}
-
 /* 남은 것 (from 90rem) */
 .tr-best {
   margin: 0;
@@ -503,10 +529,6 @@
   .tr-cols {
     grid-template-columns: 24rem minmax(0, 1fr);
   }
-
-  .tr-pct {
-    font-size: var(--size-md);
-  }
 }
 
 @container tr (width >= 90rem) {
@@ -533,7 +555,15 @@
     border: 1px solid CanvasText;
   }
 
+  .tr-cell.is-empty {
+    border-style: dashed;
+  }
+
   .tr-cell.is-top {
     outline: 3px solid Highlight;
+  }
+
+  .tr-menu-item[aria-disabled="true"] {
+    color: GrayText;
   }
 }

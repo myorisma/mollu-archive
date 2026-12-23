@@ -7,6 +7,61 @@ function round(rows: number, cols: number, items: TreasureRound['items'], rotate
   return { rows, cols, items, rotate };
 }
 
+/**
+ * Lone rectangles of one item's marks in that item's shape: the found items, which a layout must
+ * hold exactly there (written apart from the module).
+ */
+function foundRects(r: TreasureRound, marks: CellMark[]) {
+  const id = new Map(
+    marks.flatMap((m) => (m.kind === 'item' ? [[m.r * r.cols + m.c, m.id]] : [])) as [
+      number,
+      string,
+    ][],
+  );
+  const done = new Set<number>();
+  const out: string[] = [];
+  for (const [start, which] of id) {
+    if (done.has(start)) continue;
+    const part = [start];
+    done.add(start);
+    for (let k = 0; k < part.length; k++) {
+      const y = Math.floor(part[k] / r.cols);
+      const x = part[k] % r.cols;
+      for (const [ny, nx] of [
+        [y - 1, x],
+        [y + 1, x],
+        [y, x - 1],
+        [y, x + 1],
+      ]) {
+        const n = ny * r.cols + nx;
+        if (
+          ny >= 0 &&
+          nx >= 0 &&
+          ny < r.rows &&
+          nx < r.cols &&
+          !done.has(n) &&
+          id.get(n) === which
+        ) {
+          done.add(n);
+          part.push(n);
+        }
+      }
+    }
+    const ys = part.map((i) => Math.floor(i / r.cols));
+    const xs = part.map((i) => i % r.cols);
+    const h = Math.max(...ys) - Math.min(...ys) + 1;
+    const w = Math.max(...xs) - Math.min(...xs) + 1;
+    const it = r.items.find((q) => q.id === which);
+    if (
+      it &&
+      part.length === w * h &&
+      ((w === it.w && h === it.h) || (r.rotate && w === it.h && h === it.w))
+    )
+      out.push(`${which}:${part.sort((a, b) => a - b).join(',')}`);
+  }
+  return out;
+}
+
 /** A brute-force count, written apart from the module: every set of placements, by type. */
 function brute(r: TreasureRound, marks: CellMark[]) {
   const shapes = r.items.map((it) => {
@@ -25,6 +80,11 @@ function brute(r: TreasureRound, marks: CellMark[]) {
   });
   const owner: (string | null)[] = Array(r.rows * r.cols).fill(null);
   const cover = Array(r.rows * r.cols).fill(0);
+  const coverBy: Record<string, number[]> = Object.fromEntries(
+    r.items.map((it) => [it.id, Array(r.rows * r.cols).fill(0)]),
+  );
+  const rects = foundRects(r, marks);
+  const placed: string[] = [];
   let total = 0;
   const ok = () =>
     marks.every((m) => {
@@ -33,10 +93,13 @@ function brute(r: TreasureRound, marks: CellMark[]) {
     });
   const go = (t: number, left: number, from: number) => {
     if (t === r.items.length) {
-      if (ok()) {
+      if (ok() && rects.every((g) => placed.includes(g))) {
         total++;
         owner.forEach((o, i) => {
-          if (o) cover[i]++;
+          if (o) {
+            cover[i]++;
+            coverBy[o][i]++;
+          }
         });
       }
       return;
@@ -46,12 +109,14 @@ function brute(r: TreasureRound, marks: CellMark[]) {
       const cells = shapes[t][p];
       if (cells.some((i) => owner[i] !== null)) continue;
       for (const i of cells) owner[i] = r.items[t].id;
+      placed.push(`${r.items[t].id}:${[...cells].sort((a, b) => a - b).join(',')}`);
       go(t, left - 1, p + 1);
+      placed.pop();
       for (const i of cells) owner[i] = null;
     }
   };
   go(0, r.items[0]?.count ?? 0, 0);
-  return { total, cover };
+  return { total, cover, coverBy };
 }
 
 function flat(grid: number[][]) {
@@ -140,13 +205,13 @@ describe('solve', () => {
     expect(open).toBeCloseTo(5 - 1, 10);
   });
 
-  it('equals a brute-force count on random boards up to 4×4', () => {
+  it('equals a brute-force count, per cell and per type, on random boards up to 4×4', () => {
     let seed = 7;
     const rand = (n: number) => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
       return seed % n;
     };
-    for (let k = 0; k < 120; k++) {
+    for (let k = 0; k < 200; k++) {
       const rows = 1 + rand(4);
       const cols = 1 + rand(4);
       const kinds = 1 + rand(3);
@@ -158,7 +223,7 @@ describe('solve', () => {
       }));
       const r = round(rows, cols, items, rand(2) === 1);
       const marks: CellMark[] = [];
-      for (let m = rand(4); m > 0; m--) {
+      for (let m = rand(6); m > 0; m--) {
         const y = rand(rows);
         const x = rand(cols);
         if (marks.some((q) => q.r === y && q.c === x)) continue;
@@ -182,7 +247,63 @@ describe('solve', () => {
       flat(res.chance).forEach((p, i) => {
         expect(p).toBeCloseTo(want.cover[i] / want.total, 12);
       });
+      for (const it of items)
+        flat(res.chanceByItem[it.id]).forEach((p, i) => {
+          expect(p).toBeCloseTo(want.coverBy[it.id][i] / want.total, 12);
+        });
     }
+  });
+
+  it('places a found item where it was marked, and counts only the ones left', () => {
+    // A 1×2 ×2 on 1×5; cells 2 and 3 found as one A: the other A can only lie on cells 4–5.
+    const r = round(1, 5, [{ id: 'A', w: 2, h: 1, count: 2 }]);
+    const res = solve(
+      r,
+      [
+        { r: 0, c: 1, kind: 'item', id: 'A' },
+        { r: 0, c: 2, kind: 'item', id: 'A' },
+      ],
+      MAX,
+    );
+    expect(res.itemsLeft).toEqual({ A: 1 });
+    expect(res.total).toBe(1);
+    expect(flat(res.chance)).toEqual([0, 1, 1, 1, 1]);
+    // The same as the brute force, rotated on a 2×3 board too.
+    const r2 = round(2, 3, [{ id: 'A', w: 2, h: 1, count: 2 }], true);
+    const marks: CellMark[] = [
+      { r: 0, c: 0, kind: 'item', id: 'A' },
+      { r: 0, c: 1, kind: 'item', id: 'A' },
+    ];
+    expect(solve(r2, marks, MAX).total).toBe(brute(r2, marks).total);
+    expect(brute(r2, marks).total).toBe(3);
+  });
+
+  it('says inconsistent when more items are found than there are', () => {
+    const r = round(1, 4, [{ id: 'A', w: 1, h: 1, count: 1 }]);
+    const marks: CellMark[] = [
+      { r: 0, c: 0, kind: 'item', id: 'A' },
+      { r: 0, c: 2, kind: 'item', id: 'A' },
+    ];
+    expect(solve(r, marks, MAX).status).toBe('inconsistent');
+  });
+
+  it('answers a 9 × 9 board with four item types in time', () => {
+    const r = round(
+      9,
+      9,
+      [
+        { id: 'A', w: 2, h: 3, count: 1 },
+        { id: 'B', w: 2, h: 2, count: 2 },
+        { id: 'C', w: 1, h: 2, count: 3 },
+        { id: 'D', w: 1, h: 3, count: 2 },
+      ],
+      true,
+    );
+    const t0 = performance.now();
+    const res = solve(r, [], MAX);
+    const ms = performance.now() - t0;
+    expect(['ok', 'tooBig']).toContain(res.status);
+    expect(ms).toBeLessThan(1500);
   });
 
   it('answers a 9 × 5 board with three item types exactly and fast', () => {

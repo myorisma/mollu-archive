@@ -91,6 +91,29 @@ for (const theme of THEMES) {
       const cell = await page.locator('.tr-cell').first().boundingBox();
       if (width >= 390)
         expect.soft(cell?.width ?? 0, `${what}: cell width`).toBeGreaterThanOrEqual(32);
+      if (width <= 390) {
+        // No zoom: the 9 cells and their gaps fill the board; each cell is square, its text on one
+        // line inside it (about 26px at 320, an accepted pick).
+        const fit = await page.locator('.tr-board-wrap').evaluate((wrap) => {
+          const cells = [...wrap.querySelectorAll<HTMLElement>('.tr-cell')];
+          const box = cells[0].getBoundingClientRect();
+          return {
+            filled: Math.abs(box.width * 9 + 8 * 4 - wrap.getBoundingClientRect().width) < 1.5,
+            square: cells.every(
+              (c) =>
+                Math.abs(c.getBoundingClientRect().height - c.getBoundingClientRect().width) < 1,
+            ),
+            inside: cells.every(
+              (c) => c.scrollWidth <= c.clientWidth && c.scrollHeight <= c.clientHeight,
+            ),
+          };
+        });
+        expect.soft(fit, `${what}: cells share the width, square, text inside`).toEqual({
+          filled: true,
+          square: true,
+          inside: true,
+        });
+      }
 
       const board = await page.locator('.tr-board-sec').boundingBox();
       const setup = await page.locator('.tr-setup').boundingBox();
@@ -149,6 +172,13 @@ test('too many layouts give the too-many line, never a number', async ({ page })
   await fillBoard(page, 9, 9, [[1, 1, 40]]);
   await expect(page.getByText('칸이나 보물이 너무 많아 계산할 수 없습니다.').first()).toBeVisible();
   await expect(page.locator('.tr-pct')).toHaveCount(0);
+});
+
+test('a board with no possible layout says so', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/stories/events/treasure');
+  await fillBoard(page, 1, 1, [[2, 1, 1]]);
+  await expect(page.getByText('배치할 수 없습니다. 입력을 확인해 주세요.').first()).toBeVisible();
 });
 
 test('the empty state, and no request from the page while it is used', async ({ page }) => {

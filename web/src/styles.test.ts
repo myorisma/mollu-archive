@@ -632,6 +632,11 @@ describe('the type', () => {
       '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
+      // 보물찾기: the legend swatch letter, the % sign, 「추천」 and a small cell's text (direction.md 92.3).
+      '.tr-swatch.is-small: var(--size-2xs)',
+      '.tr-pct small: var(--size-2xs)',
+      '.tr-top-word: var(--size-2xs)',
+      '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
       // A report's note with its time on the admin's report list (direction.md 59.2).
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
@@ -914,6 +919,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.future-card:not(.is-square-art) .ig-boss left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - var(--lane-name)) / 8)',
+      // The 보물찾기 board's cell, a share of the board's own box (never zoomed; direction.md 92.3).
+      '.tr-board-wrap --cell: calc((100cqi - (var(--cols) - 1) * 4px) / var(--cols))',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');

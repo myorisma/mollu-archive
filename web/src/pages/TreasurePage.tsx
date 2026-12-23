@@ -30,11 +30,16 @@ const MAX_STATES = 1_000_000;
 type ItemRow = { key: number; w: string; h: string; count: string };
 type Mark = { kind: 'empty' } | { kind: 'hit' } | { kind: 'item'; key: number };
 
-/** A whole number in [1, max], else null. */
-function whole(text: string, max: number): number | null {
+/** A whole number in [min, max], else null. */
+function whole(text: string, max: number, min = 1): number | null {
   if (!/^\d+$/.test(text.trim())) return null;
   const n = Number(text);
-  return n >= 1 && n <= max ? n : null;
+  return n >= min && n <= max ? n : null;
+}
+
+/** Typed but not a number in range: the field shows its error. */
+function wrong(text: string, max: number, min = 1) {
+  return text.trim() !== '' && whole(text, max, min) === null;
 }
 
 export function TreasurePage() {
@@ -54,14 +59,13 @@ export function TreasurePage() {
   const ready = items
     .map((it, index) => ({
       key: it.key,
+      index,
       letter: LETTERS[index],
       w: whole(it.w, MAX_SIDE),
       h: whole(it.h, MAX_SIDE),
       count: whole(it.count, 99),
     }))
-    .filter((it): it is { key: number; letter: string; w: number; h: number; count: number } =>
-      Boolean(it.w && it.h && it.count),
-    );
+    .filter((it): it is Ready => Boolean(it.w && it.h && it.count));
   const board = C && R && ready.length > 0 ? { C, R } : null;
 
   const round: TreasureRound | null = board && {
@@ -101,8 +105,10 @@ export function TreasurePage() {
     });
   }
 
-  const ticketsTotal = whole(tickets, 999);
+  const ticketsTotal = whole(tickets, 999, 0);
   const opened = live.length;
+  const sizeWrong = wrong(cols, MAX_SIDE) || wrong(rows, MAX_SIDE);
+  const said = board && result ? statusText(result, ready, ticketsTotal, opened) : null;
 
   return (
     <div className="tr-page">
@@ -119,6 +125,9 @@ export function TreasurePage() {
         판 크기와 보물을 적고 연 칸을 표시하면, 남은 칸마다 보물이 있을 확률을 보여 줍니다. 저장하지
         않습니다.
       </p>
+      <p className="visually-hidden" role="status">
+        {said ? [said.line, said.problem].filter(Boolean).join('. ') : ''}
+      </p>
       <div className={board ? 'tr-cols' : 'tr-cols is-empty'}>
         <section className="surface tr-setup" aria-labelledby="tr-setup-title">
           <h2 id="tr-setup-title">판 설정</h2>
@@ -130,6 +139,8 @@ export function TreasurePage() {
               onChange={setCols}
               placeholder="칸 수"
               inputRef={colsField}
+              invalid={wrong(cols, MAX_SIDE)}
+              describedBy="tr-size-hint"
             />
             <span className="tr-times" aria-hidden="true">
               ×
@@ -140,9 +151,13 @@ export function TreasurePage() {
               value={rows}
               onChange={setRows}
               placeholder="줄 수"
+              invalid={wrong(rows, MAX_SIDE)}
+              describedBy="tr-size-hint"
             />
           </div>
-          <p className="hint">가로와 세로는 1에서 {MAX_SIDE}까지 적을 수 있습니다.</p>
+          <p className={sizeWrong ? 'hint error' : 'hint'} id="tr-size-hint">
+            가로와 세로는 1에서 {MAX_SIDE}까지의 숫자로 적어 주세요.
+          </p>
           <h3 className="tr-h3">보물</h3>
           {items.length === 0 ? (
             <p className="hint tr-none">아직 보물이 없습니다. 크기와 개수를 적어 추가해 주세요.</p>
@@ -150,6 +165,8 @@ export function TreasurePage() {
             <ul className="tr-items">
               {items.map((it, index) => {
                 const letter = LETTERS[index];
+                const bad = wrong(it.w, MAX_SIDE) || wrong(it.h, MAX_SIDE) || wrong(it.count, 99);
+                const hint = `tr-item-hint-${it.key}`;
                 const edit = (patch: Partial<ItemRow>) =>
                   setItems((old) => old.map((x) => (x.key === it.key ? { ...x, ...patch } : x)));
                 return (
@@ -173,6 +190,8 @@ export function TreasurePage() {
                         value={it.w}
                         onChange={(w) => edit({ w })}
                         named={`보물 ${letter} 가로`}
+                        invalid={wrong(it.w, MAX_SIDE)}
+                        describedBy={bad ? hint : undefined}
                       />
                       <span className="tr-times" aria-hidden="true">
                         ×
@@ -183,6 +202,8 @@ export function TreasurePage() {
                         value={it.h}
                         onChange={(h) => edit({ h })}
                         named={`보물 ${letter} 세로`}
+                        invalid={wrong(it.h, MAX_SIDE)}
+                        describedBy={bad ? hint : undefined}
                       />
                       <NumField
                         id={`tr-n-${it.key}`}
@@ -190,8 +211,16 @@ export function TreasurePage() {
                         value={it.count}
                         onChange={(count) => edit({ count })}
                         named={`보물 ${letter} 개수`}
+                        invalid={wrong(it.count, 99)}
+                        describedBy={bad ? hint : undefined}
                       />
                     </div>
+                    {bad && (
+                      <p className="hint error" id={hint}>
+                        가로와 세로는 1에서 {MAX_SIDE}까지, 개수는 1에서 99까지의 숫자로 적어
+                        주세요.
+                      </p>
+                    )}
                   </li>
                 );
               })}
@@ -213,10 +242,8 @@ export function TreasurePage() {
             <input type="checkbox" checked={rotate} onChange={(e) => setRotate(e.target.checked)} />
             보물을 돌려 놓을 수 있음
           </label>
-          <div className="tr-field tr-tickets">
-            <label className="tr-label" htmlFor="tr-tickets">
-              티켓 (선택)
-            </label>
+          <div className="field tr-tickets">
+            <label htmlFor="tr-tickets">티켓 (선택)</label>
             <IgField
               id="tr-tickets"
               className="tr-num is-wide"
@@ -247,7 +274,7 @@ export function TreasurePage() {
           <h2 id="tr-board-title">판</h2>
           {board && round && result ? (
             <>
-              <Status result={result} letters={ready} tickets={ticketsTotal} opened={opened} />
+              {said && <Status said={said} />}
               <Board
                 rows={board.R}
                 cols={board.C}
@@ -274,17 +301,12 @@ export function TreasurePage() {
               </button>
             </div>
           )}
-          <p className="tr-assume">
-            <Tag tone="muted" look="soft" size="s">
-              가정
-            </Tag>
-            <span>모든 배치가 같은 확률이라고 가정합니다.</span>
-          </p>
+          <p className="tr-assume">모든 배치가 같은 확률이라고 가정합니다.</p>
         </section>
         {board && result && (
           <section className="surface tr-side" aria-labelledby="tr-side-title">
             <h2 id="tr-side-title">남은 것</h2>
-            <Status result={result} letters={ready} tickets={ticketsTotal} opened={opened} />
+            {said && <Status said={said} />}
             {result.status === 'ok' && (
               <Best
                 result={result}
@@ -308,6 +330,8 @@ function NumField({
   placeholder,
   named,
   inputRef,
+  invalid,
+  describedBy,
 }: {
   id: string;
   label: string;
@@ -317,12 +341,12 @@ function NumField({
   /** The full name where the visible label is short ("보물 A 가로"). */
   named?: string;
   inputRef?: Ref<HTMLInputElement>;
+  invalid?: boolean;
+  describedBy?: string;
 }) {
   return (
-    <div className="tr-field">
-      <label className="tr-label" htmlFor={id}>
-        {label}
-      </label>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       <IgField
         ref={inputRef}
         id={id}
@@ -331,6 +355,8 @@ function NumField({
         value={value}
         placeholder={placeholder}
         aria-label={named}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
@@ -345,35 +371,34 @@ function Swatch({ index, letter, small }: { index: number; letter: string; small
   );
 }
 
-type Ready = { key: number; letter: string; w: number; h: number; count: number };
+/** An item typed in full; [index] is its row in the setup, which picks its colour. */
+type Ready = { key: number; index: number; letter: string; w: number; h: number; count: number };
+type Said = { line: string; problem: string | null };
 
-function Status({
-  result,
-  letters,
-  tickets,
-  opened,
-}: {
-  result: SolveResult;
-  letters: Ready[];
-  tickets: number | null;
-  opened: number;
-}) {
-  const left = letters.reduce((s, it) => s + (result.itemsLeft[String(it.key)] ?? 0), 0);
+function statusText(
+  result: SolveResult,
+  items: Ready[],
+  tickets: number | null,
+  opened: number,
+): Said {
+  const left = items.reduce((s, it) => s + (result.itemsLeft[String(it.key)] ?? 0), 0);
   const parts = [`남은 보물 ${left}개`, `남은 칸 ${result.cellsLeft}개`];
   if (tickets !== null) parts.push(`남은 티켓 ${Math.max(0, tickets - opened)}장`);
+  const problem =
+    result.status === 'tooBig'
+      ? '칸이나 보물이 너무 많아 계산할 수 없습니다.'
+      : result.status === 'inconsistent'
+        ? '배치할 수 없습니다. 입력을 확인해 주세요.'
+        : null;
+  return { line: parts.join(', '), problem };
+}
+
+/** The status as shown; the page's one hidden role="status" line reads it out. */
+function Status({ said }: { said: Said }) {
   return (
     <div className="tr-status">
-      <p className="tr-status-line">{parts.join(', ')}</p>
-      {result.status === 'tooBig' && (
-        <p className="hint error" role="status">
-          칸이나 보물이 너무 많아 계산할 수 없습니다.
-        </p>
-      )}
-      {result.status === 'inconsistent' && (
-        <p className="hint error" role="status">
-          배치할 수 없습니다. 입력을 확인해 주세요.
-        </p>
-      )}
+      <p className="tr-status-line">{said.line}</p>
+      {said.problem && <p className="hint error">{said.problem}</p>}
     </div>
   );
 }
@@ -381,9 +406,9 @@ function Status({
 function Legend({ items }: { items: Ready[] }) {
   return (
     <ul className="tr-legend">
-      {items.map((it, index) => (
+      {items.map((it) => (
         <li key={it.key}>
-          <Swatch index={index} letter={it.letter} small />
+          <Swatch index={it.index} letter={it.letter} small />
           보물 {it.letter} {it.w}×{it.h}
         </li>
       ))}
@@ -425,7 +450,7 @@ function Best({
     <>
       <h3 className="tr-h3">보물별로 가장 높은 칸</h3>
       <ul className="tr-best">
-        {items.map((it, index) => {
+        {items.map((it) => {
           const grid = result.chanceByItem[String(it.key)];
           let b: { r: number; c: number; p: number } | null = null;
           for (const [r, row] of (grid ?? []).entries())
@@ -433,7 +458,7 @@ function Best({
               if (p > 0 && open(r, c) && (!b || p > b.p)) b = { r, c, p };
           return (
             <li key={it.key}>
-              <Swatch index={index} letter={it.letter} small />
+              <Swatch index={it.index} letter={it.letter} small />
               <span className="tr-best-name">보물 {it.letter}</span>
               <span className="tr-best-at">{b ? place(b.r, b.c) : '—'}</span>
               <span className="tr-best-p">{b ? `${Math.round(b.p * 100)}%` : ''}</span>
@@ -540,7 +565,7 @@ function Board({
             face = '?';
             name += ', 보물 (모양 모름)';
           } else if (m?.kind === 'item') {
-            cls += ` is-item is-k${index}`;
+            cls += ` is-item is-k${items[index].index}`;
             face = items[index].letter;
             name += `, 보물 ${items[index].letter}`;
           } else if (ok) {
@@ -576,7 +601,7 @@ function Board({
               onKeyDown={(e) => move(e, i)}
               onClick={() => setMenu(menu === i ? null : i)}
             >
-              {face}
+              <span className="tr-face">{face}</span>
             </button>
           );
         })}
@@ -618,9 +643,9 @@ function Board({
             </span>
             보물 (모양 모름)
           </MenuItem>
-          {items.map((it, index) => (
+          {items.map((it) => (
             <MenuItem key={it.key} onPick={() => pick({ kind: 'item', key: it.key })}>
-              <Swatch index={index} letter={it.letter} small />
+              <Swatch index={it.index} letter={it.letter} small />
               보물 {it.letter}
             </MenuItem>
           ))}
