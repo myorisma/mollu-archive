@@ -343,7 +343,7 @@ for (const width of [1920, 1440, 1280, 390]) {
       }),
     );
     expect(items).toHaveLength(2);
-    await expect(page.locator('.home-story-title')).toHaveCount(1);
+    await expect(page.locator('.home-story-title[title]')).toHaveCount(1);
     expect(Math.abs(items[0].height - items[1].height)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(items[0].pic - items[1].pic)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(items[0].under - items[1].under)).toBeLessThanOrEqual(0.5);
