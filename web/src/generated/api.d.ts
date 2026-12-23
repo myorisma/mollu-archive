@@ -43,7 +43,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -380,6 +380,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["bossGimmicks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1320,6 +1352,34 @@ export interface components {
             /** Format: int32 */
             tier: number;
         };
+        EventBonusStudentResponse: {
+            /** Format: int32 */
+            bonusBp: number;
+            /** Format: int32 */
+            studentId: number;
+        };
+        EventCurrencyResponse: {
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            list: "first" | "rerun" | "permanent";
+            name?: string | null;
+            /** Format: int32 */
+            order: number;
+            /** @enum {string} */
+            region: "jp" | "global";
+            students: components["schemas"]["EventBonusStudentResponse"][];
+        };
+        EventDetailResponse: {
+            bannerUrl?: string | null;
+            currencies: components["schemas"]["EventCurrencyResponse"][];
+            enterUrl?: string | null;
+            /** Format: int32 */
+            eventId: number;
+            keyArtUrl?: string | null;
+            name?: string | null;
+            runs: components["schemas"]["EventRunResponse"][];
+        };
         EventEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -1339,6 +1399,24 @@ export interface components {
              */
             startsAt: string;
         };
+        EventItemResponse: {
+            bannerUrl?: string | null;
+            enterUrl?: string | null;
+            /** Format: int32 */
+            eventId: number;
+            keyArtUrl?: string | null;
+            name?: string | null;
+            runs: components["schemas"]["EventRunResponse"][];
+        };
+        EventListResponse: {
+            events: components["schemas"]["EventItemResponse"][];
+        };
+        EventPeriodResponse: {
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: date-time */
+            startsAt: string;
+        };
         EventRun: {
             /** Format: date-time */
             endsAt?: string | null;
@@ -1347,6 +1425,12 @@ export interface components {
             name?: string | null;
             /** Format: date-time */
             startsAt: string;
+        };
+        EventRunResponse: {
+            global?: components["schemas"]["EventPeriodResponse"] | null;
+            jp?: components["schemas"]["EventPeriodResponse"] | null;
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
         };
         ExBlock: {
             /** Format: int64 */
@@ -3227,7 +3311,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: {
                 status?: string;
@@ -4329,6 +4413,57 @@ export interface operations {
                 };
             };
             /** @description No such boss. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every event opened on some server, with all its runs, newest Korean start first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventListResponse"];
+                };
+            };
+        };
+    };
+    detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One event: the list item plus its currencies' bonus students. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDetailResponse"];
+                };
+            };
+            /** @description `code`: `eventNotFound`. */
             404: {
                 headers: {
                     [name: string]: unknown;
