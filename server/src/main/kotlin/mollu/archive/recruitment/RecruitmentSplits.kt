@@ -37,7 +37,10 @@ object RecruitmentSplits {
             // A run of periods ends at an overridden one, which takes the carry and passes none on.
             if (period.split != null || i == periods.lastIndex) {
                 val run = periods.subList(start, i + 1)
-                RecruitmentGems.periods(run.map { it.gems }).zip(run) { computed, p -> results += Result(computed, p.split) }
+                RecruitmentGems.periods(run.map { it.gems }).zip(run) { computed, p ->
+                    results +=
+                        Result(computed, p.split)
+                }
                 start = i + 1
             }
         }

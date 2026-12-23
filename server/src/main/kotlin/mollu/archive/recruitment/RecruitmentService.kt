@@ -375,7 +375,8 @@ class RecruitmentService(
             ticketPulls =
                 typed.sumOf { it.facts.ticketPulls } +
                     results.sumOf {
-                        it.override?.ticketPulls ?: (RecruitmentGems.TICKET_PULLS * it.ticketsUsed + it.otherTicketPulls)
+                        it.override?.ticketPulls
+                            ?: (RecruitmentGems.TICKET_PULLS * it.ticketsUsed + it.otherTicketPulls)
                     },
             freePulls = typed.sumOf { it.facts.freePulls } + results.sumOf { it.override?.freePulls ?: it.freePulls },
             mileageTickets = periods.sumOf { it.mileageTickets ?: 0 },

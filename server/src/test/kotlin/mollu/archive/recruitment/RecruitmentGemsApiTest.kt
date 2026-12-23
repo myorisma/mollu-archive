@@ -111,7 +111,8 @@ class RecruitmentGemsApiTest : TacticDbTest() {
             with(mockMvc.withCsrf())
         }
 
-    private fun list(session: Cookie = member): ResultActionsDsl = mockMvc.get("/api/v1/me/recruitment") { cookie(session) }
+    private fun list(session: Cookie = member): ResultActionsDsl =
+        mockMvc.get("/api/v1/me/recruitment") { cookie(session) }
 
     /** The member's override of a period, as R1b-5's write will store it. */
     private fun override(
@@ -164,7 +165,17 @@ class RecruitmentGemsApiTest : TacticDbTest() {
             val session = memberSessionCookie(insertMember("gems-case-$n"), Role.MEMBER)
             case.pulls.forEachIndexed { i, banners ->
                 banners.forEachIndexed { b, pulls ->
-                    save(if (b == 0) pickups[i] else fes[i], """{"pulls": $pulls}""", session).andExpect { status { isOk() } }
+                    save(
+                        if (b ==
+                            0
+                        ) {
+                            pickups[i]
+                        } else {
+                            fes[i]
+                        },
+                        """{"pulls": $pulls}""",
+                        session,
+                    ).andExpect { status { isOk() } }
                 }
             }
             val last = case.pulls.lastIndex

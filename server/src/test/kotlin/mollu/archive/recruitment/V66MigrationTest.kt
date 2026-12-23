@@ -68,31 +68,41 @@ class V66MigrationTest {
     private fun gemPulls(after: Boolean): Map<Pair<Long, Long>, Int> {
         val records =
             rows(
-                "select r.user_id, b.period_id, r.gem_pulls, r.ticket_pulls, r.free_pulls from $schema.recruitment_records r " +
+                "select r.user_id, b.period_id, r.gem_pulls, r.ticket_pulls, r.free_pulls " +
+                    "from $schema.recruitment_records r " +
                     "join $schema.recruitment_banners b on b.id = r.banner_id " +
                     "join $schema.recruitment_periods p on p.id = b.period_id " +
                     "where p.starts_at >= '2026-11-10 02:00+00' order by r.user_id, p.starts_at, p.id",
             ).map { line -> line.split(" ").map(String::toLong) }
         if (!after) return records.groupBy({ it[0] to it[1] }, { it[2].toInt() }).mapValues { it.value.sum() }
         val splits =
-            rows("select user_id, period_id, gem_pulls, ticket_pulls, free_pulls from $schema.recruitment_period_splits")
-                .map { line -> line.split(" ").map(String::toLong) }
+            rows(
+                "select user_id, period_id, gem_pulls, ticket_pulls, free_pulls from $schema.recruitment_period_splits",
+            ).map { line -> line.split(" ").map(String::toLong) }
                 .associate { (it[0] to it[1]) to RecruitmentSplits.Split(it[2].toInt(), it[3].toInt(), it[4].toInt()) }
-        return records.groupBy { it[0] }.flatMap { (user, rows) ->
-            val periods = rows.groupBy { it[1] }
-            val inputs =
-                periods.map { (period, list) ->
-                    RecruitmentSplits.Period(
-                        RecruitmentGems.Period(
-                            list.map { RecruitmentGems.Banner((it[2] + it[3] + it[4]).toInt(), it[3].toInt(), it[4].toInt()) },
-                        ),
-                        splits[user to period],
-                    )
+        return records
+            .groupBy { it[0] }
+            .flatMap { (user, rows) ->
+                val periods = rows.groupBy { it[1] }
+                val inputs =
+                    periods.map { (period, list) ->
+                        RecruitmentSplits.Period(
+                            RecruitmentGems.Period(
+                                list.map {
+                                    RecruitmentGems.Banner(
+                                        (it[2] + it[3] + it[4]).toInt(),
+                                        it[3].toInt(),
+                                        it[4].toInt(),
+                                    )
+                                },
+                            ),
+                            splits[user to period],
+                        )
+                    }
+                periods.keys.zip(RecruitmentSplits.periods(inputs)) { period, result ->
+                    (user to period) to (result.split?.gemPulls ?: result.computed.paidPulls)
                 }
-            periods.keys.zip(RecruitmentSplits.periods(inputs)) { period, result ->
-                (user to period) to (result.split?.gemPulls ?: result.computed.paidPulls)
-            }
-        }.toMap()
+            }.toMap()
     }
 
     @Test
@@ -109,7 +119,8 @@ class V66MigrationTest {
                         "overriding system value values ($it, 'm$it', 'member', now(), 1, now())"
                 }.toTypedArray(),
             "insert into $schema.recruitment_periods (id, starts_at, ends_at) overriding system value values " +
-                "(1, '2026-10-27 02:00+00', '2026-11-10 02:00+00'), (2, '2026-11-10 02:00+00', '2026-11-24 02:00+00'), " +
+                "(1, '2026-10-27 02:00+00', '2026-11-10 02:00+00'), " +
+                "(2, '2026-11-10 02:00+00', '2026-11-24 02:00+00'), " +
                 "(3, '2026-11-24 02:00+00', '2026-12-08 02:00+00'), (4, '2026-11-03 02:00+00', '2026-11-17 02:00+00')",
             "insert into $schema.recruitment_banners (id, period_id, type, rerun, pickup_student_id, stack_scope, " +
                 "source_url, created_at, updated_at) overriding system value values " +

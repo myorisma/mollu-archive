@@ -46,7 +46,15 @@ class V66__recruitment_split_data : BaseJavaMigration() {
                     statement.executeQuery().use { result ->
                         buildList {
                             while (result.next()) {
-                                add(Row(result.getLong(1), result.getLong(2), result.getInt(3), result.getInt(4), result.getInt(5)))
+                                add(
+                                    Row(
+                                        result.getLong(1),
+                                        result.getLong(2),
+                                        result.getInt(3),
+                                        result.getInt(4),
+                                        result.getInt(5),
+                                    ),
+                                )
                             }
                         }
                     }
@@ -74,7 +82,12 @@ class V66__recruitment_split_data : BaseJavaMigration() {
                     val periods = member.groupBy { it.periodId }
                     val chain = mutableListOf<RecruitmentSplits.Period>()
                     for ((periodId, records) in periods) {
-                        val old = RecruitmentSplits.Split(records.sumOf { it.gem }, records.sumOf { it.ticket }, records.sumOf { it.free })
+                        val old =
+                            RecruitmentSplits.Split(
+                                records.sumOf { it.gem },
+                                records.sumOf { it.ticket },
+                                records.sumOf { it.free },
+                            )
                         val banners =
                             records.map {
                                 val gem = minOf(it.gem + it.ticket, RecruitmentService.PULLS_MAX)
@@ -82,11 +95,17 @@ class V66__recruitment_split_data : BaseJavaMigration() {
                                 RecruitmentGems.Banner(gem + other + it.free, other, it.free)
                             }
                         val period = RecruitmentGems.Period(banners)
-                        val computed = RecruitmentSplits.periods(chain + RecruitmentSplits.Period(period, null)).last().computed
+                        val computed =
+                            RecruitmentSplits
+                                .periods(
+                                    chain + RecruitmentSplits.Period(period, null),
+                                ).last()
+                                .computed
                         val split =
                             RecruitmentSplits.Split(
                                 computed.paidPulls,
-                                RecruitmentGems.TICKET_PULLS * computed.ticketsUsed + banners.sumOf { it.otherTicketPulls },
+                                RecruitmentGems.TICKET_PULLS * computed.ticketsUsed +
+                                    banners.sumOf { it.otherTicketPulls },
                                 banners.sumOf { it.freePulls },
                             )
                         if (split == old) {
