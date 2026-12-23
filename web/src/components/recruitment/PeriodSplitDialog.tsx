@@ -173,8 +173,7 @@ export function PeriodSplitDialog({
           {gems.override && (
             <button
               type="button"
-              className={`${sub.className} rr-split-reset`}
-              style={sub.style}
+              className="text-action rr-split-reset"
               aria-disabled={busy !== null || undefined}
               onClick={() => send('clear')}
             >

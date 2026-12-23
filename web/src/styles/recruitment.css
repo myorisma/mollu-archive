@@ -442,8 +442,9 @@
 }
 
 /* The 직접 고치기 dialog (78.2): 32rem, the screen less 32px when narrow; the three numbers in one
-   column. */
+   column. Its own width is the container of the footer's narrow form. */
 .dialog.rr-split-dialog {
+  container: rrsplit / inline-size;
   width: min(32rem, calc(100% - 2rem));
 }
 
@@ -459,25 +460,27 @@
   font-size: var(--size-xs);
 }
 
-/* The footer (78.2): 계산값으로 되돌리기 at the start, 취소 and 저장 together at the end, one row
-   from 390 up. As the login popup's footer (5.10a) the words are sm; 취소 and 저장 keep 6.5rem, and
-   under a 30rem window all three give up their side room before the row breaks, as the form's (63.5). */
-.rr-split-dialog .dialog-actions > :is(.ig-sub, .ig-final) {
-  flex: 0 1 6.5rem;
-  min-width: 0;
-  padding-inline: 1.25rem;
-  font-size: var(--size-sm);
-  white-space: nowrap;
-}
-
-.rr-split-dialog .dialog-actions > .rr-split-reset {
-  flex: 0 0 auto;
+/* The footer (design, 2026-12-24): 계산값으로 되돌리기 a text action at the start, 취소 and 저장 the
+   only plates, at the end on one row. Under a 26rem dialog the action takes its own row above, its
+   word on the fields' left line, and the two plates share one row in halves; they never stack. */
+.rr-split-reset {
   margin-inline-end: auto;
 }
 
-@media (width < 30rem) {
+@container rrsplit (inline-size < 26rem) {
+  .rr-split-dialog .dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rr-split-dialog .dialog-actions > .rr-split-reset {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-inline: -12px 0;
+  }
+
   .rr-split-dialog .dialog-actions > :is(.ig-sub, .ig-final) {
-    flex: 1 1 auto;
+    min-width: 0;
     padding-inline: var(--space-2);
   }
 }

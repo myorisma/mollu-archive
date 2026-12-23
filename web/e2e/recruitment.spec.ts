@@ -1555,20 +1555,40 @@ async function expectHeadingUnits(page: Page, what: string): Promise<void> {
   expect.soft(found.gap, `${what}: 직접 고치기 on its part's row`).toBeLessThanOrEqual(4);
 }
 
-/** The 직접 고치기 footer: its three buttons on one row (78.2). */
-async function expectFooterRow(page: Page, what: string): Promise<void> {
-  const middles = await page
+/**
+ * The 직접 고치기 footer (design, 2026-12-24): wide, 되돌리기, 취소 and 저장 on one row; narrow, the
+ * action on its own row above, 취소 and 저장 on one row below in equal halves.
+ */
+async function expectFooter(page: Page, what: string, wide: boolean): Promise<void> {
+  const boxes = await page
     .locator('.rr-split-dialog .dialog-actions > button')
     .evaluateAll((buttons) =>
       buttons.map((button) => {
         const rect = button.getBoundingClientRect();
-        return Math.round(rect.top + rect.height / 2);
+        return { middle: rect.top + rect.height / 2, width: rect.width, height: rect.height };
       }),
     );
-  expect.soft(middles.length, `${what}: three buttons`).toBe(3);
+  const sizes = JSON.stringify(boxes);
+  expect.soft(boxes.length, `${what}: three buttons ${sizes}`).toBe(3);
+  const [reset, cancel, save] = boxes;
   expect
-    .soft(Math.max(...middles) - Math.min(...middles), `${what}: one row`)
+    .soft(Math.abs(cancel.middle - save.middle), `${what}: 취소 and 저장 on one row ${sizes}`)
     .toBeLessThanOrEqual(1);
+  expect
+    .soft(Math.abs(cancel.height - save.height), `${what}: one height ${sizes}`)
+    .toBeLessThanOrEqual(1);
+  if (wide) {
+    expect
+      .soft(Math.abs(reset.middle - save.middle), `${what}: one row ${sizes}`)
+      .toBeLessThanOrEqual(1);
+  } else {
+    expect
+      .soft(reset.middle, `${what}: the action above ${sizes}`)
+      .toBeLessThan(cancel.middle - cancel.height / 2);
+    expect
+      .soft(Math.abs(cancel.width - save.width), `${what}: halves ${sizes}`)
+      .toBeLessThanOrEqual(1);
+  }
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -1682,10 +1702,12 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectHeadingUnits(page, `typed ${width} ${scheme}`);
     }
 
-    // At 390 the footer is one row: 되돌리기 at the start, 취소 and 저장 at the end.
+    // At 390 and 320 되돌리기 is on its own row above 취소 and 저장 (design, 2026-12-24).
     await page.setViewportSize({ width: 390, height: 800 });
     await fix.click();
-    await expectFooterRow(page, `390 ${scheme}`);
+    await expectFooter(page, `390 ${scheme}`, false);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expectFooter(page, `320 ${scheme}`, false);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
 
@@ -1703,7 +1725,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(dialog.getByRole('button', { name })).toBeFocused();
     }
     await expectFits(page, 1440, `dialog 1440 ${scheme}`);
-    await expectFooterRow(page, `1440 ${scheme}`);
+    await expectFooter(page, `1440 ${scheme}`, true);
 
     // 계산값으로 되돌리기 clears at once, with no second question.
     await dialog.getByRole('button', { name: '계산값으로 되돌리기' }).click();
