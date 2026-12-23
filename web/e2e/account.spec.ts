@@ -511,7 +511,7 @@ test('a member with a 16-letter name fits a 320px wide screen', async ({ page })
   let widths = await widthsOf(page);
   expect(widths.scrollWidth, 'drawer').toBeLessThanOrEqual(widths.pageWidth);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('main').locator('.home-notice')).toBeVisible();
+  await expect(page.getByRole('main').locator('.home-ongoing-head')).toBeVisible();
   widths = await widthsOf(page);
   expect(widths.scrollWidth, 'home').toBeLessThanOrEqual(widths.pageWidth);
 

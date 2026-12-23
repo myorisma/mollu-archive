@@ -466,8 +466,12 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     render(<App />);
 
     const pickups = await panel('픽업 학생');
+    // direction.md 79.4: "예상" after the title is the shared tag, muted, soft, s.
+    expect(pickups.querySelector('summary .home-pickups-title .plate-tag')?.className).toBe(
+      'plate-tag is-muted is-soft is-s is-plain',
+    );
     // direction.md 77: the run as a tag (m) after "{name} 픽업".
-    expect(pickups.querySelector('summary .plate-tag')?.className).toBe(
+    expect(pickups.querySelector('summary .home-pickup-name .plate-tag')?.className).toBe(
       'plate-tag is-archive is-soft is-m is-plain',
     );
     // 62.7: the name and the tag share one row that does not wrap, so the name is cut first.
