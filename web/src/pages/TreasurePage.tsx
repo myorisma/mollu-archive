@@ -425,6 +425,10 @@ function Legend({ items }: { items: Ready[] }) {
         빈 칸
       </li>
       <li>
+        <span className="tr-top-sample" aria-hidden="true" />
+        추천
+      </li>
+      <li>
         낮음 <span className="tr-scale" aria-hidden="true" /> 높음
       </li>
     </ul>

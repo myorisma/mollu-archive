@@ -128,4 +128,18 @@ describe('TreasurePage', () => {
       0,
     );
   });
+
+  it('shows the top cell in the legend', () => {
+    const { container } = renderPage();
+    type('가로', '3');
+    type('세로', '1');
+    fireEvent.click(screen.getByRole('button', { name: '+ 보물 추가' }));
+    type('보물 A 가로', '2');
+    type('보물 A 세로', '1');
+    const legend = container.querySelector('.tr-board-sec .tr-legend');
+    const top = [...(legend?.querySelectorAll('li') ?? [])].find((li) =>
+      li.querySelector('.tr-top-sample'),
+    );
+    expect(top?.textContent?.trim()).toBe('추천');
+  });
 });

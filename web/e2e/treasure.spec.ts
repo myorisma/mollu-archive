@@ -87,10 +87,12 @@ for (const theme of THEMES) {
       expect.soft(look.fill, `${what}: no sun fill`).not.toBe('rgb(255, 216, 61)');
       await expect(page.getByText('추정')).toHaveCount(0);
 
-      // Cells share the board width; 32px at least from 390 (a 9-column board at 320 shrinks).
+      // Cells share the board width: 32px at least where the board holds nine 32px cells and their
+      // gaps (9 × 32 + 8 × 4 = 320px), 25px at least below that (the accepted pick at 320).
       const cell = await page.locator('.tr-cell').first().boundingBox();
-      if (width >= 390)
-        expect.soft(cell?.width ?? 0, `${what}: cell width`).toBeGreaterThanOrEqual(32);
+      const wrap = await page.locator('.tr-board-wrap').boundingBox();
+      const floor = (wrap?.width ?? 0) >= 9 * 32 + 8 * 4 ? 32 : 25;
+      expect.soft(cell?.width ?? 0, `${what}: cell width`).toBeGreaterThanOrEqual(floor - 0.5);
       if (width <= 390) {
         // No zoom: the 9 cells and their gaps fill the board; each cell is square, its text on one
         // line inside it (about 26px at 320, an accepted pick).
@@ -178,7 +180,11 @@ test('a board with no possible layout says so', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/stories/events/treasure');
   await fillBoard(page, 1, 1, [[2, 1, 1]]);
-  await expect(page.getByText('배치할 수 없습니다. 입력을 확인해 주세요.').first()).toBeVisible();
+  await expect(
+    page.locator('.tr-board-sec .tr-status .hint.error', {
+      hasText: '배치할 수 없습니다. 입력을 확인해 주세요.',
+    }),
+  ).toBeVisible();
 });
 
 test('the empty state, and no request from the page while it is used', async ({ page }) => {
