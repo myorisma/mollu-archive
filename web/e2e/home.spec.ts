@@ -5,10 +5,11 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-  // At the bottom of every screen, and on the home as its guide (direction.md 5.7); never on top.
+  // The h1 is for screen readers only and the notice is the footer's alone (direction.md 79.1).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveClass(/visually-hidden/);
   await expect(page.getByRole('banner').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(page.getByRole('contentinfo').getByText('비공식 팬 사이트')).toBeVisible();
-  await expect(page.getByRole('main').getByText('비공식 팬 사이트')).toBeVisible();
+  await expect(page.getByRole('main').getByText('비공식 팬 사이트')).toHaveCount(0);
   await expect(
     page.getByRole('contentinfo').getByRole('link', { name: '참고 자료' }),
   ).toHaveAttribute('href', '/references');
@@ -34,14 +35,19 @@ test('the screen comes up with the home and the notices', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
-test('with no 몰루 아카이브 소식 entry the home draws no panel and /news shows its heading alone', async ({
+test('the first 몰루 아카이브 소식 entry is a line on the home and a headed notice on /news', async ({
   page,
 }) => {
+  const title = '몰루 아카이브에서 할 수 있는 것';
   for (const width of [375, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브');
-    await expect(page.getByRole('region', { name: '몰루 아카이브 소식' })).toHaveCount(0);
+    const panel = page.getByRole('region', { name: '몰루 아카이브 소식' });
+    await expect(panel.getByRole('link', { name: title })).toHaveAttribute(
+      'href',
+      '/news#2026-12-23-guide',
+    );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
@@ -50,7 +56,16 @@ test('with no 몰루 아카이브 소식 entry the home draws no panel and /news
   await page.goto('/news');
   await expect(page).toHaveTitle('몰루 아카이브 소식 · 몰루 아카이브');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('몰루 아카이브 소식');
-  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveCount(0);
+  const entry = page.getByRole('region', { name: title });
+  await expect(entry.getByRole('heading', { level: 3 })).toHaveText([
+    '둘러보기',
+    '로그인하면',
+    '준비 중이에요',
+  ]);
+  await expect(entry.getByRole('listitem')).toHaveCount(8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 });
 
 test('the references page names the data source and links the font license', async ({ page }) => {

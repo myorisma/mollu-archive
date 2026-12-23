@@ -228,7 +228,6 @@ const PAIRS: { foreground: string; backgrounds: string[]; minimum: number }[] = 
   // A skill piece's kind tab and tag: 12px Bold words on their fill (direction.md 2.6).
   { foreground: '--on-kind-basic', backgrounds: ['--kind-basic'], minimum: 4.5 },
   { foreground: '--on-kind-copy', backgrounds: ['--kind-copy'], minimum: 4.5 },
-  { foreground: '--on-kind-ex', backgrounds: ['--kind-ex'], minimum: 4.5 },
   // The game's type colours (direction.md 2.5): the white word on the fill, and a word on the page
   // surfaces it sits on (paper, surface, fog, ground; never mist, where marks keep 3:1).
   ...TYPES.map((type) => ({
@@ -308,10 +307,6 @@ describe('the 미래시 kind colour', () => {
     expect(setters).not.toContain('.future-next > li');
   });
 
-  it('kind word never wraps', () => {
-    expect(onlyRule('.future-k').get('white-space')).toBe('nowrap');
-  });
-
   it.each(['light', 'dark'] as const)(
     '%s: the text "New" is the page paper on --focus, at least 4.5:1',
     (theme) => {
@@ -325,15 +320,27 @@ describe('the 미래시 kind colour', () => {
     },
   );
 
-  it('words are 35% kind colour over --ink', () => {
-    expect(onlyRule('.future-k').get('color')).toBe(
-      'color-mix(in srgb, var(--kc) 35%, var(--ink))',
-    );
+  it('"Pick Up!" words are one shared .pickup-word class, its dark rule dropping the stroke', () => {
+    // The 미래시 and 내 모집 기록 stand-ins share it (55.1 A, 63.4); each keeps only its size.
+    expect(ROOT.get('--pickup-word')).toBe('#fff');
+    expect(ROOT.get('--pickup-stroke')).toBe('#1c3d6b');
+    const word = onlyRule('.pickup-word');
+    expect(word.get('color')).toBe('var(--pickup-word)');
+    expect(word.get('-webkit-text-stroke')).toBe('4px var(--pickup-stroke)');
+    expect(word.get('paint-order')).toBe('stroke fill');
+    expect(onlyRule(':root[data-theme="dark"] .pickup-word').get('-webkit-text-stroke')).toBe('0');
+    const copies = RULES.filter(
+      (rule) => rule.selector !== '.pickup-word' && rule.declarations.has('-webkit-text-stroke'),
+    ).map((rule) => rule.selector);
+    expect(copies).not.toContain('.pickup-tab.is-text');
+    expect(copies).not.toContain('.rr-pu.is-text');
+    expect(onlyRule('.rr-pu.is-text').get('-webkit-text-stroke-width')).toBe('3px');
   });
 
-  // Review of PR 377: "전술 대회" has a space, and the kind word sits in a flex row (.future-kind).
+  // Review of PR 377: "전술 대회" has a space, and the kind word sits in a flex row (.future-kind);
+  // it is the shared tag now (direction.md 69).
   it('keeps the kind word on one line', () => {
-    expect(onlyRule('.future-k').get('white-space')).toBe('nowrap');
+    expect(onlyRule('.plate-tag').get('white-space')).toBe('nowrap');
   });
 });
 
@@ -505,8 +512,8 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-original: 11px',
-      // The 소식 kind tag (공지, 패치 노트): a kind tag, one of the 11px places (rules 4).
-      '.news-kind: 11px',
+      // The 링크 owner's name, 13px Bold like its links (direction.md 74.1).
+      '.home-links-name: 13px',
       '.home-links a: 13px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
@@ -529,8 +536,7 @@ describe('the type', () => {
       '.future-lane-name: 13px',
       '.future-bar: 13px',
       '.future-mark: 13px',
-      // 제안/문의's kind tag and the 관리 문의 count, 11px Bold (direction.md 66.3, 66.6).
-      '.inquiry-kind: 11px',
+      // The 관리 문의 count, 11px Bold (direction.md 66.6).
       '.nav-badge: 11px',
       // The student detail's variant at 0.75em of the name (direction.md 68.2).
       '.sd-variant: 0.75em',
@@ -577,7 +583,6 @@ describe('the type', () => {
       '.growth-error: var(--size-2xs)',
       // The chip on the locked editor's frame (direction.md 5.8 "Locked editor").
       '.lock-chip: var(--size-2xs)',
-      '.kind-tag: var(--size-2xs)',
       // The tag's name under the student's name on a palette step-tag row (direction.md 36.3).
       '.pal-ex-tag-name: var(--size-2xs)',
       '.palette-note: var(--size-2xs)',
@@ -593,13 +598,9 @@ describe('the type', () => {
       // The home's small lines: the hero's tag, the 예상 mark, the pickup run and costume, the main
       // story's date and link, the birthday tiles' three lines and the link countries (direction.md
       // 62.2–62.9).
-      '.home-hero-tag: var(--size-2xs)',
-      '.home-guess: var(--size-2xs)',
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
-      // The home's server tag, the 메인 스토리 plate's part, and the 공지 게시판 link (direction.md 69,
-      // 71.4, 71.5).
-      '.home-server-tag: var(--size-2xs)',
+      // The 메인 스토리 plate's part and the 공지 게시판 link (direction.md 71.4, 71.5).
       '.home-story-plate small: var(--size-2xs)',
       '.home-story-title: var(--size-2xs)',
       '.home-story-text small: var(--size-2xs)',
@@ -609,10 +610,8 @@ describe('the type', () => {
       '.home-note-count: var(--size-2xs)',
       '.home-note-maint-k: var(--size-2xs)',
       '.home-note-kind: var(--size-2xs)',
-      '.home-note-run: var(--size-2xs)',
       '.home-note-until: var(--size-2xs)',
       '.home-note-sub: var(--size-2xs)',
-      '.home-note-src: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
       '.home-links dt: var(--size-2xs)',
@@ -626,10 +625,6 @@ describe('the type', () => {
       '.portrait-badge: var(--size-2xs)',
       // The 미래시 row's small lines: the date cell's, the kind, the state, the notes and the links (direction.md 43.1).
       '.future-date small: var(--size-2xs)',
-      '.future-k: var(--size-2xs)',
-      '.future-confirmed: var(--size-2xs)',
-      // The next assault's badge (direction.md 43.5).
-      '.future-next-badge: var(--size-2xs)',
       '.future-hint: var(--size-2xs)',
       // The raid card's season chip, 12px Bold (direction.md 52.2).
       '.future-season: var(--size-2xs)',
@@ -671,6 +666,9 @@ describe('the type', () => {
       '.rr-owned: var(--size-2xs)',
       '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
+      // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
+      '.guide-meta: var(--size-2xs)',
+      '@container guide (inline-size < 24rem) .guide-track-zero, .guide-track-text: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).
@@ -908,6 +906,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.home-hero-left font-size: clamp(1.25rem, 2cqi, 1.75rem)',
       '.home-hero.is-scene height: clamp(220px, 36cqi, 440px)',
       '.home-hero.is-scene .home-hero-name font-size: clamp(1.25rem, 2.4cqi, 2.25rem)',
+      // A home pickup group line, at most its side scroller's width (62.7, 77).
+      '.home-pickup-group > .home-pickup-line max-width: 100cqi',
       // The narrow 미래시 raid card's boss, sized and placed in its art box by the face point (52.1).
       '.future-card:not(.is-square-art) .ig-boss --h: calc(100cqh * var(--s, 1))',
       '.future-card:not(.is-square-art) .ig-boss top: max(100cqh - var(--h), min(0px, 50cqh - var(--fy) * var(--h) / 100))',
@@ -3059,5 +3059,39 @@ describe('the record cards (63.4)', () => {
     const name = onlyRule('.page .rr-name');
     expect(name.get('line-height')).toBe('1.2');
     expect(name.get('letter-spacing')).toBe('var(--tracking-short)');
+  });
+});
+
+describe('the home after the user feedback of 2026-12-23', () => {
+  const WIDE = ['@container home (inline-size >= 60rem)'];
+
+  it('puts "12월" right after 이번 달 생일, not at the far end of the head', () => {
+    expect(onlyRule('.home-birthdays > .home-panel-head').get('justify-content')).toBe(
+      'flex-start',
+    );
+  });
+
+  it('makes only the words of an update line its link, not the whole row', () => {
+    expect(onlyRule('.home-updates-lines > li > a').get('justify-self')).toBe('start');
+    expect(onlyRule('.home-note-title').get('justify-self')).toBe('start');
+  });
+
+  it('lays the battle row and the bottom row on the same two columns', () => {
+    const columns = 'minmax(0, 2fr) minmax(0, 1fr)';
+    expect(
+      onlyRule('.home-battle-row:has(> .home-left):has(> .home-stack:not(:empty))', WIDE).get(
+        'grid-template-columns',
+      ),
+    ).toBe(columns);
+    expect(onlyRule('.home-bottom-row', WIDE).get('grid-template-columns')).toBe(columns);
+  });
+
+  it('stretches the left column only while every notice is closed (71.2, 71.6, 79.6)', () => {
+    expect(
+      onlyRule(
+        '.home-battle-row:has(.home-note-toggle[aria-expanded="true"]) > .home-left',
+        WIDE,
+      ).get('align-self'),
+    ).toBe('start');
   });
 });

@@ -14,6 +14,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
+import mollu.archive.jooq.tables.references.STUDENT_KR_RELEASE_DATES
 import mollu.archive.recruitment.AddNewStudents
 import mollu.archive.recruitment.BannerType
 import mollu.archive.recruitment.EventMatchRule
@@ -24,6 +25,7 @@ import mollu.archive.recruitment.StackScope
 import mollu.archive.recruitment.StudentKind
 import mollu.archive.recruitment.WarningCode
 import mollu.archive.report.ReportReason
+import mollu.archive.schedule.CampaignArea
 import mollu.archive.schedule.DungeonType
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastGroup
@@ -52,6 +54,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
@@ -475,6 +478,52 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals(true to "2099-01-01", releasedOn(start))
     }
 
+    /** A stored Korean release date wins over the first pickup, else the first pickup, else none (spec 8). */
+    @Test
+    fun `a stored Korean release date wins over the first pickup banner`() {
+        dsl.execute("truncate recruitment_periods restart identity cascade")
+        val early = recruitmentPeriod("2026-01-01T02:00:00Z")
+        val late = recruitmentPeriod("2026-11-18T02:00:00Z")
+        recruitmentBanner(early, 91001, null)
+        recruitmentBanner(late, 91002, null)
+        recruitmentBanner(early, 91004, null)
+        // Later than 91001's pickup, earlier than 91002's; 91003 has no pickup; 91004 has no row.
+        krReleaseDate(91001, "2026-06-01")
+        krReleaseDate(91002, "2025-03-01")
+        krReleaseDate(91003, "2024-05-05")
+
+        val body = getJson("/api/v1/students")
+        assertEquals(true, body.get("anyReleasedOn").booleanValue())
+        val students = body.get("students").values().associateBy { it.get("id").asInt() }
+        assertEquals("2026-06-01", students.getValue(91001).get("releasedOn").stringValue())
+        assertEquals("2025-03-01", students.getValue(91002).get("releasedOn").stringValue())
+        assertEquals("2024-05-05", students.getValue(91003).get("releasedOn").stringValue())
+        assertEquals("2026-01-01", students.getValue(91004).get("releasedOn").stringValue())
+        // The detail carries the same item, unwrapped.
+        assertEquals("2025-03-01", getJson("/api/v1/students/91002").get("releasedOn").stringValue())
+    }
+
+    @Test
+    fun `stored Korean release dates alone make anyReleasedOn true`() {
+        dsl.execute("truncate recruitment_periods restart identity cascade")
+        krReleaseDate(91003, "2024-05-05")
+
+        val body = getJson("/api/v1/students")
+        assertEquals(true, body.get("anyReleasedOn").booleanValue())
+    }
+
+    private fun krReleaseDate(
+        student: Int,
+        day: String,
+    ) {
+        dsl
+            .insertInto(STUDENT_KR_RELEASE_DATES)
+            .set(STUDENT_KR_RELEASE_DATES.STUDENT_ID, student)
+            .set(STUDENT_KR_RELEASE_DATES.RELEASED_ON, LocalDate.parse(day))
+            .set(STUDENT_KR_RELEASE_DATES.SOURCE_URL, "https://example.com/notice/$student")
+            .execute()
+    }
+
     private fun recruitmentPeriod(start: String): Long {
         val startsAt = OffsetDateTime.parse(start)
         return dsl
@@ -836,6 +885,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     BossAttackType.entries,
                     // A main story chapter's half (spec 6.2 v1.219).
                     MainStoryHalf.entries,
+                    // A campaign entry's areas (spec 6.2 v1.283).
+                    CampaignArea.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
                 // The report reasons (spec 11.4).

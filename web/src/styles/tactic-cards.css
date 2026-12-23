@@ -492,8 +492,7 @@
   }
 
   /* A label tab keeps its edge on the system's canvas, over the face; its number cell and a
-     filled ON stay turned over; a basic skill's and a copy's lose their fill too. A palette row's
-     kind tag keeps an edge round its word. */
+     filled ON stay turned over; a basic skill's and a copy's lose their fill too. */
   .label-tab,
   .label-tab.is-basic,
   .label-tab.is-copy {
@@ -507,10 +506,6 @@
   .label-tab-number {
     background: CanvasText;
     color: Canvas;
-  }
-
-  .kind-tag {
-    border: 1px solid CanvasText;
   }
 
   /* The bubble's tail is a clipped face, which forced colors drop: the bubble's edge stays. */

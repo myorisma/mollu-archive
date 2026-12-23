@@ -439,13 +439,14 @@ for (const theme of THEMES) {
               updateNotes: [],
               updateNews: { kr: [], jp: [] },
               mainStory: { kr, jp: LONG_STORIES.original },
-              tacticalChallengeNext: null,
+              campaigns: [],
             },
           }),
         );
         await page.goto('/');
         const panel = page.locator('.home-story');
-        await expect(panel.locator('.home-story-original')).toHaveText(
+        // The other row's empty original is an aria-hidden spacer that keeps the rows level.
+        await expect(panel.locator('.home-story-original:not([aria-hidden])')).toHaveText(
           'Ex.「ニセ追跡」編 第3章「夢の中の偽列車」',
         );
         // No chapter key art in these rows: the 16:9 plates, never the volume banner (71.4).
@@ -478,7 +479,7 @@ for (const theme of THEMES) {
             wrapped,
             panel: rect(document.querySelector('.home-story'))?.height ?? 0,
             panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
-            region: [...document.querySelectorAll('.home-story .home-server-tag')].map(
+            region: [...document.querySelectorAll('.home-story .home-story-tags .plate-tag')].map(
               (each) => each.textContent,
             ),
           };
@@ -528,6 +529,15 @@ for (const theme of ['light', 'dark'] as const) {
         getComputedStyle(document.querySelector('.home-panel h3') as Element).color,
       ]);
       expect(color).toBe(form === 'main' ? 'rgb(255, 255, 255)' : heading);
+      // direction.md 77: the rerun is a small tag after 이벤트, on the same row, not in the name.
+      const hero = page.locator(`.home-hero.is-${form === 'main' ? 'scene' : form}`).first();
+      const tags = hero.locator('.home-hero-tag .plate-tag');
+      await expect(tags).toHaveText(['이벤트', '복각']);
+      await expect(name).toHaveText('시험 이벤트 하나');
+      const [kind, tag] = await Promise.all([tags.nth(0).boundingBox(), tags.nth(1).boundingBox()]);
+      if (!kind || !tag) throw new Error('the tag row is not drawn');
+      expect(Math.abs(kind.y + kind.height / 2 - (tag.y + tag.height / 2))).toBeLessThan(2);
+      expect(tag.x).toBeGreaterThan(kind.x + kind.width);
     });
   }
 }
@@ -642,6 +652,63 @@ test('the intro opens on a click and stays, and on Enter, not on focus', async (
   await expect(note).toHaveCount(0);
 });
 
+// The user on 2026-12-23: "상단 ? 아이콘: 호버가 아니라 클릭해야 열리도록 / 닫는 범위가 이상함". Hover
+// opens nothing; a press anywhere but the "?" and the bubble closes it, the h1 and the empty end of
+// the title row included (they kept it open: the old "outside" was the whole full-width row).
+test('the intro opens on a press of the "?" only, and closes on a press outside, the "?" or Esc', async ({
+  page,
+}) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/future');
+  const help = page.getByRole('button', { name: '미래시 도움말' });
+  const note = page.getByRole('note');
+  await help.hover();
+  await page.waitForTimeout(400);
+  await expect(note, 'hover opens nothing').toHaveCount(0);
+  await expect(help).toHaveAttribute('aria-expanded', 'false');
+
+  await help.click();
+  await expect(note).toBeVisible();
+  await page.mouse.move(0, 400);
+  await page.waitForTimeout(300);
+  await expect(note, 'leaving keeps it').toBeVisible();
+  await note.click();
+  await expect(note, 'a press in the bubble keeps it').toBeVisible();
+
+  const row = await page.locator('.future-title').boundingBox();
+  const button = await help.boundingBox();
+  if (!row || !button) throw new Error('no title row');
+  expect(row.x + row.width - 20, 'the row runs on past the "?"').toBeGreaterThan(
+    button.x + button.width,
+  );
+  await page.mouse.click(row.x + row.width - 20, row.y + row.height / 2);
+  await expect(note, 'a press on the empty end of the title row closes it').toHaveCount(0);
+
+  await help.click();
+  await page.locator('main h1').click();
+  await expect(note, 'a press on the h1 closes it').toHaveCount(0);
+
+  await help.click();
+  await page.locator('main').click({ position: { x: 5, y: 300 } });
+  await expect(note, 'a press below closes it').toHaveCount(0);
+
+  await help.click();
+  await help.click();
+  await expect(note, 'the "?" again closes it').toHaveCount(0);
+
+  await help.click();
+  await page.keyboard.press('Escape');
+  await expect(note).toHaveCount(0);
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(note).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(note, 'Space closes it').toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(note, 'Space opens it').toBeVisible();
+});
+
 // axe can leave a pair it cannot settle out of its violations, so the kind word's colour is also
 // asserted: the kind colour pulled toward --ink, neither the raw kind colour nor --ink-muted.
 // A base name with no space wider than the 72px cell (53; no real one is): one line ending in "…",
@@ -680,46 +747,6 @@ for (const width of [320, 390, 1280]) {
       expect(Math.round(Number(height))).toBe(15);
     }
     await expectFits(page, width, `the 미래시 at ${width} with a 9-letter name`);
-  });
-}
-
-for (const theme of THEMES) {
-  test(`the kind words are the 35% mix of their kind colour in ${theme}`, async ({ page }) => {
-    if (theme === 'dark') await applyDarkTheme(page);
-    await serveForecast(page);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/future');
-    await waitForRows(page);
-    const result = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      document.body.append(probe);
-      const colour = (css: string) => {
-        probe.style.color = css;
-        return getComputedStyle(probe).color;
-      };
-      const root = getComputedStyle(document.documentElement);
-      const words = [
-        ...document.querySelectorAll<HTMLElement>('.future-row:not(.k-other) .future-k'),
-      ];
-      const out = words.map((word) => {
-        const row = word.closest('.future-row') as HTMLElement;
-        const kind = getComputedStyle(row).getPropertyValue('--kc');
-        return {
-          actual: getComputedStyle(word).color,
-          expected: colour(`color-mix(in srgb, ${kind} 35%, ${root.getPropertyValue('--ink')})`),
-          raw: colour(kind),
-          muted: colour(root.getPropertyValue('--ink-muted')),
-        };
-      });
-      probe.remove();
-      return out;
-    });
-    expect(result.length).toBeGreaterThan(0);
-    for (const word of result) {
-      expect(word.actual).toBe(word.expected);
-      expect(word.actual).not.toBe(word.raw);
-      expect(word.actual).not.toBe(word.muted);
-    }
   });
 }
 
@@ -886,7 +913,7 @@ test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the ki
   expect(await forecast.evaluate((element) => getComputedStyle(element, '::before').opacity)).toBe(
     '0.55',
   );
-  await expect(forecast.locator('.future-confirmed')).toHaveCount(0);
+  await expect(forecast.locator('.plate-tag.is-good')).toHaveCount(0);
 });
 
 // The pickups (43.5 item 6) with the longest names measured: the collaboration students and a
@@ -1396,7 +1423,9 @@ for (const width of [1920, 1280, 390, 320]) {
     await waitForRows(page);
 
     const row = page.locator('.future-row.k-total');
-    await expect(row.locator('.future-next-badge')).toHaveText('다음 총력전');
+    await expect(row.locator('.future-kind .plate-tag.is-info:not(.is-plain)')).toHaveText(
+      '다음 총력전',
+    );
     const link = row.getByRole('link', { name: '이 보스 택틱 보기' });
     await expect(link).toHaveAttribute(
       'href',
@@ -1860,12 +1889,13 @@ for (const width of [1920, 1280, 390, 320]) {
     if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
-    // The four lanes (2026-12-22), each name on one line in the lane column.
+    // The five lanes in the user's order (2026-12-23), each name on one line in the lane column.
     await expect(region.locator('.future-lane-name')).toHaveText([
       '이벤트',
+      '메인 스토리',
       '총력전·대결전',
+      '종합전술시험',
       '제약해제결전',
-      '기타',
     ]);
     const tooWide = await region.locator('.future-lane-name').evaluateAll((names) =>
       names
@@ -1880,7 +1910,7 @@ for (const width of [1920, 1280, 390, 320]) {
     if (width >= 1280) {
       // Each name whole where it fits its bar's days, else cut with "…". The bar that began last
       // week is drawn from the first day with a square left end, its label starting "‹ "; its 8
-      // days fit the name at 1920, and end in "…" at 1280 (123px for 128px).
+      // days fit the name at 1920 and 1280 (the run left the name for a tag, direction.md 77).
       const cut = await region
         .locator('.future-bar-label')
         .evaluateAll((labels) =>
@@ -1888,9 +1918,9 @@ for (const width of [1920, 1280, 390, 320]) {
             .filter((label) => label.scrollWidth > label.clientWidth + 1)
             .map((label) => [label.textContent, getComputedStyle(label).textOverflow]),
         );
-      expect(cut).toEqual(width === 1280 ? [['‹ 시험 이벤트 하나 · 복각', 'ellipsis']] : []);
+      expect(cut).toEqual([]);
       const before = region.locator('.future-bar.is-before').first();
-      await expect(before.locator('.future-bar-label')).toHaveText('‹ 시험 이벤트 하나 · 복각');
+      await expect(before.locator('.future-bar-label')).toHaveText('‹ 시험 이벤트 하나');
       // A square left end that keeps the 3px kind-colour edge.
       expect(
         await before.evaluate((bar) => {
@@ -2090,7 +2120,7 @@ test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane
     expect(under, `scrolled ${scrollLeft}px`).toEqual([]);
   }
   // The bars carry the names, on one line.
-  await expect(band.locator('.future-bar').first()).toContainText('시험 이벤트 하나 · 복각');
+  await expect(band.locator('.future-bar').first()).toContainText('시험 이벤트 하나');
 });
 
 // Design standard 55: each row's pickups in one pink zone labelled "Pick Up!" (40px, half over the
@@ -2307,5 +2337,217 @@ for (const theme of THEMES) {
         return (high + 0.05) / (low + 0.05);
       });
     expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+// direction.md 77: an event name is two single lines, the main name, then the "~…~" subtitle at
+// 14px Medium, muted; the run is a tag in the kind row. Made-up names as long as the longest real
+// ones: line 1 "우리는 오컬트 연구회!", line 2 "~에라의 야망과 정의의 자격~", and the 44-character
+// "Code: BOX …" name (63.0), whose long main name and subtitle are the widest pair.
+const TWO_LINE_NAMES = {
+  longest: { name: '가짜는 오컬트 시험회! ~가짜의 야망과 시험의 자격~', runType: 'rerun' },
+  codeBox: {
+    name: 'Code: BOX 가짜학원에 다가오는 그림자 ~두 가지의 시험과 세 가지 정답~',
+    runType: 'first',
+  },
+  plain: { name: 'Test-Bing!', runType: 'permanent' },
+} as const;
+
+function twoLineForecast() {
+  const forecast = sampleForecast();
+  Object.values(TWO_LINE_NAMES).forEach(({ name, runType }, index) => {
+    forecast.items.push(
+      item({
+        kind: 'event',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-29T02:00:00Z',
+        event: { eventId: 9800 + index, runType, name, bannerUrl: null, enterUrl: null },
+      }),
+    );
+  });
+  return forecast;
+}
+
+for (const theme of THEMES) {
+  for (const width of [1920, 1280, 390, 320]) {
+    test(`at ${width} in ${theme} an event name is two single lines, the subtitle under it`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: twoLineForecast() }));
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      await waitForRows(page);
+      await page.evaluate(() => document.fonts.ready);
+
+      const measure = (eventName: string) =>
+        page.locator('.future-name', { hasText: eventName }).evaluate((element) =>
+          [...element.children].map((line) => {
+            const style = getComputedStyle(line);
+            return {
+              text: line.textContent,
+              lines: line.getClientRects().length,
+              height: line.getBoundingClientRect().height,
+              lineHeight: Number.parseFloat(style.lineHeight),
+              cut: line.scrollWidth > line.clientWidth,
+              size: style.fontSize,
+              weight: style.fontWeight,
+              color: style.color,
+              title: element.getAttribute('title'),
+            };
+          }),
+        );
+      const longest = await measure('가짜는 오컬트 시험회!');
+      const codeBox = await measure('Code: BOX');
+      const plain = await measure('Test-Bing!');
+      console.log(`MEASURE ${width} ${theme}: ${JSON.stringify({ longest, codeBox })}`);
+
+      // The longest real-length pair: two lines, nothing cut, no title; the run in the kind row.
+      expect(longest.map((line) => line.text)).toEqual([
+        '가짜는 오컬트 시험회!',
+        '~가짜의 야망과 시험의 자격~',
+      ]);
+      expect(longest.map((line) => line.cut)).toEqual([false, false]);
+      expect(longest[0].title).toBeNull();
+      expect(longest.map((line) => [line.size, line.weight])).toEqual([
+        ['18px', '700'],
+        ['14px', '500'],
+      ]);
+      expect(longest[1].color).not.toBe(longest[0].color);
+      // Each line is one line, also when cut.
+      for (const line of [...longest, ...codeBox, ...plain]) {
+        expect(line.lines).toBe(1);
+        expect(line.height).toBeLessThan(line.lineHeight * 1.5);
+      }
+
+      // The "Code: BOX …" name: where a line is cut it ends in "…" and the whole name is the title.
+      expect(codeBox.map((line) => line.text)).toEqual([
+        'Code: BOX 가짜학원에 다가오는 그림자',
+        '~두 가지의 시험과 세 가지 정답~',
+      ]);
+      if (codeBox.some((line) => line.cut))
+        expect(codeBox[0].title).toBe(TWO_LINE_NAMES.codeBox.name);
+      else expect(codeBox[0].title).toBeNull();
+
+      // No subtitle: one line, no reserved second line.
+      expect(plain.map((line) => line.text)).toEqual(['Test-Bing!']);
+      const kindRow = (eventName: string) =>
+        page
+          .locator('.future-row', { has: page.locator('.future-name', { hasText: eventName }) })
+          .locator('.future-kind');
+      await expect(kindRow('가짜는 오컬트 시험회!')).toHaveText('이벤트확정복각');
+      await expect(kindRow('Test-Bing!')).toHaveText('이벤트확정상시 개방');
+      await expect(kindRow('Code: BOX')).toHaveText('이벤트확정');
+
+      // No sideways scroll.
+      const scrollX = await page.evaluate(() => {
+        window.scrollTo(9999, window.scrollY);
+        return window.scrollX;
+      });
+      expect(scrollX).toBe(0);
+    });
+  }
+}
+
+// direction.md 77 and 62.7: the home's 픽업 학생 group line reads "{event name} 픽업", then the
+// run's tag on the same row; a long name is cut with "…" (its title whole) before the tag moves.
+for (const width of [390, 320]) {
+  test(`at ${width} the home's pickup group line keeps the rerun tag on the name's row`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const long = 'Code: BOX 가짜학원에 다가오는 그림자 ~두 가지의 시험과 세 가지 정답~';
+    const forecast = sampleForecast();
+    const running = forecast.items.find(
+      (each) => each.kind === 'event' && each.group === 'ongoing',
+    );
+    if (!running?.event) throw new Error('no running event');
+    running.event.name = long;
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const line = page.locator('.home-pickup-line', { hasText: 'Code: BOX' }).first();
+    const name = line.locator('b');
+    await expect(name).toHaveText(`${long} 픽업`);
+    await expect(name).toHaveAttribute('title', `${long} 픽업`);
+    await expect(line.locator('.plate-tag')).toHaveText('복각');
+    const fit = await name.evaluate((element) => ({
+      cut: element.scrollWidth > element.clientWidth,
+      overflow: getComputedStyle(element).textOverflow,
+      lines: element.getClientRects().length,
+    }));
+    expect(fit).toEqual({ cut: true, overflow: 'ellipsis', lines: 1 });
+    const [box, tag, row, scroller] = await Promise.all([
+      name.boundingBox(),
+      line.locator('.plate-tag').boundingBox(),
+      line.boundingBox(),
+      page.locator('.home-pickups-scroll').boundingBox(),
+    ]);
+    if (!box || !tag || !row || !scroller) throw new Error('the group line is not drawn');
+    // The line stays inside the 현재 픽업 panel; the page has no sideways scroll.
+    expect(row.x + row.width).toBeLessThanOrEqual(scroller.x + scroller.width + 0.5);
+    const scrollX = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      return window.scrollX;
+    });
+    expect(scrollX).toBe(0);
+    // The tag 12px after the name, on its row, inside the line.
+    expect(Math.round(tag.x - (box.x + box.width))).toBe(12);
+    expect(Math.abs(tag.y + tag.height / 2 - (box.y + box.height / 2))).toBeLessThan(2);
+    expect(tag.x + tag.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+  });
+}
+
+// 62.7: the 현재 픽업 groups sit side by side and scroll sideways when their portraits are wider
+// than the panel; the cap on a long group line (77) never squeezes a group under its portraits.
+for (const width of [390, 320]) {
+  test(`at ${width} two current pickup groups keep their portraits apart and the scroller scrolls`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const forecast = sampleForecast();
+    const running = forecast.items.find(
+      (each) => each.kind === 'event' && each.group === 'ongoing',
+    );
+    if (!running?.event || !running.pickups[0]) throw new Error('no running event pickup');
+    running.pickups[0].students = [91, 92, 93, 94].map((id) => student(id, `시험학생${id}`));
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-15T02:00:00Z',
+        students: [student(95, '시험학생95')],
+      }),
+    );
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const scroller = page.locator('.home-pickups-scroll');
+    const groups = scroller.locator('.home-pickup-group');
+    await expect(groups).toHaveCount(2);
+    const measured = await scroller.evaluate((element) => {
+      const [first, second] = [...element.querySelectorAll('.home-pickup-group')];
+      const portraits = [...first.querySelectorAll('.portraits > *')];
+      const lastRight = portraits[portraits.length - 1].getBoundingClientRect().right;
+      const secondLeft = second.getBoundingClientRect().left;
+      // Measured before the scroll below moves both.
+      const before = element.scrollLeft;
+      element.scrollLeft = 100;
+      return {
+        count: portraits.length,
+        lastRight,
+        secondLeft,
+        overflows: element.scrollWidth > element.clientWidth,
+        moved: element.scrollLeft > before,
+      };
+    });
+    expect(measured.count).toBe(4);
+    expect(measured.lastRight).toBeLessThanOrEqual(measured.secondLeft);
+    expect(measured.overflows).toBe(true);
+    expect(measured.moved).toBe(true);
   });
 }

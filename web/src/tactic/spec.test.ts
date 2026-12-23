@@ -30,9 +30,9 @@ const FULL: MemberSpec = {
 
 describe('the summary under a student', () => {
   it('is the star and the unique weapon, said in full', () => {
-    expect(specSummary(FULL)).toEqual({ shown: '5성 · 전무 4', spoken: '5성, 전용무기 4성' });
+    expect(specSummary(FULL)).toEqual({ shown: '5성 · 전무 4', spoken: '5성, 전무 4성' });
     expect(specSummary({ star: 3 })).toEqual({ shown: '3성', spoken: '3성' });
-    expect(specSummary({ weaponStar: 2 })).toEqual({ shown: '전무 2', spoken: '전용무기 2성' });
+    expect(specSummary({ weaponStar: 2 })).toEqual({ shown: '전무 2', spoken: '전무 2성' });
   });
 
   it('is nothing with neither, whatever else is written', () => {
@@ -46,7 +46,7 @@ describe('the table’s row', () => {
   it('writes every value in its column', () => {
     expect(specRow(FULL)).toEqual({
       level: '87',
-      star: '5성, 전용무기 4성',
+      star: '5성, 전무 4성',
       weapon: 'Lv60',
       skills: '5/10/10/10',
       equipment: 'T9 T9 T8',
@@ -224,6 +224,14 @@ describe('the ranges', () => {
     const unnamed = content(null);
     delete unnamed.document.parties[0].name;
     expect(fieldPlace(errors[0].field, unnamed)).toBe('파티1 · 학생 스펙');
+  });
+
+  it('name the unique weapon 전무, outside the student detail (user 2026-12-23)', () => {
+    const errors = ruleErrors(content({ star: 5, weaponStar: 5, weaponLevel: 61 }));
+    expect(errors.map((error) => error.text)).toEqual([
+      '전무 성급은 4까지입니다.',
+      '전무 레벨은 60까지입니다.',
+    ]);
   });
 
   it('take the level from 1 to 90', () => {

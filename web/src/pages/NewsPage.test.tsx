@@ -40,7 +40,7 @@ function stubFetch() {
         updateNotes: [],
         updateNews: { kr: [], jp: [] },
         mainStory: { kr: null, jp: null },
-        tacticalChallengeNext: null,
+        campaigns: [],
       }),
   };
   vi.stubGlobal(
@@ -66,6 +66,10 @@ describe('몰루 아카이브 소식 (spec 7, design 50.5)', () => {
       '12월 19일공지열었습니다',
       '12월 10일공지셋째',
     ]);
+    // The kind is the shared tag, muted soft s (direction.md 69).
+    expect(items.map((each) => each.querySelector('.plate-tag')?.className)).toEqual(
+      items.map(() => 'plate-tag is-muted is-soft is-s is-plain'),
+    );
     expect(within(items[1]).getByRole('link').getAttribute('href')).toBe('/news#2026-12-19-open');
     expect(within(block).getByRole('link', { name: '전체 보기 ›' }).getAttribute('href')).toBe(
       '/news',

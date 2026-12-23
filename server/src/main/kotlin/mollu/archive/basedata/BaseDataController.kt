@@ -17,6 +17,7 @@ import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
+import mollu.archive.jooq.tables.references.STUDENT_KR_RELEASE_DATES
 import mollu.archive.schedule.KST
 import mollu.archive.schedule.openEnd
 import mollu.archive.security.AuthClock
@@ -57,8 +58,8 @@ class BaseDataController(
         description = "Every student.",
         content = [MediaContent(schema = Schema(implementation = StudentListResponse::class))],
     )
-    // Five statements (aliases, EX step tags, the pickup banners, the takedown flags, then students):
-    // one snapshot, as for the bosses below.
+    // Six statements (aliases, EX step tags, the pickup banners, the stored release dates, the takedown
+    // flags, then students): one snapshot, as for the bosses below.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun students(): StudentListResponse =
         studentItems(DSL.noCondition()).let { (rows, anyReleasedOn) ->
@@ -163,8 +164,8 @@ class BaseDataController(
     /**
      * The list items that match [where], by ID, with each one's full-body picture (one mapping for
      * GET /students and GET /students/{id}, Step 12 plan 3.1), and whether any student has a
-     * release date. Five statements (aliases, EX step tags, the pickup banners, the takedown flags,
-     * then students); the caller holds one snapshot.
+     * release date. Six statements (aliases, EX step tags, the pickup banners, the stored release
+     * dates, the takedown flags, then students); the caller holds one snapshot.
      */
     private fun studentItems(where: Condition): Pair<List<StudentRow>, Boolean> {
         val aliases =
@@ -192,6 +193,8 @@ class BaseDataController(
                 val day = r.value3()!!.atZoneSameInstant(KST).toLocalDate()
                 listOfNotNull(r.value1(), r.value2()).forEach { releasedOn.merge(it, day, ::minOf) }
             }
+        // A stored Korean release date wins over the first pickup (spec 8).
+        dsl.selectFrom(STUDENT_KR_RELEASE_DATES).fetch().forEach { releasedOn[it.studentId!!] = it.releasedOn!! }
         // The upper-body picture as GET /home and GET /forecast send it, and the full-body one: hidden
         // by a takedown flag.
         val takenDown =
