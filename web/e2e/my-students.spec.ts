@@ -1063,6 +1063,29 @@ for (const theme of ['light', 'dark'] as const)
         test
           .info()
           .annotations.push({ type: `bar spare at ${width}`, description: `${place.spare}px` });
+        // The slack the flush buttons hide: the widest picks row's parts and gaps against the bar's inner width.
+        const slack = await page.evaluate(() => {
+          const bar = document.querySelector('.mys-bar') as HTMLElement;
+          const style = getComputedStyle(bar);
+          const inner =
+            bar.clientWidth -
+            Number.parseFloat(style.paddingLeft) -
+            Number.parseFloat(style.paddingRight);
+          const rows = new Map<number, number[]>();
+          for (const part of document.querySelectorAll('.mys-bar-picks > *')) {
+            const box = part.getBoundingClientRect();
+            if (box.width === 0) continue;
+            const row = Math.round(box.top / 8);
+            rows.set(row, [...(rows.get(row) ?? []), box.width]);
+          }
+          const widest = Math.max(
+            ...[...rows.values()].map(
+              (widths) => widths.reduce((sum, each) => sum + each, 0) + 12 * (widths.length - 1),
+            ),
+          );
+          return `content ${Math.round(widest)}px of inner ${Math.round(inner)}px`;
+        });
+        test.info().annotations.push({ type: `bar picks row at ${width}`, description: slack });
         if (phone) {
           const button = filterButton(page);
           const [over, under] = [await button.boundingBox(), await bar.boundingBox()];
@@ -1109,7 +1132,9 @@ for (const theme of ['light', 'dark'] as const)
         const box = await popup.boundingBox();
         if (phone) {
           // The shared sheet spans the root box: the window less any kept scrollbar room.
-          const root = await page.evaluate(() => document.documentElement.clientWidth);
+          const root = await page.evaluate(() =>
+            Math.round(document.documentElement.getBoundingClientRect().width),
+          );
           test.info().annotations.push({
             type: `sheet at ${width}`,
             description: `sheet ${box?.width}, root ${root}`,
