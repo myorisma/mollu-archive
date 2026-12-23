@@ -74,7 +74,17 @@ function spoken(element: HTMLElement): string {
   return copy.textContent ?? '';
 }
 const cardNames = () => cards().map(spoken);
-const count = () => document.querySelector('.mys-count')?.textContent;
+/** The count beside the panel title (direction.md 82.2). */
+const count = () => document.querySelector('.mys-panel-head .mys-total')?.textContent;
+const panel = () => screen.getByRole('region', { name: '필터 및 정렬' });
+const group = (legend: string) =>
+  [...panel().querySelectorAll('fieldset')].find(
+    (each) => each.querySelector('legend')?.textContent === legend,
+  ) as HTMLElement;
+const box = (name: string) => within(panel()).getByRole('combobox', { name });
+/** The words of the element [box] is named by. */
+const spokenLabel = (box: HTMLElement) =>
+  document.getElementById(box.getAttribute('aria-labelledby') ?? '')?.textContent;
 
 const click = async (element: HTMLElement) => {
   await act(async () => {
@@ -82,19 +92,27 @@ const click = async (element: HTMLElement) => {
     await settle();
   });
 };
+/** Opens a dropdown group's list (82.6). */
+const openBox = async (name: string) => {
+  // The focus moving to it closes any other list, as in the browser.
+  act(() => box(name).focus());
+  await click(box(name));
+  expect(box(name).getAttribute('aria-expanded')).toBe('true');
+};
 
 describe('학생부 (direction.md 68.1)', () => {
   it('shows every student to a guest, 예정 first and marked 예정, each a link', async () => {
     serve(list);
     await open();
     expect(document.title).toBe('학생부 · 몰루 아카이브');
-    expect(count()).toBe('3명 최신순');
+    expect(count()).toBe('3명');
     expect(cardNames()).toEqual(['마바, 예정', '다라(수영복)', '가나']);
-    // The shared tag (direction.md 69), size s, not the pickup band.
+    // The portrait's foot band (the pickup band, 43.5 item 6), not the shared tag (user 2026-12-23).
     expect(
-      [...document.querySelectorAll('.book-card .plate-tag.is-s')].map((tag) => tag.textContent),
+      [...document.querySelectorAll('.book-card .portrait-badge')].map((band) => band.textContent),
     ).toEqual(['예정']);
-    expect(document.querySelector('.book-card .portrait-badge')).toBeNull();
+    expect(document.querySelector('.book-card .plate-tag')).toBeNull();
+    expect(cards()[0].querySelector('.portrait-badge')).not.toBeNull();
     expect(cards().map((link) => link.getAttribute('href'))).toEqual([
       '/students/30',
       '/students/20',
@@ -102,26 +120,99 @@ describe('학생부 (direction.md 68.1)', () => {
     ]);
   });
 
-  it('has no 보유, 보기 방식, ★순, 모집순 or 몰루로그 link', async () => {
+  it('sorts the 폼 a banner does not name by its other 폼 in 최신순, an unknown date last', async () => {
+    // Made-up two-폼 pair: a banner names 42 only.
+    const pair = [
+      student(41, '사아', { linkedStudentId: 42 }),
+      student(42, '사아(변신)', { linkedStudentId: 41, releasedOn: '2024-01-01' }),
+      student(50, '자차'),
+    ];
+    serve(() => Response.json({ students: [...STUDENTS, ...pair], anyReleasedOn: true }));
+    await open();
+    expect(cardNames()).toEqual([
+      '마바, 예정',
+      '사아',
+      '사아(변신)',
+      '다라(수영복)',
+      '가나',
+      '자차',
+    ]);
+  });
+
+  it('has no lead under the h1, and the count beside the panel title in place of the count line', async () => {
+    serve(list);
+    await open();
+    expect(screen.queryByText(/학생을 누르면/)).toBeNull();
+    expect(document.querySelector('.mys-lead, .mys-count')).toBeNull();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    const head = panel.querySelector('.mys-panel-head') as HTMLElement;
+    const total = within(head).getByText('3명');
+    expect(total.getAttribute('aria-live')).toBe('polite');
+    // Title, count, 초기화 in that order on the head row (82.2).
+    await click(within(panel).getByRole('button', { name: /SPECIAL/ }));
+    expect([...head.children].map((each) => each.textContent)).toEqual([
+      '필터 및 정렬',
+      '1명',
+      '초기화',
+    ]);
+    // The head row is outside the groups, which scroll under it.
+    expect(panel.classList).toContain('is-fixed-head');
+    expect(head.nextElementSibling?.classList).toContain('mys-groups');
+  });
+
+  it('keeps the count box while loading', async () => {
+    let release: () => void = () => {};
+    serve(() => new Promise<Response>((done) => (release = () => done(list()))));
+    const router = createMemoryRouter(routes, { initialEntries: ['/students'] });
+    render(<App router={router} />);
+    await screen.findByRole('heading', { level: 1, name: '학생부' });
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    expect(panel.querySelector('.mys-total')?.textContent).toBe('—명');
+    await act(async () => {
+      release();
+      await settle();
+    });
+    expect(panel.querySelector('.mys-total')?.textContent).toBe('3명');
+  });
+
+  it('orders the groups as the user listed them, the last four as dropdowns, and no 보유 or ★순', async () => {
     serve(list);
     await open();
     const panel = screen.getByRole('region', { name: '필터 및 정렬' });
     const legends = [...panel.querySelectorAll('legend')].map((each) => each.textContent);
-    expect(legends).toEqual([
-      '정렬',
-      '클래스',
-      '공격 타입',
-      '방어 타입',
+    expect(legends).toEqual(['정렬', '모집 유형', '클래스', '공격 타입', '방어 타입', '지형 적성']);
+    expect(within(panel).getAllByRole('combobox').map(spokenLabel)).toEqual([
+      '학교',
       '포지션',
       '역할',
-      '학교',
       '무기 종류',
-      '지형 적성',
-      '획득 유형',
     ]);
+    // The dropdowns come after the plates.
+    const lastPlate = [...panel.querySelectorAll('fieldset')].at(-1) as HTMLElement;
+    for (const box of within(panel).getAllByRole('combobox'))
+      expect(
+        lastPlate.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     const sorts = within(panel.querySelector('fieldset') as HTMLElement).getAllByRole('button');
     expect(sorts.map((each) => each.textContent)).toEqual(['최신순', '이름순']);
     expect(screen.queryByText('몰루로그에서 가져오기')).toBeNull();
+    expect(screen.queryByText('획득 유형')).toBeNull();
+  });
+
+  it('gives 통상, 한정 and 페스 the colours of 내 모집 기록, 배포 and 아카이브 the plain look', async () => {
+    serve(list);
+    await open();
+    const kinds = within(group('모집 유형')).getAllByRole('button');
+    expect(kinds.map((each) => each.textContent)).toEqual([
+      '통상',
+      '한정',
+      '페스',
+      '배포',
+      '아카이브',
+    ]);
+    expect(
+      kinds.map((each) => [...each.classList].find((c) => c.startsWith('book-recruit-')) ?? null),
+    ).toEqual(['book-recruit-regular', 'book-recruit-limited', 'book-recruit-fes', null, null]);
   });
 
   it('keeps the filters and the order in the address, in place of the entry', async () => {
@@ -133,7 +224,7 @@ describe('학생부 (direction.md 68.1)', () => {
     expect(router.state.location.search).toBe('?sort=name&class=special');
     expect(router.state.historyAction).toBe('REPLACE');
     expect(cardNames()).toEqual(['다라(수영복)']);
-    expect(count()).toBe('1명 이름순');
+    expect(count()).toBe('1명');
   });
 
   it('reads the filters from the address, a short alias too', async () => {
@@ -203,7 +294,7 @@ describe('학생부 (direction.md 68.1)', () => {
     expect(cardNames()).toHaveLength(3);
   });
 
-  it('puts an icon on every part of the type, role and 지형 적성 groups, and the emblem on 학교', async () => {
+  it('puts an icon on every part of the type and 지형 적성 groups, and on the 학교 and 역할 rows', async () => {
     const each = (keys: readonly string[], base: string) =>
       Object.fromEntries(keys.map((key) => [key, `/i/${base}/${key}.png`]));
     serve(list, {
@@ -212,86 +303,71 @@ describe('학생부 (direction.md 68.1)', () => {
       tacticRole: each(['dealer', 'tanker', 'healer', 'supporter', 'vehicle'], 'role'),
       terrain: each(['street', 'outdoor', 'indoor'], 'terrain'),
       school: { Abydos: '/i/school/abydos.png' },
-      aptitude: each(['ss', 's', 'a', 'b', 'c', 'd'], 'mood'),
     });
     await open();
-    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    const group = (legend: string) =>
-      [...panel.querySelectorAll('fieldset')].find(
-        (each) => each.querySelector('legend')?.textContent === legend,
-      ) as HTMLElement;
-    for (const legend of ['공격 타입', '방어 타입', '역할', '지형 적성']) {
+    for (const legend of ['공격 타입', '방어 타입', '지형 적성']) {
       const parts = within(group(legend)).getAllByRole('button');
       expect(parts.length).toBeGreaterThan(1);
       for (const part of parts)
-        expect(
-          part.querySelector('.game-icon, img'),
-          `${legend} ${part.textContent}`,
-        ).not.toBeNull();
+        expect(part.querySelector('.game-icon'), `${legend} ${part.textContent}`).not.toBeNull();
     }
-    expect(within(group('지형 적성')).getAllByRole('button')).toHaveLength(9);
-    const emblem = within(group('학교')).getByRole('button', { name: '아비도스' });
+    expect(
+      within(group('지형 적성'))
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['시가지', '야외', '실내']);
+    await openBox('역할');
+    for (const row of screen.getAllByRole('option'))
+      expect(row.querySelector('.game-icon'), row.textContent ?? '').not.toBeNull();
+    await openBox('학교');
+    const emblem = screen.getByRole('option', { name: '아비도스' });
     expect(emblem.querySelector('.game-icon')?.getAttribute('style')).toContain('abydos.png');
+    // A missing emblem leaves the word alone.
+    expect(screen.getByRole('option', { name: '트리니티' }).textContent).toBe('트리니티');
   });
 
-  it('shows the word alone where a 학교 or 지형 적성 picture is missing', async () => {
-    serve(list);
-    await open();
-    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    expect(within(panel).getByRole('button', { name: '트리니티' }).textContent).toBe('트리니티');
-    expect(within(panel).getByRole('button', { name: 'SS' }).textContent).toBe('SS');
-  });
-
-  it('offers a 학교 chip per school in the list, and filters by 학교, 무기 종류 and 획득 유형', async () => {
+  it('offers a 학교 row per school in the list, and filters by 학교, 무기 종류 and 모집 유형', async () => {
     serve(list);
     const router = await open();
-    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    const schoolGroup = [...panel.querySelectorAll('fieldset')].find(
-      (each) => each.querySelector('legend')?.textContent === '학교',
-    ) as HTMLElement;
-    expect(
-      within(schoolGroup)
-        .getAllByRole('button')
-        .map((each) => each.textContent),
-    ).toEqual(['아비도스', '트리니티']);
-    await click(within(panel).getByRole('button', { name: '아비도스' }));
+    await openBox('학교');
+    expect(screen.getAllByRole('option').map((each) => each.textContent)).toEqual([
+      '아비도스',
+      '트리니티',
+    ]);
+    await click(screen.getByRole('option', { name: '아비도스' }));
     expect(router.state.location.search).toBe('?school=Abydos');
     expect(cardNames()).toEqual(['가나']);
-    await click(within(panel).getByRole('button', { name: '아비도스' }));
-    await click(within(panel).getByRole('button', { name: 'AR 돌격소총' }));
+    // Several picks: the list stays open.
+    await click(screen.getByRole('option', { name: '트리니티' }));
+    expect(box('학교').textContent).toBe('아비도스 외 1');
+    expect(cardNames()).toEqual(['다라(수영복)', '가나']);
+    await click(screen.getByRole('option', { name: '아비도스' }));
+    await click(screen.getByRole('option', { name: '트리니티' }));
+    expect(box('학교').textContent).toBe('전체');
+    await openBox('무기 종류');
+    await click(screen.getByRole('option', { name: 'AR 돌격소총' }));
+    expect(box('무기 종류').textContent).toBe('AR');
     expect(cardNames()).toEqual(['다라(수영복)']);
-    await click(within(panel).getByRole('button', { name: 'AR 돌격소총' }));
-    await click(within(panel).getByRole('button', { name: '통상' }));
+    await click(screen.getByRole('option', { name: 'AR 돌격소총' }));
+    await click(within(group('모집 유형')).getByRole('button', { name: '통상' }));
     expect(router.state.location.search).toBe('?kind=regular');
     expect(cardNames()).toEqual(['가나']);
   });
 
-  it('filters by 지형 적성 in its three cases and says which applies', async () => {
+  it('filters 지형 적성 by the best aptitude, several terrains at once', async () => {
     serve(list);
     const router = await open();
-    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    const note = () => panel.querySelector('.book-note')?.textContent;
-    expect(note()).toBe('지형을 고르면 그 지형의 적성으로 거릅니다.');
-    // A terrain alone: S or better there.
-    await click(within(panel).getByRole('button', { name: '시가지' }));
+    const terrain = (name: string) => within(group('지형 적성')).getByRole('button', { name });
+    // 가나 is best outdoors (SS), 다라 in the street (S); 마바 has no aptitude.
+    await click(terrain('시가지'));
     expect(cardNames()).toEqual(['다라(수영복)']);
-    expect(note()).toBe('시가지에서 S 이상');
-    // One terrain at a time.
-    await click(within(panel).getByRole('button', { name: '야외' }));
-    expect(within(panel).getByRole('button', { name: '시가지' }).getAttribute('aria-pressed')).toBe(
-      'false',
-    );
-    // A terrain and ranks: those ranks there.
-    await click(within(panel).getByRole('button', { name: 'B' }));
-    expect(router.state.location.search).toBe('?terrain=outdoor&rank=b');
-    expect(cardNames()).toEqual(['다라(수영복)']);
-    expect(note()).toBe('야외에서 B');
-    // Ranks alone: that rank on any terrain.
-    await click(within(panel).getByRole('button', { name: '야외' }));
+    await click(terrain('야외'));
+    expect(router.state.location.search).toBe('?terrain=street&terrain=outdoor');
     expect(cardNames()).toEqual(['다라(수영복)', '가나']);
-    expect(note()).toBe('어느 지형이든 B');
+    await click(terrain('시가지'));
+    expect(cardNames()).toEqual(['가나']);
     // The panel's 초기화 lets go of the new groups too.
-    await click(within(panel).getByRole('button', { name: '초기화' }));
+    await click(within(panel()).getByRole('button', { name: '초기화' }));
     expect(router.state.location.search).toBe('');
     expect(cardNames()).toHaveLength(3);
   });
@@ -299,34 +375,33 @@ describe('학생부 (direction.md 68.1)', () => {
   it('keeps the new groups through a reload of the address', async () => {
     serve(list);
     const router = await open();
-    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    await click(within(panel).getByRole('button', { name: '야외' }));
-    await click(within(panel).getByRole('button', { name: 'SS' }));
-    await click(within(panel).getByRole('button', { name: 'SG 샷건' }));
+    await click(within(group('지형 적성')).getByRole('button', { name: '야외' }));
+    await openBox('무기 종류');
+    await click(screen.getByRole('option', { name: 'SG 샷건' }));
     const address = `/students${router.state.location.search}`;
-    expect(address).toBe('/students?weapon=SG&terrain=outdoor&rank=ss');
+    expect(address).toBe('/students?terrain=outdoor&weapon=SG');
     cleanup();
     serve(list);
     await open(address);
-    const again = screen.getByRole('region', { name: '필터 및 정렬' });
     expect(cardNames()).toEqual(['가나']);
-    for (const name of ['야외', 'SS', 'SG 샷건'])
-      expect(within(again).getByRole('button', { name }).getAttribute('aria-pressed')).toBe('true');
-    expect(again.querySelector('.book-note')?.textContent).toBe('야외에서 SS');
+    expect(
+      within(group('지형 적성')).getByRole('button', { name: '야외' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(box('무기 종류').textContent).toBe('SG');
   });
 
-  it('draws a long school name short, the full name its accessible name and title', async () => {
+  it('draws a long school name short in its row and box, the full name the row name and title', async () => {
     const list = [...STUDENTS, student(40, '사차', { school: 'Tokiwadai' })];
     serve(() => Response.json({ students: list, anyReleasedOn: true }));
     await open();
-    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    const chip = within(panel).getByRole('button', { name: '토키와다이 중학교' });
-    expect(spoken(chip)).toBe('토키와다이 중학교');
-    expect(chip.querySelector('[aria-hidden="true"]')?.textContent).toBe('토키와다이');
-    expect(chip.getAttribute('title')).toBe('토키와다이 중학교');
-    expect(
-      within(panel).getByRole('button', { name: '아비도스' }).getAttribute('title'),
-    ).toBeNull();
+    await openBox('학교');
+    const row = screen.getByRole('option', { name: '토키와다이 중학교' });
+    expect(spoken(row)).toBe('토키와다이 중학교');
+    expect(row.querySelector('[aria-hidden="true"]')?.textContent).toBe('토키와다이');
+    expect(row.getAttribute('title')).toBe('토키와다이 중학교');
+    expect(screen.getByRole('option', { name: '아비도스' }).getAttribute('title')).toBeNull();
+    await click(row);
+    expect(box('학교').textContent).toBe('토키와다이');
   });
 
   it('drops an address school no student has once the list is in, in place of the entry', async () => {
@@ -337,14 +412,13 @@ describe('학생부 (direction.md 68.1)', () => {
     expect(cardNames()).toEqual(['가나']);
   });
 
-  it('names the two 지형 적성 plates, the rule line their description', async () => {
+  it('lets go of the grades of an older address', async () => {
     serve(list);
-    await open();
-    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
-    const note = panel.querySelector('.book-note') as HTMLElement;
-    for (const name of ['지형', '적성 등급']) {
-      const plate = within(panel).getByRole('group', { name });
-      expect(plate.getAttribute('aria-describedby')).toBe(note.id);
-    }
+    const router = await open('/students?terrain=indoor&rank=b');
+    // 실내 alone: nobody here is best indoors.
+    expect(screen.getByText('조건에 맞는 학생이 없습니다.')).toBeTruthy();
+    await click(screen.getByRole('button', { name: '필터 초기화' }));
+    expect(router.state.location.search).toBe('');
+    expect(within(group('지형 적성')).getAllByRole('button')).toHaveLength(3);
   });
 });

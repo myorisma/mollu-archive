@@ -191,6 +191,19 @@ sealed interface ScheduleEntryInput {
         override val afterMaintenance: Boolean?,
     ) : ScheduleEntryInput
 
+    @JsonTypeName("campaign")
+    @Schema(name = "CampaignEntry")
+    data class Campaign(
+        override val startsAt: String,
+        /** Required: a campaign period has an end. */
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        /** One or more, distinct. */
+        val areas: List<CampaignArea>,
+        /** 2 to 9 ("3배" = 3). */
+        val multiplier: Int,
+    ) : ScheduleEntryInput
+
     @JsonTypeName("other")
     @Schema(name = "OtherEntry")
     data class Other(
@@ -294,6 +307,10 @@ sealed interface ScheduleEntryInput {
                     Maintenance(startsAt, endsAt, afterMaintenance)
                 }
 
+                is CampaignDetails -> {
+                    Campaign(startsAt, endsAt, afterMaintenance, details.areas, details.multiplier)
+                }
+
                 is OtherDetails -> {
                     Other(startsAt, endsAt, afterMaintenance, details.label)
                 }
@@ -314,6 +331,7 @@ val ScheduleEntryInput.kind: ScheduleKind
             is ScheduleEntryInput.Pickup -> ScheduleKind.PICKUP
             is ScheduleEntryInput.TacticalChallenge -> ScheduleKind.TACTICAL_CHALLENGE
             is ScheduleEntryInput.Maintenance -> ScheduleKind.MAINTENANCE
+            is ScheduleEntryInput.Campaign -> ScheduleKind.CAMPAIGN
             is ScheduleEntryInput.Other -> ScheduleKind.OTHER
         }
 

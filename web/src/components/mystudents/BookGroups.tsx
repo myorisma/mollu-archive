@@ -1,49 +1,37 @@
-import { useId } from 'react';
-import type { Icons } from '../../api';
-import { TERRAIN_LABELS } from '../../labels';
+import { TACTIC_ROLE_LABELS, TERRAIN_LABELS } from '../../labels';
 import { toggled } from '../../myStudents';
 import {
   type BookFilter,
-  RANKS,
-  type Rank,
   RECRUIT_KINDS,
-  rankLabel,
   type SchoolChip,
   TERRAINS,
-  terrainNote,
   WEAPON_TYPES,
 } from '../../studentBook';
+import { MultiDropdown } from '../Dropdown';
 import { maskStyle, TerrainIcon, useIcons } from '../GameIcons';
 import { usePicture } from '../StudentFace';
-import { TogglePlate } from '../TogglePlate';
-import { Group } from './StudentFilters';
+import {
+  AttackTypeGroup,
+  ClassGroup,
+  DefenseTypeGroup,
+  EnglishWords,
+  Group,
+  POSITIONS,
+  RoleIcon,
+  TACTIC_ROLES,
+} from './StudentFilters';
 
-// 학생부's groups after 역할 (Step 12 plan A2.1 item 3; direction.md 68.1; the mock
-// `book-filters`): 학교, 무기 종류, 지형 적성, 획득 유형.
+// 학생부's groups under the rule (direction.md 82.3, the user's order): 모집 유형, 클래스, 공격 타입,
+// 방어 타입, 지형 적성 as plates, then 학교, 포지션, 역할, 무기 종류 as multi-pick dropdowns (82.6).
 
-/**
- * shortcut: the aptitude mood icons have no address in `GET /icons`; until they do, a rank shows
- * its word alone.
- */
-type BookIcons = Icons & { aptitude?: Partial<Record<Rank, string | null>> };
-
-const useBookIcons = () => useIcons() as BookIcons | null;
-
-/** A school's emblem (`GET /icons` `school`) as a mask in the part's text colour (68.1), or nothing. */
+/** A school's emblem (`GET /icons` `school`) as a mask in the row's text colour (68.1), or nothing. */
 function SchoolEmblem({ school }: { school: string }) {
   const url = usePicture(useIcons()?.school?.[school]);
   if (!url) return null;
   return <span className="game-icon is-large" style={maskStyle(url)} aria-hidden="true" />;
 }
 
-/** A rank's mood icon in its own colours (68.1), or nothing. */
-function RankIcon({ rank }: { rank: Rank }) {
-  const url = usePicture(useBookIcons()?.aptitude?.[rank]);
-  if (!url) return null;
-  return <img className="book-rank-icon" src={url} alt="" width={20} height={20} />;
-}
-
-/** [schools]: the 학교 chips of the loaded list (`bookSchools`). */
+/** [schools]: the 학교 rows of the loaded list (`bookSchools`). */
 export function BookGroups({
   filter,
   set,
@@ -53,84 +41,99 @@ export function BookGroups({
   set: (part: Partial<BookFilter>) => void;
   schools: readonly SchoolChip[];
 }) {
-  const noteId = useId();
   return (
     <>
       <Group
-        legend="학교"
-        perRow={3}
-        parts={schools.map(({ value, label, full }) => ({
+        legend="모집 유형"
+        // 통상, 한정 and 페스 pressed in 내 모집 기록's colours (82.4); 배포 and 아카이브 plain.
+        parts={RECRUIT_KINDS.map(({ value, label }) => ({
           value,
-          // A short label is drawn; the full name is read and shown on hover. The drawn label cuts
-          // with "…" rather than spill if a fallback font or rounding makes it wider than its part.
-          label:
-            full === label ? (
-              <span className="book-school-label">{label}</span>
-            ) : (
-              <>
-                <span className="book-school-label" aria-hidden="true">
-                  {label}
-                </span>
-                <span className="visually-hidden">{full}</span>
-              </>
-            ),
-          title: full === label ? undefined : full,
-          className: 'book-school',
-          icon: <SchoolEmblem school={value} />,
+          label,
+          className:
+            value === 'regular' || value === 'limited' || value === 'fes'
+              ? `book-recruit-${value}`
+              : undefined,
         }))}
-        isOn={(value) => filter.schools.includes(value)}
-        onPress={(value) => set({ schools: toggled(filter.schools, value) })}
-      />
-      <Group
-        legend="무기 종류"
-        perRow={4}
-        parts={WEAPON_TYPES.map(({ value, ko }) => ({
-          value,
-          label: (
-            <>
-              <span lang="en">{value}</span> <span className="visually-hidden">{ko}</span>
-            </>
-          ),
-        }))}
-        isOn={(value) => filter.weaponTypes.includes(value)}
-        onPress={(value) => set({ weaponTypes: toggled(filter.weaponTypes, value) })}
-      />
-      <fieldset className="mys-group book-terrain">
-        <legend className="mys-legend">지형 적성</legend>
-        <TogglePlate
-          role="group"
-          aria-label="지형"
-          aria-describedby={noteId}
-          parts={TERRAINS.map((value) => ({
-            value,
-            label: TERRAIN_LABELS[value],
-            icon: <TerrainIcon terrain={value} size={20} />,
-          }))}
-          isOn={(value) => filter.terrain === value}
-          onPress={(value) => set({ terrain: filter.terrain === value ? null : value })}
-        />
-        <TogglePlate
-          role="group"
-          aria-label="적성 등급"
-          aria-describedby={noteId}
-          parts={RANKS.map((value) => ({
-            value,
-            label: <span lang="en">{rankLabel(value)}</span>,
-            icon: <RankIcon rank={value} />,
-          }))}
-          isOn={(value) => filter.ranks.includes(value)}
-          onPress={(value) => set({ ranks: toggled(filter.ranks, value) })}
-        />
-        <p id={noteId} className="book-note">
-          {terrainNote(filter.terrain, filter.ranks)}
-        </p>
-      </fieldset>
-      <Group
-        legend="획득 유형"
-        parts={RECRUIT_KINDS}
         isOn={(value) => filter.recruitKinds.includes(value)}
         onPress={(value) => set({ recruitKinds: toggled(filter.recruitKinds, value) })}
       />
+      <ClassGroup filter={filter} set={set} />
+      <AttackTypeGroup filter={filter} set={set} />
+      <DefenseTypeGroup filter={filter} set={set} />
+      <Group
+        legend="지형 적성"
+        parts={TERRAINS.map((value) => ({
+          value,
+          label: TERRAIN_LABELS[value],
+          icon: <TerrainIcon terrain={value} size={20} />,
+        }))}
+        isOn={(value) => filter.terrains.includes(value)}
+        onPress={(value) => set({ terrains: toggled(filter.terrains, value) })}
+      />
+      {/* Two a row where the panel has 20rem, one under it (82.6). */}
+      <div className="book-dropdowns">
+        <div className="book-dropdown-grid">
+          <MultiDropdown
+            label="학교"
+            values={filter.schools}
+            options={schools.map(({ value, label, full }) => ({
+              value,
+              name: label,
+              // A short name is drawn; the full one is read and shown on hover.
+              label: (
+                <>
+                  <SchoolEmblem school={value} />
+                  {full === label ? (
+                    label
+                  ) : (
+                    <>
+                      <span aria-hidden="true">{label}</span>
+                      <span className="visually-hidden">{full}</span>
+                    </>
+                  )}
+                </>
+              ),
+              title: full === label ? undefined : full,
+            }))}
+            onChange={(schools) => set({ schools })}
+          />
+          <MultiDropdown
+            label="포지션"
+            values={filter.positions}
+            options={POSITIONS.map(({ value, en, ko }) => ({
+              value,
+              name: en,
+              label: <EnglishWords en={en} ko={ko} />,
+            }))}
+            onChange={(positions) => set({ positions })}
+          />
+          <MultiDropdown
+            label="역할"
+            values={filter.tacticRoles}
+            options={TACTIC_ROLES.map((value) => ({
+              value,
+              name: TACTIC_ROLE_LABELS[value],
+              label: (
+                <>
+                  <RoleIcon role={value} />
+                  {TACTIC_ROLE_LABELS[value]}
+                </>
+              ),
+            }))}
+            onChange={(tacticRoles) => set({ tacticRoles })}
+          />
+          <MultiDropdown
+            label="무기 종류"
+            values={filter.weaponTypes}
+            options={WEAPON_TYPES.map(({ value, ko }) => ({
+              value,
+              name: value,
+              label: <EnglishWords en={value} ko={ko} />,
+            }))}
+            onChange={(weaponTypes) => set({ weaponTypes })}
+          />
+        </div>
+      </div>
     </>
   );
 }

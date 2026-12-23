@@ -21,6 +21,7 @@ enum class ScheduleKind(
     PICKUP("pickup"),
     TACTICAL_CHALLENGE("tactical_challenge"),
     MAINTENANCE("maintenance"),
+    CAMPAIGN("campaign"),
     OTHER("other"),
     ;
 
@@ -41,6 +42,19 @@ enum class EventRunType(
     companion object {
         fun fromCode(code: String): EventRunType? = codeOf<EventRunType>(code)
     }
+}
+
+/** A `campaign` entry's area (spec 6.2 v1.283; the codes of the input format). */
+enum class CampaignArea(
+    override val code: String,
+) : BaseDataCode {
+    MISSION_NORMAL("mission_normal"),
+    MISSION_HARD("mission_hard"),
+    BOUNTY("bounty"),
+    COMMISSION("commission"),
+    SCHEDULE("schedule"),
+    SCRIMMAGE("scrimmage"),
+    ACCOUNT_EXP("account_exp"),
 }
 
 /** A pickup's `runType`: the student's first pickup in that region, or a later one. */

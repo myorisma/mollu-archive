@@ -7,6 +7,7 @@ import {
   type ReportReason,
   type ReportStatus,
 } from '../api';
+import { Tag } from '../components/Tag';
 import { shownTitle } from '../components/tactic/TacticHead';
 import { errorMessage } from '../errorMessages';
 import { shortClockText } from '../tactic/format';
@@ -161,8 +162,10 @@ function ReportedTactic({ tactic, status }: { tactic: AdminReportedTactic; statu
       {reports.length > 0 && (
         <ul className="report-chips">
           {reasonCounts(reports).map(({ reason, count }) => (
-            <li key={reason} className="report-chip">
-              {reasonName(reason)} {count}
+            <li key={reason}>
+              <Tag tone="muted" look="soft">
+                {reasonName(reason)} {count}
+              </Tag>
             </li>
           ))}
         </ul>

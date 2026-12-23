@@ -1,0 +1,380 @@
+/* ---- The guide pages, template "안내" (direction.md 72.8) ---- */
+
+/* The container; the grid is its child, since a container query never styles its own box. */
+.guide {
+  container: guide / inline-size;
+}
+
+.guide-in {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* The whole frame is the container; the article stays 40rem at most at every width. */
+.page > .guide {
+  max-width: none;
+}
+
+.guide-head,
+.guide-contents,
+.guide-body {
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.page .guide-head h1 {
+  margin: 0 0 var(--space-2);
+}
+
+.guide-lead {
+  margin: 0;
+  font-size: var(--size-sm);
+}
+
+.guide-meta {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+}
+
+/* Contents: links that wrap as wholes above the article (44px each). */
+.guide-contents ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-contents a {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--link);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.guide-contents a:hover {
+  border-color: var(--line-strong);
+  color: var(--link-hover);
+}
+
+/* From a 64rem container: an 11rem contents column beside the article, the pair centred. */
+@container guide (inline-size >= 64rem) {
+  .guide-in {
+    grid-template-columns: 11rem minmax(0, 40rem);
+    column-gap: var(--space-5);
+    justify-content: center;
+  }
+
+  .guide-head,
+  .guide-body {
+    grid-column: 2;
+  }
+
+  .guide-contents {
+    position: sticky;
+    top: var(--space-5);
+    grid-row: 2;
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .guide-contents ol {
+    display: grid;
+    gap: 0;
+  }
+
+  .guide-contents a {
+    width: 100%;
+    border: 0;
+    border-inline-start: 3px solid var(--line);
+    background: none;
+    padding-inline: 10px 6px;
+  }
+
+  .guide-contents a:hover {
+    border-inline-start-color: var(--link);
+  }
+}
+
+.guide-body {
+  display: grid;
+  gap: var(--space-7);
+  line-height: 1.7;
+}
+
+.guide-section {
+  display: grid;
+  gap: var(--space-3);
+  scroll-margin-top: var(--space-5);
+}
+
+.page .guide-section h2 {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--line);
+  font-size: var(--size-md);
+}
+
+.guide-section ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 1.25em;
+}
+
+.guide-section p {
+  margin: 0;
+}
+
+/* 한눈에 보기: two cards, side by side from 36rem. */
+.guide-compare {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@container guide (inline-size >= 36rem) {
+  .guide-compare {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.guide-card {
+  padding: 14px 16px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+}
+
+/* The rule now: a 4px top edge. */
+.guide-card.is-now {
+  border-top: 4px solid var(--link);
+}
+
+.guide-card h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-md);
+}
+
+.guide-card dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.guide-card dt {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.guide-card dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Terms: the word never wraps. */
+.guide-terms {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-xs);
+}
+
+.guide-terms th,
+.guide-terms td {
+  padding: var(--space-2) 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.guide-terms thead th {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.guide-terms tbody th {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* A track: marks on a line from 0; each mark's place is --at. */
+.guide-track {
+  margin: 0;
+  padding: 34px 20px var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--mist);
+}
+
+/* Line and marks are borders, so they stay in forced colours; square ends (no pill). */
+.guide-track-line {
+  position: relative;
+  height: 0;
+  margin-bottom: 30px;
+  border-top: 6px solid var(--link);
+}
+
+.guide-track-zero,
+.guide-track-text {
+  position: absolute;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.guide-track-zero {
+  top: 8px;
+  left: 0;
+  transform: translateX(-50%);
+}
+
+.guide-track-mark {
+  position: absolute;
+  top: -12px;
+  left: var(--at);
+  width: 0;
+  height: 18px;
+  border-inline-start: 3px solid var(--ink);
+  transform: translateX(-50%);
+}
+
+.guide-track-text {
+  top: 22px;
+  left: -1.5px;
+  transform: translateX(-50%);
+}
+
+/* Two marks: both labels above the line; the last ends at its mark. */
+.guide-track.is-two .guide-track-text {
+  top: auto;
+  bottom: 22px;
+}
+
+.guide-track.is-two .guide-track-mark:last-child .guide-track-text {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+/* Marks close together: labels above and below in turn. */
+.guide-track.is-alternate .guide-track-mark:nth-child(odd) .guide-track-text {
+  top: auto;
+  bottom: 22px;
+}
+
+@container guide (inline-size < 36rem) {
+  .guide-track.is-two .guide-track-mark:nth-child(2) .guide-track-text {
+    top: 22px;
+    bottom: auto;
+  }
+
+  .guide-track.is-two .guide-track-zero {
+    display: none;
+  }
+}
+
+/* Under 24rem the labels go to 2xs, and the close marks take three rows (below, above, higher
+   above) by their place in the row of marks (the 0 is the first child): two rows cannot keep
+   130/150/170 and 330/350/370 apart by 8px in that width (design and review on PR 418). */
+@container guide (inline-size < 24rem) {
+  .guide-track-zero,
+  .guide-track-text {
+    font-size: var(--size-2xs);
+    line-height: 1.25;
+  }
+
+  .guide-track.is-alternate {
+    padding-top: 62px;
+  }
+
+  .guide-track.is-alternate .guide-track-mark:nth-child(3n + 2) .guide-track-text {
+    top: 22px;
+    bottom: auto;
+  }
+
+  .guide-track.is-alternate .guide-track-mark:nth-child(3n) .guide-track-text {
+    top: auto;
+    bottom: 22px;
+  }
+
+  .guide-track.is-alternate .guide-track-mark:nth-child(3n + 1) .guide-track-text {
+    top: auto;
+    bottom: 42px;
+  }
+}
+
+.guide-track-caption {
+  margin-inline: -8px;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.guide-example {
+  padding: 10px 12px;
+  border-inline-start: 4px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--mist);
+}
+
+/* 공식 안내: one row per page, the site above the title. */
+.guide-section ul.guide-links {
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.guide-link {
+  display: grid;
+  gap: 2px;
+  min-height: 2.75rem;
+  padding: 10px 14px;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+  color: var(--link);
+}
+
+.guide-link:hover {
+  color: var(--link-hover);
+}
+
+.guide-link-site {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.guide-link-title {
+  font-weight: 700;
+}
+
+/* ---- The links to the guide from 내 모집 기록 (72.8) ---- */
+
+/* The h1 row's group: the guide link, then 기록하기; it wraps under the h1 whole. */
+.rr-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.text-action.rr-guide-link {
+  font-size: var(--size-xs);
+}
+
+/* The bubble's last line (72.5). */
+.text-action.inline-help-more {
+  justify-self: start;
+  margin-inline-start: -12px;
+  font-size: var(--size-xs);
+}

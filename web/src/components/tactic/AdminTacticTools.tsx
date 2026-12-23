@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, hideTactic, suspendMember, unhideTactic } from '../../api';
+import { ApiError, hideTactic, resetDisplayName, suspendMember, unhideTactic } from '../../api';
 import { errorMessage } from '../../errorMessages';
+import { towards } from '../../tactic/particles';
 import { useGameButton } from '../GameButton';
 import { ReasonDialog } from '../ReasonDialog';
 import { useToast } from '../Toast';
 
 /**
  * The admin's row on a tactic they did not write (direction.md 66.6; spec 11.4): "숨기기" or
- * "숨김 풀기", and "작성자 글쓰기 정지", small white `ig-sub` buttons. 숨기기 and 정지 open the 59.2
- * dialogs, which hold the red button, with an empty reason; 숨김 풀기 goes at once. The result is a
+ * "숨김 풀기", "작성자 글쓰기 정지" and "작성자 닉네임 초기화" (75.1), small white `ig-sub` buttons. 숨기기 and 정지 open the 59.2
+ * dialogs, which hold the red button, with an empty reason (초기화: "부적절한 닉네임"); 숨김 풀기 goes at once. The result is a
  * done toast; a failure stays under the row.
  */
 export function AdminTacticTools({
   publicId,
   authorId,
   authorName,
+  authorAdmin,
   hidden,
   onHiddenChanged,
 }: {
@@ -22,11 +24,13 @@ export function AdminTacticTools({
   /** The author's member ID, which the read gives the admin only. */
   authorId: number | undefined;
   authorName: string;
+  /** The read says so to the admin; 작성자 닉네임 초기화 is left out then (75.1). */
+  authorAdmin: boolean;
   hidden: boolean;
   onHiddenChanged: (hidden: boolean) => void;
 }) {
   const toast = useToast();
-  const [asking, setAsking] = useState<'hide' | 'suspend' | null>(null);
+  const [asking, setAsking] = useState<'hide' | 'suspend' | 'rename' | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   // 숨기기 and 숨김 풀기 take each other's place: one ref, and after a change the focus goes to the
@@ -39,6 +43,7 @@ export function AdminTacticTools({
     hideButton.current?.focus();
   }, [hidden]);
   const suspendButton = useRef<HTMLButtonElement>(null);
+  const renameButton = useRef<HTMLButtonElement>(null);
   const plain = useGameButton('sub', { small: true });
   const author = `${authorName} 선생님`;
 
@@ -96,6 +101,18 @@ export function AdminTacticTools({
             작성자 글쓰기 정지
           </button>
         )}
+        {authorId !== undefined && !authorAdmin && (
+          <button
+            ref={renameButton}
+            type="button"
+            className={plain.className}
+            style={plain.style}
+            aria-haspopup="dialog"
+            onClick={() => setAsking('rename')}
+          >
+            작성자 닉네임 초기화
+          </button>
+        )}
       </p>
       {failure && (
         <p role="alert" className="error">
@@ -150,6 +167,33 @@ export function AdminTacticTools({
             }
             setAsking(null);
             toast('done', `${author}의 글쓰기를 정지했습니다.`);
+            return null;
+          }}
+        />
+      )}
+      {asking === 'rename' && authorId !== undefined && (
+        <ReasonDialog
+          title="이 회원의 닉네임을 초기화할까요?"
+          line="닉네임이 블평과 숫자 네 자리(예: 블평4821)로 바뀝니다. 예전 닉네임은 관리 기록에만 남고 되돌릴 수 없습니다. 회원은 내 정보에서 새 닉네임을 정할 수 있습니다."
+          label="초기화 이유 (회원에게 그대로 보입니다)"
+          missing="초기화 이유를 적어 주세요."
+          initial="부적절한 닉네임"
+          confirm="초기화"
+          confirming="초기화하는 중"
+          returnFocus={renameButton}
+          onCancel={() => setAsking(null)}
+          onConfirm={async (reason) => {
+            let renamed: string;
+            try {
+              renamed = (await resetDisplayName(authorId, reason)).displayName;
+            } catch (error: unknown) {
+              if (error instanceof ApiError && error.code === 'adminNotSuspendable') {
+                return '관리자의 닉네임은 초기화할 수 없습니다.';
+              }
+              return errorMessage(error, '초기화하지 못했습니다.');
+            }
+            setAsking(null);
+            toast('done', `${author}의 닉네임을 ${towards(renamed)} 바꿨습니다.`);
             return null;
           }}
         />
