@@ -561,13 +561,21 @@ test('the stack field labels stay on one line on a phone', async ({ page }) => {
 const STAT_TEXTS =
   '.rr-stats :is(dt, h3, .rr-stat-pulls, .plate-tag, strong, small, .rr-stat-sum dd, .rr-stat-results dd)';
 
-/** Every match on one line: its text boxes all overlap (63.3, 63.5). */
+/**
+ * Every match on one line: its text boxes all overlap (63.3, 63.5). Text for screen readers only
+ * (`.visually-hidden`, clipped to 1px) is never drawn, so it is left out.
+ */
 async function linesOf(page: Page, selector: string): Promise<string[]> {
   return page.locator(selector).evaluateAll((cells) =>
     cells.map((cell) => {
-      const range = document.createRange();
-      range.selectNodeContents(cell);
-      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const rects: DOMRect[] = [];
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest('.visually-hidden')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 0));
+      }
       const oneLine =
         Math.max(...rects.map((rect) => rect.top)) < Math.min(...rects.map((rect) => rect.bottom));
       return `${cell.textContent}: ${oneLine ? 1 : 'more'}`;
