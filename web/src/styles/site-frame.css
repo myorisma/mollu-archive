@@ -487,7 +487,7 @@
 
 /*
  * The beta tag after an item's name (direction.md 86.3): 6px from the word, the word cutting
- * itself short with an ellipsis before the tag ever wraps. A tile holds it under the name, out of flow, so the icon and name stay on the row line. The
+ * itself short with an ellipsis before the tag ever wraps. A tile holds it as a tab on its top edge, out of flow, so the icon and name stay on the row line. The
  * folded rail's icons show no tag; a flyout's item names carry it.
  */
 .frame-label {
@@ -504,10 +504,10 @@
 
 [data-nav="tiles"] .frame-nav-group[data-group="top"] .frame-beta {
   position: absolute;
-  inset-block-end: 3px;
-  inset-inline-start: 50%;
+  inset-block-start: -9px;
+  inset-inline-end: 0;
+  z-index: 1;
   margin: 0;
-  translate: -50% 0;
 }
 
 @media (width >= 64rem) {

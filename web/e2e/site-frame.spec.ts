@@ -899,3 +899,78 @@ for (const role of ['guest', 'member'] as const) {
     }
   });
 }
+
+// The beta tag on a tile (direction.md 86.3): no menu item is flagged yet, so the markup SiteFrame
+// renders for a beta item is put into a real tile, and its place is measured.
+for (const [width, inDrawer] of [
+  [1920, false],
+  [390, true],
+  [320, true],
+] as const) {
+  test(`at ${width} a beta tag on a tile touches neither its icon nor its name, is not clipped, and moves nothing`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    let scope: Locator;
+    if (inDrawer) {
+      await menuButton(page).click();
+      scope = page.locator('.frame-drawer');
+    } else {
+      scope = sideOf(page);
+    }
+    await expect(scope.locator('[data-group="top"] a')).toHaveCount(4);
+    const measure = () =>
+      scope.evaluate((root) => {
+        const tiles = [...root.querySelectorAll<HTMLElement>('[data-group="top"] a')];
+        const tile = tiles[1];
+        const rect = (el: Element) => el.getBoundingClientRect();
+        const icon = rect(tile.querySelector('.frame-nav-icon') as Element);
+        const label = rect(tile.querySelector('.frame-word') as Element);
+        const tag = tile.querySelector('.frame-beta .plate-tag');
+        const tagRect = tag ? rect(tag) : null;
+        const meets = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        // Every ancestor that clips must hold the whole tag.
+        let clipped = false;
+        if (tagRect) {
+          for (let el = tile.parentElement; el; el = el.parentElement) {
+            const { overflowX, overflowY } = getComputedStyle(el);
+            if (overflowX === 'visible' && overflowY === 'visible') continue;
+            const box = rect(el);
+            if (
+              tagRect.top < box.top - 0.5 ||
+              tagRect.bottom > box.bottom + 0.5 ||
+              tagRect.left < box.left - 0.5 ||
+              tagRect.right > box.right + 0.5
+            )
+              clipped = true;
+          }
+        }
+        return {
+          iconTop: icon.top,
+          neighbourIconTop: rect(tiles[0].querySelector('.frame-nav-icon') as Element).top,
+          hitsIcon: tagRect ? meets(tagRect, icon) : null,
+          hitsLabel: tagRect ? meets(tagRect, label) : null,
+          clipped,
+          tagAboveTile: tagRect ? rect(tile).top - tagRect.top : null,
+        };
+      });
+    const before = await measure();
+    await scope.evaluate((root) => {
+      const tile = root.querySelectorAll('[data-group="top"] a')[1];
+      tile.querySelector('.frame-word')?.classList.add('frame-label');
+      tile.insertAdjacentHTML(
+        'beforeend',
+        '<span class="frame-beta"><span class="plate-tag is-info is-soft is-s is-plain" aria-hidden="true"><span class="plate-tag-word">beta</span></span></span>',
+      );
+    });
+    const after = await measure();
+    expect(after.iconTop).toBe(before.iconTop);
+    expect(after.iconTop).toBe(after.neighbourIconTop);
+    expect(after.hitsIcon).toBe(false);
+    expect(after.hitsLabel).toBe(false);
+    expect(after.clipped).toBe(false);
+    expect(after.tagAboveTile).toBeGreaterThan(0);
+  });
+}
