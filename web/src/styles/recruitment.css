@@ -850,7 +850,41 @@
 .rr-fields {
   display: flex;
   flex-wrap: wrap;
+  /* A field's error under it must not stretch or drop its neighbour. */
+  align-items: flex-start;
   gap: var(--space-3) var(--space-4);
+}
+
+/* "티켓·무료 나눠 적기" (72.1): as wide as its words, 44px tall, with the 12px line chevron (29.2)
+   that turns over when the fold is open. */
+.rr-fold {
+  width: fit-content;
+  gap: var(--space-2);
+}
+
+.rr-fold::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("../assets/fold-chevron.svg") center / contain no-repeat;
+}
+
+.rr-fold[aria-expanded="true"]::after {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rr-fold::after {
+    transition: rotate 0.2s ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .rr-fold::after {
+    forced-color-adjust: none;
+    background-color: LinkText;
+  }
 }
 
 .rr-number {
@@ -1469,6 +1503,8 @@
   font: inherit;
   text-align: center;
   cursor: pointer;
+  /* Room for the 2px ring at 2px offset when arrowing scrolls a tile into view. */
+  scroll-margin: 4px;
 }
 
 .rr-tile:focus-visible {
@@ -1651,7 +1687,8 @@
   justify-content: space-between;
   gap: 14px 8px;
   margin: 0;
-  padding: 10px 2px 2px;
+  /* 4px at the sides and bottom: the tile and 픽업 rings (2px outline, 2px offset) are not cut. */
+  padding: 10px 4px 4px;
   list-style: none;
 }
 

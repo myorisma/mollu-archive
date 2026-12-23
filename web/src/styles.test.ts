@@ -1030,6 +1030,28 @@ describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
   });
 });
 
+describe('the ★3 picker grid', () => {
+  it('leaves room at its sides and bottom for the focus and 픽업 rings of its edge tiles', () => {
+    const px = (value: string | undefined) => Number.parseFloat(value ?? '0');
+    const ring = (selector: string) => {
+      const rule = onlyRule(selector);
+      return px(rule.get('outline')?.split(' ')[0]) + px(rule.get('outline-offset'));
+    };
+    const needed = Math.max(ring('.rr-tile:focus-visible'), ring('.rr-spick-pickup'));
+    // padding: top [right [bottom [left]]]
+    const [top, right = top, bottom = top, left = right] = (
+      onlyRule('.rr-spick-grid').get('padding') ?? ''
+    )
+      .split(' ')
+      .map(px);
+    expect(needed).toBeGreaterThan(0);
+    expect(
+      Math.min(right, bottom, left),
+      `padding ${top} ${right} ${bottom} ${left}`,
+    ).toBeGreaterThanOrEqual(needed);
+  });
+});
+
 describe('the 시작 스킬 band on a phone (direction.md 27)', () => {
   it('keeps its two lines inside the toggle height', () => {
     const phone = ['@media (width < 48rem)'];
