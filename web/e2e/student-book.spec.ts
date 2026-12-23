@@ -384,6 +384,11 @@ for (const width of [1920, 1280, 390, 320])
     // The count is read out as the filters change, in the sheet too (82.2).
     await expect(head.locator('.mys-total')).toHaveAttribute('aria-live', 'polite');
     await expect(head.locator('.mys-total')).not.toHaveAttribute('aria-hidden', /.*/);
+    // Its width is kept while loading ("—명" to "30명"): at least its min-width, in the sheet too.
+    const kept = await head.locator('.mys-total').evaluate((e) => {
+      return e.getBoundingClientRect().width >= parseFloat(getComputedStyle(e).minWidth) - 0.5;
+    });
+    expect(kept, 'count at least its min-width').toBe(true);
     // Each word of the head row on one line, nothing past the row.
     const wrapped = await head.evaluate((row) => {
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);

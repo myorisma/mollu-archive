@@ -60,7 +60,9 @@
   overflow-y: auto;
 }
 
+/* Inline in the title, the count would drop its min-width: a box keeps it ("—명" to "30명"). */
 .dialog.mys-sheet.is-fixed-head > .dialog-title > .mys-total {
+  display: inline-block;
   margin-inline-start: 0;
 }
 
