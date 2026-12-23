@@ -575,6 +575,8 @@ describe('the type', () => {
       '.student-figure: var(--size-2xs)',
       // The editor's copy warning under a card's memo (direction.md 5.8).
       '.copy-warning: var(--size-2xs)',
+      // A changed code's key hint in its label row, so it takes no line (direction.md 65.1).
+      '.namecard-code-keys: var(--size-2xs)',
       // The growth table's name: the variant line and the 조력자 badge's letter (direction.md 32.2).
       '.growth-name-variant: var(--size-2xs)',
       '.growth-assist: var(--size-2xs)',
