@@ -24,11 +24,15 @@
   margin-top: var(--space-6);
 }
 
-/* Vertical cards on the grid of the rules §8 exception, its minimum 19.5rem (312px, design, so a
-   1280 window keeps 3 columns with a 15px scrollbar): 4 / 3 / 3 / 1 at 1920 / 1440 / 1280 / 390. */
+/* Vertical cards on the grid of the rules §8 exception: at least 19rem (304px, design, so a 1280
+   window keeps 3 columns with a 15px scrollbar) and at most 4 a row: 4 / 3 / 3 / 1 at
+   1920 / 1440 / 1280 / 390. */
 .ev-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19.5rem), 1fr));
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(19rem, (100% - 3 * var(--space-4)) / 4)), 1fr)
+    );
   gap: var(--space-4);
   margin: var(--space-3) 0 0;
   padding: 0;

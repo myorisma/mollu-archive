@@ -148,9 +148,9 @@ for (const theme of THEMES) {
         if (size) expect.soft(Math.abs(size.width / size.height - 16 / 9), what).toBeLessThan(0.02);
       }
       if (width !== 320) {
-        // 19.5rem (312px) tracks with 16px gaps, with a 15px scrollbar gutter: 1280 has about 977px
-        // of content and 3 need 968 (9px spare); 1440 has 4 at 1296 out of reach; 1920 has the
-        // 1600px frame and 5 need 1624 (4 fit).
+        // 19rem (304px) tracks with 16px gaps: 3 need 944px, under the 1280 list box with the
+        // sidebar and the 15px gutter; 1440 cannot hold 4 (1264); the 1600px frame at 1920 would
+        // hold 5 (1584), so the track is at least a quarter of the row: 4 at most.
         const expected = { 390: 1, 1280: 3, 1440: 3, 1920: 4 }[width];
         expect.soft(await columns(page), `${what}: columns`).toBe(expected);
       }
