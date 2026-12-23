@@ -59,8 +59,8 @@ data class StudentResponse(
     /** SchaleDB `Position`; null until the import has it. */
     val position: Position?,
     /**
-     * 출시일 (my students plan 3): the KST date of the start of the earliest started recruitment banner
-     * with the student as a pickup; null without one (the permanent roster, or banners not loaded yet).
+     * 출시일 (spec 8): the stored Korean release date, else the KST date of the start of the earliest
+     * started recruitment banner with the student as a pickup; null without either.
      */
     val releasedOn: LocalDate?,
     /** The initial ★ (spec 6.2 `star_grade`, 1–3): 내 모집 기록's ★3 picker. Null until the import has it. */
