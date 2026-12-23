@@ -78,6 +78,7 @@ class Coupons(
         val noticeDate = ScheduleDraftCheck.parseDate(draft.noticeDate)
         if (noticeDate == null) refuse(ScheduleReason.INVALID_DATE, "/noticeDate")
         if (draft.coupons.isEmpty()) refuse(ScheduleReason.NO_ENTRIES, "/coupons")
+        if (draft.coupons.size > MAX_COUPONS) refuse(ScheduleReason.INVALID_VALUE, "/coupons")
 
         val seen = mutableSetOf<String>()
         val checked =
@@ -106,9 +107,9 @@ class Coupons(
                 if (startsAt != null && endsAt != null && !endsAt.isAfter(startsAt)) {
                     refuse(ScheduleReason.END_NOT_AFTER_START, "$at/endsAt")
                 }
-                if (coupon.rewards.isEmpty()) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards")
+                if (coupon.rewards.size !in 1..MAX_REWARDS) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards")
                 coupon.rewards.forEachIndexed { i, reward ->
-                    if (reward.amount < 1) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards/$i/amount")
+                    if (reward.amount !in 1..MAX_AMOUNT) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards/$i/amount")
                     val labelOk =
                         if (reward.item == CouponRewardItem.OTHER) {
                             reward.label != null && MainStoryDetails.isText(reward.label, MAX_LABEL)
@@ -366,6 +367,11 @@ class Coupons(
          * Unique and matched without case (`lower(code)`, AI pick); kept as typed for the screen.
          */
         val CODE = Regex("^[A-Za-z0-9]{1,32}$")
+
+        /** Coupons in one draft, rewards in one coupon, and a reward's amount: generous caps (AI pick). */
+        const val MAX_COUPONS = 50
+        const val MAX_REWARDS = 10
+        const val MAX_AMOUNT = 1_000_000
 
         /** An `other` reward's label (design standard 89.7). */
         const val MAX_LABEL = 20
