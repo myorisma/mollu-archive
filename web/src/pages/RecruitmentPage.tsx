@@ -19,6 +19,7 @@ import { IgField } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { GuideLink } from '../components/recruitment/GuideLink';
 import { PeriodExchanges } from '../components/recruitment/PeriodExchanges';
+import { PeriodSplitDialog } from '../components/recruitment/PeriodSplitDialog';
 import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
@@ -182,6 +183,65 @@ function RecruitmentScreen() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The period heading C's line (direction.md 78.2, design 2026-12-24): the parts in order, each one
+ * line, a wrap only between parts. The last part and 「직접 고치기」 are one unit, so the action never
+ * sits alone on a row; with only the total and the wide-only 청휘석, both go with it.
+ */
+function PeriodHeadLine({
+  head,
+  onFix,
+}: {
+  head: NonNullable<ReturnType<typeof periodGemsText>>;
+  onFix: (button: HTMLButtonElement) => void;
+}) {
+  const fix = (
+    <button
+      type="button"
+      className="text-action rr-period-fix"
+      onClick={(event) => onFix(event.currentTarget)}
+    >
+      직접 고치기
+    </button>
+  );
+  const pulls = <span className="rr-nowrap">{head.pulls}</span>;
+  const gems = (
+    <span className="rr-period-gems">
+      {' '}
+      <span className="rr-nowrap">· {head.gems}</span>
+    </span>
+  );
+  const typed = head.typed && <span className="rr-quiet rr-nowrap">직접 입력한 값</span>;
+  const left = head.left && (
+    <span className="rr-nowrap">
+      · <span className="rr-period-left">{head.left}</span>
+    </span>
+  );
+  const last = left || typed;
+  // The fix button keeps one place in the tree whatever the parts are, so the focus can come back
+  // to it after a save changes them (React would remount it otherwise).
+  return (
+    <span className="rr-period-mileage">
+      {last && (
+        <>
+          {pulls}
+          {gems}
+          {typed && left && <> {typed}</>}{' '}
+        </>
+      )}
+      <span className="rr-nowrap">
+        {last || (
+          <>
+            {pulls}
+            {gems}
+          </>
+        )}
+        {fix}
+      </span>
+    </span>
   );
 }
 
@@ -560,6 +620,10 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
       toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
     }
   }
+  // 직접 고치기 (78.2): the period whose dialog is open, and its button to take the focus back.
+  const [fixing, setFixing] = useState<number | null>(null);
+  const fixOpener = useRef<HTMLButtonElement | null>(null);
+  const fixed = data.list.periods.find((period) => period.id === fixing);
   const [query, setQuery] = useState('');
   const periods = useMemo(() => filterPeriods(data.list.periods, query), [data, query]);
   // The rule goes before the first period under the old rule, when records show on both sides (85.1).
@@ -610,28 +674,13 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
               <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
                 <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
                 {head && (
-                  // 78.2 C: each part keeps to one line; a wrap falls only between parts.
-                  <span className="rr-period-mileage">
-                    <span className="rr-nowrap">{head.pulls}</span>
-                    <span className="rr-period-gems">
-                      {' '}
-                      <span className="rr-nowrap">· {head.gems}</span>
-                    </span>
-                    {head.typed && (
-                      <>
-                        {' '}
-                        <span className="rr-quiet rr-nowrap">직접 입력한 값</span>
-                      </>
-                    )}
-                    {head.left && (
-                      <>
-                        {' '}
-                        <span className="rr-nowrap">
-                          · <span className="rr-period-left">{head.left}</span>
-                        </span>
-                      </>
-                    )}
-                  </span>
+                  <PeriodHeadLine
+                    head={head}
+                    onFix={(button) => {
+                      fixOpener.current = button;
+                      setFixing(period.id);
+                    }}
+                  />
                 )}
                 {!head && points && (
                   <span className="rr-period-mileage is-points">
@@ -669,6 +718,15 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
           </Fragment>
         );
       })}
+      {fixed?.gems && (
+        <PeriodSplitDialog
+          period={fixed}
+          gems={fixed.gems}
+          returnFocus={fixOpener}
+          onList={onList}
+          onClose={() => setFixing(null)}
+        />
+      )}
     </section>
   );
 }

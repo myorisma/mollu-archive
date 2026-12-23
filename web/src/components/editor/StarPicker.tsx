@@ -76,7 +76,7 @@ function usePhone(): boolean {
 }
 
 /** The two star sprites as custom properties, each only while its picture is there and loads. */
-function useSprites() {
+export function useSprites() {
   const icons = useIcons();
   const star = usePicture(icons?.spec.star);
   const weapon = usePicture(icons?.spec.weaponStar);

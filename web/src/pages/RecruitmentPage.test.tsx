@@ -220,7 +220,7 @@ describe('the list', () => {
 
     expect(main.textContent).toContain('12월 8일 ~ 12월 22일');
     expect(main.querySelector('.rr-period-mileage')?.textContent).toBe(
-      '기록한 모집 100회 · 청휘석 6,000개',
+      '기록한 모집 100회 · 청휘석 6,000개직접 고치기',
     );
     const card = within(main).getByRole('article', { name: '학생가(수영복)' });
     expect(
@@ -261,7 +261,7 @@ describe('the list', () => {
     await open('/me/recruitment');
     const main = screen.getByRole('main');
     const line = main.querySelector('.rr-period-mileage');
-    expect(line?.textContent).toBe('기록한 모집 200회 · 청휘석 19,200개');
+    expect(line?.textContent).toBe('기록한 모집 200회 · 청휘석 19,200개직접 고치기');
     // The 청휘석 part is its own span, hidden under a 40rem list by a container query.
     expect(line?.querySelector('.rr-period-gems')?.textContent).toBe(' · 청휘석 19,200개');
     // The split moved to the 직접 고치기 dialog; n = 0 hides 남은 티켓; no typed mark.
@@ -276,7 +276,7 @@ describe('the list', () => {
     onePeriod({ gems: gems({ carriedOut: 1, leftTickets: 1 }) });
     await open('/me/recruitment');
     const line = screen.getByRole('main').querySelector('.rr-period-mileage');
-    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 · 남은 티켓 1장');
+    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 · 남은 티켓 1장직접 고치기');
     expect(line?.querySelector('.rr-period-left')?.textContent).toBe('남은 티켓 1장');
   });
 
@@ -287,13 +287,15 @@ describe('the list', () => {
         gems: 7200,
         carriedIn: 1,
         mileageEarned: 2,
+        // The server's n (plan 5.7 P2): 1 carried in + 2 earned − 2 typed.
+        leftTickets: 1,
         override: { gemPulls: 60, ticketPulls: 20, freePulls: 30 },
       }),
     });
     await open('/me/recruitment');
     const main = screen.getByRole('main');
     expect(main.querySelector('.rr-period-mileage')?.textContent).toBe(
-      '기록한 모집 110회 · 청휘석 7,200개 직접 입력한 값 · 남은 티켓 1장',
+      '기록한 모집 110회 · 청휘석 7,200개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
     );
     // The mark in 2xs --ink-muted (.rr-quiet), one space after, not one more "·" part.
     const mark = main.querySelector('.rr-period-mileage .rr-quiet');
@@ -312,7 +314,7 @@ describe('the list', () => {
     });
     await open('/me/recruitment');
     const line = screen.getByRole('main').querySelector('.rr-period-mileage');
-    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 직접 입력한 값');
+    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 직접 입력한 값직접 고치기');
   });
 
   it('warns under the heading when tickets and free pulls pass the pulls (design D4)', async () => {
@@ -1933,5 +1935,277 @@ describe('the old-rule period block (direction.md 78.1)', () => {
     });
     await open('/me/recruitment');
     expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+  });
+});
+
+describe('직접 고치기 (78.2)', () => {
+  const NAME = '12월 8일 ~ 12월 22일 청휘석 고치기';
+  const typed = (over: Partial<RecruitmentPeriodGems> = {}) =>
+    list({
+      periods: [
+        {
+          ...list().periods[0],
+          gems: gems({
+            gems: 7200,
+            leftTickets: 1,
+            override: { gemPulls: 60, ticketPulls: 20, freePulls: 30 },
+            ...over,
+          }),
+        },
+      ],
+    });
+  // A period from 2026-11-10 with the computed split: 50 paid, 1 ticket and 20 other, 20 free.
+  const computed = () => list({ periods: [{ ...list().periods[0], gems: gems() }] });
+  const serveFix = (answers: Record<string, Answer> = {}) =>
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(computed()), ...answers });
+  const fix = () => screen.getByRole('button', { name: '직접 고치기' });
+  const field = (name: string) =>
+    within(screen.getByRole('dialog', { name: NAME })).getByLabelText(name) as HTMLInputElement;
+  const type = async (name: string, value: string) => {
+    await act(async () => {
+      fireEvent.change(field(name), { target: { value } });
+    });
+  };
+
+  it('ends the heading with the text action, glued to the part before it, in the shared look', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    const line = screen.getByRole('main').querySelector('.rr-period-mileage');
+    // Last, in one unit with the part before it (design, 2026-12-24).
+    const unit = line?.lastElementChild;
+    expect(unit?.lastElementChild).toBe(fix());
+    expect(unit?.className).toBe('rr-nowrap');
+    expect(fix().className).toBe('text-action rr-period-fix');
+  });
+
+  it('glues the action to the last part shown: the tickets left, else the typed mark', async () => {
+    serveFix({ 'GET /api/v1/me/recruitment': () => Response.json(typed()) });
+    await open('/me/recruitment');
+    expect(fix().parentElement?.textContent).toBe('· 남은 티켓 1장직접 고치기');
+    cleanup();
+    serveFix({ 'GET /api/v1/me/recruitment': () => Response.json(typed({ leftTickets: 0 })) });
+    await open('/me/recruitment');
+    expect(fix().parentElement?.textContent).toBe('직접 입력한 값직접 고치기');
+  });
+
+  it('opens with the computed split, says the hint, and has no 되돌리기 without typed values', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(dialog.textContent).toContain(
+      '자동 계산과 다를 때만 적어요. 비우면 계산값으로 돌아가요.',
+    );
+    // 50 paid; 1 mileage ticket (10) + 20 other tickets; 20 free: 100, the period's pulls.
+    expect(
+      [field('청휘석 모집'), field('티켓 모집'), field('무료 모집')].map((f) => f.value),
+    ).toEqual(['50', '30', '20']);
+    expect(document.activeElement).toBe(field('청휘석 모집'));
+    expect(dialog.querySelector('.rr-warning')).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: '계산값으로 되돌리기' })).toBeNull();
+    expect(dialog.querySelectorAll('.rr-unit').length).toBe(3);
+  });
+
+  it('warns on a sum that is not the pulls, saves it anyway, and shows the new heading', async () => {
+    const server = serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '60');
+    // Digits only: a letter typed in is dropped.
+    await type('티켓 모집', '3x0');
+    const warning = screen.getByRole('dialog', { name: NAME }).querySelector('.rr-warning');
+    expect(warning?.textContent).toBe('!세 값을 더하면 110회예요. 기록한 모집은 100회예요.');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(server.sent.find((each) => each.method === 'PUT')?.body).toEqual({
+      gemPulls: 60,
+      ticketPulls: 30,
+      freePulls: 20,
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('main').querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 100회 · 청휘석 7,200개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
+    );
+    expect(document.activeElement).toBe(fix());
+    expect(doneToast()).toContain('청휘석을 저장했습니다.');
+  });
+
+  it('shows the warning only on a mismatch', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    await type('무료 모집', '25');
+    expect(dialog.querySelector('.rr-warning')?.textContent).toBe(
+      '!세 값을 더하면 105회예요. 기록한 모집은 100회예요.',
+    );
+    await type('무료 모집', '20');
+    expect(dialog.querySelector('.rr-warning')).toBeNull();
+  });
+
+  it('fills the typed values, and 계산값으로 되돌리기 clears them at once, focus back', async () => {
+    const server = serveFix({
+      'GET /api/v1/me/recruitment': () => Response.json(typed()),
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    expect(
+      [field('청휘석 모집'), field('티켓 모집'), field('무료 모집')].map((f) => f.value),
+    ).toEqual(['60', '20', '30']);
+    // Tab order is the visual order: the fields, 되돌리기, 취소, 저장.
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(
+      [...dialog.querySelectorAll('input, button')].map(
+        (each) => (each as HTMLElement).getAttribute('aria-label') ?? each.textContent,
+      ),
+    ).toEqual(['', '', '', '계산값으로 되돌리기', '취소', '저장']);
+    await click(within(dialog).getByRole('button', { name: '계산값으로 되돌리기' }));
+    expect(server.sent.some((each) => each.method === 'DELETE')).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('main').querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 100회 · 청휘석 6,000개직접 고치기',
+    );
+    expect(document.activeElement).toBe(fix());
+  });
+
+  it('clears when all three are emptied and saved', async () => {
+    const server = serveFix({
+      'GET /api/v1/me/recruitment': () => Response.json(typed()),
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) await type(name, '');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(server.sent.some((each) => each.method === 'DELETE')).toBe(true);
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('keeps the dialog and the values when the save fails', async () => {
+    serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': () => problem(500, 'internal'),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '70');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(within(dialog).getByRole('alert').textContent).toContain('저장하지 못했습니다.');
+    expect(field('청휘석 모집').value).toBe('70');
+  });
+
+  it('closes on Escape and on 취소 without saving', async () => {
+    const server = serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '70');
+    await act(async () => {
+      fireEvent(screen.getByRole('dialog', { name: NAME }), new Event('cancel'));
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(fix());
+    await click(fix());
+    expect(field('청휘석 모집').value).toBe('50');
+    await click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT' || each.method === 'DELETE')).toBe(
+      false,
+    );
+  });
+
+  it('closes with no request when the computed split is saved unchanged, by 저장 or Enter', async () => {
+    // A save would make the period typed, and it would pass no ticket on (plan 5.7 P2).
+    const server = serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(fix());
+    await click(fix());
+    // Changed and changed back is unchanged too; Enter in a field submits the form.
+    await type('청휘석 모집', '51');
+    await type('청휘석 모집', '50');
+    await act(async () => {
+      fireEvent.submit(field('청휘석 모집').form as HTMLFormElement);
+    });
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('sends nothing when the numbers are the computed ones: a 0 cleared, a 05 typed (review)', async () => {
+    // 50 paid, 30 tickets and 0 free: a cleared 0 and 050 are still 50/30/0.
+    const zero = list({
+      periods: [{ ...list().periods[0], pulls: 80, gems: gems({ freePulls: 0 }) }],
+    });
+    const server = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(zero),
+      'PUT /api/v1/me/recruitment/periods/10/split': () => Response.json(typed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    expect(field('무료 모집').value).toBe('0');
+    await type('무료 모집', '');
+    await type('청휘석 모집', '050');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'PUT')).toBe(false);
+  });
+
+  it('just closes when all are emptied on a period with no typed values (review)', async () => {
+    const server = serveFix({
+      'DELETE /api/v1/me/recruitment/periods/10/split': () => Response.json(computed()),
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) await type(name, '');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(server.sent.some((each) => each.method === 'DELETE')).toBe(false);
+    expect(doneToast()).not.toContain('계산값으로 되돌렸습니다.');
+  });
+
+  it('names the sum warning in the fields while it shows (review)', async () => {
+    serveFix();
+    await open('/me/recruitment');
+    await click(fix());
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    expect(field('무료 모집').getAttribute('aria-describedby')?.split(' ')).toHaveLength(1);
+    await type('무료 모집', '25');
+    const warning = dialog.querySelector('.rr-warnings') as HTMLElement;
+    for (const name of ['청휘석 모집', '티켓 모집', '무료 모집']) {
+      expect(field(name).getAttribute('aria-describedby')?.split(' ')).toContain(warning.id);
+    }
+    expect(warning.id).not.toBe('');
+  });
+
+  it('marks the footer off while a save is out', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    serveFix({
+      'PUT /api/v1/me/recruitment/periods/10/split': async () => {
+        await gate;
+        return Response.json(typed());
+      },
+    });
+    await open('/me/recruitment');
+    await click(fix());
+    await type('청휘석 모집', '70');
+    await click(screen.getByRole('button', { name: '저장' }));
+    const dialog = screen.getByRole('dialog', { name: NAME });
+    for (const name of ['저장하는 중', '취소']) {
+      expect(within(dialog).getByRole('button', { name }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+    }
+    release();
+    await act(() => settle());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

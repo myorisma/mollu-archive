@@ -284,9 +284,13 @@ class RecruitmentService(
                     mileageEarned = c.mileageEarned,
                     carriedIn = c.carriedIn,
                     ticketsUsed = split?.let { it.ticketPulls / RecruitmentGems.TICKET_PULLS } ?: c.ticketsUsed,
-                    // An overridden period passes no ticket on and shows no 남은 티켓 (plan 5.7 P2).
+                    // An overridden period passes no ticket on and keeps what its split left (plan 5.7 P2).
                     carriedOut = if (split == null) c.carriedOut else 0,
-                    leftTickets = if (split == null) c.leftTickets else 0,
+                    leftTickets =
+                        split?.let {
+                            val used = it.ticketPulls / RecruitmentGems.TICKET_PULLS
+                            (c.carriedIn + c.mileageEarned - used).coerceAtLeast(0)
+                        } ?: c.leftTickets,
                     paidPulls = paid,
                     gems = paid * GEMS_PER_PULL,
                     paidBelowZero = split == null && c.paidBelowZero,
@@ -585,6 +589,78 @@ class RecruitmentService(
                 .sumOf { it.facts.pulls }
         return exchangeBlock(View(banners, emptyMap(), students.toSet()), period, pulls, students, false)!!
     }
+
+    /**
+     * `PUT /me/recruitment/periods/{periodId}/split` (직접 고치기, design standard 78.2; old-rule plan 5.5):
+     * saves the member's split of a period from the rule change with a record of theirs. A split that
+     * does not add up is saved; it only warns (plan 5.7 P1). Answers the whole list, as the carry of
+     * the later periods and the stats follow.
+     */
+    @Transactional
+    fun split(
+        memberId: Long,
+        periodId: Long,
+        body: RecruitmentPeriodSplit,
+    ): RecruitmentResponse {
+        lockMember(memberId)
+        val startsAt = startedPeriod(periodId)
+        val recorded =
+            dsl.fetchExists(
+                RECRUITMENT_RECORDS
+                    .join(RECRUITMENT_BANNERS)
+                    .on(RECRUITMENT_BANNERS.ID.eq(RECRUITMENT_RECORDS.BANNER_ID)),
+                RECRUITMENT_RECORDS.USER_ID.eq(memberId).and(RECRUITMENT_BANNERS.PERIOD_ID.eq(periodId)),
+            )
+        check(RecruitmentSplits.computed(startsAt) && recorded, RecruitmentError.NO_SPLIT)
+        check(
+            listOf(body.gemPulls, body.ticketPulls, body.freePulls).all { it in 0..SPLIT_MAX },
+            RecruitmentError.INVALID_SPLIT,
+        )
+        val t = RECRUITMENT_PERIOD_SPLITS
+        val at = clock.now().atOffset(ZoneOffset.UTC)
+        dsl
+            .insertInto(t)
+            .set(t.USER_ID, memberId)
+            .set(t.PERIOD_ID, periodId)
+            .set(t.GEM_PULLS, body.gemPulls)
+            .set(t.TICKET_PULLS, body.ticketPulls)
+            .set(t.FREE_PULLS, body.freePulls)
+            .set(t.CREATED_AT, at)
+            .set(t.UPDATED_AT, at)
+            .onConflict(t.USER_ID, t.PERIOD_ID)
+            .doUpdate()
+            .set(t.GEM_PULLS, body.gemPulls)
+            .set(t.TICKET_PULLS, body.ticketPulls)
+            .set(t.FREE_PULLS, body.freePulls)
+            .set(t.UPDATED_AT, at)
+            .execute()
+        return list(memberId)
+    }
+
+    /** `DELETE /me/recruitment/periods/{periodId}/split`: back to the computed split; none is no error. */
+    @Transactional
+    fun clearSplit(
+        memberId: Long,
+        periodId: Long,
+    ): RecruitmentResponse {
+        lockMember(memberId)
+        startedPeriod(periodId)
+        val t = RECRUITMENT_PERIOD_SPLITS
+        dsl.deleteFrom(t).where(t.USER_ID.eq(memberId), t.PERIOD_ID.eq(periodId)).execute()
+        return list(memberId)
+    }
+
+    /** The start of [periodId]; 404 `periodNotFound` for no such period or one not started. */
+    private fun startedPeriod(periodId: Long): Instant =
+        dsl
+            .select(RECRUITMENT_PERIODS.STARTS_AT)
+            .from(RECRUITMENT_PERIODS)
+            .where(RECRUITMENT_PERIODS.ID.eq(periodId))
+            .fetchOne()
+            ?.value1()
+            ?.toInstant()
+            ?.takeUnless { it.isAfter(clock.now()) }
+            ?: throw RecruitmentException(RecruitmentError.PERIOD_NOT_FOUND)
 
     /** The old rule's block of [period] (old-rule plan 3.3); null for a period from the rule change. */
     private fun exchangeBlock(
@@ -1103,6 +1179,9 @@ class RecruitmentService(
         /** Exchanges per period: far above any real period, and it bounds one save. */
         const val EXCHANGES_MAX = 100
         const val PULLS_MAX = 9999
+
+        /** A split's count, as `recruitment_period_splits` checks it (V68). */
+        const val SPLIT_MAX = 99_999
         const val STACK_MAX = 199
         const val HALF_FAILURES_MAX = 99
         const val MEMO_MAX = 500

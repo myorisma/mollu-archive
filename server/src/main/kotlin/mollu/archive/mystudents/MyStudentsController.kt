@@ -100,6 +100,31 @@ class MyStudentsController(
         @RequestBody body: MyStudentsAddRequest,
     ): MyStudentsResponse = service.add(memberId(), body)
 
+    @PostMapping("/remove")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The owned students listed are removed with every value; the whole list.",
+        content = [Content(schema = Schema(implementation = MyStudentsResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "`code`: `studentNotFound` (with `field`) or `invalidStudents`; nothing is removed.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "401",
+        description = "`code`: `unauthenticated`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    @ApiResponse(
+        responseCode = "403",
+        description = "`code`: `csrf`.",
+        content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
+    )
+    fun remove(
+        @RequestBody body: MyStudentsRemoveRequest,
+    ): MyStudentsResponse = service.remove(memberId(), body)
+
     @DeleteMapping("/{studentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(responseCode = "204", description = "Removed.")

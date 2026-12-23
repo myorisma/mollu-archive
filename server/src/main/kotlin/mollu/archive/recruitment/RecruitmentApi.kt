@@ -182,7 +182,10 @@ data class RecruitmentPeriodGems(
     val ticketsUsed: Int,
     /** Unused tickets passed to the member's next period; 0 on an overridden period. */
     val carriedOut: Int,
-    /** 남은 티켓: unused tickets with no later period; only on the last period, 0 on an overridden one. */
+    /**
+     * 남은 티켓: unused tickets with no later period, only on the last period; on an overridden one,
+     * wherever it sits, [carriedIn] + [mileageEarned] − its typed ticket pulls / 10, not below 0 (plan 5.7 P2).
+     */
     val leftTickets: Int,
     /** 청휘석 pulls: computed, or the override's. */
     val paidPulls: Int,
@@ -196,7 +199,10 @@ data class RecruitmentPeriodGems(
     val overrideMismatch: Boolean,
 )
 
-/** The member's own split of a period (`recruitment_period_splits`). */
+/**
+ * The member's own split of a period (`recruitment_period_splits`), each 0 to 99999; also the body of
+ * `PUT /me/recruitment/periods/{periodId}/split`, which needs all three.
+ */
 data class RecruitmentPeriodSplit(
     val gemPulls: Int,
     val ticketPulls: Int,
@@ -377,6 +383,12 @@ enum class RecruitmentError(
         "invalidExchange",
         "Each exchange is a pickup student of the period's banners, at most 100.",
     ),
+    NO_SPLIT(
+        HttpStatus.BAD_REQUEST,
+        "noSplit",
+        "Only a period from 2026-11-10 11:00 KST with a record of the member has a split.",
+    ),
+    INVALID_SPLIT(HttpStatus.BAD_REQUEST, "invalidSplit", "Each count of a split is 0 to 99999."),
     INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "Unknown banner type."),
     INVALID_PULLS(
         HttpStatus.BAD_REQUEST,
