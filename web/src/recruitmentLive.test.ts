@@ -3,6 +3,7 @@ import type { RecruitmentBanner, StackPrefill } from './api';
 import {
   formOf,
   type Live,
+  liveCountedParts,
   liveHalfFailures,
   liveOf,
   liveTags,
@@ -108,7 +109,8 @@ describe('the live result', () => {
     ];
     expect(live({ ...twice, students: [PICKUP, PICKUP] }).reason).toBeNull();
     expect(live({ ...twice, students: own }).reason).toBe('ownChoice');
-    expect(live({ halfFailures: '1' }).reason).toBe('ownChoice');
+    // A typed count comes only with the students unnamed (94.3): named, it is no own value.
+    expect(live({ halfFailures: '1' }).reason).toBeNull();
   });
 
   it('says straddlesRule before noScope, as the server does', () => {
@@ -185,7 +187,7 @@ describe('the live tags', () => {
     ]);
   });
 
-  it('take the member’s own tag and count when manual, the derived ones otherwise', () => {
+  it('take the member’s own tag when manual and count 반천장 실패 from it (94.3), the derived ones otherwise', () => {
     const typed = { startStack: '37', gemPulls: '70' };
     const result = live(typed, { pityAuto: false });
     expect(liveTags(result, form(typed))).toEqual([{ kind: 'half', text: '반천장 성공' }]);
@@ -194,12 +196,13 @@ describe('the live tags', () => {
       students: [{ ...PICKUP, pityTag: 'ceiling' }],
       halfFailures: '2',
     });
+    // The typed 2 is not the count: one 천장 from 37 is one failure.
     expect(liveTags(result, own)).toEqual([
       { kind: 'ceiling', text: '천장' },
-      { kind: 'halfFail', text: '반천장 실패 2' },
+      { kind: 'halfFail', text: '반천장 실패 1' },
     ]);
     expect(liveHalfFailures(result, form(typed))).toBe(0);
-    expect(liveHalfFailures(result, own)).toBe(2);
+    expect(liveHalfFailures(result, own)).toBe(1);
   });
 
   it('say 픽업 못 얻음 with no pickup, and nothing of students not named', () => {
@@ -279,5 +282,86 @@ describe('the kinds', () => {
       { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
       { studentId: 9, kind: 'other', pityTag: null, isNew: true },
     ]);
+  });
+});
+
+describe('반천장 실패 of a manual record with named students (direction.md 94.3)', () => {
+  const tagged = (...tags: ('natural' | 'half' | 'ceiling' | null)[]) =>
+    tags.map((pityTag) => ({ ...PICKUP, pityTag }));
+  const counted = (typed: Partial<RecordForm>, over: Parameters<typeof live>[1] = {}) => {
+    const result = live(typed, { pityAuto: false, ...over });
+    return {
+      failures: liveHalfFailures(result, form(typed)),
+      parts: liveCountedParts(result, form(typed)),
+    };
+  };
+
+  it('counts each row of the table from the tags and stacks', () => {
+    // k = 0: the end past 100 reached here.
+    expect(
+      counted({ students: [OTHER], startStack: '90', gemPulls: '20', endStack: '110' }),
+    ).toEqual({
+      failures: 1,
+      parts: { ceilings: 0, end: true, passed: false },
+    });
+    // k = 1: a 그냥 나옴 after the 100 was passed.
+    expect(
+      counted({ students: tagged('natural'), startStack: '90', gemPulls: '30', endStack: '5' })
+        .failures,
+    ).toBe(1);
+    // k ≥ 2, all 반천장 or 천장: each 천장.
+    expect(
+      counted({
+        students: tagged('half', 'ceiling'),
+        startStack: '50',
+        gemPulls: '260',
+        endStack: '10',
+      }).failures,
+    ).toBe(1);
+    // k ≥ 2 with a 그냥 나옴, inside and outside the bounds: never proved, so A + B only.
+    expect(
+      counted({
+        students: tagged('natural', 'natural'),
+        startStack: '10',
+        gemPulls: '50',
+        endStack: '20',
+      }).failures,
+    ).toBe(0);
+    expect(
+      counted({
+        students: tagged('natural', 'ceiling'),
+        startStack: '50',
+        gemPulls: '300',
+        endStack: '105',
+      }).failures,
+    ).toBe(2);
+    // E empty: 천장 only.
+    expect(
+      counted({ students: tagged('ceiling'), startStack: '10', gemPulls: '200', endStack: '' })
+        .failures,
+    ).toBe(1);
+    // S empty: every 천장 and the end.
+    expect(
+      counted({ students: tagged('ceiling'), startStack: '', gemPulls: '200', endStack: '120' })
+        .failures,
+    ).toBe(2);
+    // A banner straddling 2026-11-10 has no start stack: A + B.
+    const straddling = banner({ startsAt: '2026-11-01T02:00:00Z' });
+    expect(
+      counted(
+        { students: tagged('ceiling'), gemPulls: '200', endStack: '120' },
+        { banner: straddling },
+      ).failures,
+    ).toBe(2);
+  });
+
+  it('keeps the 5.3 warning on the counted number, and a typed count with the students unnamed', () => {
+    const typed = { students: tagged('ceiling'), startStack: '10', gemPulls: '50', endStack: '0' };
+    expect(live(typed, { pityAuto: false }).warnings).toContainEqual({
+      code: 'halfFailureWithoutOther',
+      value: 1,
+    });
+    const unnamed = { studentsUnnamed: true, students: [], halfFailures: '3' };
+    expect(liveHalfFailures(live(unnamed), form(unnamed))).toBe(3);
   });
 });

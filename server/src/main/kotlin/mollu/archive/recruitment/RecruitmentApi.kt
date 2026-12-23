@@ -95,7 +95,10 @@ data class RecruitmentRecord(
     val ownChoice: Boolean,
     /** Why the mode is `manual`; null when `auto`. */
     val manualReason: ManualReason?,
-    /** The 반천장 실패 count in effect: the rule's when `auto`, else the member's or the rule's. */
+    /**
+     * The 반천장 실패 count in effect: the rule's when `auto`; when `manual`, counted from the tags and
+     * stacks with the students named, else the member's or the rule's.
+     */
     val halfFailures: Int,
     /** The rule's count; null when the rule cannot tell. */
     val derivedHalfFailures: Int?,
@@ -300,7 +303,10 @@ data class RecruitmentRecordRequest(
     val startStack: Int? = null,
     /** Ignored where the banner has no stack. */
     val endStack: Int? = null,
-    /** The member's own 반천장 실패 count; null, or the rule's count, takes the rule's. */
+    /**
+     * Only with [studentsUnnamed], else `invalidHalfFailures` (a named record counts its own): the member's
+     * own 반천장 실패 count; null, or the rule's count, takes the rule's.
+     */
     val manualHalfFailures: Int? = null,
     /** 직접 고르기 (plan 4.2): keeps the record manual. False leaves a set flag as it is; turning the setting back on clears it. */
     val ownChoice: Boolean = false,
@@ -389,7 +395,11 @@ enum class RecruitmentError(
         "At most one student per pull and 100 a record, and a tag only on this banner's pickup student.",
     ),
     STUDENT_NOT_FOUND(HttpStatus.BAD_REQUEST, "studentNotFound", "There is no such student."),
-    INVALID_HALF_FAILURES(HttpStatus.BAD_REQUEST, "invalidHalfFailures", "The 반천장 실패 count is 0 to 99."),
+    INVALID_HALF_FAILURES(
+        HttpStatus.BAD_REQUEST,
+        "invalidHalfFailures",
+        "The 반천장 실패 count is sent only with studentsUnnamed, then 0 to 99.",
+    ),
     INVALID_MEMO(HttpStatus.BAD_REQUEST, "invalidMemo", "The memo is at most 500 characters."),
     NOT_STAR3(
         HttpStatus.BAD_REQUEST,

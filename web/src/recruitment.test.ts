@@ -292,7 +292,7 @@ describe('the form', () => {
     expect(saved.students).toEqual([
       { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
     ]);
-    // The member's own tag and count stay as saved.
+    // The member's own tag stays as saved; a named record's count is counted, never typed (94.3).
     const own = formOf(
       record({
         halfFailures: 2,
@@ -303,8 +303,14 @@ describe('the form', () => {
       }),
       { value: 0 },
     );
-    expect(own.halfFailures).toBe('2');
+    expect(own.halfFailures).toBe('');
     expect(own.students[0].pityTag).toBe('ceiling');
+    // With the students unnamed the typed count stays as saved.
+    const unnamed = formOf(
+      record({ studentsUnnamed: true, students: [], halfFailures: 2, derivedHalfFailures: 0 }),
+      { value: 0 },
+    );
+    expect(unnamed.halfFailures).toBe('2');
     const fresh = formOf(null, { value: 37, fromBannerId: 7 });
     expect(fresh).toMatchObject({ gemPulls: '', startStack: '37', endStack: '', students: [] });
     expect(formOf(null, { value: null }).startStack).toBe('');
@@ -384,8 +390,12 @@ describe('the form', () => {
       students: [{ studentId: 101, pityTag: 'half', isNew: true }],
       startStack: null,
       endStack: 7,
-      manualHalfFailures: 2,
+      // Named: the server counts it (94.3), so no count goes.
+      manualHalfFailures: null,
     });
+    expect(
+      requestOf({ ...form, studentsUnnamed: true, halfFailures: '2' }, 'full', true),
+    ).toMatchObject({ manualHalfFailures: 2 });
     expect(
       requestOf({ ...form, studentsUnnamed: true, star3Count: '2' }, 'none', true),
     ).toMatchObject({

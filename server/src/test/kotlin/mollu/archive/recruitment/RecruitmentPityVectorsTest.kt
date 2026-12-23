@@ -44,6 +44,18 @@ class RecruitmentPityVectorsTest {
         }
 
     @TestFactory
+    fun counted(): List<DynamicTest> =
+        root["counted"].values().map { case ->
+            DynamicTest.dynamicTest(case["name"].stringValue()) {
+                val s = case["s"].takeUnless { it.isNull }?.intValue()
+                val e = case["e"].takeUnless { it.isNull }?.intValue()
+                val byCode = PityTag.entries.associateBy { it.code }
+                val tags = case["tags"].values().map { tag -> tag.takeUnless { it.isNull }?.let { byCode[it.stringValue()] } }
+                assertEquals(case.int("expect"), RecruitmentPity.countedHalfFailures(s, case.int("n"), e, tags))
+            }
+        }
+
+    @TestFactory
     fun warnings(): List<DynamicTest> =
         root["warnings"].values().map { case ->
             DynamicTest.dynamicTest(case["name"].stringValue()) {

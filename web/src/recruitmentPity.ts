@@ -30,8 +30,44 @@ export function derive(s: number, n: number, e: number, k: number): Derived | nu
 }
 
 /**
+ * The parts of a manual record's 반천장 실패 count with named students (design standard 94.3; server
+ * RecruitmentPity.countedHalfFailures): [ceilings] the 천장 copies that failed their 100 here,
+ * [end] the end stack past a 100 reached here, [passed] a lone 그냥 나옴 after a failed 100. [s] and
+ * [e] are null when empty; [tags] one per copy of this banner's pickup in pull order. Only what
+ * the numbers prove counts.
+ */
+export type CountedParts = { ceilings: number; end: boolean; passed: boolean };
+
+export function countedParts(
+  s: number | null,
+  n: number,
+  e: number | null,
+  tags: readonly (PityTag | null)[],
+): CountedParts {
+  const k = tags.length;
+  const earlier = s !== null && s >= HALF && tags[0] === 'ceiling' ? 1 : 0;
+  return {
+    ceilings: tags.filter((tag) => tag === 'ceiling').length - earlier,
+    end: e !== null && e >= HALF && (k >= 1 || (s !== null && s < HALF)),
+    passed:
+      k === 1 && tags[0] === 'natural' && s !== null && e !== null && s < HALF && HALF < s + n - e,
+  };
+}
+
+export function countedHalfFailures(
+  s: number | null,
+  n: number,
+  e: number | null,
+  tags: readonly (PityTag | null)[],
+): number {
+  const parts = countedParts(s, n, e, tags);
+  return parts.ceilings + (parts.end ? 1 : 0) + (parts.passed ? 1 : 0);
+}
+
+/**
  * Plan 5.3, the warnings one record shows by itself. [others] is the number of ★3 entries that are
- * not this banner's pickup, null when the students are not named.
+ * not this banner's pickup, null when the students are not named; [counted] a manual record's
+ * count ([countedHalfFailures]), null: the rule's.
  */
 export function pityWarnings(
   s: number,
@@ -39,6 +75,7 @@ export function pityWarnings(
   e: number,
   k: number,
   others: number | null,
+  counted: number | null = null,
 ): RecruitmentWarning[] {
   const found: RecruitmentWarning[] = [];
   const c = s + n - e;
@@ -49,7 +86,7 @@ export function pityWarnings(
     if (e !== s + n) found.push({ code: 'endStackNoPickup', value: s + n });
     if (s + n >= CEILING) found.push({ code: 'ceilingMissed' });
   }
-  const failures = derive(s, n, e, k)?.halfFailures ?? 0;
+  const failures = counted ?? derive(s, n, e, k)?.halfFailures ?? 0;
   if (others !== null && failures > others) {
     found.push({ code: 'halfFailureWithoutOther', value: failures });
   }

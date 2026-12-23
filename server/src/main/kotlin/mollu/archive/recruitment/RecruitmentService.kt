@@ -440,7 +440,9 @@ class RecruitmentService(
             RecruitmentError.NOT_STAR3,
         )
         check(
-            body.manualHalfFailures == null || body.manualHalfFailures in 0..HALF_FAILURES_MAX,
+            // Only with the students unnamed: a named record counts its own (design standard 94.3).
+            body.manualHalfFailures == null ||
+                (body.studentsUnnamed && body.manualHalfFailures in 0..HALF_FAILURES_MAX),
             RecruitmentError.INVALID_HALF_FAILURES,
         )
         val memo = body.memo?.takeIf { it.isNotBlank() }

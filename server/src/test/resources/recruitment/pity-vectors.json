@@ -1,5 +1,5 @@
 {
-  "_comment": "The 천장 rule of recruitment record plan 5.2 to 5.4 (derive) and the per-record warnings of 5.3, as test vectors. The server is the reference: RecruitmentPityVectorsTest checks RecruitmentPity against this file, and the screen's port (web/src/recruitmentPity.ts) is checked against the same file by recruitmentPity.test.ts, so the two cannot drift apart. s start stack, n all pulls, e end stack, k copies of this banner's pickup, others the ★3 entries that are not this banner's pickup (null: students not named). A derive expect of null is manual (k ≥ 2 beyond the bound).",
+  "_comment": "The 천장 rule of recruitment record plan 5.2 to 5.4 (derive) and the per-record warnings of 5.3, as test vectors. The server is the reference: RecruitmentPityVectorsTest checks RecruitmentPity against this file, and the screen's port (web/src/recruitmentPity.ts) is checked against the same file by recruitmentPity.test.ts, so the two cannot drift apart. s start stack, n all pulls, e end stack, k copies of this banner's pickup, others the ★3 entries that are not this banner's pickup (null: students not named). A derive expect of null is manual (k ≥ 2 beyond the bound). \"counted\" is the 반천장 실패 count of a manual record with named students (design standard 94.3): tags one per copy of this banner's pickup in pull order (null: no tag), s or e null when empty.",
   "derive": [
     {
       "name": "the official example: stack 58, a 10-pull with the pickup on the 3rd, leaves 7",
@@ -379,6 +379,187 @@
           "value": 1
         }
       ]
+    }
+  ],
+  "counted": [
+    {
+      "name": "k = 0, the end is past 100 from below",
+      "s": 90,
+      "n": 20,
+      "e": 110,
+      "tags": [],
+      "expect": 1
+    },
+    {
+      "name": "k = 0, the start was already past 100: an earlier record failed it",
+      "s": 120,
+      "n": 10,
+      "e": 130,
+      "tags": [],
+      "expect": 0
+    },
+    {
+      "name": "k = 0, start empty: the 100 may be an earlier record's, unknown counts 0",
+      "s": null,
+      "n": 50,
+      "e": 120,
+      "tags": [],
+      "expect": 0
+    },
+    {
+      "name": "k = 1 그냥 나옴 after the 100 was passed",
+      "s": 90,
+      "n": 30,
+      "e": 5,
+      "tags": [
+        "natural"
+      ],
+      "expect": 1
+    },
+    {
+      "name": "k = 1 그냥 나옴 before 100",
+      "s": 10,
+      "n": 30,
+      "e": 5,
+      "tags": [
+        "natural"
+      ],
+      "expect": 0
+    },
+    {
+      "name": "k = 1 반천장",
+      "s": 50,
+      "n": 60,
+      "e": 10,
+      "tags": [
+        "half"
+      ],
+      "expect": 0
+    },
+    {
+      "name": "k = 1 천장",
+      "s": 90,
+      "n": 115,
+      "e": 5,
+      "tags": [
+        "ceiling"
+      ],
+      "expect": 1
+    },
+    {
+      "name": "k = 1 천장 from a start past 100: the failure is the earlier record's",
+      "s": 150,
+      "n": 50,
+      "e": 0,
+      "tags": [
+        "ceiling"
+      ],
+      "expect": 0
+    },
+    {
+      "name": "k = 1 천장, then the end past 100 again",
+      "s": 10,
+      "n": 300,
+      "e": 110,
+      "tags": [
+        "ceiling"
+      ],
+      "expect": 2
+    },
+    {
+      "name": "k = 2 반천장 and 천장",
+      "s": 50,
+      "n": 260,
+      "e": 10,
+      "tags": [
+        "half",
+        "ceiling"
+      ],
+      "expect": 1
+    },
+    {
+      "name": "k = 2 천장 twice, the end past 100",
+      "s": 0,
+      "n": 410,
+      "e": 110,
+      "tags": [
+        "ceiling",
+        "ceiling"
+      ],
+      "expect": 3
+    },
+    {
+      "name": "k = 2 그냥 나옴 inside the bound",
+      "s": 10,
+      "n": 50,
+      "e": 20,
+      "tags": [
+        "natural",
+        "natural"
+      ],
+      "expect": 0
+    },
+    {
+      "name": "k = 2 그냥 나옴 outside the bound counts A + B only",
+      "s": 50,
+      "n": 300,
+      "e": 105,
+      "tags": [
+        "natural",
+        "ceiling"
+      ],
+      "expect": 2
+    },
+    {
+      "name": "k = 2, a copy with no tag counts nothing",
+      "s": 50,
+      "n": 300,
+      "e": 10,
+      "tags": [
+        null,
+        "ceiling"
+      ],
+      "expect": 1
+    },
+    {
+      "name": "end empty: 천장 only",
+      "s": 10,
+      "n": 200,
+      "e": null,
+      "tags": [
+        "ceiling"
+      ],
+      "expect": 1
+    },
+    {
+      "name": "end empty: a lone 그냥 나옴 is unknown",
+      "s": 10,
+      "n": 150,
+      "e": null,
+      "tags": [
+        "natural"
+      ],
+      "expect": 0
+    },
+    {
+      "name": "start empty: every 천장 and the end",
+      "s": null,
+      "n": 200,
+      "e": 120,
+      "tags": [
+        "ceiling"
+      ],
+      "expect": 2
+    },
+    {
+      "name": "start empty: a 그냥 나옴 with the end past 100",
+      "s": null,
+      "n": 150,
+      "e": 120,
+      "tags": [
+        "natural"
+      ],
+      "expect": 1
     }
   ]
 }
