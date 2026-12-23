@@ -82,9 +82,8 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
   await expect(dialog(page).locator('.mys-import-unknown')).toHaveText(
     '우리 사이트에 아직 없는 학생 1명새 학생',
   );
-  await expect(
-    dialog(page).getByText('값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).'),
-  ).toBeVisible();
+  // Its 인연 101 is out of range, but a new face shows no values: no 「비움」 line.
+  await expect(dialog(page).getByText(/비워 두고/)).toHaveCount(0);
   expect(reads.map((request) => `${request.method()} ${request.url()}`)).toEqual([
     `GET ${MOLLULOG}/me/students?limit=100`,
     `GET ${MOLLULOG}/me/students?limit=100&cursor=second`,
@@ -210,7 +209,11 @@ const brokenLines = (page: Page) =>
       range.selectNodeContents(line);
       const text = range.getBoundingClientRect();
       const heights = new Set([...range.getClientRects()].map((each) => Math.round(each.top)));
-      return heights.size > 1 || text.left < box.left || text.right > box.right;
+      // A tile's word stays inside its --fog tile, not only the window.
+      const edge = line.matches('.mys-import-tile-word')
+        ? (line.parentElement as HTMLElement).getBoundingClientRect()
+        : box;
+      return heights.size > 1 || text.left < edge.left || text.right > edge.right;
     });
     // A name and what is beside it in its row.
     const over = [...window_.querySelectorAll('.mys-import-list > li')].filter((row) => {

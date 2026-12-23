@@ -250,7 +250,7 @@ describe('몰루로그에서 가져오기 (direction.md 67.4, 93)', () => {
     await read();
     // 「—」 for the eye, 「없음」 for the ear, and the 비움 tag.
     expect(rows()).toEqual(['아루 가져오기레벨 80 → —없음 비움']);
-    const empties = '값 2개는 비워 두고 가져옵니다(위 목록의 「비움」).';
+    const empties = '값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).';
     expect(within(dialog()).getByText(empties)).toBeTruthy();
     const line = () => dialog().querySelector('.mys-import-unknown')?.textContent;
     const start = '우리 사이트에 아직 없는 학생 4명새 학생91, 새 학생92, 새 학생93';

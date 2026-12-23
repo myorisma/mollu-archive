@@ -425,6 +425,23 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     expect(off.lower).toEqual({ students: 1, values: 2, only: 0 });
   });
 
+  it('counts the same lower values and held-back students with the switch on or off', () => {
+    // 표에 저장하지 못한 값 holds the student back either way; the switch line stays drawn.
+    const held = (keepLower: boolean) =>
+      preview(
+        [row('10', { bond: 28 })],
+        [student(10, '스미레')],
+        [{ studentId: 10, spec: OURS }],
+        [10],
+        keepLower,
+      );
+    for (const keepLower of [true, false]) {
+      const found = held(keepLower);
+      expect(found.lower).toMatchObject({ students: 1, values: 1 });
+      expect([found.updates, found.unsaved]).toEqual([[], 1]);
+    }
+  });
+
   it('still empties a value out of range, beside a kept one', () => {
     const on = one({ level: 85, skillEx: 7 }, true, { ...OURS, skills: { ex: 5 } });
     expect(on.updates[0].values.map(said)).toEqual(['레벨 90 → 85 kept', 'EX 5 → 없음 emptied']);

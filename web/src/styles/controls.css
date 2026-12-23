@@ -509,7 +509,8 @@
    dark contrast theme. */
 @media (forced-colors: active) {
   .check input,
-  .check input:checked {
+  .check input:checked,
+  .check input:indeterminate {
     appearance: auto;
     background-image: none;
   }

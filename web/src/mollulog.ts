@@ -271,18 +271,17 @@ export function importPreview(
     const found = importedSpec(ours?.spec, row, student.hasUniqueItem, keepLower);
     const { values } = found;
     if (ours !== undefined && values.length === 0) continue;
-    // Nothing of theirs is written, so the table's unsaved values do not hold them back.
-    const only = values.length > 0 && values.every(({ kind }) => kind === 'kept');
-    if (!only && unsaved.has(student.id)) {
-      leftOut++;
-      continue;
-    }
+    // Counted before anything leaves, so the switch's line reads the same on and off (93.5).
     const lowers = values.filter(({ kind }) => kind === 'kept' || kind === 'down').length;
     if (lowers > 0) {
       lower.students++;
       lower.values += lowers;
     }
-    if (only) {
+    if (unsaved.has(student.id)) {
+      leftOut++;
+      continue;
+    }
+    if (values.length > 0 && values.every(({ kind }) => kind === 'kept')) {
       lower.only++;
       continue;
     }

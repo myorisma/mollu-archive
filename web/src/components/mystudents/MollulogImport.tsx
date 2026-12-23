@@ -221,7 +221,11 @@ function PreviewStep({
     keepLower,
   );
   const writing = [...updates, ...adds].filter(({ student }) => !unticked.has(student.id));
-  const emptied = writing.reduce((sum, change) => sum + change.emptied, 0);
+  // The 「비움」 tags of the ticked rows; a new face shows no values, so none of its own.
+  const emptied = updates
+    .filter(({ student }) => !unticked.has(student.id))
+    .flatMap(({ values }) => values)
+    .filter(({ kind }) => kind === 'emptied').length;
   const nothing = updates.length + adds.length === 0;
   // While a table save is out, what it saves is not known yet.
   const held = busy || table.saving || writing.length === 0;

@@ -556,7 +556,7 @@
 /* Section heads stick to the scroll area's top, on the window's ground. */
 .mys-import-section-head {
   position: sticky;
-  z-index: 1;
+  z-index: 2;
   top: 0;
   display: flex;
   align-items: center;
@@ -628,12 +628,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Its words and its tag centred on each other by layout; the spaces between are its own gaps. */
 .mys-import-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
   white-space: nowrap;
-}
-
-.mys-import-value > .plate-tag {
-  vertical-align: middle;
 }
 
 .mys-import-mark.is-up {
@@ -746,9 +746,15 @@
     padding-inline: var(--space-4);
   }
 
+  /* 「바뀌는 학생」 fits its tile at 320 (272px for three). */
+  .mys-import-tiles {
+    gap: var(--space-1);
+  }
+
   .mys-import-tile {
     flex-direction: column;
     gap: 0;
+    padding: var(--space-2) var(--space-1);
   }
 
   .mys-import-list > li {
