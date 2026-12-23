@@ -5,6 +5,7 @@ import { App, routes } from '../App';
 import type {
   MyStudent,
   RecruitmentList,
+  RecruitmentPeriodRecords,
   RecruitmentRecordPage,
   RecruitmentRecordRequest,
   Student,
@@ -641,5 +642,180 @@ describe('the list’s New 학생을 내 학생에 setting (72.6; old-rule plan 
     expect(
       within(group).getByRole('button', { name: '매번 묻기' }).getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+});
+
+describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 (72.1, 72.5; old-rule plan 5.2 to 5.7)', () => {
+  const gems = (
+    over: Partial<NonNullable<RecruitmentPeriodRecords['gems']>> = {},
+  ): NonNullable<RecruitmentPeriodRecords['gems']> => ({
+    carriedIn: 0,
+    carriedOut: 0,
+    freePulls: 0,
+    gems: 0,
+    leftTickets: 0,
+    mileageEarned: 0,
+    otherTicketPulls: 0,
+    override: null,
+    overrideMismatch: false,
+    paidBelowZero: false,
+    paidPulls: 0,
+    ticketsUsed: 0,
+    ...over,
+  });
+  /** Period 10 (FRESH's) with another banner's record of [pulls]. */
+  const withOther = (pulls: number, over: Partial<RecruitmentPeriodRecords> = {}) =>
+    Response.json(
+      list({
+        periods: [
+          {
+            id: 10,
+            startsAt: FRESH.startsAt,
+            endsAt: FRESH.endsAt,
+            pulls,
+            mileageTickets: 0,
+            exchanges: null,
+            gems: gems(),
+            records: [
+              record({
+                banner: banner({ id: 7, recorded: true }),
+                pulls,
+                gemPulls: pulls,
+                ticketPulls: 0,
+                freePulls: 0,
+              }),
+            ],
+            ...over,
+          },
+        ],
+      }),
+    );
+  const pullsPart = () => screen.getByRole('region', { name: '모집 횟수' });
+  const summary = () => screen.getByRole('region', { name: '저장할 내용' });
+
+  it('asks one 모집 field, folds 다른 티켓 and 무료 with the hint, and has the 청휘석 help', async () => {
+    await open('/me/recruitment/3');
+    expect(screen.getByRole('textbox', { name: '모집' })).toBeTruthy();
+    for (const name of ['청휘석', '티켓', '다른 티켓', '무료']) {
+      expect(screen.queryByRole('textbox', { name })).toBeNull();
+    }
+    const fold = screen.getByRole('button', { name: '티켓·무료 나눠 적기' });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    await click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('textbox', { name: '다른 티켓' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: '무료' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        "이벤트로 받은 모집 티켓은 '다른 티켓'에 적어요. 어느 칸에 적어도 청휘석 계산은 같아요.",
+      ),
+    ).toBeTruthy();
+    const help = within(pullsPart()).getByRole('button', { name: '청휘석 도움말' });
+    await click(help);
+    expect(screen.getByRole('note').textContent).toContain(
+      '받은 티켓은 바로 다음 10회 모집에 쓴 것으로 계산해요.',
+    );
+    expect(screen.getByRole('note').textContent).toContain(
+      '예: 140회 모집 → 티켓 2장(70, 130) → 청휘석은 120회분 14,400개',
+    );
+  });
+
+  it('keeps the three fields for a banner before 2026-11-10', async () => {
+    serve({
+      'GET /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: OLD, prefill: { value: null } })),
+    });
+    await open('/me/recruitment/5');
+    for (const name of ['청휘석', '티켓', '무료']) {
+      expect(screen.getByRole('textbox', { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole('textbox', { name: '모집' })).toBeNull();
+    expect(within(summary()).getByText('쓴 청휘석')).toBeTruthy();
+  });
+
+  it('shows the period’s 청휘석 as the pulls are typed, with a ticket left on the last period', async () => {
+    await open('/me/recruitment/3');
+    type('모집', '200');
+    expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 19,200개');
+    expect(pullsPart().textContent).not.toContain('남은 티켓');
+    type('모집', '175');
+    expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 17,400개 · 남은 티켓 1장');
+    // 저장할 내용 says the period's value too (D3).
+    expect(within(summary()).getByText('이번 기간 쓴 청휘석')).toBeTruthy();
+    expect(summary().textContent).toContain('17,400개 · 남은 티켓 1장');
+  });
+
+  it('counts the period’s other banners: 120 there and 60 here is 16,800', async () => {
+    serve({ 'GET /api/v1/me/recruitment': () => withOther(120) });
+    await open('/me/recruitment/3');
+    type('모집', '60');
+    expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 16,800개');
+  });
+
+  it('says so, and computes 0, when 다른 티켓 and 무료 are more than the pulls left to pay', async () => {
+    const server = serve({
+      'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
+    });
+    await open('/me/recruitment/3');
+    type('모집', '80');
+    await click(screen.getByRole('button', { name: '티켓·무료 나눠 적기' }));
+    type('다른 티켓', '75');
+    expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 0개');
+    const warning = within(pullsPart()).getByText('티켓·무료로 적은 횟수가 모집 횟수보다 많아요.');
+    expect(warning.closest('li')?.className).toBe('rr-warning');
+    expect(pullsPart().textContent).toContain(
+      '이 기간 청휘석은 0개로 계산했어요. 다른 티켓과 무료 횟수를 확인해 주세요.',
+    );
+    // It never blocks the save.
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).toMatchObject({ pulls: 80, gemPulls: 5, ticketPulls: 75, freePulls: 0 });
+  });
+
+  it('shows the member’s own split of an overridden period with 직접 입력한 값', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        withOther(120, {
+          gems: gems({ override: { gemPulls: 100, ticketPulls: 20, freePulls: 0 } }),
+        }),
+    });
+    await open('/me/recruitment/3');
+    type('모집', '60');
+    expect(pullsPart().textContent).toContain('이번 기간 쓴 청휘석 12,000개');
+    expect(within(pullsPart()).getByText('직접 입력한 값')).toBeTruthy();
+    expect(within(summary()).getByText('직접 입력한 값')).toBeTruthy();
+  });
+
+  it('sends the total with the rest as gemPulls, and opens a saved record with its total', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment/records/3': () =>
+        Response.json(page({ record: record({ banner: banner({ id: 3, recorded: true }) }) })),
+      'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
+    });
+    await open('/me/recruitment/3');
+    // The fixture's 70 pulls: 50 rest, 10 other, 10 free; the fold opens with them.
+    expect(screen.getByRole('textbox', { name: '모집' })).toHaveProperty('value', '70');
+    expect(screen.getByRole('textbox', { name: '다른 티켓' })).toHaveProperty('value', '10');
+    type('모집', '200');
+    type('다른 티켓', '30');
+    type('무료', '10');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)).toMatchObject({
+      pulls: 200,
+      gemPulls: 160,
+      ticketPulls: 30,
+      freePulls: 10,
+    });
+  });
+
+  it('refuses 다른 티켓 and 무료 above the banner’s own pulls at the field', async () => {
+    const server = serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await click(screen.getByRole('button', { name: '티켓·무료 나눠 적기' }));
+    type('다른 티켓', '20');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.getByText('다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '다른 티켓' }));
+    expect(putOf(server)).toBeUndefined();
   });
 });
