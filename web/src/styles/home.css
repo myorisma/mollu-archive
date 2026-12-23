@@ -354,15 +354,19 @@
   min-width: 0;
   padding-left: var(--space-2);
   overflow-x: auto;
+  container-type: inline-size;
 }
 
-/* At most the scroller's width, so a long group line is cut with "…" instead of widening the
-   group past the panel (62.7, 77). */
 .home-pickup-group {
   display: grid;
   flex: none;
   align-content: start;
-  max-width: 100%;
+}
+
+/* A group line is at most the scroller's width, so a long name is cut with "…" instead of
+   widening its group; the portraits still set a wider group (62.7, 77). */
+.home-pickup-group > .home-pickup-line {
+  max-width: 100cqi;
 }
 
 .home-pickups-scroll .portraits {

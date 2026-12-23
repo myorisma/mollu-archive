@@ -2480,3 +2480,55 @@ for (const width of [390, 320]) {
     expect(tag.x + tag.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
   });
 }
+
+// 62.7: the 현재 픽업 groups sit side by side and scroll sideways when their portraits are wider
+// than the panel; the cap on a long group line (77) never squeezes a group under its portraits.
+for (const width of [390, 320]) {
+  test(`at ${width} two current pickup groups keep their portraits apart and the scroller scrolls`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const forecast = sampleForecast();
+    const running = forecast.items.find(
+      (each) => each.kind === 'event' && each.group === 'ongoing',
+    );
+    if (!running?.event || !running.pickups[0]) throw new Error('no running event pickup');
+    running.pickups[0].students = [91, 92, 93, 94].map((id) => student(id, `시험학생${id}`));
+    forecast.items.push(
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-01T02:00:00Z',
+        endsAt: '2026-12-15T02:00:00Z',
+        students: [student(95, '시험학생95')],
+      }),
+    );
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const scroller = page.locator('.home-pickups-scroll');
+    const groups = scroller.locator('.home-pickup-group');
+    await expect(groups).toHaveCount(2);
+    const measured = await scroller.evaluate((element) => {
+      const [first, second] = [...element.querySelectorAll('.home-pickup-group')];
+      const portraits = [...first.querySelectorAll('.portraits > *')];
+      const lastRight = portraits[portraits.length - 1].getBoundingClientRect().right;
+      const secondLeft = second.getBoundingClientRect().left;
+      // Measured before the scroll below moves both.
+      const before = element.scrollLeft;
+      element.scrollLeft = 100;
+      return {
+        count: portraits.length,
+        lastRight,
+        secondLeft,
+        overflows: element.scrollWidth > element.clientWidth,
+        moved: element.scrollLeft > before,
+      };
+    });
+    expect(measured.count).toBe(4);
+    expect(measured.lastRight).toBeLessThanOrEqual(measured.secondLeft);
+    expect(measured.overflows).toBe(true);
+    expect(measured.moved).toBe(true);
+  });
+}
