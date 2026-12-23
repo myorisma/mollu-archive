@@ -655,6 +655,8 @@ describe('the type', () => {
       '.rr-gauge-of: var(--size-2xs)',
       '.rr-ticks: var(--size-2xs)',
       '.rr-period-head: var(--size-2xs)',
+      // 직접 고치기 at the period line's size (78.2 C part 5; design, 2026-12-24).
+      '.rr-period-mileage .rr-period-fix: var(--size-2xs)',
       '.rr-card-meta: var(--size-2xs)',
       '.rr-pulls: var(--size-2xs)',
       '.rr-result: var(--size-2xs)',
