@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expectFits } from './editor';
 import { uiIconKey } from './global-setup';
 import { applyDarkTheme } from './theme-attribute';
 
@@ -112,7 +113,8 @@ test('the menu opens 학생부: 예정 first, marked 예정, every card a link',
   await expect(cards(page).nth(0)).toHaveAccessibleName(/^라마바 ?, 예정$/);
   await expect(cards(page).nth(1)).toHaveAccessibleName(/^가나다 ?, 예정$/);
   await expect(cards(page).nth(0)).toHaveAttribute('href', '/students/95002');
-  await expect(main(page).locator('.book-card .plate-tag')).toHaveText(['예정', '예정']);
+  await expect(main(page).locator('.book-card .portrait-badge')).toHaveText(['예정', '예정']);
+  await expect(main(page).locator('.book-card .plate-tag')).toHaveCount(0);
   // Hover turns the name --link-hover (68.1 "Card").
   const name = cards(page).nth(2).locator('.portrait-base');
   const rest = await name.evaluate((e) => getComputedStyle(e).color);
@@ -131,6 +133,41 @@ test('the menu opens 학생부: 예정 first, marked 예정, every card a link',
   await expect(sidePanel(page).getByRole('button', { name: '★순' })).toHaveCount(0);
   await expect(sidePanel(page).getByText('보유', { exact: true })).toHaveCount(0);
 });
+
+for (const theme of ['light', 'dark'] as const)
+  test(`the 예정 band sits flush on the picture's foot, on one line, at 390 and 1440, ${theme}`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serve(page);
+    await page.goto('/students');
+    await expect(cards(page)).toHaveCount(STUDENTS.length);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [390, 1440]) {
+      // No sideways scroll and no axe finding.
+      await expectFits(page, width, `예정 band ${theme} ${width}`);
+      const bands = await main(page)
+        .locator('.book-card:has(.portrait-badge)')
+        .evaluateAll((all) =>
+          all.map((card) => {
+            const band = (
+              card.querySelector('.portrait-badge') as HTMLElement
+            ).getBoundingClientRect();
+            const pic = (
+              card.querySelector('.portrait-pic') as HTMLElement
+            ).getBoundingClientRect();
+            const word = document.createRange();
+            word.selectNodeContents(card.querySelector('.portrait-badge > span') as HTMLElement);
+            return {
+              gap: Math.round((pic.bottom - band.bottom) * 10) / 10,
+              inside: band.left >= pic.left - 0.5 && band.right <= pic.right + 0.5,
+              lines: word.getClientRects().length,
+            };
+          }),
+        );
+      expect(bands, `bands at ${width}`).toEqual(Array(2).fill({ gap: 0, inside: true, lines: 1 }));
+    }
+  });
 
 test('the filters stay in the address through a reload and Back from a card', async ({ page }) => {
   await serve(page);
