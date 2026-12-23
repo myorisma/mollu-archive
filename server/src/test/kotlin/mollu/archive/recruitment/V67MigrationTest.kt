@@ -178,4 +178,34 @@ class V67MigrationTest {
         // No member's 청휘석 per period changes.
         assertEquals(before, gemPulls(after = true))
     }
+
+    @Test
+    fun `an old split above the override's 99999 is kept at 99999`() {
+        migrate("64")
+        run(
+            "insert into $schema.students (id, origin, name, role, attack_type, defense_type, released_jp, " +
+                "released_global, created_at, updated_at) values " +
+                "(101, 'schaledb', '학생101', 'striker', 'explosion', 'light', true, true, now(), now())",
+            "insert into $schema.users (id, display_name, role, created_at, terms_version, terms_agreed_at) " +
+                "overriding system value values (1, 'm1', 'member', now(), 1, now())",
+            "insert into $schema.recruitment_periods (id, starts_at, ends_at) overriding system value values " +
+                "(2, '2026-11-10 02:00+00', '2026-11-24 02:00+00')",
+            // Eleven banners of one period, each at every column's 9999: 109,989 a column in the period.
+            *(1..11)
+                .flatMap {
+                    listOf(
+                        "insert into $schema.recruitment_banners (id, period_id, type, rerun, pickup_student_id, " +
+                            "stack_scope, source_url, created_at, updated_at) overriding system value values " +
+                            "($it, 2, 'pickup', false, 101, 'regular', 'https://example.com/$it', now(), now())",
+                        record(it, 1, it, 9999, 9999, 9999),
+                    )
+                }.toTypedArray(),
+        )
+        migrate("67")
+
+        assertEquals(
+            listOf("1 2 99999 99999 99999"),
+            rows("select user_id, period_id, gem_pulls, ticket_pulls, free_pulls from $schema.recruitment_period_splits"),
+        )
+    }
 }
