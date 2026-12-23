@@ -91,7 +91,6 @@ function list(over: Partial<RecruitmentList> = {}): RecruitmentList {
         endsAt: '2026-12-22T01:59:00Z',
         pulls: 100,
         mileageTickets: 1,
-        gems: gems(),
         records: [SAVED, OTHER],
       },
     ],
@@ -183,7 +182,11 @@ describe('the list', () => {
   });
 
   it('shows the stacks, the period with its mileage, and a card per record', async () => {
-    serve();
+    // The period result from 2026-11-10 only here: the form tests keep the fields without it.
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [{ ...list().periods[0], gems: gems() }] })),
+    });
     await open('/me/recruitment');
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1, name: '내 모집 기록' })).toBeTruthy();
@@ -1219,8 +1222,7 @@ describe('the form, after review', () => {
     });
     await open('/me/recruitment/new');
     await click(screen.getAllByRole('radio')[1]);
-    // A banner from 2026-11-10 takes its total in 모집 (72.1), not in 청휘석.
-    await type('모집', '1');
+    await type('청휘석', '1');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     const chosen = () =>
       screen.getByRole('button', { name: '코토네, 한 명 빼기' }).closest('li')?.className;
