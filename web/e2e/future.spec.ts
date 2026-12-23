@@ -2460,12 +2460,20 @@ for (const width of [390, 320]) {
       lines: element.getClientRects().length,
     }));
     expect(fit).toEqual({ cut: true, overflow: 'ellipsis', lines: 1 });
-    const [box, tag, row] = await Promise.all([
+    const [box, tag, row, scroller] = await Promise.all([
       name.boundingBox(),
       line.locator('.plate-tag').boundingBox(),
       line.boundingBox(),
+      page.locator('.home-pickups-scroll').boundingBox(),
     ]);
-    if (!box || !tag || !row) throw new Error('the group line is not drawn');
+    if (!box || !tag || !row || !scroller) throw new Error('the group line is not drawn');
+    // The line stays inside the 현재 픽업 panel; the page has no sideways scroll.
+    expect(row.x + row.width).toBeLessThanOrEqual(scroller.x + scroller.width + 0.5);
+    const scrollX = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      return window.scrollX;
+    });
+    expect(scrollX).toBe(0);
     // The tag 12px after the name, on its row, inside the line.
     expect(Math.round(tag.x - (box.x + box.width))).toBe(12);
     expect(Math.abs(tag.y + tag.height / 2 - (box.y + box.height / 2))).toBeLessThan(2);
