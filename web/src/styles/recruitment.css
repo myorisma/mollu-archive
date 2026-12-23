@@ -416,6 +416,22 @@
   }
 }
 
+/* 78.2 C: the 청휘석 part only on a list of 40rem or more; the tickets left in Bold ink. */
+.rr-period-gems {
+  display: none;
+}
+
+@container rr (inline-size >= 40rem) {
+  .rr-period-gems {
+    display: inline;
+  }
+}
+
+.rr-period-left {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .rr-cards {
   display: grid;
   gap: 12px;

@@ -118,26 +118,25 @@ export function perPickupText(namedPulls: number, pickups: number): string {
 }
 
 /**
- * The period's 청휘석 line (63.3, design D1, §78) as its dotted parts, from 2026-11-10 only: the
- * server's result, or the typed values of an override (`typed`: the "직접 입력한 값" mark follows
- * apart). 남은 티켓 only on the last period that carries one out (plan P3).
+ * The period heading's parts (direction.md 78.2 "The period heading C"), from 2026-11-10 only:
+ * the total, the 청휘석 (the server's, or the typed 청휘석 pulls × 120), whether the values were
+ * typed, and 남은 티켓 only when n > 0 (plan 5.7 P3; for a typed period P2's 2026-12-24 line).
  */
 export function periodGemsText(
   period: RecruitmentPeriodRecords,
-): { parts: string[]; typed: boolean } | null {
+): { pulls: string; gems: string; typed: boolean; left: string | null } | null {
   const { gems } = period;
   if (gems == null) return null;
-  const head = `기록한 모집 ${count(period.pulls)}회`;
-  if (gems.override) {
-    const { gemPulls, ticketPulls } = gems.override;
-    return {
-      parts: [head, `청휘석 ${gemsCount(gemPulls)}개`, `티켓 모집 ${count(ticketPulls)}회`],
-      typed: true,
-    };
-  }
-  const parts = [head, `청휘석 ${count(gems.gems)}개`, `티켓 ${gems.ticketsUsed}장 사용`];
-  if (gems.leftTickets > 0) parts.push(`남은 티켓 ${gems.leftTickets}장`);
-  return { parts, typed: false };
+  // The server keeps 0 for a typed period (it passes none on); its own n is carried + earned − used.
+  const left = gems.override
+    ? Math.max(0, gems.carriedIn + gems.mileageEarned - Math.floor(gems.override.ticketPulls / 10))
+    : gems.leftTickets;
+  return {
+    pulls: `기록한 모집 ${count(period.pulls)}회`,
+    gems: `청휘석 ${gems.override ? gemsCount(gems.override.gemPulls) : count(gems.gems)}개`,
+    typed: gems.override != null,
+    left: left > 0 ? `남은 티켓 ${left}장` : null,
+  };
 }
 
 /** Whether a period ends by 2026-11-10, under the old rule (the server's RecruitmentPity.oldRule). */

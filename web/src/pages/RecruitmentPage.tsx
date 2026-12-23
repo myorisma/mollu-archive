@@ -571,8 +571,7 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
       {periods.length === 0 && <p className="hint">찾는 기록이 없어요.</p>}
       {periods.map((period, index) => {
         const points = pointsText(period);
-        const mileage =
-          periodGemsText(period) ?? (points ? { parts: points.split(' · '), typed: false } : null);
+        const head = periodGemsText(period);
         return (
           <Fragment key={period.id}>
             {index === ruleAt && (
@@ -585,15 +584,33 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
               {/* An old-rule period's heading takes the focus when its last exchange goes (78.1). */}
               <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
                 <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
-                {mileage && (
-                  <span className={`rr-period-mileage${period.exchanges ? ' is-points' : ''}`}>
-                    <Dotted parts={mileage.parts} />
-                    {mileage.typed && (
+                {head && (
+                  // 78.2 C: each part keeps to one line; a wrap falls only between parts.
+                  <span className="rr-period-mileage">
+                    <span className="rr-nowrap">{head.pulls}</span>
+                    <span className="rr-period-gems">
+                      {' '}
+                      <span className="rr-nowrap">· {head.gems}</span>
+                    </span>
+                    {head.typed && (
                       <>
                         {' '}
-                        <span className="rr-quiet">직접 입력한 값</span>
+                        <span className="rr-quiet rr-nowrap">직접 입력한 값</span>
                       </>
                     )}
+                    {head.left && (
+                      <>
+                        {' '}
+                        <span className="rr-nowrap">
+                          · <span className="rr-period-left">{head.left}</span>
+                        </span>
+                      </>
+                    )}
+                  </span>
+                )}
+                {!head && points && (
+                  <span className="rr-period-mileage is-points">
+                    <Dotted parts={points.split(' · ')} />
                   </span>
                 )}
               </p>

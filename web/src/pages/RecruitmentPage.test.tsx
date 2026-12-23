@@ -206,7 +206,9 @@ describe('the list', () => {
     expect(stacks.querySelector('.rr-gauge-to')?.textContent).toBe('반천장까지 93');
 
     expect(main.textContent).toContain('12월 8일 ~ 12월 22일');
-    expect(main.textContent).toContain('기록한 모집 100회 · 청휘석 6,000개 · 티켓 1장 사용');
+    expect(main.querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 100회 · 청휘석 6,000개',
+    );
     const card = within(main).getByRole('article', { name: '학생가(수영복)' });
     expect(
       within(card).getByRole('link', { name: '학생가(수영복) 기록 편집' }).getAttribute('href'),
@@ -230,7 +232,7 @@ describe('the list', () => {
         Response.json(list({ periods: [{ ...list().periods[0], ...period }] })),
     });
 
-  it('shows the period 청휘석 in the heading and no 청휘석 on a card from 2026-11-10 (design D1, D2)', async () => {
+  it('shows the total and the wide-only 청휘석 in the heading, no split and no 청휘석 on a card (78.2 C)', async () => {
     const all = record({ pulls: 200, gemPulls: 200, ticketPulls: 0, freePulls: 0 });
     onePeriod({
       pulls: 200,
@@ -245,31 +247,59 @@ describe('the list', () => {
     });
     await open('/me/recruitment');
     const main = screen.getByRole('main');
-    expect(main.querySelector('.rr-period-head')?.textContent).toContain(
-      '기록한 모집 200회 · 청휘석 19,200개 · 티켓 4장 사용',
-    );
+    const line = main.querySelector('.rr-period-mileage');
+    expect(line?.textContent).toBe('기록한 모집 200회 · 청휘석 19,200개');
+    // The 청휘석 part is its own span, hidden under a 40rem list by a container query.
+    expect(line?.querySelector('.rr-period-gems')?.textContent).toBe(' · 청휘석 19,200개');
+    // The split moved to the 직접 고치기 dialog; n = 0 hides 남은 티켓; no typed mark.
+    expect(main.textContent).not.toContain('티켓 4장 사용');
+    expect(main.textContent).not.toContain('남은 티켓');
+    expect(line?.querySelector('.rr-quiet')).toBeNull();
     const card = within(main).getByRole('article', { name: '학생가(수영복)' });
     expect(card.querySelector('.rr-pulls')?.textContent).toBe('200회');
-    expect(main.textContent).not.toContain('남은 티켓');
   });
 
-  it('says the tickets left on a last period that carries one out (plan P3)', async () => {
+  it('says the tickets left in Bold on a last period that carries one out (plan P3)', async () => {
     onePeriod({ gems: gems({ carriedOut: 1, leftTickets: 1 }) });
     await open('/me/recruitment');
-    expect(screen.getByRole('main').textContent).toContain('티켓 1장 사용 · 남은 티켓 1장');
+    const line = screen.getByRole('main').querySelector('.rr-period-mileage');
+    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 · 남은 티켓 1장');
+    expect(line?.querySelector('.rr-period-left')?.textContent).toBe('남은 티켓 1장');
   });
 
-  it('shows an override with its typed values and no tickets left (§78)', async () => {
+  it('marks typed values apart, then the tickets left, in that order (78.2 C)', async () => {
     onePeriod({
-      gems: gems({ gems: 7200, override: { gemPulls: 60, ticketPulls: 30, freePulls: 10 } }),
+      pulls: 110,
+      gems: gems({
+        gems: 7200,
+        carriedIn: 1,
+        mileageEarned: 2,
+        override: { gemPulls: 60, ticketPulls: 20, freePulls: 30 },
+      }),
     });
     await open('/me/recruitment');
     const main = screen.getByRole('main');
-    expect(main.textContent).toContain('기록한 모집 100회 · 청휘석 7,200개 · 티켓 모집 30회');
-    // The mark after the line in 2xs --ink-muted (.rr-quiet), not one more "·" part (§78.2, 72.1).
+    expect(main.querySelector('.rr-period-mileage')?.textContent).toBe(
+      '기록한 모집 110회 · 청휘석 7,200개 직접 입력한 값 · 남은 티켓 1장',
+    );
+    // The mark in 2xs --ink-muted (.rr-quiet), one space after, not one more "·" part.
     const mark = main.querySelector('.rr-period-mileage .rr-quiet');
     expect(mark?.textContent).toBe('직접 입력한 값');
     expect(main.textContent).not.toContain('· 직접 입력한 값');
+    expect(main.textContent).not.toContain('티켓 모집');
+  });
+
+  it('shows a typed period with no ticket left without 남은 티켓 (78.2 C)', async () => {
+    onePeriod({
+      gems: gems({
+        carriedIn: 0,
+        mileageEarned: 1,
+        override: { gemPulls: 50, ticketPulls: 10, freePulls: 40 },
+      }),
+    });
+    await open('/me/recruitment');
+    const line = screen.getByRole('main').querySelector('.rr-period-mileage');
+    expect(line?.textContent).toBe('기록한 모집 100회 · 청휘석 6,000개 직접 입력한 값');
   });
 
   it('warns under the heading when tickets and free pulls pass the pulls (design D4)', async () => {
