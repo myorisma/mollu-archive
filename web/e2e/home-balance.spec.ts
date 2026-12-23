@@ -379,6 +379,13 @@ for (const [width, least] of [
     const links = await heights('.home-links a');
     expect(links).toHaveLength(8);
     expect(links.every((height) => height >= least)).toBe(true);
+    // 74.2 with no brand file: the mark's text stand-in ("X") keeps the mark's target width,
+    // 44px under a 40rem window and 32px from there.
+    const words = await page
+      .getByRole('link', { name: / X \(새 탭\)$/ })
+      .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().width));
+    expect(words.length).toBeGreaterThan(0);
+    expect(words.every((w) => w >= (width < 640 ? 44 : 32))).toBe(true);
     // The text keeps its size.
     expect(
       await page

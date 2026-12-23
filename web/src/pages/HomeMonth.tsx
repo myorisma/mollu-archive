@@ -395,7 +395,8 @@ function MarkLink({
   const shown = urls.some((url) => url != null);
   return (
     <a
-      className={shown ? `home-links-mark is-${kind}` : undefined}
+      // The text stand-in keeps the mark's box, so its target width stays 44px / 32px (74.2).
+      className={`home-links-mark is-${kind}`}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
