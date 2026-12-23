@@ -2379,7 +2379,7 @@ for (const theme of THEMES) {
           .locator('.future-kind');
       await expect(kindRow('가짜는 오컬트 시험회!')).toHaveText('이벤트확정복각');
       await expect(kindRow('Test-Bing!')).toHaveText('이벤트확정상시 개방');
-      await expect(kindRow('Code: BOX').locator('.plate-tag')).toHaveCount(0);
+      await expect(kindRow('Code: BOX')).toHaveText('이벤트확정');
 
       // No sideways scroll.
       const scrollX = await page.evaluate(() => {
