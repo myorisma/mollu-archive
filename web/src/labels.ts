@@ -62,7 +62,7 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   other: '기타',
 };
 
-/** A campaign's area words on the home 캠페인 panel: the notices' area names (spec 4.1). */
+/** A campaign's area, as the campaign notices name it (spec 4.1 v1.283). */
 export const CAMPAIGN_AREA_LABELS: Record<CampaignArea, string> = {
   mission_normal: '임무(Normal)',
   mission_hard: '임무(Hard)',

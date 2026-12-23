@@ -1,5 +1,5 @@
 import type { ApiError, ScheduleEntry, ScheduleError, ScheduleNames, ScheduleReason } from './api';
-import { ARMOR_TYPE_LABELS, DUNGEON_LABELS, TERRAIN_LABELS } from './labels';
+import { ARMOR_TYPE_LABELS, CAMPAIGN_AREA_LABELS, DUNGEON_LABELS, TERRAIN_LABELS } from './labels';
 
 // The words of the confirmed schedule admin screen (plan 2026-11-29-future-schedule, section 5):
 // an entry as one readable line, and why a draft or a date was refused. The kind tags and the
@@ -198,7 +198,7 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
     case 'maintenance':
       return '점검 시간';
     case 'campaign':
-      return `${entry.areas.join(' / ')} · ${entry.multiplier}배`;
+      return `${entry.areas.map((area) => CAMPAIGN_AREA_LABELS[area]).join(' / ')} · ${entry.multiplier}배`;
     case 'other':
       return entry.label;
   }
