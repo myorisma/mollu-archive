@@ -6,6 +6,7 @@ import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
 import mollu.archive.account.TestAuthClock
 import mollu.archive.account.TestAuthClockConfiguration
+import mollu.archive.coupon.CouponRewardItem
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -897,6 +898,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     CampaignArea.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
+                // 쿠폰's reward kinds (design standard 89.7).
+                listOf(CouponRewardItem.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
                 listOf(ReportReason.entries.map { it.code }) +
                 // 내 모집 기록 (spec 8, Step 11i).

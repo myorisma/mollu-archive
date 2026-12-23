@@ -514,6 +514,20 @@ tasks.register<JavaExec>("uploadStoryPictures") {
     providers.gradleProperty("storyPictureStore").orNull?.let { args("--store=$it") }
 }
 
+// `mollu coupon-picture <file> [store]`: uploads one 쿠폰 picture (spec 11.1 "쿠폰 pictures") into the
+// asset store, storage/assets/ by default or s3://<bucket>/, and prints its key for the coupon draft. No
+// Spring context and no database. -PcouponPictureSource is required. Encoded as WebP through JNI libwebp.
+tasks.register<JavaExec>("uploadCouponPicture") {
+    description = "Uploads one coupon picture from a local file (-PcouponPictureSource) and prints its key."
+    group = "application"
+    mainClass = "mollu.archive.assets.CouponPictureUploadKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    providers.gradleProperty("couponPictureSource").orNull?.let { args("--source=$it") }
+    providers.gradleProperty("couponPictureStore").orNull?.let { args("--store=$it") }
+}
+
 // `mollu story-pictures` without a store, after the upload: records the uploaded chapter key art in the
 // development database (fill-story-main-chapter; production runs the unit mollu-fill-story-main-chapter).
 tasks.register<BootRun>("fillStoryPictures") {
