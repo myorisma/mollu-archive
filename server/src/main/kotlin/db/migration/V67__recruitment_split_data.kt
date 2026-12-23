@@ -10,7 +10,7 @@ import org.flywaydb.core.api.migration.BaseJavaMigration
 import org.flywaydb.core.api.migration.Context
 
 /**
- * The records of the periods from 2026-11-10 11:00 KST take the meaning of V65 (old-rule plan 5.5,
+ * The records of the periods from 2026-11-10 11:00 KST take the meaning of V66 (old-rule plan 5.5,
  * 5.7 P8): gem_pulls = the old 청휘석 + ticket pulls (the old ticket pulls held the mileage tickets,
  * now computed), ticket_pulls = 0, free_pulls kept. Then each member's periods are computed in order
  * with [RecruitmentSplits], the calculation the reads use, and a period whose old split (summed over
@@ -18,7 +18,7 @@ import org.flywaydb.core.api.migration.Context
  * of earlier periods are not touched.
  */
 @Suppress("ClassName", "ktlint:standard:class-naming")
-class V66__recruitment_split_data : BaseJavaMigration() {
+class V67__recruitment_split_data : BaseJavaMigration() {
     private class Row(
         val userId: Long,
         val periodId: Long,
