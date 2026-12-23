@@ -368,6 +368,29 @@ class SchaleDbDetailParserTest {
     }
 
     @Test
+    fun `a description that names push past the length limit is dropped, as an over-long raw one is`() {
+        // 2000 characters raw; the long name makes the named form 2006.
+        val longDesc = "가".repeat(1988) + "<b:FakeStat>"
+        val files = SchaleDbFixtures.files(students = "students-detail.min.json")
+        val fixtureDesc = "가짜 EX 설명 <?1> <b:FakeStat> <d:FakeStat> <c:FakeCc> <s:FakeSpecial> <s:FakeForm='가짜 형태'>"
+        val students = String(files.students).replace(fixtureDesc, longDesc)
+        assertTrue(students.contains(longDesc))
+        val data =
+            parse(
+                files.copy(
+                    students = students.toByteArray(),
+                    localization =
+                        SchaleDbFixtures.text(
+                            """{"EventName": {"901": "이름"}, "Club": {}, "BuffName": {"Buff_FakeStat": "가짜 능력치 아주 긴 이름"}}""",
+                        ),
+                ),
+            )
+
+        assertEquals(2000, longDesc.length)
+        assertNull(data.exDescription())
+    }
+
+    @Test
     fun `with no localization file the marks keep their codes, and only the file is told`() {
         val data =
             parse(

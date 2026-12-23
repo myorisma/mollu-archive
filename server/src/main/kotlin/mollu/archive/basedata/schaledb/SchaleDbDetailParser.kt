@@ -135,7 +135,11 @@ internal class SchaleDbDetailParser(
                                     SkillText(
                                         kind = kind,
                                         name = skill.text("Name", MAX_TEXT),
-                                        description = skill.text("Desc", MAX_TEXT)?.let(::nameMarks),
+                                        description =
+                                            skill
+                                                .text("Desc", MAX_TEXT)
+                                                ?.let(::nameMarks)
+                                                ?.takeIf { it.length <= MAX_TEXT },
                                         parameters =
                                             skill
                                                 .field(
