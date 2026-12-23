@@ -281,10 +281,9 @@ describe('the import preview (my students plan 5)', () => {
     };
     expect(at(min)).toEqual([min, 0]);
     expect(at(max)).toEqual([max, 0]);
-    for (const wrong of [max + 1, -1, 1.5, '3', true, {}])
-      expect(at(wrong)).toEqual([undefined, 1]);
-    // 0 is how Mollulog writes "no 전용무기".
-    if (min === 1) expect(at(0)).toEqual([undefined, field.startsWith('weapon') ? 0 : 1]);
+    for (const wrong of [max + 1, 1.5, '3', true, {}]) expect(at(wrong)).toEqual([undefined, 1]);
+    // Under our range is Mollulog's "none" (its 0 for no 전용무기): nothing here, nothing emptied.
+    for (const under of [min - 1, -1]) expect(at(under)).toEqual([undefined, 0]);
   });
 
   it('leaves an equipment tier behind an empty slot out, and counts it', () => {
@@ -442,12 +441,16 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     }
   });
 
-  it('still empties a value out of range, beside a kept one', () => {
-    const on = one({ level: 85, skillEx: 7 }, true, { ...OURS, skills: { ex: 5 } });
-    expect(on.updates[0].values.map(said)).toEqual(['레벨 90 → 85 kept', 'EX 5 → 없음 emptied']);
-    expect(on.updates[0].spec).toMatchObject({ level: 90 });
-    expect(on.updates[0].spec.skills?.ex).toBeUndefined();
-    expect(on.updates[0].emptied).toBe(1);
+  it('empties a value out of range with the switch off only, beside a lower one', () => {
+    const spec = { ...OURS, skills: { ex: 5 } };
+    const off = one({ level: 85, skillEx: 7 }, false, spec);
+    expect(off.updates[0].values.map(said)).toEqual(['레벨 90 → 85 down', 'EX 5 → 없음 emptied']);
+    expect(off.updates[0].spec.skills?.ex).toBeUndefined();
+    expect(off.updates[0].emptied).toBe(1);
+    // On, ours stays for both, both kept: nothing is written.
+    const on = one({ level: 85, skillEx: 7 }, true, spec);
+    expect(on.updates).toEqual([]);
+    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
   });
 
   it('calls no 전용무기 there a lower value, never 비움 (E5)', () => {
@@ -461,6 +464,48 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     const on = one({ weaponTier: 0 }, true, spec);
     expect(on.updates).toEqual([]);
     expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+  });
+
+  it('calls a value under our range lower, so the switch keeps ours (equipment 0)', () => {
+    const spec = { star: 5, equipmentTiers: [10, 9, 8], uniqueItemTier: 2 };
+    const theirs = { equip1: 0, equip2: 9, equip3: 8, equipSpecial: 0 };
+    const on = one(theirs, true, spec);
+    expect(on.updates).toEqual([]);
+    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    const off = one(theirs, false, spec);
+    expect(off.updates[0].values.map(said)).toEqual([
+      '장비 1 10 → 없음 down',
+      '장비 2 9 → 없음 emptied',
+      '장비 3 8 → 없음 emptied',
+      '애용품 2 → 없음 down',
+    ]);
+    expect(off.updates[0].emptied).toBe(2);
+    // Their 0 first and the same tiers behind it: ours stays whole beside another change.
+    const same = one({ level: 90, equip1: 0, equip2: 10, equip3: 10 }, true, {
+      star: 5,
+      level: 80,
+      equipmentTiers: [10, 10, 10],
+    });
+    expect(same.updates[0].values.map(said)).toEqual(['레벨 80 → 90 up', '장비 1 10 → 없음 kept']);
+    expect(same.updates[0].spec).toEqual({ star: 5, level: 90, equipmentTiers: [10, 10, 10] });
+  });
+
+  it('never empties ours with the switch on, and touches no other tier (QA case)', () => {
+    const spec = { star: 5, level: 90, equipmentTiers: [10, 10, 10] };
+    const theirs = { level: 85, equip1: 0, equip2: 10, equip3: 10 };
+    const on = one(theirs, true, spec);
+    // Only lower values: nothing written, ours stays whole.
+    expect(on.updates).toEqual([]);
+    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    // A value out of range keeps ours too, shown as kept, and only its own tier is looked at.
+    const wide = one({ level: 99, equip2: 11, skillSub: 10 }, true, spec);
+    expect(wide.updates[0].values.map(said)).toEqual([
+      '레벨 90 → 99 kept',
+      '서브 없음 → 10 up',
+      '장비 2 10 → 11 kept',
+    ]);
+    expect(wide.updates[0].spec).toEqual({ ...spec, skills: { sub: 10 } });
+    expect(wide.updates[0].emptied).toBe(0);
   });
 
   it('reads the ★5 rules from a kept ★5', () => {
@@ -511,6 +556,7 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     const on = preview(rows, students, mine, [], true);
     expect(off.updates).toHaveLength(4);
     expect(on.updates).toHaveLength(off.updates.length - on.lower.only);
-    expect(on.lower).toEqual({ students: 2, values: 2, only: 1 });
+    // 10 lower only, 20 lower and up, 40's level 99 does not fit: ours kept, so lower only too.
+    expect(on.lower).toEqual({ students: 3, values: 3, only: 2 });
   });
 });

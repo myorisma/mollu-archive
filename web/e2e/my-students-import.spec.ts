@@ -82,8 +82,10 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
   await expect(dialog(page).locator('.mys-import-unknown')).toHaveText(
     '우리 사이트에 아직 없는 학생 1명새 학생',
   );
-  // Its 인연 101 is out of range, but a new face shows no values: no 「비움」 line.
-  await expect(dialog(page).getByText(/비워 두고/)).toHaveCount(0);
+  // A new face shows no values, but its 인연 101 out of range is counted.
+  await expect(dialog(page).getByText(/비워 두고/)).toHaveText(
+    '값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).',
+  );
   expect(reads.map((request) => `${request.method()} ${request.url()}`)).toEqual([
     `GET ${MOLLULOG}/me/students?limit=100`,
     `GET ${MOLLULOG}/me/students?limit=100&cursor=second`,
@@ -288,7 +290,8 @@ for (const theme of ['light', 'dark'] as const) {
               students: [
                 theirs('91000', FULL),
                 ...Array.from({ length: 29 }, (_, i) =>
-                  // 91002's level does not fit, so ours is cleared; 91006's is lower than ours.
+                  // 91002's level does not fit, so ours is cleared with the switch off; 91006's is
+                  // lower than ours.
                   theirs(`${91_001 + i}`, {
                     level: i === 1 ? 95 : i === 5 ? 70 : 90,
                     skillEx: 5,
@@ -304,8 +307,8 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(tiles).toHaveText('15 바뀌는 학생15 새로 추가4 건너뜀');
       await check('preview');
       const value = (text: string) => dialog(page).locator('.mys-import-value', { hasText: text });
-      await value('비움').scrollIntoViewIfNeeded();
-      await check('cleared');
+      // The switch on keeps ours where theirs does not fit: no 「비움」 until it is off.
+      await expect(value('비움')).toHaveCount(0);
       await expect(value('유지')).toHaveText('레벨 80 → 70, 지금 값 유지');
       await value('유지').scrollIntoViewIfNeeded();
       await check('kept');
@@ -325,6 +328,8 @@ for (const theme of ['light', 'dark'] as const) {
       await dialog(page).getByRole('checkbox', { name: '낮아지는 값은 지금 값 유지' }).uncheck();
       await expect(value('70 ▼')).toBeVisible();
       await check('switch-off');
+      await value('비움').scrollIntoViewIfNeeded();
+      await check('cleared');
       await dialog(page).getByRole('button', { name: '더 보기' }).click();
       await dialog(page).getByText('범위를 벗어나 비운 값').scrollIntoViewIfNeeded();
       await check('unknown');

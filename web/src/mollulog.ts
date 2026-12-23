@@ -1,7 +1,7 @@
 import { ApiError, type MemberSpec, type MyStudent, type Student } from './api';
 import { errorMessage } from './errorMessages';
 import { FROM_FIVE, withValue } from './myStudents';
-import { specProblem } from './tactic/editor/specRules';
+import { SPEC_RANGES, specProblem } from './tactic/editor/specRules';
 import { TACTIC_LIMITS } from './tactic/limits';
 import { hasSpec, readSpec, SPEC_PATHS, type SpecPath } from './tactic/spec';
 
@@ -157,9 +157,10 @@ export type ImportValue = {
 /**
  * [row]'s values over [ours], what changes, and how many did not fit and were left empty: out of
  * our range, an equipment tier behind an empty slot, a ★5 value of a lower star, a 애용품 the
- * student does not have. A value Mollulog has not recorded leaves ours; its 0 for no 전용무기 takes
- * our star and level of it out. With [keepLower] a value of ours that Mollulog's would lower stays
- * (93.5); the star goes first, so the ★5 rules read the star that is kept.
+ * student does not have. A value Mollulog has not recorded leaves ours; a number of theirs under our
+ * range is their "none" (0 for no 전용무기 takes our star and level of it out). With [keepLower] a
+ * value of ours that Mollulog's would lower stays (93.5), and so does one where theirs does not fit;
+ * the star goes first, so the ★5 rules read the star that is kept.
  */
 function importedSpec(
   ours: MemberSpec | undefined,
@@ -177,8 +178,11 @@ function importedSpec(
   for (const path of SPEC_PATHS) {
     const value = row[FIELDS[path].field] ?? null;
     const weapon = path === 'weaponStar' || path === 'weaponLevel';
-    // Mollulog's own "none": no 전용무기 there.
-    const none = weapon && (value === 0 || (value === null && row.weaponTier === 0));
+    // Mollulog's own "none": a number under our range (its 0 for no 전용무기 or no equipment), or
+    // no 전용무기 there. Lower than any value of ours, so the switch keeps ours (93.5).
+    const none =
+      (typeof value === 'number' && value < SPEC_RANGES[path].min) ||
+      (weapon && value === null && row.weaponTier === 0);
     let next: MemberSpec;
     if (value === null) {
       if (!shut(path) && !none) continue;
@@ -190,7 +194,12 @@ function importedSpec(
         !shut(path) &&
         (path !== 'uniqueItemTier' || hasUniqueItem);
       next = withValue(spec, path, fits ? value : null);
-      if (readSpec(next, path) !== value && !(value === 0 && (weapon || shut(path)))) {
+      if (readSpec(next, path) !== value && !none && !(value === 0 && shut(path))) {
+        // With the switch on a value that does not fit never empties ours, nor the tiers behind it.
+        if (keepLower && readSpec(spec, path) !== undefined) {
+          kept.set(path, typeof value === 'number' ? value : undefined);
+          continue;
+        }
         emptied++;
         spec = next;
         continue;
@@ -271,7 +280,8 @@ export function importPreview(
     const found = importedSpec(ours?.spec, row, student.hasUniqueItem, keepLower);
     const { values } = found;
     if (ours !== undefined && values.length === 0) continue;
-    // Counted before anything leaves, so the switch's line reads the same on and off (93.5).
+    // Counted before the held-back and lower-only students leave, so they are in the switch's line.
+    // A turn recounts it (93.5): a ★ kept keeps its ★5 values, which can then be lower too.
     const lowers = values.filter(({ kind }) => kind === 'kept' || kind === 'down').length;
     if (lowers > 0) {
       lower.students++;
