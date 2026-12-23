@@ -22,6 +22,11 @@ export type SiteNavItem = {
    * 총력전·대결전). An item with a built screen has none.
    */
   comingSoon?: string | true;
+  /**
+   * The screen is built but in beta: the menu shows a Beta tag after the name (direction.md 86.3).
+   * The PR that builds an item's screen sets it; read as "{name}, beta".
+   */
+  beta?: true;
 };
 
 /** Who sees a group: everyone, members (admins too), or admins only. */
@@ -111,7 +116,7 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
       { href: '/me/tactics', label: '내 택틱' },
       { href: '/me/students', label: '내 학생' },
       { href: '/me/recruitment', label: '내 모집 기록' },
-      { href: '/me/raids', label: '내 총력전/대결전 기록', comingSoon: true },
+      { href: '/me/raids', label: '내 총·대결전 기록', comingSoon: true },
       { href: '/me', label: '내 정보' },
     ],
   },

@@ -35,6 +35,7 @@ import { MenuToggle } from './MenuToggle';
 import { NavList } from './NavList';
 import { onScrollAway, placeFlyout, useRailCurrentInView, useRailLabels } from './railFloats';
 import { SiteFooter, SiteLogoLink, SkipLink, useNarrowMenu } from './SiteFrameParts';
+import { Tag } from './Tag';
 import { ThemeToggle } from './ThemeToggle';
 import { ToastProvider } from './Toast';
 
@@ -425,7 +426,25 @@ function FrameNav({
                 onClick={onNavigate}
               >
                 {!named && item.icon && <NavIcon d={item.icon} />}
-                <span className={named ? undefined : 'frame-word'}>{item.label}</span>
+                <span
+                  className={
+                    [named ? '' : 'frame-word', item.beta ? 'frame-label' : '']
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
+                >
+                  {item.label}
+                </span>
+                {item.beta && (
+                  <>
+                    <span className="frame-beta">
+                      <Tag tone="info" look="soft" size="s" hidden>
+                        beta
+                      </Tag>
+                    </span>
+                    <span className="visually-hidden">, beta</span>
+                  </>
+                )}
                 {(badges[item.href] ?? 0) > 0 && (
                   <>
                     {' '}

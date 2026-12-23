@@ -48,10 +48,42 @@ class RecruitmentEventMatchTest {
     }
 
     @Test
-    fun `a run with no end holds the day`() {
+    fun `a first run with no end holds a day within two weeks of its start, with a check`() {
         val open = EventRun(806, "끝 없음", at("2026-11-04T11:00+09:00"), null)
-        val match = RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(open))
-        assertEquals(EventMatch(806, EventMatchRule.ONE, listOf(open)), match)
+        val match = RecruitmentEventMatch.propose(at("2026-11-07T11:00+09:00"), listOf(open))
+        assertEquals(EventMatch(806, EventMatchRule.ONE, listOf(open), listOf(EventMatchCheck.NO_END)), match)
+        assertEquals("종료일 없음", EventMatchCheck.NO_END.label)
+    }
+
+    @Test
+    fun `a run with no end does not hold a day past its two weeks`() {
+        val open = EventRun(806, "끝 없음", at("2026-11-04T11:00+09:00"), null)
+        val match = RecruitmentEventMatch.propose(at("2026-11-24T11:00+09:00"), listOf(open))
+        assertEquals(EventMatch(null, EventMatchRule.NONE, emptyList()), match)
+        // The last day held is the 14th from the start day; the 15th is out.
+        assertEquals(806, RecruitmentEventMatch.propose(at("2026-11-17T11:00+09:00"), listOf(open)).eventId)
+        assertEquals(null, RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(open)).eventId)
+    }
+
+    @Test
+    fun `a rerun with no end behaves the same`() {
+        val open = EventRun(10806, "끝 없음 복각", at("2026-11-04T11:00+09:00"), null)
+        assertEquals(
+            EventMatch(10806, EventMatchRule.ONE, listOf(open), listOf(EventMatchCheck.NO_END)),
+            RecruitmentEventMatch.propose(at("2026-11-07T11:00+09:00"), listOf(open)),
+        )
+        val later = RecruitmentEventMatch.propose(at("2026-11-24T11:00+09:00"), listOf(open))
+        assertEquals(EventMatchRule.NONE, later.rule)
+    }
+
+    @Test
+    fun `a run with no end among the candidates gives the line a check even when another run is proposed`() {
+        val open = EventRun(806, "끝 없음", at("2026-11-10T11:00+09:00"), null)
+        val match = RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(open, novemberRerun))
+        assertEquals(10790, match.eventId)
+        assertEquals(EventMatchRule.SAME_DAY_START, match.rule)
+        assertEquals(listOf(open, novemberRerun), match.candidates)
+        assertEquals(listOf(EventMatchCheck.NO_END), match.checks)
     }
 
     @Test

@@ -5,7 +5,8 @@
 /** 모집 마일리지 counts that give a 10회 모집 티켓 (server RecruitmentPity.MILEAGE_TICKETS). */
 const MILEAGE_TICKETS = [70, 130, 150, 170, 270, 330, 350, 370];
 const TICKET_PULLS = 10;
-const GEMS_PER_PULL = 120;
+/** One pull's 청휘석; the web's only 120 (direction.md 95.2). */
+export const GEMS_PER_PULL = 120;
 
 /**
  * Whether a ticket left unused goes on to the member's next period (plan 5.4). The ticket's

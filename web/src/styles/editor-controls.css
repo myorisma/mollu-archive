@@ -839,6 +839,12 @@
   font-size: var(--size-md);
 }
 
+/* The plate is white in both themes: the words and the key mark take its word colour, not --ink.
+   Busy has no plate (the ig rule), so it keeps the theme's muted ink. */
+.login-popup .login-provider.is-passkey:where(:not([aria-disabled="true"])) {
+  color: var(--ig-ink);
+}
+
 .login-popup .login-provider.is-passkey:where(:not([aria-disabled="true"])):hover {
   filter: none;
 }

@@ -667,6 +667,10 @@ describe('the type', () => {
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
       '.rr-values small: var(--size-2xs)',
+      // 통계 card r2 (95.1): the value labels, the "{n}명 기준", and ★3's one label line.
+      '.rr-stats .rr-stat-pair dt: var(--size-2xs)',
+      '.rr-stats .rr-stat-basis: var(--size-2xs)',
+      '.rr-stat-star dd::before: var(--size-2xs)',
       '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
@@ -1271,6 +1275,10 @@ describe('the shared help button (2026-12-22, direction A "버튼 판")', () => 
     expect(
       onlyRule('.help-button[aria-expanded="true"] .help-button-face::before').get('background'),
     ).toContain('#6fddff');
+    // The plate stays light in dark, so the hover ring is its fixed ink, not the theme's --link.
+    const hover = onlyRule('.help-button:hover .help-button-face::before').get('box-shadow');
+    expect(hover).not.toContain('var(--link)');
+    expect(hover).toContain('var(--sub-ink)');
     // The retired 20px plate (size s) is gone (direction.md 70).
     expect(
       RULES.some(
