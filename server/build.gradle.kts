@@ -645,6 +645,17 @@ tasks.register<BootRun>("proposeRecruitmentEvents") {
     args("propose-recruitment-events")
 }
 
+// `mollu recruitment-event-fill`: sets the checked event runs of the banner file on the loaded banners
+// of the development database, only where none is set (old rule and banner pictures plan 4.3a).
+tasks.register<BootRun>("fillRecruitmentEvents") {
+    description = "Sets the checked event runs of recruitment-banners.json on the loaded banners."
+    group = "application"
+    mainClass = "mollu.archive.MolluArchiveApplicationKt"
+    classpath = sourceSets.main.get().runtimeClasspath
+    workingDir = repoRoot.asFile
+    args("fill-recruitment-events")
+}
+
 tasks.bootJar {
     archiveFileName = "mollu-archive.jar"
     // The WebP encoder loads a native library: `java -jar` reads this as --enable-native-access.
