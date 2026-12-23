@@ -97,6 +97,17 @@ function measure(page: Page) {
         .filter((each) => each.scrollWidth > each.clientWidth)
         .map((each) => each.textContent),
       sideways,
+      // Per row: does the time left overlap the run, and on how many lines is the run.
+      rows: [...document.querySelectorAll<HTMLElement>('.home-camp')].map((row) => {
+        const left = (row.querySelector('.home-camp-left') as HTMLElement).getBoundingClientRect();
+        const run = (row.querySelector('.home-camp-run') as HTMLElement).getBoundingClientRect();
+        const tops = new Set(
+          [...row.querySelectorAll('.home-camp-day')].map((day) =>
+            Math.round(day.getBoundingClientRect().top),
+          ),
+        );
+        return { overlap: run.right > left.left && left.right > run.left, lines: tops.size };
+      }),
     };
   });
 }
@@ -128,6 +139,9 @@ for (const theme of THEMES) {
         '현상수배 · 학원교류회',
       );
       expect(full.sideways).toBe(0);
+      // The time left never sits on the run; the run breaks after "~" only where it must (320).
+      expect(full.rows.map((row) => row.overlap)).toEqual([false, false, false]);
+      if (width >= 390) expect(full.rows.map((row) => row.lines)).toEqual([1, 1, 1]);
       // 전술 대회 stays where it was, whatever the number of rows.
       expect({ ...full.tactical, height: 0 }).toEqual({ ...empty.tactical, height: 0 });
 

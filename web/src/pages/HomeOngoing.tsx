@@ -457,13 +457,18 @@ function campaignDay(time: string): string {
 
 /**
  * 캠페인 (design 81.3): the rows of `GET /home` in its order (running, then the next to start), at
- * most 3; one dashed "일정 없음" card when there are none. Not links.
+ * most 3; one dashed "일정 없음" card when there are none. Not links. While `GET /home` loads
+ * ([campaigns] null) the same box says "불러오는 중", so the row does not halve later.
  */
-export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[]; now: Date }) {
-  const rows = campaigns.slice(0, 3);
+export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[] | null; now: Date }) {
+  const rows = campaigns?.slice(0, 3) ?? [];
   return (
     <HomePanel id="home-campaigns" title="캠페인" note="보상 배수">
-      {rows.length === 0 ? (
+      {!campaigns ? (
+        <p className="home-slot-none" aria-busy="true">
+          불러오는 중
+        </p>
+      ) : rows.length === 0 ? (
         <p className="home-slot-none">일정 없음</p>
       ) : (
         <ul className="home-camps">
@@ -477,8 +482,10 @@ export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[]; n
                   <b className="home-camp-area" title={area}>
                     {area}
                   </b>
+                  {/* Each day whole; a narrow row breaks after "~" (design review, 320). */}
                   <small className="home-camp-run">
-                    {campaignDay(row.startsAt)} ~ {campaignDay(row.endsAt)}
+                    <span className="home-camp-day">{campaignDay(row.startsAt)} ~</span>{' '}
+                    <span className="home-camp-day">{campaignDay(row.endsAt)}</span>
                   </small>
                 </span>
                 <small className="home-camp-left">

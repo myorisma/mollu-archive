@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { ForecastItem, Home, HomeUpdateNote } from '../api';
@@ -285,6 +285,33 @@ describe('the home 캠페인 (direction.md 81.3)', () => {
       '2배 계정 경험치 12월 13일 ~ 12월 21일 5일 남음',
       '3배 임무(Normal) 12월 22일 ~ 12월 27일 D-6',
     ]);
+  });
+
+  it('keeps its place with 불러오는 중 while GET /home loads, and leaves it out when it fails', async () => {
+    const answer = (home: () => Promise<Response>) =>
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url === '/api/v1/me') return notLoggedIn();
+          if (url === '/api/v1/forecast') return Response.json(sampleForecast({ items: [] }));
+          if (url === '/api/v1/home') return home();
+          throw new TypeError(`Unexpected fetch: ${url}`);
+        }),
+      );
+    answer(() => new Promise<Response>(() => {}));
+    render(<App />);
+    const loading = await panel('캠페인');
+    const box = loading.querySelector('.home-slot-none');
+    expect(box?.textContent).toBe('불러오는 중');
+    expect(box?.getAttribute('aria-busy')).toBe('true');
+    expect(within(loading).queryByText('일정 없음')).toBeNull();
+    cleanup();
+
+    answer(async () => new Response(null, { status: 500 }));
+    render(<App />);
+    await panel('전술 대회');
+    await waitFor(() => expect(screen.queryByRole('region', { name: '캠페인' })).toBeNull());
   });
 
   it('sits beside 전술 대회 in the left column, after it', async () => {

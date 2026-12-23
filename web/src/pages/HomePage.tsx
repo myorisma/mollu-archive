@@ -129,6 +129,7 @@ export function HomePage() {
       {(home !== null || forecast !== null) && (
         <HomeBody
           home={home === 'failed' ? null : home}
+          homeLoading={home === null}
           items={forecast === 'failed' ? null : forecast}
           failed={forecast === 'failed'}
           now={new Date()}
@@ -145,11 +146,14 @@ export function HomePage() {
  */
 function HomeBody({
   home,
+  homeLoading,
   items,
   failed,
   now,
 }: {
   home: Home | null;
+  /** `GET /home` has not answered yet (a failed one is not loading). */
+  homeLoading: boolean;
   items: ForecastItem[] | null;
   failed: boolean;
   now: Date;
@@ -184,7 +188,9 @@ function HomeBody({
               {/* 전술 대회 and 캠페인 side by side (design 81.1); 캠페인 needs `GET /home`. */}
               <div className="home-tac-row">
                 <HomeTactical items={items} now={now} />
-                {home && <HomeCampaigns campaigns={home.campaigns} now={now} />}
+                {(home || homeLoading) && (
+                  <HomeCampaigns campaigns={home?.campaigns ?? null} now={now} />
+                )}
               </div>
             </div>
           )}
