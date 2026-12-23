@@ -75,6 +75,12 @@ describe('SITE_NAV', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
+
+  it('tags 시즌·보스 정보 beta, and never a 준비 중 item (86.3)', () => {
+    const items = SITE_NAV.flatMap((group) => group.items);
+    expect(items.find((item) => item.href === '/raids')?.beta).toBe(true);
+    expect(items.filter((item) => item.beta && item.comingSoon)).toEqual([]);
+  });
 });
 
 describe('reaches', () => {

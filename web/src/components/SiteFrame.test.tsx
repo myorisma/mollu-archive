@@ -54,7 +54,13 @@ const lists = (nav: HTMLElement) =>
     const labelId = list.getAttribute('aria-labelledby');
     return [
       labelId ? document.getElementById(labelId)?.textContent : null,
-      ...[...list.querySelectorAll('a')].map((link) => link.textContent),
+      // A beta item's name without its tag and hidden ", beta" (SiteFrameBeta.test.tsx checks them).
+      ...[...list.querySelectorAll('a')].map((link) => {
+        const copy = link.cloneNode(true) as HTMLElement;
+        for (const extra of copy.querySelectorAll('.frame-beta, .frame-beta + .visually-hidden'))
+          extra.remove();
+        return copy.textContent;
+      }),
     ];
   });
 
@@ -178,7 +184,7 @@ describe('the site frame', () => {
     fakeServer({ 'GET /api/v1/me': notLoggedIn });
     const side = renderAt('/raids');
     const current = side.querySelector('[aria-current="page"]') as HTMLElement;
-    expect(current.textContent).toBe('시즌·보스 정보');
+    expect(current.textContent).toBe('시즌·보스 정보beta, beta');
     expect(current.closest('.frame-nav-group')?.hasAttribute('data-current')).toBe(true);
   });
 

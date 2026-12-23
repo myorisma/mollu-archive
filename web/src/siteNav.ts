@@ -70,6 +70,8 @@ export const SITE_NAV: readonly SiteNavGroup[] = [
         icon: 'M10 2.5l6 2.5v4.5c0 4-2.6 6.6-6 8-3.4-1.4-6-4-6-8V5z M4.5 9.5h11',
         // Every boss page /raids/{key} too (direction.md 88.3).
         currentBelow: true,
+        // Built in beta (direction.md 86.3, 88).
+        beta: true,
       },
       {
         href: '/tactics',

@@ -393,7 +393,7 @@ test('the top bar takes the band colors, and the focus ring its own', async ({
   for (const label of TOP_ITEMS) {
     const item = site.getByRole('link', { name: label, exact: true });
     await item.focus();
-    expect(await ringOf(item), label).toEqual({ style: 'solid', color: colors.focus });
+    expect(await ringOf(item), String(label)).toEqual({ style: 'solid', color: colors.focus });
   }
 });
 
@@ -413,7 +413,8 @@ function ringOf(target: Locator): Promise<{ style: string; color: string }> {
 const TOP_ITEMS = [
   '홈',
   '미래시',
-  '시즌·보스 정보',
+  // In beta: read with its tag (direction.md 86.3); Chromium reads a space before the comma.
+  /^시즌·보스 정보 ?, beta$/,
   '택틱',
   '학생부',
   '메인 스토리',
