@@ -1361,7 +1361,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region, the predicted next 전술 대회 season and the running and next campaigns."
+            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
           }
         },
         "tags" : [ "home-controller" ]
@@ -5578,13 +5578,6 @@
           "officialMarks" : {
             "$ref" : "#/components/schemas/HomeOfficialMarks"
           },
-          "tacticalChallengeNext" : {
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/HomeTacticalChallengeNext"
-            }, {
-              "type" : "null"
-            } ]
-          },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
           },
@@ -5609,24 +5602,6 @@
           }
         },
         "required" : [ "id" ]
-      },
-      "HomeTacticalChallengeNext" : {
-        "type" : "object",
-        "properties" : {
-          "season" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "startsAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "state" : {
-            "type" : "string",
-            "enum" : [ "confirmed", "forecast" ]
-          }
-        },
-        "required" : [ "season", "startsAt", "state" ]
       },
       "HomeUpdateNews" : {
         "type" : "object",

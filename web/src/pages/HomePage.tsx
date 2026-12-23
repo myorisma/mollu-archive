@@ -15,6 +15,7 @@ import { useArrivalFocus } from '../useArrivalFocus';
 import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeUpdates } from './HomeMonth';
 import {
   HomeBattle,
+  HomeCampaigns,
   HomeHeroes,
   HomePickups,
   HomeTactical,
@@ -128,6 +129,7 @@ export function HomePage() {
       {(home !== null || forecast !== null) && (
         <HomeBody
           home={home === 'failed' ? null : home}
+          homeLoading={home === null}
           items={forecast === 'failed' ? null : forecast}
           failed={forecast === 'failed'}
           now={new Date()}
@@ -144,11 +146,14 @@ export function HomePage() {
  */
 function HomeBody({
   home,
+  homeLoading,
   items,
   failed,
   now,
 }: {
   home: Home | null;
+  /** `GET /home` has not answered yet (a failed one is not loading). */
+  homeLoading: boolean;
   items: ForecastItem[] | null;
   failed: boolean;
   now: Date;
@@ -180,7 +185,13 @@ function HomeBody({
           {items && (
             <div className="home-left">
               <HomeBattle items={items} now={now} />
-              <HomeTactical items={items} predicted={home?.tacticalChallengeNext} now={now} />
+              {/* 전술 대회 and 캠페인 side by side (design 81.1); 캠페인 needs `GET /home`. */}
+              <div className="home-tac-row">
+                <HomeTactical items={items} now={now} />
+                {(home || homeLoading) && (
+                  <HomeCampaigns campaigns={home?.campaigns ?? null} now={now} />
+                )}
+              </div>
             </div>
           )}
           {/* 몰루 아카이브 소식 is bundled: it stays when `GET /home` fails. */}

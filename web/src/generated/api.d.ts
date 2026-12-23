@@ -1609,7 +1609,6 @@ export interface components {
             campaigns: components["schemas"]["HomeCampaign"][];
             mainStory: components["schemas"]["HomeMainStory"];
             officialMarks: components["schemas"]["HomeOfficialMarks"];
-            tacticalChallengeNext?: components["schemas"]["HomeTacticalChallengeNext"] | null;
             updateNews: components["schemas"]["HomeUpdateNews"];
             updateNotes: components["schemas"]["HomeUpdateNote"][];
         };
@@ -1617,14 +1616,6 @@ export interface components {
             /** Format: int32 */
             id: number;
             imageUrl?: string | null;
-        };
-        HomeTacticalChallengeNext: {
-            /** Format: int32 */
-            season: number;
-            /** Format: date-time */
-            startsAt: string;
-            /** @enum {string} */
-            state: "confirmed" | "forecast";
         };
         HomeUpdateNews: {
             jp: components["schemas"]["HomeUpdateNewsItem"][];
@@ -4282,7 +4273,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region, the predicted next 전술 대회 season and the running and next campaigns. */
+            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns. */
             200: {
                 headers: {
                     [name: string]: unknown;

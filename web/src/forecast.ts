@@ -766,47 +766,11 @@ export function homeSlots(items: readonly ForecastItem[]): HomeSlot[] {
   return HOME_SLOT_KINDS.map((kind) => ({ kind, item: runningOrNext(items, kind) }));
 }
 
-/** `GET /home` `tacticalChallengeNext`: the predicted next season (spec 4.1). */
-export type TacticalNext = { season: number; startsAt: string };
-
-/**
- * The 전술 대회 panel's two slots (design 62.7): the running season, and the next one: the
- * confirmed upcoming season, else the server's prediction (예상). Null for "일정 없음".
- */
-export function homeTactical(
-  items: readonly ForecastItem[],
-  predicted: TacticalNext | null | undefined,
-): [ForecastItem | null, ForecastItem | null] {
-  const seasons = items.filter((item) => item.kind === 'tactical_challenge');
-  const running = seasons.find((item) => item.group === 'ongoing') ?? null;
-  const next =
-    seasons.find((item) => item.group === 'upcoming') ??
-    (predicted ? predictedSeason(predicted) : null);
-  return [running, next];
-}
-
-/** The predicted season as a forecast item, so the slot draws it as any other. */
-function predictedSeason(next: TacticalNext): ForecastItem {
-  return {
-    kind: 'tactical_challenge',
-    group: 'upcoming',
-    state: 'forecast',
-    startsAt: next.startsAt,
-    endsAt: null,
-    afterMaintenance: false,
-    late: false,
-    pickups: [],
-    students: [],
-    timeAttacks: [],
-    welfareStudents: [],
-    tacticalChallenge: {
-      season: next.season,
-      terrain: null,
-      mapKey: null,
-      mapUrl: null,
-      endForecast: false,
-    },
-  } as ForecastItem;
+/** The 전술 대회 panel's one slot (design 81.2): the running season only; null for "일정 없음". */
+export function homeTactical(items: readonly ForecastItem[]): ForecastItem | null {
+  return (
+    items.find((item) => item.kind === 'tactical_challenge' && item.group === 'ongoing') ?? null
+  );
 }
 
 /** The running events: the hero (design 62.2), one per event. */

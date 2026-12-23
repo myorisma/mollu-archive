@@ -12,7 +12,6 @@ function stubFetch(changes: Partial<Home>) {
     updateNotes: [],
     updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
-    tacticalChallengeNext: null,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     campaigns: [],
     ...changes,

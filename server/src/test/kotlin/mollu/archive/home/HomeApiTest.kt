@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 /**
  * `GET /api/v1/home` against the test database (spec 8, home plan 4, 5.1, 7): the birthdays of the
  * current Korean month (base forms only), the latest three Korean notices with their entries and
- * names, the latest main story chapter per region and the predicted next 전술 대회 season. Made-up
+ * names, the latest main story chapter per region and the running and next campaigns. Made-up
  * students and notices only.
  */
 @SpringBootTest
@@ -194,40 +194,15 @@ class HomeApiTest {
         assertNull(down.pictureUrl)
     }
 
+    /** Spec 4.1 "The 전술 대회 forecast": the home shows no next season, so the field is gone. */
     @Test
-    fun `the next 전술 대회 season is the 미래시's prediction from the Japanese season's anchor`() {
-        val now = Instant.parse("2026-12-15T03:00:00Z")
-        // Event 300 opens in Korea on 12-20 (the global schedule).
-        dsl.execute(
-            "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, global_starts_at, " +
-                "global_ends_at, name, created_at, updated_at) values (300, 'first', " +
-                "timestamptz '2026-09-01T02:00:00Z', timestamptz '2026-09-15T02:00:00Z', " +
-                "timestamptz '2026-12-20T02:00:00Z', timestamptz '2027-01-03T02:00:00Z', null, now(), now())",
+    fun `the home carries no next 전술 대회 season`() {
+        assertEquals(
+            emptyList(),
+            HomeResponse::class.java.declaredFields
+                .map { it.name }
+                .filter { it.startsWith("tacticalChallenge") },
         )
-        // The last two Korean seasons are 10 and 11: no interval rule any more.
-        tactical("thread=1", 10, "2026-03-24T11:00")
-        tactical("thread=2", 11, "2026-09-08T11:00")
-        assertNull(home.home(now).tacticalChallengeNext)
-
-        notice(
-            "thread=3",
-            "2026-09-01",
-            "tactical_challenge",
-            """{"season": 20, "mapKey": null, "anchor": {"eventId": 300}}""",
-            start = "2026-09-01T11:00",
-            end = null,
-            region = "jp",
-        )
-        val next = home.home(now).tacticalChallengeNext!!
-        assertEquals(12, next.season)
-        assertEquals(Instant.parse("2026-12-20T02:00:00Z"), next.startsAt)
-        assertEquals("forecast", next.state.code)
-        // At its start it is dropped, not rolled on.
-        assertNull(home.home(Instant.parse("2026-12-20T02:00:00Z")).tacticalChallengeNext)
-
-        // A confirmed season that has not started: no prediction.
-        tactical("thread=4", 12, "2026-12-16T11:00")
-        assertNull(home.home(now).tacticalChallengeNext)
     }
 
     @Test
@@ -349,6 +324,7 @@ class HomeApiTest {
             jsonPath("$.birthdays") { isArray() }
             jsonPath("$.updateNotes") { isArray() }
             jsonPath("$.tacticalChallenge") { doesNotExist() }
+            jsonPath("$.tacticalChallengeNext") { doesNotExist() }
             jsonPath("$.mainStory") { exists() }
             jsonPath("$.campaigns") { isArray() }
         }
@@ -394,19 +370,6 @@ class HomeApiTest {
         start: String,
         end: String,
     ) = notice(thread, "2026-11-27", "campaign", """{"areas": $areas, "multiplier": $multiplier}""", start, end)
-
-    private fun tactical(
-        thread: String,
-        season: Int,
-        start: String,
-    ) = notice(
-        thread,
-        "2026-11-01",
-        "tactical_challenge",
-        """{"season": $season, "mapKey": null}""",
-        start = start,
-        end = null,
-    )
 
     private fun student(
         id: Int,

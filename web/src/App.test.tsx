@@ -103,7 +103,7 @@ describe('App', () => {
           updateNotes: [],
           updateNews: { kr: [], jp: [] },
           mainStory: { kr: null, jp: null },
-          tacticalChallengeNext: null,
+          campaigns: [],
         }),
     });
     render(<App />);

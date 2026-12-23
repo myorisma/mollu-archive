@@ -75,6 +75,7 @@ const KR_STORY: Home['mainStory']['kr'] = {
 function home(
   count: number,
   empty: 'none' | 'jp',
+  campaigns: Home['campaigns'] = [],
   story: Home['mainStory'] = {
     kr: KR_STORY,
     jp: {
@@ -91,13 +92,34 @@ function home(
     updateNotes: [],
     updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
     mainStory: story,
-    tacticalChallengeNext: null,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
-    campaigns: [],
+    campaigns,
   };
 }
 
-/** The 전술 대회 seasons: both slots filled, or the running one and "일정 없음". */
+/** Three made-up campaigns: two running, one next (design 81.3). */
+const CAMPAIGNS: Home['campaigns'] = [
+  {
+    areas: ['bounty', 'scrimmage'],
+    multiplier: 3,
+    startsAt: '2026-12-01T19:00:00Z',
+    endsAt: '2026-12-08T18:59:00Z',
+  },
+  {
+    areas: ['account_exp'],
+    multiplier: 2,
+    startsAt: '2026-11-30T19:00:00Z',
+    endsAt: '2026-12-10T18:59:00Z',
+  },
+  {
+    areas: ['mission_hard'],
+    multiplier: 2,
+    startsAt: '2026-12-08T19:00:00Z',
+    endsAt: '2026-12-15T18:59:00Z',
+  },
+];
+
+/** The 전술 대회 seasons: the running one, and a next one the home leaves out (81.2), or none. */
 function tactical(both: boolean): ForecastItem[] {
   const season = (group: 'ongoing' | 'upcoming', number: number, startsAt: string) =>
     item({
@@ -189,17 +211,17 @@ function measure(page: Page) {
     return {
       left: bottom('.home-left > :last-child'),
       // How far each dashed "일정 없음" box ends above its slot's padding edge (71.2: it fills).
-      emptyGap: [...document.querySelectorAll('.home-left > :last-child .home-slot-none')].map(
-        (box) => {
-          const slot = box.closest('.home-slot') as HTMLElement;
-          const style = getComputedStyle(slot);
-          const inner =
-            slot.getBoundingClientRect().bottom -
-            Number.parseFloat(style.paddingBottom) -
-            Number.parseFloat(style.borderBottomWidth);
-          return Math.round(inner - box.getBoundingClientRect().bottom);
-        },
-      ),
+      emptyGap: [
+        ...document.querySelectorAll('.home-left > :last-child .home-slot .home-slot-none'),
+      ].map((box) => {
+        const slot = box.closest('.home-slot') as HTMLElement;
+        const style = getComputedStyle(slot);
+        const inner =
+          slot.getBoundingClientRect().bottom -
+          Number.parseFloat(style.paddingBottom) -
+          Number.parseFloat(style.borderBottomWidth);
+        return Math.round(inner - box.getBoundingClientRect().bottom);
+      }),
       right: bottom('.home-stack > :last-child'),
       sideways: [...document.querySelectorAll('.home-panel')]
         .filter((each) => each.scrollWidth > each.clientWidth)
@@ -221,15 +243,26 @@ for (const theme of THEMES) {
       }) => {
         if (theme === 'dark') await applyDarkTheme(page);
         await page.setViewportSize({ width, height: 1000 });
-        // (1) both 전술 대회 slots filled, (2) one filled and one "일정 없음", (4) an empty
-        // 업데이트 소식 server. (3) 캠페인 is not drawn until its schedule kind exists (62.6).
+        // (1) a season and no campaign, (2) a season and three campaigns, (3) no season and one
+        // campaign, (4) an empty 업데이트 소식 server (81.4).
         const cases = [
-          { name: 'both slots', items: tactical(true), empty: 'none' as const },
-          { name: 'one slot', items: tactical(false), empty: 'none' as const },
-          { name: 'empty server', items: tactical(true), empty: 'jp' as const },
+          { name: 'season', items: tactical(true), empty: 'none' as const, campaigns: [] },
+          {
+            name: 'three campaigns',
+            items: tactical(true),
+            empty: 'none' as const,
+            campaigns: CAMPAIGNS,
+          },
+          {
+            name: 'no season',
+            items: [],
+            empty: 'none' as const,
+            campaigns: CAMPAIGNS.slice(0, 1),
+          },
+          { name: 'empty server', items: tactical(true), empty: 'jp' as const, campaigns: [] },
         ];
         for (const each of cases) {
-          await open(page, home(count, each.empty), each.items);
+          await open(page, home(count, each.empty, each.campaigns), each.items);
           const measured = await measure(page);
           console.log(
             `MEASURE ${width} ${theme} ${count} ${each.name}: left ${measured.left}, right ${measured.right}`,
@@ -276,7 +309,7 @@ for (const count of [15, 8]) {
       { name: 'same chapter', story: { kr: KR_STORY, jp: KR_STORY } },
     ];
     for (const each of cases) {
-      await open(page, home(count, 'none', each.story), tactical(true));
+      await open(page, home(count, 'none', [], each.story), tactical(true));
       const story = page.getByRole('region', { name: '메인 스토리' });
       await expect(story.locator('.home-story-plate b')).toHaveText(['3장']);
       const shape = await storyForm(page);
@@ -351,7 +384,7 @@ for (const width of [1920, 1440, 1280, 390]) {
         pictureUrl: null,
       },
     };
-    await open(page, home(8, 'none', story), tactical(true));
+    await open(page, home(8, 'none', [], story), tactical(true));
     const items = await page.locator('.home-story-row').evaluateAll((rows) =>
       rows.map((row) => {
         const box = row.getBoundingClientRect();

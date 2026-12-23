@@ -95,6 +95,7 @@ export type ScheduleKind = ForecastItem['kind'];
 export type Home = components['schemas']['HomeResponse'];
 export type HomeUpdateNote = components['schemas']['HomeUpdateNote'];
 export type HomeBirthday = components['schemas']['HomeBirthday'];
+export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
 
