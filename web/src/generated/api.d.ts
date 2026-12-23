@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/students/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/students/{studentId}": {
         parameters: {
             query?: never;
@@ -1889,6 +1905,9 @@ export interface components {
             recruitedOn?: string | null;
             /** Format: int32 */
             star?: number | null;
+            studentIds: number[];
+        };
+        MyStudentsRemoveRequest: {
             studentIds: number[];
         };
         MyStudentsRequest: {
@@ -5303,6 +5322,57 @@ export interface operations {
                 };
             };
             /** @description `code`: `invalidStudentSpec` (`field` `/star`), `studentNotFound` (with `field`) or `invalidStudents`; nothing is saved. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `unauthenticated`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `code`: `csrf`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyStudentsRemoveRequest"];
+            };
+        };
+        responses: {
+            /** @description The owned students listed are removed with every value; the whole list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStudentsResponse"];
+                };
+            };
+            /** @description `code`: `studentNotFound` (with `field`) or `invalidStudents`; nothing is removed. */
             400: {
                 headers: {
                     [name: string]: unknown;

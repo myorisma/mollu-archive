@@ -22,6 +22,12 @@ const STUDENT = '학생10001';
 /** A card's name: Chromium puts a space after the name block before the hidden words. */
 const card = (rest: string) => new RegExp(`^${STUDENT} ?${rest}$`);
 const main = (page: Page) => page.getByRole('main');
+
+/** Opens the popup's 「레벨·스킬·장비 더 보기」 when it is shut (84.5; remembered per device). */
+async function openMore(dialog: Locator): Promise<void> {
+  const more = dialog.getByRole('button', { name: /더 보기|접기/ });
+  if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+}
 const sidePanel = (page: Page) => page.getByRole('region', { name: '필터 및 정렬' });
 const filterButton = (page: Page) => main(page).getByRole('button', { name: /^필터 및 정렬/ });
 
@@ -106,19 +112,21 @@ test('a member adds a student, writes its values, and the table saves a row', as
     main(page).getByText('아직 보유한 학생이 없습니다.', { exact: false }),
   ).toBeVisible();
 
-  await test.step('a grey card adds the student and opens its edit dialog', async () => {
+  await test.step('a grey card adds the student and opens its popup', async () => {
     await main(page)
       .getByRole('button', { name: card(', 미보유, 눌러서 보유로 추가') })
       .click();
     const dialog = page.getByRole('dialog', { name: STUDENT });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: '추가 취소' })).toBeVisible();
+    await expect(dialog.getByText('보유로 추가했습니다')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '내 학생에서 빼기' })).toBeVisible();
+    await openMore(dialog);
     // Added today (KST): the date field holds it.
     await expect(dialog.getByRole('textbox', { name: '모집한 날' })).toHaveValue(
       /^\d{4}-\d{2}-\d{2}$/,
     );
     await dialog.getByRole('radio', { name: '5성' }).click();
-    await dialog.getByRole('textbox', { name: 'Lv 레벨' }).fill('90');
+    await dialog.getByRole('textbox', { name: '레벨', exact: true }).fill('90');
     await dialog.getByRole('textbox', { name: '모집한 날' }).fill('2025-03-01');
     await dialog.getByRole('button', { name: '저장' }).click();
     await expect(dialog).toBeHidden();
@@ -618,6 +626,7 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
           await reachable(dialog.getByRole('button', { name, exact: true })),
           `${name} at ${width}`,
         ).toBe(true);
+      await openMore(dialog);
       const date = dialog.getByRole('textbox', { name: '모집한 날' });
       await date.scrollIntoViewIfNeeded();
       expect(await reachable(date), `모집한 날 at ${width}`).toBe(true);
@@ -625,15 +634,16 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     }
   });
 
-  await test.step('on a phone the dialog fills its width, errors under their row', async () => {
+  await test.step('on a phone the popup fills its width, errors under their row', async () => {
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/me/students');
       await main(page).locator('.mys-card-button').first().click();
       const dialog = page.getByRole('dialog');
+      await openMore(dialog);
       await dialog.getByRole('textbox', { name: 'EX EX 스킬' }).fill('x');
       await dialog.getByRole('textbox', { name: '서브 서브 스킬' }).fill('11');
-      await dialog.getByRole('textbox', { name: '랭크 인연 랭크' }).fill('100');
+      await dialog.getByRole('textbox', { name: '인연 인연 랭크' }).fill('100');
       await dialog.getByRole('button', { name: '저장', exact: true }).click();
       const found = await dialog.evaluate((root) => {
         const body = root.querySelector('.mys-dialog-body') as HTMLElement;
@@ -643,14 +653,15 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
         const edge = (x: number, end: number) => Math.abs(x - end) <= 1;
         const boxes = (place: Element, what: string) =>
           [...place.querySelectorAll(what)].map((each) => each.getBoundingClientRect());
-        const rows = [...root.querySelectorAll('.mys-dialog-row')];
+        const rows = [...root.querySelectorAll('fieldset.mys-pop-row')];
         const halves = boxes(root, '.mys-dialog-actions > :is(.ig-sub, .ig-final)');
         return {
+          // Each row's boxes on one line, after its head, out to the body's end.
           rows: rows.map((row) => {
             const fields = boxes(row, '.mys-number');
             return (
               new Set(fields.map((field) => Math.round(field.top))).size === 1 &&
-              edge(fields[0].left, left) &&
+              fields[0].left > left &&
               edge(fields[fields.length - 1].right, right)
             );
           }),
@@ -662,7 +673,7 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
             words.selectNode(name.firstChild as Node);
             return words.getBoundingClientRect().right > name.getBoundingClientRect().right + 1;
           }).length,
-          errors: [...root.querySelectorAll('.mys-dialog-row > .field-error')].map((error) => {
+          errors: [...root.querySelectorAll('.mys-pop-row > .field-error')].map((error) => {
             const box = error.getBoundingClientRect();
             const fields = boxes(error.parentElement as Element, '.mys-number');
             return [error.textContent, box.top >= fields[0].bottom && edge(box.left, left)];
@@ -675,7 +686,7 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
             edge(halves[0].top, halves[1].top),
         };
       });
-      expect(found, `the edit dialog at ${width}`).toEqual({
+      expect(found, `the popup at ${width}`).toEqual({
         rows: [true, true, true, true],
         cut: 0,
         names: 0,
@@ -801,7 +812,7 @@ for (const theme of ['light', 'dark'] as const)
         lead: false,
         h1: '내 학생',
         after: expect.stringMatching(/^mys-body/),
-        first: 'mys-count',
+        first: 'mys-count-line',
       });
 
       let place: Locator;
@@ -865,5 +876,285 @@ for (const theme of ['light', 'dark'] as const)
       expect(wrapped, `school box cut at ${width}`).toBe(false);
       // No sideways scroll and no axe finding, the filter open.
       await expectFits(page, width, `내 학생 filter ${theme}`);
+    }
+  });
+
+test('the selection mode registers and removes many through the server (84.4)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/students');
+  const entry = main(page).getByRole('button', { name: '여러 명 선택' });
+  const bar = main(page).getByRole('region', { name: '선택한 학생' });
+  const owned = main(page).locator('.mys-card:not(.is-missing)');
+
+  await entry.click();
+  const grey = main(page).locator('.mys-card.is-missing .mys-card-button');
+  await grey.nth(0).click();
+  await grey.nth(1).click();
+  await expect(bar.getByText('2명 선택 · 미보유 2')).toBeVisible();
+  await bar.getByRole('button', { name: '2명 등록' }).click();
+  await expect(
+    page.locator('.toast-text', { hasText: '2명을 보유로 등록했습니다.' }),
+  ).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await expect(entry).toBeFocused();
+  await page.reload();
+  await expect(owned).toHaveCount(2);
+
+  await entry.click();
+  for (const at of [0, 1]) await owned.nth(at).locator('.mys-card-button').click();
+  await bar.getByRole('button', { name: '2명 빼기' }).click();
+  const confirm = page.getByRole('alertdialog', { name: '2명을 내 학생에서 뺄까요?' });
+  await expect(confirm.getByRole('button', { name: '취소' })).toBeFocused();
+  await confirm.getByRole('button', { name: '2명 빼기' }).click();
+  await expect(
+    page.locator('.toast-text', { hasText: '2명을 내 학생에서 뺐습니다.' }),
+  ).toBeVisible();
+  await expect(confirm).toBeHidden();
+  await page.reload();
+  await expect(main(page).locator('.mys-card').first()).toBeVisible();
+  await expect(owned).toHaveCount(0);
+});
+
+/** 12 students, 4 owned, a costume and a long name among them; adds and removes kept in the page. */
+async function serveSelect(page: Page): Promise<void> {
+  const names = ['이오리(수영복)', '미사카 미코토', '하나에(크리스마스)', '쇼쿠호 미사키'];
+  const students = Array.from({ length: 12 }, (_, i) => ({
+    id: 94_000 + i,
+    name: names[i] ?? `학생${i}`,
+    aliases: [],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: true,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+  }));
+  const mine = new Map(
+    [0, 1, 2, 3].map((i) => [
+      94_000 + i,
+      {
+        studentId: 94_000 + i,
+        spec: { star: 5, weaponStar: 2, weaponLevel: 40, level: 80 },
+        recruitedOn: '2025-03-01',
+        updatedAt: '2026-12-20T00:00:00Z',
+      },
+    ]),
+  );
+  const list = () => ({ students: [...mine.values()] });
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: false } }),
+  );
+  await page.route('**/api/v1/me/students', (route) => route.fulfill({ json: list() }));
+  await page.route('**/api/v1/me/students/add', (route) => {
+    for (const id of route.request().postDataJSON().studentIds as number[])
+      mine.set(id, {
+        studentId: id,
+        spec: { star: 1 } as never,
+        recruitedOn: '2026-12-24',
+        updatedAt: '2026-12-24T00:00:00Z',
+      });
+    return route.fulfill({ json: list() });
+  });
+  await page.route('**/api/v1/me/students/remove', (route) => {
+    for (const id of route.request().postDataJSON().studentIds as number[]) mine.delete(id);
+    return route.fulfill({ json: list() });
+  });
+}
+
+/** The colour [token] resolves to on the page now. */
+const tokenColour = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('i');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }, token);
+
+for (const theme of ['light', 'dark'] as const)
+  test(`the selection mode and the compact popup at 1440, 390 and 320, ${theme} (84.4, 84.5)`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '학생회원');
+    await serveSelect(page);
+    for (const width of [1440, 390, 320]) {
+      const phone = width < 640;
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/me/students');
+      await expect(main(page).locator('.mys-card')).toHaveCount(12);
+      await page.evaluate(() => document.fonts.ready);
+      const bar = main(page).getByRole('region', { name: '선택한 학생' });
+
+      await test.step(`selection mode at ${width}`, async () => {
+        const entry = main(page).locator('.mys-select');
+        await expect(entry).toHaveText(phone ? '선택' : '여러 명 선택');
+        await entry.click();
+        await expect(entry).toHaveText('선택 끝내기');
+        const missing = main(page).locator('.mys-card.is-missing .mys-card-button').first();
+        const ownedCard = main(page).locator('.mys-card:not(.is-missing) .mys-card-button').first();
+        await missing.click();
+        await ownedCard.click();
+        await expect(missing).toHaveAttribute('aria-pressed', 'true');
+        await expect(bar.getByText('2명 선택 · 미보유 1 · 보유 1')).toBeVisible();
+        // A blue edge on the 미보유, a red one on the 보유.
+        const edge = (card: Locator) => card.evaluate((e) => getComputedStyle(e).borderTopColor);
+        expect(await edge(missing), `미보유 edge at ${width}`).toBe(
+          await tokenColour(page, '--focus'),
+        );
+        expect(await edge(ownedCard), `보유 edge at ${width}`).toBe(
+          await tokenColour(page, '--error'),
+        );
+        // The one yellow while no window is open.
+        await expect(page.locator('.ig-final:visible')).toHaveCount(1);
+
+        const place = await page.evaluate(() => {
+          const box = (what: string) =>
+            (document.querySelector(what) as Element).getBoundingClientRect();
+          const [bar, column, picks, actions] = [
+            box('.mys-bar'),
+            box('.mys-main'),
+            box('.mys-bar-picks'),
+            box('.mys-bar-actions'),
+          ];
+          return {
+            inColumn: bar.left >= column.left - 1 && bar.right <= column.right + 1,
+            inWindow: bar.left >= 0 && bar.right <= document.documentElement.clientWidth,
+            rows: actions.top >= picks.bottom - 1 ? 2 : 1,
+          };
+        });
+        expect(place, `the bar at ${width}`).toEqual({
+          inColumn: !phone || place.inColumn,
+          inWindow: true,
+          rows: phone ? 2 : 1,
+        });
+        if (phone) {
+          const button = filterButton(page);
+          const [over, under] = [await button.boundingBox(), await bar.boundingBox()];
+          expect(
+            (over?.y ?? 0) + (over?.height ?? 0),
+            'filter button above the bar',
+          ).toBeLessThanOrEqual(under?.y ?? 0);
+          await button.click();
+          const sheet = page.getByRole('dialog', { name: '필터 및 정렬' });
+          await expect(sheet).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(sheet).toBeHidden();
+        }
+        await expectFits(page, width, `selection mode ${theme}`);
+
+        const all = bar.getByRole('button', { name: '보이는 학생 모두 선택 (12)' });
+        await all.click();
+        await expect(all).toHaveAttribute('aria-disabled', 'true');
+        await expect(bar.getByText('12명 선택 · 미보유 8 · 보유 4')).toBeVisible();
+        await bar.getByRole('button', { name: '4명 빼기' }).click();
+        const confirm = page.getByRole('alertdialog', { name: '4명을 내 학생에서 뺄까요?' });
+        await expect(confirm).toContainText(
+          '이오리(수영복), 미사카 미코토, 하나에(크리스마스), 쇼쿠호 미사키의 레벨·스킬·장비',
+        );
+        await expect(confirm).toContainText('선택한 미보유 8명은 함께 등록됩니다.');
+        await expect(confirm.getByRole('button', { name: '취소' })).toBeFocused();
+        await expectFits(page, width, `remove confirm ${theme}`);
+        await page.keyboard.press('Escape');
+        await expect(confirm).toBeHidden();
+        await expect(bar.getByRole('button', { name: '4명 빼기' })).toBeFocused();
+        // Esc again leaves the mode, the focus back on its button.
+        await page.keyboard.press('Escape');
+        await expect(bar).toHaveCount(0);
+        await expect(entry).toBeFocused();
+      });
+
+      await test.step(`compact popup at ${width}`, async () => {
+        const card = main(page).locator('.mys-card-button').nth(2);
+        await card.click();
+        const popup = page.getByRole('dialog', { name: '이오리(수영복)' });
+        await expect(popup).toBeVisible();
+        const box = await popup.boundingBox();
+        if (phone) {
+          expect(Math.round(box?.width ?? 0), 'a full-width sheet').toBe(width);
+          expect(Math.round((box?.y ?? 0) + (box?.height ?? 0)), 'on the foot').toBe(800);
+        } else {
+          expect(Math.round(box?.width ?? 0), 'popup width').toBe(360);
+          expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - width / 2)).toBeLessThan(2);
+        }
+        // The name on one line in the head.
+        const name = popup.locator('.mys-pop-name');
+        expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+        const stars = popup.getByRole('radiogroup', { name: '성급' });
+        const weapon = popup.getByRole('radiogroup', { name: '전무' });
+        const level = popup.getByRole('textbox', { name: '레벨 전무 레벨' });
+        await expect(stars.getByRole('radio', { name: '5성' })).toBeFocused();
+        await weapon.getByRole('radio', { name: '전무 3' }).click();
+        await expect(weapon.getByRole('radio', { name: '전무 3' })).toHaveAttribute(
+          'aria-checked',
+          'true',
+        );
+        // The set one pressed again lowers it by one.
+        await weapon.getByRole('radio', { name: '전무 3' }).click();
+        await expect(weapon.getByRole('radio', { name: '전무 2' })).toHaveAttribute(
+          'aria-checked',
+          'true',
+        );
+        await stars.getByRole('radio', { name: '5성' }).focus();
+        await page.keyboard.press('ArrowLeft');
+        await expect(stars.getByRole('radio', { name: '4성' })).toHaveAttribute(
+          'aria-checked',
+          'true',
+        );
+        await expect(weapon).toHaveAttribute('aria-disabled', 'true');
+        await expect(level).toHaveAttribute('aria-disabled', 'true');
+        await page.keyboard.press('ArrowRight');
+        await weapon.getByRole('radio', { name: '전무 1' }).click();
+        await expect(level).not.toHaveAttribute('aria-disabled', 'true');
+
+        const more = popup.getByRole('button', { name: /더 보기|접기/ });
+        if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+        await expect(more).toHaveText(/접기/);
+        await expect(popup.getByRole('textbox', { name: '모집한 날' })).toBeVisible();
+        await expectFits(page, width, `compact popup ${theme}`);
+        await popup.getByRole('button', { name: '취소', exact: true }).click();
+        await expect(popup).toBeHidden();
+        await expect(card).toBeFocused();
+        // Remembered on this device.
+        await page.reload();
+        await main(page).locator('.mys-card-button').nth(2).click();
+        await expect(
+          page
+            .getByRole('dialog', { name: '이오리(수영복)' })
+            .getByRole('button', { name: /접기/ }),
+        ).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('Escape');
+
+        // A 보유 press asks before 빼기; a 미보유 press adds and undoes at once.
+        await main(page).locator('.mys-card-button').nth(0).click();
+        await page
+          .getByRole('dialog', { name: '미사카 미코토' })
+          .getByRole('button', { name: '내 학생에서 빼기' })
+          .click();
+        const ask = page.getByRole('alertdialog', { name: '미사카 미코토를 내 학생에서 뺄까요?' });
+        await expect(ask.getByRole('button', { name: '빼기', exact: true })).toBeVisible();
+        await ask.getByRole('button', { name: '취소' }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+
+        await main(page)
+          .getByRole('button', { name: /^학생4 ?, 미보유/ })
+          .click();
+        const added = page.getByRole('dialog', { name: '학생4' });
+        await expect(added.getByText('보유로 추가했습니다')).toBeVisible();
+        await added.getByRole('button', { name: '내 학생에서 빼기' }).click();
+        await expect(added).toBeHidden();
+        await expect(
+          main(page).getByRole('button', { name: /^학생4 ?, 미보유, 눌러서 보유로 추가$/ }),
+        ).toBeVisible();
+      });
     }
   });

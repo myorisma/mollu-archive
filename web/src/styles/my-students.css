@@ -122,7 +122,7 @@
 
 /* The result count (67.1): the number xl Bold, the split and the order xs Bold muted. */
 .mys-count {
-  margin: 0 0 var(--space-3);
+  margin: 0;
 }
 
 .mys-count-n {
@@ -349,12 +349,6 @@
   flex: none;
 }
 
-.mys-dialog-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 .mys-dialog-group {
   min-width: 0;
   margin: 0;
@@ -404,52 +398,8 @@
   margin-inline-end: auto;
 }
 
-/* On a phone (67.3) each row of values fills the width in equal columns, its errors under it, and
-   취소 and 저장 are two halves under the action that takes the student out. */
+/* On a phone (67.3) 취소 and 저장 are two halves under the action that takes the student out. */
 @media (width < 40rem) {
-  .mys-dialog-row {
-    display: grid;
-    gap: 0 var(--space-2);
-  }
-
-  .mys-dialog-row.is-pair {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
-  }
-
-  .mys-dialog-row > .field-error {
-    grid-column: 1 / -1;
-    margin-top: var(--space-1);
-  }
-
-  .mys-dialog-fields {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    gap: var(--space-2);
-  }
-
-  /* 전용무기 레벨 stays on one line. */
-  .is-pair > .mys-dialog-group:first-child > .mys-dialog-fields {
-    grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 1fr);
-  }
-
-  .mys-dialog-field {
-    width: auto;
-  }
-
-  .mys-dialog .mys-number {
-    padding-inline: var(--space-1);
-  }
-
-  .mys-number > .ig-field-input {
-    text-align: center;
-  }
-
-  .mys-dialog .mys-date {
-    width: 100%;
-    max-width: none;
-  }
-
   .mys-dialog-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

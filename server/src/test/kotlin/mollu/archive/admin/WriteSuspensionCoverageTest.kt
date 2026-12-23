@@ -79,6 +79,7 @@ class WriteSuspensionCoverageTest : AccountDbTest() {
                 // 내 학생 is private too (my students plan 1).
                 HttpMethod.PUT to "/api/v1/me/students",
                 HttpMethod.POST to "/api/v1/me/students/add",
+                HttpMethod.POST to "/api/v1/me/students/remove",
                 HttpMethod.DELETE to "/api/v1/me/students/*",
                 // 제안/문의, appeals and content reports included (spec 11.4, Step 11k).
                 HttpMethod.POST to "/api/v1/inquiries",

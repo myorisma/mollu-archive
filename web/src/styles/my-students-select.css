@@ -1,0 +1,332 @@
+/* 내 학생: the selection mode and the compact popup (direction.md 84.4, 84.5) ---------------------- */
+
+/* The count line: the count, and 「여러 명 선택」 at its right end. */
+.mys-count-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.mys-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-end: -12px;
+}
+
+/* A card in the mode: a round check at its top right; picked, a real 2px edge (it survives forced
+   colours) and a filled check, blue for a 미보유 to register, red for a 보유 to take out. */
+.mys-card {
+  --pick: var(--error);
+}
+
+.mys-card.is-missing {
+  --pick: var(--focus);
+}
+
+.mys-card.is-picked .mys-card-button {
+  width: calc(100% + 4px);
+  margin: -2px;
+  border: 2px solid var(--pick);
+}
+
+.mys-check {
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  right: 2px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+}
+
+.mys-card.is-picked .mys-check {
+  top: 0;
+  right: 0;
+  border-color: var(--pick);
+  background: var(--pick);
+}
+
+.mys-card.is-picked .mys-check::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 5.5px;
+  width: 4px;
+  height: 9px;
+  border: solid var(--paper);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* The bar: pinned to the foot of the grid column; where one row does not fit, the buttons go to a
+   second row. */
+.mys-bar {
+  position: sticky;
+  z-index: 10;
+  bottom: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.mys-bar-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+.mys-bar-count {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mys-bar-faces {
+  display: flex;
+}
+
+.mys-bar-face {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--surface);
+  border-radius: 6px;
+  background: var(--face-ground);
+}
+
+.mys-bar-face + .mys-bar-face {
+  margin-left: -6px;
+}
+
+.mys-bar-all {
+  white-space: nowrap;
+}
+
+.mys-bar-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* 390: fixed 8px from the screen's edges, two rows; the 필터 및 정렬 button above it. */
+@media (width < 40rem) {
+  .mys-bar {
+    position: fixed;
+    right: var(--space-2);
+    bottom: var(--space-2);
+    left: var(--space-2);
+    margin: 0;
+  }
+
+  .mys-bar-faces {
+    display: none;
+  }
+
+  .mys-bar-actions {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    width: 100%;
+  }
+
+  .mys-bar-actions > button {
+    min-width: 0;
+    padding-inline: var(--space-2);
+  }
+
+  .mys-body.has-bar .mys-float {
+    bottom: calc(var(--mys-bar-h, 7rem) + var(--space-4));
+  }
+
+  .mys-body.has-bar .mys-main {
+    padding-bottom: calc(var(--mys-bar-h, 7rem) + var(--space-3));
+  }
+}
+
+/* The remove confirm: a narrow window; a bottom sheet on a phone. */
+.dialog.mys-confirm {
+  width: min(28rem, calc(100% - 2rem));
+}
+
+/* The compact popup: 360px, the head with the face, rows of a head and its values. */
+.dialog.mys-pop {
+  width: min(360px, calc(100% - 2rem));
+  padding: 0;
+}
+
+.mys-pop .dialog-head {
+  padding-block: var(--space-2);
+}
+
+.mys-pop .dialog-head .dialog-title::before {
+  display: none;
+}
+
+.mys-pop-face {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-m);
+  background: var(--face-ground);
+}
+
+.mys-pop-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mys-pop-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mys-pop-added {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.mys-pop .mys-dialog-body {
+  gap: 0;
+  margin-inline: 0;
+  padding: var(--space-2) var(--space-5);
+}
+
+.mys-pop-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.mys-pop-head {
+  float: left;
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.mys-pop-row > .mys-dialog-fields {
+  grid-column: 2 / -1;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+
+.mys-pop-row > :is(.field-error, .hint) {
+  grid-column: 1 / -1;
+  margin: var(--space-1) 0 0;
+}
+
+.mys-pop .mys-dialog-field {
+  width: 3.25rem;
+}
+
+.mys-pop .mys-field-name {
+  color: var(--ink-muted);
+}
+
+.mys-pop .mys-number > .ig-field-input {
+  text-align: center;
+}
+
+.mys-pop .mys-date {
+  grid-column: 2 / -1;
+  width: 10rem;
+}
+
+/* 전무 레벨 at the end of the 전무 row: its word before the box. */
+.mys-pop-level .mys-dialog-field {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1);
+  width: auto;
+}
+
+.mys-pop-level .mys-number {
+  width: 3.25rem;
+}
+
+/* The stars: larger than the editor's, on no fill; off, on the fog fill as the editor's kept ones. */
+.star-pick.mys-pop-stars {
+  justify-self: start;
+  margin: 0;
+}
+
+.mys-pop-stars .star-pick-s {
+  width: 36px;
+  height: 40px;
+}
+
+.mys-pop-stars .star-pick-s > i {
+  width: 28px;
+  height: 27px;
+}
+
+.mys-pop-more {
+  justify-self: start;
+  margin: var(--space-1) 0 0 -12px;
+}
+
+.mys-pop-fold[hidden] {
+  display: none;
+}
+
+.mys-pop > form > .dialog-error {
+  margin-inline: var(--space-5);
+}
+
+.mys-pop .mys-dialog-actions {
+  margin: 0;
+  padding: var(--space-3) var(--space-5) var(--space-4);
+}
+
+/* 390: the popup and the confirm are bottom sheets, full width. */
+@media (width < 40rem) {
+  .dialog:is(.mys-pop, .mys-confirm) {
+    width: 100%;
+    max-width: none;
+    max-height: 85dvh;
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .mys-pop .mys-dialog-body {
+    padding-inline: var(--space-4);
+  }
+
+  .mys-pop .mys-dialog-actions {
+    padding-inline: var(--space-4);
+  }
+
+  .mys-pop .mys-dialog-fields .mys-dialog-field {
+    width: auto;
+    flex: 1;
+  }
+}
