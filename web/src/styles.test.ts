@@ -1271,6 +1271,10 @@ describe('the shared help button (2026-12-22, direction A "버튼 판")', () => 
     expect(
       onlyRule('.help-button[aria-expanded="true"] .help-button-face::before').get('background'),
     ).toContain('#6fddff');
+    // The plate stays light in dark, so the hover ring is its fixed ink, not the theme's --link.
+    const hover = onlyRule('.help-button:hover .help-button-face::before').get('box-shadow');
+    expect(hover).not.toContain('var(--link)');
+    expect(hover).toContain('var(--sub-ink)');
     // The retired 20px plate (size s) is gone (direction.md 70).
     expect(
       RULES.some(
