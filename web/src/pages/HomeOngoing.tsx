@@ -472,7 +472,7 @@ function campaignDay(time: string): string {
 export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[] | null; now: Date }) {
   const rows = campaigns?.slice(0, 3) ?? [];
   return (
-    <HomePanel id="home-campaigns" title="캠페인" note="보상 배수">
+    <HomePanel id="home-campaigns" title="캠페인" note="보상 배수" className="home-campaigns">
       {!campaigns ? (
         <p className="home-slot-none" aria-busy="true">
           불러오는 중

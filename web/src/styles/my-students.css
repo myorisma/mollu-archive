@@ -1,7 +1,7 @@
 /* 내 학생 (direction.md 67) ---------------------------------------------------------------------- */
 
 /*
- * The page: h1, the lead line, then the grid (or the table) with the 필터 및 정렬 panel at its right
+ * The page: h1, the count line, then the grid (or the table) with the 필터 및 정렬 panel at its right
  * while the main column has 52.5rem, or 94rem for the table (the page measures it,
  * MyStudentsPage.tsx). The grid grows by whole 5rem cards with 6px between, at most 12 (1026px);
  * past that the grid and the panel stay together at the left and the extra width stays empty on the
@@ -9,12 +9,6 @@
  */
 .page > .mys {
   max-width: none;
-}
-
-.mys-lead {
-  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
 }
 
 .mys-main {

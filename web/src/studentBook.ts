@@ -1,4 +1,4 @@
-import type { Student, Terrain } from './api';
+import type { MyStudent, Student, Terrain } from './api';
 import {
   ATTACK_TYPES,
   CLASSES,
@@ -158,9 +158,17 @@ function terrainMatches(student: Student, terrains: readonly Terrain[]) {
   return terrains.some((each) => RANKS.indexOf(aptitude[each]) === best);
 }
 
-/** The students that match [filter]; nobody is owned here, so no 보유 group. */
-export function filterBook<S extends Student>(students: readonly S[], filter: BookFilter): S[] {
-  return filterStudents(students, NO_ONE, filter).filter(
+/**
+ * The students that match [filter]. 학생부 owns nobody, so no 보유 group; 내 학생 gives its [owned]
+ * and [table] (filterStudents).
+ */
+export function filterBook<S extends Student>(
+  students: readonly S[],
+  filter: BookFilter,
+  owned: ReadonlyMap<number, MyStudent> = NO_ONE,
+  table = false,
+): S[] {
+  return filterStudents(students, owned, filter, table).filter(
     (student: Student) =>
       inGroup(filter.schools, schoolValue(student.school)) &&
       inGroup(filter.weaponTypes, student.weaponType) &&
@@ -169,10 +177,10 @@ export function filterBook<S extends Student>(students: readonly S[], filter: Bo
   ) as S[];
 }
 
-/** How many groups are set, for the button's badge; 지형 적성 is one group. */
-export function bookFilterCount(filter: BookFilter): number {
+/** How many groups are set, for the button's badge; 지형 적성 is one group ([table]: filterCount). */
+export function bookFilterCount(filter: BookFilter, table = false): number {
   const more = [filter.schools, filter.weaponTypes, filter.terrains, filter.recruitKinds];
-  return filterCount(filter, false) + more.filter((group) => group.length > 0).length;
+  return filterCount(filter, table) + more.filter((group) => group.length > 0).length;
 }
 
 const upcoming = (student: Student) => !student.releasedGlobal;
