@@ -20,7 +20,7 @@ import {
   periodLabel,
   TREASURE_PATH,
 } from '../events';
-import { seoulYear, splitEventName } from '../forecast';
+import { dayLabel, seoulYear, splitEventName } from '../forecast';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 type Answer =
@@ -77,6 +77,8 @@ export function EventsPage() {
       {answer?.status === 'failed' && (
         <EventsFailed
           onRetry={() => {
+            // The pressed button goes with the panel: the focus waits on the h1 (rules §12).
+            heading.current?.focus();
             setAnswer(null);
             setReloads((count) => count + 1);
           }}
@@ -86,7 +88,9 @@ export function EventsPage() {
         <EventSections events={answer.events} forecast={answer.forecast} now={new Date()} />
       )}
       <p className="ev-foot">
-        <Link to={TREASURE_PATH}>보물찾기 시뮬레이터</Link>
+        <Link className="text-action" to={TREASURE_PATH}>
+          보물찾기 시뮬레이터
+        </Link>
       </p>
     </div>
   );
@@ -151,6 +155,17 @@ function EventSections({
 }) {
   const [shown, setShown] = useState(PAGE_SIZE);
   const more = useGameButton('sub', { small: true });
+  // 더 보기 takes the focus to the first card it brought (59.1): the last press removes the button.
+  const pastList = useRef<HTMLUListElement>(null);
+  const focusFrom = useRef<number | null>(null);
+  // [shown] is in the list to run after each press has drawn its cards.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    const from = focusFrom.current;
+    if (from === null) return;
+    focusFrom.current = null;
+    pastList.current?.querySelectorAll<HTMLElement>('.ev-card-link')[from]?.focus();
+  }, [shown]);
   const groups = eventCards(events, forecast, now);
   if (SECTIONS.every(([state]) => groups[state].length === 0))
     return (
@@ -177,7 +192,10 @@ function EventSections({
             <h2 id={`ev-${state}`} className="future-month">
               {head}
             </h2>
-            <ul className={lone ? 'ev-grid is-lone' : 'ev-grid'}>
+            <ul
+              ref={state === 'past' ? pastList : undefined}
+              className={lone ? 'ev-grid is-lone' : 'ev-grid'}
+            >
               {list.map((card) => (
                 <EventCardView
                   key={`${card.event.eventId}-${card.run.runType}-${card.run.global?.startsAt ?? card.run.jp?.startsAt}`}
@@ -192,7 +210,10 @@ function EventSections({
                   type="button"
                   className={more.className}
                   style={more.style}
-                  onClick={() => setShown((count) => count + PAGE_SIZE)}
+                  onClick={() => {
+                    focusFrom.current = shown;
+                    setShown(shown + PAGE_SIZE);
+                  }}
                 >
                   더 보기
                 </button>
@@ -247,7 +268,7 @@ function RunDates({
       <span className="ev-run">
         <SoonTag size="s" />
         <RunTag run={run.runType} size="s" />
-        {run.jp && <span>일본 {periodLabel({ startsAt: run.jp.startsAt }, year)} 시작</span>}
+        {run.jp && <span>일본 {dayLabel(run.jp.startsAt, year)} 시작</span>}
       </span>
       {predicted && (
         <span className="ev-run">

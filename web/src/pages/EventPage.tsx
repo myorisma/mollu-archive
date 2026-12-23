@@ -33,6 +33,13 @@ export function EventPage({ eventId }: { eventId: string }) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
+  // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (answer?.status !== 'loaded' || !retried.current) return;
+    retried.current = false;
+    heading.current?.focus();
+  }, [answer]);
 
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
@@ -64,7 +71,9 @@ export function EventPage({ eventId }: { eventId: string }) {
       <div className="events">
         <title>이벤트 스토리 · 몰루 아카이브</title>
         <div className="ev-title">
-          <h1>이벤트 스토리</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            이벤트 스토리
+          </h1>
           <Tag tone="info" look="soft" size="s">
             beta
           </Tag>
@@ -74,6 +83,8 @@ export function EventPage({ eventId }: { eventId: string }) {
         ) : (
           <EventsFailed
             onRetry={() => {
+              retried.current = true;
+              heading.current?.focus();
               setAnswer(null);
               setReloads((count) => count + 1);
             }}

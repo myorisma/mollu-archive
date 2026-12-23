@@ -8,7 +8,7 @@ import { applyDarkTheme } from './theme-attribute';
 // are made up and served by the test; the clock is 2026-12-10 (KST).
 
 const THEMES = ['light', 'dark'] as const;
-const WIDTHS = [320, 390, 1440, 1920] as const;
+const WIDTHS = [320, 390, 1280, 1440, 1920] as const;
 
 const span = (startsAt: string, endsAt: string | null = null) => ({ startsAt, endsAt });
 
@@ -147,15 +147,16 @@ for (const theme of THEMES) {
         const size = await box.boundingBox();
         if (size) expect.soft(Math.abs(size.width / size.height - 16 / 9), what).toBeLessThan(0.02);
       }
-      if (width !== 320) {
+      if (width !== 320 && width !== 1280) {
         const expected = { 390: 1, 1440: 3, 1920: 4 }[width];
         expect.soft(await columns(page), `${what}: columns`).toBe(expected);
       }
-      // The lone running event: the hero card side by side from 64rem, a grid card under it.
+      // The lone running event: the hero card side by side from 60rem of content (1280 with the
+      // sidebar), a grid card under it.
       const hero = await page
         .locator('.ev-grid.is-lone .ev-card-link')
         .evaluate((link) => getComputedStyle(link).display);
-      expect.soft(hero, `${what}: hero`).toBe(width >= 1440 ? 'grid' : 'flex');
+      expect.soft(hero, `${what}: hero`).toBe(width >= 1280 ? 'grid' : 'flex');
     }
   });
 

@@ -171,9 +171,11 @@
   font-weight: 700;
 }
 
-/* A lone running event from 64rem: the hero card of rules §8, at most 80rem, the picture at the
-   left (at most 40rem), the facts at the right in one column (rows at most 28rem). */
-@container events (inline-size >= 64rem) {
+/* A lone running event: the hero card of rules §8, at most 80rem, the picture at the left (at most
+   40rem), the facts at the right in one column (rows at most 28rem). From 60rem of content (90.1
+   says 64rem; 60rem is the home hero's threshold), so a 1280 window with the sidebar, about 62rem
+   of content, gets it too. */
+@container events (inline-size >= 60rem) {
   .ev-grid.is-lone {
     grid-template-columns: minmax(0, 80rem);
   }

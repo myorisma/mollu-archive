@@ -109,7 +109,14 @@ describe('the list (90.1)', () => {
     });
     expect(cards('지난 이벤트')).toHaveLength(13);
     expect(within(main).queryByRole('button', { name: '더 보기' })).toBeNull();
-    expect(within(main).getByRole('link', { name: '보물찾기 시뮬레이터' })).toBeTruthy();
+    // The button is gone: the focus goes to the first card it brought (59.1), not to the body.
+    expect(document.activeElement).toBe(within(cards('지난 이벤트')[12]).getByRole('link'));
+    // The foot link is a 44px text action.
+    expect(
+      within(main)
+        .getByRole('link', { name: '보물찾기 시뮬레이터' })
+        .classList.contains('text-action'),
+    ).toBe(true);
   });
 
   it('says so when there are no events, and offers 다시 불러오기 on a failure', async () => {
@@ -135,6 +142,8 @@ describe('the list (90.1)', () => {
       fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
     });
     expect(await screen.findByRole('region', { name: '진행 중' })).toBeTruthy();
+    // The pressed button is gone: the focus is on the h1, not the body.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
   });
 });
 
@@ -213,6 +222,27 @@ describe('the event page (90.2, 90.3)', () => {
     // A student the list lacks: "학생 {ID}".
     expect(named.textContent).toContain('학생 3+12.5%');
     expect(named.textContent).toContain('SchaleDB 자료, 한국 서버 기준');
+  });
+
+  it('reloads after a failure and keeps the focus on the h1', async () => {
+    openAt('/stories/events/801');
+    let calls = 0;
+    stubFetch({
+      '/api/v1/events/801': () => {
+        calls += 1;
+        return calls === 1 ? problem(500) : Response.json(DETAIL);
+      },
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      '이벤트를 불러오지 못했습니다',
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    });
+    const h1 = await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    expect(document.activeElement).toBe(h1);
   });
 
   it('says so when no currency has a list', async () => {
