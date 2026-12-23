@@ -759,7 +759,8 @@ test('absurd totals keep the summary row on one line inside the 통계 surface',
       gemsSpent: 9_876_000,
       gemPulls: 82_300,
       general: pulls,
-      fes: { ...pulls, pulls: 234_567, namedPulls: 234_567 },
+      // Nine pickups in 234,567 pulls: a five-digit 픽업 1명당 (26,063.0회).
+      fes: { ...pulls, pulls: 234_567, namedPulls: 234_567, pickups: 9 },
     },
   });
   for (const width of [320, 324, 358, 371, 390, 704, 720, 1024, 1440]) {
@@ -797,6 +798,14 @@ test('absurd totals keep the summary row on one line inside the 통계 surface',
       return out;
     });
     expect.soft(over, `summary overflow at ${width}`).toEqual([]);
+    const figures = await stats
+      .locator('.rr-stat-figures')
+      .evaluateAll((rows) =>
+        rows
+          .filter((row) => row.scrollWidth > row.clientWidth)
+          .map((row) => `${row.scrollWidth} > ${row.clientWidth}`),
+      );
+    expect.soft(figures, `figures overflow at ${width}`).toEqual([]);
   }
 });
 

@@ -376,14 +376,13 @@ for (const [width, least] of [
         .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().height));
     const all = await story.getByRole('link', { name: '전체 보기 ›' }).boundingBox();
     expect(all?.height).toBeGreaterThanOrEqual(least);
-    // The negative block margin gives the extra back only while the link and its head share a font
-    // size: the head row is as tall as with a plain inline link.
+    // The block padding adds to the press area only: the head row is as tall as with a plain link.
     const head = story
       .locator('.home-panel-head')
       .filter({ has: page.locator('.home-panel-note a') });
     const tall = await head.evaluate((row) => row.getBoundingClientRect().height);
     await page.addStyleTag({
-      content: '.home-panel-note a { display: inline; margin-block: 0; line-height: inherit; }',
+      content: '.home-panel-note a { padding-block: 0; }',
     });
     const plain = await head.evaluate((row) => row.getBoundingClientRect().height);
     expect(Math.abs(tall - plain), `head ${tall} vs plain ${plain}`).toBeLessThanOrEqual(0.5);

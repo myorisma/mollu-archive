@@ -1188,9 +1188,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Even thirds, but never narrower than a value: an absurd 픽업 1명당 takes room from the others. */
 .rr-stat-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(min-content, 1fr));
   gap: 6px;
 }
 
