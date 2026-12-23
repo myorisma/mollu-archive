@@ -98,6 +98,23 @@ export function KindTag({ kind, size }: { kind: Kind | null | undefined; size?: 
   );
 }
 
+/** An event's run (direction.md 77): 복각 or 상시 개방 as a soft word tag; a first run has none. */
+export function RunTag({ run, size }: { run: string | null | undefined; size?: 'm' | 's' }) {
+  if (run === 'rerun')
+    return (
+      <Tag tone="archive" look="soft" size={size}>
+        복각
+      </Tag>
+    );
+  if (run === 'permanent')
+    return (
+      <Tag tone="muted" look="soft" size={size}>
+        상시 개방
+      </Tag>
+    );
+  return null;
+}
+
 /** "예정": a student not yet out in Korea. */
 export function SoonTag({ size }: { size?: 'm' | 's' }) {
   return (

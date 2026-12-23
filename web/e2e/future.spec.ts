@@ -528,6 +528,17 @@ for (const theme of ['light', 'dark'] as const) {
         getComputedStyle(document.querySelector('.home-panel h3') as Element).color,
       ]);
       expect(color).toBe(form === 'main' ? 'rgb(255, 255, 255)' : heading);
+      // direction.md 77: the rerun is a small tag after 이벤트, on the same row, not in the name.
+      const hero = page.locator(`.home-hero.is-${form === 'main' ? 'scene' : form}`).first();
+      await expect(hero.locator('.home-hero-tags')).toHaveText('이벤트복각');
+      await expect(name).toHaveText('시험 이벤트 하나');
+      const [kind, tag] = await Promise.all([
+        hero.locator('.home-hero-tag').boundingBox(),
+        hero.locator('.home-hero-tags .plate-tag').boundingBox(),
+      ]);
+      if (!kind || !tag) throw new Error('the tag row is not drawn');
+      expect(Math.abs(kind.y + kind.height / 2 - (tag.y + tag.height / 2))).toBeLessThan(2);
+      expect(tag.x).toBeGreaterThan(kind.x + kind.width);
     });
   }
 }
@@ -1880,7 +1891,7 @@ for (const width of [1920, 1280, 390, 320]) {
     if (width >= 1280) {
       // Each name whole where it fits its bar's days, else cut with "…". The bar that began last
       // week is drawn from the first day with a square left end, its label starting "‹ "; its 8
-      // days fit the name at 1920, and end in "…" at 1280 (123px for 128px).
+      // days fit the name at 1920 and 1280 (the run left the name for a tag, direction.md 77).
       const cut = await region
         .locator('.future-bar-label')
         .evaluateAll((labels) =>
@@ -1888,9 +1899,9 @@ for (const width of [1920, 1280, 390, 320]) {
             .filter((label) => label.scrollWidth > label.clientWidth + 1)
             .map((label) => [label.textContent, getComputedStyle(label).textOverflow]),
         );
-      expect(cut).toEqual(width === 1280 ? [['‹ 시험 이벤트 하나 · 복각', 'ellipsis']] : []);
+      expect(cut).toEqual([]);
       const before = region.locator('.future-bar.is-before').first();
-      await expect(before.locator('.future-bar-label')).toHaveText('‹ 시험 이벤트 하나 · 복각');
+      await expect(before.locator('.future-bar-label')).toHaveText('‹ 시험 이벤트 하나');
       // A square left end that keeps the 3px kind-colour edge.
       expect(
         await before.evaluate((bar) => {
@@ -2090,7 +2101,7 @@ test('at 390 the timeline starts at today, scrolls inside itself, keeps the lane
     expect(under, `scrolled ${scrollLeft}px`).toEqual([]);
   }
   // The bars carry the names, on one line.
-  await expect(band.locator('.future-bar').first()).toContainText('시험 이벤트 하나 · 복각');
+  await expect(band.locator('.future-bar').first()).toContainText('시험 이벤트 하나');
 });
 
 // Design standard 55: each row's pickups in one pink zone labelled "Pick Up!" (40px, half over the
@@ -2310,9 +2321,9 @@ for (const theme of THEMES) {
   });
 }
 
-// direction.md 77: an event name is two single lines, the main name with its run mark, then the
-// "~…~" subtitle at 14px Medium, muted. Made-up names as long as the longest real ones: line 1
-// "우리는 오컬트 연구회! · 복각", line 2 "~에라의 야망과 정의의 자격~", and the 44-character
+// direction.md 77: an event name is two single lines, the main name, then the "~…~" subtitle at
+// 14px Medium, muted; the run is a tag in the kind row. Made-up names as long as the longest real
+// ones: line 1 "우리는 오컬트 연구회!", line 2 "~에라의 야망과 정의의 자격~", and the 44-character
 // "Code: BOX …" name (63.0), whose long main name and subtitle are the widest pair.
 const TWO_LINE_NAMES = {
   longest: { name: '가짜는 오컬트 시험회! ~가짜의 야망과 시험의 자격~', runType: 'rerun' },
@@ -2373,9 +2384,9 @@ for (const theme of THEMES) {
       const plain = await measure('Test-Bing!');
       console.log(`MEASURE ${width} ${theme}: ${JSON.stringify({ longest, codeBox })}`);
 
-      // The longest real-length pair: two lines, the run mark on line 1, nothing cut, no title.
+      // The longest real-length pair: two lines, nothing cut, no title; the run in the kind row.
       expect(longest.map((line) => line.text)).toEqual([
-        '가짜는 오컬트 시험회! · 복각',
+        '가짜는 오컬트 시험회!',
         '~가짜의 야망과 시험의 자격~',
       ]);
       expect(longest.map((line) => line.cut)).toEqual([false, false]);
@@ -2401,7 +2412,14 @@ for (const theme of THEMES) {
       else expect(codeBox[0].title).toBeNull();
 
       // No subtitle: one line, no reserved second line.
-      expect(plain.map((line) => line.text)).toEqual(['Test-Bing! · 상시 개방']);
+      expect(plain.map((line) => line.text)).toEqual(['Test-Bing!']);
+      const kindRow = (eventName: string) =>
+        page
+          .locator('.future-row', { has: page.locator('.future-name', { hasText: eventName }) })
+          .locator('.future-kind');
+      await expect(kindRow('가짜는 오컬트 시험회!')).toHaveText('이벤트확정복각');
+      await expect(kindRow('Test-Bing!')).toHaveText('이벤트확정상시 개방');
+      await expect(kindRow('Code: BOX').locator('.plate-tag')).toHaveCount(0);
 
       // No sideways scroll.
       const scrollX = await page.evaluate(() => {
@@ -2411,4 +2429,26 @@ for (const theme of THEMES) {
       expect(scrollX).toBe(0);
     });
   }
+}
+
+// direction.md 77: the home's 픽업 학생 group line reads "{event name} 픽업", then the run's tag.
+for (const width of [1280, 390]) {
+  test(`at ${width} the home's pickup group line puts the rerun tag after its name`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const line = page.locator('.home-pickup-line', { hasText: '시험 이벤트 하나 픽업' }).first();
+    await expect(line.locator('b')).toHaveText('시험 이벤트 하나 픽업');
+    await expect(line.locator('.plate-tag')).toHaveText('복각');
+    const [name, tag] = await Promise.all([
+      line.locator('b').boundingBox(),
+      line.locator('.plate-tag').boundingBox(),
+    ]);
+    if (!name || !tag) throw new Error('the group line is not drawn');
+    // Beside the name on its row.
+    expect(tag.x).toBeGreaterThan(name.x + name.width);
+    expect(tag.y).toBeLessThan(name.y + name.height);
+  });
 }

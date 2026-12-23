@@ -111,6 +111,14 @@
   max-width: 100%;
 }
 
+/* 이벤트 and the run's tag (direction.md 77). */
+.home-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .home-hero-tag {
   margin: 0;
   padding: 2px 8px;

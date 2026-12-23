@@ -14,13 +14,13 @@ import { useIcons } from '../components/GameIcons';
 import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
+import { RunTag } from '../components/Tag';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
 import {
   byMonth,
   type DatePart,
   dateCell,
   eventName,
-  eventNameLines,
   FALLBACK_NOTE,
   groupForecast,
   INTRO,
@@ -36,6 +36,7 @@ import {
   raidCard,
   STATE_LABELS,
   seoulYear,
+  splitEventName,
   statusLine,
   studentName,
   tacticQuery,
@@ -271,6 +272,7 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
           ) : (
             <span className="future-confirmed">{STATE_LABELS.confirmed}</span>
           )}
+          <RunTag run={item.kind === 'event' ? item.event?.runType : null} size="s" />
           {next && <span className="future-next-badge">다음 {KIND_LABELS[item.kind]}</span>}
         </p>
         {item.kind === 'event' && item.event?.bannerUrl && !alone && (
@@ -466,18 +468,17 @@ function FitName({ text }: { text: string }) {
 }
 
 /**
- * An event's name on two lines (direction.md 77): the main name with its run mark, then the
- * subtitle; each line one line, cut with "…", the whole name in `title` while a line is cut.
+ * An event's name on two lines (direction.md 77): the main name, then the subtitle; each line one line, cut with "…", the whole name in `title` while a line is cut.
  */
 function EventName({ event }: { event: NonNullable<ForecastItem['event']> }) {
   const name = useRef<HTMLSpanElement>(null);
   const whole = eventName(event);
-  const { first, second } = eventNameLines(event);
+  const { main, subtitle } = splitEventName(whole);
   useMeasure(name, whole, titleIfCut);
   return (
     <span ref={name} className="future-name">
-      <span className="future-line">{first}</span>
-      {second && <span className="future-line is-sub">{second}</span>}
+      <span className="future-line">{main}</span>
+      {subtitle && <span className="future-line is-sub">{subtitle}</span>}
     </span>
   );
 }

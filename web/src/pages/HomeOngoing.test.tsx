@@ -300,10 +300,14 @@ describe('the home event hero (direction.md 62.2)', () => {
   it('falls back to the main picture with its logo, then the banner, then the text', async () => {
     stubFetch([
       event(
-        { mainUrl: '/images/events/main/900.webp', logoUrl: '/images/events/logo/900.png' },
+        {
+          mainUrl: '/images/events/main/900.webp',
+          logoUrl: '/images/events/logo/900.png',
+          runType: 'rerun',
+        },
         '가',
       ),
-      event({ bannerUrl: '/images/events/banner/900.png' }, '나'),
+      event({ bannerUrl: '/images/events/banner/900.png', runType: 'permanent' }, '나'),
       event({}, '다'),
     ]);
     render(<App />);
@@ -314,7 +318,17 @@ describe('the home event hero (direction.md 62.2)', () => {
     expect(scene.querySelector('.home-hero-logo')?.getAttribute('src')).toBe(
       '/images/events/logo/900.png',
     );
-    expect(said(scene)).toBe('이벤트 가 12월 22일까지 6일 남음');
+    // direction.md 77: the run as a small tag after 이벤트, not in the name.
+    expect(said(scene)).toBe('이벤트 복각 가 12월 22일까지 6일 남음');
+    expect(scene.querySelector('.home-hero-name')?.textContent).toBe('가');
+    expect(scene.querySelector('.plate-tag')?.className).toBe(
+      'plate-tag is-archive is-soft is-s is-plain',
+    );
+    expect(said(banner)).toMatch(/^이벤트 상시 개방 나 /);
+    expect(banner.querySelector('.plate-tag')?.className).toBe(
+      'plate-tag is-muted is-soft is-s is-plain',
+    );
+    expect(text.querySelector('.plate-tag')).toBeNull();
     expect(banner.className).toBe('home-hero is-banner');
     expect(text.className).toBe('home-hero is-text');
     expect(text.querySelector('img')).toBeNull();
@@ -443,8 +457,12 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     render(<App />);
 
     const pickups = await panel('픽업 학생');
+    // direction.md 77: the run as a tag (m) after "{name} 픽업".
+    expect(pickups.querySelector('summary .plate-tag')?.className).toBe(
+      'plate-tag is-archive is-soft is-m is-plain',
+    );
     expect(said(pickups.querySelector('summary') as HTMLElement)).toBe(
-      '다음 모집 예정 예상 시험이벤트 · 복각 픽업 예상보다 늦어지고 있습니다 가나',
+      '다음 모집 예정 예상 시험이벤트 픽업 복각 예상보다 늦어지고 있습니다 가나',
     );
   });
 

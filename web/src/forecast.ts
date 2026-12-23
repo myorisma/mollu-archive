@@ -261,15 +261,12 @@ export function kindOnly(item: ForecastItem): boolean {
   }
 }
 
-/** An event's name as the row writes it: "{이름} · 복각", or "이벤트 {번호}" without a name. */
+/**
+ * An event's name, or "이벤트 {번호}" without a name. The run is not in it: it is a tag beside the
+ * kind (direction.md 77, `RunTag`).
+ */
 export function eventName(event: NonNullable<ForecastItem['event']>): string {
-  return `${eventTitle(event)}${runMark(event)}`;
-}
-
-function runMark(event: NonNullable<ForecastItem['event']>): string {
-  if (event.runType === 'rerun') return ' · 복각';
-  if (event.runType === 'permanent') return ' · 상시 개방';
-  return '';
+  return event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
 }
 
 /**
@@ -281,20 +278,6 @@ export function splitEventName(name: string): { main: string; subtitle: string |
   const open = mark === '~' || mark === '～' ? name.lastIndexOf(` ${mark}`, name.length - 4) : -1;
   const main = open < 0 ? '' : name.slice(0, open).trim();
   return main ? { main, subtitle: name.slice(open + 1) } : { main: name, subtitle: null };
-}
-
-/** The 미래시's two name lines (77): the main name with the run mark, then the subtitle or null. */
-export function eventNameLines(event: NonNullable<ForecastItem['event']>): {
-  first: string;
-  second: string | null;
-} {
-  const { main, subtitle } = splitEventName(eventTitle(event));
-  return { first: `${main}${runMark(event)}`, second: subtitle };
-}
-
-/** The event's name without the run mark, for the banner's fallback card. */
-export function eventTitle(event: NonNullable<ForecastItem['event']>): string {
-  return event.name?.trim() ? event.name : `이벤트 ${event.eventId ?? ''}`.trim();
 }
 
 /** A student's name, or "학생 {번호}" when the base data has none (AI decision). */
@@ -834,10 +817,14 @@ export function homeEvents(items: readonly ForecastItem[]): ForecastItem[] {
   return items.filter((item) => item.kind === 'event' && item.group === 'ongoing');
 }
 
+type EventRun = NonNullable<ForecastItem['event']>['runType'];
+
 /** One pickup group on the home (design 62.7 "Which event"): its event's name, or none. */
 export type PickupGroup = {
   /** The event's name (`eventName`), null for a standalone pickup. */
   eventName: string | null;
+  /** The event's run, for its tag (direction.md 77); null for a standalone pickup. */
+  eventRun: EventRun | null;
   startsAt: string | null;
   endsAt: string | null;
   state: ForecastItem['state'];
@@ -852,6 +839,7 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
       return [
         {
           eventName: null,
+          eventRun: null,
           startsAt: item.startsAt ?? null,
           endsAt: item.endsAt ?? null,
           state: item.state,
@@ -863,6 +851,7 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
     const name = item.event ? eventName(item.event) : null;
     return item.pickups.map((pickup) => ({
       eventName: name,
+      eventRun: item.event?.runType ?? null,
       startsAt: pickup.startsAt,
       endsAt: pickup.endsAt ?? null,
       state: pickup.state,

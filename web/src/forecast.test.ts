@@ -5,7 +5,6 @@ import {
   dateCell,
   dayLabel,
   eventName,
-  eventNameLines,
   groupForecast,
   isNewPickup,
   kindOnly,
@@ -191,11 +190,12 @@ describe('groupForecast', () => {
 });
 
 describe('the name line', () => {
-  it('names an event, its run, and one without a name by number', () => {
+  // direction.md 77: the run is a tag beside the kind, no longer in the name.
+  it('names an event without its run, and one without a name by number', () => {
     const base = { eventId: 9001, bannerUrl: null, enterUrl: null };
     expect(eventName({ ...base, runType: 'first', name: '이름' })).toBe('이름');
-    expect(eventName({ ...base, runType: 'rerun', name: '이름' })).toBe('이름 · 복각');
-    expect(eventName({ ...base, runType: 'permanent', name: '이름' })).toBe('이름 · 상시 개방');
+    expect(eventName({ ...base, runType: 'rerun', name: '이름' })).toBe('이름');
+    expect(eventName({ ...base, runType: 'permanent', name: '이름' })).toBe('이름');
     expect(eventName({ ...base, runType: 'first', name: null })).toBe('이벤트 9001');
   });
 
@@ -220,22 +220,6 @@ describe('the name line', () => {
     expect(splitEventName('시험~부제~')).toEqual(one('시험~부제~'));
     expect(splitEventName('~부제만~')).toEqual(one('~부제만~'));
     expect(splitEventName('2부 Vol.2 시험 편 1장 후반')).toEqual(one('2부 Vol.2 시험 편 1장 후반'));
-  });
-
-  it('puts the run mark on the first line, never the subtitle', () => {
-    const base = { eventId: 9001, bannerUrl: null, enterUrl: null };
-    expect(eventNameLines({ ...base, runType: 'rerun', name: '시험 ~부제~' })).toEqual({
-      first: '시험 · 복각',
-      second: '~부제~',
-    });
-    expect(eventNameLines({ ...base, runType: 'permanent', name: 'Test-Bing!' })).toEqual({
-      first: 'Test-Bing! · 상시 개방',
-      second: null,
-    });
-    expect(eventNameLines({ ...base, runType: 'first', name: null })).toEqual({
-      first: '이벤트 9001',
-      second: null,
-    });
   });
 
   it('shows the kind tag alone for a confirmed item without its detail ID', () => {

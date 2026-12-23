@@ -621,7 +621,9 @@ export function anchorOptions(
     const event = item.event;
     if (item.kind === 'event' && event?.eventId != null && event.runType !== 'permanent') {
       const id = event.runType === 'rerun' ? 10000 + event.eventId : event.eventId;
-      add(`이벤트 · ${eventName(event)} · ${when}`, { eventId: id });
+      // The pick tells a rerun from its first run by the word (eventName has no run, 77).
+      const run = event.runType === 'rerun' ? ' · 복각' : '';
+      add(`이벤트 · ${eventName(event)}${run} · ${when}`, { eventId: id });
     }
     if (item.kind === 'pickup' && item.students.length > 0 && !item.startsBy)
       pickup(item.students, when);

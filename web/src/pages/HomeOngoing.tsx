@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { ForecastItem, HomeUpdateNote } from '../api';
 import { ExternalIcon } from '../components/icons';
 import { useFace } from '../components/StudentFace';
+import { RunTag } from '../components/Tag';
 import {
   dayLabel,
   dDay,
@@ -145,7 +146,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
           />
         )}
         <div className="home-hero-text">
-          <p className="home-hero-tag">{KIND_LABELS.event}</p>
+          <HeroTags run={event?.runType} />
           <h3 className="home-hero-name" title={name}>
             {name}
           </h3>
@@ -166,7 +167,7 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
         </div>
       )}
       <div className="home-hero-panel">
-        <p className="home-hero-tag">{KIND_LABELS.event}</p>
+        <HeroTags run={event?.runType} />
         <h3 className="home-hero-name" title={name}>
           {name}
         </h3>
@@ -183,6 +184,16 @@ function Hero({ item, now }: { item: ForecastItem; now: Date }) {
   );
 }
 
+/** The hero's tag row (direction.md 77): 이벤트, then the run's tag. */
+function HeroTags({ run }: { run: string | undefined }) {
+  return (
+    <div className="home-hero-tags">
+      <p className="home-hero-tag">{KIND_LABELS.event}</p>
+      <RunTag run={run} size="s" />
+    </div>
+  );
+}
+
 /** A pickup group's line (design 62.7 "Which event"): the event's name + " 픽업", then its run. */
 function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
   const run = pickupRunLine(group, now);
@@ -190,6 +201,7 @@ function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
   return (
     <span className="home-pickup-line">
       {title && <b title={title}>{title}</b>}
+      <RunTag run={group.eventRun} />
       {run && <small>{run}</small>}
     </span>
   );
