@@ -6,6 +6,7 @@ import mollu.archive.jooq.tables.references.USERS
 import mollu.archive.picture.CardPictureDbTest
 import mollu.archive.security.SecurityConfig
 import mollu.archive.security.withCsrf
+import mollu.archive.tactic.Visibility
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -132,6 +133,23 @@ class DisplayNameResetTest : CardPictureDbTest() {
     }
 
     @Test
+    fun `a change of the 명함 without a name keeps the notice`() {
+        reset().andExpect { status { isOk() } }
+        val name = storedName()
+
+        mockMvc
+            .patch("/api/v1/me") {
+                with(member(member))
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"dutyStudentId":null}"""
+            }.andExpect { status { isOk() } }
+
+        assertEquals(name, storedName())
+        assertNotNull(me().get("displayNameReset"))
+    }
+
+    @Test
     fun `a member whose writing is suspended may still close the notice`() {
         reset().andExpect { status { isOk() } }
         mockMvc
@@ -157,5 +175,22 @@ class DisplayNameResetTest : CardPictureDbTest() {
         assertEquals("나쁜이름", storedName())
         assertNull(me().get("displayNameReset"))
         assertEquals(0, dsl.fetchCount(MODERATION_ACTIONS))
+    }
+
+    @Test
+    fun `the read tells the admin, and only the admin, whether the author is an admin`() {
+        val byMember = createTactic(member)
+        val byAdmin = createTactic(insertMember("second-admin", role = "admin", displayName = "다른운영"))
+        for (id in listOf(byMember, byAdmin)) setVisibility(id, Visibility.PUBLIC)
+
+        mockMvc.get("/api/v1/tactics/$byMember") { with(admin()) }.andExpect {
+            jsonPath("$.author.admin") { value(false) }
+        }
+        mockMvc.get("/api/v1/tactics/$byAdmin") { with(admin()) }.andExpect {
+            jsonPath("$.author.admin") { value(true) }
+        }
+        mockMvc.get("/api/v1/tactics/$byAdmin") { with(member(member)) }.andExpect {
+            jsonPath("$.author.admin") { doesNotExist() }
+        }
     }
 }

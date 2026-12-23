@@ -110,6 +110,9 @@ describe('the display name reset notice', () => {
       '글쓰기가 정지된 동안에는 닉네임을 바꿀 수 없습니다. 정지가 풀리면 내 정보에서 새 닉네임을 정할 수 있습니다.',
     );
     expect(within(dialog).queryByRole('link')).toBeNull();
+    const ok = within(dialog).getByRole('button', { name: '확인' });
+    expect(ok.className).toContain('ig-sub');
+    expect(document.activeElement).toBe(ok);
     expect(
       within(dialog)
         .getAllByRole('button')

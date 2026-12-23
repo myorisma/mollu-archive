@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import org.hibernate.annotations.DynamicUpdate
 import java.time.Instant
 
 // The account tables of V4 (plan step 5, section 3). The project's first JPA entities: spec 9.1
@@ -14,7 +15,12 @@ import java.time.Instant
 // the schema Flyway made (ddl-auto: validate). The session tables have no entities: only Spring
 // Session writes there.
 
-/** A member, table `users`. Not `User`, which Spring Security has already. */
+/**
+ * A member, table `users`. Not `User`, which Spring Security has already. Updates write only the
+ * changed columns, so a `PATCH /me` that loaded the row before an admin's 닉네임 초기화 or 쓰기 정지
+ * (jOOQ updates) does not write the old values back.
+ */
+@DynamicUpdate
 @Entity
 @Table(name = "users")
 class UserAccount(

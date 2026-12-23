@@ -8647,6 +8647,9 @@
       "TacticAuthor" : {
         "type" : "object",
         "properties" : {
+          "admin" : {
+            "type" : [ "boolean", "null" ]
+          },
           "displayName" : {
             "type" : "string"
           },

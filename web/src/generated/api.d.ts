@@ -2734,6 +2734,7 @@ export interface components {
             reason?: string | null;
         };
         TacticAuthor: {
+            admin?: boolean | null;
             displayName: string;
             /** Format: int64 */
             id?: number | null;

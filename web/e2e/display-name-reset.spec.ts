@@ -55,11 +55,11 @@ async function savePublicTactic(context: BrowserContext, page: Page): Promise<st
     },
   });
   expect(saved.status(), await saved.text()).toBe(200);
-  await withDatabase((db) =>
-    db.query(`update ${table('tactics')} set visibility = 'public' where public_id = $1`, [
-      publicId,
-    ]),
-  );
+  const shared = await page.request.patch(`/api/v1/tactics/${publicId}/visibility`, {
+    headers,
+    data: { visibility: 'public' },
+  });
+  expect(shared.status(), await shared.text()).toBe(200);
   return publicId;
 }
 
@@ -109,7 +109,9 @@ test('the admin resets a name and the member sees the notice once, then renames'
   await ask.getByRole('button', { name: '초기화' }).click();
   await expect(ask).toHaveCount(0);
   await expect(
-    page.getByText(/^나쁜이름회원 선생님의 닉네임을 블평\d{4}(으)?로 바꿨습니다\.$/),
+    page
+      .locator('.toast-text')
+      .getByText(/^나쁜이름회원 선생님의 닉네임을 블평\d{4}(으)?로 바꿨습니다\.$/),
   ).toBeVisible();
   const newName = await withDatabase(async (db) => {
     const rows = await db.query<{ display_name: string }>(

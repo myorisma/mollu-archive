@@ -200,6 +200,36 @@ describe("the admin's row (66.6)", () => {
     expect(toastText()).toBe('작성자 선생님의 닉네임을 블평4821로 바꿨습니다.');
   });
 
+  it('words the toast by the new name as it is read: 블평0000으로 (75.1)', async () => {
+    await openRead(
+      shared,
+      {
+        'POST /api/v1/admin/users/7/reset-display-name': () =>
+          Response.json({ id: 7, displayName: '블평0000' }),
+      },
+      admin,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '작성자 닉네임 초기화' }));
+    const dialog = screen.getByRole('dialog', { name: '이 회원의 닉네임을 초기화할까요?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: '초기화' }));
+    await act(() => settle());
+    expect(toastText()).toBe('작성자 선생님의 닉네임을 블평0000으로 바꿨습니다.');
+  });
+
+  it('leaves 작성자 닉네임 초기화 out when the read says the author is an admin (75.1)', async () => {
+    await openRead(
+      { ...shared, author: { displayName: '다른운영', id: 8, admin: true } },
+      {},
+      admin,
+    );
+    const row = document.querySelector('.read-admin-row') as HTMLElement;
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual(['숨기기', '작성자 글쓰기 정지']);
+  });
+
   it('says why when the server refuses an admin author', async () => {
     await openRead(
       shared,

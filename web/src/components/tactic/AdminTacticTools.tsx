@@ -16,6 +16,7 @@ export function AdminTacticTools({
   publicId,
   authorId,
   authorName,
+  authorAdmin,
   hidden,
   onHiddenChanged,
 }: {
@@ -23,6 +24,8 @@ export function AdminTacticTools({
   /** The author's member ID, which the read gives the admin only. */
   authorId: number | undefined;
   authorName: string;
+  /** The read says so to the admin; 작성자 닉네임 초기화 is left out then (75.1). */
+  authorAdmin: boolean;
   hidden: boolean;
   onHiddenChanged: (hidden: boolean) => void;
 }) {
@@ -98,7 +101,7 @@ export function AdminTacticTools({
             작성자 글쓰기 정지
           </button>
         )}
-        {authorId !== undefined && (
+        {authorId !== undefined && !authorAdmin && (
           <button
             ref={renameButton}
             type="button"

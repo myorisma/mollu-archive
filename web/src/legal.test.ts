@@ -44,3 +44,13 @@ describe('the terms 5절', () => {
     );
   });
 });
+
+// A placeholder such as "(배포일)" would ship as it is: the start date is always a real date.
+describe('the 시행일 line', () => {
+  it('is a date in each legal text', () => {
+    for (const name of ['terms', 'privacy'] as const) {
+      expect(text(name), name).toMatch(/^- 시행일: \d{4}년 \d{1,2}월 \d{1,2}일$/m);
+      expect(text(name), name).not.toMatch(/^- 시행일: (?!\d{4}년 \d{1,2}월 \d{1,2}일$).*$/m);
+    }
+  });
+});

@@ -81,9 +81,10 @@ export function Namecard({ me }: { me: Me }) {
   const location = useLocation();
   const navigate = useNavigate();
   const editName = (location.state as { editName?: boolean } | null)?.editName === true;
+  const { pathname, search, hash } = location;
   useEffect(() => {
-    if (editName) navigate('.', { replace: true, state: null });
-  }, [editName, navigate]);
+    if (editName) navigate({ pathname, search, hash }, { replace: true, state: null });
+  }, [editName, navigate, pathname, search, hash]);
 
   /** Loads the student list: the 당번's face and name, and the picker's choices. */
   const loadStudents = useCallback(async (signal?: AbortSignal): Promise<Students | null> => {
