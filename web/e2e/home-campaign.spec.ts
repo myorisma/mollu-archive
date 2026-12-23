@@ -168,6 +168,10 @@ for (const width of [1280, 1920]) {
     // 공식 링크 is already in its loaded column (x and width) while 이번 달 생일 loads.
     const across = ([x, , w]: number[]) => [x, w];
     expect(across(loading.links)).toEqual(across(loaded.links));
+    // 캠페인's rows grow nothing: 전술 대회 and its card, the row and the left column keep their boxes.
+    const { links: _, ...above } = loading;
+    const { links: __, ...settled } = loaded;
+    expect(above).toEqual(settled);
   });
 }
 

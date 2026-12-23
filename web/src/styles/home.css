@@ -518,6 +518,7 @@
 .home-camps {
   display: grid;
   gap: 8px;
+  align-content: start;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1404,6 +1405,14 @@
     flex: 1 0 auto;
     height: auto;
     min-height: 8rem;
+  }
+
+  /* 캠페인's body is as tall as its three rows whatever it holds (불러오는 중, 일정 없음, one to three
+     rows), so the row and 전술 대회 do not grow when the answer comes. A row is two xs lines (the
+     base 1.7 leading), 8px padding and 1px borders; 8px between rows. After the rule above, which
+     it overrides for the dashed box. */
+  .home-tac-row > .home-campaigns > :last-child {
+    min-height: calc(3 * (2 * 1.7 * var(--size-xs) + 18px) + 2 * 8px);
   }
 
   /* The blocks stay together; the height left over sits under 일본 (a stretched gap between them
