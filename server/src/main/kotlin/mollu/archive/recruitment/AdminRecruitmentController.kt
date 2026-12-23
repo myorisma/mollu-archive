@@ -86,8 +86,8 @@ class AdminRecruitmentController(
     @ApiResponse(
         responseCode = "400",
         description =
-            "`code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not " +
-                "readable.",
+            "`code`: `invalidBanner`, `studentNotFound` or `notStar3`; `recordsAcrossRuleChange`, a recorded " +
+                "banner's start moved across 2026-11-10 11:00 KST. Without a `code`: the body is not readable.",
         content = [Content(mediaType = PROBLEM, schema = Schema(implementation = ProblemDetail::class))],
     )
     @ApiResponse(
