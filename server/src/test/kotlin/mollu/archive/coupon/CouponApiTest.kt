@@ -13,6 +13,7 @@ import mollu.archive.security.withCsrf
 import mollu.archive.tactic.TacticDbTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user
@@ -24,10 +25,14 @@ import org.springframework.test.web.servlet.put
 import org.springframework.test.web.servlet.request.RequestPostProcessor
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.sql.Connection
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -39,6 +44,9 @@ import kotlin.test.assertTrue
  * Every code, address and reward is made up.
  */
 class CouponApiTest : TacticDbTest() {
+    @Autowired
+    lateinit var dataSource: DataSource
+
     private val json = JsonMapper.builder().build()
     private var adminId = 0L
     private var memberId = 0L
@@ -175,6 +183,87 @@ class CouponApiTest : TacticDbTest() {
         val empty = """{"sourceUrl": "$URL_A", "noticeDate": "2026-01-01", "coupons": []}"""
         assertEquals(listOf("noEntries /coupons"), refusals(save(empty)))
         assertEquals(0, dsl.fetchCount(COUPONS))
+    }
+
+    @Test
+    fun `a null coupon or reward is refused at its place, not a server error`() {
+        val nullCoupon = """{"sourceUrl": "$URL_A", "noticeDate": "2026-01-01", "coupons": [null]}"""
+        assertEquals(listOf("invalidValue /coupons/0"), refusals(save(nullCoupon)))
+        val nullReward = draft().replace("\"rewards\": [", "\"rewards\": [null, ")
+        assertEquals(listOf("invalidValue /coupons/0/rewards/0"), refusals(save(nullReward)))
+        assertEquals(0, dsl.fetchCount(COUPONS))
+    }
+
+    @Test
+    fun `a draft past the caps is refused, one at the caps passes`() {
+        val codes = (1..51).map { "TESTCODE$it" }
+        assertEquals(listOf("invalidValue /coupons"), refusals(preview(draft(codes = codes))))
+        preview(draft(codes = codes.take(50))).andExpect { status { isOk() } }
+
+        val first = """{ "item": "pyroxene", "amount": 300 }"""
+        val credit = """{ "item": "credit", "amount": 1 }"""
+
+        // [count] rewards: the `other` one of the draft and count - 1 credits.
+        fun rewards(count: Int) = draft().replace(first, List(count - 1) { credit }.joinToString())
+        assertEquals(listOf("invalidValue /coupons/0/rewards"), refusals(preview(rewards(11))))
+        preview(rewards(10)).andExpect { status { isOk() } }
+
+        val amount = draft().replace("\"amount\": 300", "\"amount\": 1000001")
+        assertEquals(listOf("invalidValue /coupons/0/rewards/0/amount"), refusals(preview(amount)))
+        preview(draft().replace("\"amount\": 300", "\"amount\": 1000000")).andExpect { status { isOk() } }
+        assertEquals(0, dsl.fetchCount(COUPONS))
+    }
+
+    @Test
+    fun `an admin save and a member mark wait while another session holds the coupon lock`() {
+        save(draft()).andExpect { status { isOk() } }
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            dataSource.connection.use { holder ->
+                holder.createStatement().use { it.execute("select pg_advisory_lock(${Coupons.LOCK_KEY})") }
+                val saving =
+                    pool.submit {
+                        save(draft(url = URL_B, codes = listOf("TESTCODE2"))).andExpect { status { isOk() } }
+                    }
+                val marking = pool.submit { mark("TESTCODE1").andExpect { status { isNoContent() } } }
+                try {
+                    awaitBlockedBy(holder, 2)
+                    assertFalse(saving.isDone || marking.isDone, "both wait for the lock")
+                    assertEquals(0, dsl.fetchCount(COUPONS, COUPONS.SOURCE_URL.eq(URL_B)))
+                } finally {
+                    holder.createStatement().use {
+                        it.execute("select pg_advisory_unlock(${Coupons.LOCK_KEY})")
+                    }
+                }
+                saving.get(10, TimeUnit.SECONDS)
+                marking.get(10, TimeUnit.SECONDS)
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+        assertEquals(1, dsl.fetchCount(COUPONS, COUPONS.SOURCE_URL.eq(URL_B)))
+        assertEquals(1, checks("testcode1"))
+    }
+
+    /** Waits up to 10 s until [count] sessions are blocked by [holder]'s session. */
+    private fun awaitBlockedBy(
+        holder: Connection,
+        count: Int,
+    ) {
+        val pid =
+            holder.createStatement().use { statement ->
+                statement.executeQuery("select pg_backend_pid()").use {
+                    it.next()
+                    it.getInt(1)
+                }
+            }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        while (true) {
+            val blocked = dsl.fetchValue(BLOCKED_BY, pid)
+            if ((blocked as Number).toInt() >= count) return
+            assertTrue(System.nanoTime() < deadline, "only $blocked of $count sessions waited for the lock")
+            Thread.sleep(50)
+        }
     }
 
     @Test
@@ -452,6 +541,7 @@ class CouponApiTest : TacticDbTest() {
 
     private companion object {
         const val ADMIN = "/api/v1/admin/coupons"
+        const val BLOCKED_BY = "select count(*) from pg_stat_activity where ? = any(pg_blocking_pids(pid))"
         const val URL_A = "https://example.invalid/notice/1"
         const val URL_B = "https://example.invalid/notice/2"
         const val PICTURE = "coupons/picture/0123456789ab.webp"

@@ -52,12 +52,12 @@ class Coupons(
 ) {
     /** The admin writes, one at a time: the code check and the replace see the same table. */
     fun lock() {
-        dsl.execute("select pg_advisory_xact_lock(hashtext('$LOCK_KEY'))")
+        dsl.execute("select pg_advisory_xact_lock($LOCK_KEY)")
     }
 
     /** A member's mark waits for an admin write, so it never lands on a code that is being deleted. */
     private fun lockShared() {
-        dsl.execute("select pg_advisory_xact_lock_shared(hashtext('$LOCK_KEY'))")
+        dsl.execute("select pg_advisory_xact_lock_shared($LOCK_KEY)")
     }
 
     /**
@@ -78,6 +78,7 @@ class Coupons(
         val noticeDate = ScheduleDraftCheck.parseDate(draft.noticeDate)
         if (noticeDate == null) refuse(ScheduleReason.INVALID_DATE, "/noticeDate")
         if (draft.coupons.isEmpty()) refuse(ScheduleReason.NO_ENTRIES, "/coupons")
+        if (draft.coupons.size > MAX_COUPONS) refuse(ScheduleReason.INVALID_VALUE, "/coupons")
 
         val seen = mutableSetOf<String>()
         val checked =
@@ -106,9 +107,9 @@ class Coupons(
                 if (startsAt != null && endsAt != null && !endsAt.isAfter(startsAt)) {
                     refuse(ScheduleReason.END_NOT_AFTER_START, "$at/endsAt")
                 }
-                if (coupon.rewards.isEmpty()) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards")
+                if (coupon.rewards.size !in 1..MAX_REWARDS) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards")
                 coupon.rewards.forEachIndexed { i, reward ->
-                    if (reward.amount < 1) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards/$i/amount")
+                    if (reward.amount !in 1..MAX_AMOUNT) refuse(ScheduleReason.INVALID_VALUE, "$at/rewards/$i/amount")
                     val labelOk =
                         if (reward.item == CouponRewardItem.OTHER) {
                             reward.label != null && MainStoryDetails.isText(reward.label, MAX_LABEL)
@@ -358,14 +359,22 @@ class Coupons(
         ScheduleDraftJson.mapper.readValue(row.rewards!!.data(), REWARDS)
 
     companion object {
-        /** The advisory lock of the coupon writes (`pg_advisory_xact_lock(hashtext(…))`). */
-        const val LOCK_KEY = "coupons"
+        /**
+         * The SQL key of the coupon writes' advisory lock, per schema like the import's, so parallel test
+         * runs on one database never wait for each other.
+         */
+        const val LOCK_KEY = "hashtext('mollu.coupons:' || current_schema())"
 
         /**
          * `coupons.code` is a varchar(32); letters and digits only, so it is a safe path segment (AI pick).
          * Unique and matched without case (`lower(code)`, AI pick); kept as typed for the screen.
          */
         val CODE = Regex("^[A-Za-z0-9]{1,32}$")
+
+        /** Coupons in one draft, rewards in one coupon, and a reward's amount: generous caps (AI pick). */
+        const val MAX_COUPONS = 50
+        const val MAX_REWARDS = 10
+        const val MAX_AMOUNT = 1_000_000
 
         /** An `other` reward's label (design standard 89.7). */
         const val MAX_LABEL = 20
