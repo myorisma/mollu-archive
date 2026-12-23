@@ -854,7 +854,41 @@
 .rr-fields {
   display: flex;
   flex-wrap: wrap;
+  /* A field's error under it must not stretch or drop its neighbour. */
+  align-items: flex-start;
   gap: var(--space-3) var(--space-4);
+}
+
+/* "티켓·무료 나눠 적기" (72.1): as wide as its words, 44px tall, with the 12px line chevron (29.2)
+   that turns over when the fold is open. */
+.rr-fold {
+  width: fit-content;
+  gap: var(--space-2);
+}
+
+.rr-fold::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  mask: url("../assets/fold-chevron.svg") center / contain no-repeat;
+}
+
+.rr-fold[aria-expanded="true"]::after {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rr-fold::after {
+    transition: rotate 0.2s ease;
+  }
+}
+
+@media (forced-colors: active) {
+  .rr-fold::after {
+    forced-color-adjust: none;
+    background-color: LinkText;
+  }
 }
 
 .rr-number {

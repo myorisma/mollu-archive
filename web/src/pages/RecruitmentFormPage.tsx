@@ -782,7 +782,7 @@ function PullsPart({
       </div>
       <button
         type="button"
-        className="text-action"
+        className="text-action rr-fold"
         aria-expanded={open}
         aria-disabled={forced || undefined}
         aria-controls={foldId}

@@ -1120,3 +1120,30 @@ for (const scheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('the 다른 티켓 error keeps 무료 level, and the fold toggle is as wide as its words (72.1)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment/1');
+    const main = page.getByRole('main');
+    // The record's 10 다른 티켓 and 10 무료 open the fold; 5 pulls is fewer than both (plan 5.7 P5).
+    await main.getByRole('textbox', { name: '모집' }).fill('5');
+    await main.getByRole('button', { name: '저장' }).click();
+    await expect(main.getByText('다른 티켓과 무료는 모집 횟수보다 많을 수 없어요.')).toBeVisible();
+    const top = async (name: string) =>
+      (await main.getByRole('textbox', { name, exact: true }).boundingBox())?.y ?? -1;
+    const drop = Math.abs((await top('다른 티켓')) - (await top('무료')));
+    expect.soft(drop, `다른 티켓 and 무료 tops at ${width}`).toBeLessThanOrEqual(1);
+    const fold = main.getByRole('button', { name: '티켓·무료 나눠 적기' });
+    const box = await fold.boundingBox();
+    const part = await main.getByRole('region', { name: '모집 횟수' }).boundingBox();
+    expect.soft(box?.height ?? 0, `fold toggle height at ${width}`).toBeGreaterThanOrEqual(44);
+    expect
+      .soft(box?.width ?? 0, `fold toggle width at ${width}`)
+      .toBeLessThan((part?.width ?? 0) / 2);
+  }
+});
