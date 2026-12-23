@@ -76,9 +76,12 @@ describe('SITE_NAV', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
-  it('tags 시즌·보스 정보 beta, and never a 준비 중 item (86.3)', () => {
+  it('tags the items built in beta, and never a 준비 중 item (86.3)', () => {
     const items = SITE_NAV.flatMap((group) => group.items);
-    expect(items.find((item) => item.href === '/raids')?.beta).toBe(true);
+    expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
+      '/raids',
+      '/coupons',
+    ]);
     expect(items.filter((item) => item.beta && item.comingSoon)).toEqual([]);
   });
 });
@@ -118,14 +121,6 @@ describe('comingSoonScreens', () => {
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
     expect(screens).toHaveLength(6);
-  });
-});
-
-describe('the beta items (direction.md 86.3)', () => {
-  it('tags 쿠폰, whose screen is built in beta', () => {
-    const coupons = SITE_NAV[0].items.find((item) => item.href === '/coupons');
-    expect(coupons?.beta).toBe(true);
-    expect(coupons?.comingSoon).toBeUndefined();
   });
 });
 

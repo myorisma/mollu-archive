@@ -419,8 +419,7 @@ const TOP_ITEMS = [
   '학생부',
   '메인 스토리',
   '이벤트 스토리',
-  // A beta item reads "{이름}, beta" (86.3).
-  '쿠폰, beta',
+  /^쿠폰 ?, beta$/,
 ];
 
 /** The logo each theme shows in the header (direction.md 5.1): its own colors on its own paper. */

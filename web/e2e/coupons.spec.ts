@@ -139,6 +139,19 @@ for (const [width, size, iconSameLine] of [
     if (iconSameLine) expect(Math.abs((copy?.y ?? 0) - code.top)).toBeLessThan(code.line);
   });
 
+// The worst code: 32 of the widest capitals fits no size step, so it breaks inside the card body
+// instead of being cut by the card (review F3).
+for (const width of [320, 390, 1440])
+  test(`a 32-character code of the widest capitals stays inside the card body at ${width}`, async ({
+    page,
+  }) => {
+    await serve(page, [{ ...COUPONS[0], code: 'WM'.repeat(16) }]);
+    await openCoupons(page, width);
+    const { code, inner } = await codeBoxes(page, 0);
+    expect(code.right).toBeLessThanOrEqual(inner + 0.5);
+    expect(code.clipped).toBe(false);
+  });
+
 test('rewards break only between rewards; one longer than the card ends in "…" with its title', async ({
   page,
 }) => {
