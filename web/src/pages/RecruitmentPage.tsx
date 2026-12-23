@@ -539,7 +539,9 @@ function Records({ data }: { data: Loaded }) {
                   <span className="rr-warning-mark" aria-hidden="true">
                     !
                   </span>
-                  <span>티켓·무료로 적은 횟수가 모집 횟수보다 많아요.</span>
+                  <span>
+                    마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.
+                  </span>
                 </li>
               </ul>
             )}

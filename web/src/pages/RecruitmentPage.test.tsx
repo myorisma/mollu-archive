@@ -251,7 +251,9 @@ describe('the list', () => {
     onePeriod({ gems: gems({ gems: 0, paidPulls: 0, paidBelowZero: true }) });
     await open('/me/recruitment');
     const warning = screen.getByRole('main').querySelector('.rr-period .rr-warning');
-    expect(warning?.textContent).toBe('!티켓·무료로 적은 횟수가 모집 횟수보다 많아요.');
+    expect(warning?.textContent).toBe(
+      '!마일리지 티켓과 다른 티켓·무료를 더하면 이번 기간 모집 횟수보다 많아요.',
+    );
   });
 
   it('keeps the typed split and its 청휘석 on a card before 2026-11-10', async () => {
