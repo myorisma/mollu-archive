@@ -115,6 +115,165 @@
         "tags" : [ "admin-card-picture-controller" ]
       }
     },
+    "/api/v1/admin/coupons" : {
+      "delete" : {
+        "operationId" : "deleteCoupons",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "sourceUrl",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The notice's coupons and their codes' marks are deleted."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      },
+      "get" : {
+        "operationId" : "listCoupons",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponListResponse"
+                }
+              }
+            },
+            "description" : "Every stored coupon, by notice."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`. Not the admin."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveCoupons",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CouponDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponSaveResponse"
+                }
+              }
+            },
+            "description" : "Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `couponRejected`, with `errors`. Nothing changed."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      }
+    },
+    "/api/v1/admin/coupons/preview" : {
+      "post" : {
+        "operationId" : "previewCoupons",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CouponDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponNotice"
+                }
+              }
+            },
+            "description" : "The draft as it would be stored, with the pictures it keeps. Nothing is stored."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `couponRejected`, with `errors` (`codeTaken` with the other notice's `sourceUrl`)."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      }
+    },
     "/api/v1/admin/inquiries" : {
       "get" : {
         "operationId" : "list_4",
@@ -1352,6 +1511,27 @@
         "tags" : [ "gimmick-controller" ]
       }
     },
+    "/api/v1/coupons" : {
+      "get" : {
+        "operationId" : "openCoupons",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CouponItem"
+                  }
+                }
+              }
+            },
+            "description" : "The coupons open now, soonest end first. `redeemed` only for a signed-in member. Never the member code."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      }
+    },
     "/api/v1/events" : {
       "get" : {
         "operationId" : "list_3",
@@ -1676,6 +1856,92 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/coupons/{code}" : {
+      "delete" : {
+        "operationId" : "unmarkCoupon",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Unmarked (also when there was no mark)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      },
+      "put" : {
+        "operationId" : "markCoupon",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Marked (also when it already was)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `couponNotFound`. No stored coupon has that code (exact, case kept)."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
       }
     },
     "/api/v1/me/display-name-reset" : {
@@ -4447,6 +4713,13 @@
           "bannerUrl" : {
             "type" : [ "string", "null" ]
           },
+          "battleSeconds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "insaneFace" : {
             "$ref" : "#/components/schemas/PortraitFace"
           },
@@ -4491,7 +4764,7 @@
             }
           }
         },
-        "required" : [ "armorType", "bannerFace", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+        "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
       "BossTarget" : {
         "type" : "object",
@@ -4705,6 +4978,185 @@
           }
         },
         "required" : [ "type", "value" ]
+      },
+      "CouponDraft" : {
+        "type" : "object",
+        "properties" : {
+          "coupons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponInput"
+            }
+          },
+          "noticeDate" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2026-01-01"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "coupons", "noticeDate", "sourceUrl" ]
+      },
+      "CouponInput" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-01T11:00+09:00"
+          }
+        },
+        "required" : [ "code", "rewards", "startsAt" ]
+      },
+      "CouponItem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "redeemed" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "code", "endsAt", "rewards", "sourceUrl", "startsAt" ]
+      },
+      "CouponListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "notices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponNotice"
+            }
+          }
+        },
+        "required" : [ "notices" ]
+      },
+      "CouponNotice" : {
+        "type" : "object",
+        "properties" : {
+          "coupons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponView"
+            }
+          },
+          "noticeDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "savedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "coupons", "noticeDate", "sourceUrl" ]
+      },
+      "CouponReward" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "item" : {
+            "type" : "string",
+            "enum" : [ "pyroxene", "credit", "other" ]
+          },
+          "label" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "amount", "item" ]
+      },
+      "CouponSaveResponse" : {
+        "type" : "object",
+        "properties" : {
+          "notice" : {
+            "$ref" : "#/components/schemas/CouponNotice"
+          },
+          "replaced" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "notice", "replaced" ]
+      },
+      "CouponView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "code", "endsAt", "rewards", "startsAt" ]
       },
       "CreateTacticRequest" : {
         "type" : "object",
@@ -7887,7 +8339,10 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "futureDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "unknownPicture", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "anchorNotForRegion", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
+            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "futureDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "unknownPicture", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "anchorNotForRegion", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries", "invalidCode", "duplicateCode", "codeTaken", "invalidPictureKey" ]
+          },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "path", "reason" ]

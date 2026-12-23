@@ -78,7 +78,7 @@
 
 .help-button:hover .help-button-face::before {
   box-shadow:
-    inset 0 0 0 1.5px var(--link),
+    inset 0 0 0 1.5px var(--sub-ink),
     0 2px 0 var(--sub-drop);
 }
 

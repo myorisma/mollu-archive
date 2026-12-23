@@ -110,14 +110,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Build the JAR
         run: ./server/gradlew -p server --console=plain bootJar
-      # A stuck download once held this step until the job's 45-minute limit. Each try gets 5 minutes,
-      # and a second try runs once; the step itself stops at 12.
+      # System packages: apt-get runs as root under sudo, so a shell timeout cannot stop it, and a
+      # retry would only hit the dpkg lock it still holds. A slow mirror can take over 5 minutes;
+      # the step limit is the only stop.
+      - name: Install WebKit system packages
+        timeout-minutes: 15
+        working-directory: web
+        run: npx playwright install-deps webkit
+      # A stuck browser download once held this step until the job's 45-minute limit. Each try gets
+      # 5 minutes, and a second try runs once; the step itself stops at 12.
       - name: Install WebKit
         timeout-minutes: 12
         working-directory: web
         run: |
           for try in 1 2; do
-            timeout 5m npx playwright install --with-deps webkit && exit 0
+            timeout 5m npx playwright install webkit && exit 0
             echo "::warning::WebKit install try $try failed or timed out"
           done
           exit 1

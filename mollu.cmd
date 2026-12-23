@@ -35,6 +35,7 @@ if /i "%~1"=="event-pictures-fill" goto gradle_fillEventPictures
 if /i "%~1"=="raid-pictures" goto gradle_raidPictures
 if /i "%~1"=="raid-pictures-fill" goto gradle_fillRaidPictures
 if /i "%~1"=="story-pictures" goto gradle_storyPictures
+if /i "%~1"=="coupon-picture" goto gradle_couponPicture
 if /i "%~1"=="detail-pictures" goto gradle_detailPictures
 if /i "%~1"=="detail-pictures-fill" goto gradle_fillDetailPictures
 if /i "%~1"=="portrait-boxes" goto gradle_fillPortraitBoxes
@@ -257,6 +258,17 @@ exit /b %ERRORLEVEL%
 call "%GRADLE%" -p "%ROOT%server" --console=plain uploadStoryPictures fillStoryPictures "-PstoryPictureKind=%~2" "-PstoryPictureSource=%~3"
 exit /b %ERRORLEVEL%
 
+:gradle_couponPicture
+rem The file (.png or .jpg) is required; the store is storage\assets by default, or s3://<bucket>/.
+if "%~2"=="" goto usage
+if "%~3"=="" goto gradle_couponPicture_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadCouponPicture "-PcouponPictureSource=%~2" "-PcouponPictureStore=%~3"
+exit /b %ERRORLEVEL%
+
+:gradle_couponPicture_default
+call "%GRADLE%" -p "%ROOT%server" --console=plain uploadCouponPicture "-PcouponPictureSource=%~2"
+exit /b %ERRORLEVEL%
+
 :gradle_raidPictures
 rem The kind (multi-floor-raid, drill-enemy, timeattack-rule or arena-map) and the folder (<name>.png
 rem each) are required. Without a store it uploads to storage\assets and records the pictures in the dev
@@ -378,6 +390,7 @@ echo   event-pictures-fill ^<banner^|enter^|main^|logo^|key_art^>  Record the up
 echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map^|main-volume^> ^<folder^> [store]  Upload the future schedule's card pictures or the home's main story volume banners of one kind from a local folder (^<name^>.png each, the multi floor raid background lobby-bg.webp; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   story-pictures main_chapter ^<folder^> [store]  Upload the home's main story chapter key art from a local folder (^<name^>.png or ^<name^>.jpg each, scaled to a 1600px WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   coupon-picture ^<file^> [store]  Upload one coupon picture (.png or .jpg, scaled to a WebP at most 1600px wide) and print its key for the coupon draft (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^> ^<folder^> [store]  Upload the student detail pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database
 echo   portrait-boxes [store]  Record the opaque box of each stored full-body picture that has none in the dev database (store: file:^<folder^>, default storage\assets)

@@ -68,12 +68,27 @@ enum class ScheduleReason(
     NO_RECORDS("noRecords"),
     NOT_BEFORE_FIRST_RECORDED_DAY("notBeforeFirstRecordedDay"),
     NO_BACKFILLED_ENTRIES("noBackfilledEntries"),
+
+    // A coupon draft (spec 8 `/admin/coupons`).
+    INVALID_CODE("invalidCode"),
+
+    /** The same code twice in the draft. */
+    DUPLICATE_CODE("duplicateCode"),
+
+    /** The code is stored under another notice; the error names that notice's address. */
+    CODE_TAKEN("codeTaken"),
+
+    /** A `pictureKey` that is not a WebP key under `coupons/picture/` (spec 11.1 "쿠폰 pictures"). */
+    INVALID_PICTURE_KEY("invalidPictureKey"),
 }
 
 /** One refusal: [path] is a JSON Pointer from the root of the request body, "" for the body. */
 data class ScheduleError(
     val reason: ScheduleReason,
     val path: String,
+    /** `codeTaken` only: the address of the notice the code is stored under. */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val sourceUrl: String? = null,
 )
 
 /** The `code` of a schedule admin API error, with its status and its fixed detail. */
@@ -92,6 +107,8 @@ enum class ScheduleProblemCode(
         "An update notice of that address is stored.",
     ),
     UPDATE_NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "updateNoticeNotFound", "No update notice of that ID."),
+    COUPON_REJECTED(HttpStatus.BAD_REQUEST, "couponRejected", "The coupon draft breaks the rules."),
+    COUPON_NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "couponNoticeNotFound", "No coupons of that notice."),
 }
 
 /**
