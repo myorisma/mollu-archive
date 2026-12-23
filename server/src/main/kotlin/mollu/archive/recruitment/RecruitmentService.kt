@@ -499,14 +499,24 @@ class RecruitmentService(
         checkNeeded: Boolean,
     ): RecruitmentPeriodExchanges? {
         if (!RecruitmentPity.oldRule(period.periodEndsAt)) return null
-        val result = RecruitmentPity.exchanges(pulls, students.size)
+        val periodBanners = view.banners.values.filter { it.facts.periodId == period.facts.periodId }
+        // An exchange whose student is no pickup any more is hidden, as the stats skip it (plan 3.2).
+        val pickupIds = periodBanners.flatMap { it.facts.pickupIds }.toSet()
+        val shown = students.filter { it in pickupIds }
+        val result = RecruitmentPity.exchanges(pulls, shown.size)
         return RecruitmentPeriodExchanges(
             points = pulls,
-            students = students.map(view::pickup),
+            students = shown.map(view::pickup),
             pointsLeft = result.pointsLeft,
             canExchange = result.canExchange,
             warnings = listOfNotNull(result.warning),
             checkNeeded = checkNeeded,
+            pickups =
+                periodBanners
+                    .sortedBy { it.facts.id }
+                    .flatMap { it.shownPickupIds }
+                    .distinct()
+                    .map(view::pickup),
         )
     }
 

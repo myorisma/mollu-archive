@@ -14,7 +14,7 @@ import { useIcons } from '../components/GameIcons';
 import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
-import { RunTag } from '../components/Tag';
+import { RunTag, Tag } from '../components/Tag';
 import { BandArt, BandWhere } from '../components/tactic/ArtBand';
 import {
   byMonth,
@@ -266,14 +266,22 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
       </div>
       <div className="future-main">
         <p className="future-kind">
-          <span className="future-k">{KIND_LABELS[item.kind]}</span>
+          <Tag tone="info" look="soft" size="s">
+            {KIND_LABELS[item.kind]}
+          </Tag>
           {forecast ? (
             <span className="visually-hidden">{STATE_LABELS.forecast}</span>
           ) : (
-            <span className="future-confirmed">{STATE_LABELS.confirmed}</span>
+            <Tag tone="good" look="soft" glyph="check" size="s">
+              {STATE_LABELS.confirmed}
+            </Tag>
           )}
           <RunTag run={item.kind === 'event' ? item.event?.runType : null} size="s" />
-          {next && <span className="future-next-badge">다음 {KIND_LABELS[item.kind]}</span>}
+          {next && (
+            <Tag tone="info" look="soft" glyph="up" size="s">
+              다음 {KIND_LABELS[item.kind]}
+            </Tag>
+          )}
         </p>
         {item.kind === 'event' && item.event?.bannerUrl && !alone && (
           <Banner src={item.event.bannerUrl} />

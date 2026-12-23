@@ -304,10 +304,22 @@ describe('EditorPage', () => {
     expect(ex.map(end)).toEqual(
       ex.map((chip) => [
         ['pal-key', chip.getAttribute('aria-keyshortcuts'), 'true'],
-        ['kind-tag is-ex', 'EX', 'true'],
+        ['plate-tag is-limited is-solid is-s is-plain', 'EX', 'true'],
       ]),
     );
-    expect(basic.map(end)).toEqual(basic.map(() => [['kind-tag is-basic', '기본', 'true']]));
+    expect(basic.map(end)).toEqual(
+      basic.map(() => [['plate-tag is-muted is-soft is-s is-plain', '기본', 'true']]),
+    );
+    // The boss line's content and difficulty (direction.md 69): soft m tags, 인세인 and up bad.
+    expect(
+      [...document.querySelectorAll('.boss-line .plate-tag')].map((tag) => [
+        tag.className,
+        tag.textContent,
+      ]),
+    ).toEqual([
+      ['plate-tag is-info is-soft is-m is-plain', '총력전'],
+      ['plate-tag is-bad is-soft is-m is-plain', '인세인'],
+    ]);
     const name = (chip: HTMLElement) => chip.querySelector('.student-name')?.textContent;
     expect(basic.map(name)).toEqual(ex.map(name));
     // direction.md 5.8 "Palette pieces": no 조력자 mark in the palette, seen or heard (the example
@@ -343,7 +355,9 @@ describe('EditorPage', () => {
     // The EX kind tag at the row's end, no keycap and no tab (direction.md 5.8 "Palette rows"),
     // drawn for the eye only: the chip is named by the student and the tag.
     expect(within(family).getByRole('button', { name: '시험학생사 2충전' })).toBe(buttons[2]);
-    expect(buttons[1].querySelector('.kind-tag.is-ex')?.getAttribute('aria-hidden')).toBe('true');
+    expect(buttons[1].querySelector('.plate-tag.is-limited')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
     expect(buttons[1].querySelector('.pal-key, .label-tab')).toBeNull();
     // The other members have no tags and no family.
     expect(exGroup().querySelectorAll('.pal-ex-family')).toHaveLength(1);
@@ -390,7 +404,9 @@ describe('EditorPage', () => {
       '시험학생이(수영복)',
     ]);
     for (const chip of chips) {
-      expect(chip.querySelector('.kind-tag.is-copy')?.getAttribute('aria-hidden')).toBe('true');
+      expect(
+        chip.querySelector('.plate-tag.is-archive.is-solid')?.getAttribute('aria-hidden'),
+      ).toBe('true');
     }
 
     // A chip puts a copy of its student at the end of the chosen card.

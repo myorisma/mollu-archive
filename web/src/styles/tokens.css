@@ -178,6 +178,12 @@
     color-mix(in srgb, #1b7a50 40%, #fff)
   );
   --tag-good-notch: light-dark(#1b7a50, color-mix(in srgb, #1b7a50 45%, #0b1622));
+  /* 일본, the server tag (direction.md 69, 71.4, 71.5): soft, no glyph, so no notch. */
+  --tag-warn: #99600c;
+  --tag-warn-word: light-dark(
+    color-mix(in srgb, #99600c 82%, #000),
+    color-mix(in srgb, #99600c 40%, #fff)
+  );
   --tag-bad: #c0392f;
   --tag-bad-word: light-dark(
     color-mix(in srgb, #c0392f 82%, #000),
@@ -222,18 +228,6 @@
   --gift-best: light-dark(#b3305f, #ff9cc0);
   --warn: light-dark(#8a5300, #f2b14a);
   --warn-ground: light-dark(#fff4dc, #33260f);
-  /* The home's server tag (direction.md 69 soft, 71.4, 71.5): 한국 info, 일본 warn, the lit band. */
-  --server-tag-kr: light-dark(#2d4664, #7f9fc6);
-  --server-tag-kr-word: light-dark(
-    color-mix(in srgb, #2d4664 82%, #000),
-    color-mix(in srgb, #7f9fc6 40%, #fff)
-  );
-  --server-tag-jp: #99600c;
-  --server-tag-jp-word: light-dark(
-    color-mix(in srgb, #99600c 82%, #000),
-    color-mix(in srgb, #99600c 40%, #fff)
-  );
-  --server-tag-shine: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07));
 
   --shadow-float:
     0 1px 0 light-dark(rgb(19 41 75 / 0.08), transparent),
@@ -277,13 +271,11 @@
 
   /* A skill piece's kind (direction.md 2.6, 4.2 "Label tabs", 5.8 "Palette rows"): the filled
      tabs and tags, the same in both themes as they sit on the face or their own plate. 7.2:1,
-     7.6:1 and 5.8:1. EX is only the palette's: an EX piece has no tab. */
+     7.6:1. The palette's kind tags are the shared tag (direction.md 69). */
   --kind-basic: #f0901e;
   --on-kind-basic: #2b1400;
   --kind-copy: #4b5563;
   --on-kind-copy: #ffffff;
-  --kind-ex: #1d5fd0;
-  --on-kind-ex: #ffffff;
 
   /* The formation cards' empty places (direction.md 5.8 "빈 자리"). A party slot is a solid navy
      plate (#153757) with "EMPTY" in white at 0.70 (6.84:1) in both themes; on night paper the plate
@@ -504,6 +496,7 @@
     --tag-soft-shine: rgb(255 255 255 / 0.6);
     --tag-good-word: color-mix(in srgb, #1b7a50 82%, #000);
     --tag-good-notch: #1b7a50;
+    --tag-warn-word: color-mix(in srgb, #99600c 82%, #000);
     --tag-bad-word: color-mix(in srgb, #c0392f 82%, #000);
     --tag-bad-notch: #c0392f;
     --tag-muted: #66707e;
@@ -520,10 +513,6 @@
     --gift-best: #b3305f;
     --warn: #8a5300;
     --warn-ground: #fff4dc;
-    --server-tag-kr: #2d4664;
-    --server-tag-kr-word: color-mix(in srgb, #2d4664 82%, #000);
-    --server-tag-jp-word: color-mix(in srgb, #99600c 82%, #000);
-    --server-tag-shine: rgb(255 255 255 / 0.6);
     --shadow-float: 0 1px 0 rgb(19 41 75 / 0.08), 0 8px 20px -8px rgb(19 41 75 / 0.32);
     --scrim: rgb(19 41 75 / 0.5);
     --scroll-cue: rgb(12 30 47 / 0.22);

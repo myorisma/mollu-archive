@@ -139,6 +139,10 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
+    // The kind word is the shared tag, info soft s (direction.md 69).
+    expect(slots.map((slot) => slot.querySelector('.future-kind .plate-tag')?.className)).toEqual(
+      slots.map(() => 'plate-tag is-info is-soft is-s is-plain'),
+    );
     const tactical = await panel('전술 대회');
     expect(within(tactical).getAllByRole('listitem').map(said)).toEqual([
       '전술 대회 일정 없음',
@@ -295,6 +299,9 @@ describe('the home event hero (direction.md 62.2)', () => {
       '/images/events/key-art/900.webp',
     );
     expect(said(hero)).toBe('이벤트 시험이벤트 12월 8일 ~ 12월 22일 6일 남음');
+    expect(hero.querySelector('.home-hero-tag .plate-tag')?.className).toBe(
+      'plate-tag is-info is-soft is-s is-plain',
+    );
   });
 
   it('falls back to the main picture with its logo, then the banner, then the text', async () => {
@@ -321,14 +328,15 @@ describe('the home event hero (direction.md 62.2)', () => {
     // direction.md 77: the run as a small tag after 이벤트, not in the name.
     expect(said(scene)).toBe('이벤트 복각 가 12월 22일까지 6일 남음');
     expect(scene.querySelector('.home-hero-name')?.textContent).toBe('가');
-    expect(scene.querySelector('.plate-tag')?.className).toBe(
+    const tags = (hero: Element) =>
+      [...hero.querySelectorAll('.home-hero-tag .plate-tag')].map((each) => each.className);
+    expect(tags(scene)).toEqual([
+      'plate-tag is-info is-soft is-s is-plain',
       'plate-tag is-archive is-soft is-s is-plain',
-    );
+    ]);
     expect(said(banner)).toMatch(/^이벤트 상시 개방 나 /);
-    expect(banner.querySelector('.plate-tag')?.className).toBe(
-      'plate-tag is-muted is-soft is-s is-plain',
-    );
-    expect(text.querySelector('.plate-tag')).toBeNull();
+    expect(tags(banner)[1]).toBe('plate-tag is-muted is-soft is-s is-plain');
+    expect(tags(text)).toEqual(['plate-tag is-info is-soft is-s is-plain']);
     expect(banner.className).toBe('home-hero is-banner');
     expect(text.className).toBe('home-hero is-text');
     expect(text.querySelector('img')).toBeNull();

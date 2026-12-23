@@ -23,6 +23,8 @@
   line-height: 1;
   letter-spacing: 0.03em;
   white-space: nowrap;
+  /* Never the shadow of the words around it (the home hero's scene text). */
+  text-shadow: none;
 }
 
 .plate-tag.is-s {
@@ -110,6 +112,12 @@
   --k: var(--tag-good);
   --k-word: var(--tag-good-word);
   --k-notch: var(--tag-good-notch);
+}
+
+/* 일본, the server (direction.md 69): soft. */
+.plate-tag.is-warn {
+  --k: var(--tag-warn);
+  --k-word: var(--tag-warn-word);
 }
 
 .plate-tag.is-bad {

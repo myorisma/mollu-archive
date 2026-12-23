@@ -14,9 +14,10 @@ export type TagTone =
   | 'archive'
   | 'info'
   | 'good'
+  | 'warn'
   | 'bad'
   | 'muted';
-type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon';
+type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon' | 'check' | 'up';
 
 /** Each glyph is drawn centred on (6, 6) in a 12 × 12 box. */
 const GLYPHS: Record<Glyph, ReactNode> = {
@@ -57,6 +58,26 @@ const GLYPHS: Record<Glyph, ReactNode> = {
       strokeLinecap="round"
     />
   ),
+  check: (
+    <path
+      d="M1.5 6.5 4.5 9.5 10.5 2.5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  ),
+  up: (
+    <path
+      d="M6 10.5V1.5M2 5.5l4-4 4 4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  ),
 };
 
 export function Tag({
@@ -65,15 +86,21 @@ export function Tag({
   look = 'solid',
   glyph,
   size = 'm',
+  hidden,
 }: {
   children: ReactNode;
   tone: TagTone;
   look?: 'solid' | 'soft';
   glyph?: Glyph;
   size?: 'm' | 's';
+  /** For the eye only, where the control already says it. */
+  hidden?: boolean;
 }) {
   return (
-    <span className={`plate-tag is-${tone} is-${look} is-${size}${glyph ? '' : ' is-plain'}`}>
+    <span
+      className={`plate-tag is-${tone} is-${look} is-${size}${glyph ? '' : ' is-plain'}`}
+      aria-hidden={hidden || undefined}
+    >
       {glyph && (
         <span className="plate-tag-icon" aria-hidden="true">
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -120,6 +147,23 @@ export function SoonTag({ size }: { size?: 'm' | 's' }) {
   return (
     <Tag tone="info" look="soft" glyph="soon" size={size}>
       예정
+    </Tag>
+  );
+}
+
+/** The server or region (direction.md 69): 한국 info, 일본 warn, soft, no glyph. */
+export function ServerTag({
+  region,
+  size,
+  children,
+}: {
+  region: 'kr' | 'jp';
+  size?: 'm' | 's';
+  children: ReactNode;
+}) {
+  return (
+    <Tag tone={region === 'kr' ? 'info' : 'warn'} look="soft" size={size}>
+      {children}
     </Tag>
   );
 }
