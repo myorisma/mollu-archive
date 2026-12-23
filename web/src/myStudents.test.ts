@@ -19,6 +19,7 @@ import {
   sortStudents,
   specForm,
   toggled,
+  withFormDates,
   withStar,
   withStarChoice,
 } from './myStudents';
@@ -133,6 +134,21 @@ describe('sorts (direction.md 67.1 "Sort")', () => {
       '아야네',
       '세리카',
     ]);
+  });
+
+  it('dates both 폼 of a two-폼 student by the earlier 출시일, also once a filter splits them', () => {
+    // Made-up pair: a banner names 21 only; the link sits on 20 alone.
+    const plain = student(20, '사아', { linkedStudentId: 21, tacticRole: 'tanker' });
+    const armed = student(21, '사아(변신)', { releasedOn: '2024-01-01' });
+    const dated = withFormDates([ARU, plain, armed, SERIKA]);
+    expect(dated.map((each) => each.releasedOn ?? null)).toEqual([
+      '2021-02-04',
+      '2024-01-01',
+      '2024-01-01',
+      null,
+    ]);
+    const tankers = filterStudents(dated, new Map(), { ...EMPTY_FILTER, tacticRoles: ['tanker'] });
+    expect(names(sortStudents(tankers, new Map(), 'latest', false))).toEqual(['사아', '세리카']);
   });
 
   it('sorts ★순 by the star then the weapon star, and 모집순 by 모집한 날', () => {
