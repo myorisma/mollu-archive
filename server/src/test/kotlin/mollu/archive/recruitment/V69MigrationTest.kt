@@ -10,17 +10,17 @@ import javax.sql.DataSource
 import kotlin.test.assertEquals
 
 /**
- * V66 and V67 (old-rule plan 5.5, 5.7 P8): the records of the periods from 2026-11-10 11:00 KST
+ * V68 and V69 (old-rule plan 5.5, 5.7 P8): the records of the periods from 2026-11-10 11:00 KST
  * fold their ticket pulls into the rest, and a period whose old split differs from the computed one
  * keeps it as the member's override, so no member's 청휘석 per period changes. Earlier records stay
  * as typed. Made-up students and banners only.
  */
 @SpringBootTest
-class V67MigrationTest {
+class V69MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val schema = "${TestDatabase.schema}_v67_splits"
+    private val schema = "${TestDatabase.schema}_v69_splits"
 
     @AfterEach
     fun dropSchema() {
@@ -150,7 +150,7 @@ class V67MigrationTest {
             record(11, 7, 2, 9000, 2000, 0),
         )
         val before = gemPulls(after = false)
-        migrate("67")
+        migrate("69")
 
         assertEquals(
             listOf(
@@ -201,7 +201,7 @@ class V67MigrationTest {
                     )
                 }.toTypedArray(),
         )
-        migrate("67")
+        migrate("69")
 
         assertEquals(
             listOf("1 2 99999 99999 99999"),
