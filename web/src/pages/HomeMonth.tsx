@@ -322,36 +322,110 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
   );
 }
 
+type OfficialOwner = { owner: string; x?: string; youtube?: string; site: [string, string] };
+
 /**
- * 공식 링크 (design 62.9): the user's fixed list of official addresses by country, text links only
- * (no logos), each opening a new tab. When an address changes, only this list changes.
+ * 공식 링크 (design 62.9, 74): the user's fixed list of official addresses by country, one entry
+ * per owner: its X, its YouTube channel, then its site. When an address changes, only this list
+ * changes.
  */
-export const OFFICIAL_LINKS: { country: string; links: { name: string; href: string }[] }[] = [
+export const OFFICIAL_LINKS: { country: string; owners: OfficialOwner[] }[] = [
   {
     country: '한국',
-    links: [
-      { name: 'X 블루 아카이브', href: 'https://x.com/KR_BlueArchive' },
-      { name: 'X 카페 메모리얼', href: 'https://x.com/CAFE_MEMORIAL' },
+    owners: [
       {
-        name: 'YouTube 블루 아카이브',
-        href: 'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
+        owner: '블루 아카이브',
+        x: 'https://x.com/KR_BlueArchive',
+        youtube: 'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
+        site: ['넥슨 커뮤니티', 'https://forum.nexon.com/bluearchive/'],
       },
-      { name: '넥슨 커뮤니티', href: 'https://forum.nexon.com/bluearchive/' },
-      { name: '카페 메모리얼', href: 'https://www.bluearchivecafe.com/' },
+      {
+        owner: '카페 메모리얼',
+        x: 'https://x.com/CAFE_MEMORIAL',
+        site: ['홈페이지', 'https://www.bluearchivecafe.com/'],
+      },
     ],
   },
   {
     country: '일본',
-    links: [
-      { name: 'X 블루 아카이브', href: 'https://x.com/Blue_ArchiveJP' },
-      { name: 'YouTube 블루 아카이브', href: 'https://www.youtube.com/@BlueArchive_JP' },
-      { name: '공식 사이트', href: 'https://bluearchive.jp/' },
+    owners: [
+      {
+        owner: '블루 아카이브',
+        x: 'https://x.com/Blue_ArchiveJP',
+        youtube: 'https://www.youtube.com/@BlueArchive_JP',
+        site: ['공식 사이트', 'https://bluearchive.jp/'],
+      },
     ],
   },
 ];
 
-/** The 공식 링크 panel (design 62.9): a `dl` by country, one line per link. */
-export function HomeLinks() {
+type Marks = Home['officialMarks'];
+
+/** A mark as the owner's file at [url], or the word with the external-link icon (74.2 fallback). */
+function MarkImage({ url, word }: { url: string | null | undefined; word: string }) {
+  const mark = useFace(url);
+  return mark.src !== null ? (
+    <img src={mark.src} alt="" aria-hidden="true" onError={mark.fail} />
+  ) : (
+    <>
+      <ExternalIcon />
+      {word}
+    </>
+  );
+}
+
+/**
+ * A mark link (74.2): no visible words, the name "{owner} X (새 탭)" and a title without "(새 탭)".
+ * The X has a black file for the light theme and a white one for the dark; each side falls back to
+ * the word on its own. With neither file, one text link.
+ */
+function MarkLink({
+  href,
+  label,
+  word,
+  kind,
+  urls,
+}: {
+  href: string;
+  label: string;
+  word: string;
+  kind: 'x' | 'youtube';
+  urls: (string | null | undefined)[];
+}) {
+  const shown = urls.some((url) => url != null);
+  return (
+    <a
+      className={shown ? `home-links-mark is-${kind}` : undefined}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${label} (새 탭)`}
+      title={label}
+    >
+      {!shown ? (
+        <MarkImage url={null} word={word} />
+      ) : urls.length === 1 ? (
+        <MarkImage url={urls[0]} word={word} />
+      ) : (
+        <>
+          <span className="is-light">
+            <MarkImage url={urls[0]} word={word} />
+          </span>
+          <span className="is-dark">
+            <MarkImage url={urls[1]} word={word} />
+          </span>
+        </>
+      )}
+    </a>
+  );
+}
+
+/**
+ * The 공식 링크 panel (design 74): a `dl` by country, one line per owner: its name, the X mark,
+ * the YouTube mark, then the text link to its site. The mark addresses come from `GET /home`;
+ * while they are null (or the home failed) the marks are the words "X" and "유튜브".
+ */
+export function HomeLinks({ marks }: { marks?: Marks }) {
   return (
     <HomePanel id="home-links" title="공식 링크" className="home-links">
       <dl>
@@ -359,11 +433,34 @@ export function HomeLinks() {
           <div key={group.country}>
             <dt>{group.country}</dt>
             <dd>
-              {group.links.map((link) => (
-                <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">
-                  <ExternalIcon />
-                  {link.name} <span className="visually-hidden">(새 탭)</span>
-                </a>
+              {group.owners.map((owner) => (
+                <div key={owner.site[1]} className="home-links-owner">
+                  <span className="home-links-name">{owner.owner}</span>
+                  <span className="home-links-row">
+                    {owner.x && (
+                      <MarkLink
+                        href={owner.x}
+                        label={`${owner.owner} X`}
+                        word="X"
+                        kind="x"
+                        urls={[marks?.xBlackUrl, marks?.xWhiteUrl]}
+                      />
+                    )}
+                    {owner.youtube && (
+                      <MarkLink
+                        href={owner.youtube}
+                        label={`${owner.owner} 유튜브`}
+                        word="유튜브"
+                        kind="youtube"
+                        urls={[marks?.youtubeUrl]}
+                      />
+                    )}
+                    <a href={owner.site[1]} target="_blank" rel="noopener noreferrer">
+                      <ExternalIcon />
+                      {owner.site[0]} <span className="visually-hidden">(새 탭)</span>
+                    </a>
+                  </span>
+                </div>
               ))}
             </dd>
           </div>
