@@ -8,11 +8,22 @@ package mollu.archive.assets
  */
 object StoryPictureHashes {
     /**
-     * The home's main story chapter key art. Each file is fetched only after the user's OK (spec 11.1),
-     * so none is pinned yet: an entry shows its fallback plate, and `mollu story-pictures main_chapter`
-     * fails until pins are added.
+     * The home's main story chapter key art. Each file is fetched only after the user's OK (spec 11.1);
+     * an entry without one shows its fallback plate.
      */
-    val MAIN_CHAPTER: Map<String, StoryPicturePin> = emptyMap()
+    val MAIN_CHAPTER: Map<String, StoryPicturePin> =
+        mapOf(
+            "kr-p2-vol2-odysseia-c1-second" to
+                StoryPicturePin(
+                    sha256 = "ab824eb06f332099d2f7165b8e22711063fbc3f9649526f97616f35a5f7dceff",
+                    noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952",
+                ),
+            "jp-p2-ex-lore-c3" to
+                StoryPicturePin(
+                    sha256 = "418ce084ab29616e5d92d553b9788e308b1bdaf5c9c1c7768162e68b9918af53",
+                    noticeUrl = "https://bluearchive.jp/news/newsJump/701",
+                ),
+        )
 }
 
 /** One story picture pin: the uploaded file's SHA-256 and the notice address it came from. */
