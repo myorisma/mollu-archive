@@ -189,13 +189,12 @@ describe('the periods', () => {
     expect(periodGemsText(period({ pulls: 200, gems: carried }))?.left).toBeNull();
   });
 
-  it('give the typed 청휘석 of an override and its own tickets left (78.2 C, plan 5.7 P2)', () => {
-    // 1 carried in + 2 earned − ⌊25 / 10⌋ used = 1 left; the server sends 0 for a typed period.
+  it('give the typed 청휘석 of an override and the tickets left the server sends (78.2 C, plan 5.7 P2)', () => {
     const typed = gems({
       gems: 7200,
       carriedIn: 1,
       mileageEarned: 2,
-      leftTickets: 0,
+      leftTickets: 1,
       override: { gemPulls: 60, ticketPulls: 25, freePulls: 10 },
     });
     expect(periodGemsText(period({ pulls: 110, gems: typed }))).toEqual({
@@ -204,9 +203,8 @@ describe('the periods', () => {
       typed: true,
       left: '남은 티켓 1장',
     });
-    // More typed ticket pulls than tickets: none left, never below 0.
-    const used = gems({ ...typed, override: { gemPulls: 0, ticketPulls: 90, freePulls: 0 } });
-    expect(periodGemsText(period({ gems: used }))?.left).toBeNull();
+    // The server's n, not worked out again here.
+    expect(periodGemsText(period({ gems: { ...typed, leftTickets: 0 } }))?.left).toBeNull();
   });
 
   it('keep the records whose student or event matches, spaces and case aside, and drop empty periods', () => {

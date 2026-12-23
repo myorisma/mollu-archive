@@ -1518,3 +1518,134 @@ for (const scheme of ['light', 'dark'] as const) {
     await expectExchangeRowFits(page, `past the points ${scheme}`);
   });
 }
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`직접 고치기 opens the period's dialog, saves, clears and brings the focus back, 320 to 1920 (${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page);
+    await page.goto('/me/recruitment');
+    const main = page.getByRole('main');
+    const fix = main.getByRole('button', { name: '직접 고치기' });
+    await expect(fix).toBeVisible();
+    // The list as served, then the split's writes answered with it changed (78.2).
+    const list = await page.evaluate(() =>
+      fetch('/api/v1/me/recruitment').then((answer) => answer.json()),
+    );
+    const computed = list.periods[0].gems;
+    const writes: Sent[] = [];
+    await page.route('**/api/v1/me/recruitment/periods/10/split', (route) => {
+      const request = route.request();
+      const body = request.method() === 'PUT' ? request.postDataJSON() : null;
+      writes.push({ method: request.method(), url: request.url(), body });
+      list.periods[0].gems = body
+        ? {
+            ...computed,
+            gems: body.gemPulls * 120,
+            paidPulls: body.gemPulls,
+            override: body,
+            overrideMismatch: body.gemPulls + body.ticketPulls + body.freePulls !== 140,
+            leftTickets: 1,
+          }
+        : computed;
+      return route.fulfill({ json: list });
+    });
+
+    const line = main.locator('.rr-period-mileage');
+    for (const width of [320, 390, 1440, 1920]) {
+      await expectFits(page, width, `heading ${width}`);
+      const box = await fix.evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const words = range.getBoundingClientRect();
+        const own = button.getBoundingClientRect();
+        const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+        return { height: own.height, off: middle(own) - middle(words) };
+      });
+      // The shared 44px press area, no taller, with its words in the middle.
+      expect.soft(box.height, `${width}: 44px`).toBe(44);
+      expect.soft(Math.abs(box.off), `${width}: centred`).toBeLessThanOrEqual(1);
+      // One line: the action on the line of the total.
+      const tops = await line.evaluate((span) =>
+        // The 청휘석 part is hidden under a 40rem list: it has no box then.
+        [...span.children]
+          .map((part) => part.getBoundingClientRect())
+          .filter((rect) => rect.width > 0)
+          .map((rect) => Math.round(rect.top + rect.height / 2)),
+      );
+      expect
+        .soft(Math.max(...tops) - Math.min(...tops), `${width}: one line`)
+        .toBeLessThanOrEqual(4);
+    }
+
+    // At 390 the dialog is the screen less 32px; the computed split fills it.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await fix.click();
+    const dialog = page.getByRole('dialog', { name: '12월 8일 ~ 12월 22일 청휘석 고치기' });
+    await expect(dialog).toBeVisible();
+    const room = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(Math.abs(((await dialog.boundingBox())?.width ?? 0) - (room - 32))).toBeLessThanOrEqual(
+      1,
+    );
+    await expect(
+      dialog.getByText('자동 계산과 다를 때만 적어요. 비우면 계산값으로 돌아가요.'),
+    ).toBeVisible();
+    const gem = dialog.getByLabel('청휘석 모집');
+    await expect(gem).toBeFocused();
+    await expect(gem).toHaveValue('80');
+    await expect(dialog.getByLabel('티켓 모집')).toHaveValue('40');
+    await expect(dialog.getByLabel('무료 모집')).toHaveValue('20');
+    await expect(dialog.locator('.rr-warning')).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: '계산값으로 되돌리기' })).toHaveCount(0);
+    await expectFits(page, 390, `dialog 390 ${scheme}`);
+
+    // Escape closes without saving.
+    await gem.fill('90');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(fix).toBeFocused();
+    expect(writes).toEqual([]);
+
+    // A mismatch warns and still saves; the heading shows the typed values, the focus is back.
+    await fix.click();
+    await gem.fill('90');
+    await expect(dialog.locator('.rr-warning')).toHaveText(
+      '!세 값을 더하면 150회예요. 기록한 모집은 140회예요.',
+    );
+    await dialog.getByRole('button', { name: '저장' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes.map((each) => [each.method, each.body])).toEqual([
+      ['PUT', { gemPulls: 90, ticketPulls: 40, freePulls: 20 }],
+    ]);
+    // The 청휘석 part is in the text, hidden under a 40rem list.
+    await expect(line).toHaveText(
+      '기록한 모집 140회 · 청휘석 10,800개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
+    );
+    await expect(fix).toBeFocused();
+
+    // Tab goes in the visual order: the fields, 되돌리기, 취소, 저장.
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await fix.click();
+    expect(Math.abs(((await dialog.boundingBox())?.width ?? 0) - 32 * 16)).toBeLessThanOrEqual(1);
+    await expect(gem).toHaveValue('90');
+    for (const next of ['티켓 모집', '무료 모집']) {
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByLabel(next)).toBeFocused();
+    }
+    for (const name of ['계산값으로 되돌리기', '취소', '저장']) {
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name })).toBeFocused();
+    }
+    await expectFits(page, 1440, `dialog 1440 ${scheme}`);
+
+    // 계산값으로 되돌리기 clears at once, with no second question.
+    await dialog.getByRole('button', { name: '계산값으로 되돌리기' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes.at(-1)?.method).toBe('DELETE');
+    await expect(line).toHaveText('기록한 모집 140회 · 청휘석 9,600개직접 고치기');
+    await expect(fix).toBeFocused();
+  });
+}

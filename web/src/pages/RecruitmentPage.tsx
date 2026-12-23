@@ -19,6 +19,7 @@ import { IgField } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { GuideLink } from '../components/recruitment/GuideLink';
 import { PeriodExchanges } from '../components/recruitment/PeriodExchanges';
+import { PeriodSplitDialog } from '../components/recruitment/PeriodSplitDialog';
 import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
@@ -535,6 +536,10 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
       toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
     }
   }
+  // 직접 고치기 (78.2): the period whose dialog is open, and its button to take the focus back.
+  const [fixing, setFixing] = useState<number | null>(null);
+  const fixOpener = useRef<HTMLButtonElement | null>(null);
+  const fixed = data.list.periods.find((period) => period.id === fixing);
   const [query, setQuery] = useState('');
   const periods = useMemo(() => filterPeriods(data.list.periods, query), [data, query]);
   // The rule goes before the first period under the old rule, when records show on both sides (85.1).
@@ -606,6 +611,16 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
                         </span>
                       </>
                     )}
+                    <button
+                      type="button"
+                      className="text-action rr-period-fix"
+                      onClick={(event) => {
+                        fixOpener.current = event.currentTarget;
+                        setFixing(period.id);
+                      }}
+                    >
+                      직접 고치기
+                    </button>
                   </span>
                 )}
                 {!head && points && (
@@ -644,6 +659,15 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
           </Fragment>
         );
       })}
+      {fixed?.gems && (
+        <PeriodSplitDialog
+          period={fixed}
+          gems={fixed.gems}
+          returnFocus={fixOpener}
+          onList={onList}
+          onClose={() => setFixing(null)}
+        />
+      )}
     </section>
   );
 }
