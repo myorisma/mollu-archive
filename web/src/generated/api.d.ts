@@ -1142,6 +1142,7 @@ export interface components {
             attackTypeInsane?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
             bannerFace: components["schemas"]["PortraitFace"];
             bannerUrl?: string | null;
+            battleSeconds: number[];
             insaneFace: components["schemas"]["PortraitFace"];
             insaneUrl?: string | null;
             key: string;

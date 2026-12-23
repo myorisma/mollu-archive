@@ -55,8 +55,8 @@ describe('FRAME_NAV', () => {
     const raids = items.find((item) => item.href === '/raids');
     const old = SITE_NAV.flatMap((group) => group.items).find((item) => item.href === '/raids');
     expect(raids?.comingSoon).toBe(old?.comingSoon);
-    // The routes are siteNav.ts's: the same 준비 중 screens as before.
-    expect(comingSoonScreens().map((screen) => screen.item.href)).toContain('/raids');
+    // The routes are siteNav.ts's: /raids is built from 2026-12-23 (direction.md 88).
+    expect(comingSoonScreens().map((screen) => screen.item.href)).not.toContain('/raids');
   });
 
   it('gives each named group a drawing, and the top items theirs', () => {

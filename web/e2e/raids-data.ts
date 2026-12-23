@@ -1,0 +1,140 @@
+import type { Page } from '@playwright/test';
+
+// The made-up bosses and seasons of the 시즌·보스 정보 specs (direction.md 88.5), served by the
+// test on a clock of 2026-12-18 (KST).
+
+const DAY = 86_400_000;
+const run = (display: string, start: string) => ({
+  display,
+  startsAt: start,
+  endsAt: new Date(Date.parse(start) + 6 * DAY + 17 * 3_600_000).toISOString(),
+});
+const face = { x: 50, y: 50, scale: 1 };
+
+const boss = (key: string, name: string, changes: Record<string, unknown> = {}) => ({
+  key,
+  name,
+  supportsTotalAssault: true,
+  supportsGrandAssault: true,
+  armorType: 'special',
+  subArmorType: null,
+  terrains: ['street'],
+  maxDifficultyJp: 'lunatic',
+  maxDifficultyGlobal: 'lunatic',
+  attackType: 'normal',
+  attackTypeInsane: 'pierce',
+  battleSeconds: [],
+  bannerUrl: null,
+  bannerFace: face,
+  insaneUrl: null,
+  insaneFace: face,
+  lobbyBackgrounds: [],
+  ...changes,
+});
+
+export const BOSSES = [
+  boss('drum', '드럼통 게', {
+    supportsGrandAssault: false,
+    subArmorType: 'light',
+    terrains: ['street', 'outdoor', 'indoor'],
+    maxDifficultyGlobal: 'insane',
+    battleSeconds: [180, 180, 180, 180, 180, 240, 270, 270],
+  }),
+  boss('kaiten', 'KAITEN FX Mk.0', { armorType: 'heavy', attackTypeInsane: 'explosion' }),
+  boss('shirokuro', '시로&쿠로', {
+    terrains: ['outdoor'],
+    maxDifficultyJp: 'torment',
+    maxDifficultyGlobal: 'torment',
+  }),
+];
+
+const season = (id: number, bossKey: string, changes: Record<string, unknown> = {}) => ({
+  id,
+  bossKey,
+  content: 'total_assault',
+  terrain: 'street',
+  armorTypes: [],
+  jp: null,
+  global: null,
+  ...changes,
+});
+
+const GRAND_ARMORS = [
+  { armorType: 'light', openDifficulty: 'torment' },
+  { armorType: 'heavy', openDifficulty: 'insane' },
+  { armorType: 'special', openDifficulty: 'torment' },
+];
+
+export const SEASONS = [
+  // 24 past seasons, rotating the bosses, 총력전 and 대결전.
+  ...Array.from({ length: 24 }, (_, at) =>
+    season(100 + at, BOSSES[at % 3]?.key ?? 'drum', {
+      content: at % 3 === 0 ? 'total_assault' : 'grand_assault',
+      terrain: at % 2 ? 'indoor' : 'street',
+      armorTypes: at % 3 === 0 ? [] : GRAND_ARMORS,
+      jp: run(
+        String(at + 1),
+        new Date(Date.parse('2023-01-01T02:00:00Z') + at * 30 * DAY).toISOString(),
+      ),
+      global: run(
+        String(at + 1),
+        new Date(Date.parse('2023-06-01T02:00:00Z') + at * 30 * DAY).toISOString(),
+      ),
+    }),
+  ),
+  season(200, 'drum', { global: run('89', '2026-12-15T02:00:00Z') }),
+  season(201, 'kaiten', {
+    content: 'grand_assault',
+    terrain: 'outdoor',
+    armorTypes: GRAND_ARMORS,
+    jp: run('40', '2026-09-01T02:00:00Z'),
+    global: run('37', '2027-01-05T02:00:00Z'),
+  }),
+  // Japan only: forecast by the latest 대결전 lag.
+  season(202, 'shirokuro', {
+    content: 'grand_assault',
+    armorTypes: GRAND_ARMORS,
+    jp: run('41', '2026-10-01T02:00:00Z'),
+  }),
+];
+
+const GIMMICKS = [
+  {
+    id: 1,
+    name: '그로기 게이지',
+    active: true,
+    arrowBefore: false,
+    displayOrder: 1,
+    playerAction: false,
+    studentTarget: false,
+  },
+  {
+    id: 2,
+    name: '방어 자세',
+    active: true,
+    arrowBefore: false,
+    displayOrder: 2,
+    playerAction: true,
+    studentTarget: false,
+  },
+  {
+    id: 3,
+    name: '꺼진 기믹',
+    active: false,
+    arrowBefore: false,
+    displayOrder: 3,
+    playerAction: false,
+    studentTarget: false,
+  },
+];
+
+export async function serve(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-12-18T03:00:00Z'));
+  await page.route('**/api/v1/seasons', (route) => route.fulfill({ json: { seasons: SEASONS } }));
+  await page.route('**/api/v1/bosses', (route) => route.fulfill({ json: { bosses: BOSSES } }));
+  await page.route('**/api/v1/bosses/*/gimmicks', (route) => {
+    const key = new URL(route.request().url()).pathname.split('/')[4];
+    if (!BOSSES.some((each) => each.key === key)) return route.fulfill({ status: 404, json: {} });
+    return route.fulfill({ json: { gimmicks: key === 'drum' ? GIMMICKS : [] } });
+  });
+}

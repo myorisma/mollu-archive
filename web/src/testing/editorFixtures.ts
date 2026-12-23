@@ -67,6 +67,7 @@ export const EDIT_BOSS: Boss = {
   bannerFace: { x: 50, y: 50, scale: 1 },
   insaneFace: { x: 50, y: 50, scale: 1 },
   lobbyBackgrounds: [],
+  battleSeconds: [],
 };
 
 function gimmick(id: number, name: string, active: boolean): Gimmick {

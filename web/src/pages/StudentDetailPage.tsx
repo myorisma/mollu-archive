@@ -560,14 +560,28 @@ function Aliases({ aliases }: { aliases: readonly string[] }) {
   );
 }
 
-/** A student's type badge (2.5): the type's fill, its icon and word on it. */
-function TypeBadge({ color, icon, word }: { color: string; icon: string | null; word: string }) {
+/**
+ * A type badge (2.5): the type's fill, its icon and word on it; also the 시즌·보스 정보 boss page's
+ * (88.3), where [hidden] names the kind ("부 방어 타입 ") for a screen reader.
+ */
+export function TypeBadge({
+  color,
+  icon,
+  word,
+  hidden,
+}: {
+  color: string;
+  icon: string | null;
+  word: string;
+  hidden?: string;
+}) {
   const url = usePicture(icon);
   return (
     <li className={`sd-badge type-${color}`}>
       {url && (
         <span className="game-icon sd-badge-icon" style={maskStyle(url)} aria-hidden="true" />
       )}
+      {hidden && <span className="visually-hidden">{hidden}</span>}
       {word}
     </li>
   );

@@ -270,9 +270,16 @@ class SchaleDbParserTest {
                 maxDifficultyGlobal = Difficulty.LUNATIC,
                 attackType = BossAttackType.EXPLOSION,
                 attackTypeInsane = BossAttackType.PIERCE,
+                battleSeconds = listOf(180, 180, 180, 180, 240, 240, 270, 270),
             ),
             bosses.getValue("alpha"),
         )
+    }
+
+    @Test
+    fun `a boss's battle time is read leniently - none or a bad list is empty, the boss still comes`() {
+        assertEquals(emptyList(), bosses.getValue("bravo").battleSeconds, "no BattleDuration")
+        assertEquals(emptyList(), bosses.getValue("charlie").battleSeconds, "a list with a non-number")
     }
 
     @Test
