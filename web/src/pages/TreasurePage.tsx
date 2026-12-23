@@ -285,7 +285,13 @@ export function TreasurePage() {
           <section className="surface tr-side" aria-labelledby="tr-side-title">
             <h2 id="tr-side-title">남은 것</h2>
             <Status result={result} letters={ready} tickets={ticketsTotal} opened={opened} />
-            {result.status === 'ok' && <Best result={result} items={ready} />}
+            {result.status === 'ok' && (
+              <Best
+                result={result}
+                items={ready}
+                open={(r, c) => !live.some((m) => m.r === r && m.c === c)}
+              />
+            )}
             <Legend items={ready} />
           </section>
         )}
@@ -405,7 +411,16 @@ function place(r: number, c: number) {
 }
 
 /** Per item, the open cell most likely to hold it. */
-function Best({ result, items }: { result: SolveResult; items: Ready[] }) {
+function Best({
+  result,
+  items,
+  open,
+}: {
+  result: SolveResult;
+  items: Ready[];
+  /** Whether the cell is not marked yet. */
+  open: (r: number, c: number) => boolean;
+}) {
   return (
     <>
       <h3 className="tr-h3">보물별로 가장 높은 칸</h3>
@@ -415,7 +430,7 @@ function Best({ result, items }: { result: SolveResult; items: Ready[] }) {
           let b: { r: number; c: number; p: number } | null = null;
           for (const [r, row] of (grid ?? []).entries())
             for (const [c, p] of row.entries())
-              if (p > 0 && p < 1 && (!b || p > b.p)) b = { r, c, p };
+              if (p > 0 && open(r, c) && (!b || p > b.p)) b = { r, c, p };
           return (
             <li key={it.key}>
               <Swatch index={index} letter={it.letter} small />
