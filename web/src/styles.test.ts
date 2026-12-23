@@ -920,7 +920,7 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - var(--lane-name)) / 8)',
       // The 보물찾기 board's cell, a share of the board's own box (never zoomed; direction.md 92.3).
-      '.tr-board-wrap --cell: calc((100cqi - (var(--cols) - 1) * 4px) / var(--cols))',
+      '.tr-board-wrap --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols))',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');

@@ -200,7 +200,8 @@
    (about 26px) rather than scroll sideways. Each cell is a size container, so its text steps down
    with its own width and never wraps. */
 .tr-board-wrap {
-  --cell: calc((100cqi - (var(--cols) - 1) * 4px) / var(--cols));
+  --gap: 4px;
+  --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols));
 
   position: relative;
   width: min(100%, calc(var(--cols) * 80px + (var(--cols) - 1) * 4px));
@@ -210,7 +211,7 @@
 .tr-board {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: 4px;
+  gap: var(--gap);
 }
 
 /* 8px corners above 32px, 4px at 32px or less (rules §3): a step made of clamp(). */
@@ -530,8 +531,8 @@
     white-space: nowrap;
   }
 
-  .tr-board {
-    gap: 2px;
+  .tr-board-wrap {
+    --gap: 2px;
   }
 }
 

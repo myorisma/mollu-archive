@@ -87,20 +87,27 @@ for (const theme of THEMES) {
       expect.soft(look.fill, `${what}: no sun fill`).not.toBe('rgb(255, 216, 61)');
       await expect(page.getByText('추정')).toHaveCount(0);
 
-      // Cells share the board width: 32px at least where the board holds nine 32px cells and their
-      // gaps (9 × 32 + 8 × 4 = 320px), 25px at least below that (the accepted pick at 320).
-      const cell = await page.locator('.tr-cell').first().boundingBox();
-      const wrap = await page.locator('.tr-board-wrap').boundingBox();
-      const floor = (wrap?.width ?? 0) >= 9 * 32 + 8 * 4 ? 32 : 25;
-      expect.soft(cell?.width ?? 0, `${what}: cell width`).toBeGreaterThanOrEqual(floor - 0.5);
+      // Cells are 32px or more while the board box is 20rem or more (nine cells and 4px gaps), so
+      // at 390 too; under it (320) 24px or more, with no sideways scroll (92.5).
+      const sizes = await page.locator('.tr-board-wrap').evaluate((wrap) => ({
+        board: wrap.getBoundingClientRect().width,
+        least: Math.min(
+          ...[...wrap.querySelectorAll('.tr-cell')].map((c) => c.getBoundingClientRect().width),
+        ),
+      }));
+      const floor = sizes.board >= 320 || width >= 390 ? 32 : 24;
+      expect.soft(sizes.least, `${what}: every cell`).toBeGreaterThanOrEqual(floor - 0.5);
       if (width <= 390) {
         // No zoom: the 9 cells and their gaps fill the board; each cell is square, its text on one
         // line inside it (about 26px at 320, an accepted pick).
         const fit = await page.locator('.tr-board-wrap').evaluate((wrap) => {
           const cells = [...wrap.querySelectorAll<HTMLElement>('.tr-cell')];
           const box = cells[0].getBoundingClientRect();
+          const gap = Number.parseFloat(
+            getComputedStyle(cells[0].parentElement as Element).columnGap,
+          );
           return {
-            filled: Math.abs(box.width * 9 + 8 * 4 - wrap.getBoundingClientRect().width) < 1.5,
+            filled: Math.abs(box.width * 9 + 8 * gap - wrap.getBoundingClientRect().width) < 1.5,
             square: cells.every(
               (c) =>
                 Math.abs(c.getBoundingClientRect().height - c.getBoundingClientRect().width) < 1,
