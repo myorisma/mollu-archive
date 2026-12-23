@@ -284,13 +284,13 @@ export function ownedMap(students: readonly MyStudent[]): Map<number, MyStudent>
 }
 
 /**
- * The card's accessible name (67.2): "아루, 미보유, 눌러서 보유로 추가", "아루, ★5", "아루, 전용무기
+ * The card's accessible name (67.2): "아루, 미보유, 눌러서 보유로 추가", "아루, ★5", "아루, 전무
  * ★3", or the name alone for an owned student with no star written.
  */
 export function cardLabel(name: string, mine: MyStudent | undefined): string {
   if (mine === undefined) return `${name}, 미보유, 눌러서 보유로 추가`;
   const weapon = readSpec(mine.spec, 'weaponStar');
-  if (weapon !== undefined) return `${name}, 전용무기 ★${weapon}`;
+  if (weapon !== undefined) return `${name}, 전무 ★${weapon}`;
   const star = readSpec(mine.spec, 'star');
   return star === undefined ? name : `${name}, ★${star}`;
 }
@@ -333,7 +333,7 @@ export const SPEC_GROUPS: readonly { head: string; columns: readonly SpecColumn[
     head: '기본 정보',
     columns: [
       { path: 'level', head: 'Lv', name: '레벨' },
-      { path: 'weaponLevel', head: '전용무기 레벨', name: '전용무기 레벨' },
+      { path: 'weaponLevel', head: '전무 레벨', name: '전무 레벨' },
     ],
   },
   { head: '인연', columns: [{ path: 'bondRank', head: '랭크', name: '인연 랭크' }] },
