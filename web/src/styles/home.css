@@ -1157,23 +1157,105 @@
 }
 
 .home-links dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  display: grid;
+  gap: 2px;
   margin: 0;
 }
 
-/* Each link a press target of 44px under a 40rem window and 28px from there (7.3), as 공지 게시판. */
-.home-links a {
+/* 74.1: one line per owner, its name (one line, 6.5em so the marks line up) then its links. Under
+   a 40rem window the name sits on its own line above them. */
+.home-links-owner {
+  display: grid;
+  gap: 0 10px;
+}
+
+.home-links-name {
+  color: var(--ink);
   font-size: 13px;
   font-weight: 700;
-  line-height: 2.75rem;
+  line-height: 1.6;
   white-space: nowrap;
 }
 
+.home-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Each link a press target of 44px under a 40rem window (7.3, 74.1). */
+.home-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A mark (74.2): the owner's file at its own ratio, never stretched, in a box that is its clear
+   space; hover is a 10% --link ground on the box, never on the mark. */
+.home-links-mark {
+  justify-content: center;
+  min-width: 2.75rem;
+  border-radius: var(--radius-s);
+}
+
+.home-links-mark:hover {
+  background: color-mix(in srgb, var(--link) 10%, transparent);
+}
+
+.home-links-mark img {
+  display: block;
+  width: auto;
+}
+
+.home-links-mark.is-x img {
+  height: 20px;
+}
+
+/* YouTube's file carries its own clear space as transparent padding: 43×37 with a 20px icon. */
+.home-links-mark.is-youtube img {
+  height: 37px;
+}
+
+/* The X: the black file in light, the white one in dark (74.2). */
+.home-links-mark .is-light {
+  display: contents;
+}
+
+.home-links-mark .is-dark,
+:root[data-theme="dark"] .home-links-mark .is-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .home-links-mark .is-dark {
+  display: contents;
+}
+
 @media (width >= 40rem) {
+  .home-links-owner {
+    grid-template-columns: minmax(6.5em, auto) minmax(0, 1fr);
+    align-items: center;
+    min-height: 2rem;
+  }
+
+  .home-links-row {
+    gap: 12px;
+  }
+
+  /* From 40rem: text links 32px tall, a mark's target its image box (X 32×32, YouTube 43×37). */
   .home-links a {
-    line-height: 1.75rem;
+    min-height: 2rem;
+  }
+
+  .home-links-mark {
+    min-width: 2rem;
+  }
+
+  .home-links-mark.is-youtube {
+    min-height: 37px;
   }
 }
 

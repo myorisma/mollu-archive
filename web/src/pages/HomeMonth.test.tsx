@@ -483,11 +483,96 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     expect(all).toHaveLength(8);
     expect(all.every((each) => each.getAttribute('target') === '_blank')).toBe(true);
     // direction.md 51.2b: the external-link icon before the words, no trailing ↗.
-    expect(all[0].textContent).toBe('X 블루 아카이브 (새 탭)');
     expect(all.every((each) => each.firstElementChild?.matches('svg.external-icon'))).toBe(true);
     expect([...links.querySelectorAll('dt')].map((each) => each.textContent)).toEqual([
       '한국',
       '일본',
     ]);
+  });
+});
+
+describe('the home 공식 링크 by owner, with the official marks (direction.md 74)', () => {
+  const MARKS = {
+    xBlackUrl: 'https://cdn.example/brand/x-black-000000000000.png',
+    xWhiteUrl: 'https://cdn.example/brand/x-white-000000000000.svg',
+    youtubeUrl: 'https://cdn.example/brand/youtube-000000000000.png',
+  };
+
+  it('groups the links by owner: the name, then X, YouTube and the site, in that order', async () => {
+    stubFetch({});
+    render(<App />);
+    const links = await screen.findByRole('region', { name: '공식 링크' });
+    const owners = [...links.querySelectorAll('.home-links-owner')].map((owner) => ({
+      name: owner.querySelector('.home-links-name')?.textContent,
+      links: within(owner as HTMLElement)
+        .getAllByRole('link')
+        .map((link) => [
+          squeeze(link.getAttribute('aria-label') ?? link.textContent ?? ''),
+          link.getAttribute('href'),
+        ]),
+    }));
+    expect(owners).toEqual([
+      {
+        name: '블루 아카이브',
+        links: [
+          ['블루아카이브X(새탭)', 'https://x.com/KR_BlueArchive'],
+          ['블루아카이브유튜브(새탭)', 'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ'],
+          ['넥슨커뮤니티(새탭)', 'https://forum.nexon.com/bluearchive/'],
+        ],
+      },
+      {
+        name: '카페 메모리얼',
+        links: [
+          ['카페메모리얼X(새탭)', 'https://x.com/CAFE_MEMORIAL'],
+          ['홈페이지(새탭)', 'https://www.bluearchivecafe.com/'],
+        ],
+      },
+      {
+        name: '블루 아카이브',
+        links: [
+          ['블루아카이브X(새탭)', 'https://x.com/Blue_ArchiveJP'],
+          ['블루아카이브유튜브(새탭)', 'https://www.youtube.com/@BlueArchive_JP'],
+          ['공식사이트(새탭)', 'https://bluearchive.jp/'],
+        ],
+      },
+    ]);
+  });
+
+  it('writes "X" and "유튜브" as text links while the addresses are null', async () => {
+    stubFetch({});
+    render(<App />);
+    const links = await screen.findByRole('region', { name: '공식 링크' });
+    expect(links.querySelector('img')).toBeNull();
+    const x = within(links).getAllByRole('link', { name: '블루 아카이브 X (새 탭)' })[0];
+    expect(x.textContent).toBe('X');
+    expect(x.getAttribute('title')).toBe('블루 아카이브 X');
+    const youtube = within(links).getAllByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' })[0];
+    expect(youtube.textContent).toBe('유튜브');
+  });
+
+  it('draws the marks from the server addresses, the black and white X by theme, and falls back alone on an error', async () => {
+    stubFetch({ officialMarks: MARKS });
+    render(<App />);
+    const links = await screen.findByRole('region', { name: '공식 링크' });
+    const x = within(links).getAllByRole('link', { name: '블루 아카이브 X (새 탭)' })[0];
+    await vi.waitFor(() => expect(x.querySelectorAll('img')).toHaveLength(2));
+    const [black, white] = [...x.querySelectorAll('img')];
+    expect(black.getAttribute('src')).toBe(MARKS.xBlackUrl);
+    expect(black.closest('.is-light')).not.toBeNull();
+    expect(white.getAttribute('src')).toBe(MARKS.xWhiteUrl);
+    expect(white.closest('.is-dark')).not.toBeNull();
+    expect(black.getAttribute('alt')).toBe('');
+    expect(x.querySelector('svg.external-icon')).toBeNull();
+    expect(x.getAttribute('title')).toBe('블루 아카이브 X');
+    const youtube = within(links).getAllByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' })[0];
+    expect(youtube.querySelector('img')?.getAttribute('src')).toBe(MARKS.youtubeUrl);
+    // The white X fails: only the dark-theme side turns into the word, the black X stays.
+    fireEvent.error(white);
+    expect(x.querySelector('.is-dark')?.textContent).toBe('X');
+    expect(x.querySelector('.is-light img')).not.toBeNull();
+    // The site links stay text links.
+    expect(
+      within(links).getByRole('link', { name: '넥슨 커뮤니티 (새 탭)' }).querySelector('img'),
+    ).toBeNull();
   });
 });

@@ -389,6 +389,13 @@ for (const [width, least] of [
     const links = await heights('.home-links a');
     expect(links).toHaveLength(8);
     expect(links.every((height) => height >= least)).toBe(true);
+    // 74.2 with no brand file: the mark's text stand-in ("X") keeps the mark's target width,
+    // 44px under a 40rem window and 32px from there.
+    const words = await page
+      .getByRole('link', { name: / X \(새 탭\)$/ })
+      .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().width));
+    expect(words.length).toBeGreaterThan(0);
+    expect(words.every((w) => w >= (width < 640 ? 44 : 32))).toBe(true);
     // The text keeps its size.
     expect(
       await page
@@ -397,4 +404,77 @@ for (const [width, least] of [
         .evaluate((link) => getComputedStyle(link).fontSize),
     ).toBe('13px');
   });
+}
+
+// 74: the 공식 링크 marks, made-up stand-ins at the owners' file ratios (the X about 2400×2453,
+// YouTube's icon with its clear space 43×37). Each mark keeps its ratio at its height (X 20px,
+// YouTube 37px), the X follows the theme, and the targets are 44px under a 40rem window, the
+// image box from there. Owner names stay on one line and nothing scrolls sideways.
+const MARK_X = svg(2400, 2453, '<rect width="2400" height="2453" fill="#000"/>');
+const MARK_YT = svg(430, 370, '<rect x="80" y="85" width="270" height="200" fill="#f00"/>');
+const MARKS: Home['officialMarks'] = {
+  xBlackUrl: '/images/brand/x-black-000000000000.png',
+  xWhiteUrl: '/images/brand/x-white-000000000000.svg',
+  youtubeUrl: '/images/brand/youtube-000000000000.png',
+};
+
+for (const theme of THEMES) {
+  for (const [width, least] of [
+    [390, 44],
+    [1440, 32],
+  ] as const) {
+    test(`74 at ${width} in ${theme}: the official marks keep their ratio and targets`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.setViewportSize({ width, height: 1000 });
+      await page.route('**/images/brand/**', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: route.request().url().includes('youtube') ? MARK_YT : MARK_X,
+        }),
+      );
+      await open(page, { ...home(8, 'none'), officialMarks: MARKS }, tactical(true));
+      const panel = page.getByRole('region', { name: '공식 링크' });
+      const x = panel.getByRole('link', { name: '블루 아카이브 X (새 탭)' }).first();
+      const youtube = panel.getByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' }).first();
+      await expect(x.locator('img:visible')).toHaveCount(1);
+      await expect(x.locator('img:visible')).toHaveAttribute(
+        'src',
+        theme === 'dark' ? (MARKS.xWhiteUrl ?? '') : (MARKS.xBlackUrl ?? ''),
+      );
+      const measured = await panel.evaluate((root) => {
+        const shown = (img: HTMLImageElement) => {
+          const box = img.getBoundingClientRect();
+          return { w: box.width, h: box.height, ratio: img.naturalWidth / img.naturalHeight };
+        };
+        const marks = [...root.querySelectorAll<HTMLImageElement>('img')]
+          .filter((img) => img.getBoundingClientRect().width > 0)
+          .map(shown);
+        const links = [...root.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
+        const names = [...root.querySelectorAll('.home-links-name')].map(
+          (name) => name.getBoundingClientRect().height,
+        );
+        return {
+          marks,
+          heights: links.map((box) => box.height),
+          widths: links.map((box) => box.width),
+          names,
+          sideways: root.scrollWidth > root.clientWidth + 0.5,
+        };
+      });
+      // Three X marks and two YouTube marks, each at its own ratio.
+      expect(measured.marks).toHaveLength(5);
+      for (const mark of measured.marks) {
+        expect(Math.abs(mark.w / mark.h - mark.ratio)).toBeLessThan(0.02);
+        expect([20, 37]).toContain(Math.round(mark.h));
+      }
+      expect(measured.heights.every((height) => height >= least)).toBe(true);
+      expect(measured.widths.every((each) => each >= least)).toBe(true);
+      // 13px Bold at line-height 1.6: one line.
+      expect(measured.names.every((height) => height < 25)).toBe(true);
+      expect(measured.sideways).toBe(false);
+      await expect(youtube.locator('img')).toHaveAttribute('src', MARKS.youtubeUrl ?? '');
+    });
+  }
 }
