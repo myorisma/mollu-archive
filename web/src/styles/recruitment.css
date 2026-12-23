@@ -438,7 +438,7 @@
 .rr-period-mileage > .rr-period-fix {
   margin-block: -14px;
   margin-inline-start: -6px;
-  font-size: inherit;
+  font-size: var(--size-2xs);
 }
 
 /* The 직접 고치기 dialog (78.2): 32rem, the screen less 32px when narrow; the three numbers in one
