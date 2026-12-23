@@ -87,12 +87,14 @@ class StoryPictureFillTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `no chapter key art is pinned yet, so the upload fails and the fill finds nothing`() {
-        assertEquals(emptyList(), StoryPictureKind.MAIN_CHAPTER.pictures)
-        assertEquals(1, StoryPictureUpload.run(StoryPictureKind.MAIN_CHAPTER, folder, store, { lines += it }))
-        assertTrue(lines.single().contains("no known picture"), lines.toString())
-        val result = filler.run(StoryPictureKind.MAIN_CHAPTER, store)
-        assertEquals(listOf(0, 0, 0), listOf(result.exitCode, result.filled, result.failed), result.toString())
+    fun `the home's chapter key art is pinned by name with the uploaded file's SHA-256`() {
+        assertEquals(
+            mapOf(
+                "kr-p2-vol2-odysseia-c1-second" to "ab824eb06f332099d2f7165b8e22711063fbc3f9649526f97616f35a5f7dceff",
+                "jp-p2-ex-lore-c3" to "418ce084ab29616e5d92d553b9788e308b1bdaf5c9c1c7768162e68b9918af53",
+            ),
+            StoryPictureKind.MAIN_CHAPTER.pictures.associate { it.name to it.sha256 },
+        )
     }
 
     @Test
