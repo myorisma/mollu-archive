@@ -42,6 +42,11 @@ class RecruitmentEventProposalTest : TacticDbTest() {
             "insert into game_events (event_id, run_type, jp_starts_at, jp_ends_at, name, created_at, updated_at) " +
                 "values (805, 'first', '2026-11-18T02:00:00Z', '2026-12-02T02:00:00Z', '일본만', now(), now())",
         )
+        // A Korean run with no end yet (the import stores SchaleDB's "no end" as null).
+        dsl.execute(
+            "insert into game_events (event_id, run_type, global_starts_at, name, created_at, updated_at) " +
+                "values (806, 'first', '2027-01-06T11:00+09:00', '끝 없음', now(), now())",
+        )
     }
 
     private fun event(
@@ -95,6 +100,31 @@ class RecruitmentEventProposalTest : TacticDbTest() {
     }
 
     @Test
+    fun `a run with no end holds every day from its start`() {
+        get("2027-03-03T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(806) }
+            jsonPath("$.rule") { value("one") }
+            jsonPath("$.endedBeforeStart") { value(false) }
+            jsonPath("$.candidates[0].endsAt") { doesNotExist() }
+        }
+    }
+
+    @Test
+    fun `a run an older import stored with the far-off close reads as no end`() {
+        dsl.execute("delete from game_events where event_id = 806")
+        event(807, "first", "2027-01-06T11:00+09:00", "2099-12-31T15:00:00Z", "예전 끝 없음")
+        // After the stored close itself: only a run read as open-ended still holds this day.
+        get("2100-01-02T11:00+09:00").andExpect {
+            status { isOk() }
+            jsonPath("$.eventId") { value(807) }
+            jsonPath("$.rule") { value("one") }
+            jsonPath("$.endedBeforeStart") { value(false) }
+            jsonPath("$.candidates[0].endsAt") { doesNotExist() }
+        }
+    }
+
+    @Test
     fun `a new banner outside every run gets none`() {
         get("2026-12-16T11:00+09:00").andExpect {
             status { isOk() }
@@ -130,17 +160,19 @@ class RecruitmentEventProposalTest : TacticDbTest() {
                     // Not marked 복각, but the run proposed is a rerun: the note says so.
                     row("2026-11-18T11:00+09:00", STRIKER_10001),
                     row("2026-12-16T11:00+09:00", STRIKER_9001, rerun = true),
+                    row("2027-03-03T11:00+09:00", STRIKER_10001),
                 ),
                 out,
             )
         assertEquals(
-            mapOf(EventMatchRule.ONE to 1, EventMatchRule.SAME_DAY_START to 1, EventMatchRule.NONE to 1),
+            mapOf(EventMatchRule.ONE to 2, EventMatchRule.SAME_DAY_START to 1, EventMatchRule.NONE to 1),
             counts,
         )
         val banners = out.readLines().filter { it.startsWith("| ") && it.substringAfter("| ").first().isDigit() }
-        assertThat(banners).hasSize(3)
+        assertThat(banners).hasSize(4)
         assertThat(banners[0]).contains("| 1 | 2026-11-11 11:00 |", "$STRIKER_9001", "| 801 | 시험 이벤트 |", "| one |")
         assertThat(banners[1]).contains("| 10790 | 시험 복각 |", "| sameDayStart |", "801", "not marked 복각")
         assertThat(banners[2]).contains("| — |", "| none |")
+        assertThat(banners[3]).contains("| 806 | 끝 없음 |", "| one |", "2027-01-06 11:00 – no end")
     }
 }

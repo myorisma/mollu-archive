@@ -12,12 +12,9 @@ import {
   ARMOR_TYPE_LABELS,
   BOSS_ATTACK_COLORS,
   BOSS_ATTACK_LABELS,
-  TACTIC_ROLE_LABELS,
   TYPE_COLORS,
 } from '../../labels';
 import {
-  EMPTY_FILTER,
-  filterCount,
   type Ownership,
   type Position,
   SORT_LABELS,
@@ -36,8 +33,9 @@ import { ExternalIcon } from '../icons';
 import { usePicture } from '../StudentFace';
 import { TogglePlate } from '../TogglePlate';
 
-// 내 학생's 필터 및 정렬 (direction.md 67.1a, 67.1b): the same groups in three places, by the width
-// of the main column: the side panel, a dropdown under a top button, or the phone's bottom sheet.
+// 필터 및 정렬 of 내 학생 and 학생부 (direction.md 67.1a, 67.1b, 82): the same groups in three places,
+// by the width of the main column: the side panel, a dropdown under a top button, or the phone's
+// bottom sheet.
 
 export type FilterState = {
   filter: StudentFilter;
@@ -54,16 +52,19 @@ export type FilterState = {
    * when left out (학생부).
    */
   openImport?: (opener: HTMLButtonElement | null) => boolean;
-  /** The groups under the rule in place of 내 학생's: 학생부's, in its own order (direction.md 82.3). */
-  groups?: ReactNode;
   /**
-   * 학생부's count of the students let through, beside the title, null while loading (82.2); with it
-   * the head row stays and only the groups scroll. None on 내 학생.
+   * The groups under the rule, 학생부's in the user's order (`BookGroups`, direction.md 82.3); 내
+   * 학생 puts its 보유 group before them.
+   */
+  groups: ReactNode;
+  /**
+   * 학생부's count of the students let through, beside the title, null while loading (82.2). None on
+   * 내 학생, which keeps its count line (84.2).
    */
   total?: number | null;
-  /** The badge's count and 초기화 when the page filters more than [filter] (학생부). */
-  count?: number;
-  reset?: () => void;
+  /** The badge's count, and 초기화 back to no filter. */
+  count: number;
+  reset: () => void;
 };
 
 export const ATTACK_TYPES: readonly Student['attackType'][] = [
@@ -215,8 +216,8 @@ export function DefenseTypeGroup({ filter, set }: GroupProps) {
 }
 
 /**
- * The groups top to bottom (67.1a): 이름 검색, 보기 방식 ([withView]), 정렬, a rule, then 보유
- * (not in the 표 view), 클래스, 공격 타입, 방어 타입, 포지션, 역할; or the page's own [groups] under the rule (학생부).
+ * The groups top to bottom (67.1a, 82.3): 이름 검색, 보기 방식 ([withView]), 정렬, a rule, then
+ * 보유 (내 학생's cards only) and the page's [groups].
  */
 export function FilterGroups({ state, withView }: { state: FilterState; withView: boolean }) {
   const { filter, setFilter, order, setOrder, orders = SORT_ORDERS, view, setView } = state;
@@ -263,41 +264,15 @@ export function FilterGroups({ state, withView }: { state: FilterState; withView
         onPress={setOrder}
       />
       <hr className="mys-rule" />
-      {state.groups ?? (
-        <>
-          {view === 'cards' && (
-            <Group
-              legend="보유"
-              parts={OWNERSHIP}
-              isOn={(value) => filter.ownership.includes(value)}
-              onPress={(value) => set({ ownership: toggled(filter.ownership, value) })}
-            />
-          )}
-          <ClassGroup filter={filter} set={set} />
-          <AttackTypeGroup filter={filter} set={set} />
-          <DefenseTypeGroup filter={filter} set={set} />
-          <Group
-            legend="포지션"
-            parts={POSITIONS.map(({ value, en, ko }) => ({
-              value,
-              label: <EnglishWords en={en} ko={ko} />,
-            }))}
-            isOn={(value) => filter.positions.includes(value)}
-            onPress={(value) => set({ positions: toggled(filter.positions, value) })}
-          />
-          <Group
-            legend="역할"
-            perRow={3}
-            parts={TACTIC_ROLES.map((value) => ({
-              value,
-              label: TACTIC_ROLE_LABELS[value],
-              icon: <RoleIcon role={value} />,
-            }))}
-            isOn={(value) => filter.tacticRoles.includes(value)}
-            onPress={(value) => set({ tacticRoles: toggled(filter.tacticRoles, value) })}
-          />
-        </>
+      {view === 'cards' && (
+        <Group
+          legend="보유"
+          parts={OWNERSHIP}
+          isOn={(value) => filter.ownership.includes(value)}
+          onPress={(value) => set({ ownership: toggled(filter.ownership, value) })}
+        />
       )}
+      {state.groups}
     </div>
   );
 }
@@ -313,23 +288,19 @@ export function ViewPlate({
   return <TogglePlate parts={VIEWS} isOn={(value) => view === value} onPress={setView} />;
 }
 
-const countOf = ({ filter, view, count }: FilterState) =>
-  count ?? filterCount(filter, view === 'table');
-const resetOf = (state: FilterState) => state.reset ?? (() => state.setFilter(EMPTY_FILTER));
-
 /**
  * "초기화" (40 reset mark), shown only while a filter is set. It leaves with the press: the focus
  * goes to [focusNext].
  */
 function ResetAction({ state, focusNext }: { state: FilterState; focusNext: () => void }) {
-  if (countOf(state) === 0) return null;
+  if (state.count === 0) return null;
   return (
     <button
       type="button"
       className="text-action mys-reset"
       onClick={() => {
         focusNext();
-        resetOf(state)();
+        state.reset();
       }}
     >
       초기화
@@ -353,7 +324,7 @@ export function ImportLink({ onPress }: { onPress: (button: HTMLButtonElement) =
 }
 
 /**
- * 학생부's count beside the title (82.2): "{n}명", "—명" while loading so the row keeps its width; a
+ * The count beside the title (82.2): "{n}명", "—명" while loading so the row keeps its width; a
  * live region, so a change of filter is read out.
  */
 function Total({ total }: { total: number | null }) {
@@ -365,25 +336,20 @@ function Total({ total }: { total: number | null }) {
 }
 
 /**
- * The side panel (67.1a): a surface titled 필터 및 정렬, sticky beside the grid. With a [total]
- * (학생부, 82.2) the count follows the title and the head row stays while the groups scroll.
+ * The side panel (67.1a): a surface titled 필터 및 정렬, sticky beside the grid. The head row stays
+ * while the groups scroll, with 학생부's count after the title (82.2, 84.2).
  */
 export function SidePanel({ state }: { state: FilterState }) {
   const titleId = useId();
   const panel = useRef<HTMLElement>(null);
-  const counted = state.total !== undefined;
   return (
-    <section
-      ref={panel}
-      className={counted ? 'mys-panel is-fixed-head' : 'mys-panel'}
-      aria-labelledby={titleId}
-    >
+    <section ref={panel} className="mys-panel is-fixed-head" aria-labelledby={titleId}>
       <div className="mys-panel-head">
         <h2 id={titleId} className="mys-panel-title">
           <FunnelIcon />
           필터 및 정렬
         </h2>
-        {counted && <Total total={state.total ?? null} />}
+        {state.total !== undefined && <Total total={state.total} />}
         <ResetAction
           state={state}
           focusNext={() => panel.current?.querySelector<HTMLElement>('.segment')?.focus()}
@@ -463,7 +429,7 @@ export function DropdownFilters({ state }: { state: FilterState }) {
           aria-controls={panelId}
           onClick={() => setOpen(!open)}
         >
-          <ButtonWords count={countOf(state)} />
+          <ButtonWords count={state.count} />
         </button>
         {state.total !== undefined && <Total total={state.total} />}
         <ResetAction state={state} focusNext={() => button.current?.focus()} />
@@ -497,7 +463,7 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <ButtonWords count={countOf(state)} />
+        <ButtonWords count={state.count} />
       </button>
       {open && (
         <Sheet onClose={() => setOpen(false)} returnFocus={button} total={state.total}>
@@ -510,7 +476,7 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
             />
           )}
           <p className="mys-sheet-foot">
-            <button type="button" className="text-action" onClick={resetOf(state)}>
+            <button type="button" className="text-action" onClick={state.reset}>
               초기화
             </button>
             <button
@@ -528,7 +494,7 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
   );
 }
 
-/** With a [total] (학생부, 82.2) the count follows the title, and the title stays while the body scrolls. */
+/** The title stays while the body scrolls, with 학생부's count after it (82.2, 84.2). */
 function Sheet({
   onClose,
   returnFocus,
@@ -556,7 +522,7 @@ function Sheet({
       // The count is not part of the name (it is read out on its own).
       nameId={counted ? nameId : undefined}
       onClose={onClose}
-      className={counted ? 'mys-sheet is-fixed-head' : 'mys-sheet'}
+      className="mys-sheet is-fixed-head"
       returnFocus={returnFocus}
       initialFocus=".segment"
     >

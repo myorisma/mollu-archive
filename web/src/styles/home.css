@@ -518,6 +518,7 @@
 .home-camps {
   display: grid;
   gap: 8px;
+  align-content: start;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1417,8 +1418,25 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 
+  /* While `GET /home` loads, 공식 링크 already sits in its loaded column, so it does not span the
+     left one and narrow when 이번 달 생일 comes. */
+  .home-bottom-row[aria-busy="true"] > .home-links {
+    grid-column: 2;
+  }
+
   .home-birthdays .portraits {
     gap: 8px 6px;
+  }
+}
+
+/* From 35.5rem of content (two 17rem panels and the 24px gap: 81.1) 전술 대회 and 캠페인 sit side
+   by side, in one column or in the battle row's left one. 캠페인's body is then as tall as its three
+   rows whatever it holds (불러오는 중, 일정 없음, one to three rows), so the pair does not grow when
+   the answer comes. A row is two xs lines (the base 1.7 leading), 8px padding and 1px borders; 8px
+   between rows. After the 60rem block, whose dashed-box min-height it overrides. */
+@container home (inline-size >= 35.5rem) {
+  .home-tac-row > .home-campaigns > :last-child {
+    min-height: calc(3 * (2 * 1.7 * var(--size-xs) + 18px) + 2 * 8px);
   }
 }
 

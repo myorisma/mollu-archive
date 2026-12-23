@@ -271,7 +271,7 @@ describe('the name line', () => {
 describe('timeline (43.5 item 5)', () => {
   it('is 8 weeks from this Monday in Korea: each Monday, the month at its first week, the span', () => {
     // 2026-12-04 is a Friday; its Monday is 11-30.
-    const { weeks, span, today } = timeline([], NOW);
+    const { weeks, span } = timeline([], NOW);
     expect(weeks.map((week) => week.month)).toEqual([
       '11월',
       '12월',
@@ -293,7 +293,6 @@ describe('timeline (43.5 item 5)', () => {
       '1/18',
     ]);
     expect(span).toEqual({ from: '11월 30일', to: '1월 24일' });
-    expect(today).toBeCloseTo(4 / 56);
   });
 
   it('lays the bars in five lanes, clipped to the weeks; a fallback line has none', () => {

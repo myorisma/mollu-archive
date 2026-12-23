@@ -112,6 +112,70 @@ function measure(page: Page) {
   });
 }
 
+/** The boxes of the panels around 캠페인, page coordinates, whole pixels. */
+function layout(page: Page) {
+  return page.evaluate(() => {
+    const box = (selector: string) => {
+      const rect = (document.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      return [rect.x, rect.y + window.scrollY, rect.width, rect.height].map(Math.round);
+    };
+    return {
+      left: box('.home-left'),
+      row: box('.home-tac-row'),
+      tactical: box('[aria-labelledby="home-tactical"]'),
+      tacticalCard: box('[aria-labelledby="home-tactical"] .home-slot'),
+      campaigns: box('[aria-labelledby="home-campaigns"]'),
+      links: box('[aria-labelledby="home-links"]'),
+    };
+  });
+}
+
+// 1024: one column, but the pair already side by side (from 35.5rem of content).
+for (const width of [1024, 1280, 1920]) {
+  test(`81 at ${width}: nothing moves or grows when 캠페인's rows replace 불러오는 중`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.clock.setFixedTime(new Date('2026-12-04T03:00:00Z'));
+    const forecast = sampleForecast();
+    forecast.items.push(SEASON);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    // A month with a birthday, as every month has: 이번 달 생일 then takes the bottom row's left.
+    const birthday = {
+      id: 10001,
+      name: '하나코',
+      month: 12,
+      day: 20,
+      collectionUrl: '/images/students/collection/10001.webp',
+      imageUrl: '/images/students/icon/10001.webp',
+    };
+    await page.route('**/api/v1/home', async (route) => {
+      await held;
+      await route.fulfill({ json: { ...home(CAMPAIGNS), birthdays: [birthday] } });
+    });
+    await page.goto('/');
+    const panel = page.getByRole('region', { name: '캠페인' });
+    await expect(panel.locator('.home-slot-none')).toHaveText('불러오는 중', { timeout: 15_000 });
+    await page.evaluate(() => document.fonts.ready);
+    const loading = await layout(page);
+    answer();
+    await expect(panel.getByRole('listitem')).toHaveCount(3);
+    const loaded = await layout(page);
+    console.log(`LAYOUT ${width}: ${JSON.stringify({ loading, loaded })}`);
+    // 공식 링크 is already in its loaded column (x and width) while 이번 달 생일 loads.
+    const across = ([x, , w]: number[]) => [x, w];
+    expect(across(loading.links)).toEqual(across(loaded.links));
+    // 캠페인's rows grow nothing: 전술 대회 and its card, the row and the left column keep their boxes.
+    const { links: _, ...above } = loading;
+    const { links: __, ...settled } = loaded;
+    expect(above).toEqual(settled);
+  });
+}
+
 for (const theme of THEMES) {
   for (const width of [320, 390, 1280, 1920]) {
     test(`81 at ${width} in ${theme}: 캠페인 beside 전술 대회, one line, no sideways scroll`, async ({

@@ -1342,7 +1342,7 @@ export interface components {
         };
         EventRun: {
             /** Format: date-time */
-            endsAt: string;
+            endsAt?: string | null;
             /** Format: int32 */
             eventId: number;
             name?: string | null;
