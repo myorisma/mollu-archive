@@ -512,6 +512,8 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-original: 11px',
+      // The 링크 owner's name, 13px Bold like its links (direction.md 74.1).
+      '.home-links-name: 13px',
       '.home-links a: 13px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
