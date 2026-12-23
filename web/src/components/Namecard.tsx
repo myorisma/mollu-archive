@@ -334,15 +334,7 @@ function DutyStudent({
  * cleared. Letters turn uppercase as they are typed or pasted, in the value itself, with the caret
  * and the selection kept; during an IME composition the value is left alone until it ends (5.10b).
  */
-function Code({
-  field,
-  value,
-  send,
-}: {
-  field: CodeField;
-  value: string;
-  send: Send;
-}) {
+function Code({ field, value, send }: { field: CodeField; value: string; send: Send }) {
   const { label, pattern, error, placeholder } = CODES[field];
   const fieldId = useId();
   const errorId = useId();
