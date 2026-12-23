@@ -1071,7 +1071,6 @@ export interface components {
         };
         AdminRecruitmentEventProposal: {
             candidates: components["schemas"]["EventRun"][];
-            endedBeforeStart: boolean;
             /** Format: int32 */
             eventId?: number | null;
             /** @enum {string} */
@@ -1090,16 +1089,16 @@ export interface components {
         };
         AdminReportedTactic: {
             /** Format: int64 */
-            authorId: number;
-            authorName: string;
-            bossName: string;
+            authorId?: number | null;
+            authorName?: string | null;
+            bossName?: string | null;
             /** Format: date-time */
             hiddenAt?: string | null;
             hiddenReason?: string | null;
             pictures: components["schemas"]["LivePicture"][];
             publicId: string;
             reports: components["schemas"]["AdminReport"][];
-            title: string;
+            title?: string | null;
             /** @enum {string} */
             visibility: "private" | "link" | "public";
         };
@@ -1505,6 +1504,7 @@ export interface components {
             mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
             multiFloorRaid?: components["schemas"]["ForecastMultiFloorRaidResponse"] | null;
             pickups: components["schemas"]["ForecastPickupResponse"][];
+            sourceUrl?: string | null;
             /** Format: date-time */
             startsAt?: string | null;
             /** Format: date-time */
@@ -1736,7 +1736,6 @@ export interface components {
             mainStory: components["schemas"]["HomeMainStory"];
             officialMarks: components["schemas"]["HomeOfficialMarks"];
             updateNews: components["schemas"]["HomeUpdateNews"];
-            updateNotes: components["schemas"]["HomeUpdateNote"][];
         };
         HomeStudentFace: {
             /** Format: int32 */
@@ -1754,12 +1753,6 @@ export interface components {
             noticeDate: string;
             sourceUrl: string;
             title: string;
-        };
-        HomeUpdateNote: {
-            entries: components["schemas"]["ScheduleEntryInput"][];
-            names: components["schemas"]["ScheduleNames"];
-            noticeDate: string;
-            sourceUrl: string;
         };
         IconsResponse: {
             block: components["schemas"]["BlockIcons"];
@@ -3489,7 +3482,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice. */
+            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4559,7 +4552,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns. */
+            /** @description This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns. */
             200: {
                 headers: {
                     [name: string]: unknown;

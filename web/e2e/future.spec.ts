@@ -436,7 +436,6 @@ for (const theme of THEMES) {
           route.fulfill({
             json: {
               birthdays: [],
-              updateNotes: [],
               updateNews: { kr: [], jp: [] },
               mainStory: { kr, jp: LONG_STORIES.original },
               campaigns: [],

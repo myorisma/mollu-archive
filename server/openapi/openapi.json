@@ -305,7 +305,7 @@
                 }
               }
             },
-            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice."
+            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice."
           },
           "403" : {
             "content" : {
@@ -1483,7 +1483,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
+            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
           }
         },
         "tags" : [ "home-controller" ]
@@ -4167,9 +4167,6 @@
               "$ref" : "#/components/schemas/EventRun"
             }
           },
-          "endedBeforeStart" : {
-            "type" : "boolean"
-          },
           "eventId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -4179,7 +4176,7 @@
             "enum" : [ "one", "sameDayStart", "ambiguous", "none" ]
           }
         },
-        "required" : [ "candidates", "endedBeforeStart", "rule" ]
+        "required" : [ "candidates", "rule" ]
       },
       "AdminReport" : {
         "type" : "object",
@@ -4210,14 +4207,14 @@
         "type" : "object",
         "properties" : {
           "authorId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "authorName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "bossName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "hiddenAt" : {
             "type" : [ "string", "null" ],
@@ -4242,14 +4239,14 @@
             }
           },
           "title" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "visibility" : {
             "type" : "string",
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "authorId", "authorName", "bossName", "pictures", "publicId", "reports", "title", "visibility" ]
+        "required" : [ "pictures", "publicId", "reports", "visibility" ]
       },
       "AdminReportsResponse" : {
         "type" : "object",
@@ -5296,6 +5293,9 @@
               "$ref" : "#/components/schemas/ForecastPickupResponse"
             }
           },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "startsAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time"
@@ -5916,15 +5916,9 @@
           },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
-          },
-          "updateNotes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HomeUpdateNote"
-            }
           }
         },
-        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -5986,27 +5980,6 @@
           }
         },
         "required" : [ "entries", "faces", "names", "noticeDate", "sourceUrl", "title" ]
-      },
-      "HomeUpdateNote" : {
-        "type" : "object",
-        "properties" : {
-          "entries" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ScheduleEntryInput"
-            }
-          },
-          "names" : {
-            "$ref" : "#/components/schemas/ScheduleNames"
-          },
-          "noticeDate" : {
-            "type" : "string"
-          },
-          "sourceUrl" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "entries", "names", "noticeDate", "sourceUrl" ]
       },
       "IconsResponse" : {
         "type" : "object",

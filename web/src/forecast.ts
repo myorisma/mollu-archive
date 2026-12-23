@@ -894,7 +894,8 @@ export type MaintenanceLine = {
   /** "12월 18일 03:00 ~ 08:00" before, "08:00까지" during. */
   when: string;
   during: boolean;
-  startsAt: string;
+  /** The notice of the maintenance entry, for the "공식 공지" link. */
+  sourceUrl: string | null;
 };
 
 /**
@@ -911,13 +912,14 @@ export function maintenanceLine(items: readonly ForecastItem[], now: Date): Main
     const end = sameDay(item.startsAt, item.endsAt)
       ? clock(item.endsAt)
       : `${dayLabel(item.endsAt, year)} ${clock(item.endsAt)}`;
+    const sourceUrl = item.sourceUrl ?? null;
     return during
-      ? { head: '점검 중', when: `${end}까지`, during, startsAt: item.startsAt }
+      ? { head: '점검 중', when: `${end}까지`, during, sourceUrl }
       : {
           head: `점검 ${dDay(item.startsAt, now)}`,
           when: `${dayLabel(item.startsAt, year)} ${clock(item.startsAt)} ~ ${end}`,
           during,
-          startsAt: item.startsAt,
+          sourceUrl,
         };
   }
   return null;
