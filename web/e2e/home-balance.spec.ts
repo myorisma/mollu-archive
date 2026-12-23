@@ -32,7 +32,8 @@ function birthdays(count: number): Home['birthdays'] {
 
 const NOTICE = (server: 'kr' | 'jp', n: number, title: string) => ({
   title,
-  // Titles only here; the notice that opens into its items is home-update-note.spec.ts's.
+  // Titles only here (the first 한국 notice gets one item to open, below); the items' own looks
+  // are home-update-note.spec.ts's.
   entries: [],
   names: { students: [], bosses: [], events: [], multiFloorRaids: [] },
   faces: [],
@@ -44,7 +45,16 @@ const NOTICE = (server: 'kr' | 'jp', n: number, title: string) => ({
 });
 
 const KR_NEWS = [
-  NOTICE('kr', 3, '12/22(화) 가짜 업데이트 상세 안내'),
+  {
+    ...NOTICE('kr', 3, '12/22(화) 가짜 업데이트 상세 안내'),
+    entries: [
+      {
+        kind: 'maintenance' as const,
+        startsAt: '2026-12-22T11:00+09:00',
+        endsAt: '2026-12-22T15:00+09:00',
+      },
+    ],
+  },
   NOTICE('kr', 2, '12/22(화) 가짜 업데이트 정기점검 예정 안내'),
   NOTICE('kr', 1, '(완료) 12/14(월) 가짜 임시점검 예정 안내 (12:30~14:30) (추가)'),
 ];
@@ -231,6 +241,21 @@ for (const theme of THEMES) {
           ).toEqual([]);
           expect(measured.sideways, each.name).toEqual([]);
           expect(measured.names, each.name).toEqual([]);
+          // 71.6, 79.6: with a notice open the left column keeps its own height at the top. Its
+          // panels stay where they were, and only its bottom edge may rise above the right's.
+          const tops = () =>
+            page.evaluate(() =>
+              [...document.querySelectorAll('.home-left > *')].map((panel) =>
+                Math.round(panel.getBoundingClientRect().top + window.scrollY),
+              ),
+            );
+          const closedTops = await tops();
+          const toggle = page.locator('.home-note-toggle').first();
+          await toggle.click();
+          await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+          const opened = await measure(page);
+          expect(await tops(), `${each.name}, open`).toEqual(closedTops);
+          expect(opened.left, `${each.name}, open`).toBeLessThanOrEqual(opened.right);
           await page.unrouteAll({ behavior: 'wait' });
         }
       });
