@@ -185,6 +185,41 @@
   font-size: var(--size-md);
 }
 
+/* The h2 and its inline "?" right after it (85.4); the head row is the bubble's box. */
+.rr-surface-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* On a phone the "?" is 44px with an 8px hang: the wider gap keeps its focus ring off the h2. */
+@media (width < 40rem) {
+  .rr-surface-title {
+    gap: var(--space-4);
+  }
+}
+
+/* The rule between the two recruitment rules (85.1): 1px across, the label centred on it. */
+.rr-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.rr-rule::before,
+.rr-rule::after {
+  content: "";
+  flex: 1 1 0;
+  border-top: 1px solid var(--line-strong);
+}
+
+.rr-rule span {
+  white-space: nowrap;
+}
+
 .rr-surface-meta,
 .rr-quiet,
 .rr-count {
@@ -381,6 +416,22 @@
   }
 }
 
+/* 78.2 C: the 청휘석 part only on a list of 40rem or more; the tickets left in Bold ink. */
+.rr-period-gems {
+  display: none;
+}
+
+@container rr (inline-size >= 40rem) {
+  .rr-period-gems {
+    display: inline;
+  }
+}
+
+.rr-period-left {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .rr-cards {
   display: grid;
   gap: 12px;
@@ -555,6 +606,13 @@
 
 .rr-card-head .text-action {
   margin-inline-end: -12px;
+}
+
+/* A narrow card's padding cannot take the 12px hang: the link stays inside the card. */
+@container rr (inline-size < 30rem) {
+  .rr-card-head .text-action {
+    margin-inline-end: 0;
+  }
 }
 
 /* The name: one line, a step smaller from 10 letters, then "…" (direction.md 53). */
