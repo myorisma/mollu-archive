@@ -1,0 +1,289 @@
+package mollu.archive.event
+
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.assets.AssetTakedown
+import mollu.archive.assets.AssetsProperties
+import mollu.archive.assets.EventPictureKind
+import mollu.archive.basedata.Region
+import mollu.archive.jooq.tables.records.GameEventsRecord
+import mollu.archive.jooq.tables.references.EVENT_BONUS_STUDENTS
+import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
+import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.STUDENTS
+import mollu.archive.schedule.EventRunType
+import org.jooq.DSLContext
+import org.springframework.http.HttpStatus
+import org.springframework.http.ProblemDetail
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.ErrorResponseException
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import java.time.Instant
+import java.time.OffsetDateTime
+import io.swagger.v3.oas.annotations.media.Content as MediaContent
+
+/** The 이벤트 스토리 (spec 8, S-events; design standard 90). Anyone may read it, signed in or not. */
+@RestController
+@RequestMapping("/api/v1")
+class EventController(
+    private val events: EventService,
+) {
+    @GetMapping("/events")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Every event opened on some server, with all its runs, newest Korean start first.",
+        content = [MediaContent(schema = Schema(implementation = EventListResponse::class))],
+    )
+    fun list(): EventListResponse = events.list(Instant.now())
+
+    @GetMapping("/events/{eventId}")
+    @ApiResponse(
+        responseCode = "200",
+        description = "One event: the list item plus its currencies' bonus students.",
+        content = [MediaContent(schema = Schema(implementation = EventDetailResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `eventNotFound`.",
+        content = [
+            MediaContent(
+                mediaType = "application/problem+json",
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun detail(
+        @PathVariable eventId: Int,
+    ): EventDetailResponse = events.detail(eventId, Instant.now())
+}
+
+data class EventPeriodResponse(
+    val startsAt: Instant,
+    /** Null for no end. */
+    val endsAt: Instant?,
+)
+
+/** One run of the event (`game_events`); a region it has not reached is null. */
+data class EventRunResponse(
+    val runType: EventRunType,
+    val global: EventPeriodResponse?,
+    val jp: EventPeriodResponse?,
+)
+
+data class EventItemResponse(
+    /** The base event ID, never SchaleDB's 10000 + ID of a rerun. */
+    val eventId: Int,
+    /** Null when the event has no name (shown by its number, as on the 미래시). */
+    val name: String?,
+    /** First, rerun, permanent. */
+    val runs: List<EventRunResponse>,
+    /** The pictures as on the 미래시 (11.1); null when missing or taken down. */
+    val bannerUrl: String?,
+    val enterUrl: String?,
+    val keyArtUrl: String?,
+)
+
+data class EventListResponse(
+    val events: List<EventItemResponse>,
+)
+
+data class EventBonusStudentResponse(
+    val studentId: Int,
+    /** SchaleDB's value as it is; `bonusBp / 100` is the %. */
+    val bonusBp: Int,
+)
+
+data class EventCurrencyResponse(
+    val itemId: Int,
+    /** Null while the names are taken down (11.1): the screen shows "재화 {order}". */
+    val name: String?,
+    /** The place in item ID order among the event's currencies, from 1. */
+    val order: Int,
+    /** The list used: `global` when the item has one, else `jp` without students not out in Korea. */
+    val region: Region,
+    /** `rerun` (EventBonusRerun) once a rerun has started in Korea and the item has a rerun list, else `first`. */
+    val list: EventRunType,
+    /** Bonus high to low, then student ID. */
+    val students: List<EventBonusStudentResponse>,
+)
+
+data class EventDetailResponse(
+    val eventId: Int,
+    val name: String?,
+    val runs: List<EventRunResponse>,
+    val bannerUrl: String?,
+    val enterUrl: String?,
+    val keyArtUrl: String?,
+    /** In item ID order; empty when the event has no bonus list. */
+    val currencies: List<EventCurrencyResponse>,
+)
+
+@Service
+class EventService(
+    private val dsl: DSLContext,
+    private val assets: AssetsProperties,
+) {
+    // Several statements: one snapshot, so an import that commits in between cannot mix two runs.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun list(now: Instant): EventListResponse {
+        val pictures = Pictures()
+        return EventListResponse(
+            opened(dsl.selectFrom(GAME_EVENTS).fetch(), now)
+                .sortedWith(
+                    // By the latest Korean start that has come; not started in Korea yet counts as the newest.
+                    compareByDescending<List<GameEventsRecord>> { runs ->
+                        runs
+                            .mapNotNull { it.globalStartsAt?.takeIf { start -> start.toInstant() <= now } }
+                            .maxOrNull() ?: OffsetDateTime.MAX
+                    }.thenByDescending { runs -> runs.mapNotNull { it.jpStartsAt }.maxOrNull() }
+                        .thenByDescending { it.first().eventId },
+                ).map { pictures.item(it) },
+        )
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun detail(
+        eventId: Int,
+        now: Instant,
+    ): EventDetailResponse {
+        val runs =
+            opened(dsl.selectFrom(GAME_EVENTS).where(GAME_EVENTS.EVENT_ID.eq(eventId)).fetch(), now).singleOrNull()
+                ?: throw ErrorResponseException(
+                    HttpStatus.NOT_FOUND,
+                    ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, NOT_FOUND_DETAIL).apply {
+                        setProperty("code", "eventNotFound")
+                    },
+                    null,
+                )
+        val item = Pictures().item(runs)
+        // The rerun list only once a rerun has started in Korea; a Japan-only rerun keeps the first lists.
+        val rerun =
+            runs.any { run ->
+                run.runType == EventRunType.RERUN.code && run.globalStartsAt?.let { it.toInstant() <= now } == true
+            }
+        val releasedGlobal =
+            dsl
+                .select(STUDENTS.ID)
+                .from(STUDENTS)
+                .where(STUDENTS.RELEASED_GLOBAL.isTrue)
+                .fetch(STUDENTS.ID)
+                .toSet()
+        val bonuses =
+            dsl
+                .select(EVENT_BONUS_STUDENTS.asterisk())
+                .from(EVENT_BONUS_STUDENTS)
+                .join(EVENT_CURRENCIES)
+                .on(EVENT_CURRENCIES.ITEM_ID.eq(EVENT_BONUS_STUDENTS.ITEM_ID))
+                .where(EVENT_CURRENCIES.EVENT_ID.eq(eventId))
+                .fetchInto(EVENT_BONUS_STUDENTS)
+                .groupBy { it.itemId!! }
+        val currencies =
+            dsl
+                .selectFrom(EVENT_CURRENCIES)
+                .where(EVENT_CURRENCIES.EVENT_ID.eq(eventId))
+                .orderBy(EVENT_CURRENCIES.ITEM_ID)
+                .fetch()
+                .mapIndexed { index, currency ->
+                    val rows = bonuses[currency.itemId].orEmpty()
+                    val list =
+                        if (rerun && rows.any { it.list == EventRunType.RERUN.code }) {
+                            EventRunType.RERUN
+                        } else {
+                            EventRunType.FIRST
+                        }
+                    val inList = rows.filter { it.list == list.code }
+                    val global = inList.filter { it.region == Region.GLOBAL.code }
+                    val (region, students) =
+                        if (global.isNotEmpty()) {
+                            Region.GLOBAL to global
+                        } else {
+                            Region.JP to inList.filter { it.region == Region.JP.code && it.studentId in releasedGlobal }
+                        }
+                    EventCurrencyResponse(
+                        itemId = currency.itemId!!,
+                        name = currency.name,
+                        order = index + 1,
+                        region = region,
+                        list = list,
+                        students =
+                            students
+                                .sortedWith(compareBy({ -it.bonusBp!! }, { it.studentId }))
+                                .map { EventBonusStudentResponse(it.studentId!!, it.bonusBp!!) },
+                    )
+                }
+        return EventDetailResponse(
+            item.eventId,
+            item.name,
+            item.runs,
+            item.bannerUrl,
+            item.enterUrl,
+            item.keyArtUrl,
+            currencies,
+        )
+    }
+
+    /** The rows by event, only events with a run started on some server by [now] (11.1). */
+    private fun opened(
+        rows: List<GameEventsRecord>,
+        now: Instant,
+    ): List<List<GameEventsRecord>> =
+        rows
+            .groupBy { it.eventId!! }
+            .values
+            .filter { runs ->
+                runs.any { run -> listOfNotNull(run.jpStartsAt, run.globalStartsAt).any { it.toInstant() <= now } }
+            }.map { runs -> runs.sortedBy { EventRunType.fromCode(it.runType!!)!!.ordinal } }
+
+    /** The event pictures, read once; as the 미래시 serves them. */
+    private inner class Pictures {
+        private val takenDown = AssetTakedown.takenDownOf(dsl, EventPictureKind.entries.map { it.prefix })
+
+        /** `(event ID, kind)` to the storage key, for the rows not taken down. */
+        private val keys =
+            dsl
+                .select(EVENT_PICTURES.EVENT_ID, EVENT_PICTURES.KIND, EVENT_PICTURES.STORAGE_KEY)
+                .from(EVENT_PICTURES)
+                .where(EVENT_PICTURES.TAKEN_DOWN.isFalse.and(EVENT_PICTURES.STORAGE_KEY.isNotNull))
+                .fetch()
+                .associate { (it.value1()!! to it.value2()!!) to it.value3()!! }
+
+        private fun url(
+            eventId: Int,
+            kind: EventPictureKind,
+        ): String? = if (kind.prefix in takenDown) null else assets.urlOf(keys[eventId to kind.value])
+
+        fun item(runs: List<GameEventsRecord>): EventItemResponse {
+            val id = runs.first().eventId!!
+            return EventItemResponse(
+                eventId = id,
+                name = runs.firstNotNullOfOrNull { it.name },
+                runs =
+                    runs.map {
+                        EventRunResponse(
+                            EventRunType.fromCode(it.runType!!)!!,
+                            period(it.globalStartsAt, it.globalEndsAt),
+                            period(it.jpStartsAt, it.jpEndsAt),
+                        )
+                    },
+                bannerUrl = url(id, EventPictureKind.BANNER),
+                enterUrl = url(id, EventPictureKind.ENTER),
+                keyArtUrl = url(id, EventPictureKind.KEY_ART),
+            )
+        }
+    }
+
+    private fun period(
+        start: OffsetDateTime?,
+        end: OffsetDateTime?,
+    ) = start?.let { EventPeriodResponse(it.toInstant(), end?.toInstant()) }
+
+    private companion object {
+        const val NOT_FOUND_DETAIL = "No such event, or it has not opened."
+    }
+}
