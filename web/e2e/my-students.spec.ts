@@ -1324,6 +1324,8 @@ test('the phone bar keeps each final on one line inside its edge with 2 and 3 di
   for (const [total, owned, width] of [
     [30, 12, 320],
     [215, 110, 320],
+    // The widest pair a whole roster gives: two 3 digit counts of wide digits.
+    [388, 188, 320],
     [215, 110, 390],
   ]) {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -1353,14 +1355,35 @@ test('the phone bar keeps each final on one line inside its edge with 2 and 3 di
         const words = document.createRange();
         words.selectNodeContents(button);
         const lines = new Set([...words.getClientRects()].map((line) => Math.round(line.top)));
-        return [button.textContent, lines.size, button.getBoundingClientRect().right <= right + 1];
+        const own = getComputedStyle(button);
+        const room =
+          button.clientWidth -
+          Number.parseFloat(own.paddingLeft) -
+          Number.parseFloat(own.paddingRight);
+        return [
+          button.textContent,
+          lines.size,
+          button.getBoundingClientRect().right <= right + 1,
+          words.getBoundingClientRect().width <= room + 0.5,
+        ];
       });
     });
     expect(found, `${total} picked at ${width}`).toEqual([
-      ['취소', 1, true],
-      [`${owned}명 빼기`, 1, true],
-      [`${total - owned}명 등록`, 1, true],
+      ['취소', 1, true, true],
+      [`${owned}명 빼기`, 1, true, true],
+      [`${total - owned}명 등록`, 1, true, true],
     ]);
+    // 12px side padding everywhere; a 3 digit count drops to xs only in the 320 bar (84.4 phone rule).
+    const looks = await bar
+      .locator('.mys-bar-actions > button')
+      .evaluateAll((buttons) =>
+        buttons.map(
+          (button) =>
+            `${getComputedStyle(button).paddingLeft} ${getComputedStyle(button).fontSize}`,
+        ),
+      );
+    const size = total >= 100 && width === 320 ? '16px' : '18px';
+    expect(looks, `padding and size at ${width}`).toEqual(Array(3).fill(`12px ${size}`));
     await expectFits(page, width, `phone bar with ${total}`);
   }
 });

@@ -3193,6 +3193,11 @@ describe('the 내 학생 selection bar (84.4)', () => {
 
   it('keeps each final on one line, a size down when a count has 3 digits', () => {
     expect(onlyRule('.mys-bar-actions > button').get('white-space')).toBe('nowrap');
-    expect(onlyRule('.mys-bar-actions.is-long > button').get('font-size')).toBe('var(--size-xs)');
+    expect(
+      onlyRule('.mys-bar-actions.is-long > button', [
+        '@container mys-bar (inline-size < 20rem)',
+      ]).get('font-size'),
+    ).toBe('var(--size-sm)');
+    expect(onlyRule('.mys-bar-actions > button').get('padding-inline')).toBe('var(--space-3)');
   });
 });

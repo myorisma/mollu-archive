@@ -135,10 +135,6 @@
   .mys-bar-picks {
     flex-wrap: wrap;
   }
-
-  .mys-bar-actions > button {
-    padding-inline: var(--space-2);
-  }
 }
 
 .mys-bar-actions {
@@ -154,8 +150,11 @@
   white-space: nowrap;
 }
 
-.mys-bar-actions.is-long > button {
-  font-size: var(--size-xs);
+/* A 3 digit count steps the finals one size down (md to sm) only in the 320 phone bar (84.4, rules §6). */
+@container mys-bar (inline-size < 20rem) {
+  .mys-bar-actions.is-long > button {
+    font-size: var(--size-sm);
+  }
 }
 
 /* The space between select-all and its (n): a flex button drops the text item's end space. */
