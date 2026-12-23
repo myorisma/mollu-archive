@@ -634,6 +634,16 @@ export async function removeMyStudent(studentId: number): Promise<void> {
 }
 
 /**
+ * Takes the listed students out of 내 학생 at once (the selection mode, the popup's 빼기); one not
+ * owned is skipped.
+ *
+ * @throws ApiError 400 `studentNotFound` or `invalidStudents`.
+ */
+export function removeMyStudents(studentIds: readonly number[]): Promise<MyStudents> {
+  return sendJson<MyStudents>('POST', '/api/v1/me/students/remove', { studentIds });
+}
+
+/**
  * One page of 10 of the member's tactics. [query] is the screen's query string without "?": the
  * tactic list's conditions, `visibility` and `sort` (`created` or `likes`), page among them
  * (direction.md 41). A page past the end has no items.
@@ -1143,6 +1153,32 @@ export function saveRecruitmentExchanges(
     `/api/v1/me/recruitment/periods/${periodId}/exchanges`,
     { studentIds },
   );
+}
+
+export type RecruitmentPeriodSplit = components['schemas']['RecruitmentPeriodSplit'];
+export type RecruitmentPeriodGems = components['schemas']['RecruitmentPeriodGems'];
+
+/**
+ * `PUT /api/v1/me/recruitment/periods/{periodId}/split` (직접 고치기, direction.md 78.2): the
+ * member's own split of a period from 2026-11-10; one that does not add up only warns. Answers the
+ * whole list, as the later periods and 통계 follow.
+ *
+ * @throws ApiError 400 `invalidSplit` (a count outside 0–99999), `noSplit`; 404 `periodNotFound`.
+ */
+export function saveRecruitmentSplit(
+  periodId: number,
+  split: RecruitmentPeriodSplit,
+): Promise<RecruitmentList> {
+  return sendJson<RecruitmentList>(
+    'PUT',
+    `/api/v1/me/recruitment/periods/${periodId}/split`,
+    split,
+  );
+}
+
+/** `DELETE …/periods/{periodId}/split` (계산값으로 되돌리기): the computed split comes back. */
+export function clearRecruitmentSplit(periodId: number): Promise<RecruitmentList> {
+  return sendJson<RecruitmentList>('DELETE', `/api/v1/me/recruitment/periods/${periodId}/split`);
 }
 
 export async function deleteRecruitmentRecord(bannerId: number): Promise<void> {

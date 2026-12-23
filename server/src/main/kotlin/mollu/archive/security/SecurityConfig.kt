@@ -125,10 +125,13 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/api/v1/me/recruitment/records/*", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/recruitment/settings", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/recruitment/periods/*/exchanges", hasRole(MEMBER))
+                authorize(HttpMethod.PUT, "/api/v1/me/recruitment/periods/*/split", hasRole(MEMBER))
+                authorize(HttpMethod.DELETE, "/api/v1/me/recruitment/periods/*/split", hasRole(MEMBER))
                 // 내 학생 (spec 8, Step 11l): the member's own students.
                 authorize(HttpMethod.GET, "/api/v1/me/students", hasRole(MEMBER))
                 authorize(HttpMethod.PUT, "/api/v1/me/students", hasRole(MEMBER))
                 authorize(HttpMethod.POST, "/api/v1/me/students/add", hasRole(MEMBER))
+                authorize(HttpMethod.POST, "/api/v1/me/students/remove", hasRole(MEMBER))
                 authorize(HttpMethod.DELETE, "/api/v1/me/students/*", hasRole(MEMBER))
                 // Tactics (plan step 6, section 7). Reading one is open: the service applies the
                 // read rule. The author check of the writes is the service's too.
