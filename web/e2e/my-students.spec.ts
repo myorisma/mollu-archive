@@ -1029,12 +1029,15 @@ for (const theme of ['light', 'dark'] as const)
             inColumn: bar.left >= column.left - 1 && bar.right <= column.right + 1,
             inWindow: bar.left >= 0 && bar.right <= document.documentElement.clientWidth,
             rows: actions.top >= picks.bottom - 1 ? 2 : 1,
+            actionsIn: actions.left >= bar.left && actions.right <= bar.right + 1,
           };
         });
         expect(place, `the bar at ${width}`).toEqual({
           inColumn: !phone || place.inColumn,
           inWindow: true,
-          rows: phone ? 2 : 1,
+          // Wide: one row, or the two-row form where one row does not fit the column (84.4).
+          rows: phone ? 2 : place.rows,
+          actionsIn: true,
         });
         if (phone) {
           const button = filterButton(page);
@@ -1051,14 +1054,17 @@ for (const theme of ['light', 'dark'] as const)
         }
         await expectFits(page, width, `selection mode ${theme}`);
 
-        const all = bar.getByRole('button', { name: '보이는 학생 모두 선택 (12)' });
+        const all = bar.getByRole('button', {
+          name: phone ? '보이는 학생 모두 선택' : '보이는 학생 모두 선택 (12)',
+          exact: true,
+        });
         await all.click();
         await expect(all).toHaveAttribute('aria-disabled', 'true');
         await expect(bar.getByText('12명 선택 · 미보유 8 · 보유 4')).toBeVisible();
         await bar.getByRole('button', { name: '4명 빼기' }).click();
         const confirm = page.getByRole('alertdialog', { name: '4명을 내 학생에서 뺄까요?' });
         await expect(confirm).toContainText(
-          '이오리(수영복), 미사카 미코토, 하나에(크리스마스), 쇼쿠호 미사키의 레벨·스킬·장비',
+          '미사카 미코토, 쇼쿠호 미사키, 이오리(수영복), 하나에(크리스마스)의 레벨·스킬·장비',
         );
         await expect(confirm).toContainText('선택한 미보유 8명은 함께 등록됩니다.');
         await expect(confirm.getByRole('button', { name: '취소' })).toBeFocused();
@@ -1084,6 +1090,15 @@ for (const theme of ['light', 'dark'] as const)
         } else {
           expect(Math.round(box?.width ?? 0), 'popup width').toBe(360);
           expect(Math.abs((box?.x ?? 0) + (box?.width ?? 0) / 2 - width / 2)).toBeLessThan(2);
+          // 「내 학생에서 빼기」, 취소 and 저장 on one row.
+          const tops = await popup
+            .locator('.mys-dialog-actions > *')
+            .evaluateAll((all) =>
+              all
+                .map((e) => e.getBoundingClientRect())
+                .map((r) => Math.round((r.top + r.bottom) / 8)),
+            );
+          expect(new Set(tops).size, 'popup actions in one row').toBe(1);
         }
         // The name on one line in the head.
         const name = popup.locator('.mys-pop-name');

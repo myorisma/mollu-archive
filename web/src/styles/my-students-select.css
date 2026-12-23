@@ -127,6 +127,12 @@
   margin-left: auto;
 }
 
+/* The mock's small buttons: one row fits the grid column more often (84.4). */
+.mys-bar-actions > button {
+  min-width: 0;
+  padding-inline: var(--space-3);
+}
+
 /* 390: fixed 8px from the screen's edges, two rows; the 필터 및 정렬 button above it. */
 @media (width < 40rem) {
   .mys-bar {
@@ -149,7 +155,6 @@
   }
 
   .mys-bar-actions > button {
-    min-width: 0;
     padding-inline: var(--space-2);
   }
 
@@ -252,6 +257,11 @@
   color: var(--ink-muted);
 }
 
+/* Boxes of 3 digits: the field's side padding would leave no room for "100" on 320. */
+.mys-pop .mys-number {
+  padding-inline: var(--space-1);
+}
+
 .mys-pop .mys-number > .ig-field-input {
   text-align: center;
 }
@@ -305,6 +315,12 @@
 .mys-pop .mys-dialog-actions {
   margin: 0;
   padding: var(--space-3) var(--space-5) var(--space-4);
+}
+
+/* The mock's one row: 「내 학생에서 빼기」, then small 취소 and 저장 (84.5). */
+.mys-pop .mys-dialog-actions > :is(.ig-sub, .ig-final) {
+  min-width: 0;
+  padding-inline: var(--space-4);
 }
 
 /* 390: the popup and the confirm are bottom sheets, full width. */

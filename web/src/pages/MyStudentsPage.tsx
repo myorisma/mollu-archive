@@ -449,6 +449,7 @@ function StudentsView({
             add={split.add.length}
             remove={split.remove.length}
             shown={shown.length}
+            phone={phone}
             allShownPicked={shownIds.every((id) => picked.has(id))}
             busy={busy}
             removeButton={removeButton}
