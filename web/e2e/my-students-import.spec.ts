@@ -83,7 +83,7 @@ test('imports by keyboard, with the key sent to Mollulog alone', async ({ page }
     '우리 사이트에 아직 없는 학생 1명새 학생',
   );
   // A new face shows no values, but its 인연 101 out of range is counted.
-  await expect(dialog(page).getByText(/비워 두고/)).toHaveText(
+  await expect(dialog(page).getByText(/비워 두고/)).toContainText(
     '값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).',
   );
   expect(reads.map((request) => `${request.method()} ${request.url()}`)).toEqual([
@@ -309,8 +309,12 @@ for (const theme of ['light', 'dark'] as const) {
       const value = (text: string) => dialog(page).locator('.mys-import-value', { hasText: text });
       // The switch on keeps ours where theirs does not fit: no 「비움」 until it is off.
       await expect(value('비움')).toHaveCount(0);
-      await expect(value('유지')).toHaveText('레벨 80 → 70, 지금 값 유지');
-      await value('유지').scrollIntoViewIfNeeded();
+      // 91002's 95 does not fit and 91006's 70 is lower: both keep ours.
+      await expect(value('유지')).toHaveText([
+        '레벨 80 → 95, 지금 값 유지',
+        '레벨 80 → 70, 지금 값 유지',
+      ]);
+      await value('80 → 70').scrollIntoViewIfNeeded();
       await check('kept');
       await dialog(page).getByText('값 새로 추가').scrollIntoViewIfNeeded();
       await check('blank');

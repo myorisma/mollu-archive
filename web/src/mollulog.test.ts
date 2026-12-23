@@ -526,6 +526,14 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
       '2명의 값 3개가 몰루로그 쪽이 더 낮습니다. 낮아지는 값만 있는 1명은 그대로 둡니다.',
     );
     expect(keepLine(counts(3, 0, 1), false)).toBe('2명의 값 3개가 몰루로그 쪽이 더 낮습니다.');
+    // With values that do not fit, the students left as is are not called lower.
+    expect(keepLine(counts(0, 2, 1), true)).toBe(
+      '2명의 값 2개는 몰루로그 값이 맞지 않습니다. 바뀌는 값이 없는 1명은 그대로 둡니다.',
+    );
+    expect(keepLine(counts(3, 2, 2), true)).toBe(
+      '2명의 값 5개가 더 낮거나 맞지 않습니다. (더 낮음 3 · 맞지 않음 2) 바뀌는 값이 없는 2명은 그대로 둡니다.',
+    );
+    expect(keepLine(counts(0, 2, 1), false)).toBe('2명의 값 2개는 몰루로그 값이 맞지 않습니다.');
     // From the preview: one lower value and one that does not fit, the same on and off.
     const spec = { star: 5, level: 90, skills: { ex: 5, sub: 8 } };
     for (const keepLower of [true, false]) {

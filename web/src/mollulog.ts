@@ -263,7 +263,10 @@ export function keepLine({ students, values, misfits, only }: KeepCounts, keepLo
       : values === 0
         ? `${students}명의 값 ${misfits}개는 몰루로그 값이 맞지 않습니다.`
         : `${students}명의 값 ${values + misfits}개가 더 낮거나 맞지 않습니다. (더 낮음 ${values} · 맞지 않음 ${misfits})`;
-  return keepLower && only > 0 ? `${first} 낮아지는 값만 있는 ${only}명은 그대로 둡니다.` : first;
+  if (!keepLower || only === 0) return first;
+  // A student left as is may hold only values that do not fit: not "lower" then.
+  const who = misfits === 0 ? '낮아지는 값만 있는' : '바뀌는 값이 없는';
+  return `${first} ${who} ${only}명은 그대로 둡니다.`;
 }
 
 /**
