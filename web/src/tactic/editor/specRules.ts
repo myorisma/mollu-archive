@@ -24,9 +24,9 @@ function range(name: RangeName, subject: string) {
 /** A value's range, both ends included, and its name with its particle, for the sentences. */
 export const SPEC_RANGES: Record<SpecPath, { min: number; max: number; subject: string }> = {
   star: range('STAR', '성급은'),
-  weaponStar: range('WEAPON_STAR', '전용무기 성급은'),
+  weaponStar: range('WEAPON_STAR', '전무 성급은'),
   level: range('LEVEL', '레벨은'),
-  weaponLevel: range('WEAPON_LEVEL', '전용무기 레벨은'),
+  weaponLevel: range('WEAPON_LEVEL', '전무 레벨은'),
   'skills.ex': range('EX_SKILL', 'EX 스킬은'),
   'skills.basic': range('SKILL', '기본 스킬은'),
   'skills.enhanced': range('SKILL', '강화 스킬은'),

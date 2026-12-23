@@ -102,6 +102,25 @@ describe('학생부 (direction.md 68.1)', () => {
     ]);
   });
 
+  it('sorts the 폼 a banner does not name by its other 폼 in 최신순, an unknown date last', async () => {
+    // Made-up two-폼 pair: a banner names 42 only.
+    const pair = [
+      student(41, '사아', { linkedStudentId: 42 }),
+      student(42, '사아(변신)', { linkedStudentId: 41, releasedOn: '2024-01-01' }),
+      student(50, '자차'),
+    ];
+    serve(() => Response.json({ students: [...STUDENTS, ...pair], anyReleasedOn: true }));
+    await open();
+    expect(cardNames()).toEqual([
+      '마바, 예정',
+      '사아',
+      '사아(변신)',
+      '다라(수영복)',
+      '가나',
+      '자차',
+    ]);
+  });
+
   it('has no 보유, 보기 방식, ★순, 모집순 or 몰루로그 link', async () => {
     serve(list);
     await open();

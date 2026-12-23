@@ -203,7 +203,7 @@ function HomeBody({
         </div>
         <div className="home-bottom-row">
           {home && <HomeBirthdays birthdays={home.birthdays} now={now} />}
-          <HomeLinks />
+          <HomeLinks marks={home?.officialMarks} />
         </div>
       </div>
     </>

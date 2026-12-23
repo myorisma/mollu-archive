@@ -71,10 +71,11 @@ class SchaleDbParser(
                         files.items,
                         welfareStudents(students),
                     ).let { schedule ->
-                        // One ERROR per unreadable file: no clubs problem when the names already failed.
+                        // One ERROR per unreadable file: no clubs or skill marks problem when the
+                        // names already failed.
                         val extra =
                             details.problems().filter {
-                                it.source != SchaleDbDetailParser.CLUBS ||
+                                it.source !in LOCALIZATION_PROBLEMS ||
                                     schedule.eventNames != null
                             }
                         schedule.copy(problems = schedule.problems + extra)
@@ -554,6 +555,9 @@ class SchaleDbParser(
     ) = SchaleDbFileException(message, cause)
 
     companion object {
+        /** The detail problems that come from the localization file. */
+        private val LOCALIZATION_PROBLEMS = setOf(SchaleDbDetailParser.CLUBS, SchaleDbDetailParser.SKILL_MARKS)
+
         /** `import_runs.source_version`. */
         private const val MAX_SOURCE_VERSION = 32
 
