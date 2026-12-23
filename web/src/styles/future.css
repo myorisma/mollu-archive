@@ -173,44 +173,6 @@
   margin: 0;
 }
 
-/* The kind word is the kind colour pulled toward --ink, so it reads on paper and fog in both themes
-   (axe: sky and pink alone are under 4.5:1). */
-.future-k {
-  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  /* "전술 대회" has a space: one line in the flex row, as .future-next-badge. */
-  white-space: nowrap;
-}
-
-.future-row.k-other .future-k {
-  color: var(--ink-muted);
-}
-
-/* "확정" for confirmed rows only: 2xs Bold on --focus. */
-.future-confirmed {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--focus);
-  color: var(--paper);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 18px;
-}
-
-/* The next Total or Grand Assault (43.5 item 1): 2xs Bold, the page's ground on the kind word's
-   colour, like 확정. */
-.future-next-badge {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--kc) 35%, var(--ink));
-  color: var(--paper);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
 .future-name {
   display: flex;
   flex-wrap: wrap;

@@ -509,10 +509,6 @@
     color: Canvas;
   }
 
-  .kind-tag {
-    border: 1px solid CanvasText;
-  }
-
   /* The bubble's tail is a clipped face, which forced colors drop: the bubble's edge stays. */
   .face-tile::before {
     forced-color-adjust: none;

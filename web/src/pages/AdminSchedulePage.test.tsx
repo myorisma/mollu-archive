@@ -763,6 +763,12 @@ describe('AdminSchedulePage update notices', () => {
       // Japanese notices stay titles only on the home: no count.
       null,
     ]);
+    // The shared tag (direction.md 69): the server, 한국 info and 일본 warn, soft, size m, no glyph.
+    expect(rows.map((row) => row.querySelector('.plate-tag')?.className)).toEqual([
+      'plate-tag is-info is-soft is-m is-plain',
+      'plate-tag is-info is-soft is-m is-plain',
+      'plate-tag is-warn is-soft is-m is-plain',
+    ]);
   });
 
   it('says a stored address is taken, naming the stored notice', async () => {
