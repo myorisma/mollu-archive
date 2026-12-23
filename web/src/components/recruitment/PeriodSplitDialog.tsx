@@ -114,7 +114,13 @@ export function PeriodSplitDialog({
 
   return (
     <Dialog
-      title={`${periodText(period.startsAt, period.endsAt)} 청휘석 고치기`}
+      title={
+        // The range is one unit: a narrow title breaks only before 청휘석 고치기.
+        <>
+          <span className="rr-nowrap">{periodText(period.startsAt, period.endsAt)}</span> 청휘석
+          고치기
+        </>
+      }
       onClose={close}
       className="rr-split-dialog"
       returnFocus={returnFocus}

@@ -1521,6 +1521,56 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+/**
+ * The period heading line (78.2 C, design 2026-12-24): no part split over two rows, and
+ * 「직접 고치기」 on the row of the part before it, never alone.
+ */
+async function expectHeadingUnits(page: Page, what: string): Promise<void> {
+  const found = await page
+    .locator('.rr-period-head')
+    .first()
+    .evaluate((head) => {
+      const rows = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return [...range.getClientRects()].filter((rect) => rect.width > 0);
+      };
+      const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+      const split = [...head.querySelectorAll('.rr-period-days, .rr-nowrap, .rr-quiet')]
+        .filter((part) => !part.querySelector('.rr-period-fix'))
+        .filter((part) => new Set(rows(part).map((rect) => Math.round(middle(rect)))).size > 1)
+        .map((part) => part.textContent);
+      const fix = head.querySelector('.rr-period-fix') as HTMLElement;
+      const before = rows(fix.parentElement as HTMLElement).filter(
+        (rect) => rect.right <= fix.getBoundingClientRect().left + 1,
+      );
+      const words = rows(fix)[0];
+      return {
+        split,
+        gap: before.length > 0 ? Math.abs(middle(before.at(-1) as DOMRect) - middle(words)) : -1,
+      };
+    });
+  expect.soft(found.split, `${what}: no part split`).toEqual([]);
+  expect.soft(found.gap, `${what}: 직접 고치기 on its part's row`).toBeGreaterThanOrEqual(0);
+  expect.soft(found.gap, `${what}: 직접 고치기 on its part's row`).toBeLessThanOrEqual(4);
+}
+
+/** The 직접 고치기 footer: its three buttons on one row (78.2). */
+async function expectFooterRow(page: Page, what: string): Promise<void> {
+  const middles = await page
+    .locator('.rr-split-dialog .dialog-actions > button')
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const rect = button.getBoundingClientRect();
+        return Math.round(rect.top + rect.height / 2);
+      }),
+    );
+  expect.soft(middles.length, `${what}: three buttons`).toBe(3);
+  expect
+    .soft(Math.max(...middles) - Math.min(...middles), `${what}: one row`)
+    .toBeLessThanOrEqual(1);
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`직접 고치기 opens the period's dialog, saves, clears and brings the focus back, 320 to 1920 (${scheme})`, async ({
     page,
@@ -1570,17 +1620,7 @@ for (const scheme of ['light', 'dark'] as const) {
       // The shared 44px press area, no taller, with its words in the middle.
       expect.soft(box.height, `${width}: 44px`).toBe(44);
       expect.soft(Math.abs(box.off), `${width}: centred`).toBeLessThanOrEqual(1);
-      // One line: the action on the line of the total.
-      const tops = await line.evaluate((span) =>
-        // The 청휘석 part is hidden under a 40rem list: it has no box then.
-        [...span.children]
-          .map((part) => part.getBoundingClientRect())
-          .filter((rect) => rect.width > 0)
-          .map((rect) => Math.round(rect.top + rect.height / 2)),
-      );
-      expect
-        .soft(Math.max(...tops) - Math.min(...tops), `${width}: one line`)
-        .toBeLessThanOrEqual(4);
+      await expectHeadingUnits(page, `computed ${width} ${scheme}`);
     }
 
     // At 390 the dialog takes the shared Dialog's narrow size: under 32rem, at least 16px inside
@@ -1637,6 +1677,17 @@ for (const scheme of ['light', 'dark'] as const) {
       '기록한 모집 140회 · 청휘석 10,800개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
     );
     await expect(fix).toBeFocused();
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expectHeadingUnits(page, `typed ${width} ${scheme}`);
+    }
+
+    // At 390 the footer is one row: 되돌리기 at the start, 취소 and 저장 at the end.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await fix.click();
+    await expectFooterRow(page, `390 ${scheme}`);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
 
     // Tab goes in the visual order: the fields, 되돌리기, 취소, 저장.
     await page.setViewportSize({ width: 1440, height: 800 });
@@ -1652,6 +1703,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(dialog.getByRole('button', { name })).toBeFocused();
     }
     await expectFits(page, 1440, `dialog 1440 ${scheme}`);
+    await expectFooterRow(page, `1440 ${scheme}`);
 
     // 계산값으로 되돌리기 clears at once, with no second question.
     await dialog.getByRole('button', { name: '계산값으로 되돌리기' }).click();

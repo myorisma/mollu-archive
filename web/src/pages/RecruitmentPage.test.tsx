@@ -1875,12 +1875,25 @@ describe('직접 고치기 (78.2)', () => {
     });
   };
 
-  it('ends the heading with the text action, at the line, in the shared look', async () => {
+  it('ends the heading with the text action, glued to the part before it, in the shared look', async () => {
     serve();
     await open('/me/recruitment');
     const line = screen.getByRole('main').querySelector('.rr-period-mileage');
-    expect(line?.lastElementChild).toBe(fix());
+    // Last, in one unit with the part before it (design, 2026-12-24).
+    const unit = line?.lastElementChild;
+    expect(unit?.lastElementChild).toBe(fix());
+    expect(unit?.className).toBe('rr-nowrap');
     expect(fix().className).toBe('text-action rr-period-fix');
+  });
+
+  it('glues the action to the last part shown: the tickets left, else the typed mark', async () => {
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(typed()) });
+    await open('/me/recruitment');
+    expect(fix().parentElement?.textContent).toBe('· 남은 티켓 1장직접 고치기');
+    cleanup();
+    serve({ 'GET /api/v1/me/recruitment': () => Response.json(typed({ leftTickets: 0 })) });
+    await open('/me/recruitment');
+    expect(fix().parentElement?.textContent).toBe('직접 입력한 값직접 고치기');
   });
 
   it('opens with the computed split, says the hint, and has no 되돌리기 without typed values', async () => {

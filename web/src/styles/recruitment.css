@@ -435,7 +435,7 @@
 /* 78.2 C part 5, 직접 고치기: the shared text action at the line's 2xs, its word 6px after the part
    before it (its 12px side padding hangs back), and its 44px press area hangs over the heading's
    margins so the line keeps its height. */
-.rr-period-mileage > .rr-period-fix {
+.rr-period-mileage .rr-period-fix {
   margin-block: -14px;
   margin-inline-start: -6px;
   font-size: var(--size-2xs);
@@ -459,8 +459,27 @@
   font-size: var(--size-xs);
 }
 
-.rr-split-reset {
+/* The footer (78.2): 계산값으로 되돌리기 at the start, 취소 and 저장 together at the end, one row
+   from 390 up. As the login popup's footer (5.10a) the words are sm; 취소 and 저장 keep 6.5rem, and
+   under a 30rem window all three give up their side room before the row breaks, as the form's (63.5). */
+.rr-split-dialog .dialog-actions > :is(.ig-sub, .ig-final) {
+  flex: 0 1 6.5rem;
+  min-width: 0;
+  padding-inline: 1.25rem;
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+.rr-split-dialog .dialog-actions > .rr-split-reset {
+  flex: 0 0 auto;
   margin-inline-end: auto;
+}
+
+@media (width < 30rem) {
+  .rr-split-dialog .dialog-actions > :is(.ig-sub, .ig-final) {
+    flex: 1 1 auto;
+    padding-inline: var(--space-2);
+  }
 }
 
 .rr-cards {

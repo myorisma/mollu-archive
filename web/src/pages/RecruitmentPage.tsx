@@ -183,6 +183,64 @@ function RecruitmentScreen() {
   );
 }
 
+/**
+ * The period heading C's line (direction.md 78.2, design 2026-12-24): the parts in order, each one
+ * line, a wrap only between parts. The last part and 「직접 고치기」 are one unit, so the action never
+ * sits alone on a row; with only the total and the wide-only 청휘석, both go with it.
+ */
+function PeriodHeadLine({
+  head,
+  onFix,
+}: {
+  head: NonNullable<ReturnType<typeof periodGemsText>>;
+  onFix: (button: HTMLButtonElement) => void;
+}) {
+  const fix = (
+    <button
+      type="button"
+      className="text-action rr-period-fix"
+      onClick={(event) => onFix(event.currentTarget)}
+    >
+      직접 고치기
+    </button>
+  );
+  const pulls = <span className="rr-nowrap">{head.pulls}</span>;
+  const gems = (
+    <span className="rr-period-gems">
+      {' '}
+      <span className="rr-nowrap">· {head.gems}</span>
+    </span>
+  );
+  const typed = head.typed && <span className="rr-quiet rr-nowrap">직접 입력한 값</span>;
+  const left = head.left && (
+    <span className="rr-nowrap">
+      · <span className="rr-period-left">{head.left}</span>
+    </span>
+  );
+  const last = left || typed;
+  return (
+    <span className="rr-period-mileage">
+      {last ? (
+        <>
+          {pulls}
+          {gems}
+          {typed && left && <> {typed}</>}{' '}
+          <span className="rr-nowrap">
+            {last}
+            {fix}
+          </span>
+        </>
+      ) : (
+        <span className="rr-nowrap">
+          {pulls}
+          {gems}
+          {fix}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** The 모집 스택 help (85.4), the user's words (2026-12-23, 2026-12-24): two light sentences. */
 const STACK_HELP = [
   '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.',
@@ -590,38 +648,13 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
               <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
                 <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
                 {head && (
-                  // 78.2 C: each part keeps to one line; a wrap falls only between parts.
-                  <span className="rr-period-mileage">
-                    <span className="rr-nowrap">{head.pulls}</span>
-                    <span className="rr-period-gems">
-                      {' '}
-                      <span className="rr-nowrap">· {head.gems}</span>
-                    </span>
-                    {head.typed && (
-                      <>
-                        {' '}
-                        <span className="rr-quiet rr-nowrap">직접 입력한 값</span>
-                      </>
-                    )}
-                    {head.left && (
-                      <>
-                        {' '}
-                        <span className="rr-nowrap">
-                          · <span className="rr-period-left">{head.left}</span>
-                        </span>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      className="text-action rr-period-fix"
-                      onClick={(event) => {
-                        fixOpener.current = event.currentTarget;
-                        setFixing(period.id);
-                      }}
-                    >
-                      직접 고치기
-                    </button>
-                  </span>
+                  <PeriodHeadLine
+                    head={head}
+                    onFix={(button) => {
+                      fixOpener.current = button;
+                      setFixing(period.id);
+                    }}
+                  />
                 )}
                 {!head && points && (
                   <span className="rr-period-mileage is-points">
