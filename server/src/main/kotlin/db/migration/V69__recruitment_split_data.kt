@@ -10,7 +10,7 @@ import org.flywaydb.core.api.migration.BaseJavaMigration
 import org.flywaydb.core.api.migration.Context
 
 /**
- * The records of the periods from 2026-11-10 11:00 KST take the meaning of V66 (old-rule plan 5.5,
+ * The records of the periods from 2026-11-10 11:00 KST take the meaning of V68 (old-rule plan 5.5,
  * 5.7 P8): gem_pulls = the old 청휘석 + ticket pulls (the old ticket pulls held the mileage tickets,
  * now computed), ticket_pulls = 0, free_pulls kept. Then each member's periods are computed in order
  * with [RecruitmentSplits], the calculation the reads use, and a period whose old split (summed over
@@ -23,7 +23,7 @@ import org.flywaydb.core.api.migration.Context
  * fresh schema whose records are written with the current rule, so no second copy of the rule is kept.
  */
 @Suppress("ClassName", "ktlint:standard:class-naming")
-class V67__recruitment_split_data : BaseJavaMigration() {
+class V69__recruitment_split_data : BaseJavaMigration() {
     private class Row(
         val userId: Long,
         val periodId: Long,
@@ -87,7 +87,7 @@ class V67__recruitment_split_data : BaseJavaMigration() {
                     val periods = member.groupBy { it.periodId }
                     val chain = mutableListOf<RecruitmentSplits.Period>()
                     for ((periodId, records) in periods) {
-                        // Kept within V66's check of 0 to 99999 a column.
+                        // Kept within V68's check of 0 to 99999 a column.
                         val old =
                             RecruitmentSplits.Split(
                                 minOf(records.sumOf { it.gem }, SPLIT_MAX),
@@ -132,7 +132,7 @@ class V67__recruitment_split_data : BaseJavaMigration() {
     }
 
     private companion object {
-        /** recruitment_period_splits_pulls_check (V66). */
+        /** recruitment_period_splits_pulls_check (V68). */
         const val SPLIT_MAX = 99_999
     }
 }
