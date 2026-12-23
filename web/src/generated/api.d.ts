@@ -1058,16 +1058,16 @@ export interface components {
         };
         AdminReportedTactic: {
             /** Format: int64 */
-            authorId: number;
-            authorName: string;
-            bossName: string;
+            authorId?: number | null;
+            authorName?: string | null;
+            bossName?: string | null;
             /** Format: date-time */
             hiddenAt?: string | null;
             hiddenReason?: string | null;
             pictures: components["schemas"]["LivePicture"][];
             publicId: string;
             reports: components["schemas"]["AdminReport"][];
-            title: string;
+            title?: string | null;
             /** @enum {string} */
             visibility: "private" | "link" | "public";
         };

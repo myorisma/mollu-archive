@@ -127,19 +127,30 @@ function ReportedTactic({ tactic, status }: { tactic: AdminReportedTactic; statu
   const headingId = useId();
   const reports = newestFirst(tactic.reports);
   const noted = reports.filter((each) => each.note);
-  const author = `${tactic.authorName} 선생님`;
   const first = reports[0];
+  // Private now: the server sends no title, boss, author or pictures (spec 11.4, design 59.2).
+  const isPrivate = tactic.visibility === 'private';
 
   return (
     <section className="admin-section report-tactic" aria-labelledby={headingId}>
       <h2 id={headingId} className="report-title">
-        <a className="standalone-link" href={`/tactics/${encodeURIComponent(tactic.publicId)}`}>
-          {shownTitle(tactic.title)}
-        </a>
+        {isPrivate ? (
+          tactic.publicId
+        ) : (
+          <a className="standalone-link" href={`/tactics/${encodeURIComponent(tactic.publicId)}`}>
+            {shownTitle(tactic.title ?? '')}
+          </a>
+        )}
       </h2>
       <p className="report-meta">
-        <span className="report-meta-part">{tactic.bossName}</span> ·{' '}
-        <span className="report-meta-part">작성자 {author}</span>
+        {isPrivate ? (
+          <span className="report-meta-part">비공개로 바뀐 택틱</span>
+        ) : (
+          <>
+            <span className="report-meta-part">{tactic.bossName}</span> ·{' '}
+            <span className="report-meta-part">작성자 {tactic.authorName} 선생님</span>
+          </>
+        )}
         {/* A tactic hidden from the 기각 tab has no hidden report: its hide reason says it all. */}
         {reports.length > 0 && (
           <>

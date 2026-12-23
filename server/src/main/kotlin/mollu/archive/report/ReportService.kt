@@ -57,14 +57,18 @@ data class AdminReportsResponse(
     val tactics: List<AdminReportedTactic>,
 )
 
+/**
+ * A tactic private when the list is served has no title, boss, author or pictures: even the admin
+ * does not read another member's private tactic (spec 3.3, 11.4; design 59.2).
+ */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class AdminReportedTactic(
     val publicId: String,
-    val title: String,
-    val bossName: String,
+    val title: String? = null,
+    val bossName: String? = null,
     /** For "작성자 글쓰기 정지": `POST /admin/users/{authorId}/suspend`. */
-    val authorId: Long,
-    val authorName: String,
+    val authorId: Long? = null,
+    val authorName: String? = null,
     val visibility: Visibility,
     val hiddenAt: Instant? = null,
     val hiddenReason: String? = null,
@@ -186,17 +190,19 @@ class ReportService(
         val tactics =
             ids.mapNotNull { id ->
                 rows[id]?.let { row ->
+                    val visibility = Visibility.fromCode(row.get(TACTICS.VISIBILITY)!!)!!
+                    val shared = visibility != Visibility.PRIVATE
                     AdminReportedTactic(
                         publicId = row.get(TACTICS.PUBLIC_ID)!!,
-                        title = row.get(TACTICS.TITLE)!!,
-                        bossName = row.get(BOSSES.NAME)!!,
-                        authorId = row.get(TACTICS.AUTHOR_ID)!!,
-                        authorName = row.get(USERS.DISPLAY_NAME)!!,
-                        visibility = Visibility.fromCode(row.get(TACTICS.VISIBILITY)!!)!!,
+                        title = row.get(TACTICS.TITLE)!!.takeIf { shared },
+                        bossName = row.get(BOSSES.NAME)!!.takeIf { shared },
+                        authorId = row.get(TACTICS.AUTHOR_ID)!!.takeIf { shared },
+                        authorName = row.get(USERS.DISPLAY_NAME)!!.takeIf { shared },
+                        visibility = visibility,
                         hiddenAt = row.get(TACTICS.HIDDEN_AT)?.toInstant(),
                         hiddenReason = row.get(TACTICS.HIDDEN_REASON),
                         reports = reports[id].orEmpty(),
-                        pictures = live[id].orEmpty(),
+                        pictures = if (shared) live[id].orEmpty() else emptyList(),
                     )
                 }
             }
