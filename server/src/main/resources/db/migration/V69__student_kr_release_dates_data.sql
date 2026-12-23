@@ -1,5 +1,6 @@
--- Korean release dates from official notices (docs research 2026-12-23, docs PR 565 at 6553dc7),
--- one row per student.
+-- Korean release dates from official notices (docs research 2026-12-23: docs PR 565 at 6553dc7, "Dates to
+-- store"; docs PR 566 at 15c48322, "Launch roster by the user's statement", 2021-11-09 for 19 students the
+-- user said were on the roster from launch, 2026-12-23), one row per student.
 -- A student the schema does not have yet (a fresh test schema has none) is skipped. A database where
 -- Flyway runs before the first base-data import (a fresh clone, e2e, a rebuilt database) skips every
 -- row, so an empty table there is expected.
@@ -8,6 +9,10 @@
 -- Plain PostgreSQL inserts, which the jOOQ schema reader skips.
 /* [jooq ignore start] */
 
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 10001, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598872' where exists (select 1 from students where id = 10001);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 10003, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598876' where exists (select 1 from students where id = 10003);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 10004, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1589695' where exists (select 1 from students where id = 10004);
 insert into student_kr_release_dates (student_id, released_on, source_url)
@@ -19,9 +24,19 @@ select 10008, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 10009, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593935' where exists (select 1 from students where id = 10009);
 insert into student_kr_release_dates (student_id, released_on, source_url)
+select 10011, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1601704' where exists (select 1 from students where id = 10011);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 10012, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598874' where exists (select 1 from students where id = 10012);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 10013, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1601694' where exists (select 1 from students where id = 10013);
+insert into student_kr_release_dates (student_id, released_on, source_url)
 select 13000, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593944' where exists (select 1 from students where id = 13000);
 insert into student_kr_release_dates (student_id, released_on, source_url)
+select 13001, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1601698' where exists (select 1 from students where id = 13001);
+insert into student_kr_release_dates (student_id, released_on, source_url)
 select 13002, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593938' where exists (select 1 from students where id = 13002);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 13003, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1601693' where exists (select 1 from students where id = 13003);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 13004, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1583669' where exists (select 1 from students where id = 13004);
 insert into student_kr_release_dates (student_id, released_on, source_url)
@@ -33,11 +48,19 @@ select 13007, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 13008, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1583664' where exists (select 1 from students where id = 13008);
 insert into student_kr_release_dates (student_id, released_on, source_url)
+select 13009, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1601697' where exists (select 1 from students where id = 13009);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 13010, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598871' where exists (select 1 from students where id = 13010);
+insert into student_kr_release_dates (student_id, released_on, source_url)
 select 16000, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1586482' where exists (select 1 from students where id = 16000);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 16001, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593942' where exists (select 1 from students where id = 16001);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 16002, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593953' where exists (select 1 from students where id = 16002);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 16003, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598880' where exists (select 1 from students where id = 16003);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 16004, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1601696' where exists (select 1 from students where id = 16004);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 16005, date '2022-02-22', 'https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1643180' where exists (select 1 from students where id = 16005);
 insert into student_kr_release_dates (student_id, released_on, source_url)
@@ -71,11 +94,21 @@ select 16019, date '2026-05-26', 'https://forum.nexon.com/bluearchive/board_view
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 16020, date '2026-08-18', 'https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3515599' where exists (select 1 from students where id = 16020);
 insert into student_kr_release_dates (student_id, released_on, source_url)
+select 20000, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598870' where exists (select 1 from students where id = 20000);
+insert into student_kr_release_dates (student_id, released_on, source_url)
 select 20001, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593946' where exists (select 1 from students where id = 20001);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 20002, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1601701' where exists (select 1 from students where id = 20002);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 23000, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598886' where exists (select 1 from students where id = 23000);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 23001, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593941' where exists (select 1 from students where id = 23001);
 insert into student_kr_release_dates (student_id, released_on, source_url)
+select 23002, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598889' where exists (select 1 from students where id = 23002);
+insert into student_kr_release_dates (student_id, released_on, source_url)
 select 23003, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593950' where exists (select 1 from students where id = 23003);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 23004, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598868' where exists (select 1 from students where id = 23004);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 23005, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1583674' where exists (select 1 from students where id = 23005);
 insert into student_kr_release_dates (student_id, released_on, source_url)
@@ -84,6 +117,12 @@ insert into student_kr_release_dates (student_id, released_on, source_url)
 select 26001, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593949' where exists (select 1 from students where id = 26001);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 26002, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1593940' where exists (select 1 from students where id = 26002);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 26003, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598888' where exists (select 1 from students where id = 26003);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 26004, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598882' where exists (select 1 from students where id = 26004);
+insert into student_kr_release_dates (student_id, released_on, source_url)
+select 26005, date '2021-11-09', 'https://forum.nexon.com/bluearchive/board_view?board=1043&thread=1598884' where exists (select 1 from students where id = 26005);
 insert into student_kr_release_dates (student_id, released_on, source_url)
 select 26006, date '2022-01-11', 'https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1624505' where exists (select 1 from students where id = 26006);
 insert into student_kr_release_dates (student_id, released_on, source_url)

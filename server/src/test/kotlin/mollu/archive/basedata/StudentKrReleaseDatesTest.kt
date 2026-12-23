@@ -29,9 +29,12 @@ class StudentKrReleaseDatesTest : BaseDataDbTest() {
         assertEquals("https://example.com/notice/1", rows.single().sourceUrl)
     }
 
-    /** V69 holds the 49 rows of the research list's "Dates to store", each guarded by its own id. */
+    /**
+     * V69 holds the 68 rows of the research list's "Dates to store" and "Launch roster by the user's
+     * statement", each once and guarded by its own id.
+     */
     @Test
-    fun `the data migration stores 49 students, each once, with a date and an https source`() {
+    fun `the data migration stores 68 students, each once, with a date and an https source`() {
         val sql = javaClass.getResource("/db/migration/V69__student_kr_release_dates_data.sql")!!.readText()
         val row =
             Regex(
@@ -44,9 +47,9 @@ class StudentKrReleaseDatesTest : BaseDataDbTest() {
                 .map { it.groupValues }
                 .toList()
         val inserts = Regex("""^insert into student_kr_release_dates """, RegexOption.MULTILINE)
-        assertEquals(49, inserts.findAll(sql).count())
-        assertEquals(49, rows.size)
-        assertEquals(49, rows.map { it[1] }.toSet().size)
+        assertEquals(68, inserts.findAll(sql).count())
+        assertEquals(68, rows.size)
+        assertEquals(68, rows.map { it[1] }.toSet().size)
         rows.forEach { (_, id, day, url, guard) ->
             assertEquals(id, guard)
             LocalDate.parse(day)
