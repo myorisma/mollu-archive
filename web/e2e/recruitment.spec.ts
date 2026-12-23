@@ -1038,6 +1038,44 @@ test('ArrowDown in the ★3 grid moves one row, ArrowUp back (72.3)', async ({ p
   await expect(tiles.first()).toBeFocused();
 });
 
+test('the ★3 grid keeps the focus ring of its edge tiles inside its box at 390 and 1440', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page, { more: MORE });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/recruitment/1');
+    const grid = page.getByRole('main').getByRole('list', { name: '★3 학생' });
+    await expect(grid).toBeVisible();
+    const tiles = grid.locator('.rr-tile');
+    const { perRow } = await rowOf(page, '.rr-spick-grid');
+    // The first and last of the top row, and the last tile (bottom row).
+    for (const index of [0, perRow - 1, (await tiles.count()) - 1]) {
+      await tiles.nth(index).focus();
+      const fit = await tiles.nth(index).evaluate((tile) => {
+        const list = tile.closest('ul') as HTMLElement;
+        const style = getComputedStyle(tile);
+        const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+        const box = tile.getBoundingClientRect();
+        const outer = list.getBoundingClientRect();
+        const left = outer.left + list.clientLeft;
+        const right = left + list.clientWidth;
+        const bottom = outer.top + list.clientTop - list.scrollTop + list.scrollHeight;
+        const cut = [
+          box.left - ring < left - 0.5 ? 'left' : '',
+          box.right + ring > right + 0.5 ? 'right' : '',
+          box.bottom + ring > bottom + 0.5 ? 'bottom' : '',
+        ].filter(Boolean);
+        return { ring, cut };
+      });
+      expect.soft(fit.ring, `ring drawn on tile ${index} at ${width}`).toBeGreaterThan(0);
+      expect.soft(fit.cut, `ring of tile ${index} inside the grid at ${width}`).toEqual([]);
+    }
+  }
+});
+
 test('the New 학생을 내 학생에 help opens on screen at 390 and Esc closes it (72.5)', async ({
   page,
 }) => {
