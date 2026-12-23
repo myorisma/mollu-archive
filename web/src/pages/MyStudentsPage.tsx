@@ -9,6 +9,7 @@ import {
   type Student,
 } from '../api';
 import { VisitorGuide } from '../components/Guards';
+import { BookGroups } from '../components/mystudents/BookGroups';
 import { MollulogImport } from '../components/mystudents/MollulogImport';
 import { StudentCard } from '../components/mystudents/StudentCard';
 import { StudentEditDialog } from '../components/mystudents/StudentEditDialog';
@@ -26,19 +27,22 @@ import { errorMessage } from '../errorMessages';
 import {
   countLine,
   defaultSort,
-  EMPTY_FILTER,
   type FilterPlace,
-  filterCount,
   filterPlace,
-  filterStudents,
   ownedMap,
   type SortOrder,
-  type StudentFilter,
   sortStudents,
   type ViewMode,
   withFormDates,
 } from '../myStudents';
 import { useMediaQuery } from '../navRail';
+import {
+  type BookFilter,
+  bookFilterCount,
+  bookSchools,
+  EMPTY_BOOK,
+  filterBook,
+} from '../studentBook';
 import { storage } from '../theme';
 
 const TITLE = '내 학생';
@@ -108,9 +112,6 @@ function MyStudentsScreen() {
     <div className="mys">
       <title>{`${TITLE} · 몰루 아카이브`}</title>
       <h1>{TITLE}</h1>
-      <p className="mys-lead">
-        보유한 학생을 누르면 성장 값을 적을 수 있고, 흑백 학생을 누르면 보유로 추가합니다.
-      </p>
       {data ? (
         <StudentsView data={data} setData={setData} />
       ) : failed ? (
@@ -155,7 +156,7 @@ function StudentsView({
   data: Loaded;
   setData: (update: (now: Loaded | null) => Loaded | null) => void;
 }) {
-  const [filter, setFilter] = useState<StudentFilter>(EMPTY_FILTER);
+  const [filter, setFilter] = useState<BookFilter>(EMPTY_BOOK);
   const [order, setOrder] = useState<SortOrder>(() => defaultSort(data.anyReleasedOn));
   const [view, setViewState] = useState<ViewMode>(readView);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -186,7 +187,7 @@ function StudentsView({
   const shown = useMemo(
     () =>
       sortStudents(
-        filterStudents(withFormDates(students), owned, filter, table),
+        filterBook(withFormDates(students), filter, owned, table),
         owned,
         order,
         filter.ownership.length === 0,
@@ -194,6 +195,10 @@ function StudentsView({
     [students, owned, filter, order, table],
   );
   const line = countLine(shown, owned, order, table);
+  const schools = useMemo(() => bookSchools(students), [students]);
+  const filters = bookFilterCount(filter, table);
+  const reset = () => setFilter(EMPTY_BOOK);
+  const set = (part: Partial<BookFilter>) => setFilter({ ...filter, ...part });
   const openImport = (opener: HTMLButtonElement | null) => {
     // An added student's edit dialog is about to open.
     if (adding !== null) return false;
@@ -203,7 +208,19 @@ function StudentsView({
     setImporting(true);
     return true;
   };
-  const state: FilterState = { filter, setFilter, order, setOrder, view, setView, openImport };
+  // 학생부's groups after 보유 (direction.md 84.2); the count stays on the count line.
+  const state: FilterState = {
+    filter,
+    setFilter: set,
+    order,
+    setOrder,
+    view,
+    setView,
+    openImport,
+    groups: <BookGroups filter={filter} set={set} schools={schools} />,
+    count: filters,
+    reset,
+  };
 
   const takeList = (list: MyStudents) =>
     setData((now) => (now ? { ...now, owned: ownedMap(list.students) } : now));
@@ -263,18 +280,18 @@ function StudentsView({
         {shown.length === 0 ? (
           <div className="list-empty">
             <p className="list-empty-title">
-              {table && nothingOwned && filterCount(filter, table) === 0
+              {table && nothingOwned && filters === 0
                 ? '아직 보유한 학생이 없습니다.'
                 : '조건에 맞는 학생이 없습니다.'}
             </p>
-            {filterCount(filter, table) > 0 && (
+            {filters > 0 && (
               <p>
                 <button
                   type="button"
                   className="text-action"
                   onClick={() => {
                     count.current?.focus();
-                    setFilter(EMPTY_FILTER);
+                    reset();
                   }}
                 >
                   필터 초기화
@@ -302,7 +319,7 @@ function StudentsView({
         )}
       </div>
       {place === 'side' && (
-        <div className="mys-side">
+        <div className="mys-side is-fixed-head">
           <SidePanel state={state} />
           <ImportLink onPress={openImport} />
         </div>

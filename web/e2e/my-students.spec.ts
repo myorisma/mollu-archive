@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
+import { applyDarkTheme } from './theme-attribute';
 
 // 내 학생 in the browser (direction.md 67; spec Step 11l): a member adds a grey card, writes its
 // values in the edit dialog and the 표 view, and the filters move with the width of the main
@@ -32,8 +33,8 @@ const gridColumns = (page: Page) =>
 
 /**
  * The filter's shared controls in [place]: each 44px high, every word whole on one line inside its
- * part, the one-row plates and the search field from edge to edge alike, 역할 on rows of three and
- * two, and the types on one row of five where a plate has 20rem (67.1a).
+ * part, the one-row plates and the search field from edge to edge alike, and the types on one row
+ * of five where a plate has 20rem (67.1a); 역할 is a dropdown from 84.2.
  */
 async function expectControls(place: Locator, where: string, types = '5'): Promise<void> {
   const found = await place.evaluate((root) => {
@@ -91,7 +92,7 @@ async function expectControls(place: Locator, where: string, types = '5'): Promi
     heights: [44],
     cut: [],
     widths: 1,
-    rows: { '공격 타입': types, '방어 타입': types, 역할: '3+2' },
+    rows: { '모집 유형': '5', '공격 타입': types, '방어 타입': types },
   });
 }
 
@@ -573,16 +574,30 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.goto('/me/students');
-      const last = sidePanel(page).getByRole('button', { name: '택티컬 서포트' });
+      // The groups scroll under the fixed head row (84.2, 82.2).
+      const last = sidePanel(page).getByRole('combobox', { name: '무기 종류' });
       const inPanel = async () => {
-        const side = page.locator('.mys-side');
-        await side.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+        const groups = sidePanel(page).locator('.mys-groups');
+        await groups.evaluate((e) => e.scrollTo(0, e.scrollHeight));
         return reachable(last);
       };
       await expect(last).toBeAttached();
       expect(await inPanel(), `last group at ${width}, page at its top`).toBe(true);
       await page.evaluate(() => window.scrollTo(0, 400));
       expect(await inPanel(), `last group at ${width}, page scrolled`).toBe(true);
+      // The import link under the panel stays in the column, inside the window (67.1a, 84.2).
+      const link = page.locator('.mys-side').getByRole('button', { name: '몰루로그에서 가져오기' });
+      for (const scrolled of [0, 400]) {
+        await page.evaluate((y) => window.scrollTo(0, y), scrolled);
+        expect(
+          await reachable(link),
+          `import link at ${width}×${height}, page at ${scrolled}`,
+        ).toBe(true);
+      }
+      await link.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
     }
   });
 
@@ -724,3 +739,131 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     }
   });
 });
+
+/** Schools with short names, for the 학교 dropdown (84.2). */
+const SCHOOLS = ['Abydos', 'Gehenna', 'Millennium', 'Trinity', 'Hyakkiyako', 'Shanhaijing'];
+
+/** 30 students over [SCHOOLS], the first one owned. */
+async function serveSchools(page: Page): Promise<void> {
+  const students = Array.from({ length: 30 }, (_, i) => ({
+    id: 93_000 + i,
+    name: `학생${i}`,
+    aliases: [],
+    attackType: 'explosion',
+    defenseType: 'light',
+    exTags: [],
+    hasUniqueItem: true,
+    releasedGlobal: true,
+    releasedJp: true,
+    role: 'striker',
+    tacticRole: 'dealer',
+    position: 'front',
+    school: SCHOOLS[i % SCHOOLS.length],
+  }));
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: false } }),
+  );
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: [{ studentId: 93_000, spec: { star: 3 }, updatedAt: '2026-12-20T00:00:00Z' }],
+      },
+    }),
+  );
+}
+
+/** The groups of 84.2 after 이름 검색 (보기 방식 sits in the top row at the step 2 width). */
+const GROUPS = ['정렬', '보유', '모집 유형', '클래스', '공격 타입', '방어 타입', '지형 적성'];
+
+for (const theme of ['light', 'dark'] as const)
+  test(`the 학생부 panel with 내 학생's own groups, the count line under the h1, ${theme} (84)`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '학생회원');
+    await serveSchools(page);
+    for (const width of [1920, 1440, 800, 390, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/me/students');
+      await expect(main(page).locator('.mys-card')).toHaveCount(30);
+      await page.evaluate(() => document.fonts.ready);
+      // No lead: the h1, then (past the step 2 row) the count line (84.1).
+      const top = await page.locator('.mys').evaluate((root) => ({
+        lead: root.querySelector('.mys-lead') !== null,
+        h1: root.querySelector('h1')?.textContent,
+        after: root.querySelector('h1')?.nextElementSibling?.className,
+        first: [...(root.querySelector('.mys-main')?.children ?? [])].find(
+          (each) => !each.matches('.mys-top'),
+        )?.className,
+      }));
+      expect(top, `the top at ${width}`).toEqual({
+        lead: false,
+        h1: '내 학생',
+        after: expect.stringMatching(/^mys-body/),
+        first: 'mys-count',
+      });
+
+      let place: Locator;
+      let head: Locator | null = null;
+      let scroller: Locator | null = null;
+      let groups = GROUPS;
+      if (width >= 1440) {
+        place = sidePanel(page);
+        head = place.locator('.mys-panel-head');
+        scroller = place.locator('.mys-groups');
+        groups = ['보기 방식', ...GROUPS];
+      } else if (width >= 640) {
+        await filterButton(page).click();
+        place = page.locator('.mys-dropdown');
+      } else {
+        await filterButton(page).click();
+        place = page.getByRole('dialog', { name: '필터 및 정렬', exact: true });
+        head = place.locator('.dialog-title');
+        scroller = place.locator('.mys-sheet-body');
+        groups = ['보기 방식', ...GROUPS];
+      }
+      await expect(place).toBeVisible();
+      await expect(place.locator('legend'), `groups at ${width}`).toHaveText(groups);
+      for (const name of ['최신순', '이름순', '★순 성급순', '모집순'])
+        await expect(place.getByRole('button', { name })).toBeVisible();
+      const boxes = ['학교', '포지션', '역할', '무기 종류'];
+      for (const name of boxes) await expect(place.getByRole('combobox', { name })).toHaveCount(1);
+      // 내 학생 keeps its count line: no count beside the title (84.2).
+      await expect(page.locator('.mys-total')).toHaveCount(0);
+
+      if (head && scroller) {
+        const before = (await head.boundingBox())?.y;
+        await scroller.evaluate((e) => {
+          e.scrollTop = e.scrollHeight;
+        });
+        expect(
+          await scroller.evaluate((e) => e.scrollTop),
+          `groups scroll at ${width}`,
+        ).toBeGreaterThan(0);
+        await expect(place.getByRole('combobox', { name: '무기 종류' })).toBeInViewport();
+        expect((await head.boundingBox())?.y, `head row stays at ${width}`).toBe(before);
+      }
+
+      // None, one and three picks, the box on one line each time.
+      const school = place.getByRole('combobox', { name: '학교' });
+      await expect(school).toHaveText('전체');
+      await school.click();
+      await page.getByRole('option', { name: '아비도스' }).click();
+      await expect(school).toHaveText('아비도스');
+      await expect(main(page).locator('.mys-card')).toHaveCount(5);
+      for (const name of ['게헨나', '밀레니엄']) await page.getByRole('option', { name }).click();
+      await expect(school).toHaveText('아비도스 외 2');
+      await expect(main(page).locator('.mys-card')).toHaveCount(15);
+      await school.click();
+      await expect(school).toHaveAttribute('aria-expanded', 'false');
+      const wrapped = await school.locator('.dropdown-words').evaluate((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        return range.getClientRects().length > 1 || e.scrollWidth > e.clientWidth + 1;
+      });
+      expect(wrapped, `school box cut at ${width}`).toBe(false);
+      // No sideways scroll and no axe finding, the filter open.
+      await expectFits(page, width, `내 학생 filter ${theme}`);
+    }
+  });
