@@ -7,6 +7,7 @@ import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
 import { PlayerHand } from '../PlayerHand';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
+import { Tag, type TagTone } from '../Tag';
 import { focusPressed, useEditor } from './EditorContext';
 import { cardWords, Dots } from './StepsEditor';
 import { type PaletteItem, usePaletteChip } from './stepsDrag';
@@ -16,6 +17,12 @@ type SkillKind = 'ex' | 'basic' | 'copy';
 const SKILL_WORDS: Record<SkillKind, string> = { ex: 'EX', basic: '기본 스킬', copy: '사본' };
 /** The kind tag's word at a skill row's right end (direction.md 5.8 "Palette rows"). */
 const KIND_TAG: Record<SkillKind, string> = { ex: 'EX', basic: '기본', copy: '사본' };
+/** The kind tag's look (direction.md 69; AI pick by design): EX and 사본 solid, 기본 soft. */
+const KIND_LOOKS: Record<SkillKind, { tone: TagTone; look: 'solid' | 'soft' }> = {
+  ex: { tone: 'limited', look: 'solid' },
+  basic: { tone: 'muted', look: 'soft' },
+  copy: { tone: 'archive', look: 'solid' },
+};
 
 /**
  * "블록 넣기" (plan step 8, 4.12 detail 2; direction.md 5.8 "팔레트"): the left panel whose chips
@@ -313,9 +320,9 @@ function RowEnd({ kind, shortcut }: { kind: SkillKind; shortcut?: number }) {
           {shortcut}
         </kbd>
       )}
-      <span className={`kind-tag is-${kind}`} aria-hidden="true">
+      <Tag hidden size="s" {...KIND_LOOKS[kind]}>
         {KIND_TAG[kind]}
-      </span>
+      </Tag>
     </span>
   );
 }

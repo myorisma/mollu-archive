@@ -470,6 +470,7 @@ describe('설정 and the old rule (72.6)', () => {
                   canExchange: false,
                   warnings: [],
                   checkNeeded: false,
+                  pickups: [{ id: 101, name: '학생가(수영복)' }],
                 },
                 records: [],
               },

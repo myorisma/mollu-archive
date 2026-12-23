@@ -8,6 +8,7 @@ import {
   fetchRecruitment,
   fetchStudents,
   type RecruitmentList,
+  type RecruitmentPeriodExchanges,
   removeMyStudent,
   type Student,
   saveRecruitmentSettings,
@@ -16,6 +17,7 @@ import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
 import { GuideLink } from '../components/recruitment/GuideLink';
+import { PeriodExchanges } from '../components/recruitment/PeriodExchanges';
 import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
@@ -30,6 +32,7 @@ import {
   mileageText,
   periodText,
   perPickupText,
+  pointsText,
   rateText,
   type Scope,
   stackDistance,
@@ -146,7 +149,14 @@ function RecruitmentScreen() {
         // records on the left and the rest on the right (63.3).
         <div className={`rr-columns rr-list-columns${empty ? ' is-empty' : ''}`}>
           <Stacks list={data.list} />
-          {empty ? <Empty /> : <Records data={data} />}
+          {empty ? (
+            <Empty />
+          ) : (
+            <Records
+              data={data}
+              onList={(list) => setData((before) => before && { ...before, list })}
+            />
+          )}
           {!empty && <Stats stats={data.list.stats} />}
           <div className="rr-settings-side">
             <Setting
@@ -496,7 +506,22 @@ function Empty() {
 }
 
 /** The records by period, newest first, with the search (63.3 "Records"). */
-function Records({ data }: { data: Loaded }) {
+function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentList) => void }) {
+  const toast = useToast();
+  // A saved exchange shows at once; the list comes again for 통계, which counts it (plan 3.6).
+  async function exchangesSaved(periodId: number, exchanges: RecruitmentPeriodExchanges) {
+    onList({
+      ...data.list,
+      periods: data.list.periods.map((each) =>
+        each.id === periodId ? { ...each, exchanges } : each,
+      ),
+    });
+    try {
+      onList(await fetchRecruitment());
+    } catch (error) {
+      toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
+    }
+  }
   const [query, setQuery] = useState('');
   const periods = useMemo(() => filterPeriods(data.list.periods, query), [data, query]);
   const total = data.list.periods.reduce((sum, period) => sum + period.records.length, 0);
@@ -525,17 +550,25 @@ function Records({ data }: { data: Loaded }) {
       </div>
       {periods.length === 0 && <p className="hint">찾는 기록이 없어요.</p>}
       {periods.map((period) => {
-        const mileage = mileageText(period);
+        const mileage = mileageText(period) ?? pointsText(period);
         return (
           <div key={period.id} className="rr-period">
-            <p className="rr-period-head">
+            {/* An old-rule period's heading takes the focus when its last exchange goes (78.1). */}
+            <p className="rr-period-head" tabIndex={period.exchanges ? -1 : undefined}>
               <span className="rr-period-days">{periodText(period.startsAt, period.endsAt)}</span>
               {mileage && (
-                <span className="rr-period-mileage">
+                <span className={`rr-period-mileage${period.exchanges ? ' is-points' : ''}`}>
                   <Dotted parts={mileage.split(' · ')} />
                 </span>
               )}
             </p>
+            {period.exchanges && (
+              <PeriodExchanges
+                period={{ ...period, exchanges: period.exchanges }}
+                students={data.students}
+                onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
+              />
+            )}
             {eventGroups(period.records).map((group) => (
               <EventRecords
                 key={group.event?.id ?? 'none'}

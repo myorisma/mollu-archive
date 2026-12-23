@@ -337,6 +337,18 @@ describe('the import preview (my students plan 5)', () => {
     ]);
   });
 
+  it('names the unique weapon 전무 in the preview (user 2026-12-23)', () => {
+    const { changes } = preview(
+      [row('10', { ...FULL, weaponTier: 4, weaponLevel: 60 })],
+      [student(10, '아루')],
+      [{ studentId: 10, spec: FULL_SPEC }],
+    );
+    expect(changes[0].values.map((value) => value.text)).toEqual([
+      '전무 성급 3 → 4',
+      '전무 레벨 50 → 60',
+    ]);
+  });
+
   it('says only 값 새로 추가 for an owned student with no value written (67.4)', () => {
     const [aru, hina] = [student(10, '아루'), student(20, '히나')];
     const { changes } = preview(
