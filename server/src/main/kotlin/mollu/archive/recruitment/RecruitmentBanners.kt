@@ -54,6 +54,8 @@ class RecruitmentBanners(
         check(existing(input).let { it == null || it == id }, RecruitmentError.BANNER_EXISTS)
         write(id, input, input.stackScope ?: before.stackScope)
         moveExchanges(before.periodId, banner(id).periodId)
+        // Overrides of members left with no record there go (plan 5.7 P7); the moved records count in the new period.
+        records.dropSplitsWithoutRecords(before.periodId)
         dropEmptyPeriod(before.periodId)
         records.recalculateMembers(id, setOf(before.stackScope, scopeOf(id)))
         return banner(id)

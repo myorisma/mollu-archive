@@ -13,6 +13,7 @@ import mollu.archive.jooq.tables.references.RECRUITMENT_BANNERS
 import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGES
 import mollu.archive.jooq.tables.references.RECRUITMENT_EXCHANGE_CHECKS
 import mollu.archive.jooq.tables.references.RECRUITMENT_PERIODS
+import mollu.archive.jooq.tables.references.RECRUITMENT_PERIOD_SPLITS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORDS
 import mollu.archive.jooq.tables.references.RECRUITMENT_RECORD_STUDENTS
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -115,6 +116,7 @@ class RecruitmentService(
             val stored = records.getValue(facts.bannerId)
             return RecruitmentRecord(
                 banner = banner(facts.bannerId),
+                pulls = facts.pulls,
                 gemPulls = facts.gemPulls,
                 ticketPulls = facts.ticketPulls,
                 freePulls = facts.freePulls,
@@ -206,6 +208,7 @@ class RecruitmentService(
         val evaluations = book.evaluate()
         val byPeriod = evaluations.groupBy { banners.getValue(it.facts.bannerId).facts.periodId }
         val periodBanner = banners.values.associateBy { it.facts.periodId }
+        val gems = periodGems(byPeriod, periodBanner, loadSplits(memberId))
         val periods =
             (byPeriod.keys + exchanges.keys)
                 .map { periodId ->
@@ -220,6 +223,7 @@ class RecruitmentService(
                         mileageTickets = book.mileageTickets(period.periodStartsAt, pulls),
                         exchanges =
                             exchangeBlock(view, period, pulls, exchanges[periodId].orEmpty(), periodId in checks),
+                        gems = gems[periodId],
                         records =
                             list
                                 .sortedWith(
@@ -243,6 +247,83 @@ class RecruitmentService(
             stats = stats(evaluations, banners, periods, exchanges),
             periods = periods,
         )
+    }
+
+    /**
+     * The 청휘석 of the member's periods from 2026-11-10 with a record (old-rule plan 5.3–5.5, 5.7), in
+     * start order so the unused tickets carry; [splits] are the member's overrides by period.
+     */
+    private fun periodGems(
+        byPeriod: Map<Long, List<Evaluation>>,
+        periodBanner: Map<Long, Banner>,
+        splits: Map<Long, RecruitmentSplits.Split>,
+    ): Map<Long, RecruitmentPeriodGems> {
+        val ids =
+            byPeriod.keys
+                .filter { RecruitmentSplits.computed(periodBanner.getValue(it).periodStartsAt) }
+                .sortedWith(compareBy<Long> { periodBanner.getValue(it).periodStartsAt }.thenBy { it })
+        val inputs =
+            ids.map { id ->
+                val banners =
+                    byPeriod.getValue(id).map {
+                        RecruitmentGems.Banner(it.facts.pulls, it.facts.ticketPulls, it.facts.freePulls)
+                    }
+                RecruitmentSplits.Period(RecruitmentGems.Period(banners), splits[id])
+            }
+        val results = RecruitmentSplits.periods(inputs)
+        return ids.indices.associate { i ->
+            val banners = inputs[i].gems.banners
+            val result = results[i]
+            val c = result.computed
+            val split = result.split
+            val paid = split?.gemPulls ?: c.paidPulls
+            ids[i] to
+                RecruitmentPeriodGems(
+                    otherTicketPulls = banners.sumOf { it.otherTicketPulls },
+                    freePulls = banners.sumOf { it.freePulls },
+                    mileageEarned = c.mileageEarned,
+                    carriedIn = c.carriedIn,
+                    ticketsUsed = split?.let { it.ticketPulls / RecruitmentGems.TICKET_PULLS } ?: c.ticketsUsed,
+                    // An overridden period passes no ticket on and shows no 남은 티켓 (plan 5.7 P2).
+                    carriedOut = if (split == null) c.carriedOut else 0,
+                    leftTickets = if (split == null) c.leftTickets else 0,
+                    paidPulls = paid,
+                    gems = paid * GEMS_PER_PULL,
+                    paidBelowZero = split == null && c.paidBelowZero,
+                    override = split?.let { RecruitmentPeriodSplit(it.gemPulls, it.ticketPulls, it.freePulls) },
+                    overrideMismatch =
+                        split != null &&
+                            split.gemPulls + split.ticketPulls + split.freePulls != banners.sumOf { it.pulls },
+                )
+        }
+    }
+
+    private fun loadSplits(memberId: Long): Map<Long, RecruitmentSplits.Split> {
+        val t = RECRUITMENT_PERIOD_SPLITS
+        return dsl
+            .selectFrom(t)
+            .where(t.USER_ID.eq(memberId))
+            .fetch()
+            .associate { it.periodId!! to RecruitmentSplits.Split(it.gemPulls!!, it.ticketPulls!!, it.freePulls!!) }
+    }
+
+    /**
+     * Deletes the overrides of [periodId] whose member has no record there any more: after the member's
+     * last record of the period is deleted, or a banner correction moves it out (plan 5.7 P4, P7).
+     */
+    fun dropSplitsWithoutRecords(periodId: Long) {
+        val t = RECRUITMENT_PERIOD_SPLITS
+        dsl
+            .deleteFrom(t)
+            .where(t.PERIOD_ID.eq(periodId))
+            .andNotExists(
+                dsl
+                    .selectOne()
+                    .from(RECRUITMENT_RECORDS)
+                    .join(RECRUITMENT_BANNERS)
+                    .on(RECRUITMENT_BANNERS.ID.eq(RECRUITMENT_RECORDS.BANNER_ID))
+                    .where(RECRUITMENT_RECORDS.USER_ID.eq(t.USER_ID), RECRUITMENT_BANNERS.PERIOD_ID.eq(t.PERIOD_ID)),
+            ).execute()
     }
 
     private fun stats(
@@ -280,14 +361,23 @@ class RecruitmentService(
         val fesExchanges = exchangeTypes.count { it == BannerType.FES }
         val allExchanges = exchangeTypes.size
         val tags = evaluations.flatMap { e -> e.entries.mapNotNull { it.tag } }
+        // Before 2026-11-10 the typed split; from then on the period results (old-rule plan 5.5).
+        val computed = periods.filter { it.gems != null }.map { it.id }.toSet()
+        val typed = evaluations.filter { banners.getValue(it.facts.bannerId).facts.periodId !in computed }
+        val results = periods.mapNotNull { it.gems }
+        val gemPulls = typed.sumOf { it.facts.gemPulls } + results.sumOf { it.paidPulls }
         return RecruitmentStats(
             records = evaluations.size,
             general = row(general, allExchanges - fesExchanges),
             fes = row(fes, fesExchanges),
-            gemsSpent = evaluations.sumOf { it.facts.gemPulls } * GEMS_PER_PULL,
-            gemPulls = evaluations.sumOf { it.facts.gemPulls },
-            ticketPulls = evaluations.sumOf { it.facts.ticketPulls },
-            freePulls = evaluations.sumOf { it.facts.freePulls },
+            gemsSpent = gemPulls * GEMS_PER_PULL,
+            gemPulls = gemPulls,
+            ticketPulls =
+                typed.sumOf { it.facts.ticketPulls } +
+                    results.sumOf {
+                        it.override?.ticketPulls ?: (RecruitmentGems.TICKET_PULLS * it.ticketsUsed + it.otherTicketPulls)
+                    },
+            freePulls = typed.sumOf { it.facts.freePulls } + results.sumOf { it.override?.freePulls ?: it.freePulls },
             mileageTickets = periods.sumOf { it.mileageTickets ?: 0 },
             ceilings = tags.count { it == PityTag.CEILING } + allExchanges,
             halfSuccesses = tags.count { it == PityTag.HALF },
@@ -315,11 +405,14 @@ class RecruitmentService(
         val formOf = oneForm(banners)
         val students =
             if (body.studentsUnnamed) emptyList() else body.students.map { it.copy(studentId = formOf(it.studentId)) }
-        val pulls = body.gemPulls + body.ticketPulls + body.freePulls
+        // From 2026-11-10 the rest follows a sent total, so 다른 티켓 + 무료 above it is refused (plan 5.7 P5).
+        val computed = RecruitmentSplits.computed(banner.periodStartsAt)
+        val gemPulls =
+            if (body.pulls != null && computed) body.pulls - body.ticketPulls - body.freePulls else body.gemPulls
+        val pulls = gemPulls + body.ticketPulls + body.freePulls
         check(
-            listOf(body.gemPulls, body.ticketPulls, body.freePulls).all {
-                it in 0..PULLS_MAX
-            },
+            listOf(gemPulls, body.ticketPulls, body.freePulls).all { it in 0..PULLS_MAX } &&
+                (body.pulls == null || body.pulls == pulls),
             RecruitmentError.INVALID_PULLS,
         )
         // The count is typed only with 학생은 적지 않기; otherwise it is the students named (old-rule plan 6.1).
@@ -367,7 +460,7 @@ class RecruitmentService(
             RecordFacts(
                 bannerId = bannerId,
                 createdAt = createdAt,
-                gemPulls = body.gemPulls,
+                gemPulls = gemPulls,
                 ticketPulls = body.ticketPulls,
                 freePulls = body.freePulls,
                 star3Count = body.star3Count ?: students.size,
@@ -543,7 +636,9 @@ class RecruitmentService(
                 .where(RECRUITMENT_RECORDS.USER_ID.eq(memberId), RECRUITMENT_RECORDS.BANNER_ID.eq(bannerId))
                 .execute()
         check(deleted == 1, RecruitmentError.RECORD_NOT_FOUND)
-        recalculate(memberId, loadBanners(), pityAuto)
+        val banners = loadBanners()
+        dropSplitsWithoutRecords(banners.getValue(bannerId).facts.periodId)
+        recalculate(memberId, banners, pityAuto)
     }
 
     /** `PUT /me/recruitment/settings` (plan 5; design standard 63.7). */
