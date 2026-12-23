@@ -952,6 +952,13 @@
   gap: 2px 8px;
 }
 
+.home-note-kind {
+  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .home-note-until {
   margin-left: auto;
   color: var(--ink-muted);

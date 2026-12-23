@@ -590,6 +590,7 @@ describe('the type', () => {
       // and "공식 공지" (direction.md 71.6).
       '.home-note-count: var(--size-2xs)',
       '.home-note-maint-k: var(--size-2xs)',
+      '.home-note-kind: var(--size-2xs)',
       '.home-note-until: var(--size-2xs)',
       '.home-note-sub: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',

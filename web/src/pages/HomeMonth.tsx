@@ -209,9 +209,8 @@ function UpdateNoteRow({ row }: { row: NoteRow }) {
   return (
     <li className={`home-note-row k-${row.tone}`}>
       <span className="home-note-top">
-        <Tag tone="info" look="soft" size="s">
-          {row.word}
-        </Tag>
+        {/* The kind is plain text; the run is the row's only tag (design 79.3). */}
+        <span className="home-note-kind">{row.word}</span>
         {row.run && (
           <Tag tone={RUN_TONES[row.run] ?? 'muted'} look="soft" size="s">
             {row.run}

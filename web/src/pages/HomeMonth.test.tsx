@@ -296,7 +296,7 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
       [...group.querySelectorAll('.home-note-row')].map((row) =>
         [
           ...row.querySelectorAll(
-            '.home-note-top .plate-tag, .home-note-until, .home-note-name, .home-note-face, .home-note-sub',
+            '.home-note-kind, .home-note-top .plate-tag, .home-note-until, .home-note-name, .home-note-face, .home-note-sub',
           ),
         ]
           .map((part) => part.textContent)
@@ -314,21 +314,15 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
       '이벤트|상시|가짜 상시 이벤트',
       '대결전|~ 2027년 1월 5일|가짜보스|시가지 · 경장 · 탄력',
     ]);
-    // The kind and the run are shared tags, soft s, no glyph (direction.md 69): the kind info;
-    // 신규 good, 복각 archive, 상시 muted (direction.md 79.3).
+    // The kind is plain text (71.6); the only tag in a row is the run, soft s, no glyph: 신규 good,
+    // 복각 archive, 상시 muted (direction.md 79.3).
     const tones = (group: Element) =>
       [...group.querySelectorAll('.home-note-top')].map((top) =>
         [...top.querySelectorAll('.plate-tag')].map((tag) => tag.className),
       );
     const tag = (tone: string) => `plate-tag is-${tone} is-soft is-s is-plain`;
-    expect(tones(groups[0])).toEqual([
-      [tag('info'), tag('archive')],
-      [tag('info')],
-      [tag('info')],
-      [tag('info'), tag('good')],
-      [tag('info'), tag('archive')],
-    ]);
-    expect(tones(groups[1])).toEqual([[tag('info'), tag('muted')], [tag('info')]]);
+    expect(tones(groups[0])).toEqual([[tag('archive')], [], [], [tag('good')], [tag('archive')]]);
+    expect(tones(groups[1])).toEqual([[tag('muted')], []]);
     // A face chip: the picture is decoration, the name follows.
     const face = notes[0].querySelector('.home-note-face img') as HTMLImageElement;
     expect(face.getAttribute('alt')).toBe('');
