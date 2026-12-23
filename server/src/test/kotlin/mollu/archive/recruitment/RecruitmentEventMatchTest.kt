@@ -72,17 +72,18 @@ class RecruitmentEventMatchTest {
             EventMatch(10806, EventMatchRule.ONE, listOf(open), listOf(EventMatchCheck.NO_END)),
             RecruitmentEventMatch.propose(at("2026-11-07T11:00+09:00"), listOf(open)),
         )
-        assertEquals(EventMatchRule.NONE, RecruitmentEventMatch.propose(at("2026-11-24T11:00+09:00"), listOf(open)).rule)
+        val later = RecruitmentEventMatch.propose(at("2026-11-24T11:00+09:00"), listOf(open))
+        assertEquals(EventMatchRule.NONE, later.rule)
     }
 
     @Test
     fun `a run with no end among the candidates gives the line a check even when another run is proposed`() {
         val open = EventRun(806, "끝 없음", at("2026-11-10T11:00+09:00"), null)
         val match = RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(open, novemberRerun))
-        assertEquals(
-            EventMatch(10790, EventMatchRule.SAME_DAY_START, listOf(open, novemberRerun), listOf(EventMatchCheck.NO_END)),
-            match,
-        )
+        assertEquals(10790, match.eventId)
+        assertEquals(EventMatchRule.SAME_DAY_START, match.rule)
+        assertEquals(listOf(open, novemberRerun), match.candidates)
+        assertEquals(listOf(EventMatchCheck.NO_END), match.checks)
     }
 
     @Test
