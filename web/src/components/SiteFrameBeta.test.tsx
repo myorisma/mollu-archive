@@ -58,7 +58,7 @@ describe('the beta tag styles', () => {
 
   it('holds a tile tag out of flow, so a tagged tile keeps the icon and name line of a bare one', () => {
     expect(rules).toMatch(
-      /\[data-nav="tiles"\][^{]*\.frame-beta\s*\{[^}]*position:\s*absolute[^}]*inset-block-start:\s*-9px[^}]*inset-inline-end:\s*0/,
+      /\[data-nav="tiles"\][^{]*\.frame-beta\s*\{[^}]*position:\s*absolute[^}]*inset-block-start:\s*-5px[^}]*inset-inline-end:\s*0/,
     );
   });
 

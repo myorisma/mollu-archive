@@ -923,7 +923,7 @@ for (const [width, inDrawer] of [
     const measure = () =>
       scope.evaluate((root) => {
         const tiles = [...root.querySelectorAll<HTMLElement>('[data-group="top"] a')];
-        const tile = tiles[1];
+        const tile = tiles[3];
         const rect = (el: Element) => el.getBoundingClientRect();
         const icon = rect(tile.querySelector('.frame-nav-icon') as Element);
         const label = rect(tile.querySelector('.frame-word') as Element);
@@ -931,6 +931,13 @@ for (const [width, inDrawer] of [
         const tagRect = tag ? rect(tag) : null;
         const meets = (a: DOMRect, b: DOMRect) =>
           a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const aboveTile = tiles.find(
+          (other) =>
+            other !== tile &&
+            rect(other).bottom <= rect(tile).top + 1 &&
+            rect(other).left < rect(tile).right &&
+            rect(tile).left < rect(other).right,
+        );
         // Every ancestor that clips must hold the whole tag.
         let clipped = false;
         if (tagRect) {
@@ -949,16 +956,26 @@ for (const [width, inDrawer] of [
         }
         return {
           iconTop: icon.top,
-          neighbourIconTop: rect(tiles[0].querySelector('.frame-nav-icon') as Element).top,
+          neighbourIconTop: rect(tiles[2].querySelector('.frame-nav-icon') as Element).top,
           hitsIcon: tagRect ? meets(tagRect, icon) : null,
           hitsLabel: tagRect ? meets(tagRect, label) : null,
           clipped,
           tagAboveTile: tagRect ? rect(tile).top - tagRect.top : null,
+          // The tile above this one, if any, and the room between its foot and the tag (the tag
+          // grown by 2px for its shadow).
+          rowGap: aboveTile ? rect(tile).top - rect(aboveTile).bottom : null,
+          hitsAbove:
+            tagRect && aboveTile
+              ? meets(
+                  new DOMRect(tagRect.x - 2, tagRect.y - 2, tagRect.width + 4, tagRect.height + 4),
+                  rect(aboveTile),
+                )
+              : null,
         };
       });
     const before = await measure();
     await scope.evaluate((root) => {
-      const tile = root.querySelectorAll('[data-group="top"] a')[1];
+      const tile = root.querySelectorAll('[data-group="top"] a')[3];
       tile.querySelector('.frame-word')?.classList.add('frame-label');
       tile.insertAdjacentHTML(
         'beforeend',
@@ -971,6 +988,11 @@ for (const [width, inDrawer] of [
     expect(after.hitsIcon).toBe(false);
     expect(after.hitsLabel).toBe(false);
     expect(after.clipped).toBe(false);
+    // Where a tile stands above it (the sidebar's second row), the tag and its shadow miss it too.
+    if (after.rowGap !== null) expect(after.hitsAbove).toBe(false);
+    console.log(
+      `beta tab at ${width}: gap to the tile above ${after.rowGap}, tab ${after.tagAboveTile}px above the tile`,
+    );
     expect(after.tagAboveTile).toBeGreaterThan(0);
   });
 }
