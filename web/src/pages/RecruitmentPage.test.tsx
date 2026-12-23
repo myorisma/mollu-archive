@@ -1219,7 +1219,8 @@ describe('the form, after review', () => {
     });
     await open('/me/recruitment/new');
     await click(screen.getAllByRole('radio')[1]);
-    await type('청휘석', '1');
+    // A banner from 2026-11-10 takes its total in 모집 (72.1), not in 청휘석.
+    await type('모집', '1');
     await click(screen.getByRole('button', { name: '코토네 추가' }));
     const chosen = () =>
       screen.getByRole('button', { name: '코토네, 한 명 빼기' }).closest('li')?.className;
