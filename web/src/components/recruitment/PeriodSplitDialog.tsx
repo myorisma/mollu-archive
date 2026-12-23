@@ -58,7 +58,7 @@ export function PeriodSplitDialog({
   const toast = useToast();
   const final = useGameButton('final', { small: true });
   const sub = useGameButton('sub', { small: true });
-  const [texts, setTexts] = useState<Texts>(() => {
+  const [start] = useState<Texts>(() => {
     const split = splitOf(gems);
     return {
       gemPulls: String(split.gemPulls),
@@ -66,6 +66,7 @@ export function PeriodSplitDialog({
       freePulls: String(split.freePulls),
     };
   });
+  const [texts, setTexts] = useState(start);
   const [busy, setBusy] = useState<'save' | 'clear' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const sum = FIELDS.reduce((total, { key }) => total + Number(texts[key] || 0), 0);
@@ -102,6 +103,12 @@ export function PeriodSplitDialog({
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    // The computed split saved as it is would make the period typed, and a typed period passes no
+    // ticket on (plan 5.7 P2): nothing to send.
+    if (!gems.override && FIELDS.every(({ key }) => texts[key] === start[key])) {
+      close();
+      return;
+    }
     void send(empty ? 'clear' : 'save');
   }
 
@@ -162,15 +169,27 @@ export function PeriodSplitDialog({
               type="button"
               className={`${sub.className} rr-split-reset`}
               style={sub.style}
+              aria-disabled={busy !== null || undefined}
               onClick={() => send('clear')}
             >
               {busy === 'clear' ? '되돌리는 중' : '계산값으로 되돌리기'}
             </button>
           )}
-          <button type="button" className={sub.className} style={sub.style} onClick={close}>
+          <button
+            type="button"
+            className={sub.className}
+            style={sub.style}
+            aria-disabled={busy !== null || undefined}
+            onClick={close}
+          >
             취소
           </button>
-          <button type="submit" className={final.className} style={final.style}>
+          <button
+            type="submit"
+            className={final.className}
+            style={final.style}
+            aria-disabled={busy !== null || undefined}
+          >
             {busy === 'save' ? '저장하는 중' : '저장'}
           </button>
         </p>
