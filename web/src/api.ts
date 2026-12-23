@@ -630,6 +630,16 @@ export async function removeMyStudent(studentId: number): Promise<void> {
 }
 
 /**
+ * Takes the listed students out of 내 학생 at once (the selection mode, the popup's 빼기); one not
+ * owned is skipped.
+ *
+ * @throws ApiError 400 `studentNotFound` or `invalidStudents`.
+ */
+export function removeMyStudents(studentIds: readonly number[]): Promise<MyStudents> {
+  return sendJson<MyStudents>('POST', '/api/v1/me/students/remove', { studentIds });
+}
+
+/**
  * One page of 10 of the member's tactics. [query] is the screen's query string without "?": the
  * tactic list's conditions, `visibility` and `sort` (`created` or `likes`), page among them
  * (direction.md 41). A page past the end has no items.

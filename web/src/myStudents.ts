@@ -309,10 +309,12 @@ export function ownedMap(students: readonly MyStudent[]): Map<number, MyStudent>
 
 /**
  * The card's accessible name (67.2): "아루, 미보유, 눌러서 보유로 추가", "아루, ★5", "아루, 전무
- * ★3", or the name alone for an owned student with no star written.
+ * ★3", or the name alone for an owned student with no star written. In the selection mode
+ * ([selecting], 84.4) a press only picks: "아루, 미보유".
  */
-export function cardLabel(name: string, mine: MyStudent | undefined): string {
-  if (mine === undefined) return `${name}, 미보유, 눌러서 보유로 추가`;
+export function cardLabel(name: string, mine: MyStudent | undefined, selecting = false): string {
+  if (mine === undefined)
+    return selecting ? `${name}, 미보유` : `${name}, 미보유, 눌러서 보유로 추가`;
   const weapon = readSpec(mine.spec, 'weaponStar');
   if (weapon !== undefined) return `${name}, 전무 ★${weapon}`;
   const star = readSpec(mine.spec, 'star');
@@ -389,12 +391,6 @@ export const SPEC_GROUPS: readonly { head: string; columns: readonly SpecColumn[
       { path: 'potential.healing', head: '치유력', name: '능력 개방 치유력' },
     ],
   },
-];
-
-/** The edit dialog's rows on a phone (67.3): 기본 정보 and 인연 share one, the others have their own. */
-export const DIALOG_ROWS = [
-  SPEC_GROUPS.slice(0, 2),
-  ...SPEC_GROUPS.slice(2).map((group) => [group]),
 ];
 
 export const SPEC_COLUMNS: readonly SpecColumn[] = SPEC_GROUPS.flatMap((group) => group.columns);
