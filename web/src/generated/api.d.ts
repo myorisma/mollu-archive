@@ -1039,7 +1039,6 @@ export interface components {
         };
         AdminRecruitmentEventProposal: {
             candidates: components["schemas"]["EventRun"][];
-            endedBeforeStart: boolean;
             /** Format: int32 */
             eventId?: number | null;
             /** @enum {string} */
@@ -3405,7 +3404,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice. */
+            /** @description The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice. */
             200: {
                 headers: {
                     [name: string]: unknown;
