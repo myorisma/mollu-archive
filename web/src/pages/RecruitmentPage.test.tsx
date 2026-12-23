@@ -130,6 +130,20 @@ describe('the list', () => {
     expect(screen.queryByText('반천장까지 100')).toBeNull();
   });
 
+  it('links the guide in the h1 row, before 기록하기, in the same tab (72.8)', async () => {
+    serve();
+    await open('/me/recruitment');
+    const link = screen.getByRole('link', { name: '모집 규칙 안내' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+    expect(link.getAttribute('target')).toBeNull();
+    const group = link.parentElement as HTMLElement;
+    expect(
+      within(group)
+        .getAllByRole('link')
+        .map((each) => each.textContent),
+    ).toEqual(['모집 규칙 안내', '기록하기']);
+  });
+
   it('shows the stacks, the period with its mileage, and a card per record', async () => {
     serve();
     await open('/me/recruitment');

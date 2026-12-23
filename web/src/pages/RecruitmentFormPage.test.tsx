@@ -422,7 +422,21 @@ describe('설정 and the old rule (72.6)', () => {
     await click(help);
     expect(help.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('note').textContent).toContain('200점을 모으면');
-    expect(screen.getByRole('note').textContent).not.toContain('자세히 보기');
+    // The bubble ends with the guide (72.5), in a new tab so the typed record stays.
+    const more = within(screen.getByRole('note')).getByRole('link', {
+      name: '자세히 보기 (새 탭)',
+    });
+    expect(more.getAttribute('href')).toBe('/guides/recruitment');
+    expect(more.getAttribute('target')).toBe('_blank');
+  });
+
+  it('links the guide from the h1 row in a new tab (72.8)', async () => {
+    serve();
+    await open('/me/recruitment/new');
+    const link = screen.getByRole('link', { name: '모집 규칙 안내 (새 탭)' });
+    expect(link.getAttribute('href')).toBe('/guides/recruitment');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.closest('.rr-head')?.querySelector('h1')).not.toBeNull();
   });
 
   it('shows the period’s exchange as its chip', async () => {

@@ -1,0 +1,136 @@
+import { expect, type Page, test } from '@playwright/test';
+import { seriousViolations } from './editor';
+import { applyDarkTheme } from './theme-attribute';
+
+// The recruitment guide (docs/design/direction.md 72.8): a public page, read signed out. At 320,
+// 390, 1280 and 1920 in light and dark: no sideways scroll (scrollX after scrollTo(9999), which
+// also catches the few pixels Chromium hides), the contents links, the term words and the track
+// labels each on one line, the labels not on each other, and axe. From a 64rem box the contents
+// column (11rem) and the article (40rem) sit side by side, centred. With MOLLU_SCREENSHOTS=1 each
+// width and theme is also taken for the review by eye.
+
+const WIDTHS = [320, 390, 1280, 1920] as const;
+const THEMES = ['light', 'dark'] as const;
+const SHOTS = Boolean(process.env.MOLLU_SCREENSHOTS);
+
+async function openAt(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/guides/recruitment');
+  await expect(page.getByRole('heading', { level: 1, name: '모집 규칙 정리' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Elements of [selector] whose text takes more than one line, by their line boxes. */
+function wrapped(page: Page, selector: string) {
+  return page.locator(selector).evaluateAll((elements) =>
+    elements
+      .filter((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+        return tops.size > 1 || element.scrollWidth > element.clientWidth + 1;
+      })
+      .map((element) => element.textContent),
+  );
+}
+
+for (const theme of THEMES) {
+  test.describe(`${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+    });
+
+    for (const width of WIDTHS) {
+      test(`fits at ${width}px`, async ({ page }, testInfo) => {
+        await openAt(page, width);
+        const sideways = await page.evaluate(() => {
+          window.scrollTo(9999, 0);
+          const x = window.scrollX;
+          window.scrollTo(0, 0);
+          return x;
+        });
+        expect.soft(sideways, 'no sideways scroll').toBe(0);
+
+        expect.soft(await wrapped(page, '.guide-contents a'), 'contents on one line').toEqual([]);
+        expect.soft(await wrapped(page, '.guide-terms tbody th'), 'terms on one line').toEqual([]);
+        expect.soft(await wrapped(page, '.guide-track-text'), 'labels on one line').toEqual([]);
+        expect.soft(await wrapped(page, '.guide-card dd'), 'card values on one line').toEqual([]);
+
+        // The labels of a track are never on each other and stay inside its box.
+        const tracks = await page.locator('.guide-track').evaluateAll((figures) =>
+          figures.map((figure) => {
+            const box = figure.getBoundingClientRect();
+            const labels = [...figure.querySelectorAll('.guide-track-text, .guide-track-zero')]
+              .filter((label) => getComputedStyle(label).display !== 'none')
+              .map((label) => label.getBoundingClientRect());
+            let overlaps = 0;
+            for (const [i, a] of labels.entries()) {
+              for (const b of labels.slice(i + 1)) {
+                const apart =
+                  a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+                if (!apart) overlaps++;
+              }
+            }
+            const outside = labels.filter(
+              (label) => label.left < box.left || label.right > box.right || label.top < box.top,
+            ).length;
+            return { overlaps, outside };
+          }),
+        );
+        expect.soft(tracks, 'track labels apart and inside').toEqual([
+          { overlaps: 0, outside: 0 },
+          { overlaps: 0, outside: 0 },
+        ]);
+
+        const layout = await page.evaluate(() => {
+          const contents = document.querySelector('.guide-contents')?.getBoundingClientRect();
+          const body = document.querySelector('.guide-body')?.getBoundingClientRect();
+          const frame = document.querySelector('.guide')?.getBoundingClientRect();
+          if (!contents || !body || !frame) return null;
+          return {
+            contents: Math.round(contents.width),
+            body: Math.round(body.width),
+            side: contents.right <= body.left,
+            // The pair's spare room on the left and on the right.
+            centre: Math.abs(contents.left - frame.left - (frame.right - body.right)),
+          };
+        });
+        if (width >= 1280) {
+          expect.soft(layout?.contents, 'contents column').toBe(176);
+          expect.soft(layout?.body, 'article').toBe(640);
+          expect.soft(layout?.side, 'side by side').toBe(true);
+          expect.soft(layout?.centre ?? 99, 'centred').toBeLessThanOrEqual(1);
+        } else {
+          expect.soft(layout?.side, 'contents above').toBe(false);
+          expect.soft(layout?.body ?? 999, 'article at most 40rem').toBeLessThanOrEqual(640);
+        }
+
+        expect.soft(await seriousViolations(page), 'axe').toEqual([]);
+        if (SHOTS) {
+          await page.screenshot({
+            path: testInfo.outputPath(`guide-${width}-${theme}.png`),
+            fullPage: true,
+          });
+        }
+      });
+    }
+  });
+}
+
+test('the official links open in a new tab; the contents move to their section', async ({
+  page,
+}) => {
+  await openAt(page, 1280);
+  const links = page.locator('#links').getByRole('link');
+  await expect(links).toHaveCount(2);
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute('target', '_blank');
+  }
+  await expect(page.locator('#links iframe')).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: '목차' })
+    .getByRole('link', { name: '모집 마일리지' })
+    .click();
+  await expect(page).toHaveURL(/#mileage$/);
+  await expect(page.locator('#mileage')).toBeInViewport();
+});

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { HelpButton } from './HelpButton';
 
 type Open = 'hover' | 'press' | null;
@@ -13,11 +13,14 @@ export function InlineHelp({
   label,
   lines,
   example,
+  more,
 }: {
   /** The visible label's words: the button is "{label} 도움말". */
   label: string;
   lines: readonly string[];
   example: string;
+  /** A link at the bubble's end, such as the guide's "자세히 보기" (72.5). */
+  more?: ReactNode;
 }) {
   const [open, setOpen] = useState<Open>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -69,6 +72,7 @@ export function InlineHelp({
             </span>
           ))}
           <span className="inline-help-example">{example}</span>
+          {more}
         </span>
       )}
     </span>

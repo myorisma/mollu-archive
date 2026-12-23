@@ -15,6 +15,7 @@ import {
 import { useGameButton } from '../components/GameButton';
 import { VisitorGuide } from '../components/Guards';
 import { IgField } from '../components/IgField';
+import { GuideLink } from '../components/recruitment/GuideLink';
 import { EventRecords } from '../components/recruitment/RecordCard';
 import { Dotted } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
@@ -113,11 +114,15 @@ function RecruitmentScreen() {
         <h1 ref={heading} tabIndex={-1}>
           {TITLE}
         </h1>
-        {!empty && (
-          <Link className={record.className} style={record.style} to="/me/recruitment/new">
-            기록하기
-          </Link>
-        )}
+        {/* One group: where the row wraps it drops under the h1 whole, the link first (72.8). */}
+        <div className="rr-head-actions">
+          <GuideLink newTab={false} />
+          {!empty && (
+            <Link className={record.className} style={record.style} to="/me/recruitment/new">
+              기록하기
+            </Link>
+          )}
+        </div>
       </div>
       {added.length > 0 && <AddedNotice added={added} />}
       {failed ? (
