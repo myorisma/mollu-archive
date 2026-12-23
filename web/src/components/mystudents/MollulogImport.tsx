@@ -5,6 +5,7 @@ import {
   type ImportChange,
   type ImportValue,
   importPreview,
+  keepLine,
   type MollulogError,
   type MollulogStudents,
   readMollulog,
@@ -265,9 +266,7 @@ function PreviewStep({
     }
   }
 
-  const lowerLine = `${lower.students}명의 값 ${lower.values}개가 몰루로그 쪽이 더 낮습니다.${
-    keepLower && lower.only > 0 ? ` 낮아지는 값만 있는 ${lower.only}명은 그대로 둡니다.` : ''
-  }`;
+  const lowerLine = keepLine(lower, keepLower);
   const unsavedShown = unsaved > 0 && !table.saving;
 
   return (

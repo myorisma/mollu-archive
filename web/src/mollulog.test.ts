@@ -3,6 +3,7 @@ import type { MyStudent, Student } from './api';
 import {
   type ImportValue,
   importPreview,
+  keepLine,
   MollulogError,
   type MollulogRow,
   readMollulog,
@@ -381,7 +382,7 @@ describe('the import preview (my students plan 5)', () => {
       adds: [],
       unknown: ['99'],
       unsaved: 0,
-      lower: { students: 0, values: 0, only: 0 },
+      lower: { students: 0, values: 0, misfits: 0, only: 0 },
     });
   });
 
@@ -418,10 +419,10 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
   it('drops a student whose only changes are lower values, and counts them', () => {
     const on = one({ bond: 23, equip1: 8 }, true);
     expect(on.updates).toEqual([]);
-    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    expect(on.lower).toEqual({ students: 1, values: 2, misfits: 0, only: 1 });
     const off = one({ bond: 23, equip1: 8 }, false);
     expect(off.updates[0].values.map(said)).toEqual(['인연 32 → 23 down', '장비 1 10 → 8 down']);
-    expect(off.lower).toEqual({ students: 1, values: 2, only: 0 });
+    expect(off.lower).toEqual({ students: 1, values: 2, misfits: 0, only: 0 });
   });
 
   it('counts the same lower values and held-back students with the switch on or off', () => {
@@ -447,10 +448,11 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     expect(off.updates[0].values.map(said)).toEqual(['레벨 90 → 85 down', 'EX 5 → 없음 emptied']);
     expect(off.updates[0].spec.skills?.ex).toBeUndefined();
     expect(off.updates[0].emptied).toBe(1);
-    // On, ours stays for both, both kept: nothing is written.
+    // On, ours stays for both, both kept: nothing is written. The EX is no lower value.
     const on = one({ level: 85, skillEx: 7 }, true, spec);
     expect(on.updates).toEqual([]);
-    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    expect(on.lower).toEqual({ students: 1, values: 1, misfits: 1, only: 1 });
+    expect(off.lower).toEqual({ students: 1, values: 1, misfits: 1, only: 0 });
   });
 
   it('calls no 전용무기 there a lower value, never 비움 (E5)', () => {
@@ -463,7 +465,7 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     expect(off.updates[0].emptied).toBe(0);
     const on = one({ weaponTier: 0 }, true, spec);
     expect(on.updates).toEqual([]);
-    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    expect(on.lower).toEqual({ students: 1, values: 2, misfits: 0, only: 1 });
   });
 
   it('calls a value under our range lower, so the switch keeps ours (equipment 0)', () => {
@@ -471,7 +473,7 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     const theirs = { equip1: 0, equip2: 9, equip3: 8, equipSpecial: 0 };
     const on = one(theirs, true, spec);
     expect(on.updates).toEqual([]);
-    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    expect(on.lower).toEqual({ students: 1, values: 2, misfits: 0, only: 1 });
     const off = one(theirs, false, spec);
     expect(off.updates[0].values.map(said)).toEqual([
       '장비 1 10 → 없음 down',
@@ -496,7 +498,7 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     const on = one(theirs, true, spec);
     // Only lower values: nothing written, ours stays whole.
     expect(on.updates).toEqual([]);
-    expect(on.lower).toEqual({ students: 1, values: 2, only: 1 });
+    expect(on.lower).toEqual({ students: 1, values: 2, misfits: 0, only: 1 });
     // A value out of range keeps ours too, shown as kept, and only its own tier is looked at.
     const wide = one({ level: 99, equip2: 11, skillSub: 10 }, true, spec);
     expect(wide.updates[0].values.map(said)).toEqual([
@@ -506,6 +508,34 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     ]);
     expect(wide.updates[0].spec).toEqual({ ...spec, skills: { sub: 10 } });
     expect(wide.updates[0].emptied).toBe(0);
+  });
+
+  it('says lower values and values that do not fit apart in the sub-line', () => {
+    const counts = (values: number, misfits: number, only = 0) => ({
+      students: 2,
+      values,
+      misfits,
+      only,
+    });
+    expect(keepLine(counts(3, 0), true)).toBe('2명의 값 3개가 몰루로그 쪽이 더 낮습니다.');
+    expect(keepLine(counts(0, 2), true)).toBe(
+      '2명의 값 2개는 몰루로그 값이 맞지 않아 지금 값을 둡니다.',
+    );
+    expect(keepLine(counts(3, 2), true)).toBe(
+      '2명의 값 5개를 지금 값으로 둡니다. (더 낮음 3 · 맞지 않음 2)',
+    );
+    expect(keepLine(counts(3, 0, 1), true)).toBe(
+      '2명의 값 3개가 몰루로그 쪽이 더 낮습니다. 낮아지는 값만 있는 1명은 그대로 둡니다.',
+    );
+    expect(keepLine(counts(3, 0, 1), false)).toBe('2명의 값 3개가 몰루로그 쪽이 더 낮습니다.');
+    // From the preview: one lower value and one that does not fit, the same on and off.
+    const spec = { star: 5, level: 90, skills: { ex: 5, sub: 8 } };
+    for (const keepLower of [true, false]) {
+      const { lower } = one({ level: 85, skillEx: 7, skillSub: 10 }, keepLower, spec);
+      expect(keepLine({ ...lower, only: 0 }, keepLower)).toBe(
+        '1명의 값 2개를 지금 값으로 둡니다. (더 낮음 1 · 맞지 않음 1)',
+      );
+    }
   });
 
   it('reads the ★5 rules from a kept ★5', () => {
@@ -537,7 +567,7 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     );
     expect(found.updates[0].values.map(said)).toEqual(['레벨 없음 → 1 up']);
     expect(found.adds[0].spec).toMatchObject({ level: 1 });
-    expect(found.lower).toEqual({ students: 0, values: 0, only: 0 });
+    expect(found.lower).toEqual({ students: 0, values: 0, misfits: 0, only: 0 });
   });
 
   it('adds up: the updates off less the lower-only are the rows on (E6)', () => {
@@ -556,7 +586,7 @@ describe('낮아지는 값은 지금 값 유지 (direction.md 93.5)', () => {
     const on = preview(rows, students, mine, [], true);
     expect(off.updates).toHaveLength(4);
     expect(on.updates).toHaveLength(off.updates.length - on.lower.only);
-    // 10 lower only, 20 lower and up, 40's level 99 does not fit: ours kept, so lower only too.
-    expect(on.lower).toEqual({ students: 3, values: 3, only: 2 });
+    // 10 lower only, 20 lower and up, 40's level 99 does not fit: ours kept, so it drops out too.
+    expect(on.lower).toEqual({ students: 3, values: 2, misfits: 1, only: 2 });
   });
 });
