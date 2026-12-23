@@ -50,11 +50,13 @@ class CouponApiTest : TacticDbTest() {
         memberId = insertMember("coupon-member")
     }
 
-    private fun admin(): RequestPostProcessor = user(adminId.toString()).roles(SecurityConfig.MEMBER, SecurityConfig.ADMIN)
+    private fun admin(): RequestPostProcessor =
+        user(adminId.toString()).roles(SecurityConfig.MEMBER, SecurityConfig.ADMIN)
 
     private fun member(id: Long = memberId) = memberSessionCookie(id, Role.MEMBER)
 
-    private fun body(response: MockHttpServletResponse): JsonNode = json.readTree(response.getContentAsString(Charsets.UTF_8))
+    private fun body(response: MockHttpServletResponse): JsonNode =
+        json.readTree(response.getContentAsString(Charsets.UTF_8))
 
     private fun JsonNode.items(): List<JsonNode> = (0 until size()).map { get(it) }
 
@@ -105,7 +107,8 @@ class CouponApiTest : TacticDbTest() {
         assertEquals(
             listOf("pyroxene 300 null", "other 5 테스트 보상"),
             coupon["rewards"].items().map {
-                "${it["item"].asString()} ${it["amount"].asInt()} ${if (it["label"].isNull) "null" else it["label"].asString()}"
+                val label = if (it["label"].isNull) "null" else it["label"].asString()
+                "${it["item"].asString()} ${it["amount"].asInt()} $label"
             },
         )
         assertTrue(coupon["pictureUrl"].isNull)
@@ -169,18 +172,24 @@ class CouponApiTest : TacticDbTest() {
             ),
             refusals(save(bad)),
         )
-        assertEquals(listOf("noEntries /coupons"), refusals(save("""{"sourceUrl": "$URL_A", "noticeDate": "2026-01-01", "coupons": []}""")))
+        val empty = """{"sourceUrl": "$URL_A", "noticeDate": "2026-01-01", "coupons": []}"""
+        assertEquals(listOf("noEntries /coupons"), refusals(save(empty)))
         assertEquals(0, dsl.fetchCount(COUPONS))
     }
 
     @Test
     fun `a code is one code in any case, shown as typed`() {
         save(draft(codes = listOf("ABC"))).andExpect { status { isOk() } }
-        val response = save(draft(url = URL_B, codes = listOf("abc"))).andExpect { problem(400, "couponRejected") }.andReturn().response
+        val response =
+            save(draft(url = URL_B, codes = listOf("abc")))
+                .andExpect { problem(400, "couponRejected") }
+                .andReturn()
+                .response
         val error = body(response)["errors"].items().single()
         assertEquals("codeTaken", error["reason"].asString())
         assertEquals(URL_A, error["sourceUrl"].asString())
-        assertEquals(listOf("duplicateCode /coupons/1/code"), refusals(save(draft(url = URL_B, codes = listOf("XYZ", "xyz")))))
+        val twice = draft(url = URL_B, codes = listOf("XYZ", "xyz"))
+        assertEquals(listOf("duplicateCode /coupons/1/code"), refusals(save(twice)))
 
         // A re-save in another case keeps the mark; the list shows the code as typed.
         mark("abc").andExpect { status { isNoContent() } }
@@ -242,7 +251,8 @@ class CouponApiTest : TacticDbTest() {
 
         val list = body(mockMvc.get(ADMIN) { with(admin()) }.andExpect { status { isOk() } }.andReturn().response)
         assertEquals(listOf(URL_B, URL_A), list["notices"].items().map { it["sourceUrl"].asString() })
-        assertEquals(listOf("TESTCODE1", "TESTCODE2"), list["notices"][1]["coupons"].items().map { it["code"].asString() })
+        val codes = list["notices"][1]["coupons"].items().map { it["code"].asString() }
+        assertEquals(listOf("TESTCODE1", "TESTCODE2"), codes)
         assertFalse(list["notices"][0]["savedAt"].isNull)
 
         mockMvc
@@ -325,7 +335,8 @@ class CouponApiTest : TacticDbTest() {
                 .execute()
             assertTrue(urls().all { it.isNull }, scope)
             val admin = body(mockMvc.get(ADMIN) { with(admin()) }.andReturn().response)
-            assertTrue(admin["notices"].items().flatMap { it["coupons"].items() }.all { it["pictureUrl"].isNull }, scope)
+            val stored = admin["notices"].items().flatMap { it["coupons"].items() }
+            assertTrue(stored.all { it["pictureUrl"].isNull }, scope)
         }
         // Another kind's takedown leaves the coupon pictures.
         dsl.deleteFrom(OPERATION_FLAGS).execute()
@@ -405,7 +416,10 @@ class CouponApiTest : TacticDbTest() {
     private val start: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MINUTES).minusDays(1)
 
     private fun kst(time: OffsetDateTime): String =
-        time.atZoneSameInstant(ZoneOffset.ofHours(9)).toOffsetDateTime().format(DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mmxxx"))
+        time
+            .atZoneSameInstant(ZoneOffset.ofHours(9))
+            .toOffsetDateTime()
+            .format(DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mmxxx"))
 
     /** A made-up draft: one coupon per code, each with a pyroxene and an `other` reward. */
     private fun draft(

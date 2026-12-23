@@ -120,7 +120,9 @@ class Coupons(
                 val key = coupon.pictureKey
                 val source = coupon.pictureSourceUrl
                 if (key != null && !isPictureKey(key)) refuse(ScheduleReason.INVALID_PICTURE_KEY, "$at/pictureKey")
-                if (source != null && !isHttps(source)) refuse(ScheduleReason.INVALID_SOURCE_URL, "$at/pictureSourceUrl")
+                if (source != null && !isHttps(source)) {
+                    refuse(ScheduleReason.INVALID_SOURCE_URL, "$at/pictureSourceUrl")
+                }
                 if (key == null && source != null) refuse(ScheduleReason.INVALID_VALUE, "$at/pictureKey")
                 if (key != null && source == null) refuse(ScheduleReason.INVALID_VALUE, "$at/pictureSourceUrl")
                 if (errors.size > before) return@mapIndexedNotNull null
@@ -227,7 +229,10 @@ class Coupons(
                     rows.first().sourceUrl!!,
                     rows.first().noticeDate!!.toString(),
                     rows.maxOf { it.createdAt!! }.toInstant(),
-                    rows.map { view(it.code!!, rewards(it), it.startsAt!!, it.endsAt!!, it.pictureKey, it.pictureSourceUrl, pictures) },
+                    rows.map {
+                        val (key, source) = it.pictureKey to it.pictureSourceUrl
+                        view(it.code!!, rewards(it), it.startsAt!!, it.endsAt!!, key, source, pictures)
+                    },
                 )
             }
     }
@@ -244,7 +249,9 @@ class Coupons(
             savedAt,
             notice.coupons
                 .sortedWith(compareBy({ it.startsAt }, { it.code }))
-                .map { view(it.code, it.rewards, it.startsAt, it.endsAt, it.pictureKey, it.pictureSourceUrl, pictures) },
+                .map {
+                    view(it.code, it.rewards, it.startsAt, it.endsAt, it.pictureKey, it.pictureSourceUrl, pictures)
+                },
         )
     }
 

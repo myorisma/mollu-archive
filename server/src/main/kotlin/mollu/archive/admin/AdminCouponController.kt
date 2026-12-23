@@ -62,7 +62,12 @@ class AdminCouponController(
     @ApiResponse(
         responseCode = "400",
         description = "`code`: `couponRejected`, with `errors` (`codeTaken` with the other notice's `sourceUrl`).",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ScheduleAdminProblem::class))],
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
     )
     @ApiResponse(
         responseCode = "403",
@@ -78,13 +83,18 @@ class AdminCouponController(
     @ApiResponse(
         responseCode = "200",
         description =
-            "Saved: every coupon of the same `sourceUrl` was replaced; the marks of a code the save dropped are deleted.",
+            "Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted.",
         content = [MediaContent(schema = Schema(implementation = CouponSaveResponse::class))],
     )
     @ApiResponse(
         responseCode = "400",
         description = "`code`: `couponRejected`, with `errors`. Nothing changed.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ScheduleAdminProblem::class))],
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
     )
     @ApiResponse(
         responseCode = "403",
@@ -122,7 +132,12 @@ class AdminCouponController(
     @ApiResponse(
         responseCode = "404",
         description = "`code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`.",
-        content = [MediaContent(mediaType = PROBLEM_JSON, schema = Schema(implementation = ScheduleAdminProblem::class))],
+        content = [
+            MediaContent(
+                mediaType = PROBLEM_JSON,
+                schema = Schema(implementation = ScheduleAdminProblem::class),
+            ),
+        ],
     )
     @ApiResponse(
         responseCode = "403",
@@ -144,7 +159,12 @@ class AdminCouponController(
     /** The strict mapper refused the body: one error. */
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun unreadableBody(error: HttpMessageNotReadableException): ResponseEntity<ScheduleAdminProblem> =
-        problem(ScheduleAdminProblem.of(ScheduleProblemCode.COUPON_REJECTED, listOf(ScheduleJsonErrors.errorOf(error.cause))))
+        problem(
+            ScheduleAdminProblem.of(
+                ScheduleProblemCode.COUPON_REJECTED,
+                listOf(ScheduleJsonErrors.errorOf(error.cause)),
+            ),
+        )
 
     private fun problem(body: ScheduleAdminProblem): ResponseEntity<ScheduleAdminProblem> =
         ResponseEntity

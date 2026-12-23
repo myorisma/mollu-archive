@@ -67,7 +67,9 @@ object CouponPictureUpload {
                 convert = EventMainPicture::webp,
                 stored = ImageFormat.WEBP,
                 // Re-encoded, so no metadata of the file is stored: the signature is the only check.
-                check = { bytes -> if (format.hasSignature(bytes)) null else "is not a ${format.extension.uppercase()} file" },
+                check = { bytes ->
+                    if (format.hasSignature(bytes)) null else "is not a ${format.extension.uppercase()} file"
+                },
                 pinsSource = true,
             )
         return PictureUpload.run(
