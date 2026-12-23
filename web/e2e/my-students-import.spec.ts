@@ -200,6 +200,12 @@ const brokenLines = (page: Page) =>
         '.mys-table-name, .mys-import-value, .mys-import-tile-word, .mys-import-unknown > span, .dialog-actions > button',
       ),
     ].filter((line) => {
+      // A value holds hidden words for the ear and a tag: its own box says it, one line (a 22px
+      // tag at most) inside the window.
+      if (line.matches('.mys-import-value')) {
+        const value = line.getBoundingClientRect();
+        return value.height > 32 || value.left < box.left || value.right > box.right;
+      }
       const range = document.createRange();
       range.selectNodeContents(line);
       const text = range.getBoundingClientRect();
