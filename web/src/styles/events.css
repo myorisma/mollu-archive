@@ -2,6 +2,8 @@
    the event page's head and its bonus sections. The page is the container the grid asks. */
 .events {
   container: events / inline-size;
+  /* The whole content box, as the 미래시 and 시즌·보스 정보, not the 40rem text column. */
+  max-width: none;
 }
 
 .ev-title {

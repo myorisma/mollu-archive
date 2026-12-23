@@ -111,6 +111,17 @@ async function sideways(page: Page) {
 
 const main = (page: Page) => page.getByRole('main');
 
+/** How many 20rem tracks with 16px gaps fit the width of the first grid that is not the lone hero. */
+const fitting = (page: Page) =>
+  page
+    .locator('.ev-grid:not(.is-lone)')
+    .first()
+    .evaluate((grid) => {
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const gap = Number.parseFloat(getComputedStyle(grid).columnGap);
+      return Math.floor((grid.clientWidth + gap) / (20 * rem + gap));
+    });
+
 /** The columns of the first grid that is not the lone hero. */
 const columns = (page: Page) =>
   page
@@ -147,9 +158,14 @@ for (const theme of THEMES) {
         const size = await box.boundingBox();
         if (size) expect.soft(Math.abs(size.width / size.height - 16 / 9), what).toBeLessThan(0.02);
       }
-      if (width !== 320 && width !== 1280) {
-        const expected = { 390: 1, 1440: 3, 1920: 4 }[width];
+      if (width !== 320) {
+        // 1280 is the borderline width: about 992px of content (1280 − the 240px sidebar − 2 × 24px
+        // side margins), less any scrollbar gutter, and 3 tracks need exactly 3 × 320 + 2 × 16 =
+        // 992px. So its count is worked out from the grid's own width (2 with a 15px gutter, 3
+        // without); the others have room to spare and are fixed (90.7: 4 / 3 / 1).
+        const expected = width === 1280 ? await fitting(page) : { 390: 1, 1440: 3, 1920: 4 }[width];
         expect.soft(await columns(page), `${what}: columns`).toBe(expected);
+        if (width === 1280) expect.soft(expected, `${what}: columns`).toBeGreaterThanOrEqual(2);
       }
       // The lone running event: the hero card side by side from 60rem of content (1280 with the
       // sidebar), a grid card under it.
