@@ -749,7 +749,11 @@ export function setLike(publicId: string, liked: boolean): Promise<LikeResponse>
 /** The logged-in member, or null when nobody is (401). */
 export async function fetchMe(signal?: AbortSignal): Promise<Me | null> {
   const response = await fetch('/api/v1/me', { headers: ACCEPT, signal });
-  if (response.status === 401) return null;
+  if (response.status === 401) {
+    // Read to its end: an unread body keeps the request open in Chromium.
+    await response.text();
+    return null;
+  }
   if (!response.ok) throw await toApiError(response);
   return (await response.json()) as Me;
 }
