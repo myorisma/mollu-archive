@@ -390,7 +390,7 @@ export function PickupPortraits({ students }: { students: ForecastItem['students
       {tab.src ? (
         <img className="pickup-tab" src={tab.src} alt="Pick Up!" onError={tab.fail} />
       ) : (
-        <span className="pickup-tab is-text slant">Pick Up!</span>
+        <span className="pickup-tab is-text pickup-word slant">Pick Up!</span>
       )}
       <StudentPortraits>
         {pickupOrder(students).map((student) => (

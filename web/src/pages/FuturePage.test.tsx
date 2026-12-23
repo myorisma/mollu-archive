@@ -389,6 +389,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       const tab = zone.querySelector('.pickup-tab');
       expect(tab?.tagName).toBe('SPAN');
       expect(tab?.textContent).toBe('Pick Up!');
+      expect(tab?.classList.contains('pickup-word')).toBe(true);
       expect(zone.firstElementChild).toBe(tab);
       const sticker = zone.querySelector('.portrait .pickup-new');
       expect(sticker?.tagName).toBe('SPAN');
