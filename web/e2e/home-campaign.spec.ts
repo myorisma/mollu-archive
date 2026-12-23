@@ -1,0 +1,140 @@
+import { expect, type Page, test } from '@playwright/test';
+import type { ForecastItem, Home } from '../src/api';
+import { item, sampleForecast } from '../src/testing/forecastFixtures';
+import { applyDarkTheme } from './theme-attribute';
+
+// The home 캠페인 panel beside 전술 대회 (direction.md 81, Chromium): side by side from 1280,
+// stacked at 390 and 320; area names on one line, no sideways scroll, and 전술 대회 does not move
+// with the number of campaign rows. Made-up campaigns only.
+
+const THEMES = ['light', 'dark'] as const;
+
+/** Made-up rows: the longest joined area first, two running and the next one. */
+const CAMPAIGNS: Home['campaigns'] = [
+  {
+    areas: ['bounty', 'scrimmage'],
+    multiplier: 3,
+    startsAt: '2026-12-01T19:00:00Z',
+    endsAt: '2026-12-08T18:59:00Z',
+  },
+  {
+    areas: ['schedule', 'scrimmage'],
+    multiplier: 2,
+    startsAt: '2026-11-30T19:00:00Z',
+    endsAt: '2026-12-10T18:59:00Z',
+  },
+  {
+    areas: ['mission_normal'],
+    multiplier: 2,
+    startsAt: '2026-12-08T19:00:00Z',
+    endsAt: '2026-12-15T18:59:00Z',
+  },
+];
+
+const SEASON: ForecastItem = item({
+  group: 'ongoing',
+  kind: 'tactical_challenge',
+  startsAt: '2026-11-25T02:00:00Z',
+  endsAt: null,
+  tacticalChallenge: {
+    season: 12,
+    terrain: 'street',
+    mapKey: null,
+    mapUrl: null,
+    endForecast: false,
+  },
+});
+
+function home(campaigns: Home['campaigns']): Home {
+  return {
+    birthdays: [],
+    updateNotes: [],
+    updateNews: { kr: [], jp: [] },
+    mainStory: { kr: null, jp: null },
+    officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
+    campaigns,
+  };
+}
+
+async function open(page: Page, campaigns: Home['campaigns']): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-12-04T03:00:00Z'));
+  const forecast = sampleForecast();
+  forecast.items.push(SEASON);
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+  await page.route('**/api/v1/home', (route) => route.fulfill({ json: home(campaigns) }));
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: '캠페인' })).toBeVisible({ timeout: 15_000 });
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The two panels' boxes, the area names that wrap or are cut, and the sideways scroll. */
+function measure(page: Page) {
+  return page.evaluate(() => {
+    const box = (name: string) => {
+      const panel = document.querySelector(`[aria-labelledby="${name}"]`) as HTMLElement;
+      const rect = panel.getBoundingClientRect();
+      return {
+        x: Math.round(rect.x),
+        y: Math.round(rect.y + window.scrollY),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      };
+    };
+    const areas = [...document.querySelectorAll<HTMLElement>('.home-camp-area')];
+    window.scrollTo(9999, window.scrollY);
+    const sideways = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return {
+      tactical: box('home-tactical'),
+      campaigns: box('home-campaigns'),
+      wrapped: areas
+        .filter((each) => each.getClientRects().length > 1 || each.offsetHeight > 24)
+        .map((each) => each.textContent),
+      cut: areas
+        .filter((each) => each.scrollWidth > each.clientWidth)
+        .map((each) => each.textContent),
+      sideways,
+    };
+  });
+}
+
+for (const theme of THEMES) {
+  for (const width of [320, 390, 1280, 1920]) {
+    test(`81 at ${width} in ${theme}: 캠페인 beside 전술 대회, one line, no sideways scroll`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.setViewportSize({ width, height: 1000 });
+
+      await open(page, []);
+      const panel = page.getByRole('region', { name: '캠페인' });
+      await expect(panel.locator('.home-slot-none')).toHaveText('일정 없음');
+      const empty = await measure(page);
+      expect(empty.sideways).toBe(0);
+      await page.unrouteAll({ behavior: 'wait' });
+
+      await open(page, CAMPAIGNS);
+      await expect(panel.getByRole('listitem')).toHaveCount(3);
+      const full = await measure(page);
+      console.log(`MEASURE ${width} ${theme}: ${JSON.stringify(full)}`);
+      expect(full.wrapped).toEqual([]);
+      expect(full.cut).toEqual([]);
+      expect(full.sideways).toBe(0);
+      // 전술 대회 stays where it was, whatever the number of rows.
+      expect({ ...full.tactical, height: 0 }).toEqual({ ...empty.tactical, height: 0 });
+
+      if (width >= 1280) {
+        // Side by side, one height (81.1).
+        expect(full.campaigns.y).toBe(full.tactical.y);
+        expect(full.campaigns.x).toBeGreaterThan(full.tactical.x + full.tactical.width);
+        expect(full.campaigns.height).toBe(full.tactical.height);
+        expect(empty.campaigns.height).toBe(empty.tactical.height);
+      } else {
+        // Stacked: 전술 대회, then 캠페인, both full width.
+        expect(full.campaigns.x).toBe(full.tactical.x);
+        expect(full.campaigns.width).toBe(full.tactical.width);
+        expect(full.campaigns.y).toBeGreaterThan(full.tactical.y + full.tactical.height);
+      }
+    });
+  }
+}

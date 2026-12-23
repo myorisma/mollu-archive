@@ -128,7 +128,6 @@ function home(jp: 'three' | 'none' = 'three'): Home {
     updateNotes: [],
     updateNews: news(jp),
     mainStory: { kr: null, jp: null },
-    tacticalChallengeNext: null,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
     campaigns: [],
   };

@@ -550,7 +550,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
       updateNotes: [],
       updateNews: { kr: [], jp: [] },
       mainStory: { kr: null, jp: null },
-      tacticalChallengeNext: null,
+      campaigns: [],
     };
     stubFetch(json(forecast), { '/api/v1/home': () => Response.json(home) });
     const { container } = render(<App />);
@@ -567,9 +567,10 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     openAt('/');
     render(<App />);
     const panel = await screen.findByRole('region', { name: '전술 대회' });
-    const [running, next] = within(panel).getAllByRole('listitem');
-    expect(running.textContent).toContain('시즌 12');
-    expect(next.textContent).toContain('시즌 13');
+    // The running season only (design 81.2).
+    const slots = within(panel).getAllByRole('listitem');
+    expect(slots).toHaveLength(1);
+    expect(slots[0].textContent).toContain('시즌 12');
   });
 
   // Spec 4.1 (user 2026-12-15 "1"): the home has the maintenance line, so the 미래시 draws no

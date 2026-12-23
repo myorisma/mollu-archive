@@ -439,7 +439,7 @@ for (const theme of THEMES) {
               updateNotes: [],
               updateNews: { kr: [], jp: [] },
               mainStory: { kr, jp: LONG_STORIES.original },
-              tacticalChallengeNext: null,
+              campaigns: [],
             },
           }),
         );

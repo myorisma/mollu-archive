@@ -15,6 +15,7 @@ import { useArrivalFocus } from '../useArrivalFocus';
 import { HomeBirthdays, HomeLinks, HomeMainStory, HomeNews, HomeUpdates } from './HomeMonth';
 import {
   HomeBattle,
+  HomeCampaigns,
   HomeHeroes,
   HomePickups,
   HomeTactical,
@@ -180,7 +181,11 @@ function HomeBody({
           {items && (
             <div className="home-left">
               <HomeBattle items={items} now={now} />
-              <HomeTactical items={items} predicted={home?.tacticalChallengeNext} now={now} />
+              {/* 전술 대회 and 캠페인 side by side (design 81.1); 캠페인 needs `GET /home`. */}
+              <div className="home-tac-row">
+                <HomeTactical items={items} now={now} />
+                {home && <HomeCampaigns campaigns={home.campaigns} now={now} />}
+              </div>
             </div>
           )}
           {/* 몰루 아카이브 소식 is bundled: it stays when `GET /home` fails. */}

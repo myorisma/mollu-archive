@@ -9,19 +9,14 @@ import mollu.archive.assets.StoryPictureKind
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.CampaignArea
 import mollu.archive.schedule.CampaignDetails
-import mollu.archive.schedule.ForecastCalculator
-import mollu.archive.schedule.ForecastSource
-import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryDetails
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.MainStoryPictures
 import mollu.archive.schedule.PickupDetails
 import mollu.archive.schedule.ScheduleEntries
 import mollu.archive.schedule.ScheduleEntryInput
-import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleNames
 import mollu.archive.schedule.ScheduleRegion
-import mollu.archive.schedule.TacticalChallengeDetails
 import mollu.archive.schedule.UpdateNoticeView
 import mollu.archive.schedule.UpdateNotices
 import mollu.archive.schedule.entryView
@@ -45,11 +40,6 @@ data class HomeResponse(
     val updateNews: HomeUpdateNews,
     /** The latest main story chapter per region (spec 8, 11.1 v1.210). */
     val mainStory: HomeMainStory,
-    /**
-     * The predicted next 전술 대회 season, from the Japanese season's anchor (plan 2026-12-22 3.2);
-     * null when a confirmed one is to start or it cannot be worked out.
-     */
-    val tacticalChallengeNext: HomeTacticalChallengeNext?,
     /** The official X and YouTube marks of 공식 링크 (spec 8, design standard 74.2). */
     val officialMarks: HomeOfficialMarks,
     /**
@@ -88,13 +78,6 @@ data class HomeMainStoryChapter(
     val startsAt: Instant,
     /** The picture of the entry's `pictureKey`; null when it has none, or it is not uploaded or taken down. */
     val pictureUrl: String?,
-)
-
-data class HomeTacticalChallengeNext(
-    val season: Int,
-    val startsAt: Instant,
-    /** Always `forecast`. */
-    val state: ForecastState,
 )
 
 data class HomeBirthday(
@@ -147,7 +130,7 @@ data class HomeUpdateNote(
 
 /**
  * `GET /api/v1/home` (spec 8, home plan 7): the home's birthdays, game update notes, latest main
- * story chapters and predicted next 전술 대회 season. The open items come from `GET /forecast`.
+ * story chapters and campaigns. The open items come from `GET /forecast`.
  * Anyone may read it, signed in or not.
  */
 @RestController
@@ -161,7 +144,7 @@ class HomeController(
         description =
             "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update " +
                 "notices per server, the latest main story " +
-                "chapter per region, the predicted next 전술 대회 season and the running and next campaigns.",
+                "chapter per region and the running and next campaigns.",
         content = [MediaContent(schema = Schema(implementation = HomeResponse::class))],
     )
     fun home(): HomeResponse = home.home(Instant.now())
@@ -181,7 +164,6 @@ class HomeService(
             updateNotes(entries, rows),
             updateNews(entries, rows),
             mainStory(rows, now),
-            tacticalChallengeNext(now),
             officialMarks(dsl, assets),
             campaigns(rows, now),
         )
@@ -325,25 +307,6 @@ class HomeService(
                     )
                 }
         return HomeMainStory(latest(ScheduleRegion.KR), latest(ScheduleRegion.JP))
-    }
-
-    /**
-     * The 미래시's predicted next 전술 대회 season (plan 2026-12-22-tactical-challenge-jp-forecast
-     * 3.2): from the Japanese season's anchor, never the interval of the Korean seasons. Null when
-     * the 미래시 has none.
-     */
-    private fun tacticalChallengeNext(now: Instant): HomeTacticalChallengeNext? {
-        val item =
-            ForecastCalculator(ForecastSource(dsl).read(now))
-                .calculate()
-                .items
-                .firstOrNull { it.kind == ScheduleKind.TACTICAL_CHALLENGE && it.state == ForecastState.FORECAST }
-                ?: return null
-        return HomeTacticalChallengeNext(
-            season = (item.details as TacticalChallengeDetails).season,
-            startsAt = item.span!!.start,
-            state = ForecastState.FORECAST,
-        )
     }
 
     /**

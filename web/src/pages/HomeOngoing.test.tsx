@@ -8,16 +8,15 @@ import { item, pickup, sampleForecast, student } from '../testing/forecastFixtur
 function stubFetch(
   items: ForecastItem[],
   notes: HomeUpdateNote[] = [],
-  tacticalChallengeNext: Home['tacticalChallengeNext'] = null,
+  campaigns: Home['campaigns'] = [],
 ) {
   const home: Home = {
     birthdays: [],
     updateNotes: notes,
     updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
-    tacticalChallengeNext,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
-    campaigns: [],
+    campaigns,
   };
   const answers: Record<string, () => Response> = {
     '/api/v1/me': notLoggedIn,
@@ -145,10 +144,8 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       slots.map(() => 'plate-tag is-info is-soft is-s is-plain'),
     );
     const tactical = await panel('전술 대회');
-    expect(within(tactical).getAllByRole('listitem').map(said)).toEqual([
-      '전술 대회 일정 없음',
-      '전술 대회 일정 없음',
-    ]);
+    // Design 81.2: one slot, the running season only.
+    expect(within(tactical).getAllByRole('listitem').map(said)).toEqual(['전술 대회 일정 없음']);
   });
 
   it('tells a slot with no card from 일정 없음: what is known, what is missing', async () => {
@@ -188,90 +185,115 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
     expect(said(within(battle).getAllByRole('listitem')[1])).toMatch(/^대결전 예상 /);
   });
 
-  it('draws the running 전술 대회 season and the predicted next one', async () => {
-    stubFetch(
-      [
-        item({
-          group: 'ongoing',
-          kind: 'tactical_challenge',
-          endsAt: '2026-12-23T19:00:00Z',
-          tacticalChallenge: {
-            season: 12,
-            terrain: 'street',
-            mapKey: null,
-            mapUrl: null,
-            endForecast: false,
-          },
-        }),
-      ],
-      [],
-      { season: 13, startsAt: '2026-12-24T02:00:00Z', state: 'forecast' },
-    );
-    render(<App />);
-
-    const tactical = await panel('전술 대회');
-    const [running, next] = within(tactical).getAllByRole('listitem').map(said);
-    expect(running).toMatch(/^12월 24일 04:00까지 8일 남음 전술 대회 /);
-    expect(running).toContain('시즌 12');
-    expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
-    expect(next).toContain('시즌 13');
-  });
-
-  // Plan 2026-12-22-tactical-challenge-jp-forecast 3.4.
-  it('writes 다음 시즌까지 for a 전술 대회 season with no end, and 예상 for a predicted end', async () => {
-    const season = (endsAt: string | null, endForecast: boolean, late = false) =>
+  // Design 81.2, spec 4.1: the running season only, always "다음 시즌까지", no next season.
+  it('draws only the running 전술 대회 season, always until the next one', async () => {
+    const season = (overrides: Partial<ForecastItem>, endForecast = false) =>
       item({
-        late,
-        group: 'ongoing',
         kind: 'tactical_challenge',
         startsAt: '2026-09-08T02:00:00Z',
-        endsAt,
         tacticalChallenge: { season: 11, terrain: null, mapKey: null, mapUrl: null, endForecast },
+        ...overrides,
       });
-    stubFetch([season(null, false)]);
-    render(<App />);
-    let [running, next] = within(await panel('전술 대회'))
-      .getAllByRole('listitem')
-      .map(said);
-    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
-    expect(running).not.toMatch(/남음|오늘/);
-    expect(next).toBe('전술 대회 일정 없음');
-    cleanup();
+    for (const running of [
+      season({ group: 'ongoing', endsAt: null }),
+      season({ group: 'ongoing', endsAt: null, late: true }),
+      season({ group: 'ongoing', endsAt: '2026-12-23T19:00:00Z' }),
+      season({ group: 'ongoing', endsAt: '2026-12-24T02:00:00Z' }, true),
+    ]) {
+      stubFetch([
+        running,
+        season({ group: 'upcoming', state: 'forecast', startsAt: '2026-12-24T02:00:00Z' }),
+      ]);
+      render(<App />);
+      const slots = within(await panel('전술 대회'))
+        .getAllByRole('listitem')
+        .map(said);
+      expect(slots).toHaveLength(1);
+      expect(slots[0]).toMatch(/^다음 시즌까지 전술 대회 /);
+      expect(slots[0]).toContain('시즌 11');
+      expect(slots[0]).not.toMatch(/남음|오늘|늦어지고|예상|12월/);
+      cleanup();
+    }
 
-    // The predicted next start has passed: still 다음 시즌까지, no count.
-    stubFetch([season(null, false, true)]);
+    // No running season: the one slot is 일정 없음, even with a next one coming.
+    stubFetch([season({ group: 'upcoming', startsAt: '2026-12-24T02:00:00Z' })]);
     render(<App />);
-    [running] = within(await panel('전술 대회'))
-      .getAllByRole('listitem')
-      .map(said);
-    expect(running).toMatch(/^다음 시즌까지 전술 대회 /);
-    expect(running).not.toMatch(/남음|오늘|늦어지고/);
-    cleanup();
+    expect(
+      within(await panel('전술 대회'))
+        .getAllByRole('listitem')
+        .map(said),
+    ).toEqual(['전술 대회 일정 없음']);
+    expect(
+      screen.getByRole('region', { name: '전술 대회' }).querySelector('.home-panel-note')
+        ?.textContent,
+    ).toBe('진행 중인 시즌');
+  });
+});
 
-    stubFetch([
-      season('2026-12-24T02:00:00Z', true),
-      item({
-        group: 'upcoming',
-        kind: 'tactical_challenge',
-        state: 'forecast',
-        startsAt: '2026-12-24T02:00:00Z',
-        endsAt: null,
-        tacticalChallenge: {
-          season: 12,
-          terrain: null,
-          mapKey: null,
-          mapUrl: null,
-          endForecast: false,
-        },
-      }),
+describe('the home 캠페인 (direction.md 81.3)', () => {
+  const campaign = (
+    areas: Home['campaigns'][number]['areas'],
+    multiplier: number,
+    startsAt: string,
+    endsAt: string,
+  ) => ({ areas, multiplier, startsAt, endsAt });
+
+  it('draws one dashed 일정 없음 card when nothing runs or comes next', async () => {
+    stubFetch([]);
+    render(<App />);
+    const panelNode = await panel('캠페인');
+    expect(panelNode.querySelector('.home-panel-note')?.textContent).toBe('보상 배수');
+    expect(within(panelNode).queryAllByRole('listitem')).toEqual([]);
+    expect(panelNode.querySelector('.home-slot-none')?.textContent).toBe('일정 없음');
+  });
+
+  it('draws a running campaign: the multiplier, the joined areas, the run and the time left', async () => {
+    // 12월 13일 04:00 to 12월 20일 03:59 in Korea.
+    stubFetch(
+      [],
+      [],
+      [campaign(['bounty', 'scrimmage'], 3, '2026-12-12T19:00:00Z', '2026-12-19T18:59:00Z')],
+    );
+    render(<App />);
+    const rows = within(await panel('캠페인')).getAllByRole('listitem');
+    expect(rows.map(said)).toEqual(['3배 현상수배 · 학원교류회 12월 13일 ~ 12월 20일 4일 남음']);
+    expect(rows[0].querySelector('.home-camp-area')?.getAttribute('title')).toBe(
+      '현상수배 · 학원교류회',
+    );
+    expect(within(rows[0]).queryByRole('link')).toBeNull();
+  });
+
+  it('keeps the order of GET /home, at most 3 rows, "D-n" for the next and hours on the last day', async () => {
+    stubFetch(
+      [],
+      [],
+      [
+        // Made-up end at 23:59 the same Korean day: hours left.
+        campaign(['mission_hard'], 2, '2026-12-13T19:00:00Z', '2026-12-16T14:59:00Z'),
+        campaign(['account_exp'], 2, '2026-12-12T19:00:00Z', '2026-12-20T18:59:00Z'),
+        campaign(['mission_normal'], 3, '2026-12-21T19:00:00Z', '2026-12-26T18:59:00Z'),
+        campaign(['commission'], 2, '2026-12-21T19:00:00Z', '2026-12-27T18:59:00Z'),
+      ],
+    );
+    render(<App />);
+    expect(
+      within(await panel('캠페인'))
+        .getAllByRole('listitem')
+        .map(said),
+    ).toEqual([
+      '2배 임무(Hard) 12월 14일 ~ 12월 16일 12시간 남음',
+      '2배 계정 경험치 12월 13일 ~ 12월 21일 5일 남음',
+      '3배 임무(Normal) 12월 22일 ~ 12월 27일 D-6',
     ]);
+  });
+
+  it('sits beside 전술 대회 in the left column, after it', async () => {
+    stubFetch([]);
     render(<App />);
-    [running, next] = within(await panel('전술 대회'))
-      .getAllByRole('listitem')
-      .map(said);
-    expect(running).toMatch(/^12월 24일까지 예상 8일 남음 전술 대회 /);
-    expect(next).toMatch(/^12월 24일부터 D-8 전술 대회 예상 /);
-    expect(next).toContain('시즌 12');
+    const tactical = await panel('전술 대회');
+    const camp = await panel('캠페인');
+    expect(tactical.parentElement).toBe(camp.parentElement);
+    expect(tactical.nextElementSibling).toBe(camp);
   });
 });
 

@@ -480,6 +480,71 @@
   font-weight: 500;
 }
 
+/* 전술 대회 and 캠페인 side by side, stacked when narrow (81.1). */
+.home-tac-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 24px;
+  min-width: 0;
+}
+
+/* 캠페인 (81.3): one row per running or next campaign, 62.6's row resized for a half panel. */
+.home-camps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-camp {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--kind-pickup);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.home-camp-x {
+  color: color-mix(in srgb, var(--kind-pickup) 35%, var(--ink));
+  font-size: var(--size-md);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.home-camp-what {
+  display: grid;
+  min-width: 0;
+}
+
+.home-camp-area {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.home-camp-run {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.home-camp-left {
+  color: var(--link);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .home-slot-link {
   display: block;
   border-radius: var(--radius-m);
@@ -1175,6 +1240,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* 전술 대회's one slot (81.2). */
+  .home-slots.is-one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .home-battle-row:has(> .home-left):has(> .home-stack:not(:empty)) {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: stretch;
@@ -1194,6 +1264,17 @@
   .home-battle-row > :is(.home-left, .home-stack) > :last-child {
     display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  /* The last row of the left column is 전술 대회 and 캠페인 (81.1): it stays a grid, and each panel
+     fills the row's height, the taller one setting it. */
+  .home-battle-row > .home-left > .home-tac-row {
+    display: grid;
+  }
+
+  .home-tac-row > .home-panel {
+    display: flex;
     flex-direction: column;
   }
 

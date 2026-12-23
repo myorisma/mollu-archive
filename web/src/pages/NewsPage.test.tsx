@@ -40,7 +40,7 @@ function stubFetch() {
         updateNotes: [],
         updateNews: { kr: [], jp: [] },
         mainStory: { kr: null, jp: null },
-        tacticalChallengeNext: null,
+        campaigns: [],
       }),
   };
   vi.stubGlobal(
