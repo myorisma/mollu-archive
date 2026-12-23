@@ -787,16 +787,19 @@ describe('the list, 통계 and the setting (63.3, 63.7)', () => {
     const labels = [...general.querySelectorAll('.rr-stat-pair dt')].map((dt) => dt.textContent);
     expect(labels).toEqual(['픽업 1명당 횟수', '픽업 1명당 청휘석 환산']);
     expect(general.querySelectorAll('.rr-stat-pair dt .visually-hidden')).toHaveLength(2);
-    expect(general.querySelector('.rr-stat-pair div:last-child strong')?.getAttribute('title')).toBe(
-      '모집 1회 = 청휘석 120으로 환산',
-    );
+    expect(
+      general.querySelector('.rr-stat-pair div:last-child strong')?.getAttribute('title'),
+    ).toBe('모집 1회 = 청휘석 120으로 환산');
   });
 
   it('converts from the unrounded average, not the 횟수 shown (95.1)', async () => {
     // 1,400 / 12 = 116.67회, shown 116.7회; 1,400 × 120 / 12 = 14,000, not 116.7 × 120 = 14,004.
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(list({ stats })) });
     await open('/me/recruitment');
-    expect(values(screen.getByRole('region', { name: '일반 확률' }))).toEqual(['116.7회', '14,000']);
+    expect(values(screen.getByRole('region', { name: '일반 확률' }))).toEqual([
+      '116.7회',
+      '14,000',
+    ]);
   });
 
   it('shows "—" twice and no 기준 with no pickup, also for unnamed-only records (95.1)', async () => {

@@ -922,9 +922,9 @@ for (const scheme of ['light', 'dark'] as const)
         ),
       );
       if (width === 320) {
-        expect.soft(per?.y ?? 0, `stacked at ${at}`).toBeGreaterThanOrEqual(
-          (star?.y ?? 0) + (star?.height ?? 0),
-        );
+        expect
+          .soft(per?.y ?? 0, `stacked at ${at}`)
+          .toBeGreaterThanOrEqual((star?.y ?? 0) + (star?.height ?? 0));
       } else {
         expect.soft(per?.y, `side by side at ${at}`).toBe(star?.y);
         expect

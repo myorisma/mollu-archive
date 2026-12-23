@@ -667,6 +667,10 @@ describe('the type', () => {
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
       '.rr-values small: var(--size-2xs)',
+      // 통계 card r2 (95.1): the value labels, the "{n}명 기준", and ★3's one label line.
+      '.rr-stats .rr-stat-pair dt: var(--size-2xs)',
+      '.rr-stats .rr-stat-basis: var(--size-2xs)',
+      '.rr-stat-star dd::before: var(--size-2xs)',
       '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
