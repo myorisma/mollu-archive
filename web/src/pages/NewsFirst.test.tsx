@@ -17,7 +17,7 @@ function stubFetch() {
         updateNotes: [],
         updateNews: { kr: [], jp: [] },
         mainStory: { kr: null, jp: null },
-        tacticalChallengeNext: null,
+        campaigns: [],
       }),
   };
   vi.stubGlobal(
@@ -60,5 +60,8 @@ describe('the first 몰루 아카이브 소식 entry (2026-12-23)', () => {
     expect(within(block).getByRole('link', { name: TITLE }).getAttribute('href')).toBe(
       '/news#2026-12-23-guide',
     );
+    // The fixture answers as `GET /home` does, so 캠페인 is not left on 불러오는 중.
+    const campaigns = screen.getByRole('region', { name: '캠페인' });
+    expect(await within(campaigns).findByText('일정 없음')).toBeTruthy();
   });
 });

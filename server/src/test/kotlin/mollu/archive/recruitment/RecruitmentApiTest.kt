@@ -192,7 +192,8 @@ class RecruitmentApiTest : TacticDbTest() {
             jsonPath("$.stats.records") { value(2) }
             jsonPath("$.stats.general.pulls") { value(115) }
             jsonPath("$.stats.general.pickups") { value(1) }
-            jsonPath("$.stats.gemsSpent") { value(115 * 120) }
+            // The mileage ticket at 70 covered November's pulls 71–80 (old-rule plan 5.3).
+            jsonPath("$.stats.gemsSpent") { value(105 * 120) }
             jsonPath("$.stats.halfSuccesses") { value(1) }
         }
 

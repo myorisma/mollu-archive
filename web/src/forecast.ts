@@ -472,7 +472,7 @@ export type Mark = { item: ForecastItem; at: number; flip: boolean; row: number;
 /**
  * The 8 weeks from this week's Monday in Korea (AI pick): each week's Monday ("12/15") with the
  * month written at the first week of each month, the span's first and last days ("12월 8일",
- * "2월 1일"), today's place, and each lane's bars in start order. A row with no end lasts 14 days,
+ * "2월 1일"), and each lane's bars in start order. A row with no end lasts 14 days,
  * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup has no bar. A
  * 총력전 and a 대결전 that run at once stack in sub-rows of their lane (placeInRows). A main story
  * is a mark in its lane on its release day, none when that day is outside the 8 weeks; [markSpan] is a
@@ -529,7 +529,7 @@ export function timeline(
       ),
     };
   });
-  return { weeks, span, today: place(today), lanes };
+  return { weeks, span, lanes };
 }
 
 /**

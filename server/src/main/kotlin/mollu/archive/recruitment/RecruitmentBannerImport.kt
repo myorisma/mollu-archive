@@ -26,6 +26,11 @@ data class RecruitmentBannerRow(
     val scope: StackScope? = null,
     /** What the draft inferred, for the reviewer; never stored. */
     val check: String? = null,
+    /**
+     * [event] was read against the notice (plan 4.3a): with a null [event], the notice names none.
+     * False: not read yet. File data only; [RecruitmentEventFill] carries a checked event to the database.
+     */
+    val eventChecked: Boolean = false,
 ) {
     fun toInput() = RecruitmentBannerInput(start, end, type, rerun, event, students, scope, source)
 }
