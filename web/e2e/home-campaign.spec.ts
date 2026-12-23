@@ -75,7 +75,10 @@ function measure(page: Page) {
       const rect = panel.getBoundingClientRect();
       return {
         x: Math.round(rect.x),
-        y: Math.round(rect.y + window.scrollY),
+        // From the top of the left column, so a line that settles late above it does not count.
+        y: Math.round(
+          rect.y - (document.querySelector('.home-left') as HTMLElement).getBoundingClientRect().y,
+        ),
         width: Math.round(rect.width),
         height: Math.round(rect.height),
       };
@@ -118,7 +121,12 @@ for (const theme of THEMES) {
       const full = await measure(page);
       console.log(`MEASURE ${width} ${theme}: ${JSON.stringify(full)}`);
       expect(full.wrapped).toEqual([]);
-      expect(full.cut).toEqual([]);
+      // Whole from 390; at 320 the longest joined area may end in "…" with the words in title (81.3).
+      if (width >= 390) expect(full.cut).toEqual([]);
+      await expect(panel.locator('.home-camp-area').first()).toHaveAttribute(
+        'title',
+        '현상수배 · 학원교류회',
+      );
       expect(full.sideways).toBe(0);
       // 전술 대회 stays where it was, whatever the number of rows.
       expect({ ...full.tactical, height: 0 }).toEqual({ ...empty.tactical, height: 0 });
