@@ -7,13 +7,21 @@
  * sidebar, the rail, the top bar and the drawer are the .site-frame block at the end of this file.
  */
 
-/* The footer stays at the bottom of a short screen. */
+/* The footer stays at the bottom of a short screen: the visible height (dvh), so on a phone a short
+   page does not load taller than the screen with its footer below the fold; 100vh where the browser
+   has no dvh. */
 .site {
   --frame: 64rem;
 
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+  .site {
+    min-height: 100dvh;
+  }
 }
 
 /* "본문으로 건너뛰기", the first stop (direction.md 5.1a, 31.1): over the frame's top corner, the
@@ -315,7 +323,7 @@
 .site-footer a {
   color: var(--ink-muted);
   text-decoration: none;
-  transition: color 150ms ease;
+  transition: color 120ms ease;
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;

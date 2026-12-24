@@ -112,6 +112,16 @@ test('the sidebar item takes the page it was pressed on as 보낸 곳', async ({
   await expect(page.locator('.inquiry-row-line').first()).toHaveText(
     '편성 복사 기능이 있으면 좋겠습니다',
   );
+  // The row follows its column (rules §8), not the window: one line once the column is its whole
+  // 40rem, at a 720px window too (the top bar, no sidebar); two lines under it.
+  const summary = page.locator('.inquiry-row summary').first();
+  for (const [width, areas] of [
+    [720, '"kind line date status"'],
+    [375, '"kind . status" "line line line" "date date date"'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(summary, `${width}`).toHaveCSS('grid-template-areas', areas);
+  }
 });
 
 test('a visitor gets the sign-in and the mail address', async ({ page }) => {

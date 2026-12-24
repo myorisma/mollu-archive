@@ -391,11 +391,17 @@
   margin-right: 6px;
   color: var(--ink-muted);
   content: "▸";
-  transition: transform 0.15s;
 }
 
 .home-pickups-next[open] > summary > .home-pickups-title::before {
   transform: rotate(90deg);
+}
+
+/* The turn answers the press in 120ms, and only for those who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-pickups-next > summary > .home-pickups-title::before {
+    transition: transform 120ms;
+  }
 }
 
 .home-pickup-sum {
@@ -453,7 +459,8 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--kc, var(--ink-muted));
-  border-radius: var(--radius-s);
+  /* A schedule row is a card: 8px, as the 미래시 row and the 캠페인 row (rules §3). */
+  border-radius: var(--radius-m);
   background: var(--paper);
 }
 
@@ -1498,7 +1505,8 @@
   }
 }
 
-/* Under 90rem of content (1440): 64px birthday portraits, so the largest month stays one row. */
+/* Under 90rem of content (a window of about 1760px with the sidebar; 1440 is about 70rem): 64px
+   birthday portraits, so the largest month stays one row. */
 @container home (60rem <= inline-size < 90rem) {
   .home-birthdays .portrait-list {
     --portrait-width: 4rem;
