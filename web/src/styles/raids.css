@@ -350,7 +350,7 @@
   margin-top: var(--space-6);
 }
 
-/* The 시즌 dated list (88.6 "Boss page layout"): three lines under 46rem of the section, one grid
+/* The 시즌 dated list (88.6 "Boss page layout"): three lines up to 46.125rem of the section, one grid
    row under a header row from there. A forecast is the dashed --fog row, as the list's cards. */
 .raid-dated {
   margin: var(--space-3) 0 0;
@@ -402,7 +402,7 @@
   white-space: nowrap;
 }
 
-/* Lines 2 and 3 under 46rem: each run on its own line, its label before it. */
+/* Lines 2 and 3 up to 46.125rem: each run on its own line, its label before it. */
 .raid-dated-jp,
 .raid-dated-kr {
   display: flex;
@@ -429,12 +429,13 @@
   display: none;
 }
 
-@container seasons (inline-size >= 46rem) {
+@container seasons (inline-size >= 46.125rem) {
   .raid-dated-head,
   .raid-dated-row {
     display: grid;
     /* The widest dates fit at the minimums: a cross-year Japan run (188.5px) and a cross-year
-       forecast with 예상 (226.4px), so the grid starts at 46rem, their sum with the padding. */
+       forecast with 예상 (226.4px). Their sum with the padding is 46rem; the dashed forecast row's
+       two 1px borders make it 46.125rem. */
     grid-template-columns: 8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr);
     align-items: center;
     gap: 0;

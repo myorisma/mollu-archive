@@ -3332,9 +3332,9 @@ describe('the design follow-ups of 2026-12-24', () => {
     ).toBe('0');
   });
 
-  it("lays the boss page's dated list out as a grid from 46rem, at design's column minimums (PR 504)", () => {
+  it("lays the boss page's dated list out as a grid from 46.125rem, at design's column minimums (PR 504)", () => {
     const grid = onlyRule('.raid-dated-head, .raid-dated-row', [
-      '@container seasons (inline-size >= 46rem)',
+      '@container seasons (inline-size >= 46.125rem)',
     ]);
     expect([grid.get('display'), grid.get('grid-template-columns')]).toEqual([
       'grid',
