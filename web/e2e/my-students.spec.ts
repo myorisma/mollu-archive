@@ -297,6 +297,35 @@ test('the floating 필터 및 정렬 button leaves the footer whole at the page 
   }
 });
 
+test('with the selection bar up, the footer still ends above the bar and the button (84.4)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveSelect(page);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/me/students');
+    await expect(main(page).locator('.mys-card')).toHaveCount(12);
+    await main(page).locator('.mys-select').click();
+    await main(page).locator('.mys-card-button').first().click();
+    const bar = main(page).getByRole('region', { name: '선택한 학생' });
+    await expect(bar).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const found = await bar.evaluate((root) => {
+      const last = document.querySelector('.site-footer')?.lastElementChild;
+      const float = document.querySelector('.mys-float');
+      if (!last || !float) throw new Error('no footer or button');
+      const bottom = last.getBoundingClientRect().bottom;
+      return {
+        bar: root.getBoundingClientRect().top - bottom,
+        button: float.getBoundingClientRect().top - bottom,
+      };
+    });
+    expect(found.bar, `footer under the bar at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(found.button, `footer under the button at ${width}`).toBeGreaterThanOrEqual(0);
+  }
+});
+
 /** The longest real names (direction.md 43.5, 32.11): whole names and costumes. */
 const LONG_NAMES = [
   '미사카 미코토',
