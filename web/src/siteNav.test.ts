@@ -81,6 +81,7 @@ describe('SITE_NAV', () => {
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
       '/raids',
       '/stories/events',
+      '/coupons',
     ]);
     expect(items.filter((item) => item.beta && item.comingSoon)).toEqual([]);
   });
@@ -109,6 +110,8 @@ describe('comingSoonScreens', () => {
     expect(screens.some((each) => each.startsWith('/future '))).toBe(false);
     // 시즌·보스 정보 has its screen (direction.md 88).
     expect(screens.some((each) => each.startsWith('/raids '))).toBe(false);
+    // 쿠폰 has its screen (direction.md 89).
+    expect(screens.some((each) => each.startsWith('/coupons '))).toBe(false);
     expect(screens).toContain('/me/raids member 이 화면은 준비 중입니다.');
     expect(screens.some((line) => line.startsWith('/me/students '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/students '))).toBe(false);
@@ -120,7 +123,7 @@ describe('comingSoonScreens', () => {
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
-    expect(screens).toHaveLength(6);
+    expect(screens).toHaveLength(5);
   });
 });
 

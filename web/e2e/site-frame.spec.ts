@@ -46,6 +46,20 @@ const stopsOf = (page: Page) =>
       .map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim()),
   );
 
+/**
+ * The width a fixed box's 100% is while the drawer is open: the window less the scrollbar's room,
+ * which the stable gutter keeps although the page does not scroll.
+ */
+const fixedRoom = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 100%';
+    document.body.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
+
 async function boxOf(page: Page, selector: string) {
   return page
     .locator(selector)
@@ -258,8 +272,15 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe(
     'hidden',
   );
+  // 3.5rem short of the screen (at most 22.5rem), so 56px of scrim stay to tap it closed.
+  const room = await fixedRoom(page);
   const box = await boxOf(page, '.frame-drawer-dialog');
-  expect(box).toEqual({ x: 0, y: 0, width: 360, height: 800 });
+  expect({ ...box, width: Math.round(box.width) }).toEqual({
+    x: 0,
+    y: 0,
+    width: Math.min(room - 56, 360),
+    height: 800,
+  });
   // The head: × at the right end, the logo centred in the room left of it (31.3).
   const drawerHead = await boxOf(page, '.frame-drawer-head');
   const close = await boxOf(page, '.frame-drawer-close');
@@ -321,9 +342,10 @@ test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', a
   await page.keyboard.press('Escape');
   await closed();
 
-  // The scrim: beside the 360px drawer, short of the scrollbar's room, which it leaves undimmed.
+  // The scrim: beside the drawer, short of the scrollbar's room, which it leaves undimmed.
   await menuButton(page).click();
-  await page.mouse.click((360 + (await pageWidth(page))) / 2, 400);
+  const edge = (await boxOf(page, '.frame-drawer-dialog')).width;
+  await page.mouse.click((edge + (await pageWidth(page))) / 2, 400);
   await closed();
 
   await menuButton(page).click();
@@ -368,6 +390,44 @@ test('a failed logout in the drawer leaves it open, with the band in its foot', 
   });
 });
 
+// direction.md 31.3, 5.1: the scrim beside the drawer is a 44px target or more at every phone
+// width, 320 included, where a 22.5rem drawer used to cover the whole screen.
+for (const width of [320, 360, 375, 390]) {
+  test(`at ${width} the drawer leaves at least 56px of scrim, and a tap there closes it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/future');
+    await menuButton(page).click();
+    const drawer = drawerOf(page);
+    await expect(drawer).toBeVisible();
+    const room = await fixedRoom(page);
+    const box = await boxOf(page, '.frame-drawer-dialog');
+    expect(room - (box.x + box.width)).toBeGreaterThanOrEqual(56);
+    await expectFits(page, width, 'the drawer');
+    // Inside the drawer's own scroll box too, which the page's measure cannot see: nothing runs
+    // past its width, and each tile's word stays on one line.
+    const panel = drawer.locator('.frame-drawer');
+    const overflow = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const tiles = await drawer.locator('[data-group="top"] a .frame-word').evaluateAll((labels) =>
+      labels.map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return {
+          text: label.textContent,
+          lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
+          cut: label.scrollWidth > label.clientWidth,
+        };
+      }),
+    );
+    expect(tiles.length).toBe(4);
+    for (const tile of tiles) expect(tile, tile.text ?? '').toMatchObject({ lines: 1, cut: false });
+    await page.mouse.click((box.x + box.width + room) / 2, 400);
+    await expect(drawer).toBeHidden();
+  });
+}
+
 test('the drawer at 768, and in dark', async ({ page }) => {
   await applyDarkTheme(page);
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -396,7 +456,7 @@ test('the sidebar is the panel with look C, and A is the same markup without the
 
   // C: the four top items are 2×2 tiles, 68px high, two in a row.
   const top = side.locator('[data-group="top"] a');
-  await expect(top).toHaveText(['홈', '미래시', '학생부', '쿠폰']);
+  await expect(top).toHaveText(['홈', '미래시', '학생부', /^쿠폰/]);
   const boxes = await top.evaluateAll((links) =>
     links.map((link) => {
       const { x, y, height } = link.getBoundingClientRect();
@@ -900,8 +960,8 @@ for (const role of ['guest', 'member'] as const) {
   });
 }
 
-// The beta tag on a tile (direction.md 86.3): no menu item is flagged yet, so the markup SiteFrame
-// renders for a beta item is put into a real tile, and its place is measured.
+// The beta tag on a tile (direction.md 86.3): 쿠폰, the fourth top tile, is built in beta; its real
+// tag is measured.
 for (const [width, inDrawer] of [
   [1920, false],
   [390, true],
@@ -973,17 +1033,10 @@ for (const [width, inDrawer] of [
               : null,
         };
       });
-    const before = await measure();
-    await scope.evaluate((root) => {
-      const tile = root.querySelectorAll('[data-group="top"] a')[3];
-      tile.querySelector('.frame-word')?.classList.add('frame-label');
-      tile.insertAdjacentHTML(
-        'beforeend',
-        '<span class="frame-beta"><span class="plate-tag is-info is-soft is-s is-plain" aria-hidden="true"><span class="plate-tag-word">beta</span></span></span>',
-      );
-    });
+    await expect(scope.locator('[data-group="top"] a').nth(3)).toHaveAccessibleName(
+      /^쿠폰 ?, beta$/,
+    );
     const after = await measure();
-    expect(after.iconTop).toBe(before.iconTop);
     expect(after.iconTop).toBe(after.neighbourIconTop);
     expect(after.hitsIcon).toBe(false);
     expect(after.hitsLabel).toBe(false);
@@ -997,7 +1050,8 @@ for (const [width, inDrawer] of [
 }
 
 // The beta tag on a real item (direction.md 86.3): the menu rows built in beta, and 메인 스토리,
-// still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark.
+// still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark. 쿠폰
+// is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its shape.
 const BETA_ROWS = ['시즌·보스 정보', '이벤트 스토리'];
 for (const theme of ['light', 'dark'] as const) {
   for (const [width, inDrawer] of [
@@ -1049,4 +1103,37 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(soon.locator('.frame-beta')).toHaveCount(0);
     });
   }
+}
+
+// The toast mark (direction.md 65.4, 2.3): its glyph is a graphic that carries the meaning, so 3:1
+// on its disc in both themes; a white glyph on the dark theme's pale discs was 1.7:1 and 2.0:1.
+for (const theme of ['light', 'dark'] as const) {
+  test(`the toast check and "!" stand out 3:1 on their discs, in ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.goto('/future');
+    const ratios = await page.evaluate(() => {
+      const rgb = (text: string) => (text.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const luminance = (text: string) => {
+        const [r, g, b] = rgb(text).map((part) => {
+          const c = part / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return ['toast', 'toast is-error'].map((kind) => {
+        const toast = document.createElement('div');
+        toast.className = kind;
+        const mark = document.createElement('span');
+        mark.className = 'toast-mark';
+        toast.append(mark);
+        document.body.append(toast);
+        const disc = luminance(getComputedStyle(mark).backgroundColor);
+        const glyph = luminance(getComputedStyle(mark, '::before').backgroundColor);
+        toast.remove();
+        const [light, dark] = [disc, glyph].sort((a, b) => b - a);
+        return (light + 0.05) / (dark + 0.05);
+      });
+    });
+    for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+  });
 }

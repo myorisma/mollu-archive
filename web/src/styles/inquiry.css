@@ -107,8 +107,10 @@
   margin: 0;
 }
 
-/* 보낸 문의 (66.3): one raised surface, hairlines between rows. */
+/* 보낸 문의 (66.3): one raised surface, hairlines between rows. The rows' line follows its width
+   (rules §8: the content box, not the window). */
 .inquiry-sent {
+  container: inquiry-sent / inline-size;
   display: grid;
   gap: var(--space-3);
 }
@@ -127,7 +129,8 @@
   border-top: 1px solid var(--line);
 }
 
-/* Under 48rem two lines: the tag and the status, then the first line with the date under it. */
+/* Under a 40rem column two lines: the tag and the status, then the first line with the date
+   under it. */
 .inquiry-row summary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -146,7 +149,8 @@
   display: none;
 }
 
-@media (width >= 48rem) {
+/* The whole 40rem column (66.2): one line. */
+@container inquiry-sent (inline-size >= 40rem) {
   .inquiry-row summary {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-areas: "kind line date status";

@@ -2,6 +2,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
+// Not served in the 2026-12-24 release (user: "오늘은 빼기"); the stage-preset version brings it back.
+test.skip(true, 'the 보물찾기 simulator is not routed in this release');
+
 // 보물찾기 시뮬레이터, the manual board (docs/design/direction.md 92.3, checks 92.5): a 9 × 5 board
 // with three made-up item kinds, at 1920, 1440, 1280, 390 and 320 in light and dark. With
 // MOLLU_SHOTS_DIR set, each width and theme is taken into that folder for the review by eye.

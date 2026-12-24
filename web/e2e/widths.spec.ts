@@ -28,6 +28,7 @@ const ROUTES: { path: string; viewer: Viewer }[] = [
   { path: '/inquiry', viewer: 'guest' },
   { path: '/references', viewer: 'guest' },
   { path: '/news', viewer: 'guest' },
+  { path: '/coupons', viewer: 'guest' },
   { path: '/students', viewer: 'guest' },
   { path: `/students/${STUDENT_ID}`, viewer: 'guest' },
   { path: '/tactics', viewer: 'guest' },

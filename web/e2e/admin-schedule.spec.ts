@@ -248,27 +248,21 @@ test('a picked other-region chapter picture keeps its long key on one line at 39
   }
 });
 
-// The 업데이트 소식 form's 서버 choice (design 51.2): native radios beside their names, not the
-// text-field box of the input family, at a phone and a desktop width.
+// The 업데이트 소식 form's 서버 choice (rules §9, 51.2c): the plate radio row, each part a 44px
+// press on one row, at a phone and a desktop width.
 for (const width of [390, 1440]) {
-  test(`the 업데이트 소식 서버 radios keep their native size at ${width}`, async ({ page }) => {
+  test(`the 업데이트 소식 서버 is a plate radio row at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
     await page.goto('/admin/schedule');
     const servers = page.getByRole('group', { name: '서버', exact: true });
     await expect(servers.getByRole('radio')).toHaveCount(2);
-    for (const name of ['한국', '일본']) {
-      const radio = servers.getByRole('radio', { name });
-      const box = await radio.boundingBox();
-      expect(box?.width).toBeLessThan(40);
-      expect(box?.height).toBeLessThan(40);
-      // The name sits right beside its radio, not across the form.
-      const gap = await radio.evaluate((input) => {
-        const range = document.createRange();
-        range.selectNode(input.nextSibling as Node);
-        return range.getBoundingClientRect().left - input.getBoundingClientRect().right;
-      });
-      expect(gap).toBeLessThan(24);
-    }
+    const parts = servers.locator('.segments.is-plate > .segment');
+    await expect(parts).toHaveCount(2);
+    const boxes = await parts.evaluateAll((each) =>
+      each.map((part) => part.getBoundingClientRect()).map(({ top, height }) => ({ top, height })),
+    );
+    for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(boxes[0].top).toBe(boxes[1].top);
   });
 }

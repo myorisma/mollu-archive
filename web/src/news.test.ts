@@ -103,7 +103,7 @@ const APPROVED_FIRST = `**몰루 아카이브에서 할 수 있는 것**
 - 지금은 새 가입을 받지 않아요. 가입이 열리면 소식으로 알릴게요.
 
 **준비 중이에요**
-- 시즌·보스 정보, 메인 스토리, 이벤트 스토리, 쿠폰
+- 메인 스토리
 `;
 
 describe('the first entry (2026-12-23)', () => {
@@ -116,5 +116,41 @@ describe('the first entry (2026-12-23)', () => {
       lines.push('', `**${group.name}**`, ...group.lines.map((line) => `- ${line}`));
     }
     expect(`${lines.join('\n')}\n`).toBe(APPROVED_FIRST);
+  });
+});
+
+// The 2026-12-24 update news as the user approved it ("이대로 확정"), in the same shape as above.
+const APPROVED_1224 = `**12월 24일 업데이트**
+
+**새로 생겼어요 (beta)**
+- 시즌·보스 정보(beta): 총력전·대결전 시즌 일정과 보스별 정보를 한곳에서 볼 수 있어요.
+- 이벤트 스토리(beta): 이벤트 목록과 이벤트마다 보너스 학생을 볼 수 있어요.
+- 쿠폰(beta): 지금 쓸 수 있는 쿠폰 코드를 보고, 등록한 쿠폰을 표시해 둘 수 있어요.
+
+**내 모집 기록**
+- 11월 10일 이후 배너는 모집 횟수만 적으면 기간마다 사용한 청휘석과 남은 티켓이 자동으로 계산돼요.
+- 계산이 실제와 다르면 기간마다 직접 고칠 수 있어요.
+- 학생을 이름으로 찾아 넣고, 반천장 실패는 자동으로 세어 줘요.
+- 통계에서 픽업 1명당 사용한 청휘석을 볼 수 있어요.
+
+**내 학생**
+- 필터가 학생부와 같아져서 모집 유형·지형 적성·학교·무기 종류로도 고를 수 있어요.
+- 여러 학생을 한 번에 등록하거나 뺄 수 있고, 학생을 누르면 성급·전무를 바로 고칠 수 있어요.
+- 몰루로그에서 가져올 때 지금보다 낮아지는 값은 그대로 둘 수 있어요.
+
+**학생부**
+- 학생 상세 화면을 보기 쉽게 정리했어요.
+`;
+
+describe('the 2026-12-24 update entry', () => {
+  it('is the approved text, word for word', () => {
+    const entry = NEWS.find((each) => each.id === '2026-12-24-update');
+    if (entry?.kind !== 'notice') throw new Error('no 2026-12-24-update notice');
+    expect(entry.date).toBe('2026-12-24');
+    const lines = [`**${entry.title}**`, ...entry.body];
+    for (const group of entry.groups ?? []) {
+      lines.push('', `**${group.name}**`, ...group.lines.map((line) => `- ${line}`));
+    }
+    expect(`${lines.join('\n')}\n`).toBe(APPROVED_1224);
   });
 });
