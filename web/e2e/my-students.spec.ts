@@ -609,18 +609,23 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     await expect.poll(cues, 'at 1280').toEqual({ start: null, end: END, lines: true });
     for (const width of [1440, 1920]) {
       await page.setViewportSize({ width, height: 1080 });
+      // The 40 long names make the table 25px wider than the 1121px column at 1440 (98.1: the
+      // one-line stars cost width); 1920 still fits whole.
       await expect
-        .poll(cues, `a table that fits, ${width}`)
-        .toEqual({ start: null, end: null, lines: true });
-      expect(await box.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
-      expect(await page.locator('.mys-main').evaluate((e) => e.clientWidth)).toBe(1088);
+        .poll(cues, `a table with long names, ${width}`)
+        .toEqual({ start: null, end: width === 1440 ? END : null, lines: true });
+      expect((await box.evaluate((e) => e.scrollWidth - e.clientWidth)) > 0).toBe(width === 1440);
+      // 1136 at 1440, less the 15px of a classic scroll bar when the page has one.
+      const main = await page.locator('.mys-main').evaluate((e) => e.clientWidth);
+      if (width === 1440) expect([1121, 1136]).toContain(main);
+      else expect(main).toBe(1152);
     }
     const column = () =>
       page.locator('.mys-body').evaluate((body) => {
         const [main, side] = [...body.children].map((each) => each.getBoundingClientRect());
         return { width: main.width, gap: side.left - main.right };
       });
-    expect(await column(), 'the column of the table').toEqual({ width: 1088, gap: 24 });
+    expect(await column(), 'the column of the table').toEqual({ width: 1152, gap: 24 });
     await sidePanel(page).getByRole('button', { name: '간략히' }).click();
     await expect(main(page).locator('.mys-card-button').first()).toBeVisible();
     expect(await column(), 'the column of the cards').toEqual({ width: 1026, gap: 24 });
