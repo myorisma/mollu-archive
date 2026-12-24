@@ -3387,6 +3387,16 @@ describe('the design follow-ups of 2026-12-24', () => {
     ).toBe('0');
   });
 
+  it("lays the boss page's dated list out as a grid from 46rem, at design's column minimums (PR 504)", () => {
+    const grid = onlyRule('.raid-dated-head, .raid-dated-row', [
+      '@container seasons (inline-size >= 46rem)',
+    ]);
+    expect([grid.get('display'), grid.get('grid-template-columns')]).toEqual([
+      'grid',
+      '8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr)',
+    ]);
+  });
+
   it('never hides the 「회」 unit of a pull field (after PR 425)', () => {
     const hidden = RULES.filter(
       (rule) => rule.selector.includes('.rr-unit') && rule.declarations.get('display') === 'none',
