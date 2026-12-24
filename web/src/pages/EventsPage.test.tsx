@@ -111,12 +111,8 @@ describe('the list (90.1)', () => {
     expect(within(main).queryByRole('button', { name: '더 보기' })).toBeNull();
     // The button is gone: the focus goes to the first card it brought (59.1), not to the body.
     expect(document.activeElement).toBe(within(cards('지난 이벤트')[12]).getByRole('link'));
-    // The foot link is a 44px text action.
-    expect(
-      within(main)
-        .getByRole('link', { name: '보물찾기 시뮬레이터' })
-        .classList.contains('text-action'),
-    ).toBe(true);
+    // No 보물찾기 link in this release (user, 2026-12-24: the preset version brings it back).
+    expect(within(main).queryByRole('link', { name: '보물찾기 시뮬레이터' })).toBeNull();
   });
 
   it('says so when there are no events, and offers 다시 불러오기 on a failure', async () => {
@@ -211,6 +207,12 @@ describe('the event page (90.2, 90.3)', () => {
       within(main)
         .getAllByRole('heading', { level: 2 })
         .map((h) => h.textContent),
+    ).toEqual(['재화 1', '가짜 재화']);
+    // Cut with "…" on a narrow page: the whole heading, the fallback too, is in its title.
+    expect(
+      within(main)
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.getAttribute('title')),
     ).toEqual(['재화 1', '가짜 재화']);
     const first = screen.getByRole('region', { name: '재화 1' });
     expect(
