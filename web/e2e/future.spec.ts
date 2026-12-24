@@ -2545,12 +2545,13 @@ test('at 390 the home band with one student draws no shade', async ({ page }) =>
 });
 
 test('at 390 the home band’s shade stops above a classic scrollbar', async ({ page }) => {
-  // Headless engines hide the scrollbar: a classic 15px one, drawn by the page.
+  // Headless engines hide the scrollbar, styled or not: a 15px bottom border stands in for the
+  // room a classic one takes, as both sit under the scroller's client box (offsetHeight less
+  // clientHeight).
   await page.addInitScript(() =>
     document.addEventListener('DOMContentLoaded', () => {
       const style = document.createElement('style');
-      style.textContent =
-        '.home-pickups-scroll::-webkit-scrollbar { height: 15px } .home-pickups-scroll::-webkit-scrollbar-thumb { background: gray }';
+      style.textContent = '.home-pickups-scroll { border-bottom: 15px solid gray }';
       document.head.append(style);
     }),
   );
@@ -2567,7 +2568,7 @@ test('at 390 the home band’s shade stops above a classic scrollbar', async ({ 
       barTop: scroller.getBoundingClientRect().top + scroller.clientHeight,
     };
   });
-  expect(m.bar, 'a classic scrollbar takes room').toBeGreaterThan(0);
+  expect(m.bar, 'the stand-in takes room').toBeGreaterThanOrEqual(15);
   expect(m.bottom).toBe(`${m.bar}px`);
   expect(Math.abs(m.shadeFoot - m.barTop)).toBeLessThan(1);
 });
