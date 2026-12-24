@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from 'react';
+import { ApiError, type EventDetail, fetchEvent, fetchStudents, type Student } from '../api';
+import { GoHome } from '../components/Guards';
+import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
+import { RunTag, Tag } from '../components/Tag';
+import {
+  bonusLabel,
+  bonusStudents,
+  currencySource,
+  currencyTitle,
+  drawnCurrencies,
+  eventTitle,
+  fullPeriodLabel,
+} from '../events';
+import { splitEventName } from '../forecast';
+import { useArrivalFocusOnData } from '../useArrivalFocus';
+import { EventArt, EventsFailed } from './EventsPage';
+
+type Answer =
+  | { status: 'loaded'; event: EventDetail; students: Student[] }
+  | { status: 'missing' }
+  | { status: 'failed' };
+
+/**
+ * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
+ * a line per run, then one section per currency with its bonus students. An unknown or unreadable
+ * ID is the site's not-found answer (home with its notice). The student list gives the names and
+ * pictures; without it each student is "학생 {ID}" with the drawn shape.
+ */
+export function EventPage({ eventId }: { eventId: string }) {
+  const id = /^\d{1,9}$/.test(eventId) ? Number(eventId) : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  useArrivalFocusOnData(heading, answer?.status === 'loaded');
+  const [reloads, setReloads] = useState(0);
+  // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (answer?.status !== 'loaded' || !retried.current) return;
+    retried.current = false;
+    heading.current?.focus();
+  }, [answer]);
+
+  // [reloads] is in the list to ask again after a failure.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  useEffect(() => {
+    if (id === null) return;
+    const controller = new AbortController();
+    Promise.all([
+      fetchEvent(id, controller.signal),
+      fetchStudents(controller.signal).then(
+        (list) => list.students,
+        () => [],
+      ),
+    ])
+      .then(([event, students]) => {
+        if (!controller.signal.aborted) setAnswer({ status: 'loaded', event, students });
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        setAnswer({
+          status: error instanceof ApiError && error.status === 404 ? 'missing' : 'failed',
+        });
+      });
+    return () => controller.abort();
+  }, [id, reloads]);
+
+  if (id === null || answer?.status === 'missing') return <GoHome notice="missing" />;
+  if (answer?.status !== 'loaded')
+    return (
+      <div className="events">
+        <title>이벤트 스토리 · 몰루 아카이브</title>
+        <div className="ev-title">
+          <h1 ref={heading} tabIndex={-1}>
+            이벤트 스토리
+          </h1>
+          <Tag tone="info" look="soft" size="s">
+            beta
+          </Tag>
+        </div>
+        {answer === null ? (
+          <p role="status">불러오는 중입니다.</p>
+        ) : (
+          <EventsFailed
+            onRetry={() => {
+              retried.current = true;
+              heading.current?.focus();
+              setAnswer(null);
+              setReloads((count) => count + 1);
+            }}
+          />
+        )}
+      </div>
+    );
+
+  const { event, students } = answer;
+  const name = eventTitle(event);
+  const { main, subtitle } = splitEventName(name);
+  const currencies = drawnCurrencies(event.currencies);
+  return (
+    <div className="events ev-page">
+      <title>{`${name} · 몰루 아카이브`}</title>
+      <div className="ev-head">
+        <EventArt event={event} />
+        <div className="ev-head-text">
+          <div className="ev-title">
+            {/* The main name; the subtitle is the line under the row (77: two lines, each one). */}
+            <h1 ref={heading} tabIndex={-1} className="ev-line" title={name}>
+              {main}
+            </h1>
+            <Tag tone="info" look="soft" size="s">
+              beta
+            </Tag>
+          </div>
+          {subtitle && (
+            <p className="ev-line is-sub" title={name}>
+              {subtitle}
+            </p>
+          )}
+          <ul className="ev-runs">
+            {event.runs.map((run) => (
+              <li
+                key={`${run.runType}-${run.global?.startsAt ?? run.jp?.startsAt}`}
+                className="ev-run"
+              >
+                <RunTag run={run.runType} size="m" />
+                {run.global ? (
+                  <span>{fullPeriodLabel(run.global)}</span>
+                ) : (
+                  run.jp && <span>일본 {fullPeriodLabel(run.jp)}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      {currencies.length === 0 ? (
+        <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
+      ) : (
+        currencies.map((currency) => (
+          <section
+            key={currency.itemId}
+            className="ev-currency"
+            aria-labelledby={`ev-currency-${currency.itemId}`}
+          >
+            <h2 id={`ev-currency-${currency.itemId}`}>{currencyTitle(currency)}</h2>
+            <StudentPortraits>
+              {bonusStudents(currency, students).map((student) => (
+                <StudentPortrait
+                  key={student.id}
+                  name={student.name}
+                  collectionUrl={student.collectionUrl}
+                  imageUrl={student.imageUrl}
+                  size="list"
+                  caption={
+                    <span className="ev-bonus">
+                      <Tag tone="info" look="soft" size="s">
+                        {bonusLabel(student.bonusBp)}
+                      </Tag>
+                    </span>
+                  }
+                />
+              ))}
+            </StudentPortraits>
+            <p className="ev-source">{currencySource(currency)}</p>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}

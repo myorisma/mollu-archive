@@ -1,0 +1,280 @@
+/* 이벤트 스토리 (direction.md 90.1–90.3): the list's card grid, the lone running event's hero card,
+   the event page's head and its bonus sections. The page is the container the grid asks. */
+.events {
+  container: events / inline-size;
+  /* The whole content box, as the 미래시 and 시즌·보스 정보, not the 40rem text column. */
+  max-width: none;
+}
+
+.ev-title {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.page .ev-title > h1 {
+  min-width: 0;
+  margin: 0;
+}
+
+.ev-section + .ev-section {
+  margin-top: var(--space-6);
+}
+
+/* Vertical cards on the grid of the rules §8 exception: at least 19rem (304px, design, so a 1280
+   window keeps 3 columns with a 15px scrollbar) and at most 4 a row: 4 / 3 / 3 / 1 at
+   1920 / 1440 / 1280 / 390. */
+.ev-grid {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(19rem, (100% - 3 * var(--space-4)) / 4)), 1fr)
+    );
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-card {
+  min-width: 0;
+}
+
+/* A lone running event under 60rem: one card at most 40rem wide, no empty track beside it (rules
+   §8); full width on a phone. From 60rem it is the hero below. */
+.ev-grid.is-lone {
+  grid-template-columns: minmax(0, 40rem);
+}
+
+/* The whole card is the link: a card, not a raised section, so 8px and the surface ring. */
+.ev-card-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--surface-edge);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  box-shadow: var(--shadow-surface);
+  color: var(--ink);
+  transition: background-color 120ms;
+}
+
+.ev-card-link:hover {
+  background: var(--fog);
+}
+
+.ev-card-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Every picture in one 16:9 box: the key art fills it, the banner whole on --fog, or the fallback
+   card (5.14) inside it. */
+/* The box alone sets its size: no padding (aspect-ratio would then size only the content box) and
+   no shrinking in the card's column; what is inside is laid over it and cannot push it. */
+.ev-art {
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--fog);
+}
+
+.ev-art > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ev-art.is-banner > img {
+  inset: var(--space-3);
+  width: calc(100% - 2 * var(--space-3));
+  height: calc(100% - 2 * var(--space-3));
+  object-fit: contain;
+}
+
+.ev-fallback {
+  position: absolute;
+  inset: var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  /* --sky to --fog, the sky softened so --ink reads on it in both themes. */
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sky) 35%, var(--fog)), var(--fog));
+}
+
+.ev-art .ev-enter {
+  flex: none;
+  width: auto;
+  height: 70%;
+  object-fit: contain;
+}
+
+.ev-fallback-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  text-align: center;
+}
+
+.ev-card-text {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+/* The name on two lines (77): the main name, then the subtitle; each one line with "…". */
+.ev-name {
+  display: grid;
+  min-width: 0;
+}
+
+.ev-line {
+  overflow: hidden;
+  font-size: var(--size-md);
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ev-line.is-sub {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+}
+
+.ev-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-more {
+  margin: var(--space-4) 0 0;
+}
+
+.ev-foot {
+  margin: var(--space-6) 0 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+/* A lone running event: the hero card of rules §8, at most 80rem, the picture at the left (at most
+   40rem), the facts at the right in one column (rows at most 28rem). From 60rem of content (90.1
+   says 64rem; 60rem is the home hero's threshold), so a 1280 window with the sidebar, about 62rem
+   of content, gets it too. */
+@container events (inline-size >= 60rem) {
+  .ev-grid.is-lone {
+    grid-template-columns: minmax(0, 80rem);
+  }
+
+  .ev-grid.is-lone .ev-card-link {
+    display: grid;
+    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .ev-grid.is-lone .ev-card-text {
+    max-width: 28rem;
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .ev-grid.is-lone .ev-line:not(.is-sub) {
+    font-size: var(--size-xl);
+  }
+}
+
+/* The event page (90.2): the picture at most 40rem, the h1 and one line per run under it. */
+.ev-head {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.ev-head > .ev-art {
+  max-width: 40rem;
+  border-radius: var(--radius-m);
+}
+
+.ev-head-text {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ev-head .ev-title {
+  flex-wrap: nowrap;
+  margin-bottom: 0;
+}
+
+.page .ev-head h1.ev-line {
+  flex: 0 1 auto;
+}
+
+.ev-head p.ev-line {
+  margin: calc(-1 * var(--space-2)) 0 0;
+}
+
+.ev-runs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ev-runs .ev-run {
+  font-size: var(--size-sm);
+}
+
+/* One section per currency (90.3): the h2, the portraits with their "+20%" under each name, and
+   the source line. */
+.ev-currency + .ev-currency {
+  margin-top: var(--space-6);
+}
+
+.page .ev-currency > h2 {
+  margin: 0;
+}
+
+.ev-bonus {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-1);
+}
+
+.ev-source {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ev-none {
+  margin: 0;
+}

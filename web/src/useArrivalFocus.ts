@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 /**
@@ -19,4 +19,17 @@ export function useArrivalFocus(heading: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (navigationType === 'PUSH') heading.current?.focus();
   }, [pathname]);
+}
+
+/**
+ * A detail reached by a link inside the app takes the focus to its h1, as [useArrivalFocus] does,
+ * once the h1 is drawn ([drawn]): it waits for the page's data.
+ */
+export function useArrivalFocusOnData(heading: RefObject<HTMLElement | null>, drawn: boolean) {
+  const pushed = useRef(useNavigationType() === 'PUSH');
+  useEffect(() => {
+    if (!drawn || !pushed.current) return;
+    pushed.current = false;
+    heading.current?.focus();
+  }, [drawn, heading]);
 }

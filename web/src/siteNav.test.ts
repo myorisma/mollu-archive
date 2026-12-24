@@ -76,11 +76,12 @@ describe('SITE_NAV', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
-  it('tags the items built in beta, and never a 준비 중 item (86.3)', () => {
+  it('tags the screens built in beta, and never a 준비 중 item (86.3)', () => {
     const items = SITE_NAV.flatMap((group) => group.items);
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
-      '/raids',
       '/coupons',
+      '/raids',
+      '/stories/events',
     ]);
     expect(items.filter((item) => item.beta && item.comingSoon)).toEqual([]);
   });
@@ -114,6 +115,8 @@ describe('comingSoonScreens', () => {
     expect(screens).toContain('/me/raids member 이 화면은 준비 중입니다.');
     expect(screens.some((line) => line.startsWith('/me/students '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/students '))).toBe(false);
+    // 이벤트 스토리 has its screen (beta, direction.md 90).
+    expect(screens.some((line) => line.startsWith('/stories/events '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me/recruitment '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/settings '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);

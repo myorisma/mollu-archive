@@ -989,30 +989,29 @@ for (const [width, inDrawer] of [
   });
 }
 
-// The beta tag on the list rows built in beta (direction.md 86.3); 메인 스토리 is still 준비 중. The
-// narrow menu at 390 and the sidebar at 1440, light and dark. 쿠폰 is a top tile, not a row: the
-// tile check above ("a beta tag on a tile …") covers its shape.
-const BETA_ROWS = ['시즌·보스 정보'];
-
-for (const name of BETA_ROWS)
-  for (const theme of ['light', 'dark'] as const) {
-    for (const [width, inDrawer] of [
-      [390, true],
-      [1440, false],
-    ] as const) {
-      test(`at ${width} in ${theme} ${name} carries the beta tag on its name's line, 메인 스토리 none`, async ({
-        page,
-      }) => {
-        if (theme === 'dark') await applyDarkTheme(page);
-        await page.setViewportSize({ width, height: 900 });
-        await page.goto('/future');
-        let scope: Locator;
-        if (inDrawer) {
-          await menuButton(page).click();
-          scope = drawerOf(page);
-        } else {
-          scope = sideOf(page);
-        }
+// The beta tag on a real item (direction.md 86.3): the menu rows built in beta, and 메인 스토리,
+// still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark. 쿠폰
+// is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its shape.
+const BETA_ROWS = ['시즌·보스 정보', '이벤트 스토리'];
+for (const theme of ['light', 'dark'] as const) {
+  for (const [width, inDrawer] of [
+    [390, true],
+    [1440, false],
+  ] as const) {
+    test(`at ${width} in ${theme} each beta row carries the beta tag on its name's line, 메인 스토리 none`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      let scope: Locator;
+      if (inDrawer) {
+        await menuButton(page).click();
+        scope = drawerOf(page);
+      } else {
+        scope = sideOf(page);
+      }
+      for (const name of BETA_ROWS) {
         // "{이름}, beta"; Chromium reads a space before the hidden comma (the tag is its own box).
         const beta = scope.getByRole('link', { name: new RegExp(`^${name} ?, beta$`) });
         await expect(beta).toBeVisible();
@@ -1036,11 +1035,12 @@ for (const name of BETA_ROWS)
             after: box.left >= word.right,
           };
         });
-        expect(place).toEqual({ lines: 1, whole: true, sameLine: true, after: true });
+        expect(place, name).toEqual({ lines: 1, whole: true, sameLine: true, after: true });
+      }
 
-        const soon = scope.getByRole('link', { name: '메인 스토리', exact: true });
-        await expect(soon).toBeVisible();
-        await expect(soon.locator('.frame-beta')).toHaveCount(0);
-      });
-    }
+      const soon = scope.getByRole('link', { name: '메인 스토리', exact: true });
+      await expect(soon).toBeVisible();
+      await expect(soon.locator('.frame-beta')).toHaveCount(0);
+    });
   }
+}
