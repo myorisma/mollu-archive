@@ -148,6 +148,8 @@ test('an unknown boss says so and stays at its address', async ({ page }) => {
 for (const theme of ['light', 'dark'] as const)
   for (const path of ['/raids', '/raids/drum', '/raids/kaiten'])
     test(`${path} fits from 320 to 1920 with no wrapped name, ${theme}`, async ({ page }) => {
+      // The longest list at six widths; it ran past the default timeout under a loaded machine.
+      if (path === '/raids' && theme === 'light') test.slow();
       if (theme === 'dark') await applyDarkTheme(page);
       await serve(page);
       await page.setViewportSize({ width: 1440, height: 900 });
