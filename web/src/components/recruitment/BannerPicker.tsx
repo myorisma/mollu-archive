@@ -205,6 +205,7 @@ function PickRow({
           onPick();
         }}
       />
+      <span className="rr-pick-dot" aria-hidden="true" />
       <span className="rr-pick-face">
         <ChipFace url={faceUrl} size={44} />
       </span>
