@@ -278,6 +278,13 @@
   text-overflow: ellipsis;
 }
 
+/* Under 40rem the heading steps one size down before the cut (rules 6). */
+@media (max-width: 40rem) {
+  .page .ev-currency > h2 {
+    font-size: var(--size-lg);
+  }
+}
+
 .ev-bonus {
   display: flex;
   justify-content: center;
