@@ -494,7 +494,7 @@ test('an existing record opens from its card, edits at every width, and deletes 
     await expectNoTrailingDot(page, `form ${width}`);
     // The chosen row and the summary both cut the long event name at the phone widths.
     if (width < 1280) expect(await expectEllipsis(page, `form ${width}`)).toBeGreaterThanOrEqual(2);
-    // 삭제, 취소 and 저장 share one row (63.5).
+    // 취소 and 저장 share one row (63.5; 삭제 is at the page end from 94.4).
     const tops = await page
       .locator('.rr-actions > *')
       .evaluateAll(
@@ -502,7 +502,7 @@ test('an existing record opens from its card, edits at every width, and deletes 
       );
     expect.soft(tops, `form ${width}: the actions on one row`).toBe(1);
   }
-  await main.getByRole('button', { name: '삭제' }).click();
+  await main.getByRole('button', { name: '이 기록 삭제' }).click();
   const dialog = page.getByRole('dialog', { name: '기록 삭제' });
   await dialog.getByRole('button', { name: '삭제' }).click();
   await expect(page).toHaveURL(/\/me\/recruitment$/);
@@ -698,7 +698,8 @@ for (const [set, { total, stats: counts }] of WIDE_STATS.entries())
     test(`통계 layout b fits on one line from 320 to 1440, and the stack foot shows its tags (set ${set + 1}, ${scheme})`, async ({
       page,
     }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      // Dark is the site's own setting, not the OS's (direction.md 2.6).
+      if (scheme === 'dark') await applyDarkTheme(page);
       await signUp(page, MEMBER_SUBJECT, '모집회원');
       await serve(page, { stats: counts });
       // 63.3 names 324 (the half row at 40rem), 358 (a 390 phone) and 360 (the side column at 1440).
@@ -864,7 +865,8 @@ for (const scheme of ['light', 'dark'] as const)
   test(`the 통계 card r2: ★3 and 픽업 1명당 with 횟수 and 청휘석 환산, from 320 to 1920 (95.4, ${scheme})`, async ({
     page,
   }) => {
-    await page.emulateMedia({ colorScheme: scheme });
+    // Dark is the site's own setting, not the OS's (direction.md 2.6).
+    if (scheme === 'dark') await applyDarkTheme(page);
     await signUp(page, MEMBER_SUBJECT, '모집회원');
     // Made-up counts: 2,469 named pulls over 2 pickups (1,234.5회, 148,140); 페스 with tickets only
     // (no 청휘석 spent) still converts; then no pickup at all.
@@ -997,6 +999,9 @@ test('the list is tabbed in the order it is read: stacks, records, 통계, the s
 
 // ---- 나온 ★3 rebuilt (direction.md 72) ----
 
+/** The longest real student names (하나에(크리스마스), 스미레(아르바이트)) and one syllable more. */
+const LONGEST = '스미레가(아르바이트)';
+
 /** Made-up ★3 students, the names as long as real ones get. */
 const MORE = Array.from({ length: 30 }, (_, i) =>
   student(
@@ -1004,109 +1009,6 @@ const MORE = Array.from({ length: 30 }, (_, i) =>
     i % 3 === 0 ? `세리나${i}(크리스마스)` : i % 3 === 1 ? `학생${i}` : `미카${i}(수영복)`,
   ),
 );
-
-/** How many tiles share the first row of a list, and the names cut in it. */
-async function rowOf(page: Page, list: string): Promise<{ perRow: number; cut: string[] }> {
-  return page.locator(list).evaluate((ul) => {
-    const items = [...ul.children] as HTMLElement[];
-    const top = Math.round(items[0].getBoundingClientRect().top);
-    const perRow = items.filter((li) => Math.round(li.getBoundingClientRect().top) === top).length;
-    const cut = [...ul.querySelectorAll<HTMLElement>('.portrait-name')]
-      .filter((name) => name.scrollWidth > name.clientWidth + 1)
-      .map((name) => name.title);
-    return { perRow, cut };
-  });
-}
-
-for (const scheme of ['light', 'dark'] as const) {
-  test(`the ★3 picker fits, its text actions are big enough, and the help stays on screen (${scheme})`, async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    await page.emulateMedia({ colorScheme: scheme });
-    await signUp(page, MEMBER_SUBJECT, '모집회원');
-    await serve(page, { more: MORE, owned: [MORE[0].id] });
-    await page.goto('/me/recruitment/1');
-    const main = page.getByRole('main');
-    const grid = main.getByRole('list', { name: '★3 학생' });
-    await expect(grid).toBeVisible();
-    // An owned student set New brings the notice with its two text actions (72.3).
-    await grid.getByRole('button', { name: `${MORE[0].name} 추가` }).click();
-    // A second copy of this banner's pickup: its chosen tile shows ×2 beside the 픽업 mark.
-    await grid.getByRole('button', { name: `${LONG_STUDENT} 추가` }).click();
-    await main.getByRole('button', { name: `${MORE[0].name} New 표시` }).click();
-    const keep = main.getByRole('button', { name: '그대로 두기' });
-    await expect(keep).toBeVisible();
-    for (const [width, least] of [
-      [320, 3],
-      [390, 4],
-      [1440, 7],
-      [1920, 7],
-    ] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      await expectFits(page, width, `★3 ${scheme} ${width}`);
-      const { perRow, cut } = await rowOf(page, '.rr-spick-grid');
-      expect.soft(perRow, `tiles per row at ${width}`).toBeGreaterThanOrEqual(least);
-      expect.soft(cut, `names whole at ${width}`).toEqual([]);
-      if (width === 390 || width === 1440) {
-        // ×n (the shared tag) at the picture's lower right, over the band (user, 2026-12-22).
-        const badge = grid.locator('.rr-count-badge').first();
-        await badge.scrollIntoViewIfNeeded();
-        const place = await badge.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          const tile = (element.closest('.rr-tile') as HTMLElement).getBoundingClientRect();
-          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-          return {
-            right: Math.round(box.right - tile.right),
-            inside: box.top > tile.top && box.bottom < tile.bottom && box.left > tile.left,
-            onTop: hit !== null && element.contains(hit),
-          };
-        });
-        expect.soft(place, `×n at ${width}`).toEqual({ right: 5, inside: true, onTop: true });
-        // On this banner's pickup tile (the 픽업 mark) the ×n covers no word of the mark.
-        const marked = main.locator('.rr-pick.rr-spick-pickup').first();
-        const clear = await marked.evaluate((li) => {
-          const tag = li.querySelector('.rr-spick-tag')?.getBoundingClientRect();
-          const count = li.querySelector('.rr-count-badge')?.getBoundingClientRect();
-          if (!tag || !count) return 'missing';
-          const apart =
-            count.bottom <= tag.top ||
-            count.top >= tag.bottom ||
-            count.right <= tag.left ||
-            count.left >= tag.right;
-          return apart ? 'apart' : 'overlap';
-        });
-        expect.soft(clear, `×n beside 픽업 at ${width}`).toBe('apart');
-      }
-      // 44px under a 40rem window, 28px from 40rem (72.3, 72.7).
-      for (const name of ['그대로 두기', 'New 끄기']) {
-        const height = (await main.getByRole('button', { name }).boundingBox())?.height ?? 0;
-        expect.soft(Math.round(height), `${name} at ${width}`).toBe(width < 640 ? 44 : 28);
-      }
-      await expectNewCorner(page, width);
-      // The "?" opens its bubble inside the window, right under the button even when the head
-      // wraps (PR 400 QA: 54px below it at 390).
-      const help = main.getByRole('button', { name: '나온 ★3 도움말' });
-      await help.click();
-      const bubble = main.getByRole('note');
-      await expect(bubble).toBeVisible();
-      const box = await bubble.boundingBox();
-      const button = await help.boundingBox();
-      const gap = (box?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0));
-      expect.soft(Math.round(gap), `bubble under its button at ${width}`).toBeLessThanOrEqual(12);
-      expect
-        .soft(
-          (box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= width,
-          `bubble at ${width}`,
-        )
-        .toBe(true);
-      await page.keyboard.press('Escape');
-      await expect(bubble).toBeHidden();
-    }
-    await page.setViewportSize({ width: 768, height: 900 });
-    await expectNewCorner(page, 768);
-  });
-}
 
 /**
  * The New corner is a 44px press area at every width (rules: every control; design ruling on PR
@@ -1147,59 +1049,353 @@ async function expectNewCorner(page: Page, width: number) {
   expect.soft(sticker, `New sticker at ${width}`).toEqual([-7, -10]);
 }
 
-test('ArrowDown in the ★3 grid moves one row, ArrowUp back (72.3)', async ({ page }) => {
-  test.setTimeout(120_000);
-  await signUp(page, MEMBER_SUBJECT, '모집회원');
-  await serve(page, { more: MORE });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/me/recruitment/1');
-  const grid = page.getByRole('main').getByRole('list', { name: '★3 학생' });
-  const tiles = grid.locator('.rr-tile');
-  const { perRow } = await rowOf(page, '.rr-spick-grid');
-  expect(perRow).toBeGreaterThan(1);
-  await tiles.first().focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(tiles.nth(perRow)).toBeFocused();
-  await page.keyboard.press('ArrowUp');
-  await expect(tiles.first()).toBeFocused();
-});
+/** Ancestors that clip [element]'s 2px focus ring at 2px offset, by side (94.5 "no cut ring"). */
+async function ringCut(page: Page, selector: string, index: number): Promise<string[]> {
+  return page
+    .locator(selector)
+    .nth(index)
+    .evaluate((tile) => {
+      const style = getComputedStyle(tile);
+      const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+      const box = tile.getBoundingClientRect();
+      const cut: string[] = [];
+      for (let up = tile.parentElement; up && up !== document.body; up = up.parentElement) {
+        const clip = getComputedStyle(up);
+        if (clip.overflowX === 'visible' && clip.overflowY === 'visible') continue;
+        const outer = up.getBoundingClientRect();
+        const left = outer.left + up.clientLeft;
+        const top = outer.top + up.clientTop;
+        if (box.left - ring < left - 0.5) cut.push(`left of ${up.className}`);
+        if (box.right + ring > left + up.clientWidth + 0.5) cut.push(`right of ${up.className}`);
+        if (box.top - ring < top - 0.5) cut.push(`top of ${up.className}`);
+      }
+      return cut;
+    });
+}
 
-test('the ★3 grid keeps the focus ring of its edge tiles inside its box at 390 and 1440', async ({
+/** How far a control's words sit from its middle, up and down, in px (94.5 "text really centred"). */
+async function offCentre(page: Page, selector: string): Promise<number> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((control) => {
+      const range = document.createRange();
+      range.selectNodeContents(control);
+      const words = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const box = control.getBoundingClientRect();
+      const top = Math.min(...words.map((rect) => rect.top));
+      const bottom = Math.max(...words.map((rect) => rect.bottom));
+      return Math.abs((top + bottom) / 2 - (box.top + box.bottom) / 2);
+    });
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`모집 학생 목록 is entered from the keys alone and fits from 320 to 1920 (94.1, ${scheme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    // Dark is the site's own setting, not the OS's (direction.md 2.6).
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page, { more: MORE, owned: [MORE[1].id] });
+    // The pickup goes by the longest real name and one syllable more (rules 6, 14; 36.1 "+10%").
+    await page.route('**/api/v1/students', (route) =>
+      route.fulfill({
+        json: {
+          students: [
+            student(LONG.pickups[0].id, LONGEST),
+            ...[PLAIN, FRESH].map((b) => student(b.pickups[0].id, b.pickups[0].name)),
+            ...MORE,
+          ],
+          anyReleasedOn: false,
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/me/recruitment/1');
+    const main = page.getByRole('main');
+    const part = main.getByRole('region', { name: '모집 학생 목록' });
+    const box = part.getByRole('combobox', { name: '이름으로 찾기' });
+    const tiles = part.getByRole('list', { name: '나온 학생' }).locator('.rr-tile');
+    const status = part.locator('.rr-picks-status');
+    await expect(tiles).toHaveCount(1);
+    // No portrait grid, no chips, no ×n, no 내 학생 tag (94.1).
+    await expect(part.getByRole('list', { name: '★3 학생' })).toHaveCount(0);
+    await expect(part.getByRole('group', { name: '학생 보기' })).toHaveCount(0);
+    await expect(part.locator('.rr-count-badge')).toHaveCount(0);
+
+    // Tab from the one tile goes to the box (the New corner is the pointer's only).
+    await tiles.first().focus();
+    await page.keyboard.press('Tab');
+    await expect(box).toBeFocused();
+    // Before a name is typed the banner's pickup is the active row: Enter, Enter is two copies.
+    await expect(part.getByRole('option')).toHaveText([`${LONGEST}이 배너 픽업`]);
+    await expect(
+      part.getByText('이 배너의 픽업 학생이에요. 다른 학생은 이름을 적어 찾아요.'),
+    ).toBeVisible();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(tiles).toHaveCount(3);
+    await expect(status).toHaveText(`${LONGEST}를 넣었어요 · 3명`);
+    // A typed name, ↓ to its second row, ↑ back, Enter; the query is selected, so typing replaces it.
+    await page.keyboard.type('미카');
+    const rows = part.getByRole('option');
+    await expect(rows.first()).toHaveClass(/is-active/);
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toHaveClass(/is-active/);
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.first()).toHaveClass(/is-active/);
+    const first = (await rows.first().textContent()) ?? '';
+    await page.keyboard.press('Enter');
+    await expect(tiles).toHaveCount(4);
+    await expect(status).toContainText('넣었어요 · 4명');
+    expect(
+      await box.evaluate(
+        (input: HTMLInputElement) => (input.selectionEnd ?? 0) - (input.selectionStart ?? 0),
+      ),
+    ).toBe(2);
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveValue('');
+    await expect(box).toBeFocused();
+    // Shift+Tab into the tiles: ← →, N, Enter takes no one out, Delete takes that copy out.
+    await page.keyboard.press('Shift+Tab');
+    await expect(tiles.first()).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(tiles.nth(3)).toBeFocused();
+    await page.keyboard.press('n');
+    await expect(status).toContainText('New를');
+    await page.keyboard.press('Enter');
+    await expect(tiles).toHaveCount(4);
+    await page.keyboard.press('Delete');
+    await expect(tiles).toHaveCount(3);
+    await expect(status).toContainText('뺐어요 · 3명');
+    await expect(tiles.nth(2)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(box).toBeFocused();
+    expect(first.length).toBeGreaterThan(0);
+    await expect(part.getByText('내 학생', { exact: true })).toHaveCount(0);
+    // A student not in 내 학생 comes New: its corner is the 44px press area (expectNewCorner).
+    await box.fill(MORE[0].name);
+    await page.keyboard.press('Enter');
+    await box.fill('');
+
+    for (const width of [320, 390, 1280, 1440, 1920]) {
+      await expectFits(page, width, `모집 학생 목록 ${scheme} ${width}`);
+      await expectOneLine(page, `모집 학생 목록 ${scheme} ${width}`);
+      // No cut ring at the first or last tile.
+      for (const index of [0, 2]) {
+        await tiles.nth(index).focus();
+        expect
+          .soft(await ringCut(page, '.rr-picks .rr-tile', index), `tile ${index} ring at ${width}`)
+          .toEqual([]);
+      }
+      // The search is the common 44px.
+      const field = await part.locator('.picker-search-input').boundingBox();
+      expect.soft(Math.round(field?.height ?? 0), `search height at ${width}`).toBe(44);
+      await box.fill('');
+      // The pickup row at every width: the name on one line, the tag inside the row. Beside the
+      // name the row is the common 44px with its words in the middle; on a narrow search the tag
+      // goes under the name.
+      const row = await part
+        .getByRole('option')
+        .first()
+        .evaluate((option) => {
+          const name = option.querySelector('.student-name') as HTMLElement;
+          const tag = option.querySelector('.rr-row-pickup') as HTMLElement;
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          const tops = new Set(
+            [...range.getClientRects()]
+              .filter((rect) => rect.width > 0)
+              .map((rect) => Math.round(rect.top)),
+          );
+          const box = option.getBoundingClientRect();
+          const drawn = tag.getBoundingClientRect();
+          return {
+            nameLines: tops.size,
+            tagInside: drawn.right <= box.right + 0.5 && drawn.bottom <= box.bottom + 0.5,
+            under: drawn.top >= name.getBoundingClientRect().bottom - 1,
+            height: Math.round(box.height),
+          };
+        });
+      expect.soft(row.nameLines, `the pickup name lines at ${width}`).toBe(1);
+      expect.soft(row.tagInside, `the pickup tag inside its row at ${width}`).toBe(true);
+      if (!row.under) {
+        expect.soft(row.height, `row height at ${width}`).toBe(44);
+        expect
+          .soft(await offCentre(page, '.rr-star3 .picker-row'), `row words at ${width}`)
+          .toBeLessThanOrEqual(1);
+      }
+      // The tag stays beside the name from a desktop window.
+      if (width >= 1280) expect.soft(row.under, `the tag beside the name at ${width}`).toBe(false);
+      await expectNewCorner(page, width);
+    }
+  });
+}
+
+test('the 스택 "?" opens its drawn gauge and two lines from a key and a pointer, per scope (94.2)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await signUp(page, MEMBER_SUBJECT, '모집회원');
-  await serve(page, { more: MORE });
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/me/recruitment/1');
-    const grid = page.getByRole('main').getByRole('list', { name: '★3 학생' });
-    await expect(grid).toBeVisible();
-    const tiles = grid.locator('.rr-tile');
-    const { perRow } = await rowOf(page, '.rr-spick-grid');
-    // The first and last of the top row, and the last tile (bottom row).
-    for (const index of [0, perRow - 1, (await tiles.count()) - 1]) {
-      await tiles.nth(index).focus();
-      const fit = await tiles.nth(index).evaluate((tile) => {
-        const list = tile.closest('ul') as HTMLElement;
-        const style = getComputedStyle(tile);
-        const ring = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
-        const box = tile.getBoundingClientRect();
-        const outer = list.getBoundingClientRect();
-        const left = outer.left + list.clientLeft;
-        const right = left + list.clientWidth;
-        const bottom = outer.top + list.clientTop - list.scrollTop + list.scrollHeight;
-        const cut = [
-          box.left - ring < left - 0.5 ? 'left' : '',
-          box.right + ring > right + 0.5 ? 'right' : '',
-          box.bottom + ring > bottom + 0.5 ? 'bottom' : '',
-        ].filter(Boolean);
-        return { ring, cut };
-      });
-      expect.soft(fit.ring, `ring drawn on tile ${index} at ${width}`).toBeGreaterThan(0);
-      expect.soft(fit.cut, `ring of tile ${index} inside the grid at ${width}`).toEqual([]);
+  await serve(page);
+  for (const [id, scope] of [
+    [1, 'regular'],
+    [2, 'special'],
+  ] as const) {
+    await page.goto(`/me/recruitment/${id}`);
+    const part = page.getByRole('main').getByRole('region', { name: '스택' });
+    const help = part.getByRole('button', { name: '스택 도움말' });
+    const bubble = part.getByRole('note');
+    await help.focus();
+    await page.keyboard.press('Enter');
+    await expect(bubble).toBeVisible();
+    await expect(
+      bubble.getByRole('img', { name: '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택' }),
+    ).toBeVisible();
+    await expect(bubble.locator(`.rr-stack-picture.is-${scope}`)).toHaveCount(1);
+    // Our own drawing: no picture file, no student face.
+    await expect(bubble.locator('img')).toHaveCount(0);
+    await expect(bubble.locator('.inline-help-line')).toHaveText([
+      '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.',
+      '시작 스택은 모집하기 전, 끝 스택은 모집한 뒤 게임 모집 화면의 숫자를 적어 주세요.',
+    ]);
+    await expect(bubble.getByRole('link')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(bubble).toBeHidden();
+    await help.click();
+    await expect(bubble).toBeVisible();
+    for (const width of [320, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const drawn = await bubble.boundingBox();
+      expect
+        .soft(
+          (drawn?.x ?? -1) >= 0 && (drawn?.x ?? 0) + (drawn?.width ?? 0) <= width,
+          `bubble at ${width}`,
+        )
+        .toBe(true);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+});
+
+// The focus never falls to the page when the last copy goes (QA on PR 469: BODY once in two runs).
+// Five rounds by key and five by pointer, so an intermittent miss shows.
+test('the focus goes to the search box each time the last copy goes, by key and by pointer (94.1)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment/1');
+  const part = page.getByRole('main').getByRole('region', { name: '모집 학생 목록' });
+  const box = part.getByRole('combobox', { name: '이름으로 찾기' });
+  const tiles = part.getByRole('list', { name: '나온 학생' }).locator('.rr-tile');
+  await expect(tiles).toHaveCount(1);
+  // Three copies, then three quick removals of the first tile (QA: the same refocus value twice
+  // in a row skipped the move). Enter on the box puts this banner's pickup back.
+  await box.focus();
+  for (const by of ['key', 'pointer'] as const) {
+    for (let round = 0; round < 5; round += 1) {
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await expect(tiles).toHaveCount(3);
+      if (by === 'key') {
+        await tiles.first().focus();
+        for (let copy = 0; copy < 3; copy += 1) await page.keyboard.press('Delete');
+      } else {
+        for (let copy = 0; copy < 3; copy += 1) await tiles.first().click();
+      }
+      await expect(tiles).toHaveCount(0);
+      await expect(box, `${by} round ${round + 1}`).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(tiles).toHaveCount(1);
+      // The copy added after the last one went is the tiles' Tab stop (review R4-F1).
+      await page.keyboard.press('Shift+Tab');
+      await expect(tiles.first(), `${by} round ${round + 1}: Tab stop`).toBeFocused();
+      await box.focus();
     }
   }
+});
+
+test('반천장 실패 is counted from the tags in manual mode; the unnamed mode keeps its stepper (94.3)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment/1');
+  const main = page.getByRole('main');
+  // 직접 고름 makes the record manual: the toggles, and the counted line in place of the stepper.
+  await main
+    .getByRole('group', { name: '천장 계산' })
+    .getByRole('button', { name: '직접 고름' })
+    .click();
+  const box = main.locator('.rr-result-box.is-manual');
+  await expect(box).toBeVisible();
+  await expect(main.getByRole('button', { name: '반천장 실패 늘리기' })).toHaveCount(0);
+  await expect(box.locator('.rr-counted')).toHaveText('반천장 실패0번직접 적지 않아요');
+  await box
+    .getByRole('group', { name: LONG_STUDENT })
+    .getByRole('button', { name: '천장', exact: true })
+    .click();
+  await expect(box.locator('.rr-counted')).toHaveText(
+    '반천장 실패1번천장 1번에서 셈 · 직접 적지 않아요',
+  );
+  for (const width of [320, 390, 1440]) {
+    await expectFits(page, width, `counted ${width}`);
+    await expectOneLine(page, `counted ${width}`);
+  }
+  // 학생은 적지 않기 keeps the typed count in 설정 (72.6).
+  await main.getByRole('switch', { name: '학생은 적지 않기' }).click();
+  await expect(main.getByRole('button', { name: '반천장 실패 늘리기' })).toBeVisible();
+});
+
+test('이 기록 삭제 is the page’s last thing: under 메모 from 64rem, after 저장할 내용 under it (94.4)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const sent = await serve(page);
+  // A new record has none.
+  await page.goto('/me/recruitment/3');
+  await expect(page.getByRole('main').getByRole('textbox', { name: '모집' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '이 기록 삭제' })).toHaveCount(0);
+  await page.goto('/me/recruitment/1');
+  const main = page.getByRole('main');
+  const opener = main.getByRole('button', { name: '이 기록 삭제' });
+  await expect(main.locator('.rr-summary .rr-actions > *')).toHaveText(['취소', '저장']);
+  for (const width of [320, 390, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const memo = await main.getByRole('region', { name: '메모' }).boundingBox();
+    const summary = await main.locator('.rr-summary').boundingBox();
+    const place = await opener.boundingBox();
+    if (!memo || !summary || !place) throw new Error('the parts are not drawn');
+    expect.soft(place.y, `below 메모 at ${width}`).toBeGreaterThan(memo.y + memo.height);
+    if (width < 1024) {
+      expect
+        .soft(place.y, `after 저장할 내용 at ${width}`)
+        .toBeGreaterThan(summary.y + summary.height);
+    } else {
+      // In the form column, not beside 저장.
+      expect
+        .soft(Math.round(place.x), `in the form column at ${width}`)
+        .toBeLessThan(Math.round(summary.x));
+    }
+    expect.soft(Math.round(place.height), `delete height at ${width}`).toBe(44);
+    expect
+      .soft(await offCentre(page, '.rr-delete .text-action'), `delete words at ${width}`)
+      .toBeLessThanOrEqual(1);
+    await expectFits(page, width, `delete ${width}`);
+  }
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: '기록 삭제' });
+  await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
+  await dialog.getByRole('button', { name: '삭제' }).click();
+  await expect(page).toHaveURL(/\/me\/recruitment$/);
+  expect(sent.map((each) => each.method)).toEqual(['DELETE']);
 });
 
 test('the New 학생을 내 학생에 help opens on screen at 390 and Esc closes it (72.5)', async ({

@@ -13,6 +13,7 @@ export function InlineHelp({
   lines,
   example,
   more,
+  picture,
 }: {
   /** The visible label's words: the button is "{label} 도움말". */
   label: string;
@@ -21,6 +22,8 @@ export function InlineHelp({
   example?: string;
   /** A link at the bubble's end, such as the guide's "자세히 보기" (72.5). */
   more?: ReactNode;
+  /** A picture before the lines, such as the form's 스택 gauge (94.2). */
+  picture?: ReactNode;
 }) {
   const { open, toggle, button, id } = useToggletip();
 
@@ -36,6 +39,7 @@ export function InlineHelp({
       />
       {open && (
         <span id={id} role="note" className="inline-help-bubble">
+          {picture}
           {lines.map((line) => (
             <span key={line} className="inline-help-line">
               {line}

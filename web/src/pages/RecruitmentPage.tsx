@@ -39,6 +39,7 @@ import {
   pointsText,
   rateText,
   type Scope,
+  STACK_RULE_LINE,
   stackDistance,
 } from '../recruitment';
 import { GEMS_PER_PULL } from '../recruitmentGems';
@@ -246,7 +247,7 @@ function PeriodHeadLine({
 
 /** The 모집 스택 help (85.4), the user's words (2026-12-23, 2026-12-24): two light sentences. */
 const STACK_HELP = [
-  '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.',
+  STACK_RULE_LINE,
   '게임의 숫자와 다르면 다음 기록의 시작 스택에 게임 숫자를 적어 주세요.',
 ];
 

@@ -55,6 +55,8 @@ function statusText(query: string, found: number): string {
  * active, and Enter presses it ([onPress]). [onKeys] sees a key first and returns true when it
  * took it (the add panel's Shift+Enter and target keys). [rowEnd] draws the end of a row that is
  * on, in place of the state word; [optionHint] describes every option (`aria-describedby`).
+ * [idle] lists rows before a name is typed, with their own status line (the 모집 form's pickups,
+ * direction.md 94.1); [status] replaces the status line (a full list).
  */
 export function StudentSearch<C extends PickChoice>({
   choices,
@@ -68,6 +70,8 @@ export function StudentSearch<C extends PickChoice>({
   rowEnd,
   optionHint,
   focusKey,
+  idle,
+  status,
 }: {
   choices: readonly C[];
   toNamed: (student: Student) => NamedStudent;
@@ -80,6 +84,8 @@ export function StudentSearch<C extends PickChoice>({
   rowEnd?: (choice: C, active: boolean) => ReactNode;
   optionHint?: string;
   focusKey?: string;
+  idle?: { choices: readonly C[]; status: string };
+  status?: string;
 }) {
   // The active row of a query: a new query starts at its first row.
   const [active, setActive] = useState({ query, at: 0 });
@@ -91,7 +97,11 @@ export function StudentSearch<C extends PickChoice>({
     name: toNamed(student).name,
     aliases: student.aliases,
   });
-  const found = searchStudents(choices, query, (each) => searchable(each.student));
+  const typed = searchText(query) !== '';
+  const found =
+    !typed && idle
+      ? idle.choices
+      : searchStudents(choices, query, (each) => searchable(each.student));
   const shown = found.slice(0, SEARCH_LIMIT);
   const at = active.query === query ? active.at : 0;
   const current = shown.length === 0 ? -1 : Math.min(at, shown.length - 1);
@@ -148,7 +158,7 @@ export function StudentSearch<C extends PickChoice>({
         />
       </div>
       <p id={statusId} className="hint picker-status" aria-live="polite">
-        {statusText(query, found.length)}
+        {status ?? (!typed && idle ? idle.status : statusText(query, found.length))}
       </p>
       <div
         id={listId}

@@ -10,6 +10,7 @@ import type {
   RecruitmentRecordRequest,
   Student,
 } from '../api';
+import { PICKUP_STATUS } from '../components/recruitment/StarPicks';
 import {
   clearCsrfCookie,
   fakeServer,
@@ -144,103 +145,143 @@ const putOf = (server: { sent: Sent[] }) =>
   server.sent.find((request) => request.method === 'PUT' && request.url.includes('/records/'))
     ?.body as RecruitmentRecordRequest | undefined;
 
-describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
-  it('adds a copy per press into one tile with ×n, counts it, and a press on the tile takes one away', async () => {
+/** Finds [name] in 이름으로 찾기 and presses Enter [times] times: one copy each (94.1). */
+async function add(name: string, times = 1) {
+  const box = search();
+  fireEvent.change(box, { target: { value: name } });
+  for (let i = 0; i < times; i++) fireEvent.keyDown(box, { key: 'Enter' });
+  await act(() => settle());
+}
+
+const search = () => screen.getByRole('combobox', { name: '이름으로 찾기' });
+const found = () => screen.getByRole('listbox', { name: '찾은 학생' });
+const tiles = () => within(chosen()).queryAllByRole('button', { name: /한 명 빼기$/ });
+const status = () => document.querySelector('.rr-picks-status')?.textContent;
+const key = async (element: Element, key: string, init: Partial<KeyboardEventInit> = {}) => {
+  fireEvent.keyDown(element, { key, ...init });
+  await act(() => settle());
+};
+
+describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', () => {
+  it('titles the part 모집 학생 목록, one tile per copy in entered order, no ×n; a press takes that copy out', async () => {
     const server = serve({
       'PUT /api/v1/me/recruitment/records/3': () => Response.json(page()),
     });
     await open('/me/recruitment/3');
+    expect(screen.getByRole('heading', { name: '모집 학생 목록' })).toBeTruthy();
     type('모집', '10');
-    expect(screen.getByText('아래에서 학생을 누르면 여기에 들어와요.')).toBeTruthy();
+    expect(screen.getByText('아래에서 이름을 찾아 Enter로 넣어요.')).toBeTruthy();
     expect(tally().textContent).toBe('★3 0명');
-    // No count field while the students are named.
     expect(screen.queryByRole('textbox', { name: /★3 수/ })).toBeNull();
 
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '미카 추가' }));
+    await add('코토네');
+    await add('미카');
+    await add('코토네');
     expect(tally().textContent).toBe('★3 3명');
-    const tiles = within(chosen()).getAllByRole('button', { name: /한 명 빼기$/ });
-    expect(tiles).toEqual(
-      ['코토네, 2명, 한 명 빼기', '미카, 한 명 빼기'].map((name) =>
-        within(chosen()).getByRole('button', { name }),
-      ),
-    );
-    // ×n is the shared tag, info soft small (user, 2026-12-22): on a chosen tile from 2 copies,
-    // on a picker tile from 1.
-    const tagOf = (button: HTMLElement) =>
-      button.querySelector('.rr-count-badge .plate-tag')?.className;
-    expect(tagOf(tiles[0])).toBe('plate-tag is-info is-soft is-s is-plain');
-    expect(within(tiles[0]).getByText('×2')).toBeTruthy();
-    // The tag is seen, not read: the name says "{n}명" (design 72.3, review item 9).
-    expect(tiles[0].querySelector('.rr-count-badge')?.getAttribute('aria-hidden')).toBe('true');
-    expect(tagOf(tiles[1])).toBeUndefined();
-    const grid = screen.getByRole('list', { name: '★3 학생' });
-    const pickerKoto = within(grid).getByRole('button', { name: '코토네 추가' });
-    expect(tagOf(pickerKoto)).toBe('plate-tag is-info is-soft is-s is-plain');
-    expect(tagOf(within(grid).getByRole('button', { name: '미카 추가' }))).toBe(
-      'plate-tag is-info is-soft is-s is-plain',
-    );
-    expect(
-      tagOf(within(grid).getByRole('button', { name: '학생가(수영복) 추가' })),
-    ).toBeUndefined();
+    expect(tiles().map((tile) => tile.querySelector('.visually-hidden')?.textContent)).toEqual([
+      '코토네 New, 한 명 빼기',
+      '미카 New, 한 명 빼기',
+      '코토네 New, 한 명 빼기',
+    ]);
+    // No ×n tag and no grid of portraits any more.
+    expect(document.querySelector('.rr-count-badge')).toBeNull();
+    expect(screen.queryByRole('list', { name: '★3 학생' })).toBeNull();
+    expect(screen.queryByRole('group', { name: '학생 보기' })).toBeNull();
 
-    await click(tiles[0]);
-    expect(within(chosen()).getByRole('button', { name: '코토네, 한 명 빼기' })).toBeTruthy();
-    expect(within(chosen()).queryByText('×2')).toBeNull();
-    expect(tally().textContent).toBe('★3 2명');
+    // A press takes that copy out: the middle 미카.
+    await click(tiles()[1]);
+    expect(tiles()).toHaveLength(2);
+    expect(status()).toBe('미카를 뺐어요 · 2명');
 
     await click(screen.getByRole('button', { name: '저장' }));
-    const put = putOf(server);
-    expect(put && 'star3Count' in put).toBe(false);
-    expect(put?.students.map((each) => each.studentId)).toEqual([7, 8]);
+    expect(putOf(server)?.students.map((each) => each.studentId)).toEqual([7, 7]);
   });
 
-  it('lists ★3 students once, this banner’s pickup first with its 픽업 tag, then the newest', async () => {
-    serve();
+  it('shows this banner’s pickups before a name is typed, finds the others by name, ★3 only, no 내 학생 tag', async () => {
+    serve({ 'GET /api/v1/me/students': () => Response.json({ students: [mine(8)] }) });
     await open('/me/recruitment/3');
     type('모집', '10');
-    const grid = screen.getByRole('list', { name: '★3 학생' });
-    expect(within(grid).getAllByRole('button', { name: /추가$/ })).toEqual(
-      ['학생가(수영복) 추가', '코토네 추가', '미카 추가'].map((name) =>
-        within(grid).getByRole('button', { name }),
-      ),
-    );
-    expect(within(grid).getAllByRole('listitem')[0].textContent).toContain('픽업');
-    await click(screen.getByRole('button', { name: '이 배너 픽업' }));
-    expect(within(grid).getAllByRole('button', { name: /추가$/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: '이 배너 픽업' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-    await click(screen.getByRole('button', { name: '전체' }));
-    fireEvent.change(screen.getByRole('textbox', { name: '학생 이름 찾기' }), {
-      target: { value: '미카' },
-    });
-    expect(within(grid).getAllByRole('button', { name: /추가$/ })).toHaveLength(1);
+    const rows = within(found()).getAllByRole('option');
+    expect(rows.map((row) => row.textContent)).toEqual(['학생가(수영복)이 배너 픽업']);
+    expect(screen.getByText(PICKUP_STATUS)).toBeTruthy();
+    fireEvent.change(search(), { target: { value: '미카' } });
+    expect(
+      within(found())
+        .getAllByRole('option')
+        .map((row) => row.textContent),
+    ).toEqual(['미카']);
+    fireEvent.change(search(), { target: { value: '별둘' } });
+    expect(screen.queryByRole('option')).toBeNull();
+    // 미카 is in 내 학생, and no tag says so (user, 94.1).
+    const part = screen.getByRole('region', { name: '모집 학생 목록' });
+    expect(within(part).queryByText('내 학생')).toBeNull();
   });
 
-  it('asks for the pulls first: before any is typed every tile is off', async () => {
+  it('asks for the pulls first, then stops at them: Enter adds nothing', async () => {
     serve();
     await open('/me/recruitment/3');
     expect(screen.getByText('모집 횟수를 먼저 적어 주세요.')).toBeTruthy();
-    const tile = screen.getByRole('button', { name: '코토네 추가' });
-    expect(tile.getAttribute('aria-disabled')).toBe('true');
-    await click(tile);
+    await add('코토네');
     expect(tally().textContent).toBe('★3 0명');
-    type('모집', '2');
+    type('모집', '1');
     expect(screen.queryByText('모집 횟수를 먼저 적어 주세요.')).toBeNull();
+    await add('코토네');
+    expect(screen.getByText('모집 횟수(1회)만큼 골랐어요.')).toBeTruthy();
+    await add('미카');
+    expect(tally().textContent).toBe('★3 1명');
+  });
+
+  it('works from the keys alone: Enter, Enter, a typed name, Esc, Shift+Tab into the tiles, ←→, N, Delete', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    const box = search();
+    box.focus();
+    // The pickup row is active before a name is typed: Enter, Enter is two copies.
+    await key(box, 'Enter');
+    await key(box, 'Enter');
+    expect(tiles()).toHaveLength(2);
+    expect(status()).toBe('학생가(수영복)을 넣었어요 · 2명');
+    fireEvent.change(box, { target: { value: '미카' } });
+    await key(box, 'Enter');
+    // The query is selected, so typing replaces it.
+    const input = box as HTMLInputElement;
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2]);
+    await key(box, 'Escape');
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(box);
+
+    // One roving tile in the tab order: the first; the New corners are the pointer's only.
+    const tabbable = tiles().filter((tile) => tile.tabIndex === 0);
+    expect(tabbable).toEqual([tiles()[0]]);
     expect(
-      screen.getByRole('button', { name: '코토네 추가' }).getAttribute('aria-disabled'),
-    ).toBeNull();
+      within(chosen())
+        .getAllByRole('button', { name: /New 표시$/ })
+        .every((corner) => corner.tabIndex === -1),
+    ).toBe(true);
+    tiles()[0].focus();
+    await key(tiles()[0], 'ArrowRight');
+    await key(tiles()[1], 'ArrowRight');
+    expect(document.activeElement).toBe(tiles()[2]);
+    // Enter on a tile takes no one out.
+    await key(tiles()[2], 'Enter');
+    expect(tiles()).toHaveLength(3);
+    await key(tiles()[2], 'n');
+    expect(status()).toBe('미카 New를 껐어요 · 3명');
+    await key(tiles()[2], 'Delete');
+    expect(tiles()).toHaveLength(2);
+    expect(status()).toBe('미카를 뺐어요 · 2명');
+    // The focus stays in the list, on the tile now at the end.
+    expect(document.activeElement).toBe(tiles()[1]);
   });
 
   it('refuses more picks than pulls at save, at the picks, and sends nothing (review FIX 2)', async () => {
     const server = serve();
     await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '미카 추가' }));
-    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    await add('코토네');
+    await add('미카');
+    await add('학생가(수영복)');
     type('모집', '2');
     await click(screen.getByRole('button', { name: '저장' }));
     const error = screen.getByText('고른 ★3 학생은 모집 수보다 많을 수 없어요.');
@@ -271,25 +312,13 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     serve({ 'GET /api/v1/me/students': () => Response.json({ students: [mine(101)] }) });
     await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    await add('학생가(수영복)');
     const corner = screen.getByRole('button', { name: '학생가(수영복) New 표시' });
     if (corner.getAttribute('aria-pressed') === 'true') await click(corner);
     await click(corner);
     expect(
       screen.getByText('학생가(수영복)은 이미 내 학생에 있어요. 그래도 New로 둘까요?'),
     ).toBeTruthy();
-  });
-
-  it('stops at the pulls with a quiet line', async () => {
-    serve();
-    await open('/me/recruitment/3');
-    type('모집', '1');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    expect(screen.getByText('모집 횟수(1회)만큼 골랐어요.')).toBeTruthy();
-    const tile = screen.getByRole('button', { name: '미카 추가' });
-    expect(tile.getAttribute('aria-disabled')).toBe('true');
-    await click(tile);
-    expect(tally().textContent).toBe('★3 1명');
   });
 
   it('turns New on for a student not in 내 학생, toggles it on the corner and with N', async () => {
@@ -300,33 +329,28 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     });
     await open('/me/recruitment/3');
     type('모집', '10');
-    // 내 학생 marks the owned one in the picker.
-    expect(
-      within(screen.getByRole('button', { name: '미카 추가' })).getByText('내 학생'),
-    ).toBeTruthy();
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '미카 추가' }));
-    const koto = screen.getByRole('button', { name: '코토네 New 표시' });
-    const mika = screen.getByRole('button', { name: '미카 New 표시' });
-    expect(koto.getAttribute('aria-pressed')).toBe('true');
-    expect(mika.getAttribute('aria-pressed')).toBe('false');
-    await click(koto);
-    expect(koto.getAttribute('aria-pressed')).toBe('false');
-    fireEvent.keyDown(screen.getByRole('button', { name: '코토네, 한 명 빼기' }), { key: 'n' });
-    await act(() => settle());
-    expect(koto.getAttribute('aria-pressed')).toBe('true');
+    await add('코토네');
+    await add('미카');
+    const koto = () => screen.getByRole('button', { name: '코토네 New 표시' });
+    const mika = () => screen.getByRole('button', { name: '미카 New 표시' });
+    expect(koto().getAttribute('aria-pressed')).toBe('true');
+    expect(mika().getAttribute('aria-pressed')).toBe('false');
+    await click(koto());
+    expect(koto().getAttribute('aria-pressed')).toBe('false');
+    await key(screen.getByRole('button', { name: '코토네, 한 명 빼기' }), 'n');
+    expect(koto().getAttribute('aria-pressed')).toBe('true');
 
     // New on an owned student warns, never blocks.
-    await click(mika);
-    const notice = screen.getByText(/미카는 이미 내 학생에 있어요\. 그래도 New로 둘까요\?/);
-    expect(notice).toBeTruthy();
+    await click(mika());
+    expect(screen.getByText(/미카는 이미 내 학생에 있어요\. 그래도 New로 둘까요\?/)).toBeTruthy();
     await click(screen.getByRole('button', { name: 'New 끄기' }));
-    expect(mika.getAttribute('aria-pressed')).toBe('false');
+    expect(mika().getAttribute('aria-pressed')).toBe('false');
+    expect(status()).toBe('미카 New를 껐어요 (이미 있던 학생) · 2명');
     expect(screen.queryByText(/이미 내 학생에 있어요/)).toBeNull();
-    await click(mika);
+    await click(mika());
     await click(screen.getByRole('button', { name: '그대로 두기' }));
     expect(screen.queryByText(/이미 내 학생에 있어요/)).toBeNull();
-    expect(mika.getAttribute('aria-pressed')).toBe('true');
+    expect(mika().getAttribute('aria-pressed')).toBe('true');
 
     await click(screen.getByRole('button', { name: '저장' }));
     expect(putOf(server)?.students).toEqual([
@@ -335,15 +359,47 @@ describe('나온 ★3: the picker and the chosen list (72.2, 72.3)', () => {
     ]);
   });
 
+  it('keeps the focus after a copy goes: the next tile, then the search box once none is left', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await add('코토네');
+    await add('미카');
+    tiles()[0].focus();
+    await key(tiles()[0], 'Delete');
+    expect(tiles()).toHaveLength(1);
+    expect(document.activeElement).toBe(tiles()[0]);
+    await key(tiles()[0], 'Delete');
+    expect(tiles()).toHaveLength(0);
+    expect(document.activeElement).toBe(search());
+    // A pointer press on the last tile does the same.
+    await add('코토네');
+    await click(tiles()[0]);
+    expect(tiles()).toHaveLength(0);
+    expect(document.activeElement).toBe(search());
+  });
+
+  it('keeps one Tab stop in the tiles after the last copy goes and one is added (review R4-F1)', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await add('코토네');
+    tiles()[0].focus();
+    await key(tiles()[0], 'Delete');
+    expect(tiles()).toHaveLength(0);
+    await add('미카');
+    expect(tiles().map((tile) => tile.tabIndex)).toEqual([0]);
+  });
+
   it('removes the last copy with its New: added again, the automatic rule decides', async () => {
     serve();
     await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await add('코토네');
     await click(screen.getByRole('button', { name: '코토네 New 표시' }));
     await click(screen.getByRole('button', { name: '코토네, 한 명 빼기' }));
     expect(screen.queryByRole('button', { name: '코토네 New 표시' })).toBeNull();
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await add('코토네');
     expect(
       screen.getByRole('button', { name: '코토네 New 표시' }).getAttribute('aria-pressed'),
     ).toBe('true');
@@ -357,8 +413,8 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     });
     await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '미카 추가' }));
+    await add('코토네');
+    await add('미카');
     const toggle = screen.getByRole('switch', { name: '학생은 적지 않기' });
     await click(toggle);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
@@ -400,7 +456,7 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     const summary = screen.getByRole('heading', { name: '저장할 내용' }).closest('section, aside');
     expect(summary?.textContent).toContain('3명');
     expect(summary?.textContent).not.toContain('1명');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await add('코토네');
     expect(tally().textContent).toBe('★3 2명');
     expect(screen.queryByText('저장된 수')).toBeNull();
   });
@@ -514,7 +570,7 @@ describe('설정 and the old rule (72.6)', () => {
     expect(note.textContent).toContain(
       '예: 처음 나온 학생 → New 켜짐 → 저장 → 내 학생에 ★3으로 추가',
     );
-    expect(screen.getByRole('button', { name: '나온 ★3 도움말' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '모집 학생 목록 도움말' })).toBeTruthy();
   });
 });
 
@@ -536,8 +592,8 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     });
     const router = await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '미카 추가' }));
+    await add('코토네');
+    await add('미카');
     await click(screen.getByRole('button', { name: '저장' }));
     expect(router.state.location.pathname).toBe('/me/recruitment/3');
     const ask = screen.getByRole('group', {
@@ -577,7 +633,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     });
     const router = await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await add('코토네');
     await click(screen.getByRole('button', { name: '저장' }));
     await click(
       screen.getByRole('checkbox', { name: '앞으로 모든 모집 기록에서 묻지 않고 바로 추가' }),
@@ -592,7 +648,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     const server = serve(saving({ offered: [7], added: [] }));
     const router = await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
+    await add('코토네');
     await click(screen.getByRole('button', { name: '저장' }));
     // The question is read once: its state leaves the address at once (review minor 4).
     expect(router.state.location.state?.ask).toBeUndefined();
@@ -608,7 +664,7 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     serve(saving({ offered: [101], added: [mine(101, 'T1')] }));
     await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '학생가(수영복) 추가' }));
+    await add('학생가(수영복)');
     await click(screen.getByRole('button', { name: '저장' }));
     expect(screen.getByText('학생가(수영복)을 내 학생에 추가했어요.')).toBeTruthy();
   });
@@ -621,8 +677,8 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     });
     const router = await open('/me/recruitment/3');
     type('모집', '10');
-    await click(screen.getByRole('button', { name: '코토네 추가' }));
-    await click(screen.getByRole('button', { name: '미카 추가' }));
+    await add('코토네');
+    await add('미카');
     await click(screen.getByRole('button', { name: '저장' }));
     expect(router.state.location.pathname).toBe('/me/recruitment');
     const notice = screen

@@ -11,7 +11,14 @@ import type {
   Student,
 } from './api';
 import { GEMS_PER_PULL } from './recruitmentGems';
-import { type Derived, derive, pityWarnings } from './recruitmentPity';
+import {
+  type CountedParts,
+  countedHalfFailures,
+  countedParts,
+  type Derived,
+  derive,
+  pityWarnings,
+} from './recruitmentPity';
 import { copulaOf, subjectOf, withOf } from './tactic/particles';
 import { costumeFirst } from './tactic/studentSearch';
 
@@ -369,6 +376,10 @@ export type RecordForm = {
 
 export const MEMO_MAX = 500;
 
+/** The stack rule in the user's words (85.4), shared by the list's 모집 스택 and the form's 스택 bubbles. */
+export const STACK_RULE_LINE =
+  '모집할 때마다 1씩 쌓이고, 이 배너의 픽업 학생이 나오면 0으로 돌아가요.';
+
 const text = (value: number | null | undefined) => (value == null ? '' : String(value));
 
 /** The form of a saved record, or of a new one with the start stack [prefill]. */
@@ -409,8 +420,10 @@ export function formOf(
     })),
     startStack: text(record.startStack ?? prefill.value),
     endStack: text(record.endStack),
+    // Typed only with the students unnamed: a named record counts its own (design standard 94.3).
     halfFailures:
-      record.ownChoice || record.halfFailures !== (record.derivedHalfFailures ?? 0)
+      record.studentsUnnamed &&
+      (record.ownChoice || record.halfFailures !== (record.derivedHalfFailures ?? 0))
         ? text(record.halfFailures)
         : '',
     memo: record.memo ?? '',
@@ -475,7 +488,12 @@ export function requestOf(
   form: RecordForm,
   stack: BannerStack,
   manual: boolean,
+  derived: Derived | null = null,
 ): RecruitmentRecordRequest {
+  // Manual: each pickup copy sends the tag the form shows (its own, else the rule's now), so the
+  // server counts 반천장 실패 from the same tags as the line (94.3), not from a pin's tag by place.
+  const shown = tagsOf(form.students, derived);
+  let pickupAt = 0;
   return {
     gemPulls: numberOf(form.gemPulls),
     ticketPulls: numberOf(form.ticketPulls),
@@ -487,12 +505,12 @@ export function requestOf(
       ? []
       : form.students.map((student) => ({
           studentId: student.studentId,
-          pityTag: manual ? student.pityTag : null,
+          pityTag: !manual ? null : student.kind === 'pickup' ? shown[pickupAt++] : student.pityTag,
           isNew: student.isNew,
         })),
     startStack: stack === 'full' ? optional(form.startStack) : null,
     endStack: stack === 'full' || stack === 'endOnly' ? optional(form.endStack) : null,
-    manualHalfFailures: manual ? optional(form.halfFailures) : null,
+    manualHalfFailures: manual && form.studentsUnnamed ? optional(form.halfFailures) : null,
     memo: form.memo === '' ? null : form.memo,
     ownChoice: form.ownChoice,
   };
@@ -728,12 +746,12 @@ export function liveOf({
     base === null && start !== null && end !== null ? derive(start, pulls, end, k) : null;
   // shortcut: a saved own choice stays manual here until saved, though the server drops own tags
   // that now equal the rule (its echo check) and may read the record as auto again.
-  // The member's own values, as the server's ownValues: a pin, a tag on a pickup, or a typed count.
+  // The member's own values, as the server's ownValues: a pin or a tag on a pickup (a typed count
+  // comes only with the students unnamed, which is manual anyway).
   const own =
     form.ownChoice ||
     saved?.manualReason === 'ownChoice' ||
-    students.some((student) => student.kind === 'pickup' && student.pityTag !== null) ||
-    form.halfFailures !== '';
+    students.some((student) => student.kind === 'pickup' && student.pityTag !== null);
   const reason: ManualReason | null =
     base ??
     (derived === null ? 'pickupsBeyondBound' : !pityAuto ? 'settingOff' : own ? 'ownChoice' : null);
@@ -746,7 +764,9 @@ export function liveOf({
     start !== null &&
     end !== null
   ) {
-    warnings.push(...pityWarnings(start, pulls, end, k, students.length - k));
+    const counted =
+      reason === null ? null : countedHalfFailures(start, pulls, end, tagsOf(students, derived));
+    warnings.push(...pityWarnings(start, pulls, end, k, students.length - k, counted));
   }
   const typed = stack === 'full' && form.startStack !== '' && start !== prefill.value;
   if (typed && prefill.value != null && prefill.fromBannerId != null) {
@@ -765,10 +785,30 @@ export function liveOf({
   return { start, end, pulls, k, reason, derived, warnings };
 }
 
-/** The 반천장 실패 count now: the member's own when manual and typed, else the rule's. */
+/** Each copy of the pickup's tag as a manual record shows it: the member's, else the rule's. */
+function tagsOf(students: readonly FormStudent[], derived: Derived | null): (PityTag | null)[] {
+  return students
+    .filter((student) => student.kind === 'pickup')
+    .map((student, index) => student.pityTag ?? derived?.tags[index] ?? null);
+}
+
+/** The parts of a manual named record's count (design standard 94.3), for its line. */
+export function liveCountedParts(live: Live, form: RecordForm): CountedParts {
+  return countedParts(live.start, live.pulls, live.end, tagsOf(form.students, live.derived));
+}
+
+/**
+ * The 반천장 실패 count now: the rule's when auto; when manual, counted from the tags with the
+ * students named (design standard 94.3), else the member's typed count or the rule's.
+ */
 export function liveHalfFailures(live: Live, form: RecordForm): number {
-  if (live.reason !== null && form.halfFailures !== '') return numberOf(form.halfFailures);
-  return live.derived?.halfFailures ?? 0;
+  if (live.reason === null) return live.derived?.halfFailures ?? 0;
+  if (form.studentsUnnamed) {
+    return form.halfFailures !== ''
+      ? numberOf(form.halfFailures)
+      : (live.derived?.halfFailures ?? 0);
+  }
+  return countedHalfFailures(live.start, live.pulls, live.end, tagsOf(form.students, live.derived));
 }
 
 /** The result tags of the typed form (63.4 row 5): own tags when manual, the rule's otherwise. */
