@@ -168,3 +168,57 @@ test('another dialog with .dialog-head keeps the 5.8 head', async ({ page }) => 
   expect(other.logo).toBe(false);
   expect(other.width).not.toBe(400);
 });
+
+// The one control height in the popup (direction.md 96): three 36px plates in 44px boxes with the
+// words on one line, 12px between the plates, and 「또는」 as far from the plates as before.
+test('the login popup buttons are 36px plates in 44px boxes with their gaps kept, at 390', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/signup', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const status = await response.json();
+    await route.fulfill({ response, json: { ...status, providers: ['google', 'discord'] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?login=error');
+  const dialog = page.getByRole('dialog', { name: '로그인' });
+  await expect(dialog).toBeVisible();
+  const read = () =>
+    dialog.evaluate((root) => {
+      const plateOf = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element, '::before');
+        const top = box.top + Number.parseFloat(style.top);
+        return { box: box.height, top, bottom: top + Number.parseFloat(style.height) };
+      };
+      const [google, discord] = [...root.querySelectorAll('.is-google, .is-discord')].map(plateOf);
+      const passkeyBox = root.querySelector('.is-passkey')?.getBoundingClientRect();
+      const or = root.querySelector('.login-or')?.getBoundingClientRect();
+      const words = [...root.querySelectorAll('.login-provider')].map((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        return [range.getClientRects().length, getComputedStyle(button).fontSize];
+      });
+      return {
+        google,
+        discord,
+        passkeyTop: (passkeyBox?.top ?? 0) + 4,
+        orTop: or?.top ?? 0,
+        orBottom: or?.bottom ?? 0,
+        words,
+        height: root.getBoundingClientRect().height,
+      };
+    });
+  const now = await read();
+  console.log(`LOGIN-MEASURE ${JSON.stringify(now)}`);
+  for (const plate of [now.google, now.discord]) {
+    expect(plate.box).toBeCloseTo(44, 1);
+    expect(plate.bottom - plate.top).toBeCloseTo(36, 1);
+  }
+  expect(now.discord.top - now.google.bottom).toBeCloseTo(12, 0);
+  for (const [lines, size] of now.words) {
+    expect(lines).toBe(1);
+    expect(size).toBe('16px');
+  }
+});

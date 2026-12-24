@@ -2502,10 +2502,13 @@ describe('the quiet text action (direction.md 51.3)', () => {
   });
 
   it('takes a --fog ground on hover and the focus ring on focus-visible', () => {
-    // 96.1: the ground is 32px (--control-h-s), centred in the 44px box.
-    expect(onlyRule('.text-action:hover').get('background')).toBe(
-      'linear-gradient(var(--fog), var(--fog)) center / 100% min(100%, var(--control-h-s)) no-repeat',
-    );
+    // 96.1: the ground is a ::before 32px tall (--control-h-s), centred in the 44px box, rounded.
+    const ground = onlyRule('.text-action::before');
+    expect([ground.get('inset'), ground.get('border-radius')]).toEqual([
+      'max(0px, calc(50% - var(--control-h-s) / 2)) 0',
+      'var(--radius-s)',
+    ]);
+    expect(onlyRule('.text-action:hover::before').get('background')).toBe('var(--fog)');
     // The base a:hover turns a link --ink; the action keeps its --link words.
     expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
     const focus = onlyRule('.text-action:focus-visible');
@@ -2517,10 +2520,13 @@ describe('the quiet text action (direction.md 51.3)', () => {
     const live = onlyRule(
       '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])',
     );
-    expect([live.get('color'), live.get('background')]).toEqual([
-      'var(--error)',
-      'color-mix(in srgb, var(--error) 8%, transparent)',
-    ]);
+    expect(live.get('color')).toBe('var(--error)');
+    // The same 32px rounded ground as every text action, in its own colour (96.1).
+    expect(
+      onlyRule(
+        '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])::before',
+      ).get('background'),
+    ).toBe('color-mix(in srgb, var(--error) 8%, transparent)');
     // An ended coupon's off box: its word reads muted (rules "Disabled"). A busy check elsewhere
     // keeps its word, so the shared .check has no such rule.
     expect(onlyRule('.cp-foot .check:has(input[aria-disabled="true"]) > span').get('color')).toBe(
@@ -3474,8 +3480,6 @@ describe('the login popup buttons on the one control height (direction.md 96)', 
     expect(onlyRule('.login-popup .login-provider.is-passkey').get('font-size')).toBe(
       'var(--size-sm)',
     );
-    expect(onlyRule('.login-popup .login-or').get('margin-block')).toBe(
-      'calc(-1 * var(--plate-give))',
-    );
+    expect(RULES.filter((rule) => rule.selector === '.login-popup .login-or')).toEqual([]);
   });
 });

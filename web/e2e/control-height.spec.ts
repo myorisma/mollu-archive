@@ -138,3 +138,35 @@ test('stacked filter fields keep a 12px gap under each plate and 4px over it, at
     expect(over).toBeCloseTo(4, 0);
   }
 });
+
+// The game buttons keep their words on one line (nowrap) and stay inside the window at 320.
+for (const path of [
+  '/',
+  '/tactics',
+  '/me',
+  '/me/students',
+  '/me/recruitment',
+  '/future',
+  '/raids',
+]) {
+  test(`no game button runs past the window at 320 on ${path}`, async ({ page }) => {
+    await signUp(page, MEMBER_SUBJECT, '작성자');
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    const over = await page.evaluate(() =>
+      [...document.querySelectorAll('.ig-sub, .ig-ok, .ig-final, .ig-danger')]
+        .filter((button) => {
+          const box = button.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            (box.right > window.innerWidth + 0.5 ||
+              box.left < -0.5 ||
+              button.scrollWidth > button.clientWidth + 1)
+          );
+        })
+        .map((button) => `${button.className} "${button.textContent?.trim()}"`),
+    );
+    expect(over).toEqual([]);
+  });
+}

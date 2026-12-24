@@ -351,6 +351,10 @@
   color: #07407f;
 }
 
+.ig-field > .text-action:hover::before {
+  background: none;
+}
+
 .ig-field > .text-action:focus-visible {
   outline-color: #0b6fd6;
 }
@@ -520,6 +524,8 @@
 /* A quiet text action (direction.md 51.3): an action that moves or changes one thing, drawn as
    words, not a boxed button. 44px to press, --link words, a --fog ground under the pointer. */
 .text-action {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
@@ -538,11 +544,24 @@
   cursor: pointer;
 }
 
+/* The ground under the pointer is drawn --control-h-s (32px) tall, centred in the 44px box, with
+   the box's corners (96.1); a shorter box (the 28px compact one) is covered whole. */
+.text-action::before {
+  content: "";
+  position: absolute;
+  inset: max(0px, calc(50% - var(--control-h-s) / 2)) 0;
+  z-index: -1;
+  border-radius: var(--radius-s);
+  pointer-events: none;
+}
+
 /* The words stay --link: the base a:hover would turn them --ink. */
 .text-action:hover {
-  background:
-    linear-gradient(var(--fog), var(--fog)) center / 100% min(100%, var(--control-h-s)) no-repeat;
   color: var(--link);
+}
+
+.text-action:hover::before {
+  background: var(--fog);
 }
 
 .text-action:focus-visible {
@@ -569,6 +588,10 @@
   color: var(--ink-muted);
 }
 
+.text-action[aria-disabled="true"]:hover::before {
+  background: none;
+}
+
 /* A danger text action (연결 끊기, 삭제, 탈퇴하기; direction.md 51.3) rests muted and turns --error on
    an 8% --error ground only under the pointer and the focus; one that cannot act now stays muted. */
 .text-action-danger {
@@ -576,8 +599,11 @@
 }
 
 .text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--error) 8%, transparent);
   color: var(--error);
+}
+
+.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])::before {
+  background: color-mix(in srgb, var(--error) 8%, transparent);
 }
 
 .text-action-danger[aria-disabled="true"]:hover {
