@@ -6,7 +6,7 @@ import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { ServerTag, Tag, type TagTone } from '../components/Tag';
 import { homeBirthdays, mainStoryLines } from '../forecast';
-import { KIND_LABEL, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
+import { KIND_LABEL, KIND_TAG, NEWS, NEWS_PATH, NEWS_TITLE, newsDay, newsLine } from '../news';
 import { type NoteRow, noteBody, type UpdateNewsItem } from '../updateNote';
 import { HomePanel } from './HomeOngoing';
 
@@ -525,7 +525,7 @@ export function HomeNews() {
           return (
             <li key={entry.id}>
               <time dateTime={entry.date}>{newsDay(entry.date)}</time>
-              <Tag tone="muted" look="soft" size="s">
+              <Tag look="soft" size="s" {...KIND_TAG[entry.kind]}>
                 {KIND_LABEL[entry.kind]}
               </Tag>
               <Link to={`${NEWS_PATH}#${entry.id}`} title={line}>

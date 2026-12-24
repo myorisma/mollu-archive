@@ -12,9 +12,20 @@ import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { RunTag, SoonTag, Tag } from '../components/Tag';
 import { useToggletip } from '../components/useToggletip';
-import { type EventCard, eventCards, eventPath, eventTitle, periodLabel } from '../events';
+import {
+  type EventCard,
+  eventCards,
+  eventPath,
+  eventTitle,
+  periodLabel,
+  treasurePath,
+} from '../events';
 import { dayLabel, seoulYear, splitEventName } from '../forecast';
+import { TREASURE_PRESETS } from '../treasurePresets';
 import { useArrivalFocus } from '../useArrivalFocus';
+
+/** The foot link's event: the newest with a 보물찾기 preset (none: no link). */
+const newestPreset = TREASURE_PRESETS.at(0);
 
 type Answer =
   | { status: 'loaded'; events: EventItem[]; forecast: ForecastItem[] }
@@ -79,6 +90,13 @@ export function EventsPage() {
       )}
       {answer?.status === 'loaded' && (
         <EventSections events={answer.events} forecast={answer.forecast} now={new Date()} />
+      )}
+      {newestPreset && (
+        <p className="ev-foot">
+          <Link className="text-action" to={treasurePath(newestPreset.eventId)}>
+            보물찾기 시뮬레이터
+          </Link>
+        </p>
       )}
     </div>
   );

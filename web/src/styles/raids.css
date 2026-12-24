@@ -247,8 +247,8 @@
 }
 
 /* From 70rem (per docs PR 584): left 28rem (head, facts, 기믹), sticky while it fits; right one
-   column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 runs in
-   two columns of 24–50rem with a 24px gap. */
+   column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 is not
+   capped. */
 @container raids (inline-size >= 70rem) {
   .raid-boss {
     display: grid;
@@ -278,11 +278,6 @@
 @container raid-main (inline-size >= 52rem) {
   .raid-main > .raid-seasons {
     max-width: none;
-  }
-
-  .raid-seasons .raid-list {
-    grid-template-columns: repeat(2, minmax(24rem, 50rem));
-    gap: var(--space-5);
   }
 }
 
@@ -351,11 +346,130 @@
 }
 
 .raid-seasons {
+  container: seasons / inline-size;
   margin-top: var(--space-6);
 }
 
-.raid-seasons .raid-group:first-of-type {
-  margin-top: var(--space-3);
+/* The 시즌 dated list (88.6 "Boss page layout"): three lines under 46rem of the section, one grid
+   row under a header row from there. A forecast is the dashed --fog row, as the list's cards. */
+.raid-dated {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.raid-dated-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 0 10px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.raid-dated-row:first-child,
+.raid-dated-row.is-forecast + .raid-dated-row:not(.is-forecast) {
+  border-top-color: transparent;
+}
+
+.raid-dated-row.is-forecast {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.raid-dated-season {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.raid-dated-kind {
+  display: inline-flex;
+}
+
+.raid-dated-terrain {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Lines 2 and 3 under 46rem: each run on its own line, its label before it. */
+.raid-dated-jp,
+.raid-dated-kr {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.raid-dated-label {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.raid-dated-date {
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.raid-dated-head {
+  display: none;
+}
+
+@container seasons (inline-size >= 46rem) {
+  .raid-dated-head,
+  .raid-dated-row {
+    display: grid;
+    /* The widest dates fit at the minimums: a cross-year Japan run (188.5px) and a cross-year
+       forecast with 예상 (226.4px), so the grid starts at 46rem, their sum with the padding. */
+    grid-template-columns: 8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr);
+    align-items: center;
+    gap: 0;
+    padding: 0 0 0 12px;
+  }
+
+  .raid-dated-head {
+    margin: var(--space-3) 0 6px;
+    color: var(--ink-muted);
+    font-size: var(--size-xs);
+    font-weight: 700;
+  }
+
+  .raid-dated {
+    margin-top: 0;
+  }
+
+  .raid-dated-row {
+    min-height: 44px;
+  }
+
+  .raid-dated-jp,
+  .raid-dated-kr {
+    flex-basis: auto;
+  }
+
+  /* The header row names the columns; the labels stay for a screen reader. */
+  .raid-dated-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .raid-gimmicks ul {
