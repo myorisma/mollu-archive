@@ -3195,6 +3195,12 @@ describe('the login popup head', () => {
       .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
     expect(hex).toEqual([]);
   });
+
+  it('draws the re-consent notice as a --fog panel, with no sky line as its edge (rules §4)', () => {
+    const notice = onlyRule('.login-notice');
+    expect(notice.get('background')).toBe('var(--fog)');
+    expect([...notice.values()].filter((value) => value.includes('--sky'))).toEqual([]);
+  });
 });
 
 describe('the 내 학생 selection bar (84.4)', () => {
