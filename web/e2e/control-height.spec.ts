@@ -68,7 +68,9 @@ for (const width of [390, 1440]) {
       expect(inset, `${name} inset`).toBeCloseTo(4, 1);
       // The ig-ok's foot is its own 1.5px band and soft shadow (direction.md 5.2).
       if (!name.includes('ig-ok')) expect(foot, `${name} foot`).toContain('0px 2px 0px');
-      expect(await wordSize(control), `${name} words`).toBe(words);
+      // The boss box draws its words in the name span (the box itself keeps the field size).
+      const wordsOf = name.startsWith('보스') ? control.locator('.boss-row-name') : control;
+      expect(await wordSize(wordsOf), `${name} words`).toBe(words);
     }
     // A toggle part's words, and its pressed fill 30px tall inside the plate.
     const part = main.getByRole('group', { name: '콘텐츠' }).getByRole('button').first();

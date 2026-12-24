@@ -1373,7 +1373,7 @@ test('the phone bar keeps each final on one line inside its edge with 2 and 3 di
       [`${owned}명 빼기`, 1, true, true],
       [`${total - owned}명 등록`, 1, true, true],
     ]);
-    // 12px side padding everywhere; a 3 digit count drops to xs only in the 320 bar (84.4 phone rule).
+    // 12px side padding and sm words everywhere (the one control height, 96; the 3 digit step-down to sm of 84.4 is now the base).
     const looks = await bar
       .locator('.mys-bar-actions > button')
       .evaluateAll((buttons) =>
@@ -1382,8 +1382,7 @@ test('the phone bar keeps each final on one line inside its edge with 2 and 3 di
             `${getComputedStyle(button).paddingLeft} ${getComputedStyle(button).fontSize}`,
         ),
       );
-    const size = total >= 100 && width === 320 ? '16px' : '18px';
-    expect(looks, `padding and size at ${width}`).toEqual(Array(3).fill(`12px ${size}`));
+    expect(looks, `padding and size at ${width}`).toEqual(Array(3).fill('12px 16px'));
     await expectFits(page, width, `phone bar with ${total}`);
   }
 });

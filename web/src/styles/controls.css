@@ -540,7 +540,8 @@
 
 /* The words stay --link: the base a:hover would turn them --ink. */
 .text-action:hover {
-  background: var(--fog);
+  background:
+    linear-gradient(var(--fog), var(--fog)) center / 100% min(100%, var(--control-h-s)) no-repeat;
   color: var(--link);
 }
 

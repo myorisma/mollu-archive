@@ -570,3 +570,45 @@ for (const [width, id] of [
     expect(Math.abs(gap ?? 0)).toBeLessThanOrEqual(1);
   });
 }
+
+// The tabs are 44px high with 16px words (the one control height, direction.md 96): the words on
+// one line and centred, the selected 3px line flush on the tab's foot, all four fit at 390.
+for (const width of [390, 1280, 1920]) {
+  test(`the detail tabs are 44px high with their words on one line at ${width}`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/students/96001');
+    const tabs = main(page).getByRole('tab');
+    await expect(tabs).toHaveCount(4);
+    const found = await tabs.evaluateAll((all) =>
+      all.map((element) => {
+        const box = element.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const words = range.getClientRects();
+        const style = getComputedStyle(element);
+        return {
+          height: box.height,
+          lines: words.length,
+          size: style.fontSize,
+          offset: words[0] ? words[0].top + words[0].height / 2 - (box.top + box.height / 2) : 99,
+          right: box.right,
+          line: style.boxShadow,
+          selected: element.getAttribute('aria-selected'),
+        };
+      }),
+    );
+    for (const each of found) {
+      expect(each.height).toBeCloseTo(44, 1);
+      expect(each.lines).toBe(1);
+      expect(each.size).toBe('16px');
+      expect(each.offset).toBeGreaterThanOrEqual(-0.5);
+      expect(each.offset).toBeLessThanOrEqual(1);
+      expect(each.right).toBeLessThanOrEqual(width);
+      if (each.selected === 'true') expect(each.line).toContain('0px -3px 0px 0px');
+    }
+    expect(await sideways(page)).toBe(0);
+  });
+}

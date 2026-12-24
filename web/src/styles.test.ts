@@ -1727,7 +1727,7 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
       'auto',
       'var(--line-strong)',
     ]);
-    // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
+    // The family's compact size: a 44px press box (2.75rem), the one 36px plate (96).
     expect(
       onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
     ).toBe('2.75rem');
@@ -2502,7 +2502,10 @@ describe('the quiet text action (direction.md 51.3)', () => {
   });
 
   it('takes a --fog ground on hover and the focus ring on focus-visible', () => {
-    expect(onlyRule('.text-action:hover').get('background')).toBe('var(--fog)');
+    // 96.1: the ground is 32px (--control-h-s), centred in the 44px box.
+    expect(onlyRule('.text-action:hover').get('background')).toBe(
+      'linear-gradient(var(--fog), var(--fog)) center / 100% min(100%, var(--control-h-s)) no-repeat',
+    );
     // The base a:hover turns a link --ink; the action keeps its --link words.
     expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
     const focus = onlyRule('.text-action:focus-visible');
@@ -3386,10 +3389,10 @@ describe('one control height (direction.md 96)', () => {
       'var(--control-hit)',
       'var(--size-xs)',
     ]);
-    // The 34px compact size stays until the user picks the fold (96.3).
+    // The compact size is folded into the one 36px plate (96).
     expect(
       onlyRule(`${FAMILY}.is-compact::before, ${FAMILY}.is-compact::after`).get('inset-block'),
-    ).toBe('5px');
+    ).toBe('var(--plate-inset)');
   });
 
   it('draws the field, the popup button and the plate pickers 36px inside their 44px box', () => {
@@ -3435,6 +3438,44 @@ describe('one control height (direction.md 96)', () => {
     );
     expect(onlyRule('.filter-fold .filter-detail').get('margin-top')).toBe(
       'calc(var(--space-4) - var(--plate-give))',
+    );
+  });
+});
+
+describe('the detail tabs on the one control height (direction.md 96)', () => {
+  it('draw 44px tall with 16px words and the selected line as an inset shadow', () => {
+    const tab = onlyRule('.sd-tab');
+    expect([tab.get('height'), tab.get('font-size'), tab.get('line-height')]).toEqual([
+      'var(--control-hit)',
+      'var(--size-sm)',
+      '1.25rem',
+    ]);
+    expect(tab.get('border-bottom')).toBeUndefined();
+    expect(onlyRule('.sd-tab[aria-selected="true"]').get('box-shadow')).toBe(
+      'inset 0 -3px 0 var(--ink)',
+    );
+  });
+});
+
+describe('the login popup buttons on the one control height (direction.md 96)', () => {
+  it('draw a 36px plate inside each 44px box, with 16px words', () => {
+    expect(onlyRule('.login-popup .login-methods').get('gap')).toBe('var(--control-stack-gap)');
+    const plate = onlyRule('.login-popup .login-provider:is(.is-google, .is-discord)::before');
+    expect([plate.get('inset'), plate.get('border-radius')]).toEqual([
+      'var(--plate-inset) 0',
+      '8px',
+    ]);
+    expect(onlyRule('.login-popup .login-provider.is-google::before').get('background')).toBe(
+      '#ffffff',
+    );
+    expect(onlyRule('.login-popup .login-provider.is-discord::before').get('background')).toBe(
+      '#5865f2',
+    );
+    expect(onlyRule('.login-popup .login-provider.is-passkey').get('font-size')).toBe(
+      'var(--size-sm)',
+    );
+    expect(onlyRule('.login-popup .login-or').get('margin-block')).toBe(
+      'calc(-1 * var(--plate-give))',
     );
   });
 });

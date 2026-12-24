@@ -334,8 +334,9 @@
   }
 }
 
-/* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
-   for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
+/* The compact size of the family (direction.md 5.2, 29.1): the one 36px drawn plate in a 44px
+   press box (96), for the buttons inside notices and the read page's bars; their contexts keep
+   their own words and side padding. */
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact {
   min-width: 6.5rem;
   min-height: 2.75rem;
@@ -345,7 +346,7 @@
 
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::before,
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::after {
-  inset-block: 5px;
+  inset-block: var(--plate-inset);
 }
 
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
@@ -817,15 +818,44 @@
   border-block-start: 3px solid var(--title-plate);
 }
 
+/* The three sign-in buttons stand on the one control height (direction.md 96): a 44px press box
+   with the plate 36px tall inside it, so the boxes sit --control-stack-gap apart. */
 .login-popup .login-methods {
-  gap: var(--space-2);
+  gap: var(--control-stack-gap);
 }
 
 .login-popup .login-provider.is-google,
 .login-popup .login-provider.is-discord {
+  position: relative;
+  isolation: isolate;
   justify-content: center;
+  border: 0;
+  background: none;
+  font-size: var(--size-sm);
+}
+
+.login-popup .login-provider:is(.is-google, .is-discord)::before {
+  content: "";
+  position: absolute;
+  inset: var(--plate-inset) 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border: 1px solid;
   border-radius: 8px;
-  font-size: var(--size-md);
+}
+
+.login-popup .login-provider.is-google::before {
+  border-color: #747775;
+  background: #ffffff;
+}
+
+.login-popup .login-provider.is-discord::before {
+  border-color: #5865f2;
+  background: #5865f2;
+}
+
+.login-popup .login-provider:is(.is-google, .is-discord)[aria-disabled="true"]::before {
+  border-style: dashed;
 }
 
 /* The passkey is the game's white button, full width; the provider rules above give way to it. */
@@ -837,7 +867,7 @@
   border: none;
   border-radius: 0;
   background: none;
-  font-size: var(--size-md);
+  font-size: var(--size-sm);
 }
 
 /* The plate is white in both themes: the words and the key mark take its word colour, not --ink.
@@ -854,8 +884,17 @@
   text-align: center;
 }
 
+/* The 또는 rule keeps the 12px it shows from the plates: each box edge gives back its inset. */
+.login-popup .login-or {
+  margin-block: calc(-1 * var(--plate-give));
+}
+
 @media (forced-colors: active) {
   .login-popup .dialog-head .dialog-title {
     forced-color-adjust: none;
+  }
+
+  .login-popup .login-provider:is(.is-google, .is-discord)::before {
+    border-color: CanvasText;
   }
 }

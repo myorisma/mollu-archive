@@ -465,6 +465,8 @@
   --control-hit: 2.75rem;
   --control-h: 2.25rem;
   --control-foot: 2px;
+  /* A text action's ground under the pointer (96.1): 32px, centred in its 44px box. */
+  --control-h-s: 2rem;
   --plate-inset: calc((var(--control-hit) - var(--control-h)) / 2);
   /* The stack rule (96.3): two stacked press boxes stand --control-stack-gap apart, so their plates
      show 4 + 2 x 4 = 12px between them; a label, text or container edge meeting a box gives back
