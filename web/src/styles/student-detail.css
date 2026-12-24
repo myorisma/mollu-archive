@@ -700,9 +700,11 @@
   object-fit: cover;
 }
 
+/* The costume shown now: the one "지금 보는 것" (rules.md 4), --sun round the 2px --sun-edge. */
 .sd-costume.is-current {
-  outline: 3px solid var(--sky);
-  outline-offset: 1px;
+  border-color: var(--sun-edge);
+  outline: 3px solid var(--sun);
+  outline-offset: 0;
 }
 
 .sd-costume:focus-visible {
@@ -875,9 +877,7 @@
   gap: var(--space-2) var(--space-4);
 }
 
-/* The stepper (68.18): the joined plate (rules.md 9) split in three, − | value | +; 36px, 30px
-   for the tiers and 능력 개방, at every width, each end with a 44px press area. The value sm Bold,
-   tabular. */
+/* A growth field (68.18): its label, then the shared stepper (plate-controls.css). */
 .sd-field {
   display: inline-grid;
   justify-items: start;
@@ -887,99 +887,8 @@
   min-width: 0;
 }
 
-.sd-step {
-  flex-wrap: nowrap;
-}
-
-.segments.is-plate.sd-step > .segment {
-  flex: none;
-  min-width: 34px;
-  min-height: 36px;
-  padding: 0;
-  font-size: var(--size-sm);
-  font-weight: 700;
-}
-
-.segments.is-plate.sd-step > button.segment[aria-disabled="true"] {
-  color: var(--sub-off);
-  cursor: default;
-}
-
-.segments.is-plate.sd-step > button.segment[aria-disabled="true"]:hover {
-  background: none;
-}
-
-/* − and + as 2px bars, 12px wide, centred by the part's layout. */
-.sd-step-mark {
-  position: relative;
-  width: 12px;
-  height: 2px;
-  background: currentColor;
-  forced-color-adjust: none;
-}
-
-.sd-step-mark.is-plus::after {
-  content: "";
-  position: absolute;
-  inset: -5px 5px;
-  background: currentColor;
-}
-
-/* A press area 44px high round every end, whatever its drawn height (rules.md 2). */
-.sd-step-hit {
-  position: absolute;
-  inset: 50% 0 auto;
-  height: 44px;
-  transform: translateY(-50%);
-}
-
-.segments.is-plate.sd-step > .sd-step-value {
-  gap: 0;
-  min-width: 2.75rem;
-  padding: 0 6px;
-  cursor: text;
-}
-
-.sd-step-input {
-  box-sizing: content-box;
-  width: 3ch;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.sd-step-value > span + .sd-step-input {
-  width: 2ch;
-  text-align: left;
-}
-
-.sd-step-input:focus {
-  outline: none;
-}
-
-.sd-field.is-small .segments.is-plate.sd-step > .segment {
-  min-width: 28px;
-  min-height: 30px;
-  font-size: var(--size-xs);
-}
-
-.sd-field.is-small .segments.is-plate.sd-step > .sd-step-value {
-  min-width: 2.5rem;
-}
-
-/* Touch: − and + 44px wide (the press area already 44px high); 레벨 and 인연 side by side, 성급
-   under them, 능력 개방 as three "label | stepper". */
+/* Touch: 레벨 and 인연 side by side, 성급 under them, 능력 개방 as three "label | stepper". */
 @media (width < 40rem) {
-  .segments.is-plate.sd-step > button.segment,
-  .sd-field.is-small .segments.is-plate.sd-step > button.segment {
-    min-width: 44px;
-  }
-
   .sd-growth {
     grid-template-columns: auto auto;
   }
@@ -1560,10 +1469,6 @@
 }
 
 @media (forced-colors: active) {
-  .segments.is-plate.sd-step > button.segment[aria-disabled="true"] {
-    color: GrayText;
-  }
-
   .sd-tab[aria-selected="true"] {
     border-bottom-color: Highlight;
   }

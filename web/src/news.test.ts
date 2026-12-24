@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { NEWS, newsLine, patchGroups, sortNews } from './news';
+import { KIND_LABEL, KIND_TAG, NEWS, newsLine, patchGroups, sortNews } from './news';
 
 describe('몰루 아카이브 소식 files (home plan 5.2)', () => {
+  it('labels the update kind 업데이트 in info with the up glyph, and the others muted', () => {
+    expect(KIND_LABEL).toEqual({ notice: '공지', update: '업데이트', patch: '패치 노트' });
+    expect(KIND_TAG.update).toEqual({ tone: 'info', glyph: 'up' });
+    expect(KIND_TAG.notice).toEqual({ tone: 'muted' });
+    expect(KIND_TAG.patch).toEqual({ tone: 'muted' });
+  });
+
   it('every bundled file has a known kind, a date and its lines', () => {
     for (const entry of NEWS) {
       expect(entry.date, entry.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(entry.title, entry.id).not.toBe('');
-      if (entry.kind === 'notice')
+      expect(Object.keys(KIND_LABEL), entry.id).toContain(entry.kind);
+      if (entry.kind !== 'patch')
         expect(entry.body.length + (entry.groups?.length ?? 0), entry.id).toBeGreaterThan(0);
-      else expect(entry.kind, entry.id).toBe('patch');
     }
   });
 
@@ -143,9 +150,9 @@ const APPROVED_1224 = `**12월 24일 업데이트**
 `;
 
 describe('the 2026-12-24 update entry', () => {
-  it('is the approved text, word for word', () => {
+  it('is an update, with the approved text, word for word', () => {
     const entry = NEWS.find((each) => each.id === '2026-12-24-update');
-    if (entry?.kind !== 'notice') throw new Error('no 2026-12-24-update notice');
+    if (entry?.kind !== 'update') throw new Error('no 2026-12-24-update entry');
     expect(entry.date).toBe('2026-12-24');
     const lines = [`**${entry.title}**`, ...entry.body];
     for (const group of entry.groups ?? []) {

@@ -503,7 +503,9 @@
   margin-inline-start: -4px;
 }
 
+/* Flex, not a line box: the tag stands at -6px in every font, never on the icon. */
 [data-nav="tiles"] .frame-nav-group[data-group="top"] .frame-beta {
+  display: flex;
   position: absolute;
   inset-block-start: -6px;
   inset-inline-end: 0;
