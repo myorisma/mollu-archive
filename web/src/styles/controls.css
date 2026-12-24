@@ -505,6 +505,11 @@
   cursor: default;
 }
 
+/* An off box's word reads off too (rules "Disabled": --ink-muted). */
+.check:has(input[aria-disabled="true"]) > span {
+  color: var(--ink-muted);
+}
+
 /* Forced colors get the browser's own check box back: the drawn mark's fixed navy could vanish on a
    dark contrast theme. */
 @media (forced-colors: active) {

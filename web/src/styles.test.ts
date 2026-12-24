@@ -2483,6 +2483,10 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
+    // An off check box's word reads muted, as its edge reads off (rules "Disabled").
+    expect(onlyRule('.check:has(input[aria-disabled="true"]) > span').get('color')).toBe(
+      'var(--ink-muted)',
+    );
     // One that cannot act now reads off, at rest and under the pointer (51.4).
     const off = onlyRule('.text-action[aria-disabled="true"]');
     expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);

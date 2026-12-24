@@ -113,7 +113,16 @@ async function codeBoxes(page: Page, at: number) {
       clipped: each.scrollWidth > each.clientWidth + 1,
     };
   });
-  const copy = await card.getByRole('button', { name: '쿠폰 코드 복사' }).boundingBox();
+  const copy = await card.getByRole('button', { name: '쿠폰 코드 복사' }).evaluate((each) => {
+    const box = each.getBoundingClientRect();
+    return {
+      y: box.top,
+      left: box.left,
+      right: box.right,
+      bottom: box.bottom,
+      whole: each.scrollWidth <= each.clientWidth + 1 && each.scrollHeight <= each.clientHeight + 1,
+    };
+  });
   // The card hides what runs past it, so the code's own edge is measured against the body's.
   const inner = await card.locator('.cp-body').evaluate((body) => {
     const box = body.getBoundingClientRect();
@@ -141,9 +150,37 @@ for (const [width, size, oneLine] of [
     if (oneLine) {
       expect(code.height, 'one line').toBeLessThanOrEqual(code.line + 1);
       // The icon follows on the code's line.
-      expect(Math.abs((copy?.y ?? 0) - code.top)).toBeLessThan(code.line);
+      expect(Math.abs(copy.y - code.top)).toBeLessThan(code.line);
     }
   });
+
+// A code of 16 (the md step's most, as long as the live codes we know of) stays on one line even
+// at 320 (design, PR 471 round 2).
+test('a 16-character code stays on one line at 320', async ({ page }) => {
+  await serve(page, [{ ...COUPONS[0], code: 'K7QM2WX9H4RT8PZ3' }]);
+  await openCoupons(page, 320);
+  const { code, copy, inner } = await codeBoxes(page, 0);
+  expect(code.height, 'one line').toBeLessThanOrEqual(code.line + 1);
+  expect(code.right).toBeLessThanOrEqual(inner + 0.5);
+  expect(copy.right).toBeLessThanOrEqual(inner + 0.5);
+});
+
+// At 320 a 32-character code breaks (89.2 as amended): at most 2 lines, and the copy button is whole
+// inside the card, on the code's last line or on its own row under it.
+test('a 32-character code takes at most 2 lines at 320, its copy button whole', async ({
+  page,
+}) => {
+  await serve(page);
+  await openCoupons(page, 320);
+  const { code, copy, inner } = await codeBoxes(page, 0);
+  expect(code.height, 'at most 2 lines').toBeLessThanOrEqual(code.line * 2 + 1);
+  expect(copy.whole, 'button not clipped').toBe(true);
+  expect(copy.right, 'button inside the card body').toBeLessThanOrEqual(inner + 0.5);
+  const sameRow =
+    copy.y < code.top + code.height && code.top + code.height - code.line < copy.bottom;
+  const ownRow = copy.y >= code.top + code.height - 0.5;
+  expect(sameRow || ownRow, 'on the code row or its own').toBe(true);
+});
 
 // The worst code: 32 of the widest capitals fits no size step, so it breaks inside the card body
 // instead of being cut by the card (review F3).
@@ -163,8 +200,16 @@ test('rewards break only between rewards; one longer than the card ends in "…"
 }) => {
   await serve(page);
   await openCoupons(page, 320);
-  const rewards = cards(page).first().locator('.cp-rewards > li');
+  const card = cards(page).first();
+  const inner = await card.locator('.cp-body').evaluate((body) => {
+    const box = body.getBoundingClientRect();
+    return box.right - Number.parseFloat(getComputedStyle(body).paddingRight);
+  });
+  const rewards = card.locator('.cp-rewards > li');
   for (const reward of await rewards.all()) {
+    // The card hides what runs past it, so each reward's own edge is held to the body's.
+    const right = await reward.evaluate((each) => each.getBoundingClientRect().right);
+    expect(right, 'inside the card body').toBeLessThanOrEqual(inner + 0.5);
     const lines = await reward.evaluate((each) => {
       const style = getComputedStyle(each);
       const whole = each.scrollWidth <= each.clientWidth + 1;

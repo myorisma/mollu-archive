@@ -143,8 +143,6 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
   const copyText = useCopyText();
   const toast = useToast();
   const [redeemed, setRedeemed] = useState(coupon.redeemed === true);
-  // A ref, not state: a second press before the next render is turned away too.
-  const busy = useRef(false);
   const [saving, setSaving] = useState(false);
   const ids = useId();
   const until = untilLine(coupon.endsAt, now);
@@ -154,8 +152,7 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
   const off = until.ended && !redeemed;
 
   async function mark(next: boolean) {
-    if (busy.current || (next && off)) return;
-    busy.current = true;
+    if (saving || (next && off)) return;
     setSaving(true);
     setRedeemed(next);
     try {
@@ -167,7 +164,6 @@ function CouponCard({ coupon, member, now }: { coupon: Coupon; member: boolean; 
       // "등록 표시를 저장하지 못했습니다. 기간이 끝난 쿠폰입니다."
       toast('error', errorMessage(error, '등록 표시를 저장하지 못했습니다.'));
     } finally {
-      busy.current = false;
       setSaving(false);
     }
   }

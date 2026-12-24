@@ -235,9 +235,11 @@ describe('/coupons for a member', () => {
     });
     await open();
     const box = screen.getByRole('checkbox', { name: '등록했어요' });
-    fireEvent.click(box);
-    await act(() => settle());
-    fireEvent.click(box);
+    // Both presses before the first PUT answers.
+    act(() => {
+      fireEvent.click(box);
+      fireEvent.click(box);
+    });
     await act(() => settle());
     held.release(new Response(null, { status: 204 }));
     await act(() => settle());
