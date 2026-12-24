@@ -696,6 +696,8 @@ describe('the type', () => {
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
+      // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
+      '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',
@@ -2467,6 +2469,14 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
+    // An ended coupon's off box: its word reads muted (rules "Disabled"). A busy check elsewhere
+    // keeps its word, so the shared .check has no such rule.
+    expect(onlyRule('.cp-foot .check:has(input[aria-disabled="true"]) > span').get('color')).toBe(
+      'var(--ink-muted)',
+    );
+    expect(
+      RULES.filter((rule) => /^\.check:has\(input\[aria-disabled/.test(rule.selector)),
+    ).toEqual([]);
     // One that cannot act now reads off, at rest and under the pointer (51.4).
     const off = onlyRule('.text-action[aria-disabled="true"]');
     expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);

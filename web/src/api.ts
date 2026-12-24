@@ -127,6 +127,8 @@ export type SchedulePreview = components['schemas']['SchedulePreviewResponse'];
 export type ScheduleSaved = components['schemas']['ScheduleSaveResponse'];
 export type ScheduleList = components['schemas']['ScheduleListResponse'];
 export type MainStoryPicture = components['schemas']['MainStoryPictureResponse'];
+export type Coupon = components['schemas']['CouponItem'];
+export type CouponReward = components['schemas']['CouponReward'];
 export type ScheduleError = components['schemas']['ScheduleError'];
 export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
@@ -198,6 +200,8 @@ export type ErrorCode =
   | 'updateNoticeRejected'
   | 'updateNoticeDuplicate'
   | 'updateNoticeNotFound'
+  // 쿠폰's mark: no coupon open now has that code.
+  | 'couponNotFound'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -770,6 +774,21 @@ export function setLike(publicId: string, liked: boolean): Promise<LikeResponse>
     liked ? 'PUT' : 'DELETE',
     `/api/v1/tactics/${encodeURIComponent(publicId)}/like`,
   );
+}
+
+/** The coupons open now, soonest end first; `redeemed` only for a member (spec 8 `GET /coupons`). */
+export function fetchCoupons(signal?: AbortSignal): Promise<Coupon[]> {
+  return getJson<Coupon[]>('/api/v1/coupons', signal);
+}
+
+/**
+ * Marks the coupon redeemed ([redeemed]) or takes the mark off; either holds also when it did
+ * already (204).
+ *
+ * @throws ApiError 404 `couponNotFound` on a mark for a code no coupon open now has.
+ */
+export async function setCouponRedeemed(code: string, redeemed: boolean): Promise<void> {
+  await send(redeemed ? 'PUT' : 'DELETE', `/api/v1/me/coupons/${encodeURIComponent(code)}`);
 }
 
 /** The logged-in member, or null when nobody is (401). */
