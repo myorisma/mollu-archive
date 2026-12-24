@@ -79,9 +79,9 @@ describe('SITE_NAV', () => {
   it('tags the screens built in beta, and never a 준비 중 item (86.3)', () => {
     const items = SITE_NAV.flatMap((group) => group.items);
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
-      '/coupons',
       '/raids',
       '/stories/events',
+      '/coupons',
     ]);
     expect(items.filter((item) => item.beta && item.comingSoon)).toEqual([]);
   });
@@ -123,7 +123,7 @@ describe('comingSoonScreens', () => {
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
-    expect(screens).toHaveLength(6);
+    expect(screens).toHaveLength(5);
   });
 });
 
