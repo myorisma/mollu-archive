@@ -7,7 +7,9 @@ import {
   groupRows,
   PAGE_SIZE,
   type RaidRow,
+  type RunSpan,
   rowArmors,
+  seasonDates,
   seasonTacticsHref,
   spanText,
 } from '../../raids';
@@ -85,6 +87,8 @@ function RaidRowView({ row, now, onBoss }: { row: RaidRow; now: Date; onBoss: bo
   const grand = season.content === 'grand_assault';
   const pictures = bossPictures(boss, 'normal', season.terrain);
   const classes = ['raid-row', grand ? 'k-grand' : 'k-total', row.forecast && 'is-forecast'];
+  const { jp, kr } = seasonDates(row);
+  const text = (run: RunSpan) => spanText(run.startsAt, run.endsAt, now);
   return (
     <li className={classes.filter(Boolean).join(' ')}>
       <p className="raid-kind">
@@ -98,20 +102,12 @@ function RaidRowView({ row, now, onBoss }: { row: RaidRow; now: Date; onBoss: bo
         )}
         {row.state === 'soon' && <SoonTag size="s" />}
         <span className="raid-date">
-          <span>{spanText(row.startsAt, row.endsAt, now)}</span>
-          {row.forecast && <span className="raid-muted">예상</span>}
+          <span className="raid-muted">한국</span>
+          <span>{text(kr)}</span>
+          {kr.kind === 'forecast' && <span className="raid-muted">예상</span>}
         </span>
       </p>
-      {row.state === 'soon' && season.jp && (
-        <p className="raid-jp raid-muted">
-          일본{' '}
-          {spanText(
-            Date.parse(season.jp.startsAt),
-            season.jp.endsAt ? Date.parse(season.jp.endsAt) : null,
-            now,
-          )}
-        </p>
-      )}
+      {jp && <p className="raid-jp raid-muted">일본 {text(jp)}</p>}
       <RaidCardView
         card={{
           tone: 'boss',

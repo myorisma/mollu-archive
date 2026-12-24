@@ -5,9 +5,10 @@ import { dayLabel, seoulYear, studentName } from './forecast';
 // event page's run lines and its bonus lists. Pure, so the tests check it by hand.
 
 export const EVENTS_PATH = '/stories/events';
-export const TREASURE_PATH = '/stories/events/treasure';
-
 export const eventPath = (eventId: number) => `${EVENTS_PATH}/${eventId}`;
+
+/** The 보물찾기 시뮬레이터 of an event with a preset (direction.md 92.2). */
+export const treasurePath = (eventId: number) => `${eventPath(eventId)}/treasure`;
 
 /** The event's name as the 미래시 shows it, or "이벤트 {ID}" when the data has none. */
 export function eventTitle(event: Pick<EventItem, 'eventId' | 'name'>): string {
