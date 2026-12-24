@@ -8,7 +8,9 @@ import {
   groupRows,
   PAGE_SIZE,
   type RaidRow,
+  type RunSpan,
   rowArmors,
+  seasonDates,
   spanText,
 } from '../../raids';
 import { bossPictures } from '../../tactic/editor/preview';
@@ -23,26 +25,14 @@ const GROUPS = [
 ] as const;
 
 /**
- * The season rows of 시즌·보스 정보 (direction.md 88.2), shared by the list and a boss page (88.3):
- * 진행 중, 예정 and 지난 시즌, each under a month-head style heading ([level]); a group with no row
- * is not drawn; a lone 진행 중 row on the list is the hero card. 지난 시즌 shows 20 rows, then "더 보기" adds 20. [onBoss] leaves out the
- * links: the page has its own 「이 보스 택틱 보기」 (88.6).
+ * The season rows of 시즌·보스 정보 (direction.md 88.2): 진행 중, 예정 and 지난 시즌, each under
+ * a month-head style heading; a group with no row is not drawn; a lone 진행 중 row is the hero
+ * card. 지난 시즌 shows 20 rows, then "더 보기" adds 20.
  */
-export function RaidGroups({
-  rows,
-  now,
-  level,
-  onBoss = false,
-}: {
-  rows: readonly RaidRow[];
-  now: Date;
-  level: 'h2' | 'h3';
-  onBoss?: boolean;
-}) {
+export function RaidGroups({ rows, now }: { rows: readonly RaidRow[]; now: Date }) {
   const [shown, setShown] = useState(PAGE_SIZE);
   const more = useGameButton('sub');
   const groups = groupRows(rows);
-  const Heading = level;
   return (
     <>
       {GROUPS.map(([state, title]) => {
@@ -51,12 +41,10 @@ export function RaidGroups({
         const list = state === 'past' ? all.slice(0, shown) : all;
         return (
           <section key={state} className="raid-group" aria-label={title}>
-            <Heading className="future-month">{title}</Heading>
-            <ul
-              className={`raid-list${!onBoss && state === 'now' && list.length === 1 ? ' is-single' : ''}`}
-            >
+            <h2 className="future-month">{title}</h2>
+            <ul className={`raid-list${state === 'now' && list.length === 1 ? ' is-single' : ''}`}>
               {list.map((row) => (
-                <RaidRowView key={row.season.id} row={row} now={now} onBoss={onBoss} />
+                <RaidRowView key={row.season.id} row={row} now={now} />
               ))}
             </ul>
             {list.length < all.length && (
@@ -81,11 +69,13 @@ export function RaidGroups({
   );
 }
 
-function RaidRowView({ row, now, onBoss }: { row: RaidRow; now: Date; onBoss: boolean }) {
+function RaidRowView({ row, now }: { row: RaidRow; now: Date }) {
   const { season, boss } = row;
   const grand = season.content === 'grand_assault';
   const pictures = bossPictures(boss, 'normal', season.terrain);
   const classes = ['raid-row', grand ? 'k-grand' : 'k-total', row.forecast && 'is-forecast'];
+  const { jp, kr } = seasonDates(row);
+  const text = (run: RunSpan) => spanText(run.startsAt, run.endsAt, now);
   return (
     <li className={classes.filter(Boolean).join(' ')}>
       <p className="raid-kind">
@@ -99,20 +89,12 @@ function RaidRowView({ row, now, onBoss }: { row: RaidRow; now: Date; onBoss: bo
         )}
         {row.state === 'soon' && <SoonTag size="s" />}
         <span className="raid-date">
-          <span>{spanText(row.startsAt, row.endsAt, now)}</span>
-          {row.forecast && <span className="raid-muted">예상</span>}
+          <span className="raid-muted">한국</span>
+          <span>{text(kr)}</span>
+          {kr.kind === 'forecast' && <span className="raid-muted">예상</span>}
         </span>
       </p>
-      {row.state === 'soon' && season.jp && (
-        <p className="raid-jp raid-muted">
-          일본{' '}
-          {spanText(
-            Date.parse(season.jp.startsAt),
-            season.jp.endsAt ? Date.parse(season.jp.endsAt) : null,
-            now,
-          )}
-        </p>
-      )}
+      {jp && <p className="raid-jp raid-muted">일본 {text(jp)}</p>}
       <RaidCardView
         card={{
           tone: 'boss',
@@ -143,17 +125,15 @@ function RaidRowView({ row, now, onBoss }: { row: RaidRow; now: Date; onBoss: bo
           ))}
         </ul>
       )}
-      {!onBoss && (
-        <p className="raid-actions">
-          <Link className="text-action" to={bossPagePath(boss.key)}>
-            보스 정보
-          </Link>
-          {/* By boss only (88.6). */}
-          <Link className="text-action" to={bossTacticsHref(boss.key)}>
-            이 보스 택틱 보기
-          </Link>
-        </p>
-      )}
+      <p className="raid-actions">
+        <Link className="text-action" to={bossPagePath(boss.key)}>
+          보스 정보
+        </Link>
+        {/* By boss only (88.6). */}
+        <Link className="text-action" to={bossTacticsHref(boss.key)}>
+          이 보스 택틱 보기
+        </Link>
+      </p>
     </li>
   );
 }

@@ -152,7 +152,7 @@ for (const theme of ['light', 'dark'] as const)
       await serve(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(path);
-      await expect(main(page).locator('.raid-row').first()).toBeVisible();
+      await expect(main(page).locator('.raid-row, .raid-seasons li').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const width of [320, 390, 1024, 1280, 1440, 1920]) {
         await expectFits(page, width, `${path} ${theme}`);
@@ -216,51 +216,6 @@ for (const [path, width] of [
   });
 }
 
-for (const [width, count] of [
-  [1024, 1],
-  [1440, 1],
-  [1920, 2],
-] as const) {
-  test(`at ${width} the boss page puts its seasons in ${count} column(s)`, async ({ page }) => {
-    await serve(page);
-    await page.setViewportSize({ width, height: 1000 });
-    await page.goto('/raids/kaiten');
-    const list = group(page, '지난 시즌').locator('.raid-list');
-    await expect(list).toBeVisible();
-    const columns = await list.evaluate(
-      (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length,
-    );
-    expect(columns).toBe(count);
-  });
-}
-
-// A boss page's season card has no links, so its foot is as deep as its top (PR 501 review).
-test("a boss page's season cards keep as much space under the content as above it", async ({
-  page,
-}) => {
-  await serve(page);
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/raids/kaiten');
-  await expect(main(page).locator('.raid-row').first()).toBeVisible();
-  const gaps = await main(page)
-    .locator('.raid-row')
-    .evaluateAll((each) =>
-      each.map((row) => {
-        const box = row.getBoundingClientRect();
-        const style = getComputedStyle(row);
-        const border = Number.parseFloat(style.borderTopWidth);
-        const first = (row.firstElementChild as HTMLElement).getBoundingClientRect();
-        const last = (row.lastElementChild as HTMLElement).getBoundingClientRect();
-        return [
-          Math.round(first.top - box.top - border),
-          Math.round(box.bottom - last.bottom - border),
-        ];
-      }),
-    );
-  expect(gaps.length).toBeGreaterThan(1);
-  expect(gaps.filter(([top, bottom]) => Math.abs((top ?? 0) - (bottom ?? 0)) > 1)).toEqual([]);
-});
-
 test("at 390 a long boss name stays one line in the h1, cut with '…', beside its beta tag", async ({
   page,
 }) => {
@@ -305,7 +260,7 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
   for (const path of ['/raids', '/raids/drum']) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
-    await expect(main(page).locator('.raid-row').first()).toBeVisible();
+    await expect(main(page).locator('.raid-row, .raid-seasons li').first()).toBeVisible();
     await expectFits(page, 390, `${path} forced colours`);
     await expectFits(page, 1440, `${path} forced colours`);
   }

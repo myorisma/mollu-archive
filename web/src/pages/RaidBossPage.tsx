@@ -4,7 +4,7 @@ import { ApiError, type Boss, fetchBossGimmicks, type Gimmick } from '../api';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { Toggles } from '../components/list/FilterPanel';
 import { PlayerHand } from '../components/PlayerHand';
-import { RaidGroups } from '../components/raids/RaidRows';
+import { BossSeasons } from '../components/raids/BossSeasons';
 import { Tag } from '../components/Tag';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
 import { bossTacticsHref, RAIDS_PATH, type RaidContent, raidRows } from '../raids';
@@ -241,7 +241,7 @@ function BossView({
               </div>
             )}
             {seasons.length > 0 ? (
-              <RaidGroups key={content ?? ''} rows={seasons} now={now} level="h3" onBoss />
+              <BossSeasons key={content ?? ''} rows={seasons} now={now} />
             ) : (
               <p className="raid-muted">이 보스의 한국 시즌이 아직 없습니다.</p>
             )}

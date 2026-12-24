@@ -138,6 +138,10 @@ export function raidRows(
   return rows;
 }
 
+/** The boss page's one dated list (88.6): newest Korean start first, a forecast's counting. */
+export const newestFirst = (rows: readonly RaidRow[]): RaidRow[] =>
+  [...rows].sort((a, b) => b.startsAt - a.startsAt || b.season.id - a.season.id);
+
 /** 진행 중 and 예정 by start, soonest first; 지난 시즌 newest first (88.2). */
 export function groupRows(rows: readonly RaidRow[]): Record<RaidState, RaidRow[]> {
   const of = (state: RaidState) => rows.filter((row) => row.state === state);
@@ -161,14 +165,45 @@ const kst = (at: number) => KST.format(new Date(at)).split('-');
 /**
  * "12.09 ~ 12.16" in Korean days; the year is written on a date not in this Korean year, and on
  * the end when it is in another year than the start ("12.29 ~ 2027.01.05"). No end: "12.09 ~".
+ * [fullYear] writes the start's year always (the boss page's dated list, 88.6).
  */
-export function spanText(startsAt: number, endsAt: number | null, now: Date): string {
+export function spanText(
+  startsAt: number,
+  endsAt: number | null,
+  now: Date,
+  fullYear = false,
+): string {
   const [thisYear] = kst(now.getTime());
   const [year, month, day] = kst(startsAt);
-  const head = year === thisYear ? `${month}.${day}` : `${year}.${month}.${day}`;
+  const head = year === thisYear && !fullYear ? `${month}.${day}` : `${year}.${month}.${day}`;
   if (endsAt === null) return `${head} ~`;
   const [endYear, endMonth, endDay] = kst(endsAt);
   return `${head} ~ ${endYear !== year ? `${endYear}.` : ''}${endMonth}.${endDay}`;
+}
+
+/** A run in epoch milliseconds; [endsAt] null for no end. */
+export type RunSpan = { startsAt: number; endsAt: number | null };
+
+/**
+ * A row's two runs (88.6): [jp] from the season list (null for a Korea-only season), [kr] the
+ * row's Korean run, `confirmed` (the season list or a schedule entry) or the 미래시's `forecast`.
+ * A row always has a Korean run: a Japan-only season with no forecast has no row (88.1).
+ */
+export type SeasonDates = {
+  jp: RunSpan | null;
+  kr: RunSpan & { kind: 'confirmed' | 'forecast' };
+};
+
+export function seasonDates(row: RaidRow): SeasonDates {
+  const { jp } = row.season;
+  return {
+    jp: jp ? { startsAt: time(jp.startsAt), endsAt: jp.endsAt ? time(jp.endsAt) : null } : null,
+    kr: {
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      kind: row.forecast ? 'forecast' : 'confirmed',
+    },
+  };
 }
 
 /** The card's armors: a 총력전's boss armor then its sub armor, a 대결전's open armors (88.2). */

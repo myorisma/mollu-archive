@@ -641,6 +641,7 @@ describe('the type', () => {
       '.inquiry-counter: var(--size-2xs)',
       // The name under a new face in the Mollulog preview (direction.md 93.4).
       '.mys-import-face-name: var(--size-2xs)',
+      '.mys-table-errors > p: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); a gift's name and grade word (68.8).
       // Redo 3 (68.18, 68.21): the terrain words, the 성장 단계 labels, and a 장비 tile's slot,
@@ -656,7 +657,7 @@ describe('the type', () => {
       '.page .sd-gift-grade: var(--size-2xs)',
       '.sd-gift-name: var(--size-2xs)',
       // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
-      '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',
+      '.rr-quiet, .rr-count: var(--size-2xs)',
       '.rr-gauge-foot: var(--size-2xs)',
       '.rr-gauge-of: var(--size-2xs)',
       '.rr-ticks: var(--size-2xs)',
@@ -666,7 +667,6 @@ describe('the type', () => {
       '.rr-card-meta: var(--size-2xs)',
       '.rr-pulls: var(--size-2xs)',
       '.rr-result: var(--size-2xs)',
-      '.rr-pick-meta: var(--size-2xs)',
       '.rr-recorded: var(--size-2xs)',
       '.rr-unit: var(--size-2xs)',
       '.rr-label-hint: var(--size-2xs)',
@@ -679,7 +679,6 @@ describe('the type', () => {
       '.rr-stats .rr-stat-pair dt: var(--size-2xs)',
       '.rr-stats .rr-stat-basis: var(--size-2xs)',
       '.rr-stat-star dd::before: var(--size-2xs)',
-      '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
       // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
@@ -1233,6 +1232,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.rr-chip-face',
     '.rr-pick-face',
     '.rr-warning-mark',
+    // The banner row's drawn radio mark, as the share dialog's (design audit E11).
+    '.rr-pick-dot',
     // The inline "?" and its focus ring (direction.md 70), and the switch knob (72.2).
     '.help-button.is-inline .help-button-face',
     '.help-button.is-inline:focus-visible',
@@ -1618,7 +1619,18 @@ describe('text centring without nudges (direction.md 3.5)', () => {
   });
 
   it('puts the stars of a 내 학생 card on the middle of the slanted band as seen', () => {
-    expect(onlyRule('.mys-stars').get('padding')).toBe('2px 6px 2px 0');
+    expect(onlyRule('.mys-stars').get('padding')).toBe('1px 6px 1px 0');
+  });
+
+  it('draws the 내 학생 star band as tall as the shared portrait band (C8)', () => {
+    // 16px line + 1px + 2px on the portrait band; 17px + 1px + 1px for the stars, which have no
+    // ink to lift.
+    const tall = (rule: Map<string, string>, height: string) => {
+      const [top, , bottom] = (rule.get('padding') ?? '').split(' ').map(Number.parseFloat);
+      return Number.parseFloat(rule.get(height) ?? '') + top + bottom;
+    };
+    expect(tall(onlyRule('.mys-stars'), 'height')).toBe(19);
+    expect(tall(onlyRule('.portrait-badge'), 'line-height')).toBe(19);
   });
 });
 
@@ -3217,6 +3229,60 @@ describe('the 모집 form (direction.md 94; design audit 2026-12-24)', () => {
     expect(checked.inline).toBe(`calc(${rest.inline} - ${checked.border - rest.border}px)`);
   });
 
+  it('draws the banner radio and floats the inline bubble on the float shadow (E11)', () => {
+    const input = onlyRule('.rr-pick-row input');
+    expect([input.get('position'), input.get('clip-path')]).toEqual(['absolute', 'inset(50%)']);
+    expect(input.has('accent-color')).toBe(false);
+    expect(onlyRule('.rr-pick-row:has(:focus-visible)').get('outline')).toBe(
+      '2px solid var(--focus)',
+    );
+    expect(onlyRule('.rr-pick-row.is-checked .rr-pick-dot').get('border')).toBe(
+      '6px solid var(--link)',
+    );
+    expect(onlyRule('.inline-help-bubble').get('box-shadow')).toBe('var(--shadow-float)');
+  });
+
+  it('gives the form’s rows and boxes the card radius, not the home panels’ 10px (G11)', () => {
+    for (const selector of ['.rr-pick-row', '.rr-result-box', '.rr-warning', '.rr-notice']) {
+      expect(onlyRule(selector).get('border-radius'), selector).toBe('var(--radius-m)');
+    }
+  });
+
+  it('caps a record card at 50rem (rules §8; F3)', () => {
+    expect(onlyRule('.rr-card').get('max-width')).toBe('50rem');
+    // The cap includes the padding and the border (QA: 834px drawn at 1280).
+    expect(onlyRule('.rr-card').get('box-sizing')).toBe('border-box');
+  });
+
+  it('moves only with no reduced-motion wish; the switch knob at 120ms (G20)', () => {
+    const guard = '@media (prefers-reduced-motion: no-preference)';
+    const moving = RULES.filter(
+      (rule) => /\.rr-/.test(rule.selector) && rule.declarations.has('transition'),
+    );
+    for (const rule of moving) {
+      if (!/^color\b/.test(rule.declarations.get('transition') ?? '')) {
+        expect(rule.within, rule.selector).toContain(guard);
+      }
+    }
+    expect(onlyRule('.rr-switch input::after', [guard]).get('transition')).toBe('transform 120ms');
+  });
+
+  it('sets the banner and part metas at 14px, apart by colour (H3)', () => {
+    for (const selector of ['.rr-pick-meta', '.rr-surface-meta']) {
+      const rule = onlyRule(selector);
+      expect([rule.get('font-size'), rule.get('color')], selector).toEqual([
+        'var(--size-xs)',
+        'var(--ink-muted)',
+      ]);
+    }
+  });
+
+  it('reserves 편집’s 44px in the card head instead of pulling the row up (D6)', () => {
+    const head = onlyRule('.rr-card-head');
+    expect(head.get('min-height')).toBe('44px');
+    expect(head.has('margin-top')).toBe(false);
+  });
+
   it('keeps the 스택 gauge in forced colours: the bar an edge, its fill in the text colour (94.2)', () => {
     const forced = ['@media (forced-colors: active)'];
     expect(onlyRule('.rr-stack-picture-bar', forced).get('border')).toBe('1px solid canvastext');
@@ -3321,9 +3387,14 @@ describe('the design follow-ups of 2026-12-24', () => {
     ).toBe('0');
   });
 
-  it("gives a boss page's season card, which has no links, a foot as deep as its top (PR 501)", () => {
-    expect(onlyRule('.raid-row').get('padding')).toBe('10px var(--space-3) 2px var(--space-4)');
-    expect(onlyRule('.raid-boss .raid-row').get('padding-bottom')).toBe('10px');
+  it("lays the boss page's dated list out as a grid from 46rem, at design's column minimums (PR 504)", () => {
+    const grid = onlyRule('.raid-dated-head, .raid-dated-row', [
+      '@container seasons (inline-size >= 46rem)',
+    ]);
+    expect([grid.get('display'), grid.get('grid-template-columns')]).toEqual([
+      'grid',
+      '8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr)',
+    ]);
   });
 
   it('never hides the 「회」 unit of a pull field (after PR 425)', () => {
@@ -3339,5 +3410,52 @@ describe('the design follow-ups of 2026-12-24', () => {
         'display',
       ),
     ).toBe('none');
+  });
+});
+
+describe('the student screens after the design audit of 2026-12-24', () => {
+  it('gives the 필터 N badge a 20px box of its own, the word on sky in --on-sky (D8)', () => {
+    const badge = onlyRule('.mys-badge');
+    expect([badge.get('display'), badge.get('align-items'), badge.get('height')]).toEqual([
+      'inline-flex',
+      'center',
+      '20px',
+    ]);
+    expect(badge.get('color')).toBe('var(--on-sky)');
+  });
+
+  it('builds the 내 학생 and 학생부 filter panel on the shared surface (E14)', () => {
+    const panel = onlyRule('.mys-panel');
+    for (const own of ['padding', 'border', 'border-radius', 'background'])
+      expect(panel.has(own), own).toBe(false);
+    expect(onlyRule('.mys-panel.is-fixed-head > .mys-groups').get('margin-inline')).toBe(
+      'calc(-1 * var(--surface-pad-x))',
+    );
+  });
+
+  it('marks the costume shown now with --sun and its 2px --sun-edge, not sky (G9)', () => {
+    const current = onlyRule('.sd-costume.is-current');
+    expect([current.get('border-color'), current.get('outline')]).toEqual([
+      'var(--sun-edge)',
+      '3px solid var(--sun)',
+    ]);
+  });
+
+  it('greys a stepper end at its limit with --sub-off, not a dashed edge (E1, 68.18)', () => {
+    const off = onlyRule('.segments.is-plate.stepper > button.segment[aria-disabled="true"]');
+    expect(off.get('color')).toBe('var(--sub-off)');
+    expect(off.has('border-style')).toBe(false);
+  });
+
+  it('leaves the footer room under the floating 필터 및 정렬 button (Q3)', () => {
+    expect(onlyRule(':root:has(.mys-float) .site-footer').get('padding-bottom')).toBe(
+      'calc(var(--space-6) + 2.75rem + var(--space-4))',
+    );
+    // With the selection bar up, where the button rises over it: the bar too.
+    expect(
+      onlyRule(':root:has(.mys-body.has-bar .mys-float) .site-footer', [
+        '@media (width < 40rem)',
+      ]).get('padding-bottom'),
+    ).toBe('calc(var(--space-6) + var(--mys-bar-h, 7rem) + var(--space-4) + 2.75rem)');
   });
 });

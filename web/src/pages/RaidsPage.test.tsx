@@ -212,9 +212,8 @@ describe('/raids/{key}', () => {
         .getAllByRole('link', { name: /택틱 보기/ })
         .map((each) => [each.textContent, each.getAttribute('href')]),
     ).toEqual([['이 보스 택틱 보기', '/tactics?boss=drum']]);
+    expect(document.querySelectorAll('.raid-seasons ol > li')).toHaveLength(20);
     expect(screen.queryByRole('link', { name: '보스 정보' })).toBeNull();
-    // 시즌 stays as built (88.3 groups) until the dated list lands; its cards have no links.
-    expect(screen.getByRole('region', { name: '진행 중' })).toBeTruthy();
     // Both contents: only one here, so no toggle.
     expect(screen.queryByRole('group', { name: '콘텐츠' })).toBeNull();
   });

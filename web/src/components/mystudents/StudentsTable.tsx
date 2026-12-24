@@ -3,6 +3,7 @@ import type { MyStudent, Student } from '../../api';
 import {
   type FormProblems,
   offReason,
+  SPEC_COLUMNS,
   SPEC_GROUPS,
   type SpecForm,
   specForm,
@@ -19,8 +20,8 @@ import type { TableEdits } from './tableEdits';
 /**
  * The 표 view (direction.md 67.2): the editor's 성장 표 as one long table of the owned students
  * that match, plus 모집한 날. The changed rows are saved together in one `PUT /me/students` when
- * the focus leaves a row, 1.5 s after the last leave; a row with a value out of range waits with
- * its message at the cell. "저장했습니다." only after a save with no error. Leaving the view saves what
+ * the focus leaves a row, 1.5 s after the last leave; a row with a value out of range waits, its
+ * cell marked and its sentence under the table (98.2). "저장했습니다." only after a save with no error. Leaving the view saves what
  * waits at once (tableEdits.ts).
  */
 export function StudentsTable({
@@ -36,6 +37,22 @@ export function StudentsTable({
   const headId = useId();
   const { edits, problems, leaveTable } = table;
   useEffect(() => leaveTable, [leaveTable]);
+  // One sentence per wrong cell under the table, in table order (98.2); the cell keeps its edge.
+  const errors = students.flatMap((student) => {
+    const found = problems.get(student.id);
+    if (found === undefined || !owned.has(student.id)) return [];
+    return [...SPEC_COLUMNS, DATE_COLUMN].flatMap(({ path, head }) => {
+      const problem = found[path];
+      return problem
+        ? [
+            {
+              id: errorId(headId, student.id, path),
+              text: `${student.name} ${head}: ${problem.text}`,
+            },
+          ]
+        : [];
+    });
+  });
 
   return (
     <>
@@ -74,7 +91,15 @@ export function StudentsTable({
                     scope="col"
                     className={at === 0 ? 'growth-group' : undefined}
                   >
-                    <NumText text={column.head} />
+                    {column.path === 'weaponLevel' ? (
+                      // On two lines (98.2): the column is as narrow as its cells.
+                      <>
+                        <span className="mys-head-line">전무</span>{' '}
+                        <span className="mys-head-line">레벨</span>
+                      </>
+                    ) : (
+                      <NumText text={column.head} />
+                    )}
                   </th>
                 )),
               )}
@@ -87,6 +112,7 @@ export function StudentsTable({
               return (
                 <Row
                   key={student.id}
+                  errorIds={headId}
                   student={student}
                   form={edits.get(student.id) ?? specForm(mine)}
                   problems={problems.get(student.id) ?? {}}
@@ -98,8 +124,24 @@ export function StudentsTable({
           </tbody>
         </table>
       </TableScroll>
+      {/* Always there, so a sentence that comes is read out; empty, it takes no room. */}
+      <div role="alert" className="mys-table-errors">
+        {errors.map((error) => (
+          <p key={error.id} id={error.id}>
+            {error.text}
+          </p>
+        ))}
+      </div>
     </>
   );
+}
+
+/** 모집한 날 as a column for the error sentences. */
+const DATE_COLUMN = { path: 'date', head: '모집한 날' } as const;
+
+/** The id of a wrong cell's sentence under the table. */
+function errorId(table: string, student: number, key: SpecPath | 'date'): string {
+  return `${table}-${student}-${key}-error`;
 }
 
 /** A student's 28px face and whole name on one line. */
@@ -125,19 +167,21 @@ export function FaceAndName({ student }: { student: Student }) {
 }
 
 function Row({
+  errorIds,
   student,
   form,
   problems,
   onChange,
   onLeave,
 }: {
+  /** The table's prefix of the sentence ids under it. */
+  errorIds: string;
   student: Student;
   form: SpecForm;
   problems: FormProblems;
   onChange: (form: SpecForm) => void;
   onLeave: () => void;
 }) {
-  const ids = useId();
   const row = useRef<HTMLTableRowElement>(null);
   const name = student.name;
 
@@ -146,12 +190,9 @@ function Row({
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onLeave();
   };
 
-  const error = (key: SpecPath | 'date') =>
-    problems[key] ? (
-      <span id={`${ids}-${key}-error`} className="field-error growth-error">
-        {problems[key].text}
-      </span>
-    ) : null;
+  /** The wrong cell's sentence under the table. */
+  const describedBy = (key: SpecPath | 'date') =>
+    problems[key] ? errorId(errorIds, student.id, key) : undefined;
 
   return (
     <tr ref={row} onBlur={blur}>
@@ -198,7 +239,7 @@ function Row({
                   readOnly={why !== null}
                   aria-disabled={why !== null || undefined}
                   aria-invalid={wrong || undefined}
-                  aria-describedby={wrong ? `${ids}-${column.path}-error` : undefined}
+                  aria-describedby={describedBy(column.path)}
                   title={why ?? undefined}
                   onChange={(event) =>
                     onChange({
@@ -212,7 +253,6 @@ function Row({
                   }}
                 />
               </span>
-              {error(column.path)}
             </td>
           );
         }),
@@ -229,11 +269,10 @@ function Row({
             aria-label={`${name} 모집한 날 YYYY-MM-DD`}
             value={form.date}
             aria-invalid={problems.date ? true : undefined}
-            aria-describedby={problems.date ? `${ids}-date-error` : undefined}
+            aria-describedby={describedBy('date')}
             onChange={(event) => onChange({ ...form, date: event.target.value })}
           />
         </span>
-        {error('date')}
       </td>
     </tr>
   );
