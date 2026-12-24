@@ -309,6 +309,102 @@
     var(--ig-drop);
 }
 
+/* The joined stepper (68.18, Stepper.tsx): − | value | + on one plate, 36px (30px is-small) at
+   every width, each end with a 44px press area; the value sm Bold, tabular. An end at its limit
+   keeps the plate, its symbol --sub-off, no hover (rules.md 2, the stepper exception). */
+.stepper {
+  flex-wrap: nowrap;
+}
+
+.segments.is-plate.stepper > .segment {
+  flex: none;
+  min-width: 34px;
+  min-height: 36px;
+  padding: 0;
+  font-size: var(--size-sm);
+  font-weight: 700;
+}
+
+.segments.is-plate.stepper > button.segment[aria-disabled="true"] {
+  color: var(--sub-off);
+  cursor: default;
+}
+
+.segments.is-plate.stepper > button.segment[aria-disabled="true"]:hover {
+  background: none;
+}
+
+/* − and + as 2px bars, 12px wide, centred by the part's layout. */
+.stepper-mark {
+  position: relative;
+  width: 12px;
+  height: 2px;
+  background: currentColor;
+  forced-color-adjust: none;
+}
+
+.stepper-mark.is-plus::after {
+  content: "";
+  position: absolute;
+  inset: -5px 5px;
+  background: currentColor;
+}
+
+/* A press area 44px high round every end, whatever its drawn height (rules.md 2). */
+.stepper-hit {
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.segments.is-plate.stepper > .stepper-value {
+  gap: 0;
+  min-width: 2.75rem;
+  padding: 0 6px;
+  cursor: text;
+}
+
+.stepper-input {
+  box-sizing: content-box;
+  width: 3ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.stepper-value > span + .stepper-input {
+  width: 2ch;
+  text-align: left;
+}
+
+.stepper-input:focus {
+  outline: none;
+}
+
+.segments.is-plate.stepper.is-small > .segment {
+  min-width: 28px;
+  min-height: 30px;
+  font-size: var(--size-xs);
+}
+
+.segments.is-plate.stepper.is-small > .stepper-value {
+  min-width: 2.5rem;
+}
+
+/* Touch: − and + 44px wide (the press area already 44px high). */
+@media (width < 40rem) {
+  .segments.is-plate.stepper > button.segment,
+  .segments.is-plate.stepper.is-small > button.segment {
+    min-width: 44px;
+  }
+}
+
 /* Forced colors: every plate keeps a 1px CanvasText edge; a pressed part is Highlight with
    HighlightText; the icons are CanvasText masks. The focus, a shadow elsewhere, is Highlight. */
 @media (forced-colors: active) {
@@ -345,7 +441,8 @@
     background-color: currentColor;
   }
 
-  .segments.is-plate > .segment.is-off {
+  .segments.is-plate > .segment.is-off,
+  .segments.is-plate.stepper > button.segment[aria-disabled="true"] {
     color: GrayText;
   }
 

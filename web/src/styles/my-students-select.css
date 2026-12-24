@@ -192,6 +192,12 @@
   .mys-body.has-bar .mys-main {
     padding-bottom: calc(var(--mys-bar-h, 7rem) + var(--space-3));
   }
+
+  /* The footer ends above the bar and the button risen on it: its own padding, the bar, the
+     button's 16px over the bar and its 44px. */
+  :root:has(.mys-body.has-bar .mys-float) .site-footer {
+    padding-bottom: calc(var(--space-6) + var(--mys-bar-h, 7rem) + var(--space-4) + 2.75rem);
+  }
 }
 
 /* The remove confirm: a narrow window; a bottom sheet on a phone. */
