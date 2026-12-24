@@ -109,6 +109,8 @@ async function codeBoxes(page: Page, at: number) {
       height: box.height,
       line: Number.parseFloat(getComputedStyle(each).lineHeight),
       size: getComputedStyle(each).fontSize,
+      left: box.left,
+      width: box.width,
       right: box.right,
       clipped: each.scrollWidth > each.clientWidth + 1,
     };
@@ -154,14 +156,14 @@ for (const [width, size, oneLine] of [
     }
   });
 
-// A code of 16 (the md step's most, as long as the live codes we know of) stays on one line even
-// at 320 (design, PR 471 round 2).
-test('a 16-character code stays on one line at 320', async ({ page }) => {
-  await serve(page, [{ ...COUPONS[0], code: 'K7QM2WX9H4RT8PZ3' }]);
+// 89.2 promises one line up to 24 characters (17–24: md, xs at 320); 25 and more is the break case.
+test('a 24-character code stays on one line at 320', async ({ page }) => {
+  await serve(page, [{ ...COUPONS[0], code: 'K7QM2WX9H4RT8PZ3N6VB5JC1' }]);
   await openCoupons(page, 320);
   const { code, copy, inner } = await codeBoxes(page, 0);
-  expect(code.height, 'one line').toBeLessThanOrEqual(code.line + 1);
-  expect(code.right).toBeLessThanOrEqual(inner + 0.5);
+  const widths = `code ${code.width}px at ${code.size}, row ${inner - code.left}px`;
+  expect(code.height, `one line (${widths})`).toBeLessThanOrEqual(code.line + 1);
+  expect(code.right, widths).toBeLessThanOrEqual(inner + 0.5);
   expect(copy.right).toBeLessThanOrEqual(inner + 0.5);
 });
 
@@ -295,40 +297,65 @@ for (const theme of ['light', 'dark'] as const)
 
 // An ended coupon (89.2): its unticked box is off and sends nothing; a member is stubbed, as the
 // server lists no ended coupon.
-test('an ended coupon keeps its unticked box off: focusable, no request, the reason told', async ({
-  page,
-}) => {
-  await page.route('**/api/v1/me', (route) =>
-    route.fulfill({
-      json: {
-        displayName: '테스트선생',
-        role: 'member',
-        joinedAt: '2026-11-27T01:00:00Z',
-        identities: [{ provider: 'google' }],
-        namecardBackground: 'sky',
-        namecardLineMode: 'official',
-      },
-    }),
-  );
-  await serve(page, [{ ...COUPONS[1], endsAt: '2026-12-28T11:59:00+09:00', redeemed: false }]);
-  const sent: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/api/v1/me/coupons/')) sent.push(request.method());
+for (const theme of ['light', 'dark'] as const)
+  test(`in ${theme} an ended coupon keeps its unticked box off: focusable, no request, the reason told, its word muted at 4.5:1`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.route('**/api/v1/me', (route) =>
+      route.fulfill({
+        json: {
+          displayName: '테스트선생',
+          role: 'member',
+          joinedAt: '2026-11-27T01:00:00Z',
+          identities: [{ provider: 'google' }],
+          namecardBackground: 'sky',
+          namecardLineMode: 'official',
+        },
+      }),
+    );
+    await serve(page, [{ ...COUPONS[1], endsAt: '2026-12-28T11:59:00+09:00', redeemed: false }]);
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/me/coupons/')) sent.push(request.method());
+    });
+    await openCoupons(page, 390);
+    const card = cards(page).first();
+    await expect(card.locator('.cp-until')).toHaveClass(/is-ended/);
+    await expect(card.locator('.plate-tag', { hasText: '종료' })).toBeVisible();
+    const box = card.getByRole('checkbox', { name: '등록했어요' });
+    await expect(box).toHaveAttribute('aria-disabled', 'true');
+    await expect(box).toHaveAccessibleDescription('SHORTCODE1 · 기간이 끝나 표시할 수 없어요');
+    await box.focus();
+    await expect(box).toBeFocused();
+    // Off by aria-disabled, so Playwright would wait for it to turn on: the press is forced.
+    await box.click({ force: true });
+    await expect(box).not.toBeChecked();
+    expect(sent).toEqual([]);
+    // The word reads muted (rules "Disabled") and still 4.5:1 against the ground under it.
+    const ratio = await card.locator('.check > span').evaluate((each) => {
+      const rgb = (value: string) => {
+        const parts = value.match(/[\d.]+/g)?.map(Number) ?? [];
+        const scale = value.startsWith('color(') ? 255 : 1;
+        return { channels: parts.slice(0, 3).map((part) => part * scale), alpha: parts[3] ?? 1 };
+      };
+      let ground: Element | null = each;
+      while (ground && rgb(getComputedStyle(ground).backgroundColor).alpha === 0)
+        ground = ground.parentElement;
+      const back = rgb(getComputedStyle(ground ?? document.body).backgroundColor).channels;
+      const fore = rgb(getComputedStyle(each).color).channels;
+      const light = (channels: number[]) => {
+        const [r, g, b] = channels.map((channel) => {
+          const c = channel / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [high, low] = [light(fore), light(back)].sort((a, b) => b - a);
+      return (high + 0.05) / (low + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
-  await openCoupons(page, 390);
-  const card = cards(page).first();
-  await expect(card.locator('.cp-until')).toHaveClass(/is-ended/);
-  await expect(card.locator('.plate-tag', { hasText: '종료' })).toBeVisible();
-  const box = card.getByRole('checkbox', { name: '등록했어요' });
-  await expect(box).toHaveAttribute('aria-disabled', 'true');
-  await expect(box).toHaveAccessibleDescription('SHORTCODE1 · 기간이 끝나 표시할 수 없어요');
-  await box.focus();
-  await expect(box).toBeFocused();
-  // Off by aria-disabled, so Playwright would wait for it to turn on: the press is forced.
-  await box.click({ force: true });
-  await expect(box).not.toBeChecked();
-  expect(sent).toEqual([]);
-});
 
 test.describe('a member', () => {
   const CODE = 'E2EMEMBER1';

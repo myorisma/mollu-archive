@@ -226,6 +226,12 @@
   border-top: 1px solid var(--line);
 }
 
+/* An ended coupon's off box reads off, its word too (rules "Disabled": --ink-muted). Only here: a
+   busy check elsewhere keeps its word (controls.css). */
+.cp-foot .check:has(input[aria-disabled="true"]) > span {
+  color: var(--ink-muted);
+}
+
 .cp-source {
   margin-inline-start: auto;
 }
