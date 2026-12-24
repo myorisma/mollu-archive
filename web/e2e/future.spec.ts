@@ -2323,36 +2323,44 @@ for (const theme of THEMES) {
     await waitForRows(page);
     const zone = page.locator('.future-row', { hasText: '여섯 학생 이벤트' }).locator('.portrait');
     const drawn = async (name: string) =>
-      zone
-        .filter({ hasText: name })
-        .evaluate((card) => {
-          const gradient = (top: string, foot: string) => {
-            const probe = document.createElement('div');
-            probe.style.background = `linear-gradient(to bottom, var(${top}), var(${foot}))`;
-            card.append(probe);
-            const value = getComputedStyle(probe).backgroundImage;
-            probe.remove();
-            return value;
-          };
-          const pic = card.querySelector('.portrait-pic') as HTMLElement;
-          const image = getComputedStyle(pic).backgroundImage;
-          const p = pic.getBoundingClientRect();
-          const f = (card.querySelector('.portrait-frame') as HTMLElement).getBoundingClientRect();
-          const b = (card.querySelector('.portrait-badge') as HTMLElement).getBoundingClientRect();
-          return {
-            rim:
-              image === gradient('--rim-limited-top', '--rim-limited-foot')
-                ? 'limited'
-                : image === gradient('--portrait-rim-top', '--portrait-rim-foot')
-                  ? 'default'
-                  : image,
-            frame: Math.round(f.left - p.left),
-            band: [b.left - p.left, p.right - b.right, p.bottom - b.bottom].map(Math.round),
-            height: Math.round(b.height),
-          };
-        });
-    expect(await drawn('신규다')).toEqual({ rim: 'limited', frame: 3, band: [3, 3, 3], height: 19 });
-    expect(await drawn('복각나')).toEqual({ rim: 'default', frame: 2, band: [0, 0, 0], height: 19 });
+      zone.filter({ hasText: name }).evaluate((card) => {
+        const gradient = (top: string, foot: string) => {
+          const probe = document.createElement('div');
+          probe.style.background = `linear-gradient(to bottom, var(${top}), var(${foot}))`;
+          card.append(probe);
+          const value = getComputedStyle(probe).backgroundImage;
+          probe.remove();
+          return value;
+        };
+        const pic = card.querySelector('.portrait-pic') as HTMLElement;
+        const image = getComputedStyle(pic).backgroundImage;
+        const p = pic.getBoundingClientRect();
+        const f = (card.querySelector('.portrait-frame') as HTMLElement).getBoundingClientRect();
+        const b = (card.querySelector('.portrait-badge') as HTMLElement).getBoundingClientRect();
+        return {
+          rim:
+            image === gradient('--rim-limited-top', '--rim-limited-foot')
+              ? 'limited'
+              : image === gradient('--portrait-rim-top', '--portrait-rim-foot')
+                ? 'default'
+                : image,
+          frame: Math.round(f.left - p.left),
+          band: [b.left - p.left, p.right - b.right, p.bottom - b.bottom].map(Math.round),
+          height: Math.round(b.height),
+        };
+      });
+    expect(await drawn('신규다')).toEqual({
+      rim: 'limited',
+      frame: 3,
+      band: [3, 3, 3],
+      height: 19,
+    });
+    expect(await drawn('복각나')).toEqual({
+      rim: 'default',
+      frame: 2,
+      band: [0, 0, 0],
+      height: 19,
+    });
   });
 }
 
