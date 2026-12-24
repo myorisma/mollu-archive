@@ -283,8 +283,11 @@ test('the Google label stays on one line inside its plate at 320', async ({ page
     range.selectNodeContents(element);
     const rects = [...range.getClientRects()].filter((rect) => rect.width > 4);
     const edge = getComputedStyle(element, '::before');
+    // Lines are counted on the words alone: the mark sits at its own height on the same line.
+    const words = document.createRange();
+    words.selectNodeContents(element.lastChild as Node);
     return {
-      lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+      lines: new Set([...words.getClientRects()].map((rect) => Math.round(rect.top))).size,
       left: Math.min(...rects.map((rect) => rect.left)) - plate.left,
       right: plate.right - Math.max(...rects.map((rect) => rect.right)),
       top: Math.min(...rects.map((rect) => rect.top)) - plate.top - Number.parseFloat(edge.top),
