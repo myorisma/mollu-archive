@@ -617,6 +617,34 @@ class RecruitmentApiTest : TacticDbTest() {
         }
     }
 
+    // A pin, then the first copy out and a copy in: the form shows the first copy's 반천장 and the rule's
+    // 그냥 나옴 on the new one, and sends both. The saved count is the count of those tags, as the form's
+    // line, not of the pin's frozen tags by place (review r2 n1).
+    @Test
+    fun `a pinned record re-saved with the tags the form shows counts those tags`() {
+        fun body(
+            first: String,
+            second: String,
+        ) = """{"gemPulls": 40, "startStack": 10, "endStack": 0, "ownChoice": true,
+               "students": [{"studentId": $STRIKER_9001, "pityTag": "$first"},
+                            {"studentId": $STRIKER_9001, "pityTag": "$second"}]}"""
+        save(november, body("ceiling", "half")).andExpect {
+            status { isOk() }
+            jsonPath("$.record.manualReason") { value("ownChoice") }
+            jsonPath("$.record.halfFailures") {
+                value(RecruitmentPity.countedHalfFailures(10, 40, 0, listOf(PityTag.CEILING, PityTag.HALF)))
+            }
+        }
+        save(november, body("half", "natural")).andExpect {
+            status { isOk() }
+            jsonPath("$.record.students[0].pityTag") { value("half") }
+            jsonPath("$.record.students[1].pityTag") { value("natural") }
+            jsonPath("$.record.halfFailures") {
+                value(RecruitmentPity.countedHalfFailures(10, 40, 0, listOf(PityTag.HALF, PityTag.NATURAL)))
+            }
+        }
+    }
+
     @Test
     fun `a record holds at most 100 students, a memo no NUL, and a far page is empty`() {
         val many = (1..101).joinToString(",") { """{"studentId": $STRIKER_9001}""" }

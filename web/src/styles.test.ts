@@ -3151,6 +3151,14 @@ describe('the 모집 form (direction.md 94; design audit 2026-12-24)', () => {
     expect(checked.block).toBe(rest.block);
     expect(checked.inline).toBe(`calc(${rest.inline} - ${checked.border - rest.border}px)`);
   });
+
+  it('keeps the 스택 gauge in forced colours: the bar an edge, its fill in the text colour (94.2)', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.rr-stack-picture-bar', forced).get('border')).toBe('1px solid canvastext');
+    const fill = onlyRule('.rr-stack-picture-fill', forced);
+    expect(fill.get('background')).toBe('canvastext');
+    expect(fill.get('forced-color-adjust')).toBe('none');
+  });
 });
 
 describe('the 내 학생 popup head name (84.5)', () => {
