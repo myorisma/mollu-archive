@@ -6659,6 +6659,9 @@
           "spec" : {
             "$ref" : "#/components/schemas/SpecIcons"
           },
+          "stackHelp" : {
+            "$ref" : "#/components/schemas/StackHelpIcons"
+          },
           "startSkill" : {
             "$ref" : "#/components/schemas/StartSkillIcons"
           },
@@ -6672,7 +6675,7 @@
             "$ref" : "#/components/schemas/TypeIcons"
           }
         },
-        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "giftGrade", "role", "school", "spec", "startSkill", "tacticRole", "terrain", "type" ]
+        "required" : [ "block", "button", "card", "comingSoon", "common", "gacha", "giftGrade", "role", "school", "spec", "stackHelp", "startSkill", "tacticRole", "terrain", "type" ]
       },
       "IdentityResponse" : {
         "type" : "object",
@@ -8847,6 +8850,23 @@
             "type" : [ "string", "null" ]
           },
           "weaponStar" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "StackHelpIcons" : {
+        "type" : "object",
+        "properties" : {
+          "limited" : {
+            "type" : [ "string", "null" ]
+          },
+          "limitedNarrow" : {
+            "type" : [ "string", "null" ]
+          },
+          "normal" : {
+            "type" : [ "string", "null" ]
+          },
+          "normalNarrow" : {
             "type" : [ "string", "null" ]
           }
         }

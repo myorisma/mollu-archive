@@ -20,6 +20,7 @@ import {
 } from '../api';
 import { ConfirmDialog } from '../components/Dialog';
 import { useGameButton } from '../components/GameButton';
+import { useIcons } from '../components/GameIcons';
 import { GoHome, VisitorGuide } from '../components/Guards';
 import { IgField, IgTextArea } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
@@ -1338,19 +1339,54 @@ const STACK_FORM_HELP = [
   '시작 스택은 모집하기 전, 끝 스택은 모집한 뒤 게임 모집 화면의 숫자를 적어 주세요.',
 ];
 
+const STACK_PICTURE_NAME = '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택';
+
 /**
- * The 스택 bubble's picture (94.2, AI pick): our own drawn gauge, not a game picture, as a help
+ * The 스택 bubble's picture (spec 11.1 "Exception: the 스택 help picture", 94.2): the picture of the
+ * game's stack gauge for the banner's scope, wide when the bubble's content is 21.5rem or more and
+ * narrow below (a container query; both lazy, so the hidden one is not fetched). Without an address
+ * (taken down) or when one fails to load (not uploaded, or its file removed), the drawn gauge.
+ */
+function StackHelpPicture({ scope }: { scope: Scope }) {
+  const pictures = useIcons()?.stackHelp;
+  const [failed, setFailed] = useState(false);
+  const wide = scope === 'regular' ? pictures?.normal : pictures?.limited;
+  const narrow = scope === 'regular' ? pictures?.normalNarrow : pictures?.limitedNarrow;
+  if (failed || !wide || !narrow) return <StackPicture scope={scope} />;
+  const fail = () => setFailed(true);
+  return (
+    <span className="rr-stack-help">
+      <img
+        className="rr-stack-help-wide"
+        src={wide}
+        alt={STACK_PICTURE_NAME}
+        width={425}
+        height={111}
+        loading="lazy"
+        onError={fail}
+      />
+      <img
+        className="rr-stack-help-narrow"
+        src={narrow}
+        alt={STACK_PICTURE_NAME}
+        width={315}
+        height={80}
+        loading="lazy"
+        onError={fail}
+      />
+    </span>
+  );
+}
+
+/**
+ * The 스택 bubble's fallback picture (94.2, AI pick): our own drawn gauge, not a game picture, as a help
  * bubble is no data place. The bar to 200 with its 100 mark, a bubble holding a number only and
  * outlined with "◀ 이 숫자", the magnifier square and two neutral reward slots; no student face.
  * The bubble is blue for 통상 and pink for 한정, as the banner's scope.
  */
 function StackPicture({ scope }: { scope: Scope }) {
   return (
-    <span
-      className={`rr-stack-picture is-${scope}`}
-      role="img"
-      aria-label="게임 모집 화면의 스택 막대: 말풍선 숫자가 스택"
-    >
+    <span className={`rr-stack-picture is-${scope}`} role="img" aria-label={STACK_PICTURE_NAME}>
       <span className="rr-stack-picture-row" aria-hidden="true">
         <span className="rr-stack-picture-bubble">
           <span className="num">37</span>
@@ -1431,7 +1467,7 @@ function StackPart({
         <InlineHelp
           label="스택"
           lines={STACK_FORM_HELP}
-          picture={scope && <StackPicture scope={scope} />}
+          picture={scope && <StackHelpPicture scope={scope} />}
         />
       }
       meta={<ScopeLabel scope={scope} />}

@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import { expect, type Page, test } from '@playwright/test';
 import { MEMBER_SUBJECT, resetAccounts, setSignupOpen, signUp } from './accounts';
 import { expectFits } from './editor';
@@ -1235,12 +1236,14 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-test('the 스택 "?" opens its drawn gauge and two lines from a key and a pointer, per scope (94.2)', async ({
+test('the 스택 "?" opens its drawn gauge when the picture is missing, and two lines from a key and a pointer, per scope (94.2)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   await serve(page);
+  // Not uploaded yet, or taken down: the files answer 404 and the bubble draws its own gauge.
+  await serveStackHelp(page, { missing: true });
   for (const [id, scope] of [
     [1, 'regular'],
     [2, 'special'],
@@ -1252,10 +1255,10 @@ test('the 스택 "?" opens its drawn gauge and two lines from a key and a pointe
     await help.focus();
     await page.keyboard.press('Enter');
     await expect(bubble).toBeVisible();
+    await expect(bubble.locator(`.rr-stack-picture.is-${scope}`)).toHaveCount(1);
     await expect(
       bubble.getByRole('img', { name: '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택' }),
     ).toBeVisible();
-    await expect(bubble.locator(`.rr-stack-picture.is-${scope}`)).toHaveCount(1);
     // Our own drawing: no picture file, no student face.
     await expect(bubble.locator('img')).toHaveCount(0);
     await expect(bubble.locator('.inline-help-line')).toHaveText([
@@ -1280,6 +1283,136 @@ test('the 스택 "?" opens its drawn gauge and two lines from a key and a pointe
     await page.setViewportSize({ width: 1280, height: 900 });
   }
 });
+
+/** A made-up PNG of [width] × [height], one flat colour: never the real picture. */
+function madeUpPng(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([head, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.alloc(1 + width * 3, 0xc8);
+  row[0] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', zlib.deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const WIDE_PNG = madeUpPng(850, 222);
+const NARROW_PNG = madeUpPng(630, 160);
+
+/**
+ * Answers the 스택 help pictures (spec 11.1) at the addresses the server gives, with made-up PNGs
+ * of their sizes, or 404 when [missing]. Returns the file names asked for, in order.
+ */
+async function serveStackHelp(page: Page, { missing = false } = {}): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route('**/images/ui/stack-help/*', (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+    asked.push(name);
+    if (missing) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({
+      contentType: 'image/png',
+      body: name.includes('-narrow') ? NARROW_PNG : WIDE_PNG,
+    });
+  });
+  return asked;
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the 스택 "?" shows the wide picture from 21.5rem of bubble content and the narrow one below, never past its size, in ${scheme} (spec 11.1, 94.2)`, async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    if (scheme === 'dark') await applyDarkTheme(page);
+    await signUp(page, MEMBER_SUBJECT, '모집회원');
+    await serve(page);
+    const asked = await serveStackHelp(page);
+    for (const [id, file] of [
+      [1, 'normal'],
+      [2, 'limited'],
+    ] as const) {
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(`/me/recruitment/${id}`);
+        const part = page.getByRole('main').getByRole('region', { name: '스택' });
+        const bubble = part.getByRole('note');
+        asked.length = 0;
+        await part.getByRole('button', { name: '스택 도움말' }).click();
+        const shown = bubble.getByRole('img', {
+          name: '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택',
+        });
+        await expect(shown).toBeVisible();
+        await expect
+          .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
+          .toBeGreaterThan(0);
+        const drawn = await bubble.evaluate((note) => {
+          const style = getComputedStyle(note);
+          const content =
+            note.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+          const visible = [...note.querySelectorAll('img')].filter(
+            (img) => getComputedStyle(img).display !== 'none',
+          );
+          const box = note.getBoundingClientRect();
+          window.scrollTo(9999, window.scrollY);
+          return {
+            wide: content >= 21.5 * rem,
+            visible: visible.map((img) => ({
+              src: new URL(img.src).pathname,
+              width: img.getBoundingClientRect().width,
+              height: img.getBoundingClientRect().height,
+              filter: getComputedStyle(img).filter,
+            })),
+            content,
+            inside: box.left >= 0 && box.right <= window.innerWidth,
+            sideways: window.scrollX,
+          };
+        });
+        const where = `${file} at ${width} (${scheme}, content ${drawn.content}px)`;
+        const [natural, ratio] = drawn.wide ? [425, 850 / 222] : [315, 630 / 160];
+        const name = drawn.wide ? `${file}.png` : `${file}-narrow.png`;
+        expect
+          .soft(
+            drawn.visible.map((img) => img.src),
+            where,
+          )
+          .toEqual([`/images/ui/stack-help/${name}`]);
+        const img = drawn.visible[0];
+        expect
+          .soft(img.width, `${where}: never past its natural width`)
+          .toBeLessThanOrEqual(natural + 0.5);
+        expect
+          .soft(
+            Math.abs(img.width - Math.min(natural, drawn.content)),
+            `${where}: as wide as it may be`,
+          )
+          .toBeLessThanOrEqual(1);
+        expect
+          .soft(Math.abs(img.width / img.height - ratio), `${where}: its shape kept`)
+          .toBeLessThan(0.05);
+        expect.soft(img.filter, `${where}: no filter`).toBe('none');
+        expect.soft(drawn.inside, `${where}: the bubble inside the window`).toBe(true);
+        expect.soft(drawn.sideways, `${where}: no sideways scroll`).toBe(0);
+        // The hidden picture is not fetched (lazy and display:none).
+        expect.soft(asked, `${where}: only the shown file fetched`).toEqual([name]);
+        await expect(bubble.locator('.rr-stack-picture')).toHaveCount(0);
+        // The wide one only with the bubble's full 24rem: 1280 yes, the phones no.
+        expect.soft(drawn.wide, `${where}: wide`).toBe(width === 1280);
+      }
+    }
+  });
+}
 
 // The focus never falls to the page when the last copy goes (QA on PR 469: BODY once in two runs).
 // Five rounds by key and five by pointer, so an intermittent miss shows.
