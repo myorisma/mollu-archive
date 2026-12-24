@@ -495,7 +495,9 @@ describe('the tactic delete', () => {
       await settle();
     });
     expect(router.state.location.pathname).toBe('/me/tactics');
-    expect(await screen.findByText('택틱을 삭제했습니다.', { selector: '.toast-text' })).toBeTruthy();
+    expect(
+      await screen.findByText('택틱을 삭제했습니다.', { selector: '.toast-text' }),
+    ).toBeTruthy();
   });
 
   it('opens the login popup when the session ended', async () => {
