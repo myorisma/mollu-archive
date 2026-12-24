@@ -274,6 +274,7 @@ export function FilteredTactics({
   const refused = current?.status === 'failed' && hasCode(current.error, 'invalidFilter');
   // The list's own failure that 조건 초기화 cannot answer (the conditions' button then asks both).
   const listFailed = current?.status === 'failed' && !refused;
+  const bothFailed = listFailed && data.status === 'failed';
   const sortChange = (sort: string, move: boolean) =>
     change({ ...draft, sort }, move ? 'sort' : undefined);
   // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
@@ -359,32 +360,35 @@ export function FilteredTactics({
       </div>
       {/* The results head's loader: shown by CSS only past 150ms of pending (direction.md 39.2). */}
       <div className="list-progress" aria-hidden="true" />
-      {current?.status === 'failed' && !(listFailed && data.status === 'failed') && (
+      {current?.status === 'failed' && (
         <div className="list-failed">
           <p role="alert" className="error">
             {refused ? errorMessage(current.error) : errorMessage(current.error, failedWords)}
           </p>
-          <p>
-            {refused ? (
-              // On even when the panel could read nothing of the address.
-              <button
-                type="button"
-                className="text-action text-action-danger"
-                onClick={() => change(clearConditions(draft))}
-              >
-                <span aria-hidden="true">×</span>
-                조건 초기화
-              </button>
-            ) : (
-              <ReloadButton
-                onPress={() => {
-                  setAnswer(null);
-                  setReloads((count) => count + 1);
-                  heading.current?.focus();
-                }}
-              />
-            )}
-          </p>
+          {/* Both loads failed: the conditions' button above asks for both. */}
+          {!bothFailed && (
+            <p>
+              {refused ? (
+                // On even when the panel could read nothing of the address.
+                <button
+                  type="button"
+                  className="text-action text-action-danger"
+                  onClick={() => change(clearConditions(draft))}
+                >
+                  <span aria-hidden="true">×</span>
+                  조건 초기화
+                </button>
+              ) : (
+                <ReloadButton
+                  onPress={() => {
+                    setAnswer(null);
+                    setReloads((count) => count + 1);
+                    heading.current?.focus();
+                  }}
+                />
+              )}
+            </p>
+          )}
         </div>
       )}
       {list &&

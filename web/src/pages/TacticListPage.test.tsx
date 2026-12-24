@@ -782,6 +782,20 @@ describe('load errors on the list (rules.md §12)', () => {
     expect(within(main()).queryByRole('alert')).toBeNull();
   });
 
+  it('announces both failures when both loads failed, with one button', async () => {
+    await open('/tactics', notLoggedIn, {
+      'GET /api/v1/students': () => new Response(null, { status: 500 }),
+      [PUBLIC]: () => new Response(null, { status: 500 }),
+    });
+    const texts = within(main())
+      .getAllByRole('alert')
+      .map((each) => each.textContent);
+    expect(texts.some((text) => text?.includes('조건 목록을 불러오지 못했습니다'))).toBe(true);
+    expect(texts.some((text) => text?.includes('택틱 목록을 불러오지 못했습니다'))).toBe(true);
+    expect(texts).toHaveLength(2);
+    expect(within(main()).getAllByRole('button', { name: '다시 불러오기' })).toHaveLength(1);
+  });
+
   it('moves the focus to the heading when 다시 불러오기 is pressed', async () => {
     await open('/tactics', notLoggedIn, {
       [PUBLIC]: failOnce(() => Response.json(listPage([listItem()]))),
