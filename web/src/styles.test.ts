@@ -788,10 +788,12 @@ describe('the student faces', () => {
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
     // user's decision (67.2), with the drawn shape that stands in for a missing picture; and a new
-    // face the Mollulog preview leaves out, as a 미보유 card (93.4). Nothing else, and no other face.
+    // face the Mollulog preview leaves out, as a 미보유 card (93.4); and a not-owned student in the
+    // event page's bonus lists, the same look (90.3, user 2026-12-24). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
+      '.portrait.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic: grayscale(1) contrast(0.85)',
     ]);
