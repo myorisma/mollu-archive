@@ -12,7 +12,14 @@ import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { RunTag, SoonTag, Tag } from '../components/Tag';
 import { useToggletip } from '../components/useToggletip';
-import { type EventCard, eventCards, eventPath, eventTitle, periodLabel } from '../events';
+import {
+  type EventCard,
+  eventCards,
+  eventPath,
+  eventTitle,
+  periodLabel,
+  TREASURE_PATH,
+} from '../events';
 import { dayLabel, seoulYear, splitEventName } from '../forecast';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -80,6 +87,11 @@ export function EventsPage() {
       {answer?.status === 'loaded' && (
         <EventSections events={answer.events} forecast={answer.forecast} now={new Date()} />
       )}
+      <p className="ev-foot">
+        <Link className="text-action" to={TREASURE_PATH}>
+          보물찾기 시뮬레이터
+        </Link>
+      </p>
     </div>
   );
 }

@@ -2,32 +2,34 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
-  type Ref,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { fetchEvents } from '../api';
+import { Dropdown } from '../components/Dropdown';
 import { useGameButton } from '../components/GameButton';
 import { IgField } from '../components/IgField';
 import { Tag } from '../components/Tag';
-import { type CellMark, type SolveResult, solve, type TreasureRound } from '../treasure';
+import { TogglePlate } from '../components/TogglePlate';
+import { eventTitle } from '../events';
+import { type CellMark, type SolveResult, solve } from '../treasure';
+import { groupLabel, presetRound, TREASURE_PRESETS, type TreasurePreset } from '../treasurePresets';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 /**
- * 보물찾기 시뮬레이터, the manual board (direction.md 92.3): the visitor types the board and the
- * items, marks the opened cells, and sees per open cell the share of layouts that cover it.
- * Nothing is saved and nothing is fetched.
+ * 보물찾기 시뮬레이터 (direction.md 92.2, 92.3): the visitor picks an event and a group of rounds,
+ * whose preset sets the board and the treasures (never typed), marks the opened cells, and sees
+ * per open cell the share of layouts that cover it. A treasure may always lie turned. Nothing is
+ * saved; the one request is the event list, for the events' names.
  */
 
-/** Board sides 1–9 (AI pick: the rounds seen are 9 × 5; 92.5 checks the fit up to 9 columns). */
+/** Marks are kept by row * MAX_SIDE + column (the boards are at most 9 wide). */
 const MAX_SIDE = 9;
-/** Four item kinds, one per tag tone with a white letter (AI pick: the rounds seen have three). */
-const MAX_ITEMS = 4;
 const LETTERS = 'ABCD';
 const MAX_STATES = 1_000_000;
 
-type ItemRow = { key: number; w: string; h: string; count: string };
 type Mark = { kind: 'empty' } | { kind: 'hit' } | { kind: 'item'; key: number };
 
 /** A whole number in [min, max], else null. */
@@ -37,54 +39,48 @@ function whole(text: string, max: number, min = 1): number | null {
   return n >= min && n <= max ? n : null;
 }
 
-/** Typed but not a number in range: the field shows its error. */
-function wrong(text: string, max: number, min = 1) {
-  return text.trim() !== '' && whole(text, max, min) === null;
-}
-
-export function TreasurePage() {
+export function TreasurePage({
+  presets = TREASURE_PRESETS,
+}: {
+  /** The tests give made-up presets. */
+  presets?: TreasurePreset[];
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
-  const colsField = useRef<HTMLInputElement>(null);
-  const [cols, setCols] = useState('');
-  const [rows, setRows] = useState('');
-  const [items, setItems] = useState<ItemRow[]>([]);
-  const [nextKey, setNextKey] = useState(0);
-  const [rotate, setRotate] = useState(false);
+  const [eventId, setEventId] = useState<number | null>(presets[0]?.eventId ?? null);
+  const [groupIndex, setGroupIndex] = useState(0);
+  const [names, setNames] = useState<Map<number, string>>(new Map());
   const [tickets, setTickets] = useState('');
   const [marks, setMarks] = useState<Map<number, Mark>>(new Map());
 
-  const C = whole(cols, MAX_SIDE);
-  const R = whole(rows, MAX_SIDE);
-  const ready = items
-    .map((it, index) => ({
-      key: it.key,
-      index,
-      letter: LETTERS[index],
-      w: whole(it.w, MAX_SIDE),
-      h: whole(it.h, MAX_SIDE),
-      count: whole(it.count, 99),
-    }))
-    .filter((it): it is Ready => Boolean(it.w && it.h && it.count));
-  const board = C && R && ready.length > 0 ? { C, R } : null;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEvents(controller.signal).then(
+      ({ events }) => setNames(new Map(events.map((e) => [e.eventId, eventTitle(e)]))),
+      () => {}, // The picker keeps "이벤트 {ID}".
+    );
+    return () => controller.abort();
+  }, []);
 
-  const round: TreasureRound | null = board && {
-    rows: board.R,
-    cols: board.C,
-    rotate,
-    items: ready.map((it) => ({ id: String(it.key), w: it.w, h: it.h, count: it.count })),
-  };
-  // Marks outside the board or on a removed item are left out, not dropped, so they come back.
+  const preset = presets.find((p) => p.eventId === eventId) ?? null;
+  const group = preset?.groups[groupIndex] ?? null;
+  const round = preset && group ? presetRound(preset, group) : null;
+  const ready: Ready[] = (group?.items ?? []).map((it, index) => ({
+    key: index,
+    index,
+    letter: LETTERS[index],
+    ...it,
+  }));
+  const board = round ? { C: round.cols, R: round.rows } : null;
+
   const live: CellMark[] = [];
   if (board)
     for (const [i, m] of marks) {
       const r = Math.floor(i / MAX_SIDE);
       const c = i % MAX_SIDE;
       if (r >= board.R || c >= board.C) continue;
-      if (m.kind === 'item') {
-        if (ready.some((it) => it.key === m.key))
-          live.push({ r, c, kind: 'item', id: String(m.key) });
-      } else live.push({ r, c, kind: m.kind });
+      if (m.kind === 'item') live.push({ r, c, kind: 'item', id: String(m.key) });
+      else live.push({ r, c, kind: m.kind });
     }
   const key = JSON.stringify([round, live]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: [key] carries round and live
@@ -94,7 +90,6 @@ export function TreasurePage() {
   );
 
   const reset = useGameButton('sub', { small: true });
-  const add = useGameButton('sub', { small: true, className: 'tr-add' });
 
   function setMark(i: number, mark: Mark | null) {
     setMarks((old) => {
@@ -105,10 +100,17 @@ export function TreasurePage() {
     });
   }
 
+  /** Another board: the marks of the last one mean nothing on it. */
+  function pickBoard(nextEvent: number | null, nextGroup: number) {
+    setEventId(nextEvent);
+    setGroupIndex(nextGroup);
+    setMarks(new Map());
+  }
+
   const ticketsTotal = whole(tickets, 999, 0);
   const opened = live.length;
-  const sizeWrong = wrong(cols, MAX_SIDE) || wrong(rows, MAX_SIDE);
   const said = board && result ? statusText(result, ready, ticketsTotal, opened) : null;
+  const groups = preset?.groups ?? [];
 
   return (
     <div className="tr-page">
@@ -122,8 +124,8 @@ export function TreasurePage() {
         </Tag>
       </div>
       <p className="tr-lead">
-        판 크기와 보물을 적고 연 칸을 표시하면, 남은 칸마다 보물이 있을 확률을 보여 줍니다. 저장하지
-        않습니다.
+        이벤트와 회차를 고르고 연 칸을 표시하면, 남은 칸마다 보물이 있을 확률을 보여 줍니다.
+        저장하지 않습니다.
       </p>
       <p className="visually-hidden" role="status">
         {said ? [said.line, said.problem].filter(Boolean).join('. ') : ''}
@@ -131,117 +133,46 @@ export function TreasurePage() {
       <div className={board ? 'tr-cols' : 'tr-cols is-empty'}>
         <section className="surface tr-setup" aria-labelledby="tr-setup-title">
           <h2 id="tr-setup-title">판 설정</h2>
-          <div className="tr-size">
-            <NumField
-              id="tr-cols"
-              label="가로"
-              value={cols}
-              onChange={setCols}
-              placeholder="칸 수"
-              inputRef={colsField}
-              invalid={wrong(cols, MAX_SIDE)}
-              describedBy="tr-size-hint"
-            />
-            <span className="tr-times" aria-hidden="true">
-              ×
-            </span>
-            <NumField
-              id="tr-rows"
-              label="세로"
-              value={rows}
-              onChange={setRows}
-              placeholder="줄 수"
-              invalid={wrong(rows, MAX_SIDE)}
-              describedBy="tr-size-hint"
-            />
-          </div>
-          <p className={sizeWrong ? 'hint error' : 'hint'} id="tr-size-hint">
-            가로와 세로는 1에서 {MAX_SIDE}까지의 숫자로 적어 주세요.
-          </p>
-          <h3 className="tr-h3">보물</h3>
-          {items.length === 0 ? (
-            <p className="hint tr-none">아직 보물이 없습니다. 크기와 개수를 적어 추가해 주세요.</p>
-          ) : (
-            <ul className="tr-items">
-              {items.map((it, index) => {
-                const letter = LETTERS[index];
-                const bad = wrong(it.w, MAX_SIDE) || wrong(it.h, MAX_SIDE) || wrong(it.count, 99);
-                const hint = `tr-item-hint-${it.key}`;
-                const edit = (patch: Partial<ItemRow>) =>
-                  setItems((old) => old.map((x) => (x.key === it.key ? { ...x, ...patch } : x)));
-                return (
+          <Dropdown
+            label="이벤트"
+            value={eventId}
+            empty="고르지 않음"
+            options={presets.map((p) => ({
+              value: p.eventId,
+              label: names.get(p.eventId) ?? eventTitle({ eventId: p.eventId, name: null }),
+            }))}
+            onChange={(value) => pickBoard(value, 0)}
+          />
+          {preset && (
+            <>
+              <h3 className="tr-h3" id="tr-round-title">
+                회차
+              </h3>
+              <TogglePlate
+                role="group"
+                aria-labelledby="tr-round-title"
+                parts={groups.map((g, index) => ({ value: String(index), label: groupLabel(g) }))}
+                perRow={groups.length > 3 ? Math.ceil(groups.length / 2) : groups.length}
+                isOn={(value) => value === String(groupIndex)}
+                onPress={(value) => pickBoard(eventId, Number(value))}
+              />
+              <h3 className="tr-h3">보물</h3>
+              <ul className="tr-items">
+                {ready.map((it) => (
                   <li key={it.key} className="tr-item">
-                    <div className="tr-item-head">
-                      <Swatch index={index} letter={letter} />
-                      <span className="tr-item-name">보물 {letter}</span>
-                      <button
-                        type="button"
-                        className="text-action tr-remove"
-                        aria-label={`보물 ${letter} 빼기`}
-                        onClick={() => setItems((old) => old.filter((x) => x.key !== it.key))}
-                      >
-                        빼기
-                      </button>
-                    </div>
-                    <div className="tr-size">
-                      <NumField
-                        id={`tr-w-${it.key}`}
-                        label="가로"
-                        value={it.w}
-                        onChange={(w) => edit({ w })}
-                        named={`보물 ${letter} 가로`}
-                        invalid={wrong(it.w, MAX_SIDE)}
-                        describedBy={bad ? hint : undefined}
-                      />
-                      <span className="tr-times" aria-hidden="true">
-                        ×
-                      </span>
-                      <NumField
-                        id={`tr-h-${it.key}`}
-                        label="세로"
-                        value={it.h}
-                        onChange={(h) => edit({ h })}
-                        named={`보물 ${letter} 세로`}
-                        invalid={wrong(it.h, MAX_SIDE)}
-                        describedBy={bad ? hint : undefined}
-                      />
-                      <NumField
-                        id={`tr-n-${it.key}`}
-                        label="개수"
-                        value={it.count}
-                        onChange={(count) => edit({ count })}
-                        named={`보물 ${letter} 개수`}
-                        invalid={wrong(it.count, 99)}
-                        describedBy={bad ? hint : undefined}
-                      />
-                    </div>
-                    {bad && (
-                      <p className="hint error" id={hint}>
-                        가로와 세로는 1에서 {MAX_SIDE}까지, 개수는 1에서 99까지의 숫자로 적어
-                        주세요.
-                      </p>
-                    )}
+                    <Swatch index={it.index} letter={it.letter} />
+                    <span className="tr-item-name">보물 {it.letter}</span>
+                    <span className="tr-item-size">
+                      {it.w}×{it.h}, {it.count}개
+                    </span>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+              <p className="hint">
+                판은 가로 {preset.cols}칸, 세로 {preset.rows}줄입니다. 보물은 돌려 놓일 수 있습니다.
+              </p>
+            </>
           )}
-          {items.length < MAX_ITEMS && (
-            <button
-              type="button"
-              {...add}
-              onClick={() => {
-                setItems((old) => [...old, { key: nextKey, w: '', h: '', count: '1' }]);
-                setNextKey((k) => k + 1);
-              }}
-            >
-              + 보물 추가
-            </button>
-          )}
-          <label className="check tr-rotate">
-            <input type="checkbox" checked={rotate} onChange={(e) => setRotate(e.target.checked)} />
-            보물을 돌려 놓을 수 있음
-          </label>
           <div className="field tr-tickets">
             <label htmlFor="tr-tickets">티켓 (선택)</label>
             <IgField
@@ -266,7 +197,7 @@ export function TreasurePage() {
               처음부터
             </button>
             <p className="hint" id="tr-reset-hint">
-              표시한 칸만 지웁니다. 설정은 그대로입니다.
+              표시한 칸만 지웁니다. 이벤트와 회차는 그대로입니다.
             </p>
           </div>
         </section>
@@ -290,15 +221,7 @@ export function TreasurePage() {
             </>
           ) : (
             <div className="tr-empty">
-              <p className="tr-empty-line">판 크기와 보물을 적으면 여기에 판이 나타납니다.</p>
-              <p className="hint">가로, 세로, 보물 하나씩만 적어도 확률을 볼 수 있습니다.</p>
-              <button
-                type="button"
-                className="text-action"
-                onClick={() => colsField.current?.focus()}
-              >
-                판 크기 적기
-              </button>
+              <p className="tr-empty-line">이벤트를 고르면 여기에 판이 나타납니다.</p>
             </div>
           )}
           <p className="tr-assume">모든 배치가 같은 확률이라고 가정합니다.</p>
@@ -318,47 +241,6 @@ export function TreasurePage() {
           </section>
         )}
       </div>
-    </div>
-  );
-}
-
-function NumField({
-  id,
-  label,
-  value,
-  onChange,
-  placeholder,
-  named,
-  inputRef,
-  invalid,
-  describedBy,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  /** The full name where the visible label is short ("보물 A 가로"). */
-  named?: string;
-  inputRef?: Ref<HTMLInputElement>;
-  invalid?: boolean;
-  describedBy?: string;
-}) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <IgField
-        ref={inputRef}
-        id={id}
-        className="tr-num"
-        inputMode="numeric"
-        value={value}
-        placeholder={placeholder}
-        aria-label={named}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onChange={(e) => onChange(e.target.value)}
-      />
     </div>
   );
 }

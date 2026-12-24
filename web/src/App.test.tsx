@@ -318,12 +318,15 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
     }
   });
 
-  it('serves no 보물찾기 시뮬레이터 in this release: its address goes home as one not served', async () => {
+  it('serves the 보물찾기 시뮬레이터 with its presets (direction.md 92.2)', async () => {
     openAt('/stories/events/treasure');
     stubFetch({});
     render(<App />);
-    expect(await screen.findByText(MISSING)).toBeTruthy();
-    expect(window.location.pathname).toBe('/');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' }),
+    ).toBeTruthy();
+    expect(window.location.pathname).toBe('/stories/events/treasure');
+    expect(screen.queryByText(MISSING)).toBeNull();
   });
 
   it("waits for the account before it judges a member's page", () => {
@@ -637,7 +640,13 @@ describe('App by address', () => {
       within(page).getByRole('link', { name: 'X·유튜브 마크 안내' }).getAttribute('href'),
     ).toBe('/licenses/brand-marks.txt');
     // Another is the recruitment guide, built on the official notice and video (plan 2026-12-22 9).
-    expect(within(page).getAllByRole('listitem')).toHaveLength(6);
+    expect(within(page).getAllByRole('listitem')).toHaveLength(7);
+    // The 보물찾기 presets' board values (spec 11.2): the site, linked to its repository.
+    const treasure = within(page).getByRole('link', { name: 'treasure.alphaorderly.com' });
+    expect(treasure.getAttribute('href')).toBe('https://github.com/alphaorderly/blueaka_game');
+    expect(treasure.closest('li')?.textContent).toBe(
+      '보물찾기 판 구성 값: treasure.alphaorderly.com',
+    );
     // The stat calculator's sources (Step 12 plan A5): 몰루로그's code and the 능력 개방 rate.
     const mollulog = within(page).getByRole('link', { name: '몰루로그' });
     expect(mollulog.getAttribute('href')).toBe('https://github.com/dtrippers/mollulog');

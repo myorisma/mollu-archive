@@ -1,4 +1,4 @@
-/* 보물찾기 시뮬레이터 (direction.md 92.3). Built on surface, ig-field, ig-sub, check, the shared
+/* 보물찾기 시뮬레이터 (direction.md 92.3). Built on surface, ig-field, ig-sub, the dropdown, the toggle plate, the shared
    tag and text-action; the columns follow the page box by a container query (rules §8). */
 .page > .tr-page {
   max-width: none;
@@ -58,22 +58,6 @@
   text-align: center;
 }
 
-.tr-size {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-
-.tr-times {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--ink-muted);
-  font-weight: 700;
-}
-
 .tr-items {
   display: grid;
   margin: 0 0 var(--space-3);
@@ -82,19 +66,16 @@
 }
 
 .tr-item {
-  padding: var(--space-3) 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-1) 0;
   border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .tr-item:last-child {
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-.tr-item-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.75rem;
 }
 
 .tr-item-name {
@@ -103,17 +84,11 @@
   white-space: nowrap;
 }
 
-.tr-remove {
+.tr-item-size {
   margin-inline-start: auto;
-}
-
-.tr-none {
-  margin: 0 0 var(--space-3);
-}
-
-.tr-rotate {
-  margin-top: var(--space-3);
   color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tr-tickets {
@@ -517,10 +492,6 @@
 @container tr (width < 52rem) {
   .tr-cols:not(.is-empty) .tr-board-sec {
     order: -1;
-  }
-
-  .ig-field.tr-num {
-    width: 4.5rem;
   }
 }
 

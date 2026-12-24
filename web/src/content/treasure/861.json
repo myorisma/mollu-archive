@@ -1,0 +1,51 @@
+{
+  "eventId": 861,
+  "startsOn": "2026-12-08",
+  "source": "alphaorderly/blueaka_game src/consts/inventory-management/events/diveIntoOcean.ts",
+  "checkedOn": "2026-12-24",
+  "rows": 5,
+  "cols": 9,
+  "groups": [
+    {
+      "rounds": [1, 5, 9],
+      "items": [
+        { "w": 3, "h": 2, "count": 1 },
+        { "w": 1, "h": 4, "count": 3 },
+        { "w": 3, "h": 1, "count": 4 }
+      ]
+    },
+    {
+      "rounds": [2, 6, 10],
+      "items": [
+        { "w": 4, "h": 2, "count": 1 },
+        { "w": 2, "h": 2, "count": 4 },
+        { "w": 1, "h": 2, "count": 3 }
+      ]
+    },
+    {
+      "rounds": [3, 7, 11],
+      "items": [
+        { "w": 3, "h": 3, "count": 1 },
+        { "w": 2, "h": 2, "count": 3 },
+        { "w": 3, "h": 1, "count": 3 }
+      ]
+    },
+    {
+      "rounds": [4, 8, 12],
+      "items": [
+        { "w": 3, "h": 2, "count": 2 },
+        { "w": 2, "h": 2, "count": 3 },
+        { "w": 3, "h": 1, "count": 2 }
+      ]
+    },
+    {
+      "rounds": [13],
+      "orLater": true,
+      "items": [
+        { "w": 4, "h": 2, "count": 2 },
+        { "w": 1, "h": 4, "count": 2 },
+        { "w": 3, "h": 1, "count": 2 }
+      ]
+    }
+  ]
+}
