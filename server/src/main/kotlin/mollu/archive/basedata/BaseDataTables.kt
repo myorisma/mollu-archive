@@ -1,11 +1,13 @@
 package mollu.archive.basedata
 
+import mollu.archive.basedata.schaledb.BossSkillText
 import mollu.archive.basedata.schaledb.SeasonKey
 import mollu.archive.jooq.tables.records.BossesRecord
 import mollu.archive.jooq.tables.records.SeasonsRecord
 import mollu.archive.jooq.tables.records.StudentsRecord
 import mollu.archive.jooq.tables.references.BASE_DATA_CORRECTIONS
 import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_SKILLS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
@@ -135,6 +137,9 @@ const val GAME_TEXT_HIDDEN = "game_text_hidden"
 
 /** The [GAME_TEXT_HIDDEN] scope of the event currency names (V70; spec 11.1): not a [GameTextKind]. */
 const val CURRENCIES_SCOPE = "currencies"
+
+/** The [GAME_TEXT_HIDDEN] scope of the boss skill names and descriptions (V75; spec 11.1). */
+const val BOSS_SKILLS_SCOPE = "boss_skills"
 
 /** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
 internal data class StudentDetailRow(
@@ -498,6 +503,37 @@ internal class BaseDataTables(
                 ).where(DSL.condition("{0} -> 'text' -> {1} <> 'null'::jsonb", STUDENTS.DETAIL, DSL.inline(kind.code)))
                 .execute()
         }
+    }
+
+    /** Whether `game_text_hidden` [BOSS_SKILLS_SCOPE] is on (V75; spec 11.1 "Exception: boss skill text"). */
+    fun bossSkillsHidden(): Boolean =
+        dsl.fetchExists(
+            OPERATION_FLAGS,
+            OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(BOSS_SKILLS_SCOPE)),
+        )
+
+    /** Replaces the skills of each listed boss with its list; a boss not listed keeps its own. */
+    fun replaceBossSkills(skills: Map<String, List<BossSkillText>>) {
+        if (skills.isEmpty()) return
+        dsl.deleteFrom(BOSS_SKILLS).where(BOSS_SKILLS.BOSS_KEY.`in`(skills.keys)).execute()
+        val rows = skills.flatMap { (key, list) -> list.mapIndexed { at, skill -> Triple(key, at, skill) } }
+        if (rows.isEmpty()) return
+        dsl
+            .batch(
+                rows.map { (key, at, skill) ->
+                    dsl
+                        .insertInto(BOSS_SKILLS)
+                        .set(BOSS_SKILLS.BOSS_KEY, key)
+                        .set(BOSS_SKILLS.POSITION, at)
+                        .set(BOSS_SKILLS.NAME, skill.name)
+                        .set(BOSS_SKILLS.DESCRIPTION, skill.description)
+                },
+            ).execute()
+    }
+
+    /** Clears every boss's skills, as the operations doc's SQL does. */
+    fun clearBossSkills() {
+        dsl.deleteFrom(BOSS_SKILLS).execute()
     }
 
     /** Sets each listed student's birthday, none for null; a student not listed keeps its own. */

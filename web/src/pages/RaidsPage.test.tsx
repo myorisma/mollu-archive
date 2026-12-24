@@ -65,7 +65,7 @@ const SEASONS: Season[] = [
 
 /** Made-up skills (spec 11.1 allows the real ones on this page only). */
 const SKILLS: BossSkill[] = [
-  { name: '가짜 스킬 하나', description: '<b:가짜 능력치>이 오르는 가짜 설명 <?1>' },
+  { name: '가짜 스킬 하나', description: '<b:가짜 능력치>이 오르는 가짜 설명\n둘째 줄' },
   { name: '가짜 스킬 둘', description: '두 번째 가짜 설명' },
 ];
 
@@ -182,8 +182,8 @@ describe('/raids/{key}', () => {
     expect(rows[1]?.textContent).toBe('노멀공격 타입 일반3분한국 서버 열림');
     expect(rows[6]?.textContent).toBe('인세인공격 타입 관통4분한국 서버 열림');
     expect(rows[8]?.textContent).toBe('루나틱공격 타입 관통4분 30초—없음');
-    // 보스 스킬 in place of 기믹 (88.6): the name as h3, the text with the mark as its word and
-    // no number (spec 11.1: no Parameters).
+    // 보스 스킬 in place of 기믹 (88.6): the name as h3, the text with the mark as its word and its
+    // own line break.
     expect(screen.queryByRole('heading', { name: '기믹' })).toBeNull();
     const skills = screen.getByRole('heading', { level: 2, name: '보스 스킬' }).closest('section');
     expect(
@@ -192,7 +192,7 @@ describe('/raids/{key}', () => {
         each.querySelector('p')?.textContent,
       ]),
     ).toEqual([
-      ['가짜 스킬 하나', '가짜 능력치이 오르는 가짜 설명 '],
+      ['가짜 스킬 하나', '가짜 능력치이 오르는 가짜 설명\n둘째 줄'],
       ['가짜 스킬 둘', '두 번째 가짜 설명'],
     ]);
     expect(screen.getByRole('link', { name: '이 보스 택틱 보기' }).getAttribute('href')).toBe(

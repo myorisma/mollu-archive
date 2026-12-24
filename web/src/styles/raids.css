@@ -226,8 +226,8 @@
     order: 1;
   }
 
-  .raid-gimmicks {
-    order: 2;
+  .raid-skills {
+    order: 1;
   }
 
   .raid-seasons {
@@ -270,12 +270,26 @@
     top: var(--space-4);
   }
 
-  .raid-main > .raid-difficulties {
+  .raid-main > :first-child {
     margin-top: 0;
   }
 }
 
 @container raid-main (inline-size >= 52rem) {
+  .raid-main > .raid-skills {
+    max-width: none;
+  }
+
+  .raid-skills ul {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* The second column's first item has no hairline above it either (88.6). */
+  .raid-skills li:nth-child(2) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
   .raid-main > .raid-seasons {
     max-width: none;
   }
@@ -334,7 +348,7 @@
 }
 
 /* Border box: the 50rem cap holds the surface's padding and edge too (rules §8). */
-.raid-gimmicks,
+.raid-skills,
 .raid-difficulties {
   box-sizing: border-box;
   margin-top: var(--space-5);
@@ -358,23 +372,47 @@
   margin-top: var(--space-3);
 }
 
-.raid-gimmicks ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+/* 보스 스킬 (88.6): name sm Bold on one line, then the text; 12% ink hairlines between. */
+.raid-skills ul {
+  display: grid;
+  column-gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* The palette's gimmick block, read-only (rules §3: dotted). */
-.raid-gimmicks .block-gimmick {
-  display: inline-flex;
-  box-sizing: border-box;
+.raid-skills li {
+  min-width: 0;
+  padding: var(--space-3) 0;
+}
+
+.raid-skills li:first-child {
+  padding-top: 0;
+}
+
+.raid-skills li + li {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.page .raid-skills h3 {
+  margin: 0;
+  overflow: hidden;
   color: var(--ink);
-  font-size: var(--size-xs);
+  font-size: var(--size-sm);
   font-weight: 700;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.raid-skills p {
+  max-width: 40rem;
+  margin: var(--space-1) 0 0;
+  color: var(--text);
+  font-size: var(--size-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  /* SchaleDB writes the text's own line breaks. */
+  white-space: pre-line;
 }
 
 /* 난이도 table: header xs Bold muted, 12% ink hairlines, 44px rows, numbers tabular (88.3). */

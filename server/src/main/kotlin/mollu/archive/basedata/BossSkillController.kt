@@ -1,0 +1,71 @@
+package mollu.archive.basedata
+
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.jooq.tables.references.BOSSES
+import mollu.archive.jooq.tables.references.BOSS_SKILLS
+import org.jooq.DSLContext
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ProblemDetail
+import org.springframework.transaction.annotation.Isolation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import io.swagger.v3.oas.annotations.media.Content as MediaContent
+
+data class BossSkillListResponse(
+    /** In SchaleDB's order; null while the text is taken down (`game_text_hidden` `boss_skills`). */
+    val skills: List<BossSkillResponse>?,
+)
+
+/** A boss skill's name and description, game text under spec 11.1 "Exception: boss skill text". */
+data class BossSkillResponse(
+    val name: String,
+    /** SchaleDB's `Desc` with the marks named, as a student skill's (`<?n>` left as it is). */
+    val description: String,
+)
+
+/** The boss page's 보스 스킬 (design standard 88.6): public, like the base data (SecurityConfig). */
+@RestController
+@RequestMapping("/api/v1")
+class BossSkillController(
+    private val dsl: DSLContext,
+) {
+    @GetMapping("/bosses/{key}/skills")
+    @ApiResponse(
+        responseCode = "200",
+        description = "The boss's skills; null while they are taken down.",
+        content = [MediaContent(schema = Schema(implementation = BossSkillListResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "No such boss.",
+        content = [
+            MediaContent(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    // The boss check, the flag and the list under one snapshot, as in GimmickController.
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    fun bossSkills(
+        @PathVariable key: String,
+    ): BossSkillListResponse {
+        if (!dsl.fetchExists(BOSSES, BOSSES.KEY.eq(key))) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "No such boss.")
+        }
+        if (BaseDataTables(dsl).bossSkillsHidden()) return BossSkillListResponse(null)
+        return BossSkillListResponse(
+            dsl
+                .selectFrom(BOSS_SKILLS)
+                .where(BOSS_SKILLS.BOSS_KEY.eq(key))
+                .orderBy(BOSS_SKILLS.POSITION.asc())
+                .fetch { BossSkillResponse(it.name!!, it.description!!) },
+        )
+    }
+}

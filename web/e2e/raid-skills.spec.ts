@@ -48,7 +48,10 @@ for (const width of [390, 1280]) {
 
     const placed = await items(page);
     expect(new Set(placed.map((each) => each.left)).size, 'one column').toBe(1);
-    expect(placed.every((each) => each.oneLine), 'names on one line').toBe(true);
+    expect(
+      placed.every((each) => each.oneLine),
+      'names on one line',
+    ).toBe(true);
     const skillsTop = (await section(page).boundingBox())?.y ?? 0;
     const seasonsTop = (await main(page).locator('.raid-seasons').boundingBox())?.y ?? 0;
     expect(skillsTop, '보스 스킬 above 시즌').toBeLessThan(seasonsTop);

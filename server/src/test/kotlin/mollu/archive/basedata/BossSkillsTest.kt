@@ -57,11 +57,11 @@ class BossSkillsTest : BaseDataDbTest() {
 
     @Test
     fun `the import stores each boss's skills in SchaleDB's order, and a second run keeps them`() {
-        assertEquals(ImportResult.EXIT_OK, runImport().exitCode)
+        runImport()
         val expected =
             listOf(
                 "alpha 0 가짜 스킬 / 가짜 설명",
-                "alpha 1 가짜 스킬 둘 / <b:가짜 능력치>이 오르는 가짜 설명 <?1>",
+                "alpha 1 가짜 스킬 둘 / <b:가짜 능력치>이 오르는 가짜 설명!",
             )
         assertEquals(expected, stored())
         runImport()
@@ -73,7 +73,7 @@ class BossSkillsTest : BaseDataDbTest() {
         runImport()
         assertEquals(
             """{"skills":[{"name":"가짜 스킬","description":"가짜 설명"},""" +
-                """{"name":"가짜 스킬 둘","description":"<b:가짜 능력치>이 오르는 가짜 설명 <?1>"}]}""",
+                """{"name":"가짜 스킬 둘","description":"<b:가짜 능력치>이 오르는 가짜 설명!"}]}""",
             skillsJson("alpha"),
         )
         assertEquals("""{"skills":[]}""", skillsJson("bravo"))

@@ -1511,6 +1511,42 @@
         "tags" : [ "gimmick-controller" ]
       }
     },
+    "/api/v1/bosses/{key}/skills" : {
+      "get" : {
+        "operationId" : "bossSkills",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BossSkillListResponse"
+                }
+              }
+            },
+            "description" : "The boss's skills; null while they are taken down."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No such boss."
+          }
+        },
+        "tags" : [ "boss-skill-controller" ]
+      }
+    },
     "/api/v1/coupons" : {
       "get" : {
         "operationId" : "openCoupons",
@@ -4955,6 +4991,29 @@
           }
         },
         "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+      },
+      "BossSkillListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "skills" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/BossSkillResponse"
+            }
+          }
+        }
+      },
+      "BossSkillResponse" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "description", "name" ]
       },
       "BossTarget" : {
         "type" : "object",
