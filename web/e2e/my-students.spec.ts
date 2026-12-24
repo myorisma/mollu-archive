@@ -275,6 +275,28 @@ test('the filters follow the main column at each width', async ({ page }) => {
   });
 });
 
+test('the floating 필터 및 정렬 button leaves the footer whole at the page end (67.1b)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ['/me/students', '/students']) {
+      await page.goto(path);
+      const button = filterButton(page);
+      await expect(button).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      // The footer's last line ends above the button, at the page's furthest scroll.
+      const gap = await button.evaluate((float) => {
+        const last = document.querySelector('.site-footer')?.lastElementChild;
+        if (!last) throw new Error('no footer');
+        return float.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+      });
+      expect(gap, `footer under the button on ${path} at ${width}`).toBeGreaterThanOrEqual(0);
+    }
+  }
+});
+
 /** The longest real names (direction.md 43.5, 32.11): whole names and costumes. */
 const LONG_NAMES = [
   '미사카 미코토',
