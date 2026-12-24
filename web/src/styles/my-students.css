@@ -286,8 +286,9 @@
   bottom: var(--space-4);
 }
 
-/* While it floats, the page ends with room for it (as .has-bar keeps the bar's): the footer's own
-   padding, then the button's 44px and its 16px from the edge, so its last line stays clear. */
+/* While it floats, the footer ends with room for it: its own padding, then the button's 44px and
+   its 16px from the edge, so its last line stays clear (with the selection bar up:
+   my-students-select.css). */
 :root:has(.mys-float) .site-footer {
   padding-bottom: calc(var(--space-6) + 2.75rem + var(--space-4));
 }

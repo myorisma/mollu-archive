@@ -3386,5 +3386,11 @@ describe('the student screens after the design audit of 2026-12-24', () => {
     expect(onlyRule(':root:has(.mys-float) .site-footer').get('padding-bottom')).toBe(
       'calc(var(--space-6) + 2.75rem + var(--space-4))',
     );
+    // With the selection bar up, where the button rises over it: the bar too.
+    expect(
+      onlyRule(':root:has(.mys-body.has-bar .mys-float) .site-footer', [
+        '@media (width < 40rem)',
+      ]).get('padding-bottom'),
+    ).toBe('calc(var(--space-6) + var(--mys-bar-h, 7rem) + var(--space-4) + 2.75rem)');
   });
 });
