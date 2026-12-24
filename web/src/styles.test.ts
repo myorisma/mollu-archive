@@ -641,6 +641,7 @@ describe('the type', () => {
       '.inquiry-counter: var(--size-2xs)',
       // The name under a new face in the Mollulog preview (direction.md 93.4).
       '.mys-import-face-name: var(--size-2xs)',
+      '.mys-table-errors > p: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); a gift's name and grade word (68.8).
       // Redo 3 (68.18, 68.21): the terrain words, the 성장 단계 labels, and a 장비 tile's slot,
