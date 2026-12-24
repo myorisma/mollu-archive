@@ -31,6 +31,8 @@ data class RecruitmentBannerRow(
      * False: not read yet. File data only; [RecruitmentEventFill] carries a checked event to the database.
      */
     val eventChecked: Boolean = false,
+    /** The period's pool (plan 3.1): absent, the usual one; a 리콜렉트 or 앙코르 run its own. */
+    val pool: RecruitmentPool = RecruitmentPool.MAIN,
 ) {
     fun toInput() = RecruitmentBannerInput(start, end, type, rerun, event, students, scope, source)
 }
@@ -68,7 +70,7 @@ class RecruitmentBannerImport(
         }
         val (added, skipped) =
             try {
-                banners.import(file.banners.map { it.toInput() })
+                banners.import(file.banners)
             } catch (e: IllegalArgumentException) {
                 log.error("Recruitment banner file {}: {}; nothing loaded", location, e.message)
                 return ImportResult.EXIT_FAILED
