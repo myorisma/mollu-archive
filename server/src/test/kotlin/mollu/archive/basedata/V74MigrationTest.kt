@@ -47,7 +47,8 @@ class V74MigrationTest : BaseDataDbTest() {
             dataSource.connection.use { c ->
                 val result =
                     c.createStatement().executeQuery(
-                        "select scope from $migrated.operation_flags where flag = '$GAME_TEXT_HIDDEN'",
+                        "select scope from $migrated.operation_flags " +
+                            "where flag = '$GAME_TEXT_HIDDEN' and scope = '$CURRENCIES_SCOPE'",
                     )
                 buildList { while (result.next()) add(result.getString(1)) }
             }
