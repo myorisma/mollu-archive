@@ -4,11 +4,11 @@ import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labe
 import { RaidCardView } from '../../pages/FuturePage';
 import {
   bossPagePath,
+  bossTacticsHref,
   groupRows,
   PAGE_SIZE,
   type RaidRow,
   rowArmors,
-  seasonTacticsHref,
   spanText,
 } from '../../raids';
 import { bossPictures } from '../../tactic/editor/preview';
@@ -25,7 +25,8 @@ const GROUPS = [
 /**
  * The season rows of 시즌·보스 정보 (direction.md 88.2), shared by the list and a boss page (88.3):
  * 진행 중, 예정 and 지난 시즌, each under a month-head style heading ([level]); a group with no row
- * is not drawn; a lone 진행 중 row on the list is the hero card. 지난 시즌 shows 20 rows, then "더 보기" adds 20. [onBoss] leaves out "보스 정보".
+ * is not drawn; a lone 진행 중 row on the list is the hero card. 지난 시즌 shows 20 rows, then "더 보기" adds 20. [onBoss] leaves out the
+ * links: the page has its own 「이 보스 택틱 보기」 (88.6).
  */
 export function RaidGroups({
   rows,
@@ -142,16 +143,17 @@ function RaidRowView({ row, now, onBoss }: { row: RaidRow; now: Date; onBoss: bo
           ))}
         </ul>
       )}
-      <p className="raid-actions">
-        {!onBoss && (
+      {!onBoss && (
+        <p className="raid-actions">
           <Link className="text-action" to={bossPagePath(boss.key)}>
             보스 정보
           </Link>
-        )}
-        <Link className="text-action" to={seasonTacticsHref(row)}>
-          이 시즌 택틱 보기
-        </Link>
-      </p>
+          {/* By boss only (88.6). */}
+          <Link className="text-action" to={bossTacticsHref(boss.key)}>
+            이 보스 택틱 보기
+          </Link>
+        </p>
+      )}
     </li>
   );
 }
