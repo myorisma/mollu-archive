@@ -203,7 +203,7 @@ function PeriodHeadLine({
       className="text-action rr-period-fix"
       onClick={(event) => onFix(event.currentTarget)}
     >
-      직접 고치기
+      <span className="rr-period-fix-word">직접 고치기</span>
     </button>
   );
   const pulls = <span className="rr-nowrap">{head.pulls}</span>;

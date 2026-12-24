@@ -633,6 +633,15 @@ test('large counts fit on a phone: 통계 on one line, and 9999 in each pull fie
           `${input.scrollWidth} <= ${input.clientWidth}: ${input.scrollWidth <= input.clientWidth}`,
       );
       expect.soft(fits, `${value} in ${name} at ${width}`).toMatch(/true$/);
+      // Its 「회」 stays at every width (design, after PR 425).
+      expect
+        .soft(
+          await field.evaluate((input) =>
+            Boolean(input.closest('.ig-field')?.querySelector('.rr-unit')?.checkVisibility()),
+          ),
+          `회 after ${name} at ${width}`,
+        )
+        .toBe(true);
     }
     // 학생둘's 70 (10 other, 10 free) and these: 30067 pulls, all eight tickets used.
     await expect(main.locator('.rr-sum')).toContainText('이번 기간 쓴 청휘석 1,196,280개');
@@ -1670,6 +1679,55 @@ async function expectHeadingUnits(page: Page, what: string): Promise<void> {
 }
 
 /**
+ * 「직접 고치기」 with the focus back (design, after PR 461): the 44px press area paints nothing; the
+ * ring (2px, 2px out) hugs the word and touches no other words of the heading.
+ */
+async function expectFixRing(page: Page, what: string): Promise<void> {
+  const found = await page
+    .locator('.rr-period-head')
+    .first()
+    .evaluate((head) => {
+      const fix = head.querySelector('.rr-period-fix') as HTMLElement;
+      const word = fix.querySelector('.rr-period-fix-word') as HTMLElement;
+      const own = getComputedStyle(fix);
+      const ring = getComputedStyle(word);
+      const out = Number.parseFloat(ring.outlineWidth) + Number.parseFloat(ring.outlineOffset);
+      const w = word.getBoundingClientRect();
+      const box = {
+        left: w.left - out,
+        right: w.right + out,
+        top: w.top - out,
+        bottom: w.bottom + out,
+      };
+      const walker = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+      const hits: string[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (fix.contains(node) || !node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+          const overlap =
+            Math.min(rect.right, box.right) - Math.max(rect.left, box.left) > 1 &&
+            Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top) > 1;
+          if (rect.width > 0 && overlap) hits.push(node.textContent.trim());
+        }
+      }
+      return {
+        visible: fix.matches(':focus-visible'),
+        press: [own.backgroundColor, own.outlineStyle],
+        ring: [ring.outlineStyle, ring.outlineWidth, ring.outlineOffset],
+        hits,
+      };
+    });
+  expect.soft(found.visible, `${what}: the focus shows`).toBe(true);
+  expect
+    .soft(found.press, `${what}: the press area paints nothing`)
+    .toEqual(['rgba(0, 0, 0, 0)', 'none']);
+  expect.soft(found.ring, `${what}: the ring on the word`).toEqual(['solid', '2px', '2px']);
+  expect.soft(found.hits, `${what}: no words under the ring`).toEqual([]);
+}
+
+/**
  * The 직접 고치기 footer (design, 2026-12-24): wide, 되돌리기, 취소 and 저장 on one row; narrow, the
  * action on its own row above, 취소 and 저장 on one row below in equal halves.
  */
@@ -1755,6 +1813,13 @@ for (const scheme of ['light', 'dark'] as const) {
       expect.soft(box.height, `${width}: 44px`).toBe(44);
       expect.soft(Math.abs(box.off), `${width}: centred`).toBeLessThanOrEqual(1);
       await expectHeadingUnits(page, `computed ${width} ${scheme}`);
+      if (width === 1920) {
+        // The heading line at most 50rem on the wide list (design, after PR 423).
+        const head = await main.locator('.rr-period-head').first().boundingBox();
+        expect
+          .soft(head?.width ?? 0, '1920: heading at most 50rem')
+          .toBeLessThanOrEqual(50 * 16 + 0.5);
+      }
     }
 
     // At 390 the dialog takes the shared Dialog's narrow size: under 32rem, at least 16px inside
@@ -1793,6 +1858,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expect(fix).toBeFocused();
+    await expectFixRing(page, `plain 390 ${scheme}`);
     expect(writes).toEqual([]);
 
     // A mismatch warns and still saves; the heading shows the typed values, the focus is back.
@@ -1811,6 +1877,12 @@ for (const scheme of ['light', 'dark'] as const) {
       '기록한 모집 140회 · 청휘석 10,800개 직접 입력한 값 · 남은 티켓 1장직접 고치기',
     );
     await expect(fix).toBeFocused();
+    // Back by the keyboard, so the focus shows: the ring clears 「1장」 (typed state).
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(fix).toBeFocused();
+    await expectFixRing(page, `typed 390 ${scheme}`);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await expectHeadingUnits(page, `typed ${width} ${scheme}`);

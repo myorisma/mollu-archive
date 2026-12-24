@@ -179,6 +179,36 @@ for (const width of [1440, 1920]) {
   });
 }
 
+// The links sit at each card's foot (design, after PR 455): in a grid row taller than the card,
+// e.g. beside a 대결전 card with its open difficulties, they line up with the next card's.
+for (const [path, width] of [
+  ['/raids', 1440],
+  ['/raids', 1920],
+  ['/raids/kaiten', 1920],
+] as const) {
+  test(`${path} at ${width}: every card's links sit at its foot`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(path);
+    await expect(main(page).locator('.raid-row').first()).toBeVisible();
+    const gaps = await main(page)
+      .locator('.raid-list:not(.is-single) > .raid-row')
+      .evaluateAll((each) =>
+        each.map((row) => {
+          const style = getComputedStyle(row);
+          const foot =
+            row.getBoundingClientRect().bottom -
+            Number.parseFloat(style.paddingBottom) -
+            Number.parseFloat(style.borderBottomWidth);
+          const links = (row.querySelector('.raid-actions') as HTMLElement).getBoundingClientRect();
+          return Math.round(Math.abs(foot - links.bottom));
+        }),
+      );
+    expect(gaps.length).toBeGreaterThan(1);
+    expect(gaps.filter((gap) => gap > 0)).toEqual([]);
+  });
+}
+
 for (const [width, count] of [
   [1024, 1],
   [1440, 1],

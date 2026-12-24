@@ -387,6 +387,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px var(--space-3);
+  /* A text line at most 50rem on a wide list (rules §8; design, 1920). */
+  max-width: 50rem;
   margin: var(--space-2) 0 0;
   color: var(--ink-muted);
   font-size: var(--size-2xs);
@@ -439,6 +441,19 @@
   margin-block: -14px;
   margin-inline-start: -6px;
   font-size: var(--size-2xs);
+}
+
+/* The press area hangs over the words beside it, so it never paints (design, after PR 461): no
+   ground under the pointer, and the focus ring on the visible word only, 2px out. */
+.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible) {
+  background: none;
+  outline: none;
+}
+
+.rr-period-mileage .rr-period-fix:focus-visible .rr-period-fix-word {
+  border-radius: 2px;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* The 직접 고치기 dialog (78.2): 32rem, the screen less 32px when narrow; the three numbers in one
@@ -1015,11 +1030,6 @@
   }
 
   .rr-hint-game {
-    display: none;
-  }
-
-  /* 9999 fits the pull fields at 320: their "회" goes; "모두 N회" under them keeps it (63.5). */
-  .rr-fields > .rr-number .rr-unit {
     display: none;
   }
 }
