@@ -114,7 +114,7 @@ export type DatePart = {
 export type DateCell = { main: DatePart[]; lines: DatePart[] };
 
 /** A day count in Korea: days since 1970-01-01 of the Korean day of [time]. */
-function seoulDay(time: string | Date): number {
+export function seoulDay(time: string | Date): number {
   const day = seoul(time);
   return Date.UTC(day.year, day.month - 1, day.day) / 86_400_000;
 }
@@ -687,7 +687,7 @@ export function asOfLabel(now: Date): string {
   return `${day.month}월 ${day.day}일 기준`;
 }
 
-function clock(time: string): string {
+export function clock(time: string): string {
   const at = seoul(time);
   return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
 }

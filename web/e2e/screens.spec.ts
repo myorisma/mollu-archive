@@ -159,7 +159,7 @@ async function eachPage(
 const VISITOR_SCREENS = [
   ['home', '/'],
   ['raids', '/raids'],
-  ['coming-soon', '/coupons'],
+  ['coupons', '/coupons'],
   // A member's page and an address not served: home with their notices (spec 7).
   ['me', '/me'],
   ['terms', '/terms'],

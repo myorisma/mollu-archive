@@ -630,10 +630,9 @@
   line-height: 1.6;
 }
 
-/* The new terms' notice: a pale sky note with a sky bar on its left. */
+/* The new terms' notice: a --fog panel. No sky edge: sky is never a boundary (direction.md 2.4). */
 .login-notice {
   padding: var(--space-3) var(--space-4);
-  border-inline-start: 3px solid var(--sky);
   border-radius: var(--radius-s);
   background: var(--fog);
   font-size: var(--size-xs);

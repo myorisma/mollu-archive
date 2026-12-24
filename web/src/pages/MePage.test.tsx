@@ -563,6 +563,10 @@ describe('the 명함 꾸미기 dialog', () => {
     const pill = pencil('명함 꾸미기');
     const dialog = await openDialog();
     expect(within(dialog).getByRole('radiogroup', { name: '배경' })).toBeTruthy();
+    // rules §11: the action first, then 취소.
+    expect(
+      [...dialog.querySelectorAll('.dialog-actions button')].map((button) => button.textContent),
+    ).toEqual(['저장', '취소']);
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(pill);
