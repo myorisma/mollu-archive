@@ -747,7 +747,7 @@
 .tactic-card > .card-picture::after {
   content: "";
   position: absolute;
-  inset: -8px 0;
+  inset: -9px 0;
 }
 
 .tactic-card > .card-picture:hover {

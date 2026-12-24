@@ -331,7 +331,7 @@
 }
 
 /* The value beside the plate: an ig-field (51.2a), as wide as its longest value. */
-.timing-value {
+.timing-editor .timing-value-box {
   width: 7rem;
 }
 

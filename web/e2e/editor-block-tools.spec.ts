@@ -714,3 +714,36 @@ async function expectFits(inner: Locator, outer: Locator) {
   expect(a.x).toBeGreaterThanOrEqual(b.x - 0.5);
   expect(a.x + a.width).toBeLessThanOrEqual(b.x + b.width + 0.5);
 }
+
+for (const width of [390, 320]) {
+  test(`the 시점 plate keeps each kind on one row, and its value box is not clipped, at ${width}`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, context);
+    const kinds = page.getByRole('radiogroup', { name: '시점 종류' });
+    await kinds.getByText('시간', { exact: true }).click();
+    const labels = kinds.locator('.segment');
+    await expect(labels).toHaveCount(4);
+    const heights = await labels.evaluateAll((all) =>
+      all.map((each) => each.getBoundingClientRect().height),
+    );
+    expect(Math.max(...heights)).toBeLessThanOrEqual(Math.min(...heights) + 1);
+    // Each label holds its word, and the row ends inside the window (the plate's lean is no overflow).
+    const cut = await labels.evaluateAll((all) =>
+      all.map((each) => each.scrollWidth - each.clientWidth),
+    );
+    expect(Math.max(...cut)).toBeLessThanOrEqual(0);
+    const end = await box(labels.last());
+    expect(end.x + end.width).toBeLessThanOrEqual(width);
+    const field = page.locator('.timing-value-box');
+    await expect(field).toBeVisible();
+    const clip = await field.evaluate((element) => getComputedStyle(element).overflow);
+    expect(clip).toBe('visible');
+    const wrapped = await kinds
+      .locator('.segment')
+      .evaluateAll((all) => all.map((each) => each.getClientRects().length));
+    expect(wrapped).toEqual([1, 1, 1, 1]);
+  });
+}

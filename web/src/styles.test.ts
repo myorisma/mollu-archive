@@ -3339,9 +3339,9 @@ describe('the editor drift fixes of 2026-12-24 (rules.md §2-§5, §9)', () => {
 
   it('gives the small editor buttons a 44px press area out of the flow (G4)', () => {
     for (const [selector, drawn, inset] of [
-      ['.lock-chip-go', '1.5rem', '-10px 0'],
+      ['.lock-chip-go', '1.5rem', '-11px 0'],
       ['.editor-state .problems', '1.5rem', '-10px 0'],
-      ['.tactic-card > .card-picture', '1.75rem', '-8px 0'],
+      ['.tactic-card > .card-picture', '1.75rem', '-9px 0'],
     ] as const) {
       const button = onlyRule(selector);
       expect(button.get('min-height') ?? button.get('height')).toBe(drawn);
@@ -3349,6 +3349,34 @@ describe('the editor drift fixes of 2026-12-24 (rules.md §2-§5, §9)', () => {
       expect(area.get('position')).toBe('absolute');
       expect(area.get('inset')).toBe(inset);
     }
+  });
+
+  it('keeps the 시점 value width off the read band, and puts it on the editor box only (B1, F1)', () => {
+    // The read band's value (span.timing-value) stays as wide as its text.
+    expect(
+      RULES.filter((rule) => rule.selector === '.timing-value' && rule.declarations.has('width')),
+    ).toEqual([]);
+    expect(onlyRule('.timing-editor .timing-value-box').get('width')).toBe('7rem');
+    // The steps list's clip belongs to the band's value, never to the editor's ig-field.
+    expect(onlyRule('.edit-steps .timing-value').get('overflow')).toBe('hidden');
+    expect(
+      RULES.some(
+        (rule) => rule.selector.includes('.timing-value-box') && rule.declarations.has('overflow'),
+      ),
+    ).toBe(false);
+  });
+
+  it('gives the ★3 count stepper the field hover, focus and invalid looks (F2)', () => {
+    expect(onlyRule('.rr-stepper input:hover').get('border-color')).toBe('var(--line-strong)');
+    expect(onlyRule('.rr-stepper input:focus-visible').get('background')).toBe('var(--paper)');
+    const invalid = onlyRule('.rr-stepper input[aria-invalid="true"]');
+    expect(invalid.get('border-color')).toBe('var(--error)');
+    expect(invalid.get('background')).toBe('color-mix(in srgb, var(--error) 6%, var(--paper))');
+  });
+
+  it('keeps a dashed cue on a focused off form switch (m3)', () => {
+    const focused = onlyRule('.form-switch[aria-disabled="true"]:focus-visible .form-plate');
+    expect(focused.get('outline')).toBe('2px dashed var(--focus)');
   });
 
   it('sets the editor hints at 14px --ink-muted (H3)', () => {

@@ -159,7 +159,7 @@ export function TimingInput({
           </label>
           <IgField
             id={valueId}
-            className="timing-value"
+            className="timing-value-box"
             data-focus={focusKey}
             inputMode="decimal"
             value={text}

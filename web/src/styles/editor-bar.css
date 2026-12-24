@@ -249,7 +249,7 @@
 .lock-chip-go::after {
   content: "";
   position: absolute;
-  inset: -10px 0;
+  inset: -11px 0;
 }
 
 .lock-chip-go:hover {

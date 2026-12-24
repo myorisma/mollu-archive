@@ -720,6 +720,11 @@
   outline-offset: 2px;
 }
 
+/* A focused off switch keeps its dashed edge, so it never looks on. */
+.form-switch[aria-disabled="true"]:focus-visible .form-plate {
+  outline: 2px dashed var(--focus);
+}
+
 /* An empty slot (direction.md 5.8 "빈 자리"): a navy plate a little smaller than a card, leaning
    like it, with "EMPTY" in --slot-empty-ink, leaning with it. */
 .fcard-empty {
