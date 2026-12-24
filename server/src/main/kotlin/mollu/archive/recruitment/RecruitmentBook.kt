@@ -357,7 +357,7 @@ class RecruitmentBook(
         val ownValues =
             record.ownChoice ||
                 record.entries.zip(kinds).any { (entry, kind) -> entry.ownTag != null && kind == StudentKind.PICKUP } ||
-                record.ownHalfFailures != null
+                (record.unnamed && record.ownHalfFailures != null)
         val reason =
             baseReason
                 ?: ManualReason.PICKUPS_BEYOND_BOUND.takeIf { derived == null }
@@ -383,20 +383,41 @@ class RecruitmentBook(
                     },
                 )
             }
+        // A manual record with named students counts its failures from its tags (design standard 94.3);
+        // a typed count stays only with the students unnamed, saved records included.
         val halfFailures =
-            if (mode ==
-                PitySource.AUTO
-            ) {
-                derived!!.halfFailures
-            } else {
-                record.ownHalfFailures ?: derivedHalfFailures ?: 0
+            when {
+                mode == PitySource.AUTO -> {
+                    derived!!.halfFailures
+                }
+
+                !record.unnamed -> {
+                    RecruitmentPity.countedHalfFailures(
+                        start,
+                        n,
+                        end,
+                        entries.filter { it.kind == StudentKind.PICKUP }.map { it.tag },
+                    )
+                }
+
+                else -> {
+                    record.ownHalfFailures ?: derivedHalfFailures ?: 0
+                }
             }
 
         val warnings = mutableListOf<RecruitmentWarning>()
         if (era == Era.STACKED && stacked && banner.star3Pickups == 1 && !record.unnamed && start != null &&
             end != null
         ) {
-            warnings += RecruitmentPity.warnings(start, n, end, k, kinds.count { it != StudentKind.PICKUP })
+            warnings +=
+                RecruitmentPity.warnings(
+                    start,
+                    n,
+                    end,
+                    k,
+                    kinds.count { it != StudentKind.PICKUP },
+                    halfFailures.takeIf { mode == PitySource.MANUAL },
+                )
         }
         if (stacked) warnings += acrossRecords(record, banner, era, start, end)
         return Evaluation(

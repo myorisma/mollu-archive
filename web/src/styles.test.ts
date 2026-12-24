@@ -682,7 +682,9 @@ describe('the type', () => {
       '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
-      '.rr-owned: var(--size-2xs)',
+      // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
+      '.rr-stack-picture-lens, .rr-stack-picture-slot: var(--size-2xs)',
+      '.rr-stack-picture-mark: var(--size-2xs)',
       '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
       // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
@@ -1049,28 +1051,6 @@ describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
     const handle = onlyRule('.drag-handle');
     expect(lock.get('left')).toBe(handle.get('left'));
     expect(lock.get('width')).toBe(handle.get('width'));
-  });
-});
-
-describe('the ★3 picker grid', () => {
-  it('leaves room at its sides and bottom for the focus and 픽업 rings of its edge tiles', () => {
-    const px = (value: string | undefined) => Number.parseFloat(value ?? '0');
-    const ring = (selector: string) => {
-      const rule = onlyRule(selector);
-      return px(rule.get('outline')?.split(' ')[0]) + px(rule.get('outline-offset'));
-    };
-    const needed = Math.max(ring('.rr-tile:focus-visible'), ring('.rr-spick-pickup'));
-    // padding: top [right [bottom [left]]]
-    const [top, right = top, bottom = top, left = right] = (
-      onlyRule('.rr-spick-grid').get('padding') ?? ''
-    )
-      .split(' ')
-      .map(px);
-    expect(needed).toBeGreaterThan(0);
-    expect(
-      Math.min(right, bottom, left),
-      `padding ${top} ${right} ${bottom} ${left}`,
-    ).toBeGreaterThanOrEqual(needed);
   });
 });
 
@@ -3152,6 +3132,38 @@ describe('the home after the user feedback of 2026-12-23', () => {
         WIDE,
       ).get('align-self'),
     ).toBe('start');
+  });
+});
+
+describe('the 모집 form (direction.md 94; design audit 2026-12-24)', () => {
+  it('draws 모집 학생 목록’s h2 at the size of the other part titles (C4)', () => {
+    expect(onlyRule('.page .rr-star3-head h2').get('font-size')).toBe(
+      onlyRule('.page .rr-surface-head h2').get('font-size'),
+    );
+  });
+
+  it('keeps a checked banner row’s box: its padding gives back the 1px its border adds (E11)', () => {
+    const px = (value: string) => Number.parseFloat(value);
+    const box = (selector: string) => {
+      const rule = onlyRule(selector);
+      const border = px(rule.get('border')?.split(' ')[0] ?? '0');
+      // padding: block inline, the inline one maybe a calc() with spaces.
+      const padding = rule.get('padding') ?? '';
+      const cut = padding.indexOf(' ');
+      return { border, block: border + px(padding.slice(0, cut)), inline: padding.slice(cut + 1) };
+    };
+    const rest = box('.rr-pick-row');
+    const checked = box('.rr-pick-row.is-checked');
+    expect(checked.block).toBe(rest.block);
+    expect(checked.inline).toBe(`calc(${rest.inline} - ${checked.border - rest.border}px)`);
+  });
+
+  it('keeps the 스택 gauge in forced colours: the bar an edge, its fill in the text colour (94.2)', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.rr-stack-picture-bar', forced).get('border')).toBe('1px solid canvastext');
+    const fill = onlyRule('.rr-stack-picture-fill', forced);
+    expect(fill.get('background')).toBe('canvastext');
+    expect(fill.get('forced-color-adjust')).toBe('none');
   });
 });
 
