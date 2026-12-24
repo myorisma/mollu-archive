@@ -43,6 +43,7 @@ internal class BaseDataImportRun(
         importOfficialLines()
         importBirthdays()
         importDetails()
+        importEnemyStats()
     }
 
     // -----------------------------------------------------------------------------------------
@@ -729,6 +730,21 @@ internal class BaseDataImportRun(
         log.info(
             "Student detail: {} students, detail {}, school {}, adaptations {}, favor_alts {}; equipment tiers {}, gifts {}",
             *tables.detailSummary().toTypedArray(),
+        )
+    }
+
+    /**
+     * Last: the raid enemies' stats (spec 11.2 "Enemy stats from SchaleDB"). Without a usable
+     * enemies file the stored rows stay; the problem is in the run details and the log.
+     */
+    private fun importEnemyStats() {
+        val stats = data.enemyStats ?: return
+        tables.replaceEnemyStats(stats)
+        log.info(
+            "Enemy stats: {} enemies, {} raid enemy rows, {} extra stats",
+            stats.enemies.size,
+            stats.raidEnemies.size,
+            stats.extraStats.size,
         )
     }
 

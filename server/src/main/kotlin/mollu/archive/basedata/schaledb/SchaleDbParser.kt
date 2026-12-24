@@ -55,6 +55,7 @@ class SchaleDbParser(
         }
         val seasonLists = seasonLists(raidSeasons)
         val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
+        val (enemyStats, enemyProblem) = SchaleDbEnemyParser.parse(files.enemies, raids)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
@@ -78,11 +79,12 @@ class SchaleDbParser(
                                 it.source !in LOCALIZATION_PROBLEMS ||
                                     schedule.eventNames != null
                             }
-                        schedule.copy(problems = schedule.problems + extra)
+                        schedule.copy(problems = schedule.problems + extra + listOfNotNull(enemyProblem))
                     },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,
+            enemyStats = enemyStats,
         )
     }
 
