@@ -718,6 +718,7 @@ internal class BaseDataImportRun(
                             outdoorAdaptation = part.outdoorAdaptation,
                             indoorAdaptation = part.indoorAdaptation,
                             favorAlts = part.favorAlts,
+                            familyName = part.familyName,
                             detail = detail.withoutText(hidden),
                         )
                     if (row != before) put(item.id, row)

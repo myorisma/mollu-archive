@@ -6,6 +6,7 @@ import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
 import mollu.archive.account.TestAuthClock
 import mollu.archive.account.TestAuthClockConfiguration
+import mollu.archive.coupon.CouponRewardItem
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -577,8 +578,16 @@ class BaseDataApiTest : BaseDataDbTest() {
         assertEquals(true, alpha.get("supportsGrandAssault").asBoolean())
         assertEquals("explosion", alpha.get("attackType").stringValue())
         assertEquals("pierce", alpha.get("attackTypeInsane").stringValue())
+        assertEquals(
+            listOf(180, 180, 180, 180, 240, 240, 270, 270),
+            alpha.get("battleSeconds").values().map { it.asInt() },
+        )
 
         val bravo = bosses.getValue("bravo")
+        assertEquals(0, bravo.get("battleSeconds").size(), "no BattleDuration is an empty list")
+        // No skill name, skill text or profile (spec 11.1; design standard 88.5).
+        val raw = getJson("/api/v1/bosses").toString()
+        listOf("가짜 스킬", "가짜 설명", "가짜 보스 소개").forEach { assertTrue(it !in raw, it) }
         assertEquals("elastic", bravo.get("armorType").stringValue())
         assertEquals("torment", bravo.get("maxDifficultyJp").stringValue())
         assertTrue(bravo.get("maxDifficultyGlobal").isNull, "not released in global")
@@ -889,6 +898,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     CampaignArea.entries,
                 ).map { entries -> entries.map { it.code } } +
                 listOf(ScheduleReason.entries.map { it.code }) +
+                // 쿠폰's reward kinds (design standard 89.7).
+                listOf(CouponRewardItem.entries.map { it.code }) +
                 // The report reasons (spec 11.4).
                 listOf(ReportReason.entries.map { it.code }) +
                 // 내 모집 기록 (spec 8, Step 11i).
@@ -1027,6 +1038,7 @@ class BaseDataApiTest : BaseDataDbTest() {
                 "schoolEmblemUrl",
                 "club",
                 "clubName",
+                "familyName",
                 "profile",
                 "alts",
                 "stats",

@@ -34,8 +34,6 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 data class HomeResponse(
     /** The current Korean month's, by day then ID, base forms only (no costume forms). */
     val birthdays: List<HomeBirthday>,
-    /** The latest three Korean notices of the confirmed schedule, newest first. */
-    val updateNotes: List<HomeUpdateNote>,
     /** The latest three official update notices per server (plan 2026-12-22-home-update-news, 3.3). */
     val updateNews: HomeUpdateNews,
     /** The latest main story chapter per region (spec 8, 11.1 v1.210). */
@@ -118,18 +116,8 @@ data class HomeStudentFace(
     val imageUrl: String?,
 )
 
-data class HomeUpdateNote(
-    val sourceUrl: String,
-    /** `YYYY-MM-DD`. */
-    val noticeDate: String,
-    /** By start, as the admin schedule view shows them. */
-    val entries: List<ScheduleEntryInput>,
-    /** What these entries point at, as the admin schedule view resolves it. */
-    val names: ScheduleNames,
-)
-
 /**
- * `GET /api/v1/home` (spec 8, home plan 7): the home's birthdays, game update notes, latest main
+ * `GET /api/v1/home` (spec 8, home plan 7): the home's birthdays, update news, latest main
  * story chapters and campaigns. The open items come from `GET /forecast`.
  * Anyone may read it, signed in or not.
  */
@@ -142,8 +130,7 @@ class HomeController(
     @ApiResponse(
         responseCode = "200",
         description =
-            "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update " +
-                "notices per server, the latest main story " +
+            "This Korean month's birthdays, the latest three update notices per server, the latest main story " +
                 "chapter per region and the running and next campaigns.",
         content = [MediaContent(schema = Schema(implementation = HomeResponse::class))],
     )
@@ -161,7 +148,6 @@ class HomeService(
         val rows = entries.read()
         return HomeResponse(
             birthdays(now),
-            updateNotes(entries, rows),
             updateNews(entries, rows),
             mainStory(rows, now),
             officialMarks(dsl, assets),
@@ -198,28 +184,6 @@ class HomeService(
                     imageUrl = if (AssetPrefixes.STUDENT_ICON in takenDown) null else assets.urlOf(it.value4()),
                 )
             }.sortedWith(compareBy({ it.day }, { it.id }))
-    }
-
-    /** Home plan 5.1: the latest three `kr` notices by notice date, each with its entries' names. */
-    private fun updateNotes(
-        entries: ScheduleEntries,
-        rows: List<ScheduleEntries.Stored>,
-    ): List<HomeUpdateNote> {
-        // Read in notice date order (newest first), then address, then start. Campaign rows are left
-        // out: the field only finds the maintenance notice, and a campaign notice never is one.
-        return rows
-            .filter { it.region == ScheduleRegion.KR && it.details !is CampaignDetails }
-            .groupBy { it.sourceUrl }
-            .values
-            .take(NOTES)
-            .map { rows ->
-                HomeUpdateNote(
-                    sourceUrl = rows.first().sourceUrl,
-                    noticeDate = rows.first().noticeDate.toString(),
-                    entries = rows.map { entryView(it.startsAt, it.endsAt, it.afterMaintenance, it.details) },
-                    names = entries.names(rows.map { it.details }),
-                )
-            }
     }
 
     /**
@@ -331,7 +295,6 @@ class HomeService(
 
     companion object {
         private val KST: ZoneId = ZoneId.of("Asia/Seoul")
-        private const val NOTES = 3
         private const val NEWS = 3
         private val COSTUME = Regex("""^(.+)\((.+)\)$""")
     }

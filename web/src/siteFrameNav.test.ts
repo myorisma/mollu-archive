@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { LANES } from './forecast';
+import { KIND_LABELS } from './labels';
 import {
   FRAME_NAV,
   type FrameNavGroup,
@@ -13,7 +15,7 @@ const shape = (groups: readonly FrameNavGroup[]) =>
 
 // direction.md 31.1 "Menu groups".
 const TOP = [undefined, ['홈 /', '미래시 /future', '학생부 /students', '쿠폰 /coupons']];
-const RAIDS = ['총력전·대결전', ['시즌·보스 정보 /raids', '택틱 /tactics']];
+const RAIDS = ['총·대결전', ['시즌·보스 정보 /raids', '택틱 /tactics']];
 const STORY = ['스토리', ['메인 스토리 /stories/main', '이벤트 스토리 /stories/events']];
 const OFFICE = [
   '나의 집무실',
@@ -21,7 +23,7 @@ const OFFICE = [
     '내 택틱 /me/tactics',
     '내 학생 /me/students',
     '내 모집 기록 /me/recruitment',
-    '내 총력전/대결전 기록 /me/raids',
+    '내 총·대결전 기록 /me/raids',
     '내 정보 /me',
   ],
 ];
@@ -44,6 +46,18 @@ describe('FRAME_NAV', () => {
     expect(shape(FRAME_NAV)).toEqual([TOP, RAIDS, STORY, OFFICE, ADMIN]);
   });
 
+  it('uses the short 총·대결전 in the menu only (direction.md 86.2)', () => {
+    // The 미래시 lane and the home rows keep the long form.
+    expect(LANES.find((lane) => lane.key === 'raid')?.label).toBe('총력전·대결전');
+    expect(KIND_LABELS.total_assault).toBe('총력전');
+    expect(KIND_LABELS.grand_assault).toBe('대결전');
+    const menuLabels = FRAME_NAV.flatMap((group) => [
+      group.label,
+      ...group.items.map((each) => each.label),
+    ]);
+    expect(menuLabels.filter((label) => label?.includes('총력전'))).toEqual([]);
+  });
+
   it('keeps every address of the old menu, each once', () => {
     const hrefs = (groups: readonly { items: readonly { href: string }[] }[]) =>
       groups.flatMap((group) => group.items.map((item) => item.href)).sort();
@@ -55,8 +69,8 @@ describe('FRAME_NAV', () => {
     const raids = items.find((item) => item.href === '/raids');
     const old = SITE_NAV.flatMap((group) => group.items).find((item) => item.href === '/raids');
     expect(raids?.comingSoon).toBe(old?.comingSoon);
-    // The routes are siteNav.ts's: the same 준비 중 screens as before.
-    expect(comingSoonScreens().map((screen) => screen.item.href)).toContain('/raids');
+    // The routes are siteNav.ts's: /raids is built from 2026-12-23 (direction.md 88).
+    expect(comingSoonScreens().map((screen) => screen.item.href)).not.toContain('/raids');
   });
 
   it('gives each named group a drawing, and the top items theirs', () => {

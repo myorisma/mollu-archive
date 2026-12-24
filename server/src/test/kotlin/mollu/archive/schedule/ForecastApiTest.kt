@@ -133,6 +133,19 @@ class ForecastApiTest {
         assertTrue(forecasts.forecast(now).items.none { it.kind == ScheduleKind.CAMPAIGN })
     }
 
+    /** Home plan H2: the home's maintenance line links the notice of its own entry. */
+    @Test
+    fun `a confirmed entry carries its notice address, a forecast none`() {
+        entry("maintenance", "{}")
+
+        val items = forecasts.forecast(now).items
+        assertEquals(
+            "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1",
+            items.single { it.kind == ScheduleKind.MAINTENANCE }.sourceUrl,
+        )
+        assertTrue(items.filter { it.state == ForecastState.FORECAST }.all { it.sourceUrl == null })
+    }
+
     @Test
     fun `a confirmed entry naming a rerun by its own ID (10000 + the event ID) is that rerun`() {
         entry("event", """{"eventId": 10844, "runType": "rerun"}""")

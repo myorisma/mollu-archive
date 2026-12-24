@@ -156,6 +156,8 @@ data class SchaleDbStudentDetail(
     val indoorAdaptation: Int?,
     /** `FavorAlts`, the costume ids, in SchaleDB's order. */
     val favorAlts: List<Int>,
+    /** `FamilyName` (`students.family_name`); null when missing or blank, as `DevName` is read. */
+    val familyName: String?,
     val detail: StudentDetail,
 )
 
@@ -183,6 +185,8 @@ data class SchaleDbBoss(
     val attackType: BossAttackType? = null,
     /** `BulletTypeInsane`, from Insane up; null when the source has none. */
     val attackTypeInsane: BossAttackType? = null,
+    /** `BattleDuration`: seconds per difficulty, index 0 = Normal; empty when none or unreadable. */
+    val battleSeconds: List<Int> = emptyList(),
 )
 
 /** `region/content/external_id`, which is also the season key of a correction. */

@@ -89,7 +89,6 @@ function home(
 ): Home {
   return {
     birthdays: birthdays(count),
-    updateNotes: [],
     updateNews: { kr: KR_NEWS, jp: empty === 'jp' ? [] : JP_NEWS },
     mainStory: story,
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
@@ -367,10 +366,16 @@ for (const width of [1920, 1440, 1280]) {
 }
 
 // 메인 스토리 (user 2026-12-23: "하단 설명 높이가 달라 … 일본쪽 스토리에 부제가 없어서"): the Korean
-// item has a subtitle and the Japanese one none; both items are one height, the picture the same
-// size, so the words under or beside it take the same height.
-for (const width of [1920, 1440, 1280, 390]) {
-  test(`71.4 at ${width}: both 메인 스토리 items are one height with and without a subtitle`, async ({
+// item has a subtitle and the Japanese one none. Side by side (1920 tiles) the Japanese item keeps the
+// line empty, so both are one height and the date lines level (79.2). Stacked (the 1440 and 1280
+// thumbnail rows, the 390 tile) nothing is reserved: no empty gap above the Japanese date line.
+for (const [width, side] of [
+  [1920, true],
+  [1440, false],
+  [1280, false],
+  [390, false],
+] as const) {
+  test(`79.2 at ${width}: ${side ? 'side by side, both items one height' : 'stacked, no reserved line'}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -392,21 +397,33 @@ for (const width of [1920, 1440, 1280, 390]) {
         const date = (
           row.querySelector('.home-story-text > small') as HTMLElement
         ).getBoundingClientRect();
+        const reserved = row.querySelector('.home-story-reserved') as HTMLElement | null;
         return {
           height: box.height,
           pic: pic.height,
           under: box.bottom - pic.bottom,
           // The date line's place inside its item, so stacked items compare too.
           date: date.top - box.top,
+          reserved: reserved ? reserved.getClientRects().length > 0 : null,
         };
       }),
     );
     expect(items).toHaveLength(2);
     await expect(page.locator('.home-story-title[title]')).toHaveCount(1);
-    expect(Math.abs(items[0].height - items[1].height)).toBeLessThanOrEqual(0.5);
+    // Only the Japanese item holds a reserved line; drawn only side by side.
+    expect(items.map((item) => item.reserved)).toEqual([null, side]);
     expect(Math.abs(items[0].pic - items[1].pic)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(items[0].under - items[1].under)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(items[0].date - items[1].date)).toBeLessThanOrEqual(0.5);
+    if (side) {
+      expect(Math.abs(items[0].height - items[1].height)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(items[0].under - items[1].under)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(items[0].date - items[1].date)).toBeLessThanOrEqual(0.5);
+    } else if (width === 1440) {
+      // The 21rem edge: the words may sit beside the picture (WebKit), where it sets the height.
+      expect(items[1].height).toBeLessThanOrEqual(items[0].height + 0.5);
+    } else {
+      // The words under the picture: the Japanese item is a subtitle line shorter, no hole.
+      expect(items[0].height - items[1].height).toBeGreaterThan(8);
+    }
   });
 }
 

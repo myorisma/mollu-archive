@@ -115,9 +115,168 @@
         "tags" : [ "admin-card-picture-controller" ]
       }
     },
+    "/api/v1/admin/coupons" : {
+      "delete" : {
+        "operationId" : "deleteCoupons",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "sourceUrl",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The notice's coupons and their codes' marks are deleted."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `couponNoticeNotFound`. No coupon has that `sourceUrl`."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      },
+      "get" : {
+        "operationId" : "listCoupons",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponListResponse"
+                }
+              }
+            },
+            "description" : "Every stored coupon, by notice."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden`. Not the admin."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveCoupons",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CouponDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponSaveResponse"
+                }
+              }
+            },
+            "description" : "Saved: every coupon of the same `sourceUrl` was replaced; the marks of the codes it dropped are deleted."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `couponRejected`, with `errors`. Nothing changed."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      }
+    },
+    "/api/v1/admin/coupons/preview" : {
+      "post" : {
+        "operationId" : "previewCoupons",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CouponDraft"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponNotice"
+                }
+              }
+            },
+            "description" : "The draft as it would be stored, with the pictures it keeps. Nothing is stored."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleAdminProblem"
+                }
+              }
+            },
+            "description" : "`code`: `couponRejected`, with `errors` (`codeTaken` with the other notice's `sourceUrl`)."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `forbidden` (not the admin) or `csrf`."
+          }
+        },
+        "tags" : [ "admin-coupon-controller" ]
+      }
+    },
     "/api/v1/admin/inquiries" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -305,7 +464,7 @@
                 }
               }
             },
-            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day, on a change day the one that starts that day. A proposal only: the person checks it against the notice."
+            "description" : "The event run proposed for a new banner that starts at `startsAt` (old rule and banner pictures plan 4.3): the Korean run whose period holds that KST day (a run ending that day does not), of several the one that starts that day. A proposal only: the person checks it against the notice."
           },
           "403" : {
             "content" : {
@@ -362,7 +521,7 @@
                 }
               }
             },
-            "description" : "`code`: `invalidBanner`, `studentNotFound` or `notStar3`. Without a `code`: the body is not readable."
+            "description" : "`code`: `invalidBanner`, `studentNotFound` or `notStar3`; `recordsAcrossRuleChange`, a recorded banner's start moved across 2026-11-10 11:00 KST. Without a `code`: the body is not readable."
           },
           "403" : {
             "content" : {
@@ -1352,6 +1511,82 @@
         "tags" : [ "gimmick-controller" ]
       }
     },
+    "/api/v1/coupons" : {
+      "get" : {
+        "operationId" : "openCoupons",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CouponItem"
+                  }
+                }
+              }
+            },
+            "description" : "The coupons open now, soonest end first. `redeemed` only for a signed-in member. Never the member code."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      }
+    },
+    "/api/v1/events" : {
+      "get" : {
+        "operationId" : "list_3",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventListResponse"
+                }
+              }
+            },
+            "description" : "Every event opened on some server, with all its runs, newest Korean start first."
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
+    "/api/v1/events/{eventId}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventDetailResponse"
+                }
+              }
+            },
+            "description" : "One event: the list item plus its currencies' bonus students."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `eventNotFound`."
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
     "/api/v1/forecast" : {
       "get" : {
         "operationId" : "forecast",
@@ -1428,7 +1663,7 @@
                 }
               }
             },
-            "description" : "This Korean month's birthdays, the latest three Korean schedule notices, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
+            "description" : "This Korean month's birthdays, the latest three update notices per server, the latest main story chapter per region and the running and next campaigns."
           }
         },
         "tags" : [ "home-controller" ]
@@ -1621,6 +1856,92 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/api/v1/me/coupons/{code}" : {
+      "delete" : {
+        "operationId" : "unmarkCoupon",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Unmarked (also when there was no mark)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      },
+      "put" : {
+        "operationId" : "markCoupon",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Marked (also when it already was)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `couponNotFound`. No stored coupon has that code (exact, case kept)."
+          }
+        },
+        "tags" : [ "coupon-controller" ]
       }
     },
     "/api/v1/me/display-name-reset" : {
@@ -2121,6 +2442,138 @@
         "tags" : [ "recruitment-controller" ]
       }
     },
+    "/api/v1/me/recruitment/periods/{periodId}/split" : {
+      "delete" : {
+        "operationId" : "clearSplit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "periodId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentResponse"
+                }
+              }
+            },
+            "description" : "The member's split of the period cleared (none is no error): the computed one comes back. The answer is the whole list."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `periodNotFound`, no such period or it has not started."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      },
+      "put" : {
+        "operationId" : "split",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "periodId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecruitmentPeriodSplit"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecruitmentResponse"
+                }
+              }
+            },
+            "description" : "The member's own 청휘석, ticket and free pulls of a period from 2026-11-10 11:00 KST (직접 고치기), saved in place of the computed split; three counts that do not add up to the period's pulls only set `overrideMismatch`. The answer is the whole list, as the later periods and the stats follow."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `invalidSplit`, a count below 0 or above 99999; `noSplit`, a period before the rule change or one without a record of the member; nothing is saved. Without a `code`: the body is not readable (a count missing included)."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `periodNotFound`, no such period or it has not started."
+          }
+        },
+        "tags" : [ "recruitment-controller" ]
+      }
+    },
     "/api/v1/me/recruitment/records/{bannerId}" : {
       "delete" : {
         "operationId" : "delete",
@@ -2456,6 +2909,64 @@
               }
             },
             "description" : "`code`: `invalidStudentSpec` (`field` `/star`), `studentNotFound` (with `field`) or `invalidStudents`; nothing is saved."
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `unauthenticated`."
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `csrf`."
+          }
+        },
+        "tags" : [ "my-students-controller" ]
+      }
+    },
+    "/api/v1/me/students/remove" : {
+      "post" : {
+        "operationId" : "remove",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MyStudentsRemoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyStudentsResponse"
+                }
+              }
+            },
+            "description" : "The owned students listed are removed with every value; the whole list."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `studentNotFound` (with `field`) or `invalidStudents`; nothing is removed."
           },
           "401" : {
             "content" : {
@@ -4112,9 +4623,6 @@
               "$ref" : "#/components/schemas/EventRun"
             }
           },
-          "endedBeforeStart" : {
-            "type" : "boolean"
-          },
           "eventId" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -4124,7 +4632,7 @@
             "enum" : [ "one", "sameDayStart", "ambiguous", "none" ]
           }
         },
-        "required" : [ "candidates", "endedBeforeStart", "rule" ]
+        "required" : [ "candidates", "rule" ]
       },
       "AdminReport" : {
         "type" : "object",
@@ -4155,14 +4663,14 @@
         "type" : "object",
         "properties" : {
           "authorId" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64"
           },
           "authorName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "bossName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "hiddenAt" : {
             "type" : [ "string", "null" ],
@@ -4187,14 +4695,14 @@
             }
           },
           "title" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "visibility" : {
             "type" : "string",
             "enum" : [ "private", "link", "public" ]
           }
         },
-        "required" : [ "authorId", "authorName", "bossName", "pictures", "publicId", "reports", "title", "visibility" ]
+        "required" : [ "pictures", "publicId", "reports", "visibility" ]
       },
       "AdminReportsResponse" : {
         "type" : "object",
@@ -4395,6 +4903,13 @@
           "bannerUrl" : {
             "type" : [ "string", "null" ]
           },
+          "battleSeconds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
           "insaneFace" : {
             "$ref" : "#/components/schemas/PortraitFace"
           },
@@ -4439,7 +4954,7 @@
             }
           }
         },
-        "required" : [ "armorType", "bannerFace", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
+        "required" : [ "armorType", "bannerFace", "battleSeconds", "insaneFace", "key", "lobbyBackgrounds", "name", "supportsGrandAssault", "supportsTotalAssault", "terrains" ]
       },
       "BossTarget" : {
         "type" : "object",
@@ -4654,6 +5169,185 @@
         },
         "required" : [ "type", "value" ]
       },
+      "CouponDraft" : {
+        "type" : "object",
+        "properties" : {
+          "coupons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponInput"
+            }
+          },
+          "noticeDate" : {
+            "type" : "string",
+            "format" : "date",
+            "example" : "2026-01-01"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "coupons", "noticeDate", "sourceUrl" ]
+      },
+      "CouponInput" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-01T11:00+09:00"
+          }
+        },
+        "required" : [ "code", "rewards", "startsAt" ]
+      },
+      "CouponItem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "redeemed" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "code", "endsAt", "rewards", "sourceUrl", "startsAt" ]
+      },
+      "CouponListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "notices" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponNotice"
+            }
+          }
+        },
+        "required" : [ "notices" ]
+      },
+      "CouponNotice" : {
+        "type" : "object",
+        "properties" : {
+          "coupons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponView"
+            }
+          },
+          "noticeDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "savedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "coupons", "noticeDate", "sourceUrl" ]
+      },
+      "CouponReward" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "item" : {
+            "type" : "string",
+            "enum" : [ "pyroxene", "credit", "other" ]
+          },
+          "label" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "amount", "item" ]
+      },
+      "CouponSaveResponse" : {
+        "type" : "object",
+        "properties" : {
+          "notice" : {
+            "$ref" : "#/components/schemas/CouponNotice"
+          },
+          "replaced" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "notice", "replaced" ]
+      },
+      "CouponView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pictureKey" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureSourceUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "pictureUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CouponReward"
+            }
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "code", "endsAt", "rewards", "startsAt" ]
+      },
       "CreateTacticRequest" : {
         "type" : "object",
         "properties" : {
@@ -4827,6 +5521,85 @@
         },
         "required" : [ "statTypes", "statValues", "tier" ]
       },
+      "EventBonusStudentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bonusBp" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "bonusBp", "studentId" ]
+      },
+      "EventCurrencyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "list" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun", "permanent" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "order" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "region" : {
+            "type" : "string",
+            "enum" : [ "jp", "global" ]
+          },
+          "students" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventBonusStudentResponse"
+            }
+          }
+        },
+        "required" : [ "itemId", "list", "order", "region", "students" ]
+      },
+      "EventDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "currencies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventCurrencyResponse"
+            }
+          },
+          "enterUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "eventId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keyArtUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventRunResponse"
+            }
+          }
+        },
+        "required" : [ "currencies", "eventId", "runs" ]
+      },
       "EventEntry" : {
         "type" : "object",
         "properties" : {
@@ -4857,11 +5630,65 @@
         },
         "required" : [ "kind", "runType", "startsAt" ]
       },
+      "EventItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bannerUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "enterUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "eventId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "keyArtUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventRunResponse"
+            }
+          }
+        },
+        "required" : [ "eventId", "runs" ]
+      },
+      "EventListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventItemResponse"
+            }
+          }
+        },
+        "required" : [ "events" ]
+      },
+      "EventPeriodResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "startsAt" ]
+      },
       "EventRun" : {
         "type" : "object",
         "properties" : {
           "endsAt" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "format" : "date-time"
           },
           "eventId" : {
@@ -4876,7 +5703,31 @@
             "format" : "date-time"
           }
         },
-        "required" : [ "endsAt", "eventId", "startsAt" ]
+        "required" : [ "eventId", "startsAt" ]
+      },
+      "EventRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "global" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/EventPeriodResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "jp" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/EventPeriodResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "runType" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun", "permanent" ]
+          }
+        },
+        "required" : [ "runType" ]
       },
       "ExBlock" : {
         "type" : "object",
@@ -5083,6 +5934,9 @@
             "items" : {
               "$ref" : "#/components/schemas/ForecastPickupResponse"
             }
+          },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ]
           },
           "startsAt" : {
             "type" : [ "string", "null" ],
@@ -5704,15 +6558,9 @@
           },
           "updateNews" : {
             "$ref" : "#/components/schemas/HomeUpdateNews"
-          },
-          "updateNotes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HomeUpdateNote"
-            }
           }
         },
-        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews", "updateNotes" ]
+        "required" : [ "birthdays", "campaigns", "mainStory", "officialMarks", "updateNews" ]
       },
       "HomeStudentFace" : {
         "type" : "object",
@@ -5774,27 +6622,6 @@
           }
         },
         "required" : [ "entries", "faces", "names", "noticeDate", "sourceUrl", "title" ]
-      },
-      "HomeUpdateNote" : {
-        "type" : "object",
-        "properties" : {
-          "entries" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ScheduleEntryInput"
-            }
-          },
-          "names" : {
-            "$ref" : "#/components/schemas/ScheduleNames"
-          },
-          "noticeDate" : {
-            "type" : "string"
-          },
-          "sourceUrl" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "entries", "names", "noticeDate", "sourceUrl" ]
       },
       "IconsResponse" : {
         "type" : "object",
@@ -6306,6 +7133,19 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "studentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "studentIds" ]
+      },
+      "MyStudentsRemoveRequest" : {
+        "type" : "object",
+        "properties" : {
           "studentIds" : {
             "type" : "array",
             "items" : {
@@ -6980,6 +7820,61 @@
         },
         "required" : [ "canExchange", "checkNeeded", "pickups", "points", "pointsLeft", "students", "warnings" ]
       },
+      "RecruitmentPeriodGems" : {
+        "type" : "object",
+        "properties" : {
+          "carriedIn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "carriedOut" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "freePulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gems" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "leftTickets" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mileageEarned" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "otherTicketPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "override" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentPeriodSplit"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "overrideMismatch" : {
+            "type" : "boolean"
+          },
+          "paidBelowZero" : {
+            "type" : "boolean"
+          },
+          "paidPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ticketsUsed" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "carriedIn", "carriedOut", "freePulls", "gems", "leftTickets", "mileageEarned", "otherTicketPulls", "overrideMismatch", "paidBelowZero", "paidPulls", "ticketsUsed" ]
+      },
       "RecruitmentPeriodRecords" : {
         "type" : "object",
         "properties" : {
@@ -6990,6 +7885,13 @@
           "exchanges" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/RecruitmentPeriodExchanges"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "gems" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentPeriodGems"
             }, {
               "type" : "null"
             } ]
@@ -7018,6 +7920,24 @@
           }
         },
         "required" : [ "endsAt", "id", "pulls", "records", "startsAt" ]
+      },
+      "RecruitmentPeriodSplit" : {
+        "type" : "object",
+        "properties" : {
+          "freePulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gemPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ticketPulls" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "freePulls", "gemPulls", "ticketPulls" ]
       },
       "RecruitmentPickup" : {
         "type" : "object",
@@ -7055,11 +7975,13 @@
           },
           "freePulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Free pulls."
           },
           "gemPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석."
           },
           "halfFailures" : {
             "type" : "integer",
@@ -7078,6 +8000,10 @@
           "pityMode" : {
             "type" : "string",
             "enum" : [ "auto", "manual" ]
+          },
+          "pulls" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "star3Count" : {
             "type" : "integer",
@@ -7101,7 +8027,8 @@
           },
           "ticketPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket."
           },
           "updatedAt" : {
             "type" : "string",
@@ -7114,7 +8041,7 @@
             }
           }
         },
-        "required" : [ "banner", "createdAt", "freePulls", "gemPulls", "halfFailures", "ownChoice", "pityMode", "star3Count", "startStackTyped", "students", "studentsUnnamed", "ticketPulls", "updatedAt", "warnings" ]
+        "required" : [ "banner", "createdAt", "freePulls", "gemPulls", "halfFailures", "ownChoice", "pityMode", "pulls", "star3Count", "startStackTyped", "students", "studentsUnnamed", "ticketPulls", "updatedAt", "warnings" ]
       },
       "RecruitmentRecordPage" : {
         "type" : "object",
@@ -7151,11 +8078,13 @@
           },
           "freePulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Free pulls."
           },
           "gemPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed 청휘석 pulls; from then on the rest (total − ticketPulls − freePulls), not 청휘석: the period's gems block has the 청휘석. Ignored when pulls is sent for a banner from 2026-11-10."
           },
           "manualHalfFailures" : {
             "type" : [ "integer", "null" ],
@@ -7166,6 +8095,10 @@
           },
           "ownChoice" : {
             "type" : "boolean"
+          },
+          "pulls" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           },
           "star3Count" : {
             "type" : [ "integer", "null" ],
@@ -7186,7 +8119,8 @@
           },
           "ticketPulls" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "Before 2026-11-10 11:00 KST the typed ticket pulls; from then on the other-ticket (다른 티켓) pulls, no mileage ticket."
           }
         },
         "required" : [ "freePulls", "gemPulls", "ownChoice", "students", "studentsUnnamed", "ticketPulls" ]
@@ -7608,7 +8542,10 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "futureDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "unknownPicture", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "anchorNotForRegion", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries" ]
+            "enum" : [ "malformedJson", "tooLarge", "unknownProperty", "duplicateProperty", "invalidValue", "unknownKind", "invalidSourceUrl", "invalidDate", "futureDate", "noEntries", "tooMany", "kindNotForRegion", "invalidTime", "endNotAfterStart", "endRequired", "numberOutOfRange", "duplicateId", "invalidText", "unknownStudent", "unknownBoss", "contentNotForBoss", "unknownEvent", "unknownPicture", "rerunIdNotRerun", "detailsMismatch", "noEventToBind", "anchorNotForRegion", "noRecords", "notBeforeFirstRecordedDay", "noBackfilledEntries", "invalidCode", "duplicateCode", "codeTaken", "invalidPictureKey" ]
+          },
+          "sourceUrl" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "path", "reason" ]
@@ -8025,6 +8962,9 @@
             "items" : {
               "$ref" : "#/components/schemas/StudentExTag"
             }
+          },
+          "familyName" : {
+            "type" : [ "string", "null" ]
           },
           "favoriteGifts" : {
             "type" : "array",

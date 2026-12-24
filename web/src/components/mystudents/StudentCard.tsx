@@ -16,26 +16,34 @@ import { PortraitName, PortraitPicture } from '../StudentPortrait';
 export function StudentCard({
   student,
   mine,
+  picked,
   onPress,
 }: {
   student: Student;
   mine: MyStudent | undefined;
+  /** In the selection mode (84.4) whether it is picked: a toggle with a round check. */
+  picked?: boolean;
   onPress: (button: HTMLButtonElement) => void;
 }) {
+  const selecting = picked !== undefined;
   return (
-    <li className={`portrait portrait-small mys-card${mine ? '' : ' is-missing'}`}>
+    <li
+      className={`portrait portrait-small mys-card${mine ? '' : ' is-missing'}${picked ? ' is-picked' : ''}`}
+    >
       <button
         type="button"
         className="mys-card-button"
+        aria-pressed={picked}
         onClick={(event) => onPress(event.currentTarget)}
       >
         <PortraitPicture collectionUrl={student.collectionUrl} imageUrl={student.imageUrl} />
         <PortraitName name={student.name} />
         {/* Named by its content, so the name starts with the drawn words (WCAG 2.5.3). */}
         <span className="visually-hidden">
-          {cardLabel(student.name, mine).slice(student.name.length)}
+          {cardLabel(student.name, mine, selecting).slice(student.name.length)}
         </span>
         {mine && <StarBand spec={mine.spec} />}
+        {selecting && <span className="mys-check" aria-hidden="true" />}
       </button>
     </li>
   );

@@ -39,6 +39,10 @@ export const REASON_MESSAGES: Record<ScheduleReason, string> = {
   noRecords: '아직 일본 기록이 없어 기준일을 정할 수 없습니다.',
   notBeforeFirstRecordedDay: '기록 시작일보다 이른 날이어야 합니다.',
   noBackfilledEntries: '이 날부터 기록 시작일 사이에 채운 일본 항목이 없습니다.',
+  invalidCode: '쿠폰 코드는 영문자와 숫자 1~32자여야 합니다.',
+  duplicateCode: '같은 쿠폰 코드가 두 번 있습니다(대소문자는 구분하지 않습니다).',
+  codeTaken: '다른 공지에 이미 있는 쿠폰 코드입니다.',
+  invalidPictureKey: '쿠폰 그림 키가 coupons/picture/ 아래의 .webp 키가 아닙니다.',
 };
 
 /** The refused fields that came with a 400 (`errors`, the same shape as a tactic's). */

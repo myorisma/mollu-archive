@@ -63,6 +63,9 @@ const address = (router: ReturnType<typeof createMemoryRouter>) =>
   `${router.state.location.pathname}${router.state.location.search}`;
 const sidebar = () => document.querySelector('.frame-side') as HTMLElement;
 const popup = (name = '로그인') => screen.getByRole('dialog', { name });
+/** The footer's button words, in order. */
+const footer = (dialog: HTMLElement) =>
+  [...dialog.querySelectorAll('.dialog-actions button')].map((button) => button.textContent);
 
 describe('step 1 (direction.md 5.10a)', () => {
   it("opens over the page from the sidebar's 로그인, with the ways to log in and the way back", async () => {
@@ -229,6 +232,8 @@ describe('step 2: 가입', () => {
     const submit = within(dialog).getByRole('button', { name: '가입하기' });
     expect(submit.hasAttribute('aria-disabled')).toBe(false);
     expect(submit.className).toContain('ig-final');
+    // rules §11: the action first, then 취소, as in every 내 정보 dialog.
+    expect(footer(dialog)).toEqual(['가입하기', '취소']);
 
     // direction.md 51.4: a press with a field missing focuses the first one, its hint its
     // description, and sends nothing.
@@ -389,6 +394,7 @@ describe('step 2: 약관 동의', () => {
     expect(within(dialog).queryByRole('textbox')).toBeNull();
     const submit = within(dialog).getByRole('button', { name: '동의하고 로그인' });
     expect(submit.className).toContain('ig-ok');
+    expect(footer(dialog)).toEqual(['동의하고 로그인', '취소']);
 
     fireEvent.click(
       within(dialog).getByRole('checkbox', {

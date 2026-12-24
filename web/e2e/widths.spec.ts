@@ -28,9 +28,13 @@ const ROUTES: { path: string; viewer: Viewer }[] = [
   { path: '/inquiry', viewer: 'guest' },
   { path: '/references', viewer: 'guest' },
   { path: '/news', viewer: 'guest' },
+  { path: '/coupons', viewer: 'guest' },
   { path: '/students', viewer: 'guest' },
   { path: `/students/${STUDENT_ID}`, viewer: 'guest' },
   { path: '/tactics', viewer: 'guest' },
+  // 이벤트 스토리 left the 준비 중 list (direction.md 90.7): its list, and an event the run lacks.
+  { path: '/stories/events', viewer: 'guest' },
+  { path: '/stories/events/1', viewer: 'guest' },
   { path: readPath(READ_EXAMPLE_ID), viewer: 'guest' },
   { path: `${readPath(READ_EXAMPLE_ID)}/popup`, viewer: 'guest' },
   // The catch-all route: the not-found screen.
@@ -63,7 +67,7 @@ const KNOWN: Record<string, string> = {};
 
 /**
  * Waits until [page] has drawn what it loads: no "불러오는 중" line or busy box left, every image
- * in (a lazy one may wait for the scroll) and the fonts ready. Not networkidle: a guest's page never reaches it in the run.
+ * in (a lazy one may wait for the scroll) and the fonts ready.
  */
 async function settle(page: Page) {
   await page.waitForFunction(() => {

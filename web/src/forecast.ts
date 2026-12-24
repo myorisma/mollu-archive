@@ -114,7 +114,7 @@ export type DatePart = {
 export type DateCell = { main: DatePart[]; lines: DatePart[] };
 
 /** A day count in Korea: days since 1970-01-01 of the Korean day of [time]. */
-function seoulDay(time: string | Date): number {
+export function seoulDay(time: string | Date): number {
   const day = seoul(time);
   return Date.UTC(day.year, day.month - 1, day.day) / 86_400_000;
 }
@@ -296,14 +296,15 @@ export function studentName(student: { id: number; name?: string | null }): stri
 export type RaidCard = {
   tone: 'boss' | 'drill' | 'arena';
   name: string;
-  season: number | null;
+  /** The season number; the 시즌·보스 정보 list passes the Korean `display` as it is. */
+  season: number | string | null;
   armorTypes: ArmorType[];
   /** A total assault's second armor is the boss's sub armor (direction.md 64.1). */
   subArmor?: boolean;
   /** The representative high-difficulty 공격 타입 and what it is heard with (64.2); null for none. */
   attackType?: BossAttackType | null;
   attackHint?: string | null;
-  terrain: Terrain | null;
+  terrain: Terrain | readonly Terrain[] | null;
   ground: Terrain;
   boss: BandBoss | null;
   background?: string | null;
@@ -472,7 +473,7 @@ export type Mark = { item: ForecastItem; at: number; flip: boolean; row: number;
 /**
  * The 8 weeks from this week's Monday in Korea (AI pick): each week's Monday ("12/15") with the
  * month written at the first week of each month, the span's first and last days ("12월 8일",
- * "2월 1일"), today's place, and each lane's bars in start order. A row with no end lasts 14 days,
+ * "2월 1일"), and each lane's bars in start order. A row with no end lasts 14 days,
  * as the list keeps it; a fallback line has no start and no bar (43.4). A pickup has no bar. A
  * 총력전 and a 대결전 that run at once stack in sub-rows of their lane (placeInRows). A main story
  * is a mark in its lane on its release day, none when that day is outside the 8 weeks; [markSpan] is a
@@ -529,7 +530,7 @@ export function timeline(
       ),
     };
   });
-  return { weeks, span, today: place(today), lanes };
+  return { weeks, span, lanes };
 }
 
 /**
@@ -686,7 +687,7 @@ export function asOfLabel(now: Date): string {
   return `${day.month}월 ${day.day}일 기준`;
 }
 
-function clock(time: string): string {
+export function clock(time: string): string {
   const at = seoul(time);
   return `${String(at.hour).padStart(2, '0')}:${String(at.minute).padStart(2, '0')}`;
 }
@@ -894,7 +895,8 @@ export type MaintenanceLine = {
   /** "12월 18일 03:00 ~ 08:00" before, "08:00까지" during. */
   when: string;
   during: boolean;
-  startsAt: string;
+  /** The notice of the maintenance entry, for the "공식 공지" link. */
+  sourceUrl: string | null;
 };
 
 /**
@@ -911,13 +913,14 @@ export function maintenanceLine(items: readonly ForecastItem[], now: Date): Main
     const end = sameDay(item.startsAt, item.endsAt)
       ? clock(item.endsAt)
       : `${dayLabel(item.endsAt, year)} ${clock(item.endsAt)}`;
+    const sourceUrl = item.sourceUrl ?? null;
     return during
-      ? { head: '점검 중', when: `${end}까지`, during, startsAt: item.startsAt }
+      ? { head: '점검 중', when: `${end}까지`, during, sourceUrl }
       : {
           head: `점검 ${dDay(item.startsAt, now)}`,
           when: `${dayLabel(item.startsAt, year)} ${clock(item.startsAt)} ~ ${end}`,
           during,
-          startsAt: item.startsAt,
+          sourceUrl,
         };
   }
   return null;

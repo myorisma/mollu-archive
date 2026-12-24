@@ -30,7 +30,7 @@ const OFFICE = [
     '내 택틱 /me/tactics',
     '내 학생 /me/students',
     '내 모집 기록 /me/recruitment',
-    '내 총력전/대결전 기록 /me/raids',
+    '내 총·대결전 기록 /me/raids',
     '내 정보 /me',
   ],
 ] as const;
@@ -75,6 +75,16 @@ describe('SITE_NAV', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
+
+  it('tags the screens built in beta, and never a 준비 중 item (86.3)', () => {
+    const items = SITE_NAV.flatMap((group) => group.items);
+    expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
+      '/raids',
+      '/stories/events',
+      '/coupons',
+    ]);
+    expect(items.filter((item) => item.beta && item.comingSoon)).toEqual([]);
+  });
 });
 
 describe('reaches', () => {
@@ -98,19 +108,22 @@ describe('comingSoonScreens', () => {
     );
     // 미래시 has its screen (Step 11b, direction.md 5.14).
     expect(screens.some((each) => each.startsWith('/future '))).toBe(false);
-    expect(screens).toContain(
-      '/raids everyone 시즌 정보와 보스 스펙, 스킬을 볼 수 있는 화면을 준비하고 있습니다.',
-    );
+    // 시즌·보스 정보 has its screen (direction.md 88).
+    expect(screens.some((each) => each.startsWith('/raids '))).toBe(false);
+    // 쿠폰 has its screen (direction.md 89).
+    expect(screens.some((each) => each.startsWith('/coupons '))).toBe(false);
     expect(screens).toContain('/me/raids member 이 화면은 준비 중입니다.');
     expect(screens.some((line) => line.startsWith('/me/students '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/students '))).toBe(false);
+    // 이벤트 스토리 has its screen (beta, direction.md 90).
+    expect(screens.some((line) => line.startsWith('/stories/events '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me/recruitment '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/settings '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/tactics '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/me '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/schedule '))).toBe(false);
     expect(screens.some((line) => line.startsWith('/admin/reports '))).toBe(false);
-    expect(screens).toHaveLength(8);
+    expect(screens).toHaveLength(5);
   });
 });
 
@@ -127,6 +140,19 @@ describe('isCurrentItem', () => {
   ])('marks 택틱 on %s: %s', (path, current) => {
     expect(tactics.label).toBe('택틱');
     expect(isCurrentItem(tactics, path)).toBe(current);
+  });
+});
+
+describe('isCurrentItem below its address', () => {
+  const raids = SITE_NAV[0].items[2];
+
+  it.each([
+    ['/raids', true],
+    ['/raids/binah', true],
+    ['/raidsx', false],
+  ])('marks 시즌·보스 정보 on %s: %s', (path, current) => {
+    expect(raids.href).toBe('/raids');
+    expect(isCurrentItem(raids, path)).toBe(current);
   });
 });
 

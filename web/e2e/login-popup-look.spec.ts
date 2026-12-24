@@ -1,0 +1,170 @@
+import { expect, type Page, test } from '@playwright/test';
+import { expectFits } from './editor';
+import { applyDarkTheme } from './theme-attribute';
+
+// The login popup's restyled head (docs/design/direction.md 5.10a, 2026-12-24): the sky band with
+// the logo, the title as a plate, the 25rem width and the white passkey button, at 390 and 1440 in
+// both themes, with no sideways scroll and no serious axe violation; and another dialog that uses
+// .dialog-head keeps the 5.8 look. The steps and texts are LoginPopup.test.tsx's.
+
+const SIZES = [390, 1440];
+/** A folder for photographs of the popup, when the run names one (the PR's pictures). */
+const SHOTS = process.env.LOGIN_SHOTS;
+
+/** The computed look of one dialog's head, as the shared 5.8 head and the login popup differ in it. */
+async function headLook(page: Page, selector: string) {
+  return page.evaluate((root) => {
+    const dialog = document.querySelector(root) as HTMLElement;
+    const head = dialog.querySelector('.dialog-head') as HTMLElement;
+    const title = head.querySelector('.dialog-title') as HTMLElement;
+    const bar = getComputedStyle(title, '::before');
+    return {
+      width: Math.round(dialog.getBoundingClientRect().width),
+      headDisplay: getComputedStyle(head).display,
+      headBorderBottom: getComputedStyle(head).borderBottomWidth,
+      titleBackground: getComputedStyle(title).backgroundColor,
+      titleClip: getComputedStyle(title).clipPath,
+      barDisplay: bar.display,
+      barWidth: bar.width,
+      logo: head.querySelector('.dialog-head-logo') !== null,
+    };
+  }, selector);
+}
+
+/**
+ * The passkey button's words and key mark against the plate behind them: the lowest contrast of
+ * their colour to any pixel of a shot of the button with them made transparent, over the box they
+ * take (the way contrast.ts measures the card words).
+ */
+async function passkeyContrast(page: Page): Promise<number> {
+  const button = page.locator('.login-popup .login-provider.is-passkey');
+  const { color, box } = await button.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const words = range.getBoundingClientRect();
+    const own = element.getBoundingClientRect();
+    return {
+      color: getComputedStyle(element).color,
+      box: [words.left - own.left, words.top - own.top, words.width, words.height],
+    };
+  });
+  const style = await page.addStyleTag({
+    content: '.login-popup .login-provider.is-passkey { color: transparent !important; }',
+  });
+  const bare = (await button.screenshot({ animations: 'disabled' })).toString('base64');
+  await style.evaluate((element) => (element as HTMLElement).remove());
+  return button.evaluate(
+    async (element, [shot, word, [left, top, width, height]]) => {
+      const image = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${shot}`)).blob(),
+      );
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('no canvas');
+      context.drawImage(image, 0, 0);
+      const scale = image.width / element.getBoundingClientRect().width;
+      const [x, y, w, h] = [left, top, width, height].map((value) => Math.round(value * scale));
+      const data = context.getImageData(x, y, w, h).data;
+      const luminance = (rgb: ArrayLike<number>) => {
+        const [r, g, b] = [rgb[0], rgb[1], rgb[2]].map((value) => {
+          const part = value / 255;
+          return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ink = luminance((word.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
+      // No pixel read is 0: a shot that misses the words must not pass.
+      let contrast = 0;
+      for (let at = 0; at < data.length; at += 4) {
+        const [dark, light] = [ink, luminance([data[at], data[at + 1], data[at + 2]])].sort(
+          (p, q) => p - q,
+        );
+        const ratio = (light + 0.05) / (dark + 0.05);
+        contrast = at === 0 ? ratio : Math.min(contrast, ratio);
+      }
+      return Math.round(contrast * 100) / 100;
+    },
+    [bare, color, box] as const,
+  );
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the login popup in the site's look, ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    // Discord is off in this run; offer it so all three method buttons show.
+    await page.route('**/api/v1/signup', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      const status = await response.json();
+      await route.fulfill({ response, json: { ...status, providers: ['google', 'discord'] } });
+    });
+    await page.goto('/?login=error');
+    const dialog = page.getByRole('dialog', { name: '로그인' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+
+    for (const width of SIZES) {
+      await expectFits(page, width, `login popup, ${theme}`);
+      const box = await dialog.boundingBox();
+      expect(box?.width, `the popup's width at ${width}px`).toBeLessThanOrEqual(
+        Math.min(400, width - 32) + 1,
+      );
+      if (width === 1440) expect(box?.width).toBeCloseTo(400, 0);
+
+      if (SHOTS) await dialog.screenshot({ path: `${SHOTS}/login-${width}-${theme}.png` });
+      const look = await headLook(page, 'dialog.login-popup');
+      // The plate: white words on --title-plate, cut at its right end; the short sky bar is gone.
+      expect(look.titleBackground).toBe(
+        theme === 'dark' ? 'rgb(47, 116, 208)' : 'rgb(45, 70, 100)',
+      );
+      expect(look.titleClip).toContain('polygon');
+      expect(look.barDisplay).toBe('none');
+      expect(look.logo).toBe(true);
+      // Every control stays 44px or more, and the three method buttons are one height, 44px.
+      const heights = await dialog
+        .locator('a.login-provider, button.login-provider, .dialog-close')
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+      for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+      const methods = await dialog
+        .locator(':is(.is-google, .is-discord, .is-passkey).login-provider')
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+      expect(methods, `the method buttons' heights at ${width}px`).toEqual([44, 44, 44]);
+      // Only the logo of the theme shows.
+      const shown = await dialog
+        .locator('.dialog-head-logo img')
+        .evaluateAll((imgs) =>
+          imgs
+            .filter((img) => getComputedStyle(img).display !== 'none')
+            .map((img) => img.className),
+        );
+      expect(shown).toEqual([theme === 'dark' ? 'dialog-logo-night' : 'dialog-logo-paper']);
+    }
+    // The plate stays white in the dark theme, so the passkey words keep its navy word colour.
+    if (theme === 'dark') expect(await passkeyContrast(page)).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test('another dialog with .dialog-head keeps the 5.8 head', async ({ page }) => {
+  await page.goto('/?login=error');
+  await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
+  // A stand-in for the card picture window, which uses the same head classes.
+  await page.evaluate(() => {
+    const other = document.createElement('dialog');
+    other.className = 'dialog other-dialog';
+    other.setAttribute('open', '');
+    other.innerHTML =
+      '<div class="dialog-head"><h2 class="dialog-title">다른 창</h2><button type="button" class="dialog-close" aria-label="닫기"></button></div>';
+    document.body.append(other);
+  });
+  const other = await headLook(page, 'dialog.other-dialog');
+  expect(other.headDisplay).toBe('flex');
+  expect(other.headBorderBottom).toBe('1px');
+  expect(other.titleBackground).toBe('rgba(0, 0, 0, 0)');
+  expect(other.titleClip).toBe('none');
+  expect(other.barDisplay).not.toBe('none');
+  expect(other.barWidth).toBe('4px');
+  expect(other.logo).toBe(false);
+  expect(other.width).not.toBe(400);
+});

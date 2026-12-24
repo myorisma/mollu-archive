@@ -83,6 +83,11 @@ data class ForecastItemResponse(
     val welfareStudents: List<ForecastStudentResponse>,
     /** `tactical_challenge` only (design standard 52.6). */
     val tacticalChallenge: ForecastTacticalChallengeResponse? = null,
+    /**
+     * The official notice of the confirmed entry the row comes from (the home's maintenance line links
+     * it, home update news plan H2); null for a forecast and a row from the import's records.
+     */
+    val sourceUrl: String? = null,
 )
 
 data class ForecastTacticalChallengeResponse(

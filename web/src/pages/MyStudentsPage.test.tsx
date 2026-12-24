@@ -100,6 +100,12 @@ const puts = (server: { sent: Sent[] }) =>
     .filter((request) => request.method === 'PUT')
     .map((request) => (request.body as { students: MyStudent[] }).students);
 
+/** Opens the popup's 「더 보기」 rows (84.5), when they are shut. */
+async function more(dialog: HTMLElement) {
+  const toggle = within(dialog).getByRole('button', { name: /더 보기|접기/ });
+  if (toggle.getAttribute('aria-expanded') === 'false') await click(toggle);
+}
+
 const grid = () => screen.getByRole('list', { name: '학생 목록' });
 const cardNames = () =>
   within(grid())
@@ -135,6 +141,28 @@ describe('내 학생 (direction.md 67)', () => {
     expect(screen.getByRole('link', { name: '내 학생' }).getAttribute('aria-current')).toBe('page');
   });
 
+  it("has no lead, and 학생부's groups after 보유 with the four dropdowns (direction.md 84)", async () => {
+    serve([owned(30)]);
+    await open();
+    expect(document.querySelector('.mys-lead')).toBeNull();
+    expect(document.querySelector('h1 + .mys-body .mys-count')).not.toBeNull();
+    const panel = screen.getByRole('region', { name: '필터 및 정렬' });
+    expect([...panel.querySelectorAll('legend')].map((legend) => legend.textContent)).toEqual([
+      '보기 방식',
+      '정렬',
+      '보유',
+      '모집 유형',
+      '클래스',
+      '공격 타입',
+      '방어 타입',
+      '지형 적성',
+    ]);
+    for (const name of ['학교', '포지션', '역할', '무기 종류'])
+      expect(within(panel).getByRole('combobox', { name })).toBeTruthy();
+    for (const name of ['최신순', '이름순', '★순 성급순', '모집순'])
+      expect(within(panel).getByRole('button', { name })).toBeTruthy();
+  });
+
   it('filters live and says when nothing matches, with 필터 초기화', async () => {
     serve([owned(30)]);
     await open();
@@ -146,11 +174,11 @@ describe('내 학생 (direction.md 67)', () => {
     expect(cardNames()).toHaveLength(3);
   });
 
-  it('adds a grey card at its initial grade and opens its edit; 추가 취소 takes it out', async () => {
+  it('adds a grey card at its initial grade and opens its popup; 빼기 there undoes it at once', async () => {
     const server = serve([], {
       'POST /api/v1/me/students/add': () =>
         Response.json({ students: [owned(10, { spec: { star: 2 }, recruitedOn: '2026-12-20' })] }),
-      'DELETE /api/v1/me/students/10': () => new Response(null, { status: 204 }),
+      'POST /api/v1/me/students/remove': () => Response.json({ students: [] }),
     });
     await open();
     expect(
@@ -163,13 +191,24 @@ describe('내 학생 (direction.md 67)', () => {
     // No star: the server takes each student's initial grade, and today for 모집한 날.
     expect(add?.body).toEqual({ studentIds: [10] });
     const dialog = screen.getByRole('dialog', { name: '아루' });
+    expect(within(dialog).getByText('보유로 추가했습니다')).toBeTruthy();
+    // The base grade on the stars.
+    expect(
+      within(within(dialog).getByRole('radiogroup', { name: '성급' })).getByRole('radio', {
+        checked: true,
+      }),
+    ).toHaveProperty('ariaLabel', '2성');
+    await more(dialog);
     expect(within(dialog).getByRole('textbox', { name: '모집한 날' })).toHaveProperty(
       'value',
       '2026-12-20',
     );
     expect(screen.getAllByRole('button', { name: '아루, ★2' })).toHaveLength(1);
-    await click(within(dialog).getByRole('button', { name: '추가 취소' }));
-    expect(server.requests()).toContain('DELETE /api/v1/me/students/10');
+    await click(within(dialog).getByRole('button', { name: '내 학생에서 빼기' }));
+    // Nothing was written yet: no confirm.
+    expect(server.sent.find((request) => request.url.endsWith('/remove'))?.body).toEqual({
+      studentIds: [10],
+    });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: '아루, 미보유, 눌러서 보유로 추가' })).toBeTruthy();
   });
@@ -185,14 +224,22 @@ describe('내 학생 (direction.md 67)', () => {
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
     expect(within(dialog).getByRole('button', { name: '내 학생에서 빼기' })).toBeTruthy();
+    // The head name has its title at every length, so a cut one stays readable.
+    expect(dialog.querySelector('.mys-pop-name')?.getAttribute('title')).toBe('아루');
     expect(within(dialog).getByRole('button', { name: '저장' }).className).toContain('ig-final');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Lv 레벨' }), {
+    await more(dialog);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '레벨' }), {
       target: { value: '90' },
     });
     const date = within(dialog).getByRole('textbox', { name: '모집한 날' });
     fireEvent.change(date, { target: { value: '2025-13-01' } });
+    // Folded again: the wrong row opens it (84.5).
+    await click(within(dialog).getByRole('button', { name: '접기' }));
     await click(within(dialog).getByRole('button', { name: '저장' }));
     expect(within(dialog).getByText('날짜를 YYYY-MM-DD로 입력해 주세요.')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '접기' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
     expect(server.requests()).not.toContain('PUT /api/v1/me/students');
 
     fireEvent.change(date, { target: { value: '2025-03-01' } });
@@ -260,7 +307,7 @@ describe('내 학생 (direction.md 67)', () => {
       await settle();
     });
     const dialog = screen.getByRole('dialog', { name: '아루' });
-    expect(within(dialog).getByRole('button', { name: '추가 취소' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: '내 학생에서 빼기' })).toBeTruthy();
   });
 
   it('saves a table row typed into again while its first save is out', async () => {
@@ -350,7 +397,8 @@ describe('내 학생 (direction.md 67)', () => {
     });
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
-    expect(within(dialog).getByRole('textbox', { name: 'Lv 레벨' })).toHaveProperty('value', '90');
+    await more(dialog);
+    expect(within(dialog).getByRole('textbox', { name: '레벨' })).toHaveProperty('value', '90');
   });
 
   it('keeps the typed values when the table comes back while its leaving save is out', async () => {
@@ -432,6 +480,24 @@ describe('내 학생 (direction.md 67)', () => {
     expect(router).not.toBe(next);
   });
 
+  it('keeps a stored 전무 레벨 without 전무 ★ when only another value changes (84.5)', async () => {
+    const server = serve([owned(10, { spec: { star: 5, weaponLevel: 30, bondRank: 10 } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    await more(dialog);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '인연 인연 랭크' }), {
+      target: { value: '11' },
+    });
+    await click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(puts(server).map((rows) => rows[0].spec)).toEqual([
+      { star: 5, weaponLevel: 30, bondRank: 11 },
+    ]);
+  });
+
   it('saves a star picked by a press that takes no focus (WebKit)', async () => {
     localStorage.setItem(VIEW_STORAGE_KEY, 'table');
     const server = serve([owned(10, { spec: { star: 3 } })], {
@@ -481,6 +547,7 @@ describe('내 학생 (direction.md 67)', () => {
     };
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
+    await more(dialog);
     empties(dialog);
     await click(within(dialog).getByRole('button', { name: '취소' }));
     await click(screen.getByRole('button', { name: '자세히' }));
@@ -539,33 +606,56 @@ describe('내 학생 (direction.md 67)', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('takes a student removed in another tab as removed', async () => {
+  it('asks before taking an owned student out, and says 빼는 중 while it is out (84.5)', async () => {
     const remove = deferred();
-    serve([owned(10, { spec: { star: 5 } })], {
-      'DELETE /api/v1/me/students/10': () => remove.promise,
+    const server = serve([owned(10, { spec: { star: 5 } })], {
+      'POST /api/v1/me/students/remove': () => remove.promise,
     });
     await open();
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
     await click(within(dialog).getByRole('button', { name: '내 학생에서 빼기' }));
-    // Only a save reads "저장하는 중".
-    expect(within(dialog).getByRole('button', { name: '저장' })).toBeTruthy();
+    const confirm = screen.getByRole('alertdialog', { name: '아루를 내 학생에서 뺄까요?' });
+    expect(confirm.textContent).toContain(
+      '아루의 레벨·스킬·장비 같은 성장 값도 함께 지워집니다. 되돌릴 수 없습니다.',
+    );
+    expect(document.activeElement?.textContent).toBe('취소');
+    expect(server.requests()).not.toContain('POST /api/v1/me/students/remove');
+    await click(within(confirm).getByRole('button', { name: '빼기' }));
+    expect(
+      within(confirm).getByRole('button', { name: '빼는 중' }).getAttribute('aria-disabled'),
+    ).toBe('true');
     await act(async () => {
-      remove.resolve(Response.json({ code: 'myStudentNotFound' }, { status: 404 }));
+      remove.resolve(Response.json({ students: [] }));
       await settle();
     });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: '아루, 미보유, 눌러서 보유로 추가' })).toBeTruthy();
   });
 
+  it('keeps the confirm with its error when the remove fails', async () => {
+    serve([owned(10, { spec: { star: 5 } })], {
+      'POST /api/v1/me/students/remove': () => new Response(null, { status: 500 }),
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, ★5' }));
+    await click(screen.getByRole('button', { name: '내 학생에서 빼기' }));
+    const confirm = screen.getByRole('alertdialog', { name: '아루를 내 학생에서 뺄까요?' });
+    await click(within(confirm).getByRole('button', { name: '빼기' }));
+    expect(within(confirm).getByRole('alert').textContent).toContain('빼지 못했습니다');
+    await click(within(confirm).getByRole('button', { name: '취소' }));
+    expect(screen.getByRole('dialog', { name: '아루' })).toBeTruthy();
+  });
+
   it('keeps the focus on the page when the pressed control goes', async () => {
     serve([owned(10, { spec: { star: 5 } }), owned(30)], {
-      'DELETE /api/v1/me/students/10': () => new Response(null, { status: 204 }),
+      'POST /api/v1/me/students/remove': () => Response.json({ students: [owned(30)] }),
     });
     await open();
     await click(screen.getByRole('button', { name: '보유' }));
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     await click(screen.getByRole('button', { name: '내 학생에서 빼기' }));
+    await click(screen.getByRole('button', { name: '빼기' }));
     expect(document.activeElement?.textContent).toContain('1명');
     const reset = screen.getByRole('button', { name: '초기화' });
     reset.focus();
@@ -698,7 +788,8 @@ describe('내 학생 (direction.md 67)', () => {
       await open();
       await click(screen.getByRole('button', { name: '아루, ★5' }));
       const dialog = screen.getByRole('dialog', { name: '아루' });
-      for (const name of ['강화 강화 스킬', '기본 기본 스킬', '랭크 인연 랭크']) fill(dialog, name);
+      await more(dialog);
+      for (const name of ['강화 강화 스킬', '기본 기본 스킬', '인연 인연 랭크']) fill(dialog, name);
       await click(within(dialog).getByRole('button', { name: '저장' }));
       return dialog;
     };
@@ -725,13 +816,13 @@ describe('내 학생 (direction.md 67)', () => {
     }));
     const phone = await tried();
     expect(said(phone, '기본 기본 스킬')).toEqual(['스킬 기본: 숫자만 입력해 주세요.']);
-    expect(said(phone, '랭크 인연 랭크')).toEqual(['인연 랭크: 숫자만 입력해 주세요.']);
-    const rows = [...phone.querySelectorAll('.mys-dialog-row')].map((row) => ({
+    expect(said(phone, '인연 인연 랭크')).toEqual(['기본 인연: 숫자만 입력해 주세요.']);
+    const rows = [...phone.querySelectorAll('fieldset.mys-pop-row')].map((row) => ({
       groups: [...row.querySelectorAll('legend')].map((legend) => legend.textContent),
       errors: [...row.querySelectorAll('.field-error')].map((error) => error.textContent),
     }));
     expect(rows).toEqual([
-      { groups: ['기본 정보', '인연'], errors: ['인연 랭크: 숫자만 입력해 주세요.'] },
+      { groups: ['기본'], errors: ['기본 인연: 숫자만 입력해 주세요.'] },
       {
         groups: ['스킬'],
         errors: ['스킬 기본: 숫자만 입력해 주세요.', '스킬 강화: 숫자만 입력해 주세요.'],
@@ -739,20 +830,222 @@ describe('내 학생 (direction.md 67)', () => {
       { groups: ['장비'], errors: [] },
       { groups: ['능력 개방'], errors: [] },
     ]);
-    expect(phone.querySelector('fieldset .field-error')).toBeNull();
+    expect(phone.querySelector('.mys-dialog-field .field-error')).toBeNull();
     // A value out of its range: its sentence names it already.
     for (const [name, value] of [
-      ['Lv 레벨', '91'],
+      ['레벨', '91'],
       ['기본 기본 스킬', '11'],
     ])
       fireEvent.change(within(phone).getByRole('textbox', { name }), { target: { value } });
     await click(within(phone).getByRole('button', { name: '저장' }));
-    expect(said(phone, 'Lv 레벨')).toEqual(['레벨은 90까지입니다.']);
+    expect(said(phone, '레벨')).toEqual(['레벨은 90까지입니다.']);
     expect(said(phone, '기본 기본 스킬')).toEqual(['기본 스킬은 10까지입니다.']);
     expect(said(phone, '강화 강화 스킬')).toEqual(['스킬 강화: 숫자만 입력해 주세요.']);
     expect(
       [...phone.querySelectorAll('.mys-dialog-actions button')].map((button) => button.textContent),
     ).toEqual(['내 학생에서 빼기', '취소', '저장']);
+  });
+
+  describe('the selection mode (direction.md 84.4)', () => {
+    const entry = () => screen.getByRole('button', { name: /여러 명 선택|선택 끝내기/ });
+    const bar = () => screen.getByRole('region', { name: '선택한 학생' });
+
+    it('turns the cards into toggles, and Esc, 취소 or 자세히 leave with the picks dropped', async () => {
+      serve([owned(30, { spec: { star: 3 } })]);
+      await open();
+      await click(entry());
+      expect(entry().textContent).toBe('선택 끝내기');
+      expect(cardNames()).toEqual(['세리카, ★3', '아루, 미보유', '히나, 미보유']);
+      const aru = screen.getByRole('button', { name: '아루, 미보유' });
+      expect(aru.getAttribute('aria-pressed')).toBe('false');
+      await click(aru);
+      // A press only picks: no add, no popup.
+      expect(aru.getAttribute('aria-pressed')).toBe('true');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(within(bar()).getByText('1명 선택 · 미보유 1')).toBeTruthy();
+
+      await act(async () => {
+        fireEvent.keyDown(document, { key: 'Escape' });
+        await settle();
+      });
+      expect(screen.queryByRole('region', { name: '선택한 학생' })).toBeNull();
+      expect(document.activeElement).toBe(entry());
+      expect(entry().textContent).toBe('여러 명 선택');
+
+      await click(entry());
+      await click(screen.getByRole('button', { name: '아루, 미보유' }));
+      await click(within(bar()).getByRole('button', { name: '취소' }));
+      expect(cardNames()[1]).toBe('아루, 미보유, 눌러서 보유로 추가');
+
+      await click(entry());
+      await click(screen.getByRole('button', { name: '아루, 미보유' }));
+      await click(screen.getByRole('button', { name: '자세히' }));
+      expect(screen.queryByRole('button', { name: /여러 명 선택|선택 끝내기/ })).toBeNull();
+      await click(screen.getByRole('button', { name: '간략히' }));
+      expect(entry().textContent).toBe('여러 명 선택');
+    });
+
+    it('counts by kind, draws only the finals with a count, and picks every shown card', async () => {
+      serve([owned(30, { spec: { star: 3 } })]);
+      await open();
+      await click(entry());
+      await click(screen.getByRole('button', { name: '세리카, ★3' }));
+      expect(within(bar()).getByText('1명 선택 · 보유 1')).toBeTruthy();
+      expect(within(bar()).queryByRole('button', { name: /등록/ })).toBeNull();
+      expect(within(bar()).getByRole('button', { name: '1명 빼기' }).className).toContain(
+        'ig-danger',
+      );
+      // After the 미보유 filter, select-all picks only those, and the 세리카 pick stays hidden.
+      await click(screen.getByRole('button', { name: '미보유' }));
+      const all = within(bar()).getByRole('button', { name: '보이는 학생 모두 선택 (2)' });
+      await click(all);
+      expect(within(bar()).getByText('3명 선택 · 미보유 2 · 보유 1')).toBeTruthy();
+      expect(all.getAttribute('aria-disabled')).toBe('true');
+      expect(within(bar()).getByRole('button', { name: '2명 등록' }).className).toContain(
+        'ig-final',
+      );
+    });
+
+    it('registers the 미보유 picks with one add, and stays with the 보유 picks', async () => {
+      const add = deferred();
+      const server = serve([owned(30, { spec: { star: 3 } })], {
+        'POST /api/v1/me/students/add': () => add.promise,
+      });
+      await open();
+      await click(entry());
+      // The live region is there before the first pick, so the first count is said.
+      const live = document.querySelector(
+        '.mys-main > p.visually-hidden[aria-live]',
+      ) as HTMLElement;
+      expect(live.textContent).toBe('');
+      for (const name of ['히나, 미보유', '세리카, ★3', '아루, 미보유'])
+        await click(screen.getByRole('button', { name }));
+      await click(within(bar()).getByRole('button', { name: '2명 등록' }));
+      expect(server.sent.find((request) => request.url.endsWith('/add'))?.body).toEqual({
+        studentIds: [20, 10],
+      });
+      const busy = within(bar()).getByRole('button', { name: '등록하는 중' });
+      expect(busy.getAttribute('aria-disabled')).toBe('true');
+      expect(
+        within(bar()).getByRole('button', { name: '1명 빼기' }).getAttribute('aria-disabled'),
+      ).toBe('true');
+      expect(grid().getAttribute('aria-busy')).toBe('true');
+      expect(live.textContent).toBe('3명 선택 · 미보유 2 · 보유 1');
+      // Select-all waits for the register too.
+      const all = within(bar()).getByRole('button', { name: /보이는 학생 모두 선택/ });
+      expect(all.getAttribute('aria-disabled')).toBe('true');
+      await act(async () => {
+        add.resolve(
+          Response.json({
+            students: [
+              owned(10, { spec: { star: 1 } }),
+              owned(20, { spec: { star: 1 } }),
+              owned(30),
+            ],
+          }),
+        );
+        await settle();
+      });
+      expect(screen.getAllByText('2명을 보유로 등록했습니다.').length).toBeGreaterThan(0);
+      expect(within(bar()).getByText('1명 선택 · 보유 1')).toBeTruthy();
+      expect(within(bar()).queryByRole('button', { name: /등록/ })).toBeNull();
+      // The pressed final went: the focus is on the one left.
+      expect(document.activeElement).toBe(within(bar()).getByRole('button', { name: '1명 빼기' }));
+    });
+
+    it('keeps the picks when the register fails', async () => {
+      serve([], {
+        'POST /api/v1/me/students/add': () => new Response(null, { status: 500 }),
+      });
+      await open();
+      await click(entry());
+      await click(screen.getByRole('button', { name: '아루, 미보유' }));
+      await click(within(bar()).getByRole('button', { name: '1명 등록' }));
+      expect(screen.getByRole('alert').closest('.toast')).toBeTruthy();
+      expect(within(bar()).getByText('1명 선택 · 미보유 1')).toBeTruthy();
+    });
+
+    it('asks before taking the 보유 picks out, then removes and registers, and closes', async () => {
+      const server = serve([owned(10, { spec: { star: 5 } }), owned(30, { spec: { star: 3 } })], {
+        'POST /api/v1/me/students/remove': () => Response.json({ students: [] }),
+        'POST /api/v1/me/students/add': () => Response.json({ students: [owned(20)] }),
+      });
+      await open();
+      await click(entry());
+      for (const name of ['세리카, ★3', '히나, 미보유', '아루, ★5'])
+        await click(screen.getByRole('button', { name }));
+      await click(within(bar()).getByRole('button', { name: '2명 빼기' }));
+      const confirm = screen.getByRole('alertdialog', { name: '2명을 내 학생에서 뺄까요?' });
+      expect(confirm.textContent).toContain('세리카, 아루의 레벨·스킬·장비');
+      expect(confirm.textContent).toContain('선택한 미보유 1명은 함께 등록됩니다.');
+      const message = document.getElementById(confirm.getAttribute('aria-describedby') ?? '');
+      expect(message?.textContent).toContain('되돌릴 수 없습니다.');
+      expect(server.requests()).not.toContain('POST /api/v1/me/students/remove');
+      await click(within(confirm).getByRole('button', { name: '2명 빼기' }));
+      expect(server.requests().filter((request) => request.startsWith('POST'))).toEqual([
+        'POST /api/v1/me/students/remove',
+        'POST /api/v1/me/students/add',
+      ]);
+      expect(server.sent.find((request) => request.url.endsWith('/remove'))?.body).toEqual({
+        studentIds: [30, 10],
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getAllByText('1명을 등록하고 2명을 뺐습니다.').length).toBeGreaterThan(0);
+      expect(screen.queryByRole('region', { name: '선택한 학생' })).toBeNull();
+      expect(cardNames()).toEqual([
+        '히나',
+        '세리카, 미보유, 눌러서 보유로 추가',
+        '아루, 미보유, 눌러서 보유로 추가',
+      ]);
+    });
+
+    it('says the remove and keeps the 미보유 picks when the add after it fails', async () => {
+      const server = serve([owned(30, { spec: { star: 3 } })], {
+        'POST /api/v1/me/students/remove': () => Response.json({ students: [] }),
+        'POST /api/v1/me/students/add': () => new Response(null, { status: 500 }),
+      });
+      await open();
+      await click(entry());
+      for (const name of ['세리카, ★3', '히나, 미보유'])
+        await click(screen.getByRole('button', { name }));
+      await click(within(bar()).getByRole('button', { name: '1명 빼기' }));
+      const confirm = screen.getByRole('alertdialog', { name: '세리카를 내 학생에서 뺄까요?' });
+      await click(within(confirm).getByRole('button', { name: '1명 빼기' }));
+      expect(server.requests().filter((request) => request.startsWith('POST'))).toEqual([
+        'POST /api/v1/me/students/remove',
+        'POST /api/v1/me/students/add',
+      ]);
+      expect(screen.getAllByText('1명을 내 학생에서 뺐습니다.').length).toBeGreaterThan(0);
+      expect(screen.getByRole('alert').closest('.toast')).toBeTruthy();
+      expect(within(bar()).getByText('1명 선택 · 미보유 1')).toBeTruthy();
+      expect(document.activeElement).toBe(within(bar()).getByRole('button', { name: '1명 등록' }));
+    });
+
+    it('keeps the confirm, its error and the picks when the remove fails', async () => {
+      const server = serve([owned(30, { spec: { star: 3 } })], {
+        'POST /api/v1/me/students/remove': () => new Response(null, { status: 500 }),
+      });
+      await open();
+      await click(entry());
+      for (const name of ['세리카, ★3', '히나, 미보유'])
+        await click(screen.getByRole('button', { name }));
+      await click(within(bar()).getByRole('button', { name: '1명 빼기' }));
+      const confirm = screen.getByRole('alertdialog', { name: '세리카를 내 학생에서 뺄까요?' });
+      await click(within(confirm).getByRole('button', { name: '1명 빼기' }));
+      expect(within(confirm).getByRole('alert')).toBeTruthy();
+      expect(server.requests()).not.toContain('POST /api/v1/me/students/add');
+      expect(within(bar()).getByText('2명 선택 · 미보유 1 · 보유 1')).toBeTruthy();
+    });
+
+    it('does not enter the mode while a grey card is being added', async () => {
+      const add = deferred();
+      serve([], { 'POST /api/v1/me/students/add': () => add.promise });
+      await open();
+      await click(screen.getByRole('button', { name: /^아루, 미보유/ }));
+      await click(entry());
+      expect(entry().textContent).toBe('여러 명 선택');
+      expect(screen.queryByRole('region', { name: '선택한 학생' })).toBeNull();
+    });
   });
 
   it('keeps the place of a missing face in the table with the card stand-in (67.2)', async () => {
@@ -788,7 +1081,8 @@ describe('내 학생 (direction.md 67)', () => {
     await click(screen.getByRole('button', { name: '간략히' }));
     await click(screen.getByRole('button', { name: '아루, ★5' }));
     const dialog = screen.getByRole('dialog', { name: '아루' });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Lv 레벨' }), {
+    await more(dialog);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '레벨' }), {
       target: { value: '90' },
     });
     await click(within(dialog).getByRole('button', { name: '저장' }));

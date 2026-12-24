@@ -513,11 +513,11 @@
 }
 
 /*
- * The login popup (direction.md 5.10a): narrow, about 22rem (the screen's width less the gutters on
- * a phone), with a head band that reaches its edges: the title after a short sky bar, and a navy ×.
+ * The login popup (direction.md 5.10a): 25rem (the screen's width less the gutters on a phone), with a head band
+ * that reaches its edges (restyled below, 2026-12-24); the navy × stays.
  */
 .dialog.login-popup {
-  width: min(22rem, calc(100% - 2rem));
+  width: min(25rem, calc(100% - 2rem));
   padding: 0;
 }
 
@@ -628,10 +628,9 @@
   line-height: 1.6;
 }
 
-/* The new terms' notice: a pale sky note with a sky bar on its left. */
+/* The new terms' notice: a --fog panel. No sky edge: sky is never a boundary (direction.md 2.4). */
 .login-notice {
   padding: var(--space-3) var(--space-4);
-  border-inline-start: 3px solid var(--sky);
   border-radius: var(--radius-s);
   background: var(--fog);
   font-size: var(--size-xs);
@@ -736,4 +735,125 @@
   min-width: 6.5rem;
   padding: 0 var(--space-5);
   font-size: var(--size-sm);
+}
+
+/*
+ * The login popup's head in the site's look (direction.md 5.10a, 2026-12-24): the sidebar's sky band
+ * with two faint triangles, the logo above, the title as a slanted plate on the band's foot and a 3px
+ * rule under it. Everything is scoped to .login-popup: the other dialogs keep the 5.8 head.
+ */
+.login-popup .dialog-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) 0;
+  border-block-end: 0;
+  background:
+    linear-gradient(
+      120deg,
+      transparent 62%,
+      color-mix(in srgb, var(--sky) 22%, transparent) 62% 74%,
+      transparent 74%
+    ),
+    linear-gradient(
+      60deg,
+      transparent 70%,
+      color-mix(in srgb, var(--sky) 14%, transparent) 70% 82%,
+      transparent 82%
+    ),
+    linear-gradient(180deg, var(--dialog-band-top), var(--dialog-band-foot));
+}
+
+.dialog-head-logo {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.dialog-head-logo img {
+  display: block;
+  width: auto;
+  height: 38px;
+}
+
+/* Scoped under .dialog-head-logo so they outrank the img rule above. */
+.dialog-head-logo .dialog-logo-night,
+:root[data-theme="dark"] .dialog-head-logo .dialog-logo-paper {
+  display: none;
+}
+
+:root[data-theme="dark"] .dialog-head-logo .dialog-logo-night {
+  display: block;
+}
+
+.login-popup .dialog-head .dialog-close {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+}
+
+.dialog.login-popup .dialog-head .dialog-title {
+  display: block;
+  flex: none;
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+  margin: 0 0 -1px;
+  padding: 7px 22px 6px var(--space-4);
+  background: var(--title-plate);
+  color: #ffffff;
+  font-size: var(--size-lg);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+.login-popup .dialog-head .dialog-title::before {
+  display: none;
+}
+
+.login-popup .login-body {
+  border-block-start: 3px solid var(--title-plate);
+}
+
+.login-popup .login-methods {
+  gap: var(--space-2);
+}
+
+.login-popup .login-provider.is-google,
+.login-popup .login-provider.is-discord {
+  justify-content: center;
+  border-radius: 8px;
+  font-size: var(--size-md);
+}
+
+/* The passkey is the game's white button, full width; the provider rules above give way to it. */
+.login-popup .login-provider.is-passkey {
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--space-4);
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-size: var(--size-md);
+}
+
+/* The plate is white in both themes: the words and the key mark take its word colour, not --ink.
+   Busy has no plate (the ig rule), so it keeps the theme's muted ink. */
+.login-popup .login-provider.is-passkey:where(:not([aria-disabled="true"])) {
+  color: var(--ig-ink);
+}
+
+.login-popup .login-provider.is-passkey:where(:not([aria-disabled="true"])):hover {
+  filter: none;
+}
+
+.login-popup .login-note {
+  text-align: center;
+}
+
+@media (forced-colors: active) {
+  .login-popup .dialog-head .dialog-title {
+    forced-color-adjust: none;
+  }
 }

@@ -9,7 +9,6 @@ import { StoryPicture } from './HomeMonth';
 function stubFetch(changes: Partial<Home>) {
   const home: Home = {
     birthdays: [],
-    updateNotes: [],
     updateNews: { kr: [], jp: [] },
     mainStory: { kr: null, jp: null },
     officialMarks: { xBlackUrl: null, xWhiteUrl: null, youtubeUrl: null },
@@ -143,7 +142,6 @@ describe('the home 이번 달 생일 and 업데이트 소식 (direction.md 62.4,
   it('lists the birthdays in calendar order, each with its name, date and D-day, past ones in place', async () => {
     stubFetch({
       birthdays: [birthday(1, 3, '가나'), birthday(2, 19, '다라'), birthday(3, 16, '마바')],
-      updateNotes: [],
     });
     render(<App />);
     const block = await screen.findByRole('region', { name: '이번 달 생일' });
@@ -404,6 +402,11 @@ describe('the home 메인 스토리 and 공식 링크 (direction.md 71.4, 62.9)'
     ]);
     expect(rows[0].querySelector('.home-story-original')?.getAttribute('aria-hidden')).toBe('true');
     expect(rows[1].querySelector('.home-story-title')?.getAttribute('aria-hidden')).toBe('true');
+    // Marked so the stacked forms can drop them (79.2, only side by side).
+    expect(rows.map((each) => each.querySelector('.home-story-reserved')?.className)).toEqual([
+      'home-story-original home-story-reserved',
+      'home-story-title home-story-reserved',
+    ]);
     expect(block.querySelector('img')).toBeNull();
     const plates = rows.map((each) => each.querySelector('.home-story-plate'));
     expect(plates.map((plate) => plate?.getAttribute('aria-hidden'))).toEqual(['true', 'true']);

@@ -295,7 +295,8 @@ function chapterKeyArt(url: string | null | undefined): string | undefined {
 export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: Date }) {
   const lines = mainStoryLines(story, now);
   if (lines.length === 0) return null;
-  // A line one server lacks stays reserved, empty, so both date lines sit level (design 79.2).
+  // A line one server lacks stays reserved, empty, so both date lines sit level (design 79.2); only
+  // while the two items sit side by side (home.css hides .home-story-reserved when they stack).
   const reserveTitle = lines.some((line) => line.title);
   const reserveOriginal = lines.some((line) => line.original);
   return (
@@ -327,7 +328,7 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
                   </span>
                 ) : (
                   reserveTitle && (
-                    <span className="home-story-title" aria-hidden="true">
+                    <span className="home-story-title home-story-reserved" aria-hidden="true">
                       {'\u00a0'}
                     </span>
                   )
@@ -338,7 +339,7 @@ export function HomeMainStory({ story, now }: { story: Home['mainStory']; now: D
                   </span>
                 ) : (
                   reserveOriginal && (
-                    <span className="home-story-original" aria-hidden="true">
+                    <span className="home-story-original home-story-reserved" aria-hidden="true">
                       {'\u00a0'}
                     </span>
                   )

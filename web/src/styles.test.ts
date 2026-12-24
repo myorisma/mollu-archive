@@ -538,8 +538,6 @@ describe('the type', () => {
       '.future-mark: 13px',
       // The 관리 문의 count, 11px Bold (direction.md 66.6).
       '.nav-badge: 11px',
-      // The student detail's variant at 0.75em of the name (direction.md 68.2).
-      '.sd-variant: 0.75em',
       // The record card's text stand-in for the Pick Up! picture, the picture's size (63.4).
       '.rr-pu.is-text: 18px',
       // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
@@ -632,13 +630,28 @@ describe('the type', () => {
       '.future-card .ig-meta: var(--size-2xs)',
       '.future-tl-span: var(--size-2xs)',
       '.future-weeks: var(--size-2xs)',
+      // 보물찾기: the legend swatch letter, the % sign, 「추천」 and a small cell's text (direction.md 92.3).
+      '.tr-swatch.is-small: var(--size-2xs)',
+      '.tr-pct small: var(--size-2xs)',
+      '.tr-top-word: var(--size-2xs)',
+      '@container (width < 2.5rem) .tr-pct, .tr-cell.is-hit .tr-face, .tr-cell.is-item .tr-face: var(--size-2xs)',
       // A report's note with its time on the admin's report list (direction.md 59.2).
       '.report-quote: var(--size-2xs)',
       // 제안/문의's body counter (direction.md 66.2).
       '.inquiry-counter: var(--size-2xs)',
+      // The name under a new face in the Mollulog preview (direction.md 93.4).
+      '.mys-import-face-name: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); a gift's name and grade word (68.8).
+      // Redo 3 (68.18, 68.21): the terrain words, the 성장 단계 labels, and a 장비 tile's slot,
+      // name, bonuses and 애용품 note.
+      '.sd-terrain-word: var(--size-2xs)',
       '.sd-costume-name: var(--size-2xs)',
+      '.sd-growth .sd-field-label, .sd-potential-label: var(--size-2xs)',
+      '.sd-item-slot: var(--size-2xs)',
+      '.sd-item-name: var(--size-2xs)',
+      '.sd-item-stat: var(--size-2xs)',
+      '.sd-gear-bond: var(--size-2xs)',
       '.sd-skill-kind: var(--size-2xs)',
       '.page .sd-gift-grade: var(--size-2xs)',
       '.sd-gift-name: var(--size-2xs)',
@@ -648,6 +661,8 @@ describe('the type', () => {
       '.rr-gauge-of: var(--size-2xs)',
       '.rr-ticks: var(--size-2xs)',
       '.rr-period-head: var(--size-2xs)',
+      // 직접 고치기 at the period line's size (78.2 C part 5; design, 2026-12-24).
+      '.rr-period-mileage .rr-period-fix: var(--size-2xs)',
       '.rr-card-meta: var(--size-2xs)',
       '.rr-pulls: var(--size-2xs)',
       '.rr-result: var(--size-2xs)',
@@ -660,10 +675,16 @@ describe('the type', () => {
       '.rr-counter: var(--size-2xs)',
       '.rr-values dt: var(--size-2xs)',
       '.rr-values small: var(--size-2xs)',
+      // 통계 card r2 (95.1): the value labels, the "{n}명 기준", and ★3's one label line.
+      '.rr-stats .rr-stat-pair dt: var(--size-2xs)',
+      '.rr-stats .rr-stat-basis: var(--size-2xs)',
+      '.rr-stat-star dd::before: var(--size-2xs)',
       '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
-      '.rr-owned: var(--size-2xs)',
+      // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
+      '.rr-stack-picture-lens, .rr-stack-picture-slot: var(--size-2xs)',
+      '.rr-stack-picture-mark: var(--size-2xs)',
       '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
       // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
@@ -675,6 +696,8 @@ describe('the type', () => {
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
+      // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
+      '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',
@@ -764,12 +787,13 @@ describe('the student faces', () => {
     // Only the board card's like heart is grayed, when the viewer did not like the tactic
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
-    // user's decision (67.2), with the drawn shape that stands in for a missing picture. Nothing
-    // else, and no other face.
+    // user's decision (67.2), with the drawn shape that stands in for a missing picture; and a new
+    // face the Mollulog preview leaves out, as a 미보유 card (93.4). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
       '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
+      '.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic: grayscale(1) contrast(0.85)',
     ]);
   });
 });
@@ -914,6 +938,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
       '.future-card:not(.is-square-art) .ig-boss left: max(100cqw - var(--w), 75cqw - var(--fx) * var(--w) / 100)',
       // The 미래시 timeline's week, a share of its own box (never zoomed).
       '.future-htl --week: max(5.5rem, (100cqi - var(--lane-name)) / 8)',
+      // The 보물찾기 board's cell, a share of the board's own box (never zoomed; direction.md 92.3).
+      '.tr-board-wrap --cell: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols))',
     ]);
     expect(onlyRule('.fcard-card').get('container-type')).toBe('size');
     expect(onlyRule('.fcard-over').get('container-type')).toBe('size');
@@ -1223,6 +1249,55 @@ describe('the rounding (direction.md 4.1)', () => {
   });
 });
 
+describe('the frame, the home and 제안/문의 after the 2026-12-24 drift pass', () => {
+  it('draws the toast glyph in --paper, 3:1 or more on both discs in both themes (H6)', () => {
+    expect(onlyRule('.toast-mark::before').get('background-color')).toBe('var(--paper)');
+    for (const theme of ['light', 'dark'] as const) {
+      const values = tokens(theme);
+      for (const disc of ['--link', '--error']) {
+        const ratio = contrast(values.get('--paper') ?? '', values.get(disc) ?? '');
+        expect(ratio, `${theme} ${disc}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('leaves 3.5rem of scrim beside the drawer at every width (F6)', () => {
+    expect(onlyRule('.frame-drawer-dialog').get('width')).toBe('min(100% - 3.5rem, 22.5rem)');
+  });
+
+  it('holds a short page to the visible height, 100vh where there is no dvh (F8)', () => {
+    expect(onlyRule('.site').get('min-height')).toBe('100vh');
+    expect(onlyRule('.site', ['@supports (height: 100dvh)']).get('min-height')).toBe('100dvh');
+  });
+
+  it('places the rail name label 8px past the 72px rail, never over it (I2)', () => {
+    const at = RULES.filter((rule) =>
+      rule.selector.endsWith('> :is(.frame-word, .rail-tip, .theme-toggle-label)'),
+    ).map((rule) => rule.declarations.get('inset-inline-start'));
+    expect(at).toEqual(['calc(4.5rem + 8px)']);
+  });
+
+  it('turns the home pickups chevron in 120ms, only without reduced motion (G20)', () => {
+    const chevron = '.home-pickups-next > summary > .home-pickups-title::before';
+    expect(onlyRule(chevron).has('transition')).toBe(false);
+    const moving = ['@media (prefers-reduced-motion: no-preference)'];
+    expect(onlyRule(chevron, moving).get('transition')).toBe('transform 120ms');
+  });
+
+  it("rounds the home's schedule slot as a card, 8px (G11)", () => {
+    expect(onlyRule('.home-slot').get('border-radius')).toBe('var(--radius-m)');
+  });
+
+  it('lays a 보낸 문의 row by its column, not the window (F4)', () => {
+    expect(onlyRule('.inquiry-sent').get('container')).toBe('inquiry-sent / inline-size');
+    expect(
+      onlyRule('.inquiry-row summary', ['@container inquiry-sent (inline-size >= 40rem)']).get(
+        'grid-template-areas',
+      ),
+    ).toBe('"kind line date status"');
+  });
+});
+
 describe('the shared help button (2026-12-22, direction A "버튼 판")', () => {
   it('is a 44px target that keeps its row, a slanted 30 by 28 plate, blue while open', () => {
     const button = onlyRule('.help-button');
@@ -1239,6 +1314,10 @@ describe('the shared help button (2026-12-22, direction A "버튼 판")', () => 
     expect(
       onlyRule('.help-button[aria-expanded="true"] .help-button-face::before').get('background'),
     ).toContain('#6fddff');
+    // The plate stays light in dark, so the hover ring is its fixed ink, not the theme's --link.
+    const hover = onlyRule('.help-button:hover .help-button-face::before').get('box-shadow');
+    expect(hover).not.toContain('var(--link)');
+    expect(hover).toContain('var(--sub-ink)');
     // The retired 20px plate (size s) is gone (direction.md 70).
     expect(
       RULES.some(
@@ -2131,7 +2210,7 @@ describe('the footer name and links (direction.md 5.6)', () => {
     expect(['color', 'text-decoration', 'transition'].map((n) => link.get(n))).toEqual([
       'var(--ink-muted)',
       'none',
-      'color 150ms ease',
+      'color 120ms ease',
     ]);
     expect(
       onlyRule('.site-footer a', ['@media (prefers-reduced-motion: reduce)']).get('transition'),
@@ -2439,6 +2518,14 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
+    // An ended coupon's off box: its word reads muted (rules "Disabled"). A busy check elsewhere
+    // keeps its word, so the shared .check has no such rule.
+    expect(onlyRule('.cp-foot .check:has(input[aria-disabled="true"]) > span').get('color')).toBe(
+      'var(--ink-muted)',
+    );
+    expect(
+      RULES.filter((rule) => /^\.check:has\(input\[aria-disabled/.test(rule.selector)),
+    ).toEqual([]);
     // One that cannot act now reads off, at rest and under the pointer (51.4).
     const off = onlyRule('.text-action[aria-disabled="true"]');
     expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
@@ -3049,6 +3136,17 @@ describe('the shared tag tones', () => {
   });
 });
 
+describe('the period heading C (78.2)', () => {
+  it('shows the 청휘석 part only on a list of 40rem or more, and the tickets left in Bold ink', () => {
+    expect(onlyRule('.rr-period-gems').get('display')).toBe('none');
+    expect(
+      onlyRule('.rr-period-gems', ['@container rr (inline-size >= 40rem)']).get('display'),
+    ).toBe('inline');
+    const left = onlyRule('.rr-period-left');
+    expect([left.get('color'), left.get('font-weight')]).toEqual(['var(--ink)', '700']);
+  });
+});
+
 describe('the record cards (63.4)', () => {
   it('keeps a card and its text at the top when the grid row is taller (design, 1920)', () => {
     expect(onlyRule('.rr-card').get('align-content')).toBe('start');
@@ -3093,5 +3191,148 @@ describe('the home after the user feedback of 2026-12-23', () => {
         WIDE,
       ).get('align-self'),
     ).toBe('start');
+  });
+});
+
+describe('the 모집 form (direction.md 94; design audit 2026-12-24)', () => {
+  it('draws 모집 학생 목록’s h2 at the size of the other part titles (C4)', () => {
+    expect(onlyRule('.page .rr-star3-head h2').get('font-size')).toBe(
+      onlyRule('.page .rr-surface-head h2').get('font-size'),
+    );
+  });
+
+  it('keeps a checked banner row’s box: its padding gives back the 1px its border adds (E11)', () => {
+    const px = (value: string) => Number.parseFloat(value);
+    const box = (selector: string) => {
+      const rule = onlyRule(selector);
+      const border = px(rule.get('border')?.split(' ')[0] ?? '0');
+      // padding: block inline, the inline one maybe a calc() with spaces.
+      const padding = rule.get('padding') ?? '';
+      const cut = padding.indexOf(' ');
+      return { border, block: border + px(padding.slice(0, cut)), inline: padding.slice(cut + 1) };
+    };
+    const rest = box('.rr-pick-row');
+    const checked = box('.rr-pick-row.is-checked');
+    expect(checked.block).toBe(rest.block);
+    expect(checked.inline).toBe(`calc(${rest.inline} - ${checked.border - rest.border}px)`);
+  });
+
+  it('keeps the 스택 gauge in forced colours: the bar an edge, its fill in the text colour (94.2)', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.rr-stack-picture-bar', forced).get('border')).toBe('1px solid canvastext');
+    const fill = onlyRule('.rr-stack-picture-fill', forced);
+    expect(fill.get('background')).toBe('canvastext');
+    expect(fill.get('forced-color-adjust')).toBe('none');
+  });
+});
+
+describe('the 내 학생 popup head name (84.5)', () => {
+  it('stays on one line, steps down to 16px when long, and is cut with … only as a last resort', () => {
+    const name = onlyRule('.mys-pop-name');
+    expect([name.get('white-space'), name.get('overflow'), name.get('text-overflow')]).toEqual([
+      'nowrap',
+      'hidden',
+      'ellipsis',
+    ]);
+    expect(onlyRule('.mys-pop-name.is-long').get('font-size')).toBe('var(--size-sm)');
+  });
+});
+
+// direction.md 5.10a (2026-12-24): only the login popup takes the restyled head; every other dialog
+// keeps the 5.8 head with its short sky bar.
+describe('the login popup head', () => {
+  it('uses the band and plate tokens only in .login-popup rules', () => {
+    const outside = RULES.filter(
+      (rule) =>
+        rule.declarations !== ROOT &&
+        !rule.selector.includes('.login-popup') &&
+        [...rule.declarations.values()].some((value) =>
+          /--(dialog-band-top|dialog-band-foot|title-plate)\b/.test(value),
+        ),
+    ).map((rule) => rule.selector);
+    expect(outside).toEqual([]);
+  });
+
+  it('leaves the shared .dialog-head and its sky bar as they were', () => {
+    const head = onlyRule('.dialog-head');
+    expect(head.get('background')).toContain('var(--login-head-top)');
+    expect(head.get('display')).toBe('flex');
+    expect(onlyRule('.dialog-head .dialog-title::before').get('background')).toBe('var(--sky)');
+  });
+
+  it("writes no raw hex colour for the head, except the title plate's white", () => {
+    const hex = RULES.filter((rule) => rule.selector.includes('.login-popup .dialog-head'))
+      .flatMap((rule) => [...rule.declarations.values()])
+      .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
+    expect(hex).toEqual([]);
+  });
+
+  it('draws the re-consent notice as a --fog panel, with no sky line as its edge (rules §4)', () => {
+    const notice = onlyRule('.login-notice');
+    expect(notice.get('background')).toBe('var(--fog)');
+    expect([...notice.values()].filter((value) => value.includes('--sky'))).toEqual([]);
+  });
+});
+
+describe('the 내 학생 selection bar (84.4)', () => {
+  it('spaces select-all from its (n), and hides the (n) with the faces in a narrow bar', () => {
+    expect(onlyRule('.mys-bar-n').get('margin-inline-start')).toBe('0.25em');
+    expect(
+      onlyRule('.mys-bar-faces, .mys-bar-n', ['@container mys-bar (inline-size < 36rem)']).get(
+        'display',
+      ),
+    ).toBe('none');
+  });
+
+  it('keeps each final on one line, a size down when a count has 3 digits', () => {
+    expect(onlyRule('.mys-bar-actions > button').get('white-space')).toBe('nowrap');
+    expect(
+      onlyRule('.mys-bar-actions.is-long > button', [
+        '@container mys-bar (inline-size < 20rem)',
+      ]).get('font-size'),
+    ).toBe('var(--size-sm)');
+    expect(onlyRule('.mys-bar-actions > button').get('padding-inline')).toBe('var(--space-3)');
+  });
+});
+
+describe('the design follow-ups of 2026-12-24', () => {
+  it('paints nothing on the 직접 고치기 press area and rings only its word (after PR 461)', () => {
+    const press = onlyRule('.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)');
+    expect([press.get('background'), press.get('outline')]).toEqual(['none', 'none']);
+    const word = onlyRule('.rr-period-mileage .rr-period-fix:focus-visible .rr-period-fix-word');
+    expect([word.get('outline'), word.get('outline-offset')]).toEqual([
+      '2px solid var(--focus)',
+      '2px',
+    ]);
+  });
+
+  it('caps the period heading at 50rem (after PR 423)', () => {
+    expect(onlyRule('.rr-period-head').get('max-width')).toBe('50rem');
+  });
+
+  it("puts a raid card's links at its foot, the hero's right under its facts (after PR 455)", () => {
+    const row = onlyRule('.raid-row');
+    expect([row.get('display'), row.get('flex-direction')]).toEqual(['flex', 'column']);
+    expect(onlyRule('.raid-actions').get('margin')).toBe('auto 0 0 -12px');
+    expect(
+      onlyRule('.raid-list.is-single > .raid-row > .raid-actions', [
+        '@container raids (inline-size >= 68rem)',
+      ]).get('margin-top'),
+    ).toBe('0');
+  });
+
+  it('never hides the 「회」 unit of a pull field (after PR 425)', () => {
+    const hidden = RULES.filter(
+      (rule) => rule.selector.includes('.rr-unit') && rule.declarations.get('display') === 'none',
+    ).map((rule) => rule.selector);
+    expect(hidden).toEqual([]);
+  });
+
+  it('keeps the 메인 스토리 reserved lines only side by side (79.2)', () => {
+    expect(
+      onlyRule('.home-story-reserved', ['@container home-story (inline-size < 28rem)']).get(
+        'display',
+      ),
+    ).toBe('none');
   });
 });

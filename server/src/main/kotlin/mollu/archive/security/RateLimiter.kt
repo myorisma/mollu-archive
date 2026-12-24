@@ -197,7 +197,7 @@ class RateLimiter(
                     600,
                     Duration.ofHours(1),
                     setOf(HttpMethod.PUT, HttpMethod.POST),
-                    listOf("/api/v1/me/students", "/api/v1/me/students/add"),
+                    listOf("/api/v1/me/students", "/api/v1/me/students/add", "/api/v1/me/students/remove"),
                 ),
                 RuleSpec(
                     "inquiries",

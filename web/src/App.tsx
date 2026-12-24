@@ -14,6 +14,7 @@ import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
 import { RECRUITMENT_GUIDE_PATH } from './components/recruitment/GuideLink';
 import { SiteFrame } from './components/SiteFrame';
+import { COUPONS_PATH } from './coupons';
 import { tidyPath } from './navigation';
 import { NEWS_PATH } from './news';
 import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
@@ -21,7 +22,10 @@ import { AdminInquiriesPage } from './pages/AdminInquiriesPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { CouponsPage } from './pages/CouponsPage';
 import { EditorPage } from './pages/EditorPage';
+import { EventPage } from './pages/EventPage';
+import { EventsPage } from './pages/EventsPage';
 import { FuturePage } from './pages/FuturePage';
 import { HomePage } from './pages/HomePage';
 import { InquiryPage } from './pages/InquiryPage';
@@ -32,6 +36,8 @@ import { NewsPage } from './pages/NewsPage';
 import { NewTacticPage } from './pages/NewTacticPage';
 import { PreviewPage } from './pages/PreviewPage';
 import { PrivacyPage } from './pages/PrivacyPage';
+import { RaidBossPage } from './pages/RaidBossPage';
+import { RaidsPage } from './pages/RaidsPage';
 import { RecruitmentFormPage } from './pages/RecruitmentFormPage';
 import { RecruitmentGuidePage } from './pages/RecruitmentGuidePage';
 import { RecruitmentPage } from './pages/RecruitmentPage';
@@ -73,6 +79,18 @@ function Layout() {
 function TacticRoute() {
   const { publicId = '' } = useParams();
   return <TacticPage key={publicId} publicId={publicId} />;
+}
+
+/** One boss of 시즌·보스 정보 (direction.md 88.3); a new key is a new page. */
+function RaidBossRoute() {
+  const { bossKey = '' } = useParams();
+  return <RaidBossPage key={bossKey} bossKey={bossKey} />;
+}
+
+/** One event of 이벤트 스토리 (direction.md 90.2); a new id is a new page. */
+function EventRoute() {
+  const { eventId = '' } = useParams();
+  return <EventPage key={eventId} eventId={eventId} />;
 }
 
 /** The editor of a tactic; a new id is a new editor, with nothing of the one before. */
@@ -133,6 +151,11 @@ export const routes: RouteObject[] = [
       { path: REFERENCES_PATH.slice(1), caseSensitive: true, element: <ReferencesPage /> },
       // Reached from the home only; no menu item (spec 7).
       { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
+      { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
+      { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
+      { path: 'stories/events', caseSensitive: true, element: <EventsPage /> },
+      { path: COUPONS_PATH.slice(1), caseSensitive: true, element: <CouponsPage /> },
+      { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },
       { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
       // No key: a 폼 swap keeps the page, which shows the previous 폼 until the new one arrives.
       { path: 'students/:studentId', caseSensitive: true, element: <StudentDetailPage /> },

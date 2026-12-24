@@ -1,4 +1,6 @@
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
+import logoNight from '../assets/logo/mollu-archive-r4b-small-night.svg';
+import logoPaper from '../assets/logo/mollu-archive-r4b-small-paper.svg';
 import { useGameButton } from './GameButton';
 
 /**
@@ -23,13 +25,22 @@ export function Dialog({
   initialFocus,
   returnFocus,
   closeButton = false,
+  headLogo = false,
   backdropClose = true,
+  alert = false,
+  describedBy,
 }: {
+  /** A confirm that asks before something cannot be undone: role alertdialog. */
+  alert?: boolean;
+  /** The id of the text that says what the window asks (an alertdialog's message). */
+  describedBy?: string;
   /**
    * A head band with the title and a × "닫기" that calls [onClose] (the login popup,
    * direction.md 5.10a).
    */
   closeButton?: boolean;
+  /** The site logo at the head band's left, above the title (the login popup, direction.md 5.10a). */
+  headLogo?: boolean;
   title: ReactNode;
   /** The id of the element in [title] that names the window, when the title holds more than its name. */
   nameId?: string;
@@ -95,7 +106,9 @@ export function Dialog({
     <dialog
       ref={ref}
       className={className ? `dialog ${className}` : 'dialog'}
+      role={alert ? 'alertdialog' : undefined}
       aria-labelledby={nameId ?? titleId}
+      aria-describedby={describedBy}
       // Mousedown too: after a native link drag WebKit sends the next press no pointerdown.
       onPointerDown={(event) => {
         pressedOutside.current = onBackdrop(event);
@@ -110,6 +123,12 @@ export function Dialog({
     >
       {closeButton ? (
         <div className="dialog-head">
+          {headLogo && (
+            <span className="dialog-head-logo" aria-hidden="true">
+              <img className="dialog-logo-paper" src={logoPaper} alt="" />
+              <img className="dialog-logo-night" src={logoNight} alt="" />
+            </span>
+          )}
           <h2 id={titleId} className="dialog-title">
             {title}
           </h2>

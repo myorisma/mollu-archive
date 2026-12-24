@@ -6,7 +6,8 @@ import kotlin.test.assertEquals
 
 /**
  * The banner to event proposal (old rule and banner pictures plan 4.3): the run whose Korean period
- * holds the banner's start, by KST day; on a change day the run that starts that day. Made-up runs.
+ * holds the banner's start, by KST day (a run ending that day does not); of several, the run that
+ * starts that day. Made-up runs.
  */
 class RecruitmentEventMatchTest {
     private fun at(kst: String) = OffsetDateTime.parse(kst).toInstant()
@@ -27,10 +28,62 @@ class RecruitmentEventMatchTest {
     }
 
     @Test
-    fun `on a change day the run that starts that day wins`() {
-        // The old run still holds the day until 10:59; the banner starts with the new run at 11:00.
+    fun `a run ending on the banner's start day does not hold it`() {
+        // The run ends 11-18 10:59 and the banner starts that day at 11:00: no other run, so none.
+        val match = RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(november))
+        assertEquals(EventMatch(null, EventMatchRule.NONE, emptyList()), match)
+    }
+
+    @Test
+    fun `on a change day the run ending that day is out and the run starting that day is proposed`() {
         val match = RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(novemberRerun, november))
-        assertEquals(EventMatch(10790, EventMatchRule.SAME_DAY_START, listOf(november, novemberRerun)), match)
+        assertEquals(EventMatch(10790, EventMatchRule.ONE, listOf(novemberRerun)), match)
+    }
+
+    @Test
+    fun `a run still going after the start day and one starting that day, the one starting that day wins`() {
+        val long = run(802, "2026-11-01T11:00+09:00", "2026-11-30T10:59+09:00")
+        val match = RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(long, novemberRerun))
+        assertEquals(EventMatch(10790, EventMatchRule.SAME_DAY_START, listOf(long, novemberRerun)), match)
+    }
+
+    @Test
+    fun `a first run with no end holds a day within two weeks of its start, with a check`() {
+        val open = EventRun(806, "끝 없음", at("2026-11-04T11:00+09:00"), null)
+        val match = RecruitmentEventMatch.propose(at("2026-11-07T11:00+09:00"), listOf(open))
+        assertEquals(EventMatch(806, EventMatchRule.ONE, listOf(open), listOf(EventMatchCheck.NO_END)), match)
+        assertEquals("종료일 없음", EventMatchCheck.NO_END.label)
+    }
+
+    @Test
+    fun `a run with no end does not hold a day past its two weeks`() {
+        val open = EventRun(806, "끝 없음", at("2026-11-04T11:00+09:00"), null)
+        val match = RecruitmentEventMatch.propose(at("2026-11-24T11:00+09:00"), listOf(open))
+        assertEquals(EventMatch(null, EventMatchRule.NONE, emptyList()), match)
+        // The last day held is the 14th from the start day; the 15th is out.
+        assertEquals(806, RecruitmentEventMatch.propose(at("2026-11-17T11:00+09:00"), listOf(open)).eventId)
+        assertEquals(null, RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(open)).eventId)
+    }
+
+    @Test
+    fun `a rerun with no end behaves the same`() {
+        val open = EventRun(10806, "끝 없음 복각", at("2026-11-04T11:00+09:00"), null)
+        assertEquals(
+            EventMatch(10806, EventMatchRule.ONE, listOf(open), listOf(EventMatchCheck.NO_END)),
+            RecruitmentEventMatch.propose(at("2026-11-07T11:00+09:00"), listOf(open)),
+        )
+        val later = RecruitmentEventMatch.propose(at("2026-11-24T11:00+09:00"), listOf(open))
+        assertEquals(EventMatchRule.NONE, later.rule)
+    }
+
+    @Test
+    fun `a run with no end among the candidates gives the line a check even when another run is proposed`() {
+        val open = EventRun(806, "끝 없음", at("2026-11-10T11:00+09:00"), null)
+        val match = RecruitmentEventMatch.propose(at("2026-11-18T11:00+09:00"), listOf(open, novemberRerun))
+        assertEquals(10790, match.eventId)
+        assertEquals(EventMatchRule.SAME_DAY_START, match.rule)
+        assertEquals(listOf(open, novemberRerun), match.candidates)
+        assertEquals(listOf(EventMatchCheck.NO_END), match.checks)
     }
 
     @Test

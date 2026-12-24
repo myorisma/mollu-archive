@@ -328,6 +328,39 @@
   --sub-edge: light-dark(#5e86b3, #b9cbe0);
   --sub-ink: #2d4664;
   --sub-drop: light-dark(rgb(45 70 100 / 0.25), rgb(0 0 0 / 0.55));
+  /* The off part of a joined stepper (direction.md 68.18): about 2.2:1 on the plate, an inactive
+     control exempt from 1.4.11; aria-disabled and the hidden text carry the state. */
+  --sub-off: #9aa9bd;
+  /* The student detail's 예정 line (direction.md 68.21): 9.67:1 (light), 10.02:1 (dark). */
+  --soon-plate: light-dark(#2d4664, #a9c8ec);
+  --soon-ink: light-dark(#ffffff, #0d1b2e);
+  /* A terrain aptitude letter without its face, by grade (direction.md 68.17): 4.1:1 or more on
+     --fog in light, 7.4:1 or more in dark; S and SS share one. */
+  --apt-s: light-dark(#c4572a, #ff9b6e);
+  --apt-a: light-dark(#9a6a00, #ffc94d);
+  --apt-b: light-dark(#3f7f3a, #8fd48a);
+  --apt-c: light-dark(#4a6a90, #9fbde0);
+  --apt-d: light-dark(#6a7686, #a9b4c2);
+  /* Our own school colours (direction.md 68.17), not official ones: the 전신 frame's wash and the
+     프로필 emblem. */
+  --school-abydos: #4f86c6;
+  --school-gehenna: #b02a3e;
+  --school-millennium: #2f6fd0;
+  --school-trinity: #c9982c;
+  --school-hyakkiyako: #c44a6e;
+  --school-shanhaijing: #2a9a86;
+  --school-redwinter: #c63434;
+  --school-valkyrie: #30508f;
+  --school-srt: #4a5a70;
+  --school-arius: #6c7186;
+  --school-highlander: #3f8f5a;
+  --school-wildhunt: #6d4ca6;
+  --school-odyssey: #2a8db0;
+  --school-tokiwadai: #8a6a40;
+  --school-sakugawa: #4a7ab0;
+  --school-etc: #7f8ea3;
+  /* The white the 프로필 emblem's school colour is mixed toward in dark (68.19). */
+  --school-emblem-lift: #ffffff;
   /* The yellow final button's word (direction.md 5.2 "Word colour"): the brown of the game's yellow
      button, the same in both themes as the plate is; 8.22:1 or more over the plate and pattern. */
   --final-ink: #662d16;
@@ -347,6 +380,11 @@
   --login-head-top: light-dark(#cdeeff, #24497a);
   --login-head-bottom: light-dark(#eef9ff, #1a3558);
   --login-close: light-dark(#2d4664, #0b1a2e);
+  /* The login popup's restyled head (5.10a): the sidebar's sky band and the title plate on its foot
+     (white on the plate 9.67:1 light, 4.64:1 dark). */
+  --dialog-band-top: light-dark(#e3f4ff, #12305a);
+  --dialog-band-foot: light-dark(#f6fbff, #0d2140);
+  --title-plate: light-dark(#2d4664, #2f74d0);
   /* The 3안 sidebar panel (direction.md 31.4): its ground, a gradient over a base, with a soft
      shadow on its right edge in place of a line; the white plate of a hovered row, the account and
      a tile; the head word of the group holding the current page; the foot strip with its hairline;
@@ -557,6 +595,13 @@
     --button-drop: rgb(45 70 100 / 0.25);
     --sub-drop: rgb(45 70 100 / 0.25);
     --sub-edge: #5e86b3;
+    --soon-plate: #2d4664;
+    --soon-ink: #ffffff;
+    --apt-s: #c4572a;
+    --apt-a: #9a6a00;
+    --apt-b: #3f7f3a;
+    --apt-c: #4a6a90;
+    --apt-d: #6a7686;
     --pair-divider: #5e86b3;
     --pair-hover: #dce9f7;
     --pair-press-shade: rgb(30 60 100 / 0.28);
@@ -564,6 +609,9 @@
     --login-head-top: #cdeeff;
     --login-head-bottom: #eef9ff;
     --login-close: #2d4664;
+    --dialog-band-top: #e3f4ff;
+    --dialog-band-foot: #f6fbff;
+    --title-plate: #2d4664;
     --panel-ground: #eef6ff;
     --panel-top: #f6fbff;
     --panel-bottom: #e4f1fd;

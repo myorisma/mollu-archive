@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GrowthField } from './GrowthField';
 
-// The − n + stepper (direction.md 68.12) on a made-up 1–90 level.
+// The − n + stepper (direction.md 68.18) on a made-up 1–90 level.
 
 afterEach(cleanup);
 
@@ -28,7 +28,7 @@ const field = () => screen.getByRole('textbox', { name: '레벨' }) as HTMLInput
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 
 describe('GrowthField', () => {
-  it('steps by one with − and +, dashed and disabled at each end', () => {
+  it('steps by one with − and +, aria-disabled (never disabled) and still at each end', () => {
     render(<Level />);
     fireEvent.click(button('레벨 높이기'));
     expect(field().value).toBe('51');
@@ -37,8 +37,29 @@ describe('GrowthField', () => {
     expect(field().value).toBe('49');
     fireEvent.change(field(), { target: { value: '90' } });
     fireEvent.keyDown(field(), { key: 'Enter' });
-    expect(button('레벨 높이기').disabled).toBe(true);
-    expect(button('레벨 낮추기').disabled).toBe(false);
+    expect(button('레벨 높이기').getAttribute('aria-disabled')).toBe('true');
+    expect(button('레벨 낮추기').getAttribute('aria-disabled')).toBe('false');
+    // Focusable at its limit, and a press there changes nothing.
+    expect(button('레벨 높이기').disabled).toBe(false);
+    fireEvent.click(button('레벨 높이기'));
+    expect(field().value).toBe('90');
+  });
+
+  it('calls nothing at a limit', () => {
+    const onChange = vi.fn();
+    render(<GrowthField label="인연" value={50} min={1} max={50} onChange={onChange} />);
+    fireEvent.click(button('인연 높이기'));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(button('인연 낮추기'));
+    expect(onChange).toHaveBeenCalledWith(49);
+  });
+
+  it('draws one joined plate split in three: − | value | +', () => {
+    render(<Level />);
+    const plate = field().closest('.segments.is-plate');
+    expect(
+      [...(plate?.children ?? [])].map((part) => part.getAttribute('aria-label') ?? 'value'),
+    ).toEqual(['레벨 낮추기', 'value', '레벨 높이기']);
   });
 
   it('commits a typed number on Enter or on leaving, clamped to the range', () => {

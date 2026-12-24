@@ -109,7 +109,7 @@ class BaseDataController(
         // The detail-only columns, read for this student alone (the list never reads them).
         val r =
             dsl
-                .select(STUDENTS.CLUB, STUDENTS.FAVOR_ALTS, STUDENTS.DETAIL)
+                .select(STUDENTS.CLUB, STUDENTS.FAVOR_ALTS, STUDENTS.DETAIL, STUDENTS.FAMILY_NAME)
                 .from(STUDENTS)
                 .where(STUDENTS.ID.eq(id))
                 .fetchSingle()
@@ -150,6 +150,7 @@ class BaseDataController(
             schoolEmblemUrl = blocks.schoolEmblemUrl,
             club = r.value1(),
             clubName = stored?.clubName,
+            familyName = r.value4(),
             profile = blocks.profile,
             alts = altIds.mapNotNull { alts[it] },
             stats = blocks.stats,
@@ -303,6 +304,7 @@ class BaseDataController(
                         maxDifficultyGlobal = r.maxDifficultyGlobal?.let { code<Difficulty>(it) },
                         attackType = r.attackType?.let { code<BossAttackType>(it) },
                         attackTypeInsane = r.attackTypeInsane?.let { code<BossAttackType>(it) },
+                        battleSeconds = r.battleSeconds?.map { it!! }.orEmpty(),
                         bannerUrl = shown(r.bannerKey, r.bannerTakenDown!!, AssetPrefixes.BOSS_BANNER),
                         bannerFace = PortraitFace.of(r.bannerFaceX, r.bannerFaceY, r.bannerScale),
                         insaneUrl = shown(r.insaneKey, r.insaneTakenDown!!, AssetPrefixes.BOSS_INSANE),

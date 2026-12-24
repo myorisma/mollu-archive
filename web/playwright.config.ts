@@ -150,6 +150,9 @@ const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
 /** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
 const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 
+/** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
+const COUPONS = /[\\/]coupons\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -207,6 +210,7 @@ export default defineConfig({
         HOME,
         FONT_METRICS,
         TAG_COLOURS,
+        COUPONS,
       ],
     },
     {

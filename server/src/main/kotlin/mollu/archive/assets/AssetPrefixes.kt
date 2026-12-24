@@ -172,6 +172,13 @@ object AssetPrefixes {
     const val USER_CARD_PICTURES = "user/card-pictures/"
 
     /**
+     * The 쿠폰 pictures (spec 11.1 "쿠폰 pictures"): each coupon notice's coupon picture, as a WebP at
+     * most 1600px wide, keyed by the source file's hash. Written only by the upload a person runs
+     * ([CouponPictureUpload]); the coupon draft names the key, so the server only reads it.
+     */
+    const val COUPON_PICTURE = "coupons/picture/"
+
+    /**
      * Allowed types per prefix: the student pictures are WebP, the UI pictures (step 11d) and
      * the boss pictures (step 11e, spec 11.1) and the 미래시 event pictures PNG, the 준비 중 clip MP4.
      * No HTML. SVG only under brand/, for the owner's X logo: the guard is its SHA-256 pin (no other
@@ -215,6 +222,7 @@ object AssetPrefixes {
             ITEM_GEAR to setOf("image/png"),
             ITEM_GIFT to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
+            COUPON_PICTURE to setOf("image/webp"),
         )
 
     /** The writable prefix [key] falls under, or null. */

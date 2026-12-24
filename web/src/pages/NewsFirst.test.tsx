@@ -14,10 +14,9 @@ function stubFetch() {
     '/api/v1/home': () =>
       Response.json({
         birthdays: [],
-        updateNotes: [],
         updateNews: { kr: [], jp: [] },
         mainStory: { kr: null, jp: null },
-        tacticalChallengeNext: null,
+        campaigns: [],
       }),
   };
   vi.stubGlobal(
@@ -45,9 +44,7 @@ describe('the first 몰루 아카이브 소식 entry (2026-12-23)', () => {
     const lists = within(entry).getAllByRole('list');
     expect(lists.map((list) => within(list).getAllByRole('listitem').length)).toEqual([4, 3, 1]);
     expect(within(lists[0]).getAllByRole('listitem')[1].textContent).toMatch(/^미래시: /);
-    expect(within(lists[2]).getByRole('listitem').textContent).toBe(
-      '시즌·보스 정보, 메인 스토리, 이벤트 스토리, 쿠폰',
-    );
+    expect(within(lists[2]).getByRole('listitem').textContent).toBe('메인 스토리');
     expect(within(entry).getByText('공지')).toBeTruthy();
     expect(within(entry).getByText('2026년 12월 23일')).toBeTruthy();
   });
@@ -60,5 +57,8 @@ describe('the first 몰루 아카이브 소식 entry (2026-12-23)', () => {
     expect(within(block).getByRole('link', { name: TITLE }).getAttribute('href')).toBe(
       '/news#2026-12-23-guide',
     );
+    // The fixture answers as `GET /home` does, so 캠페인 is not left on 불러오는 중.
+    const campaigns = screen.getByRole('region', { name: '캠페인' });
+    expect(await within(campaigns).findByText('일정 없음')).toBeTruthy();
   });
 });

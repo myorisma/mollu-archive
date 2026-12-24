@@ -1,6 +1,14 @@
+import type { CSSProperties } from 'react';
 import type { FavoriteGift, StudentDetail } from '../../api';
 import { schoolName } from '../../studentBook';
-import { GIFT_GRADES, giftLabel, giftsInOrder, paragraphs } from '../../studentDetail';
+import {
+  clubShown,
+  GIFT_GRADES,
+  giftLabel,
+  giftsInOrder,
+  paragraphs,
+  schoolColour,
+} from '../../studentDetail';
 import { maskStyle, useIcons } from '../GameIcons';
 import { useFace, usePicture } from '../StudentFace';
 
@@ -9,9 +17,8 @@ import { useFace, usePicture } from '../StudentFace';
 export function ProfileTab({ student }: { student: StudentDetail }) {
   const profile = student.profile;
   const school = schoolName(student.school) ?? student.school ?? null;
+  const club = clubShown(student.clubName);
   const rows: [string, string | null | undefined][] = [
-    // A null name (no data, or taken down) draws no row, as every row here.
-    ['동아리', student.clubName],
     ['학년', profile?.schoolYear],
     ['나이', profile?.age],
     ['키', profile?.height],
@@ -28,16 +35,26 @@ export function ProfileTab({ student }: { student: StudentDetail }) {
     <div className="sd-profile">
       <section className="sd-card" aria-labelledby="sd-profile-title">
         <h2 id="sd-profile-title">{student.name}</h2>
+        {/* The school row (68.19): 학교 and 동아리 leave the list for it. */}
+        {school && (
+          <div
+            className="sd-school"
+            style={{ '--school': schoolColour(student.school) } as CSSProperties}
+          >
+            <SchoolEmblem url={student.schoolEmblemUrl} />
+            <p className="sd-school-name">
+              <span className="visually-hidden">학교 </span>
+              {school}
+              {club && (
+                <span>
+                  <span className="visually-hidden">, 동아리 </span>
+                  {club}
+                </span>
+              )}
+            </p>
+          </div>
+        )}
         <dl className="sd-facts">
-          {school && (
-            <div>
-              <dt>학교</dt>
-              <dd className="sd-school">
-                <SchoolEmblem url={student.schoolEmblemUrl} />
-                {school}
-              </dd>
-            </div>
-          )}
           {rows.map(
             ([label, value]) =>
               value && (
@@ -96,11 +113,13 @@ function GradeFace({ url }: { url: string | null | undefined }) {
   return <img className="sd-gift-face" src={face.src} alt="" onError={face.fail} />;
 }
 
-/** The emblem, 24px, as a mask in the text colour; nothing when missing (the name alone, A6a). */
+/** The emblem, 56 × 51 in the school's colour; nothing when missing (the name alone, 68.19). */
 function SchoolEmblem({ url }: { url: string | null | undefined }) {
   const shown = usePicture(url);
   if (!shown) return null;
-  return <span className="game-icon is-large" style={maskStyle(shown)} aria-hidden="true" />;
+  return (
+    <span className="game-icon sd-school-emblem" style={maskStyle(shown)} aria-hidden="true" />
+  );
 }
 
 /**
@@ -116,7 +135,11 @@ function GiftTile({ gift, faceUrl }: { gift: FavoriteGift; faceUrl: string | nul
         {icon.src && <img className="sd-gift-icon" src={icon.src} alt="" onError={icon.fail} />}
         {face.src && <img className="sd-gift-face" src={face.src} alt="" onError={face.fail} />}
       </span>
-      {gift.name && <span className="sd-gift-name">{gift.name}</span>}
+      {gift.name && (
+        <span className="sd-gift-name" title={gift.name}>
+          {gift.name}
+        </span>
+      )}
       {face.src ? (
         <span className="visually-hidden">, {giftLabel(gift.grade)}</span>
       ) : (

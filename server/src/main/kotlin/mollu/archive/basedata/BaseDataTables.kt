@@ -133,6 +133,9 @@ const val OFFICIAL_LINES_HIDDEN = "official_lines_hidden"
 /** `operation_flags.flag` of the student detail's game text takedown, scope a [GameTextKind] (V57). */
 const val GAME_TEXT_HIDDEN = "game_text_hidden"
 
+/** The [GAME_TEXT_HIDDEN] scope of the event currency names (V70; spec 11.1): not a [GameTextKind]. */
+const val CURRENCIES_SCOPE = "currencies"
+
 /** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
 internal data class StudentDetailRow(
     val school: String?,
@@ -142,6 +145,7 @@ internal data class StudentDetailRow(
     val outdoorAdaptation: Int?,
     val indoorAdaptation: Int?,
     val favorAlts: List<Int>?,
+    val familyName: String?,
     /** Null when there is none yet or it no longer reads through [StudentDetailJson]. */
     val detail: StudentDetail?,
 )
@@ -401,6 +405,7 @@ internal class BaseDataTables(
                 STUDENTS.OUTDOOR_ADAPTATION,
                 STUDENTS.INDOOR_ADAPTATION,
                 STUDENTS.FAVOR_ALTS,
+                STUDENTS.FAMILY_NAME,
                 STUDENTS.DETAIL,
             ).from(STUDENTS)
             .where(STUDENTS.ORIGIN.eq(Origin.SCHALEDB))
@@ -415,8 +420,9 @@ internal class BaseDataTables(
                         outdoorAdaptation = r.value6()?.toInt(),
                         indoorAdaptation = r.value7()?.toInt(),
                         favorAlts = r.value8()?.map { it!! },
+                        familyName = r.value9(),
                         detail =
-                            r.value9()?.let {
+                            r.value10()?.let {
                                 try {
                                     StudentDetailJson.read(it.data())
                                 } catch (_: JacksonException) {
@@ -441,6 +447,7 @@ internal class BaseDataTables(
                         .set(STUDENTS.OUTDOOR_ADAPTATION, row.outdoorAdaptation?.toShort())
                         .set(STUDENTS.INDOOR_ADAPTATION, row.indoorAdaptation?.toShort())
                         .set(STUDENTS.FAVOR_ALTS, row.favorAlts?.map<Int, Int?> { it }?.toTypedArray())
+                        .set(STUDENTS.FAMILY_NAME, row.familyName)
                         .set(STUDENTS.DETAIL, row.detail?.let { JSON.valueOf(StudentDetailJson.write(it)) })
                         .where(STUDENTS.ID.eq(id))
                 },
@@ -814,6 +821,7 @@ internal class BaseDataTables(
                 BOSSES.MAX_DIFFICULTY_GLOBAL to effective.maxDifficultyGlobal?.code,
                 BOSSES.ATTACK_TYPE to effective.attackType?.code,
                 BOSSES.ATTACK_TYPE_INSANE to effective.attackTypeInsane?.code,
+                BOSSES.BATTLE_SECONDS to effective.battleSeconds.map<Int, Int?> { it }.toTypedArray(),
                 BOSSES.SOURCE to BaseDataJson.write(source),
                 BOSSES.SOURCE_MISSING_SINCE to null,
                 BOSSES.UPDATED_AT to now,
@@ -1022,6 +1030,7 @@ internal class BaseDataTables(
             maxDifficultyGlobal = maxDifficultyGlobal?.let { code<Difficulty>(it) },
             attackType = attackType?.let { code<BossAttackType>(it) },
             attackTypeInsane = attackTypeInsane?.let { code<BossAttackType>(it) },
+            battleSeconds = battleSeconds?.map { it!! }.orEmpty(),
         )
 
     private fun SeasonsRecord.toFacts(armorTypes: Map<ArmorType, Difficulty>) =
