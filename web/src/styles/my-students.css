@@ -24,13 +24,14 @@
   justify-content: start;
 }
 
-/* The 표 view's column is wider: its table with the longest name (67.2). */
+/* The 표 view's column is wider: its table with the longest name and the stars on one line (67.2,
+   98.2); under it the table scrolls inside its box. */
 .mys-body.is-side.is-table {
-  grid-template-columns: minmax(0, 68rem) 24.5rem;
+  grid-template-columns: minmax(0, 72rem) 24.5rem;
 }
 
 .mys-body.is-table > .mys-main {
-  max-width: 68rem;
+  max-width: 72rem;
 }
 
 /* The panel's column sticks 16px from the top and scrolls inside when taller than the screen: the
@@ -863,4 +864,25 @@
 
 .mys-table-date {
   width: 7.5rem;
+}
+
+/* 98.2: the 5 성급 and 4 전무 stars on one line, 6px apart, at every width; each stays 24px. Not
+   in the phone chip's popover, which keeps two lines. */
+.mys-table td > .star-pick {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* 「전무 레벨」 on two lines, so its column is as narrow as its cells. */
+.mys-head-line {
+  display: block;
+}
+
+/* A wrong cell's sentence under the table, one a line in table order (98.2). */
+.mys-table-errors > p {
+  margin: var(--space-2) 0 0;
+  color: var(--error);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.3;
 }
