@@ -1,10 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectFits, expectNamesOneLine } from './editor';
-import { SEASONS, serve } from './raids-data';
+import { SEASONS, SKILLS, serve } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // 시즌·보스 정보 in the browser (spec 7; direction.md 88.5): the list's groups, paging and filters
-// in the address, the boss page's 난이도 table and gimmicks, an unknown boss, and both pages at
+// in the address, the boss page's 난이도 table and boss skills, an unknown boss, and both pages at
 // 320 to 1920 in both themes with no sideways scroll, no axe finding and no name wrapped. The
 // bosses and seasons are made up and served by the test; the clock is 2026-12-18 (KST).
 
@@ -86,7 +86,7 @@ test('the filters go to the address, come back on reload, and 초기화 clears b
   await expect(page).toHaveURL('/raids');
 });
 
-test('a boss page: facts, the 난이도 table, gimmicks and its seasons; the menu item stays current', async ({
+test('a boss page: facts, the 난이도 table, boss skills and its seasons; the menu item stays current', async ({
   page,
 }) => {
   await serve(page);
@@ -106,10 +106,7 @@ test('a boss page: facts, the 난이도 table, gimmicks and its seasons; the men
   await expect(table.getByRole('row').nth(6)).toContainText('관통');
   await expect(table.getByRole('row').nth(8)).toContainText('4분 30초');
   await expect(table.getByRole('row').nth(8)).toContainText('없음');
-  await expect(main(page).locator('.raid-gimmicks .block-gimmick')).toHaveText([
-    '그로기 게이지',
-    /방어 자세/,
-  ]);
+  await expect(main(page).locator('.raid-skills h3')).toHaveText(SKILLS.map((each) => each.name));
   await expect(main(page).getByRole('link', { name: '이 보스 택틱 보기' })).toHaveAttribute(
     'href',
     '/tactics?boss=drum',
@@ -118,12 +115,12 @@ test('a boss page: facts, the 난이도 table, gimmicks and its seasons; the men
   await expect(
     page.locator('.frame-side a[aria-current="page"]', { hasText: '시즌·보스 정보' }),
   ).toHaveCount(1);
-  // No skill text anywhere: only our own words and the facts.
-  await expect(main(page)).not.toContainText('스킬');
+  // The skill text is in 보스 스킬 only (88.6): nothing else on the page holds it.
+  await expect(main(page).getByText(SKILLS[0]?.name ?? '')).toHaveCount(1);
 
   await page.goto('/raids/kaiten');
   await expect(main(page).getByRole('columnheader', { name: '제한 시간' })).toHaveCount(0);
-  await expect(main(page).getByRole('heading', { name: '기믹' })).toHaveCount(0);
+  await expect(main(page).getByRole('heading', { name: '보스 스킬' })).toHaveCount(0);
   await expect(main(page).getByRole('group', { name: '콘텐츠' })).toBeVisible();
 });
 

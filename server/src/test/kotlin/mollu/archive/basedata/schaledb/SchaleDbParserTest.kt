@@ -271,9 +271,37 @@ class SchaleDbParserTest {
                 attackType = BossAttackType.EXPLOSION,
                 attackTypeInsane = BossAttackType.PIERCE,
                 battleSeconds = listOf(180, 180, 180, 180, 240, 240, 270, 270),
+                skills = ALPHA_SKILLS,
             ),
             bosses.getValue("alpha"),
         )
+    }
+
+    @Test
+    fun `a boss's skills follow RaidSkillList to RaidSkills - in order, distinct, marks named, bad ones left out`() {
+        // IDs 1 and 2, then 1 again, 3 without Desc, 4 with 1's text and 99 not in RaidSkills.
+        assertEquals(ALPHA_SKILLS, bosses.getValue("alpha").skills)
+        assertEquals(emptyList(), bosses.getValue("bravo").skills, "an empty RaidSkillList")
+
+        val raids = String(SchaleDbFixtures.read("raids.min.json"))
+        val keyed =
+            raids.replace(
+                """"RaidSkills": [{"Id": 1, "Name": "가짜 스킬", "Desc": "가짜 설명"},""",
+                """"RaidSkills": {"1": {"Name": "가짜 스킬", "Desc": "가짜 설명"}}, "Unused": [""",
+            )
+        check(keyed != raids)
+        val read = parser.parse(SchaleDbFixtures.files().copy(raids = keyed.toByteArray())).bosses
+        assertEquals(
+            listOf(BossSkillText("가짜 스킬", "가짜 설명")),
+            read.items.first { it.pathName == "alpha" }.skills,
+            "RaidSkills as an object keyed by ID",
+        )
+
+        val none = raids.replace(""""RaidSkills": [""", """"RaidSkills": 1, "Unused": [""")
+        check(none != raids)
+        val result = parser.parse(SchaleDbFixtures.files().copy(raids = none.toByteArray())).bosses
+        assertEquals(emptyList(), result.items.first { it.pathName == "alpha" }.skills, "another shape is none")
+        assertEquals(emptyMap(), result.failedKeys, "the boss still comes")
     }
 
     @Test
@@ -516,5 +544,14 @@ class SchaleDbParserTest {
             data.seasons.failedKeys,
         )
         assertEquals(listOf("RaidSeasons[0].Seasons[0]: SeasonId is missing"), data.seasons.unkeyedFailures)
+    }
+
+    companion object {
+        /** The fixture's made-up skills of alpha, the mark named from the localization's BuffName. */
+        val ALPHA_SKILLS =
+            listOf(
+                BossSkillText("가짜 스킬", "가짜 설명"),
+                BossSkillText("가짜 스킬 둘", "<b:가짜 능력치>이 오르는 가짜 설명 <?1>"),
+            )
     }
 }
