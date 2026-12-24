@@ -2131,10 +2131,18 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
     expect(loose).toEqual([]);
   });
 
-  it('counts the 1px border inside the 44px picked chip and the 36px condition chip (C7)', () => {
+  // A border would add 2px to the 44px "×" and the 36px button inside (list.spec measures it).
+  it('draws the picked and condition chips’ 1px edge inside their height (C7)', () => {
     for (const selector of ['.picked', '.cond']) {
-      expect(onlyRule(selector).get('box-sizing'), selector).toBe('border-box');
+      const rule = onlyRule(selector);
+      expect(rule.get('box-shadow'), selector).toBe('inset 0 0 0 1px var(--line-strong)');
+      expect(rule.has('border'), selector).toBe(false);
     }
+  });
+
+  // Shows on the panel surface and on the 내 학생 sheet foot (paper; mist in dark), both themes.
+  it('grounds the reset hover with --field, not the paper it can sit on', () => {
+    expect(onlyRule('.filter-reset:hover').get('background')).toBe('var(--field)');
   });
 
   it("puts a student row's name on the first 44px line's middle by layout, not padding (D5)", () => {

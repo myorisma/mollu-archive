@@ -93,8 +93,10 @@
   margin-inline-start: auto;
 }
 
+/* --field differs from the panel surface and the 내 학생 sheet foot in both themes; --paper is the
+   light foot itself and --fog the dark surface. */
 .filter-reset:hover {
-  background: var(--paper);
+  background: var(--field);
 }
 
 .filter-reset-icon {
@@ -344,14 +346,14 @@
   line-height: 1.5;
 }
 
-/* A picked student: a 44px round rect around the chip's face and name, the grade box and the "×". */
+/* A picked student: a 44px round rect around the chip's face and name, the grade box and the "×".
+   The 1px edge is an inset shadow, so the 44px "×" fits inside it (52px with stars, 40.7). */
 .picked {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  box-sizing: border-box;
   min-height: 2.75rem;
-  border: 1px solid var(--line-strong);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--paper);
 }
@@ -476,10 +478,9 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  box-sizing: border-box;
   min-height: 2.25rem;
   padding-inline-start: var(--space-3);
-  border: 1px solid var(--line-strong);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--paper);
   color: var(--ink);
