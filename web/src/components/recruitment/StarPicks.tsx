@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import type { Student } from '../../api';
 import type { FormStudent } from '../../recruitment';
 import { TacticNames } from '../../tactic/names';
@@ -52,10 +52,10 @@ export function StarPicks({
   // "그대로 두기": the owned student's notice goes until its New is turned off and on again.
   const [kept, setKept] = useState<ReadonlySet<number>>(() => new Set(savedNew));
   const [said, setSaid] = useState('');
-  // The roving tile, and the tile to focus once the list has changed (after a Delete).
+  // The roving tile.
   const [current, setCurrent] = useState(0);
-  const [refocus, setRefocus] = useState<number | null>(null);
   const list = useRef<HTMLUListElement>(null);
+  const searchBox = useRef<HTMLDivElement>(null);
   const full = picks.length >= limit;
   const nameOf = (id: number) => byId.get(id)?.name ?? '알 수 없는 학생';
   const newOf = (id: number) => picks.some((each) => each.studentId === id && each.isNew);
@@ -63,18 +63,6 @@ export function StarPicks({
     (id) => newOf(id) && owned.has(id) && !kept.has(id),
   );
   const at = Math.min(current, Math.max(picks.length - 1, 0));
-
-  useEffect(() => {
-    if (refocus === null) return;
-    setRefocus(null);
-    const tiles = list.current?.querySelectorAll<HTMLButtonElement>('.rr-tile') ?? [];
-    const tile = tiles[Math.min(refocus, tiles.length - 1)];
-    if (tile) tile.focus();
-    else
-      list.current?.parentElement
-        ?.querySelector<HTMLInputElement>('.picker-search-input input')
-        ?.focus();
-  }, [refocus]);
 
   const count = (n: number) => `${n}명`;
 
@@ -84,8 +72,16 @@ export function StarPicks({
     setSaid(`${objectOf(nameOf(studentId))} 넣었어요 · ${count(picks.length + 1)}`);
   }
 
+  // The focus moves before the copy goes, so it never falls to the page (QA on PR 469). Tiles are
+  // keyed by place: the tile at [index] stays and shows the next copy, so only the last place and
+  // the last copy need a move, to the tile before or to the search box.
   function remove(index: number) {
     const id = picks[index].studentId;
+    const tiles = list.current?.querySelectorAll<HTMLButtonElement>('.rr-tile') ?? [];
+    if (picks.length === 1) searchBox.current?.querySelector('input')?.focus();
+    else if (index === picks.length - 1) tiles[index - 1]?.focus();
+    else tiles[index]?.focus();
+    setCurrent(Math.min(index, picks.length - 2));
     onRemove(index);
     setSaid(`${objectOf(nameOf(id))} 뺐어요 · ${count(picks.length - 1)}`);
   }
@@ -113,8 +109,6 @@ export function StarPicks({
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       remove(index);
-      setCurrent(index);
-      setRefocus(index);
     } else if (event.key === 'Enter' || event.key === ' ') {
       // A key press never takes a student out: only Delete does (94.1, AI pick).
       event.preventDefault();
@@ -156,10 +150,7 @@ export function StarPicks({
                 className="rr-tile portrait portrait-list"
                 tabIndex={index === at ? 0 : -1}
                 onFocus={() => setCurrent(index)}
-                onClick={() => {
-                  remove(index);
-                  setRefocus(index);
-                }}
+                onClick={() => remove(index)}
                 onKeyDown={(event) => onTileKey(event, index)}
               >
                 <PortraitPicture collectionUrl={known?.collectionUrl} imageUrl={known?.imageUrl} />
@@ -194,7 +185,7 @@ export function StarPicks({
       <p className="hint rr-picks-status" aria-live="polite">
         {said}
       </p>
-      <div className="rr-picker-box">
+      <div ref={searchBox} className="rr-picker-box">
         <StudentSearch
           choices={choices}
           toNamed={(student) => names.student(student.id)}

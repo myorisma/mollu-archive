@@ -1272,6 +1272,41 @@ test('the 스택 "?" opens its drawn gauge and two lines from a key and a pointe
   }
 });
 
+// The focus never falls to the page when the last copy goes (QA on PR 469: BODY once in two runs).
+// Five rounds by key and five by pointer, so an intermittent miss shows.
+test('the focus goes to the search box each time the last copy goes, by key and by pointer (94.1)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  await serve(page);
+  await page.goto('/me/recruitment/1');
+  const part = page.getByRole('main').getByRole('region', { name: '모집 학생 목록' });
+  const box = part.getByRole('combobox', { name: '이름으로 찾기' });
+  const tiles = part.getByRole('list', { name: '나온 학생' }).locator('.rr-tile');
+  await expect(tiles).toHaveCount(1);
+  // Three copies, then three quick removals of the first tile (QA: the same refocus value twice
+  // in a row skipped the move). Enter on the box puts this banner's pickup back.
+  await box.focus();
+  for (const by of ['key', 'pointer'] as const) {
+    for (let round = 0; round < 5; round += 1) {
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await expect(tiles).toHaveCount(3);
+      if (by === 'key') {
+        await tiles.first().focus();
+        for (let copy = 0; copy < 3; copy += 1) await page.keyboard.press('Delete');
+      } else {
+        for (let copy = 0; copy < 3; copy += 1) await tiles.first().click();
+      }
+      await expect(tiles).toHaveCount(0);
+      await expect(box, `${by} round ${round + 1}`).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(tiles).toHaveCount(1);
+    }
+  }
+});
+
 test('반천장 실패 is counted from the tags in manual mode; the unnamed mode keeps its stepper (94.3)', async ({
   page,
 }) => {
