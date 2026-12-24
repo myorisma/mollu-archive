@@ -377,7 +377,8 @@
     > :is(.frame-word, .rail-tip, .theme-toggle-label) {
     position: fixed;
     inset-block-start: clamp(1.25rem, var(--tip-top), calc(100dvh - 1.25rem));
-    inset-inline-start: calc(3.625rem + 10px);
+    /* 8px from the rail's edge (72px), as the flyout below is measured from it: never over the rail. */
+    inset-inline-start: calc(4.5rem + 8px);
     z-index: 2;
     width: max-content;
     height: auto;

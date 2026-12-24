@@ -417,7 +417,7 @@ test("the rail's flyouts and labels stand whole beside its scroll box in a low w
   // pointer-events: none on a label, so only its box and its clip are read.
   await expect(side.locator('.frame-collapse .rail-tip')).toHaveCSS('clip-path', 'none');
   const tip = await side.locator('.frame-collapse .rail-tip').boundingBox();
-  expect(tip?.x).toBeCloseTo(68, 0);
+  expect(tip?.x).toBeCloseTo(80, 0);
   expect(tip?.width).toBeGreaterThan(20);
 });
 

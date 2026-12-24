@@ -348,15 +348,16 @@
 }
 
 /*
- * The drawer (31.3): from the left edge, the screen's height, at most 22.5rem so the scrim shows
- * beside it, on the band's paper; its head repeats the bar (the logo, and × where the menu button
- * was), then the menu and the foot, stuck to its bottom. While it is open the page does not scroll.
+ * The drawer (31.3): from the left edge, the screen's height, at most 22.5rem and always 3.5rem
+ * short of the screen, so at least 56px of scrim beside it can be tapped to close it (320 too), on
+ * the band's paper; its head repeats the bar (the logo, and × where the menu button was), then the
+ * menu and the foot, stuck to its bottom. While it is open the page does not scroll.
  */
 .frame-drawer-dialog {
   position: fixed;
   inset: 0 auto 0 0;
   box-sizing: border-box;
-  width: min(100%, 22.5rem);
+  width: min(100% - 3.5rem, 22.5rem);
   max-width: none;
   height: 100%;
   max-height: none;
