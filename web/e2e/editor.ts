@@ -478,6 +478,7 @@ const NAME_SELECTOR = [
   '.future-name',
   '.future-lane-name',
   '.home-hero-name',
+  '.ev-line',
   '.rr-event-name',
   '.account-name',
   '.namecard-name',

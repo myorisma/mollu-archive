@@ -261,7 +261,6 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
 
   it.each([
     ['/stories/main', '메인 스토리'],
-    ['/stories/events', '이벤트 스토리'],
     ['/coupons', '쿠폰'],
   ])('opens %s as the 준비 중 page of %s, for anyone', async (path, label) => {
     openAt(path);

@@ -996,14 +996,15 @@ for (const [width, inDrawer] of [
   });
 }
 
-// The beta tag on a real item (direction.md 86.3): 시즌·보스 정보 is built in beta, 메인 스토리 is
-// still 준비 중. The narrow menu at 390 and the sidebar at 1440, light and dark.
+// The beta tag on a real item (direction.md 86.3): the menu rows built in beta, and 메인 스토리,
+// still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark.
+const BETA_ROWS = ['시즌·보스 정보', '이벤트 스토리'];
 for (const theme of ['light', 'dark'] as const) {
   for (const [width, inDrawer] of [
     [390, true],
     [1440, false],
   ] as const) {
-    test(`at ${width} in ${theme} 시즌·보스 정보 carries the beta tag on its name's line, 메인 스토리 none`, async ({
+    test(`at ${width} in ${theme} each beta row carries the beta tag on its name's line, 메인 스토리 none`, async ({
       page,
     }) => {
       if (theme === 'dark') await applyDarkTheme(page);
@@ -1016,30 +1017,32 @@ for (const theme of ['light', 'dark'] as const) {
       } else {
         scope = sideOf(page);
       }
-      // "{이름}, beta"; Chromium reads a space before the hidden comma (the tag is its own box).
-      const beta = scope.getByRole('link', { name: /^시즌·보스 정보 ?, beta$/ });
-      await expect(beta).toBeVisible();
-      const tag = beta.locator('.frame-beta .plate-tag');
-      await expect(tag).toBeVisible();
-      await expect(tag).toHaveText('beta');
-      const place = await beta.evaluate((link) => {
-        const label = link.querySelector('.frame-label') as Element;
-        const range = document.createRange();
-        range.selectNodeContents(label.firstChild as Node);
-        const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
-        const word = label.getBoundingClientRect();
-        const box = (
-          link.querySelector('.frame-beta .plate-tag') as Element
-        ).getBoundingClientRect();
-        return {
-          lines: lines.size,
-          // The name is whole, not cut by its ellipsis.
-          whole: label.scrollWidth <= label.clientWidth,
-          sameLine: box.top < word.bottom && word.top < box.bottom,
-          after: box.left >= word.right,
-        };
-      });
-      expect(place).toEqual({ lines: 1, whole: true, sameLine: true, after: true });
+      for (const name of BETA_ROWS) {
+        // "{이름}, beta"; Chromium reads a space before the hidden comma (the tag is its own box).
+        const beta = scope.getByRole('link', { name: new RegExp(`^${name} ?, beta$`) });
+        await expect(beta).toBeVisible();
+        const tag = beta.locator('.frame-beta .plate-tag');
+        await expect(tag).toBeVisible();
+        await expect(tag).toHaveText('beta');
+        const place = await beta.evaluate((link) => {
+          const label = link.querySelector('.frame-label') as Element;
+          const range = document.createRange();
+          range.selectNodeContents(label.firstChild as Node);
+          const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
+          const word = label.getBoundingClientRect();
+          const box = (
+            link.querySelector('.frame-beta .plate-tag') as Element
+          ).getBoundingClientRect();
+          return {
+            lines: lines.size,
+            // The name is whole, not cut by its ellipsis.
+            whole: label.scrollWidth <= label.clientWidth,
+            sameLine: box.top < word.bottom && word.top < box.bottom,
+            after: box.left >= word.right,
+          };
+        });
+        expect(place, name).toEqual({ lines: 1, whole: true, sameLine: true, after: true });
+      }
 
       const soon = scope.getByRole('link', { name: '메인 스토리', exact: true });
       await expect(soon).toBeVisible();

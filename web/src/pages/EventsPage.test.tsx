@@ -1,0 +1,270 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
+import type { EventDetail, EventItem } from '../api';
+import { notLoggedIn, openAt, problem } from '../testing/fakeServer';
+
+// 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
+
+type Answer = () => Response | Promise<Response>;
+
+function stubFetch(answers: Record<string, Answer>) {
+  const all: Record<string, Answer> = {
+    '/api/v1/me': notLoggedIn,
+    '/api/v1/forecast': () => Response.json({ items: [] }),
+    ...answers,
+  };
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const answer = all[String(input)];
+    if (!answer) throw new TypeError(`Unexpected fetch: ${String(input)}`);
+    return answer();
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+const span = (startsAt: string, endsAt: string | null = null) => ({ startsAt, endsAt });
+
+const RUNNING: EventItem = {
+  eventId: 801,
+  name: '가짜 축제 ~첫눈의 약속~',
+  runs: [{ runType: 'first', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') }],
+  bannerUrl: '/images/events/banner/801.webp',
+};
+const JAPAN_ONLY: EventItem = {
+  eventId: 802,
+  name: '가짜 원정',
+  runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
+};
+const PAST = (index: number): EventItem => ({
+  eventId: 700 + index,
+  name: `지난 가짜 이벤트 ${index}`,
+  runs: [
+    {
+      runType: index % 2 === 1 ? 'rerun' : 'first',
+      global: span(
+        `2025-02-${String(index).padStart(2, '0')}T02:00:00Z`,
+        `2025-02-${String(index + 1).padStart(2, '0')}T01:00:00Z`,
+      ),
+    },
+  ],
+});
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-10T03:00:00Z'));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  openAt('/');
+});
+
+const section = (name: string) => screen.getByRole('region', { name });
+const cards = (name: string) => within(section(name)).getAllByRole('listitem');
+
+describe('the list (90.1)', () => {
+  it('shows its title with the beta tag, and the cards in three sections', async () => {
+    openAt('/stories/events');
+    const events = [RUNNING, JAPAN_ONLY, ...Array.from({ length: 13 }, (_, i) => PAST(i + 1))];
+    stubFetch({ '/api/v1/events': () => Response.json({ events }) });
+    render(<App />);
+
+    const main = screen.getByRole('main');
+    const h1 = await within(main).findByRole('heading', { level: 1, name: '이벤트 스토리' });
+    expect(h1.nextElementSibling?.textContent).toBe('beta');
+    expect(document.title).toBe('이벤트 스토리 · 몰루 아카이브');
+    await screen.findByRole('region', { name: '진행 중' });
+    expect(
+      within(main)
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(['진행 중', '예정', '지난 이벤트']);
+
+    // The lone running card: its name on two lines, its period, a link to its page.
+    const now = cards('진행 중');
+    expect(now).toHaveLength(1);
+    expect(section('진행 중').querySelector('.ev-grid.is-lone')).not.toBeNull();
+    expect([...now[0].querySelectorAll('.ev-line')].map((line) => line.textContent)).toEqual([
+      '가짜 축제',
+      '~첫눈의 약속~',
+    ]);
+    expect(now[0].textContent).toContain('12월 3일 ~ 12월 17일');
+    expect(within(now[0]).getByRole('link').getAttribute('href')).toBe('/stories/events/801');
+
+    // Not in Korea yet: 예정 with its Japan start; the fallback card stands in for no picture.
+    const soon = cards('예정')[0];
+    expect(soon.textContent).toContain('예정');
+    expect(soon.textContent).toContain('일본 10월 1일 시작');
+    expect(soon.querySelector('.ev-fallback')?.getAttribute('aria-hidden')).toBe('true');
+
+    // 지난 이벤트: 12, then 더 보기 adds the rest. A rerun says 복각; no card says 신규.
+    expect(cards('지난 이벤트')).toHaveLength(12);
+    expect(cards('지난 이벤트')[0].textContent).toContain('복각');
+    expect(main.textContent).not.toContain('신규');
+    await act(async () => {
+      fireEvent.click(within(main).getByRole('button', { name: '더 보기' }));
+    });
+    expect(cards('지난 이벤트')).toHaveLength(13);
+    expect(within(main).queryByRole('button', { name: '더 보기' })).toBeNull();
+    // The button is gone: the focus goes to the first card it brought (59.1), not to the body.
+    expect(document.activeElement).toBe(within(cards('지난 이벤트')[12]).getByRole('link'));
+    // The foot link is a 44px text action.
+    expect(
+      within(main)
+        .getByRole('link', { name: '보물찾기 시뮬레이터' })
+        .classList.contains('text-action'),
+    ).toBe(true);
+  });
+
+  it('says so when there are no events, and offers 다시 불러오기 on a failure', async () => {
+    openAt('/stories/events');
+    stubFetch({ '/api/v1/events': () => Response.json({ events: [] }) });
+    render(<App />);
+    expect(await screen.findByText('아직 불러온 이벤트가 없습니다.')).toBeTruthy();
+    cleanup();
+
+    openAt('/stories/events');
+    let calls = 0;
+    stubFetch({
+      '/api/v1/events': () => {
+        calls += 1;
+        return calls === 1 ? problem(500) : Response.json({ events: [RUNNING] });
+      },
+    });
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      '이벤트를 불러오지 못했습니다',
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    });
+    expect(await screen.findByRole('region', { name: '진행 중' })).toBeTruthy();
+    // The pressed button is gone: the focus is on the h1, not the body.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+});
+
+const DETAIL: EventDetail = {
+  ...RUNNING,
+  runs: [
+    { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
+    { runType: 'rerun', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') },
+  ],
+  currencies: [
+    {
+      itemId: 10,
+      order: 1,
+      name: null,
+      region: 'jp',
+      list: 'rerun',
+      students: [
+        { studentId: 1, bonusBp: 1000 },
+        { studentId: 2, bonusBp: 2000 },
+      ],
+    },
+    { itemId: 11, order: 2, name: null, region: 'jp', list: 'rerun', students: [] },
+    {
+      itemId: 12,
+      order: 3,
+      name: '가짜 재화',
+      region: 'global',
+      list: 'rerun',
+      students: [{ studentId: 3, bonusBp: 1250 }],
+    },
+  ],
+};
+
+const STUDENTS = {
+  anyReleasedOn: false,
+  students: [
+    { id: 1, name: '하나' },
+    { id: 2, name: '두리' },
+  ],
+};
+
+describe('the event page (90.2, 90.3)', () => {
+  it('shows the head, then each currency with a bonus list and its source line', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+
+    const main = screen.getByRole('main');
+    // By name: while it loads, the page's h1 is 이벤트 스토리.
+    const h1 = await within(main).findByRole('heading', { level: 1, name: '가짜 축제' });
+    // The main name; the subtitle on its own line under the title row (77).
+    expect(h1.textContent).toBe('가짜 축제');
+    expect(h1.getAttribute('title')).toBe('가짜 축제 ~첫눈의 약속~');
+    expect(main.querySelector('p.ev-line.is-sub')?.textContent).toBe('~첫눈의 약속~');
+    expect(h1.nextElementSibling?.textContent).toBe('beta');
+    expect(document.title).toBe('가짜 축제 ~첫눈의 약속~ · 몰루 아카이브');
+    const runs = [...main.querySelectorAll('.ev-runs li')].map((li) => li.textContent);
+    expect(runs).toEqual(['2024년 3월 5일 ~ 3월 19일', '복각2026년 12월 3일 ~ 12월 17일']);
+
+    // The empty currency is not drawn; the others keep their "재화 n" by order.
+    expect(
+      within(main)
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(['재화 1', '가짜 재화']);
+    const first = screen.getByRole('region', { name: '재화 1' });
+    expect(
+      within(first)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['두리+20%', '하나+10%']);
+    expect(first.textContent).toContain('SchaleDB 자료, 일본 서버 목록 기준');
+    const named = screen.getByRole('region', { name: '가짜 재화' });
+    // A student the list lacks: "학생 {ID}".
+    expect(named.textContent).toContain('학생 3+12.5%');
+    expect(named.textContent).toContain('SchaleDB 자료, 한국 서버 기준');
+  });
+
+  it('reloads after a failure and keeps the focus on the h1', async () => {
+    openAt('/stories/events/801');
+    let calls = 0;
+    stubFetch({
+      '/api/v1/events/801': () => {
+        calls += 1;
+        return calls === 1 ? problem(500) : Response.json(DETAIL);
+      },
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      '이벤트를 불러오지 못했습니다',
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }));
+    });
+    const h1 = await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    expect(document.activeElement).toBe(h1);
+  });
+
+  it('says so when no currency has a list', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () => Response.json({ ...DETAIL, currencies: [] }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    expect(await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.')).toBeTruthy();
+  });
+
+  it('sends an unknown event home with the not-found notice', async () => {
+    openAt('/stories/events/999');
+    stubFetch({
+      '/api/v1/events/999': () => problem(404, 'eventNotFound'),
+      '/api/v1/students': () => Response.json(STUDENTS),
+      '/api/v1/home': () => problem(500),
+    });
+    render(<App />);
+    expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
+    expect(window.location.pathname).toBe('/');
+  });
+});

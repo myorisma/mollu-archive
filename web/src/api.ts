@@ -98,6 +98,13 @@ export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
 
+// 이벤트 스토리 (spec 8 `GET /events`, `GET /events/{eventId}`; direction.md 90).
+export type EventItem = components['schemas']['EventItemResponse'];
+export type EventRun = components['schemas']['EventRunResponse'];
+export type EventPeriod = components['schemas']['EventPeriodResponse'];
+export type EventDetail = components['schemas']['EventDetailResponse'];
+export type EventCurrency = components['schemas']['EventCurrencyResponse'];
+
 export type Me = components['schemas']['MeResponse'];
 /** Since when and why the admin suspended the member's writing (spec 11.3). */
 export type WriteSuspension = components['schemas']['WriteSuspensionResponse'];
@@ -316,6 +323,16 @@ export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
 /** What is open in Korea now and what comes next, in three groups (spec 8 `GET /forecast`). */
 export function fetchForecast(signal?: AbortSignal): Promise<Forecast> {
   return getJson<Forecast>('/api/v1/forecast', signal);
+}
+
+/** Every event opened on some server, not-yet-in-Korea first, then the newest Korean start. */
+export function fetchEvents(signal?: AbortSignal): Promise<{ events: EventItem[] }> {
+  return getJson<{ events: EventItem[] }>('/api/v1/events', signal);
+}
+
+/** @throws ApiError 404 `eventNotFound` for an event the list does not have. */
+export function fetchEvent(id: number, signal?: AbortSignal): Promise<EventDetail> {
+  return getJson<EventDetail>(`/api/v1/events/${id}`, signal);
 }
 
 /** This Korean month's birthdays and the latest three Korean notices (spec 8 `GET /home`). */
