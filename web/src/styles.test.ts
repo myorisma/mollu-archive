@@ -656,7 +656,7 @@ describe('the type', () => {
       '.page .sd-gift-grade: var(--size-2xs)',
       '.sd-gift-name: var(--size-2xs)',
       // 내 모집 기록's small muted lines, ticks, chips and tags (direction.md 63.2 to 63.6).
-      '.rr-surface-meta, .rr-quiet, .rr-count: var(--size-2xs)',
+      '.rr-quiet, .rr-count: var(--size-2xs)',
       '.rr-gauge-foot: var(--size-2xs)',
       '.rr-gauge-of: var(--size-2xs)',
       '.rr-ticks: var(--size-2xs)',
@@ -666,7 +666,6 @@ describe('the type', () => {
       '.rr-card-meta: var(--size-2xs)',
       '.rr-pulls: var(--size-2xs)',
       '.rr-result: var(--size-2xs)',
-      '.rr-pick-meta: var(--size-2xs)',
       '.rr-recorded: var(--size-2xs)',
       '.rr-unit: var(--size-2xs)',
       '.rr-label-hint: var(--size-2xs)',
@@ -679,7 +678,6 @@ describe('the type', () => {
       '.rr-stats .rr-stat-pair dt: var(--size-2xs)',
       '.rr-stats .rr-stat-basis: var(--size-2xs)',
       '.rr-stat-star dd::before: var(--size-2xs)',
-      '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
       // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
@@ -1233,6 +1231,8 @@ describe('the rounding (direction.md 4.1)', () => {
     '.rr-chip-face',
     '.rr-pick-face',
     '.rr-warning-mark',
+    // The banner row's drawn radio mark, as the share dialog's (design audit E11).
+    '.rr-pick-dot',
     // The inline "?" and its focus ring (direction.md 70), and the switch knob (72.2).
     '.help-button.is-inline .help-button-face',
     '.help-button.is-inline:focus-visible',
@@ -3238,6 +3238,60 @@ describe('the 모집 form (direction.md 94; design audit 2026-12-24)', () => {
     const checked = box('.rr-pick-row.is-checked');
     expect(checked.block).toBe(rest.block);
     expect(checked.inline).toBe(`calc(${rest.inline} - ${checked.border - rest.border}px)`);
+  });
+
+  it('draws the banner radio and floats the inline bubble on the float shadow (E11)', () => {
+    const input = onlyRule('.rr-pick-row input');
+    expect([input.get('position'), input.get('clip-path')]).toEqual(['absolute', 'inset(50%)']);
+    expect(input.has('accent-color')).toBe(false);
+    expect(onlyRule('.rr-pick-row:has(:focus-visible)').get('outline')).toBe(
+      '2px solid var(--focus)',
+    );
+    expect(onlyRule('.rr-pick-row.is-checked .rr-pick-dot').get('border')).toBe(
+      '6px solid var(--link)',
+    );
+    expect(onlyRule('.inline-help-bubble').get('box-shadow')).toBe('var(--shadow-float)');
+  });
+
+  it('gives the form’s rows and boxes the card radius, not the home panels’ 10px (G11)', () => {
+    for (const selector of ['.rr-pick-row', '.rr-result-box', '.rr-warning', '.rr-notice']) {
+      expect(onlyRule(selector).get('border-radius'), selector).toBe('var(--radius-m)');
+    }
+  });
+
+  it('caps a record card at 50rem (rules §8; F3)', () => {
+    expect(onlyRule('.rr-card').get('max-width')).toBe('50rem');
+    // The cap includes the padding and the border (QA: 834px drawn at 1280).
+    expect(onlyRule('.rr-card').get('box-sizing')).toBe('border-box');
+  });
+
+  it('moves only with no reduced-motion wish; the switch knob at 120ms (G20)', () => {
+    const guard = '@media (prefers-reduced-motion: no-preference)';
+    const moving = RULES.filter(
+      (rule) => /\.rr-/.test(rule.selector) && rule.declarations.has('transition'),
+    );
+    for (const rule of moving) {
+      if (!/^color\b/.test(rule.declarations.get('transition') ?? '')) {
+        expect(rule.within, rule.selector).toContain(guard);
+      }
+    }
+    expect(onlyRule('.rr-switch input::after', [guard]).get('transition')).toBe('transform 120ms');
+  });
+
+  it('sets the banner and part metas at 14px, apart by colour (H3)', () => {
+    for (const selector of ['.rr-pick-meta', '.rr-surface-meta']) {
+      const rule = onlyRule(selector);
+      expect([rule.get('font-size'), rule.get('color')], selector).toEqual([
+        'var(--size-xs)',
+        'var(--ink-muted)',
+      ]);
+    }
+  });
+
+  it('reserves 편집’s 44px in the card head instead of pulling the row up (D6)', () => {
+    const head = onlyRule('.rr-card-head');
+    expect(head.get('min-height')).toBe('44px');
+    expect(head.has('margin-top')).toBe(false);
   });
 
   it('keeps the 스택 gauge in forced colours: the bar an edge, its fill in the text colour (94.2)', () => {
