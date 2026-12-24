@@ -538,8 +538,6 @@ describe('the type', () => {
       '.future-mark: 13px',
       // The 관리 문의 count, 11px Bold (direction.md 66.6).
       '.nav-badge: 11px',
-      // The student detail's variant at 0.75em of the name (direction.md 68.2).
-      '.sd-variant: 0.75em',
       // The record card's text stand-in for the Pick Up! picture, the picture's size (63.4).
       '.rr-pu.is-text: 18px',
       // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
@@ -645,7 +643,15 @@ describe('the type', () => {
       '.mys-import-face-name: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); a gift's name and grade word (68.8).
+      // Redo 3 (68.18, 68.21): the terrain words, the 성장 단계 labels, and a 장비 tile's slot,
+      // name, bonuses and 애용품 note.
+      '.sd-terrain-word: var(--size-2xs)',
       '.sd-costume-name: var(--size-2xs)',
+      '.sd-growth .sd-field-label, .sd-potential-label: var(--size-2xs)',
+      '.sd-item-slot: var(--size-2xs)',
+      '.sd-item-name: var(--size-2xs)',
+      '.sd-item-stat: var(--size-2xs)',
+      '.sd-gear-bond: var(--size-2xs)',
       '.sd-skill-kind: var(--size-2xs)',
       '.page .sd-gift-grade: var(--size-2xs)',
       '.sd-gift-name: var(--size-2xs)',

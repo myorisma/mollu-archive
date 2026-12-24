@@ -1038,6 +1038,7 @@ class BaseDataApiTest : BaseDataDbTest() {
                 "schoolEmblemUrl",
                 "club",
                 "clubName",
+                "familyName",
                 "profile",
                 "alts",
                 "stats",

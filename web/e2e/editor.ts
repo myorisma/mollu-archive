@@ -466,6 +466,7 @@ const NAME_SELECTOR = [
   '.student-name',
   '.growth-name-base',
   '.mys-table-name',
+  '.sd-full',
   '.sd-base',
   '.sd-variant',
   '.rr-name',
@@ -483,7 +484,9 @@ const NAME_SELECTOR = [
   '.account-name',
   '.namecard-name',
   // Headings and the menu's items
-  ':is(h1, h2, h3):not(.read-title)',
+  // The student detail h1 is told by its parts: its name (.sd-full) never wraps, and on the narrow
+  // page its tag may go below the name (68.21).
+  ':is(h1, h2, h3):not(.read-title, .sd-name)',
   '.frame-word',
   // Tags and tabs
   '.plate-tag',

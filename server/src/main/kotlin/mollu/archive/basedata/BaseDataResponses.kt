@@ -110,6 +110,11 @@ data class StudentDetailResponse(
     val club: String?,
     /** The Korean name of [club]; null when the code has no name. */
     val clubName: String?,
+    /**
+     * The family name (`students.family_name`), for the detail heading only: the screen joins it with
+     * the name. Null when the student has none or until the import has it.
+     */
+    val familyName: String?,
     /** Null until the import has the detail. */
     val profile: StudentProfileResponse?,
     /** The student's costumes (`FavorAlts`) in SchaleDB's order; a costume we do not list is left out. */

@@ -107,6 +107,7 @@ class SchaleDbDetailParserTest {
                 // 9 is no aptitude: none.
                 indoorAdaptation = null,
                 favorAlts = listOf(91002, 91003),
+                familyName = "가짜성",
                 detail =
                     StudentDetail(
                         stats =
@@ -215,6 +216,7 @@ class SchaleDbDetailParserTest {
                 outdoorAdaptation = null,
                 indoorAdaptation = null,
                 favorAlts = emptyList(),
+                familyName = null,
                 detail =
                     StudentDetail(
                         stats =
@@ -258,6 +260,14 @@ class SchaleDbDetailParserTest {
             ),
             detail,
         )
+    }
+
+    @Test
+    fun `a blank FamilyName is none, as a missing one, and the student still imports`() {
+        val data = parse()
+
+        assertNull(data.detailOf(91003).familyName)
+        assertNull(data.detailOf(91002).familyName)
     }
 
     @Test

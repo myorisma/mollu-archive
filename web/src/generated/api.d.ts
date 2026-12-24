@@ -2806,6 +2806,7 @@ export interface components {
             defenseType: "light" | "heavy" | "special" | "elastic" | "composite";
             equipment: components["schemas"]["EquipmentSlotResponse"][];
             exTags: components["schemas"]["StudentExTag"][];
+            familyName?: string | null;
             favoriteGifts: components["schemas"]["FavoriteGiftResponse"][];
             /** Format: int32 */
             formNo?: number | null;

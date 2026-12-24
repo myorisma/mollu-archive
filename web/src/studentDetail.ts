@@ -58,20 +58,50 @@ export function aliasLine(aliases: readonly string[]): { shown: string[]; more: 
   return { shown: aliases.slice(0, 8), more: Math.max(0, aliases.length - 8) };
 }
 
-export type PictureView = 'upper' | 'full';
-
 /**
- * The picture to draw (5.11, decision 5, plan 5.3): the chosen one when both are there, with the
- * switch; else the one there is, with no switch; else none. A picture that failed to load counts as
- * not there.
+ * The h1's name (68.21): "{familyName} {name}", or the name alone for a student without a family
+ * name or whose name already starts with it (a guard for a name that holds both).
  */
-export function pictureView(
-  chosen: PictureView,
-  upper: boolean,
-  full: boolean,
-): { view: PictureView | null; both: boolean } {
-  if (upper && full) return { view: chosen, both: true };
-  return { view: upper ? 'upper' : full ? 'full' : null, both: false };
+export function fullName(student: Pick<StudentDetail, 'name' | 'familyName'>): string {
+  const family = student.familyName;
+  if (!family || student.name.startsWith(`${family} `)) return student.name;
+  return `${family} ${student.name}`;
+}
+
+/** The 예정 line's day (68.21): "1월 14일" of a stored release day (no year), else null. */
+export function soonDate(releasedOn: string | null | undefined): string | null {
+  const day = releasedOn?.match(/^\d{4}-(\d{2})-(\d{2})$/);
+  return day ? `${Number(day[1])}월 ${Number(day[2])}일` : null;
+}
+
+/** The club to show: none for a missing name or the data's "없음". */
+export function clubShown(clubName: string | null | undefined): string | null {
+  return clubName && clubName !== '없음' ? clubName : null;
+}
+
+/** Our own colour of each school (68.17), not an official one; ETC's for any other code. */
+const SCHOOL_COLOURS: Readonly<Record<string, string>> = {
+  Abydos: 'abydos',
+  Gehenna: 'gehenna',
+  Millennium: 'millennium',
+  Trinity: 'trinity',
+  Hyakkiyako: 'hyakkiyako',
+  Shanhaijing: 'shanhaijing',
+  RedWinter: 'redwinter',
+  Valkyrie: 'valkyrie',
+  SRT: 'srt',
+  Arius: 'arius',
+  Highlander: 'highlander',
+  WildHunt: 'wildhunt',
+  Odyssey: 'odyssey',
+  Tokiwadai: 'tokiwadai',
+  Sakugawa: 'sakugawa',
+};
+
+/** The school's colour token for the 전신 frame's wash and the 프로필 emblem (68.17, 68.19). */
+export function schoolColour(code: string | null | undefined): string {
+  const name = code != null && Object.hasOwn(SCHOOL_COLOURS, code) ? SCHOOL_COLOURS[code] : 'etc';
+  return `var(--school-${name})`;
 }
 
 export type FormPart = {

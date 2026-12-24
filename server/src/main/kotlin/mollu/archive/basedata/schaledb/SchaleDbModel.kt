@@ -156,6 +156,8 @@ data class SchaleDbStudentDetail(
     val indoorAdaptation: Int?,
     /** `FavorAlts`, the costume ids, in SchaleDB's order. */
     val favorAlts: List<Int>,
+    /** `FamilyName` (`students.family_name`); null when missing or blank, as `DevName` is read. */
+    val familyName: String?,
     val detail: StudentDetail,
 )
 

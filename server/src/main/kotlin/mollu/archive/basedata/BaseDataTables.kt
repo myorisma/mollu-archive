@@ -145,6 +145,7 @@ internal data class StudentDetailRow(
     val outdoorAdaptation: Int?,
     val indoorAdaptation: Int?,
     val favorAlts: List<Int>?,
+    val familyName: String?,
     /** Null when there is none yet or it no longer reads through [StudentDetailJson]. */
     val detail: StudentDetail?,
 )
@@ -404,6 +405,7 @@ internal class BaseDataTables(
                 STUDENTS.OUTDOOR_ADAPTATION,
                 STUDENTS.INDOOR_ADAPTATION,
                 STUDENTS.FAVOR_ALTS,
+                STUDENTS.FAMILY_NAME,
                 STUDENTS.DETAIL,
             ).from(STUDENTS)
             .where(STUDENTS.ORIGIN.eq(Origin.SCHALEDB))
@@ -418,8 +420,9 @@ internal class BaseDataTables(
                         outdoorAdaptation = r.value6()?.toInt(),
                         indoorAdaptation = r.value7()?.toInt(),
                         favorAlts = r.value8()?.map { it!! },
+                        familyName = r.value9(),
                         detail =
-                            r.value9()?.let {
+                            r.value10()?.let {
                                 try {
                                     StudentDetailJson.read(it.data())
                                 } catch (_: JacksonException) {
@@ -444,6 +447,7 @@ internal class BaseDataTables(
                         .set(STUDENTS.OUTDOOR_ADAPTATION, row.outdoorAdaptation?.toShort())
                         .set(STUDENTS.INDOOR_ADAPTATION, row.indoorAdaptation?.toShort())
                         .set(STUDENTS.FAVOR_ALTS, row.favorAlts?.map<Int, Int?> { it }?.toTypedArray())
+                        .set(STUDENTS.FAMILY_NAME, row.familyName)
                         .set(STUDENTS.DETAIL, row.detail?.let { JSON.valueOf(StudentDetailJson.write(it)) })
                         .where(STUDENTS.ID.eq(id))
                 },

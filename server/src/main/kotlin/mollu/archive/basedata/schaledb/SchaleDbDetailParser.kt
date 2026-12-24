@@ -102,6 +102,7 @@ internal class SchaleDbDetailParser(
             outdoorAdaptation = node.adaptation("OutdoorBattleAdaptation"),
             indoorAdaptation = node.adaptation("IndoorBattleAdaptation"),
             favorAlts = node.field("FavorAlts").ints().distinct(),
+            familyName = node.text("FamilyName", MAX_FAMILY_NAME),
             detail =
                 StudentDetail(
                     stats = node.stats(),
@@ -435,6 +436,9 @@ internal class SchaleDbDetailParser(
         private const val MAX_SCHOOL = 32
         private const val MAX_CLUB = 64
         private const val MAX_WEAPON_TYPE = 16
+
+        /** `students.family_name` (V73). */
+        private const val MAX_FAMILY_NAME = 100
 
         /** A code such as an icon name. */
         private const val MAX_CODE = 100
