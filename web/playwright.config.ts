@@ -150,6 +150,9 @@ const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
 /** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
 const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 
+/** The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too. */
+const NEWS_TAG = /[\\/]news-update-tag\.spec\.ts$/;
+
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;
 
@@ -210,6 +213,7 @@ export default defineConfig({
         HOME,
         FONT_METRICS,
         TAG_COLOURS,
+        NEWS_TAG,
         COUPONS,
       ],
     },
