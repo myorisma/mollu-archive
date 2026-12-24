@@ -3,7 +3,7 @@
 # ui/class/, ui/sprite/, ui/coming-soon/, ui/gacha/, ui/gift-grade/, brand/, bosses/banner/, bosses/banner-insane/, bosses/lobby-bg/,
 # events/banner/, events/enter/, events/main/, events/logo/, events/key-art/, multi-floor-raids/,
 # enemies/drill/, ui/timeattack-rules/, ui/arena-maps/, stories/main-volume/, stories/main-chapter/, ui/school/, students/weapon/,
-# students/skill-icon/, items/equipment/, items/gear/, items/gift/, coupons/picture/, user/card-pictures/), and only the prefixes the screen uses are
+# students/skill-icon/, items/equipment/, items/gear/, items/gift/, coupons/picture/, ui/stack-help/, items/currency/, user/card-pictures/), and only the prefixes the screen uses are
 # served (local.asset_served_prefixes). Every key carries a content hash and is never rewritten, so
 # objects are cached for a year. Card pictures (user/card-pictures/) are the exception: members
 # upload them, their keys are random, and they are cached for a day (the objects' own Cache-Control).
@@ -52,7 +52,8 @@ locals {
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
   # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
-  # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture).
+  # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture; ui/stack-help/
+  # and items/currency/ by hand, one file at a time after the user's OK, spec 11.1).
   asset_read_only_prefixes = [
     "ui/class/",
     "ui/sprite/",
@@ -81,6 +82,8 @@ locals {
     "items/gear/",
     "items/gift/",
     "coupons/picture/",
+    "ui/stack-help/",
+    "items/currency/",
   ]
 
   # Prefixes CloudFront may read (the bucket policy below), that is, what has a public address.
@@ -121,6 +124,8 @@ locals {
     "items/gear/",
     "items/gift/",
     "coupons/picture/",
+    "ui/stack-help/",
+    "items/currency/",
     "user/card-pictures/",
     "errors/",
   ]
