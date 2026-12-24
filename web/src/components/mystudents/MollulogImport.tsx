@@ -5,6 +5,7 @@ import {
   type ImportChange,
   type ImportValue,
   importPreview,
+  keepLine,
   type MollulogError,
   type MollulogStudents,
   readMollulog,
@@ -221,11 +222,14 @@ function PreviewStep({
     keepLower,
   );
   const writing = [...updates, ...adds].filter(({ student }) => !unticked.has(student.id));
-  // The 「비움」 tags of the ticked rows; a new face shows no values, so none of its own.
-  const emptied = updates
-    .filter(({ student }) => !unticked.has(student.id))
-    .flatMap(({ values }) => values)
-    .filter(({ kind }) => kind === 'emptied').length;
+  // The 「비움」 tags of the ticked rows, and the values a ticked new face leaves empty (it shows none).
+  const ticked = (items: readonly ImportChange[]) =>
+    items.filter(({ student }) => !unticked.has(student.id));
+  const emptied =
+    ticked(updates)
+      .flatMap(({ values }) => values)
+      .filter(({ kind }) => kind === 'emptied').length +
+    ticked(adds).reduce((sum, change) => sum + change.emptied, 0);
   const nothing = updates.length + adds.length === 0;
   // While a table save is out, what it saves is not known yet.
   const held = busy || table.saving || writing.length === 0;
@@ -262,9 +266,7 @@ function PreviewStep({
     }
   }
 
-  const lowerLine = `${lower.students}명의 값 ${lower.values}개가 몰루로그 쪽이 더 낮습니다.${
-    keepLower && lower.only > 0 ? ` 낮아지는 값만 있는 ${lower.only}명은 그대로 둡니다.` : ''
-  }`;
+  const lowerLine = keepLine(lower, keepLower);
   const unsavedShown = unsaved > 0 && !table.saving;
 
   return (

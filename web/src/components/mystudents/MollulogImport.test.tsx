@@ -248,6 +248,9 @@ describe('몰루로그에서 가져오기 (direction.md 67.4, 93)', () => {
       [NAMES]: list(['91', '92', '93'].map((uid) => ({ studentUid: uid, name: `새 학생${uid}` }))),
     });
     await read();
+    // On, ours stays where theirs does not fit: no row is left. Off, it is emptied.
+    expect(within(dialog()).queryByRole('list', { name: '바뀌는 학생' })).toBeNull();
+    fireEvent.click(box('낮아지는 값은 지금 값 유지'));
     // 「—」 for the eye, 「없음」 for the ear, and the 비움 tag.
     expect(rows()).toEqual(['아루 가져오기레벨 80 → —없음 비움']);
     const empties = '값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).';
@@ -263,6 +266,43 @@ describe('몰루로그에서 가져오기 (direction.md 67.4, 93)', () => {
     expect(line()).toBe(start);
     // Not imported: nothing of that student is emptied.
     fireEvent.click(box('아루 가져오기'));
+    expect(within(dialog()).queryByText(/비워 두고/)).toBeNull();
+  });
+
+  it('keeps and writes our equipment over Mollulog 0 in its first slot, the switch on', async () => {
+    const mine = [{ ...OURS[0], spec: { star: 5, level: 80, equipmentTiers: [10, 10, 10] } }];
+    const server = await open({
+      'GET /api/v1/me/students': () => Response.json({ students: mine }),
+      [MINE]: list([theirs('10', { level: 90, equip1: 0, equip2: 10, equip3: 10 })]),
+      'PUT /api/v1/me/students': () => Response.json({ students: mine }),
+    });
+    await read();
+    expect(within(dialog()).queryByText('비움')).toBeNull();
+    expect(within(dialog()).queryByText(/비워 두고/)).toBeNull();
+    await press('1명 가져오기');
+    expect(puts(server)).toEqual([
+      [{ studentId: 10, spec: { star: 5, level: 90, equipmentTiers: [10, 10, 10] } }],
+    ]);
+  });
+
+  it('empties none of our equipment for a lower level and Mollulog 0, the switch on', async () => {
+    const mine = [{ ...OURS[0], spec: { star: 5, level: 90, equipmentTiers: [10, 10, 10] } }];
+    const server = await open({
+      'GET /api/v1/me/students': () => Response.json({ students: mine }),
+      [MINE]: list([theirs('10', { level: 85, equip1: 0, equip2: 10, equip3: 10 })]),
+    });
+    await read();
+    expect(within(dialog()).queryByText('비움')).toBeNull();
+    expect(within(dialog()).getByText('바뀌는 학생이 없습니다.')).toBeTruthy();
+    expect(server.requests().some((each) => each.startsWith('PUT'))).toBe(false);
+  });
+
+  it('counts the values a new face leaves empty, while it is ticked', async () => {
+    await open({ [MINE]: list([theirs('20', { level: 95 })]) });
+    await read();
+    const empties = '값 1개는 비워 두고 가져옵니다(위 목록의 「비움」).';
+    expect(within(dialog()).getByText(empties)).toBeTruthy();
+    fireEvent.click(box('히나 가져오기'));
     expect(within(dialog()).queryByText(/비워 두고/)).toBeNull();
   });
 
