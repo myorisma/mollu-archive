@@ -1,0 +1,75 @@
+import { expect, type Page, test } from '@playwright/test';
+import { expectFits } from './editor';
+import { serve } from './raids-data';
+
+// Each season row's Japan and Korean dates on both 시즌·보스 정보 pages (direction.md 88.6): the
+// Korean run first, the 예정 tag when it is a confirmed run ahead, 「예상」 after a forecast date,
+// nothing once it has started; the Japan run on a second line whenever the season has one. Made-up
+// seasons (raids-data.ts) on a clock of 2026-12-18 (KST).
+
+const main = (page: Page) => page.getByRole('main');
+const rows = (page: Page, name: string) =>
+  main(page).getByRole('region', { name }).locator('.raid-row');
+
+for (const width of [390, 1280]) {
+  test(`the list shows each season's Korean and Japan dates at ${width}`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/raids');
+
+    // Open now, Korea only: the Korean dates, no mark, no Japan line.
+    const now = rows(page, '진행 중').first();
+    await expect(now.locator('.raid-date')).toHaveText('한국12.15 ~ 12.22');
+    await expect(now.locator('.raid-jp')).toHaveCount(0);
+
+    // A confirmed Korean run ahead has the 예정 tag only; the forecast also says 예상.
+    const [confirmed, forecast] = [rows(page, '예정').nth(0), rows(page, '예정').nth(1)];
+    await expect(confirmed.locator('.raid-kind')).toContainText('예정');
+    await expect(confirmed.locator('.raid-date')).toHaveText('한국2027.01.05 ~ 01.12');
+    await expect(confirmed.locator('.raid-jp')).toHaveText('일본 09.01 ~ 09.08');
+    await expect(forecast.locator('.raid-date')).toHaveText('한국2027.02.04 ~ 02.10예상');
+    await expect(forecast.locator('.raid-jp')).toHaveText('일본 10.01 ~ 10.08');
+
+    // A past season shows its Japan run too, and no mark.
+    const past = rows(page, '지난 시즌').first();
+    await expect(past.locator('.raid-date')).toHaveText(/^한국\d{4}\.\d{2}\.\d{2} ~ \d{2}\.\d{2}$/);
+    await expect(past.locator('.raid-jp')).toHaveText(/^일본 \d{4}\.\d{2}\.\d{2} ~ \d{2}\.\d{2}$/);
+
+    await expectFits(page, width, `/raids dates ${width}`, { axe: false });
+  });
+
+  test(`a boss page shows its seasons' Korean and Japan dates at ${width}`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/raids/kaiten');
+    // One dated list, newest first, no tactic link in it (88.6 "Boss page layout").
+    const seasons = main(page).locator('.raid-seasons');
+    const items = seasons.locator('ol > li');
+    await expect(items).toHaveCount(9);
+    await expect(seasons.getByRole('link')).toHaveCount(0);
+    // The confirmed run ahead: the 예정 tag, the start's year always, no 예상.
+    const ahead = items.first();
+    await expect(ahead).toContainText('예정');
+    await expect(ahead.locator('.raid-dated-jp')).toHaveText('일본2026.09.01 ~ 09.08');
+    await expect(ahead.locator('.raid-dated-kr')).toHaveText('한국2027.01.05 ~ 01.12');
+    // Each date range is one unbroken line.
+    for (const date of await seasons.locator('.raid-dated-date').all()) {
+      const box = await date.boundingBox();
+      expect(box?.height ?? 0).toBeLessThan(30);
+    }
+    // From 44rem of the section: the header row, each row one line; below it the labels show.
+    const wide = (await seasons.evaluate((e) => e.clientWidth)) >= 44 * 16;
+    await expect(seasons.locator('.raid-dated-head')).toBeVisible({ visible: wide });
+    const label = ahead.locator('.raid-dated-label').first();
+    expect(await label.evaluate((e) => e.getBoundingClientRect().width > 1)).toBe(!wide);
+    if (wide) expect((await ahead.boundingBox())?.height ?? 0).toBeLessThanOrEqual(48);
+    await expectFits(page, width, `/raids/kaiten dates ${width}`, { axe: false });
+
+    // A forecast on the boss page: dashed, no number, 예상 after the Korean date.
+    await page.goto('/raids/shirokuro');
+    const forecast = main(page).locator('.raid-seasons ol > li.is-forecast');
+    await expect(forecast).toHaveCount(1);
+    await expect(forecast.locator('.raid-dated-kr')).toHaveText('한국2027.02.04 ~ 02.10예상');
+    await expect(forecast).toHaveCSS('border-top-style', 'dashed');
+  });
+}
