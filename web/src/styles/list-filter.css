@@ -112,15 +112,17 @@
   font-size: var(--size-xs);
 }
 
-/* The panel: a raised surface (.surface, direction.md 51.1). */
+/* The panel: a raised surface (.surface, direction.md 51.1). Spacing that meets a control's box
+   gives back --plate-give (the stack rule, direction.md 96.3; tokens.css). */
 .filter {
   margin-top: var(--space-4);
+  padding-bottom: calc(var(--space-4) - var(--plate-give));
 }
 
 .filter-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
+  gap: calc(var(--space-3) - var(--plate-give)) var(--space-4);
 }
 
 .filter-sep {
@@ -136,7 +138,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-3);
-  margin-top: var(--space-4);
+  margin-top: calc(var(--space-4) - 2 * var(--plate-give));
 }
 
 .filter-detail-bar > .filter-sep {
@@ -235,7 +237,7 @@
 }
 
 .filter-detail {
-  margin-top: var(--space-4);
+  margin-top: calc(var(--space-4) - 2 * var(--plate-give));
 }
 
 .filter-detail[hidden] {
@@ -249,6 +251,11 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* In the panel the name meets the box: its 4px gap is given back. */
+.filter :is(.mini-field, .segment-field) {
+  gap: 0;
 }
 
 .list-bar .segment-field {
@@ -288,7 +295,7 @@
   box-sizing: border-box;
   min-width: 8rem;
   max-width: 100%;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 calc(var(--space-3) + 12px + var(--space-2)) 0 16px;
   font-size: var(--size-xs);
   font-weight: 700;
@@ -422,7 +429,7 @@
 }
 
 .filter-section + .filter-section {
-  margin-top: var(--space-3);
+  margin-top: var(--control-stack-gap);
 }
 
 /* "등급 맞추기": the buttons as wide as their words, not the row (a column flex stretches them). */
@@ -523,7 +530,7 @@
 
 .filter-fold > .filter {
   margin: 0;
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-4) calc(var(--space-4) - var(--plate-give));
   border: 0;
   border-top: 2px dotted var(--line);
   border-radius: 0 0 var(--radius-surface) var(--radius-surface);
@@ -533,7 +540,15 @@
 
 .filter-fold .filter-section {
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  gap: 0;
+}
+
+.filter-fold .filter-section + .filter-section {
+  margin-top: calc(var(--space-3) - var(--plate-give));
+}
+
+.filter-fold .filter-detail {
+  margin-top: calc(var(--space-4) - var(--plate-give));
 }
 
 .filter-fold .filter-section > .filter-label {

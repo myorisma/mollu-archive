@@ -282,7 +282,7 @@
 .edit-pair::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: var(--plate-inset) 0;
   border-radius: 6px;
   transform: skewX(-10deg);
 }
@@ -290,7 +290,7 @@
 .edit-pair::before {
   z-index: -1;
   background: linear-gradient(to bottom, var(--popup-top), var(--popup-bottom));
-  box-shadow: 0 3px 0 var(--button-drop);
+  box-shadow: 0 var(--control-foot) 0 var(--button-drop);
 }
 
 .edit-pair::after {
@@ -342,8 +342,8 @@
 .edit-pair > * + *::after {
   content: "";
   position: absolute;
-  top: 9px;
-  bottom: 9px;
+  top: calc(var(--plate-inset) + 9px);
+  bottom: calc(var(--plate-inset) + 9px);
   left: 0;
   z-index: 1;
   border-inline-start: 1px solid var(--pair-divider);
@@ -372,9 +372,9 @@
   }
 }
 
-/* Pressed, 저장 sinks onto its drop: 2px down, the band 3px to 1px, the yellow a step deeper. */
+/* Pressed, 저장 sinks onto its drop: 1px down, the band 2px to 1px, the yellow a step deeper. */
 .editor-actions .editor-save:not([aria-disabled="true"]):active {
-  transform: translateY(2px);
+  transform: translateY(1px);
 }
 
 .editor-actions .editor-save:not([aria-disabled="true"]):active::before {

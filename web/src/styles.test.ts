@@ -1760,7 +1760,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     expect(onlyRule('.season-picker .boss-picker-anchor').get('width')).toBe('100%');
     const box = onlyRule('.season-picker .boss-picker-box');
     expect(['min-height', 'padding', 'background'].map((name) => box.get(name))).toEqual([
-      '2.75rem',
+      'var(--control-hit)',
       '0 2.5rem 0 0.75rem',
       undefined,
     ]);
@@ -2042,7 +2042,7 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
 
   it('makes every condition box 44px at every width', () => {
     for (const selector of BOXES) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-hit)');
       const narrower = RULES.filter(
         (rule) =>
           rule.selector === selector &&
@@ -2053,10 +2053,10 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
     }
     // The shared controls are 44px in a filter and outside it (51.2c).
     for (const selector of ['.dropdown-box', '.segments.is-plate > .segment', '.ig-field']) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-hit)');
     }
     // The boss box is that tall and no taller: one name line, no block padding.
-    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('2.75rem');
+    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('var(--control-hit)');
   });
 
   it('makes the boss box 240px with a small picture, its open list still 384px (40.1b)', () => {
@@ -2422,7 +2422,7 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     expect(['box-shadow', 'background', 'padding'].map((n) => inner.get(n))).toEqual([
       'none',
       'none',
-      'var(--space-4)',
+      'var(--space-4) var(--space-4) calc(var(--space-4) - var(--plate-give))',
     ]);
   });
 });
@@ -2580,7 +2580,7 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--sub-plate)',
       '6px',
       'skewx(-10deg)',
-      'var(--plate-edge), 0 3px 0 var(--sub-drop)',
+      'var(--plate-edge), 0 var(--control-foot) 0 var(--sub-drop)',
     ]);
     // In :where(), as the hover is: in the shell rule it would outrank the hover and hide it.
     expect(onlyRule(SHELL).has('--plate-edge')).toBe(false);
@@ -2630,10 +2630,13 @@ describe('the input family (direction.md 51.2)', () => {
       'nowrap',
     ]);
     expect(onlyRule('.segments.is-plate > .segment + .segment::after').get('inset-block')).toBe(
-      '10px',
+      'calc(var(--plate-inset) + 8px)',
     );
     const pressed = onlyRule('.segments.is-plate > .segment::before');
-    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual(['4px 3px', '4px']);
+    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual([
+      'calc(var(--plate-inset) + 3px) 3px',
+      '4px',
+    ]);
     expect(onlyRule('.segments.is-plate > .segment.is-on::before').get('background')).toBe(
       'var(--part-fill, #2d4664)',
     );
@@ -2655,7 +2658,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
         (name) => field.get(name),
       ),
     ).toEqual([
-      '2.75rem',
+      'var(--control-hit)',
       '16px 14px',
       '24rem',
       'var(--sub-plate)',
@@ -2667,7 +2670,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
     ).toEqual([
       '6px',
       'var(--ig-field-plate)',
-      'var(--ig-field-edge), 0 3px 0 var(--sub-drop)',
+      'var(--ig-field-edge), 0 var(--control-foot) 0 var(--sub-drop)',
       'skewx(-10deg)',
     ]);
     // The plate stays light in both themes, as ig-sub does.
@@ -2749,7 +2752,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
     expect(['--ig-field-slant', 'max-width', 'filter'].map((name) => multi.get(name))).toEqual([
       'polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)',
       'none',
-      'drop-shadow(0 3px 0 var(--sub-drop))',
+      'drop-shadow(0 var(--control-foot) 0 var(--sub-drop))',
     ]);
     expect(onlyRule('.ig-field.is-multi::before').get('background')).toBe('var(--ig-field-out)');
     expect(onlyRule('.ig-field.is-multi > .ig-field-ring').get('inset')).toBe('var(--ig-field-a)');
@@ -3257,5 +3260,100 @@ describe('the design follow-ups of 2026-12-24', () => {
         'display',
       ),
     ).toBe('none');
+  });
+});
+
+// One control height (direction.md 96): a 44px press box, a 36px plate drawn inside it on a 2px
+// foot; 16px words on action buttons and fields, 14px on filter parts; the stack rule's 4px.
+describe('one control height (direction.md 96)', () => {
+  const FAMILY = ':is(.ig-sub, .ig-ok, .ig-final, .ig-danger)';
+
+  it('has one press box, one plate height, the foot and the stack tokens', () => {
+    expect(
+      [
+        '--control-hit',
+        '--control-h',
+        '--control-foot',
+        '--plate-inset',
+        '--control-stack-gap',
+        '--plate-give',
+      ].map((name) => ROOT.get(name)),
+    ).toEqual([
+      '2.75rem',
+      '2.25rem',
+      '2px',
+      'calc((var(--control-hit) - var(--control-h)) / 2)',
+      '4px',
+      'var(--plate-inset)',
+    ]);
+  });
+
+  it('draws the game buttons 36px in the 44px box with 16px words, the filter ones 14px', () => {
+    const base = onlyRule('.ig-sub, .ig-ok, .ig-final, .ig-danger');
+    expect(
+      ['min-height', 'min-width', 'padding', 'font-size', '--ig-drop'].map((name) => base.get(name)),
+    ).toEqual([
+      'var(--control-hit)',
+      '6.5rem',
+      '0 20px',
+      'var(--size-sm)',
+      '0 var(--control-foot) 0 var(--sub-drop)',
+    ]);
+    expect(onlyRule(`${FAMILY}::before, ${FAMILY}::after`).get('inset')).toBe('var(--plate-inset) 0');
+    const filter = onlyRule('.ig-sub.is-filter');
+    expect([filter.get('min-height'), filter.get('font-size')]).toEqual([
+      'var(--control-hit)',
+      'var(--size-xs)',
+    ]);
+    // The 34px compact size stays until the user picks the fold (96.3).
+    expect(onlyRule(`${FAMILY}.is-compact::before, ${FAMILY}.is-compact::after`).get('inset-block')).toBe(
+      '5px',
+    );
+  });
+
+  it('draws the field, the popup button and the plate pickers 36px inside their 44px box', () => {
+    expect(onlyRule('.ig-field::before').get('inset')).toBe('var(--plate-inset) 0');
+    expect(onlyRule('.ig-field-input').get('height')).toBe('var(--control-hit)');
+    expect(onlyRule('.ig-field-input').get('font-size')).toBe('var(--size-sm)');
+    const popup = onlyRule('.popup-button::before');
+    expect([popup.get('inset'), popup.get('box-shadow')]).toEqual([
+      'var(--plate-inset) 0',
+      'inset 0 0 0 1px var(--popup-edge), 0 var(--control-foot) 0 var(--button-drop)',
+    ]);
+    expect(onlyRule('.edit-pair::before, .edit-pair::after').get('inset')).toBe(
+      'var(--plate-inset) 0',
+    );
+    expect(
+      onlyRule(
+        ':is(.segments.is-plate, .dropdown-box, .filter-boss .boss-picker-box, .season-picker .boss-picker-box)::before',
+      ).get('inset-block'),
+    ).toBe('var(--plate-inset)');
+    // The form's boss box keeps its own height and full plate (not decided in 96).
+    expect(onlyRule('.boss-picker-box').get('min-height')).toBe('4rem');
+    // The filter's boss picture is as tall as the plate.
+    expect(onlyRule('.filter-boss .boss-picker-box .boss-row-banner').get('height')).toBe(
+      'var(--control-h)',
+    );
+  });
+
+  it('gives back the plate inset where filter spacing meets a box (the stack rule, 96.3)', () => {
+    expect(onlyRule('.filter').get('padding-bottom')).toBe(
+      'calc(var(--space-4) - var(--plate-give))',
+    );
+    expect(onlyRule('.filter-row').get('gap')).toBe(
+      'calc(var(--space-3) - var(--plate-give)) var(--space-4)',
+    );
+    for (const selector of ['.filter-detail-bar', '.filter-detail']) {
+      expect(onlyRule(selector).get('margin-top'), selector).toBe(
+        'calc(var(--space-4) - 2 * var(--plate-give))',
+      );
+    }
+    expect(onlyRule('.filter :is(.mini-field, .segment-field)').get('gap')).toBe('0');
+    expect(onlyRule('.filter-section + .filter-section').get('margin-top')).toBe(
+      'var(--control-stack-gap)',
+    );
+    expect(onlyRule('.filter-fold .filter-detail').get('margin-top')).toBe(
+      'calc(var(--space-4) - var(--plate-give))',
+    );
   });
 });

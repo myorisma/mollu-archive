@@ -208,21 +208,22 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 24rem;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding-inline: 16px 14px;
   color: var(--sub-ink);
 }
 
+/* The plate is drawn --control-h tall inside the 44px box (direction.md 96.1). */
 .ig-field::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: var(--plate-inset) 0;
   z-index: -1;
   border-radius: 6px;
   background: var(--ig-field-plate);
   box-shadow:
     var(--ig-field-edge),
-    0 3px 0 var(--sub-drop);
+    0 var(--control-foot) 0 var(--sub-drop);
   transform: skewX(-10deg);
 }
 
@@ -272,7 +273,7 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 2.75rem;
+  height: var(--control-hit);
   margin: 0;
   padding: 0;
   border: 0;
@@ -363,7 +364,7 @@
   max-width: none;
   min-height: 0;
   padding: 0;
-  filter: drop-shadow(0 3px 0 var(--sub-drop));
+  filter: drop-shadow(0 var(--control-foot) 0 var(--sub-drop));
 }
 
 .ig-field.is-multi::before,
