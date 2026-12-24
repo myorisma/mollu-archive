@@ -123,6 +123,24 @@ test('registers a picture with 그림 등록, saves, and shows the thumbnail aft
   await expect(thumbnail(page)).toBeVisible();
 });
 
+test('the paste hint fits its slot on one line', async ({ page, context }) => {
+  await openCard(page, context);
+  const hint = slot(page).locator('.picture-hint');
+  if ((await hint.count()) === 0) return;
+  const lines = await hint.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  });
+  expect(lines).toBe(1);
+  const inside = await hint.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const frame = element.closest('.picture-slot')?.getBoundingClientRect();
+    return frame !== undefined && rect.left >= frame.left && rect.right <= frame.right;
+  });
+  expect(inside).toBe(true);
+});
+
 test('registers a picture pasted with Ctrl+V on the chosen card', async ({ page, context }) => {
   await openCard(page, context);
   const uploaded = page.waitForResponse(
