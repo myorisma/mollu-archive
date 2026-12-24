@@ -3291,7 +3291,9 @@ describe('one control height (direction.md 96)', () => {
   it('draws the game buttons 36px in the 44px box with 16px words, the filter ones 14px', () => {
     const base = onlyRule('.ig-sub, .ig-ok, .ig-final, .ig-danger');
     expect(
-      ['min-height', 'min-width', 'padding', 'font-size', '--ig-drop'].map((name) => base.get(name)),
+      ['min-height', 'min-width', 'padding', 'font-size', '--ig-drop'].map((name) =>
+        base.get(name),
+      ),
     ).toEqual([
       'var(--control-hit)',
       '6.5rem',
@@ -3299,16 +3301,18 @@ describe('one control height (direction.md 96)', () => {
       'var(--size-sm)',
       '0 var(--control-foot) 0 var(--sub-drop)',
     ]);
-    expect(onlyRule(`${FAMILY}::before, ${FAMILY}::after`).get('inset')).toBe('var(--plate-inset) 0');
+    expect(onlyRule(`${FAMILY}::before, ${FAMILY}::after`).get('inset')).toBe(
+      'var(--plate-inset) 0',
+    );
     const filter = onlyRule('.ig-sub.is-filter');
     expect([filter.get('min-height'), filter.get('font-size')]).toEqual([
       'var(--control-hit)',
       'var(--size-xs)',
     ]);
     // The 34px compact size stays until the user picks the fold (96.3).
-    expect(onlyRule(`${FAMILY}.is-compact::before, ${FAMILY}.is-compact::after`).get('inset-block')).toBe(
-      '5px',
-    );
+    expect(
+      onlyRule(`${FAMILY}.is-compact::before, ${FAMILY}.is-compact::after`).get('inset-block'),
+    ).toBe('5px');
   });
 
   it('draws the field, the popup button and the plate pickers 36px inside their 44px box', () => {

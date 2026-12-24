@@ -74,9 +74,9 @@ for (const width of [390, 1440]) {
     const part = main.getByRole('group', { name: '콘텐츠' }).getByRole('button').first();
     expect(await wordSize(part)).toBe('14px');
     expect((await part.boundingBox())?.height).toBeCloseTo(44, 1);
-    expect(
-      await part.evaluate((element) => getComputedStyle(element, '::before').height),
-    ).toBe('30px');
+    expect(await part.evaluate((element) => getComputedStyle(element, '::before').height)).toBe(
+      '30px',
+    );
 
     // The field: the picker's search, 16px words on the same 36px plate.
     if ((await detail.getAttribute('aria-expanded')) !== 'true') await detail.click();
@@ -102,25 +102,28 @@ test('stacked filter fields keep a 12px gap under each plate and 4px over it, at
   page,
 }) => {
   await openFilter(page, 390);
-  const gaps = await page.locator('main .filter-row').first().evaluate((row) => {
-    const plateOf = (item: Element) => {
-      const plate = item.querySelector('.dropdown-box, .boss-picker-box, .segments.is-plate');
-      if (!plate) return null;
-      const box = plate.getBoundingClientRect();
-      const inset = Number.parseFloat(getComputedStyle(plate, '::before').top);
-      return { top: box.top + inset, bottom: box.bottom - inset };
-    };
-    const items = [...row.children].filter((item) => plateOf(item));
-    const out: { under: number; over: number }[] = [];
-    for (let i = 1; i < items.length; i++) {
-      const above = plateOf(items[i - 1]);
-      const label = items[i].firstElementChild?.getBoundingClientRect();
-      const plate = plateOf(items[i]);
-      if (!above || !label || !plate || label.top < above.bottom) continue;
-      out.push({ under: label.top - above.bottom, over: plate.top - label.bottom });
-    }
-    return out;
-  });
+  const gaps = await page
+    .locator('main .filter-row')
+    .first()
+    .evaluate((row) => {
+      const plateOf = (item: Element) => {
+        const plate = item.querySelector('.dropdown-box, .boss-picker-box, .segments.is-plate');
+        if (!plate) return null;
+        const box = plate.getBoundingClientRect();
+        const inset = Number.parseFloat(getComputedStyle(plate, '::before').top);
+        return { top: box.top + inset, bottom: box.bottom - inset };
+      };
+      const items = [...row.children].filter((item) => plateOf(item));
+      const out: { under: number; over: number }[] = [];
+      for (let i = 1; i < items.length; i++) {
+        const above = plateOf(items[i - 1]);
+        const label = items[i].firstElementChild?.getBoundingClientRect();
+        const plate = plateOf(items[i]);
+        if (!above || !label || !plate || label.top < above.bottom) continue;
+        out.push({ under: label.top - above.bottom, over: plate.top - label.bottom });
+      }
+      return out;
+    });
   expect(gaps.length).toBeGreaterThanOrEqual(2);
   for (const { under, over } of gaps) {
     expect(under).toBeCloseTo(12, 0);
