@@ -13,9 +13,9 @@ describe('몰루 아카이브 소식 files (home plan 5.2)', () => {
     for (const entry of NEWS) {
       expect(entry.date, entry.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(entry.title, entry.id).not.toBe('');
+      expect(Object.keys(KIND_LABEL), entry.id).toContain(entry.kind);
       if (entry.kind !== 'patch')
         expect(entry.body.length + (entry.groups?.length ?? 0), entry.id).toBeGreaterThan(0);
-      else expect(entry.kind, entry.id).toBe('patch');
     }
   });
 
