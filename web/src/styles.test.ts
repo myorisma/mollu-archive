@@ -3238,6 +3238,8 @@ describe('the 모집 form (direction.md 94; design audit 2026-12-24)', () => {
 
   it('caps a record card at 50rem (rules §8; F3)', () => {
     expect(onlyRule('.rr-card').get('max-width')).toBe('50rem');
+    // The cap includes the padding and the border (QA: 834px drawn at 1280).
+    expect(onlyRule('.rr-card').get('box-sizing')).toBe('border-box');
   });
 
   it('moves only with no reduced-motion wish; the switch knob at 120ms (G20)', () => {
