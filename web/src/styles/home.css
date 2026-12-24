@@ -325,6 +325,8 @@
   min-width: 0;
   margin: 0 -16px;
   overflow-x: auto;
+  /* Never an up-and-down scroll in the band (PR 485 review). */
+  overflow-y: hidden;
   container-type: inline-size;
 }
 
@@ -1372,6 +1374,22 @@
 
   .home-pickups-scroll {
     margin-bottom: -16px;
+  }
+
+  /* In the fixed panel the current group's line is one row: only the event name is cut with
+     "…" (its whole text in title, 62.7, 77); the run tag and the period keep their size. */
+  .home-pickup-group > .home-pickup-line {
+    flex-wrap: nowrap;
+  }
+
+  .home-pickup-group > .home-pickup-line > small {
+    flex: none;
+  }
+
+  /* While the band scrolls sideways (the scroller then takes the focus), the students move up 8px
+     so a classic scrollbar on the panel's foot leaves their names whole. */
+  .home-pickups-scroll[tabindex] .future-pickups {
+    padding-top: 4px;
   }
 
   .home-pickups-cols:has(> .home-pickups-now):has(> .home-pickups-next) {

@@ -2472,6 +2472,144 @@ for (const theme of THEMES) {
   }
 }
 
+/** The home band's room from 60rem: nothing scrolls it up and down, every name inside the panel. */
+async function expectBandFits(page: Page, what: string, reserve = 0): Promise<void> {
+  const m = await page.locator('.home-pickups').evaluate((panel) => {
+    const scroller = panel.querySelector('.home-pickups-scroll') as HTMLElement;
+    const names = [...scroller.querySelectorAll('.portrait-base, .portrait-costume')].map(
+      (el) => el.getBoundingClientRect().bottom,
+    );
+    return {
+      scrollHeight: scroller.scrollHeight,
+      clientHeight: scroller.clientHeight,
+      lastName: Math.max(...names),
+      inner: Math.min(
+        panel.getBoundingClientRect().bottom - 1,
+        scroller.getBoundingClientRect().top + scroller.clientHeight,
+      ),
+      panel: panel.getBoundingClientRect().height,
+    };
+  });
+  expect(m.scrollHeight, `${what}: no up-and-down scroll in the band`).toBeLessThanOrEqual(
+    m.clientHeight,
+  );
+  expect(m.lastName, `${what}: the names inside the panel`).toBeLessThanOrEqual(
+    m.inner - reserve + 0.5,
+  );
+  expect(Math.round(m.panel)).toBe(300);
+}
+
+// PR 485 review F1: the fixed 300px panel keeps room for (A) the longest running-event line and
+// (B) a sideways scrollbar under many students. Headless engines hide the scrollbar, so (B) checks
+// the room a classic 15px bar would take, less any bar the engine draws; the students carry a
+// costume line, the tallest name block.
+for (const width of [1280, 1920]) {
+  test(`at ${width} the home band keeps a long event line and its students in the panel`, async ({
+    page,
+  }) => {
+    await serveForecast(page);
+    const forecast = sampleForecast();
+    const running = forecast.items.find(
+      (each) => each.kind === 'event' && each.group === 'ongoing',
+    );
+    if (!running?.event?.name || !running.pickups[0]) throw new Error('no running event pickup');
+    running.event.name = 'Code: BOX 가짜학원에 다가오는 그림자 ~두 가지의 시험과 세 가지 정답~';
+    running.event.runType = 'rerun';
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('.home-pickups-scroll .portrait').first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // One line: only the name is cut with …, its whole text in title; the tag and the period whole.
+    const line = page.locator('.home-pickups-scroll .home-pickup-line').first();
+    const fit = await line.evaluate((element) => {
+      const name = element.querySelector('b') as HTMLElement;
+      const tag = element.querySelector('.plate-tag') as HTMLElement;
+      const period = element.querySelector('small') as HTMLElement;
+      const top = (el: Element) => Math.round(el.getBoundingClientRect().top);
+      return {
+        oneRow: top(period) === top(name) || Math.abs(top(period) - top(name)) < 8,
+        cut: name.scrollWidth > name.clientWidth,
+        title: name.getAttribute('title'),
+        tagWhole: tag.scrollWidth <= tag.clientWidth,
+        periodWhole: period.scrollWidth <= period.clientWidth,
+      };
+    });
+    expect(fit).toEqual({
+      oneRow: true,
+      // Cut only where the line is too short for it.
+      cut: width === 1280,
+      title: 'Code: BOX 가짜학원에 다가오는 그림자 ~두 가지의 시험과 세 가지 정답~ 픽업',
+      tagWhole: true,
+      periodWhole: true,
+    });
+    // The whole name stays the text read aloud; only the drawing is cut.
+    await expect(line.locator('b')).toHaveText(
+      'Code: BOX 가짜학원에 다가오는 그림자 ~두 가지의 시험과 세 가지 정답~ 픽업',
+    );
+    await expectBandFits(page, `the long event line at ${width}`);
+  });
+
+  for (const groups of [1, 2]) {
+    test(`at ${width} with a classic scrollbar under ${groups === 1 ? 'one group' : 'two groups'} the band keeps its students in the panel`, async ({
+      page,
+    }) => {
+      // The pictures on: the "New" sticker at its full size.
+      await servePickups(page, true);
+      const forecast = sampleForecast();
+      const running = forecast.items.find(
+        (each) => each.kind === 'event' && each.group === 'ongoing',
+      );
+      if (!running?.pickups[0]) throw new Error('no running event pickup');
+      running.welfareStudents = [];
+      running.pickups[0].students = Array.from(
+        { length: (width === 1280 ? 8 : 16) / groups },
+        (_, index) => student(300 + index, `시험학생${index}(수영복)`),
+      );
+      if (groups === 2)
+        forecast.items.push(
+          item({
+            group: 'ongoing',
+            kind: 'pickup',
+            startsAt: '2026-12-01T02:00:00Z',
+            endsAt: '2026-12-15T02:00:00Z',
+            students: Array.from({ length: (width === 1280 ? 8 : 16) / 2 }, (_, index) =>
+              student(400 + index, `시험학생${index}(수영복)`),
+            ),
+          }),
+        );
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await expect(page.locator('.home-pickups-scroll .portrait').first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const bar = await page
+        .locator('.home-pickups-scroll')
+        .evaluate((el: HTMLElement) => [
+          el.offsetHeight - el.clientHeight,
+          el.scrollWidth - el.clientWidth,
+        ]);
+      // The students overflow sideways, so a classic scrollbar would show.
+      expect(bar[1], 'the students overflow sideways').toBeGreaterThan(0);
+      await expectBandFits(page, `the scrollbar at ${width}`, Math.max(0, 15 - bar[0]));
+      // The first "New" sticker, moved up with its student, is still inside the scroller's clip.
+      const sticker = await page.locator('.home-pickups-scroll').evaluate((el) => {
+        const first = el.querySelector('.pickup-new') as HTMLElement;
+        const zone = el.querySelector('.future-pickups') as HTMLElement;
+        const top = first.getBoundingClientRect().top;
+        return {
+          tag: first.tagName,
+          belowClip: top - el.getBoundingClientRect().top,
+          belowLine: top - (zone.getBoundingClientRect().top + 2),
+        };
+      });
+      console.log(`STICKER ${width} ${groups} ${JSON.stringify(sticker)}`);
+      expect(sticker.tag).toBe('IMG');
+      expect(sticker.belowClip, 'the sticker inside the clip').toBeGreaterThanOrEqual(0);
+    });
+  }
+}
+
 /** Event rows of 1, 4 and 6 students, each with and without a banner (80.4). */
 function panelForecast() {
   const forecast = pickupForecast();
