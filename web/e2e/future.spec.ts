@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import type { ForecastItem } from '../src/api';
 import { item, pickup, sampleForecast, student } from '../src/testing/forecastFixtures';
@@ -867,7 +868,7 @@ test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the ki
   page,
 }) => {
   await serveForecast(page);
-  // An upcoming event with a banner: 진행 중 is the 22rem right column at 1280 (52.5).
+  // An upcoming event with a banner: 진행 중 is the right half at 1280 (80.5).
   const sample = sampleForecast();
   const later = sample.items.find((each) => each.kind === 'event' && each.group === 'upcoming');
   if (later?.event) later.event.bannerUrl = '/images/events/banner/9002.webp';
@@ -876,7 +877,7 @@ test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the ki
   await page.goto('/future');
   await waitForRows(page);
 
-  // A row of the left column: 진행 중 is the 22rem right column at 1280 (52.5).
+  // A row of the left half: 진행 중 is the right half at 1280 (80.5).
   const first = page
     .locator('.future-group:not(.is-ongoing) .future-row:has(.future-banner)')
     .first();
@@ -925,8 +926,8 @@ const LONG_NAMES = [
   student(91025, '시험학생나'),
 ];
 
-// At 1280 진행 중 is the 22rem right column (52.5). In the pickup zone (55.1) a row holds as many
-// 72px tiles, 8px apart, as the zone's room inside its 10px padding: 3 at 390.
+// At 1280 진행 중 is the right half (80.5). In the pickup panel (80.4) a row holds as many 72px
+// tiles, 8px apart, as the panel's room inside its 10px side padding: 3 at 390.
 for (const width of [1280, 390, 320]) {
   test(`at ${width} the pickups are 72px slanted tiles, as many to a row as fit, band and names on one line`, async ({
     page,
@@ -977,7 +978,7 @@ for (const width of [1280, 390, 320]) {
     // Wrapping rows, 8px apart; the cards of a row line up.
     const room = await row
       .locator('.future-main')
-      .evaluate((element) => element.getBoundingClientRect().width - 8);
+      .evaluate((element) => element.getBoundingClientRect().width - 20);
     const perRow = Math.min(5, Math.floor((room + 8) / 80));
     const firstRow = boxes.filter((box) => Math.abs(box.y - boxes[0].y) < 1);
     expect(firstRow).toHaveLength(perRow);
@@ -1460,7 +1461,8 @@ for (const width of [1920, 1280, 390, 320]) {
   });
 }
 
-// 52.5: from a 60rem page 진행 중 is a sticky 22rem column at the right, under the timeline.
+// 52.5, 80.5: from a 60rem page 진행 중 is a sticky right half as wide as the list, under the
+// timeline.
 for (const [width, column] of [
   [1920, true],
   [1280, true],
@@ -1482,7 +1484,7 @@ for (const [width, column] of [
     if (!timeline || !right || !left) throw new Error('the groups are not drawn');
     expect(right.y).toBeGreaterThanOrEqual(timeline.y + timeline.height);
     if (column) {
-      expect(Math.round(right.width)).toBe(352);
+      expect(Math.abs(right.width - left.width)).toBeLessThanOrEqual(1);
       expect(right.x).toBeGreaterThan(left.x + left.width);
       expect(await ongoing.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
       // Scrolled down, it stays in view: by its top when it fits the window, by its bottom 32px
@@ -1570,9 +1572,10 @@ for (const [width, height, times] of [
   });
 }
 
-// 52.1 and 52.5: a card stacks (the words at the bottom, the art the card's full height behind
-// them, 2026-12-19) when the column it sits in is under 34rem (the side-by-side card's need), whatever the window: always in the 22rem 진행 중
-// column, never in the left column beside it (585px at 1280, the narrowest at the 60rem edge). An ongoing 대결전 with three types keeps every line on one line.
+// 52.1 and 80.5: a card stacks (the words at the bottom, the art the card's full height behind
+// them, 2026-12-19) when the column it sits in is under 34rem (the side-by-side card's need),
+// whatever the window: the two halves are equal, so at 1280 and at the 60rem edge both stack and at
+// 1920 neither does. An ongoing 대결전 with three types keeps every line on one line.
 for (const size of ['1920', '1280', 'edge'] as const) {
   test(`at ${size} a raid card stacks in a column under 34rem`, async ({ page }) => {
     const forecast = raidForecast();
@@ -1641,16 +1644,23 @@ for (const size of ['1920', '1280', 'edge'] as const) {
       expect(fit.textInside).toBe(true);
       for (const line of fit.lines) expect(line).toEqual({ oneLine: true, inside: true });
     }
-    // The 22rem column always stacks; the left column never does.
-    expect(
-      await ongoing.evaluate((el) => (el.closest('.future-group') as HTMLElement).clientWidth),
-    ).toBeLessThan(544);
+    // The halves are equal, so a card in either stacks alike: under 34rem at 1280 and the edge,
+    // side by side at 1920.
+    const ongoingWidth = await ongoing.evaluate(
+      (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
+    );
     const left = page.locator('.future-group:not(.is-ongoing) .future-card').first();
     const leftWidth = await left.evaluate(
       (el) => (el.closest('.future-group') as HTMLElement).clientWidth,
     );
-    expect(leftWidth).toBeGreaterThanOrEqual(544);
-    await expect(left).not.toHaveCSS('--card-h', 'auto');
+    expect(Math.abs(ongoingWidth - leftWidth)).toBeLessThanOrEqual(1);
+    if (size === '1920') {
+      expect(ongoingWidth).toBeGreaterThanOrEqual(544);
+      await expect(ongoing).not.toHaveCSS('--card-h', 'auto');
+    } else {
+      expect(ongoingWidth).toBeLessThan(544);
+      await expect(left).toHaveCSS('--card-h', 'auto');
+    }
     await expectFits(page, width, `the raid cards at ${size}`, { axe: false });
   });
 }
@@ -2156,9 +2166,13 @@ function pickupForecast() {
   return forecast;
 }
 
-async function servePickups(page: Page, pictures: boolean): Promise<void> {
+async function servePickups(
+  page: Page,
+  pictures: boolean,
+  forecast = pickupForecast(),
+): Promise<void> {
   await serveForecast(page);
-  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: pickupForecast() }));
+  await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
   await page.route('**/api/v1/icons', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -2232,10 +2246,10 @@ for (const theme of THEMES) {
         expect(m.stickers.map((each) => each.tag)).toEqual(Array(news).fill('IMG'));
         expect(m.tab.tag).toBe('IMG');
         expect(Math.round(m.tab.height)).toBe(40);
-        // Above the zone's 2px line (55.1 A: 44px up from under it), 4px in; clear of the line above
-        // and of the stickers.
-        expect(Math.abs(m.tab.top - (m.zone.top + 2 - 44))).toBeLessThan(1);
-        expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
+        // Above the panel's top edge (80.4: 42px up), 6px in; clear of the line above and of the
+        // stickers.
+        expect(Math.abs(m.tab.top - (m.zone.top - 42))).toBeLessThan(1);
+        expect(Math.abs(m.tab.left - (m.zone.left + 6))).toBeLessThan(1);
         expect(m.tab.top, 'tab clear of the line above').toBeGreaterThanOrEqual(
           m.above.bottom - 0.5,
         );
@@ -2245,11 +2259,11 @@ for (const theme of THEMES) {
         expect(m.zone.right, 'zone inside the row').toBeLessThanOrEqual(m.main.right + 0.5);
         expect(m.oneLine, 'names and bands on one line').toBe(true);
         expect(m.cursor).toBe('auto');
-        // 55.1: as many 72px tiles, 8px apart, as the room inside the 4px padding holds (3 or 4 at
+        // 80.4: as many 72px tiles, 8px apart, as the room inside the 10px padding holds (3 or 4 at
         // 390, as the engine leaves room for a scrollbar or not).
         const perRow = Math.min(
           m.tileTops.length,
-          Math.floor((m.main.right - m.main.left - 8 + 8) / 80),
+          Math.floor((m.main.right - m.main.left - 20 + 8) / 80),
         );
         expect(
           m.tileTops.filter((top) => top === m.tileTops[0]),
@@ -2269,8 +2283,8 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
 
   const m = await measureZone(page, '여섯 학생 이벤트');
   expect({ tag: m.tab.tag, text: m.tab.text }).toEqual({ tag: 'SPAN', text: 'Pick Up!' });
-  expect(Math.abs(m.tab.top - (m.zone.top + 2 - 44))).toBeLessThan(1);
-  expect(Math.abs(m.tab.left - (m.zone.left + 4))).toBeLessThan(1);
+  expect(Math.abs(m.tab.top - (m.zone.top - 42))).toBeLessThan(1);
+  expect(Math.abs(m.tab.left - (m.zone.left + 6))).toBeLessThan(1);
   expect(Math.round(m.tab.height)).toBe(40);
   expect(m.stickers.map((each) => [each.tag, each.text])).toEqual(Array(3).fill(['SPAN', 'New']));
   await expect(
@@ -2279,31 +2293,205 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
   await expectFits(page, 390, 'the pickup zones without pictures', { axe: true });
 });
 
-// 52.5 at 1920: the rows' content stops near 52rem, so the rows column is held to 52rem and the
-// room left over goes to the right of the pair (rows, 진행 중) instead of an empty right half in
-// every row. Under that the column is the 1fr it was: at 1440 the rows fill up to 진행 중.
-for (const width of [1920, 1440]) {
-  test(`at ${width} the rows column is at most 52rem and 진행 중 sits right after it`, async ({
-    page,
-  }) => {
-    await serveForecast(page);
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/future');
-    await waitForRows(page);
-    const rows = await page.locator('.future-rows').boundingBox();
-    const left = await page.locator('.future-group:not(.is-ongoing)').first().boundingBox();
-    const right = await page.locator('.future-group.is-ongoing').boundingBox();
-    if (!rows || !left || !right) throw new Error('the groups are not drawn');
-    expect(left.width).toBeLessThanOrEqual(52 * 16 + 0.5);
-    // The gap between the two columns is the grid's own (--space-5), at either width.
-    const gap = right.x - (left.x + left.width);
-    expect(gap).toBeGreaterThan(0);
-    expect(gap).toBeLessThan(40);
-    if (width === 1440) {
-      // Unchanged: the rows column takes all the room 진행 중 leaves.
-      expect(Math.abs(right.x + right.width - (rows.x + rows.width))).toBeLessThan(1);
-    }
+/** No sideways scroll: scrolled to the far right, the page has not moved (scrollWidth hides 15px). */
+async function expectNoSidewaysScroll(page: Page, what: string): Promise<void> {
+  const x = await page.evaluate(() => {
+    window.scrollTo(9999, window.scrollY);
+    const moved = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return moved;
   });
+  expect(x, `${what}: no sideways scroll`).toBe(0);
+}
+
+// 80.5: from a 60rem page the list and 진행 중 are two equal halves, the gap between them the grid's
+// own; under it one column. Either way the DOM keeps 진행 중 first, and names keep one line.
+for (const theme of THEMES) {
+  for (const [width, halves] of [
+    [1024, false],
+    [1280, true],
+    [1440, true],
+    [1920, true],
+    [2560, true],
+  ] as const) {
+    test(`at ${width} (${theme}) the list and 진행 중 are ${halves ? 'two equal halves' : 'one column'}`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await serveForecast(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      await waitForRows(page);
+      const m = await page.locator('.future-rows').evaluate((rows) => {
+        const box = (el: Element) => el.getBoundingClientRect().toJSON() as DOMRect;
+        const groups = [...rows.children].filter((el) => el.classList.contains('future-group'));
+        const names = [
+          ...rows.querySelectorAll('.future-line, .future-name.future-fit, .portrait-base'),
+        ];
+        return {
+          rows: box(rows),
+          first: groups[0]?.classList.contains('is-ongoing'),
+          ongoing: box(rows.querySelector('.is-ongoing') as Element),
+          list: groups.filter((el) => !el.classList.contains('is-ongoing')).map(box),
+          wrapped: names
+            .filter(
+              (el) =>
+                el.getBoundingClientRect().height >=
+                1.8 * (Number.parseFloat(getComputedStyle(el).lineHeight) || 16),
+            )
+            .map((el) => el.textContent),
+        };
+      });
+      expect(m.first, '진행 중 first in the DOM').toBe(true);
+      expect(m.wrapped, 'names on one line').toEqual([]);
+      for (const group of m.list) {
+        expect(Math.abs(group.left - m.rows.left)).toBeLessThan(1);
+        if (halves) expect(Math.abs(group.width - m.ongoing.width)).toBeLessThanOrEqual(1);
+        else expect(Math.abs(group.width - m.rows.width)).toBeLessThan(1);
+      }
+      if (halves) {
+        // The right half ends at the rows' edge; the gap is --space-5 (24px).
+        expect(Math.abs(m.ongoing.right - m.rows.right)).toBeLessThan(1);
+        expect(Math.round(m.ongoing.left - m.list[0].right)).toBe(24);
+      } else {
+        expect(Math.abs(m.ongoing.left - m.rows.left)).toBeLessThan(1);
+        expect(m.ongoing.bottom).toBeLessThanOrEqual(m.list[0].top + 0.5);
+      }
+      await expectNoSidewaysScroll(page, `the 미래시 at ${width}`);
+    });
+  }
+}
+
+// 80.4: the home's 픽업 학생 panel (62.7) keeps 55.1: no fill, the 2px line, the tab 44px above
+// the line's foot.
+test("the home's pickup zone keeps its line and no fill", async ({ page }) => {
+  await serveForecast(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const zone = page.locator('.home-pickups-scroll .future-pickups').first();
+  await expect(zone.locator('.pickup-tab')).toBeVisible();
+  const look = await zone.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const tab = (element.querySelector('.pickup-tab') as HTMLElement).getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return {
+      ground: style.backgroundColor,
+      line: `${style.borderTopWidth} ${style.borderTopStyle}`,
+      edge: style.boxShadow,
+      tab: [Math.round(tab.top - box.top), Math.round(tab.left - box.left)],
+    };
+  });
+  expect(look).toEqual({
+    ground: 'rgba(0, 0, 0, 0)',
+    line: '2px solid',
+    edge: 'none',
+    tab: [-42, 4],
+  });
+});
+
+/** Event rows of 1, 4 and 6 students, each with and without a banner (80.4). */
+function panelForecast() {
+  const forecast = pickupForecast();
+  const six = forecast.items.find((each) => each.event?.name === '여섯 학생 이벤트')?.pickups[0]
+    .students;
+  if (!six) throw new Error('no six');
+  let eventId = 9200;
+  for (const count of [1, 4, 6]) {
+    for (const banner of [true, false]) {
+      eventId += 1;
+      forecast.items.push(
+        item({
+          kind: 'event',
+          startsAt: '2027-01-20T02:00:00Z',
+          endsAt: '2027-02-03T02:00:00Z',
+          event: {
+            eventId,
+            runType: 'first',
+            name: `패널 ${count}명 ${banner ? '배너' : '글'}`,
+            bannerUrl: banner ? `/images/events/banner/${eventId}.webp` : null,
+            enterUrl: null,
+          },
+          pickups: [
+            pickup({
+              startsAt: '2027-01-20T02:00:00Z',
+              endsAt: '2027-02-03T02:00:00Z',
+              students: six.slice(0, count),
+            }),
+          ],
+        }),
+      );
+    }
+  }
+  return forecast;
+}
+
+// 80.4: on the 미래시 rows the Pick Up! zone is a light panel as wide as the content column, its
+// top edge the 2px line, square at the top left; the tab 42px up and 6px in, clear of the event
+// name; the portrait words readable on the tint; nothing past the row, no sideways scroll.
+for (const theme of THEMES) {
+  for (const width of [320, 390, 1280, 1920]) {
+    test(`at ${width} (${theme}) the pickups of a 미래시 row are a light panel`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await servePickups(page, true, panelForecast());
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/future');
+      await waitForRows(page);
+
+      for (const count of [1, 4, 6]) {
+        for (const banner of ['배너', '글']) {
+          const eventName = `패널 ${count}명 ${banner}`;
+          const m = await measureZone(page, eventName);
+          expect(m.names).toHaveLength(count);
+          const look = await page.locator('.future-row', { hasText: eventName }).evaluate((row) => {
+            const zone = row.querySelector('.future-pickups') as HTMLElement;
+            const style = getComputedStyle(zone);
+            const name = (row.querySelector('.future-name') as HTMLElement).getBoundingClientRect();
+            return {
+              ground: style.backgroundColor,
+              row: getComputedStyle(row).backgroundColor,
+              edge: style.boxShadow,
+              corners: [
+                style.borderTopLeftRadius,
+                style.borderTopRightRadius,
+                style.borderBottomRightRadius,
+                style.borderBottomLeftRadius,
+              ],
+              nameBottom: name.bottom,
+              rowRight: row.getBoundingClientRect().right,
+              banner: Boolean(row.querySelector('.future-banner')),
+            };
+          });
+          expect(look.banner).toBe(banner === '배너');
+          expect(look.ground, `${eventName}: a tinted ground`).not.toBe(look.row);
+          expect(look.ground).not.toBe('rgba(0, 0, 0, 0)');
+          expect(look.edge).toMatch(/inset/);
+          expect(look.edge).toMatch(/0px 2px 0px/);
+          expect(look.corners).toEqual(['0px', '8px', '8px', '8px']);
+          // As wide as the content column, whatever the number of students.
+          expect(Math.abs(m.zone.left - m.main.left)).toBeLessThan(1);
+          expect(Math.abs(m.zone.right - m.main.right)).toBeLessThan(1);
+          expect(m.zone.right).toBeLessThanOrEqual(look.rowRight);
+          expect(Math.abs(m.tab.top - (m.zone.top - 42))).toBeLessThan(1);
+          expect(Math.abs(m.tab.left - (m.zone.left + 6))).toBeLessThan(1);
+          expect(m.tab.top, `${eventName}: tab clear of the name`).toBeGreaterThanOrEqual(
+            look.nameBottom - 0.5,
+          );
+          expect(m.oneLine, 'names and bands on one line').toBe(true);
+        }
+      }
+      const contrast = await new AxeBuilder({ page })
+        .include('.future-pickups')
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(
+        contrast.violations.flatMap((rule) => rule.nodes.map((node) => node.target.join(' '))),
+        'portrait words on the tint',
+      ).toEqual([]);
+      await expectNoSidewaysScroll(page, `the pickup panels at ${width}`);
+    });
+  }
 }
 
 for (const theme of THEMES) {
