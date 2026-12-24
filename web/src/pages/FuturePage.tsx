@@ -11,6 +11,7 @@ import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { useIcons } from '../components/GameIcons';
 import { HelpButton } from '../components/HelpButton';
+import { isRaidContent, KindWord } from '../components/KindWord';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
@@ -266,9 +267,13 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
       </div>
       <div className="future-main">
         <p className="future-kind">
-          <Tag tone="info" look="soft" size="s">
-            {KIND_LABELS[item.kind]}
-          </Tag>
+          {isRaidContent(item.kind) ? (
+            <KindWord content={item.kind} />
+          ) : (
+            <Tag tone="info" look="soft" size="s">
+              {KIND_LABELS[item.kind]}
+            </Tag>
+          )}
           {forecast ? (
             <span className="visually-hidden">{STATE_LABELS.forecast}</span>
           ) : (

@@ -268,6 +268,10 @@
   --kind-total: light-dark(#d9486f, #ff8fae);
   --kind-grand: light-dark(#6a4fe0, #b6a4ff);
   --kind-pickup: light-dark(#e0952b, #f2b14a);
+  /* The 총력전·대결전 word (direction.md 88.7): as the soft tag's word, the kind 82% over black in
+     light, the strip colour itself in dark; at least 4.97:1 on --paper, --fog and --ground. */
+  --kind-total-ink: light-dark(color-mix(in srgb, #d9486f 82%, #000), #ff8fae);
+  --kind-grand-ink: light-dark(color-mix(in srgb, #6a4fe0 82%, #000), #b6a4ff);
   /* The "Pick Up!" words without the picture (55.1 A): white on navy, the same in both themes;
      dark drops the stroke (.pickup-word). */
   --pickup-word: #fff;
@@ -569,6 +573,8 @@
     --kind-total: #d9486f;
     --kind-grand: #6a4fe0;
     --kind-pickup: #e0952b;
+    --kind-total-ink: color-mix(in srgb, #d9486f 82%, #000);
+    --kind-grand-ink: color-mix(in srgb, #6a4fe0 82%, #000);
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;

@@ -134,10 +134,20 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
-    // The kind word is the shared tag, info soft s (direction.md 69).
-    expect(slots.map((slot) => slot.querySelector('.future-kind .plate-tag')?.className)).toEqual(
-      slots.map(() => 'plate-tag is-info is-soft is-s is-plain'),
-    );
+    // 총력전 and 대결전 are words in their kind ink (direction.md 88.7); the other kinds keep the
+    // shared tag, info soft s (direction.md 69); 예상 stays a tag.
+    const kind = (slot: HTMLElement) => slot.querySelector('.future-kind')?.firstElementChild;
+    expect(slots.map((slot) => [kind(slot)?.className, kind(slot)?.textContent])).toEqual([
+      ['kind-word k-total', '총력전'],
+      ['kind-word k-grand', '대결전'],
+      ['plate-tag is-info is-soft is-s is-plain', '종합전술시험'],
+      ['plate-tag is-info is-soft is-s is-plain', '제약해제결전'],
+    ]);
+    expect(
+      slots
+        .slice(0, 2)
+        .map((slot) => slot.querySelectorAll('.future-kind .plate-tag.is-info').length),
+    ).toEqual([0, 0]);
     const tactical = await panel('전술 대회');
     // Design 81.2: one slot, the running season only.
     expect(within(tactical).getAllByRole('listitem').map(said)).toEqual(['전술 대회 일정 없음']);

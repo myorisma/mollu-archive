@@ -134,6 +134,30 @@ describe('/raids', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
 
+  // direction.md 88.7: the kind is a word in its kind ink, not a tag; the state stays a tag.
+  it('names the kind with a plain word in its ink and keeps the state tag', async () => {
+    serve();
+    await open('/raids', '시즌·보스 정보');
+    const line = (row: HTMLElement) => row.querySelector('.raid-kind') as HTMLElement;
+    const now = line(rowsOf('진행 중')[0] as HTMLElement);
+    const soon = line(rowsOf('예정')[0] as HTMLElement);
+    for (const [kindLine, word, tone] of [
+      [now, '총력전', 'k-total'],
+      [soon, '대결전', 'k-grand'],
+    ] as const) {
+      expect(
+        [...kindLine.querySelectorAll('.kind-word')].map((each) => [
+          each.className,
+          each.textContent,
+        ]),
+      ).toEqual([[`kind-word ${tone}`, word]]);
+      expect(
+        [...kindLine.querySelectorAll('.plate-tag')].map((tag) => tag.textContent),
+      ).not.toContain(word);
+    }
+    expect(within(now).getByText('진행 중').closest('.plate-tag')).not.toBeNull();
+  });
+
   it('writes the filters to the address, reads them back, and 초기화 clears both', async () => {
     serve();
     const router = await open('/raids?content=grand_assault', '시즌·보스 정보');

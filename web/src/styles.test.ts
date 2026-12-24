@@ -3394,3 +3394,68 @@ describe('the student screens after the design audit of 2026-12-24', () => {
     ).toBe('calc(var(--space-6) + var(--mys-bar-h, 7rem) + var(--space-4) + 2.75rem)');
   });
 });
+
+// The 총력전·대결전 marker (direction.md 88.7): a word in the kind ink, not a tag.
+describe('the battle content kind word', () => {
+  /** A sRGB mix of #rrggbb [a] at [percent] over black. */
+  const overBlack = (a: string, percent: number) =>
+    `#${[1, 3, 5]
+      .map((at) => Math.round((Number.parseInt(a.slice(at, at + 2), 16) * percent) / 100))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')}`;
+
+  it.each([
+    ['total', '#d9486f', '#ff8fae'],
+    ['grand', '#6a4fe0', '#b6a4ff'],
+  ])(
+    'gives %s its ink at 4.5:1 on --paper, --fog and --ground in both themes',
+    (kind, light, dark) => {
+      expect(ROOT.get(`--kind-${kind}-ink`)).toBe(
+        `light-dark(color-mix(in srgb, ${light} 82%, #000), ${dark})`,
+      );
+      expect(onlyRule(`.k-${kind}`).get('--kw')).toBe(`var(--kind-${kind}-ink)`);
+      for (const [theme, ink] of [
+        ['light', overBlack(light, 82)],
+        ['dark', dark],
+      ] as const) {
+        for (const ground of ['--paper', '--fog', '--ground']) {
+          expect(
+            contrast(ink, tokens(theme).get(ground) ?? ''),
+            `${kind} ${theme} ${ground}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+
+  it('draws the word sm Bold in its ink on one line, with no ground', () => {
+    const word = onlyRule('.kind-word');
+    expect(word.get('color')).toBe('var(--kw)');
+    expect(word.get('font-size')).toBe('var(--size-sm)');
+    expect(word.get('font-weight')).toBe('700');
+    expect(word.get('white-space')).toBe('nowrap');
+    expect(word.has('background')).toBe(false);
+    expect(word.has('background-color')).toBe(false);
+  });
+
+  it('puts the 3×16px strip piece 6px before the word where there is no card edge', () => {
+    expect(onlyRule('.kind-word.has-piece').get('display')).toBe('inline-flex');
+    expect(onlyRule('.kind-word.has-piece').get('gap')).toBe('6px');
+    const piece = onlyRule('.kind-word.has-piece::before');
+    expect(piece.get('width')).toBe('3px');
+    expect(piece.get('height')).toBe('16px');
+    expect(piece.get('border-radius')).toBe('2px');
+    expect(piece.get('background')).toBe('var(--kc)');
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.kind-word', forced).get('color')).toBe('canvastext');
+    expect(onlyRule('.kind-word.has-piece::before', forced).get('border-left')).toBe(
+      '3px solid canvastext',
+    );
+  });
+
+  it('colours the 업데이트 소식 kind with the same ink, the other kinds as before', () => {
+    expect(onlyRule('.home-note-kind').get('color')).toBe(
+      'var(--kw, color-mix(in srgb, var(--kc) 35%, var(--ink)))',
+    );
+  });
+});
