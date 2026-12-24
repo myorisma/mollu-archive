@@ -344,11 +344,11 @@ function PasskeyAddDialog({
           </p>
         )}
         <p className="dialog-actions">
-          <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
-            취소
-          </button>
           <button type="submit" className={finalLook.className} style={finalLook.style}>
             {busy ? '등록하는 중' : failure ? '다시 등록' : '등록'}
+          </button>
+          <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
+            취소
           </button>
         </p>
       </form>
