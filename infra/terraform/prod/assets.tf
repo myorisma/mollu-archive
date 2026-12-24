@@ -52,7 +52,8 @@ locals {
   # folder, and the server only records what it finds (fill-class-images, fill-ui-sprites,
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
   # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
-  # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture).
+  # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture; ui/stack-help/
+  # by hand, one file at a time after the user's OK, spec 11.1).
   asset_read_only_prefixes = [
     "ui/class/",
     "ui/sprite/",
