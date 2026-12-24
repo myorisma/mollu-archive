@@ -3321,6 +3321,11 @@ describe('the design follow-ups of 2026-12-24', () => {
     ).toBe('0');
   });
 
+  it("gives a boss page's season card, which has no links, a foot as deep as its top (PR 501)", () => {
+    expect(onlyRule('.raid-row').get('padding')).toBe('10px var(--space-3) 2px var(--space-4)');
+    expect(onlyRule('.raid-boss .raid-row').get('padding-bottom')).toBe('10px');
+  });
+
   it('never hides the 「회」 unit of a pull field (after PR 425)', () => {
     const hidden = RULES.filter(
       (rule) => rule.selector.includes('.rr-unit') && rule.declarations.get('display') === 'none',

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectFits, expectNamesOneLine } from './editor';
-import { SEASONS, serve } from './raids-data';
+import { BOSSES, SEASONS, serve } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // 시즌·보스 정보 in the browser (spec 7; direction.md 88.5): the list's groups, paging and filters
@@ -233,6 +233,60 @@ for (const [width, count] of [
     expect(columns).toBe(count);
   });
 }
+
+// A boss page's season card has no links, so its foot is as deep as its top (PR 501 review).
+test("a boss page's season cards keep as much space under the content as above it", async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/raids/kaiten');
+  await expect(main(page).locator('.raid-row').first()).toBeVisible();
+  const gaps = await main(page)
+    .locator('.raid-row')
+    .evaluateAll((each) =>
+      each.map((row) => {
+        const box = row.getBoundingClientRect();
+        const style = getComputedStyle(row);
+        const border = Number.parseFloat(style.borderTopWidth);
+        const first = (row.firstElementChild as HTMLElement).getBoundingClientRect();
+        const last = (row.lastElementChild as HTMLElement).getBoundingClientRect();
+        return [
+          Math.round(first.top - box.top - border),
+          Math.round(box.bottom - last.bottom - border),
+        ];
+      }),
+    );
+  expect(gaps.length).toBeGreaterThan(1);
+  expect(gaps.filter(([top, bottom]) => Math.abs((top ?? 0) - (bottom ?? 0)) > 1)).toEqual([]);
+});
+
+test("at 390 a long boss name stays one line in the h1, cut with '…', beside its beta tag", async ({
+  page,
+}) => {
+  await serve(page);
+  const long = BOSSES.map((each) =>
+    each.key === 'drum' ? { ...each, name: '아주 길고 긴 가짜 보스 이름 열두 글자 넘게' } : each,
+  );
+  await page.route('**/api/v1/bosses', (route) => route.fulfill({ json: { bosses: long } }));
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/raids/drum');
+  const h1 = main(page).locator('.raid-title > h1');
+  await expect(h1).toHaveAttribute('title', '아주 길고 긴 가짜 보스 이름 열두 글자 넘게');
+  const shape = await h1.evaluate((e) => {
+    // One line box per line of the text.
+    const range = document.createRange();
+    range.selectNodeContents(e);
+    const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+    return {
+      cut: e.scrollWidth > e.clientWidth,
+      lines: tops.size,
+      ellipsis: getComputedStyle(e).textOverflow,
+    };
+  });
+  expect(shape).toEqual({ cut: true, lines: 1, ellipsis: 'ellipsis' });
+  await expect(main(page).locator('.raid-title > h1 + .plate-tag')).toBeInViewport({ ratio: 1 });
+});
 
 test("the boss page's left part sticks only while it fits the window", async ({ page }) => {
   await serve(page);

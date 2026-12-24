@@ -67,6 +67,11 @@
   flex-direction: column;
 }
 
+/* No links on a boss page's season card: its foot as deep as its top (10px). */
+.raid-boss .raid-row {
+  padding-bottom: 10px;
+}
+
 .raid-row::before {
   content: "";
   position: absolute;
