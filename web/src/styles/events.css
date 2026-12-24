@@ -241,6 +241,16 @@
   margin: calc(-1 * var(--space-2)) 0 0;
 }
 
+/* The 보물찾기 link of an event with a preset (90.2): one white button, then the first section. */
+.ev-treasure {
+  margin: 0 0 var(--space-4);
+}
+
+.ev-treasure > .ig-sub {
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
 .ev-runs {
   display: grid;
   gap: var(--space-2);
