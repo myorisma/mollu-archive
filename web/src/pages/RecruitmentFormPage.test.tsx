@@ -379,6 +379,18 @@ describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', ()
     expect(document.activeElement).toBe(search());
   });
 
+  it('keeps one Tab stop in the tiles after the last copy goes and one is added (review R4-F1)', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await add('코토네');
+    tiles()[0].focus();
+    await key(tiles()[0], 'Delete');
+    expect(tiles()).toHaveLength(0);
+    await add('미카');
+    expect(tiles().map((tile) => tile.tabIndex)).toEqual([0]);
+  });
+
   it('removes the last copy with its New: added again, the automatic rule decides', async () => {
     serve();
     await open('/me/recruitment/3');

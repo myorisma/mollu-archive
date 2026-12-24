@@ -81,7 +81,8 @@ export function StarPicks({
     if (picks.length === 1) searchBox.current?.querySelector('input')?.focus();
     else if (index === picks.length - 1) tiles[index - 1]?.focus();
     else tiles[index]?.focus();
-    setCurrent(Math.min(index, picks.length - 2));
+    // Never below 0: after the last copy the next one added is the Tab stop again (review R4-F1).
+    setCurrent(Math.max(0, Math.min(index, picks.length - 2)));
     onRemove(index);
     setSaid(`${objectOf(nameOf(id))} 뺐어요 · ${count(picks.length - 1)}`);
   }

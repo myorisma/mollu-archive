@@ -1303,6 +1303,10 @@ test('the focus goes to the search box each time the last copy goes, by key and 
       await expect(box, `${by} round ${round + 1}`).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(tiles).toHaveCount(1);
+      // The copy added after the last one went is the tiles' Tab stop (review R4-F1).
+      await page.keyboard.press('Shift+Tab');
+      await expect(tiles.first(), `${by} round ${round + 1}: Tab stop`).toBeFocused();
+      await box.focus();
     }
   }
 });
