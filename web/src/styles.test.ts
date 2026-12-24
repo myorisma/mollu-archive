@@ -696,6 +696,8 @@ describe('the type', () => {
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
+      // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
+      '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',
@@ -1244,6 +1246,55 @@ describe('the rounding (direction.md 4.1)', () => {
       (line) => !MARKS.some((mark) => line.startsWith(`${mark}:`)),
     );
     expect(found).toEqual([]);
+  });
+});
+
+describe('the frame, the home and 제안/문의 after the 2026-12-24 drift pass', () => {
+  it('draws the toast glyph in --paper, 3:1 or more on both discs in both themes (H6)', () => {
+    expect(onlyRule('.toast-mark::before').get('background-color')).toBe('var(--paper)');
+    for (const theme of ['light', 'dark'] as const) {
+      const values = tokens(theme);
+      for (const disc of ['--link', '--error']) {
+        const ratio = contrast(values.get('--paper') ?? '', values.get(disc) ?? '');
+        expect(ratio, `${theme} ${disc}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('leaves 3.5rem of scrim beside the drawer at every width (F6)', () => {
+    expect(onlyRule('.frame-drawer-dialog').get('width')).toBe('min(100% - 3.5rem, 22.5rem)');
+  });
+
+  it('holds a short page to the visible height, 100vh where there is no dvh (F8)', () => {
+    expect(onlyRule('.site').get('min-height')).toBe('100vh');
+    expect(onlyRule('.site', ['@supports (height: 100dvh)']).get('min-height')).toBe('100dvh');
+  });
+
+  it('places the rail name label 8px past the 72px rail, never over it (I2)', () => {
+    const at = RULES.filter((rule) =>
+      rule.selector.endsWith('> :is(.frame-word, .rail-tip, .theme-toggle-label)'),
+    ).map((rule) => rule.declarations.get('inset-inline-start'));
+    expect(at).toEqual(['calc(4.5rem + 8px)']);
+  });
+
+  it('turns the home pickups chevron in 120ms, only without reduced motion (G20)', () => {
+    const chevron = '.home-pickups-next > summary > .home-pickups-title::before';
+    expect(onlyRule(chevron).has('transition')).toBe(false);
+    const moving = ['@media (prefers-reduced-motion: no-preference)'];
+    expect(onlyRule(chevron, moving).get('transition')).toBe('transform 120ms');
+  });
+
+  it("rounds the home's schedule slot as a card, 8px (G11)", () => {
+    expect(onlyRule('.home-slot').get('border-radius')).toBe('var(--radius-m)');
+  });
+
+  it('lays a 보낸 문의 row by its column, not the window (F4)', () => {
+    expect(onlyRule('.inquiry-sent').get('container')).toBe('inquiry-sent / inline-size');
+    expect(
+      onlyRule('.inquiry-row summary', ['@container inquiry-sent (inline-size >= 40rem)']).get(
+        'grid-template-areas',
+      ),
+    ).toBe('"kind line date status"');
   });
 });
 
@@ -2159,7 +2210,7 @@ describe('the footer name and links (direction.md 5.6)', () => {
     expect(['color', 'text-decoration', 'transition'].map((n) => link.get(n))).toEqual([
       'var(--ink-muted)',
       'none',
-      'color 150ms ease',
+      'color 120ms ease',
     ]);
     expect(
       onlyRule('.site-footer a', ['@media (prefers-reduced-motion: reduce)']).get('transition'),
@@ -2467,6 +2518,14 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
+    // An ended coupon's off box: its word reads muted (rules "Disabled"). A busy check elsewhere
+    // keeps its word, so the shared .check has no such rule.
+    expect(onlyRule('.cp-foot .check:has(input[aria-disabled="true"]) > span').get('color')).toBe(
+      'var(--ink-muted)',
+    );
+    expect(
+      RULES.filter((rule) => /^\.check:has\(input\[aria-disabled/.test(rule.selector)),
+    ).toEqual([]);
     // One that cannot act now reads off, at rest and under the pointer (51.4).
     const off = onlyRule('.text-action[aria-disabled="true"]');
     expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
@@ -3206,6 +3265,12 @@ describe('the login popup head', () => {
       .flatMap((rule) => [...rule.declarations.values()])
       .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
     expect(hex).toEqual([]);
+  });
+
+  it('draws the re-consent notice as a --fog panel, with no sky line as its edge (rules §4)', () => {
+    const notice = onlyRule('.login-notice');
+    expect(notice.get('background')).toBe('var(--fog)');
+    expect([...notice.values()].filter((value) => value.includes('--sky'))).toEqual([]);
   });
 });
 

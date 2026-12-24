@@ -255,6 +255,9 @@
 .home-pickups {
   display: flex;
   flex-direction: column;
+  /* The panel's own corner clips the 현재 픽업 band (99); clip, not hidden, so the panel never
+     becomes a scroll container that focus could scroll. */
+  overflow: clip;
 }
 
 .home-pickups-cols {
@@ -314,35 +317,55 @@
   white-space: nowrap;
 }
 
-/* The left padding keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
+/* 현재 픽업 is one band (99): the scroller runs flush to the panel's inner edges, its groups side by
+   side with no gap between them, so their tinted zones join into one band. The zone's 16px padding
+   keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
 .home-pickups-scroll {
   display: flex;
-  gap: var(--space-6);
   min-width: 0;
-  padding-left: var(--space-2);
+  margin: 0 -16px;
   overflow-x: auto;
+  /* Never an up-and-down scroll in the band (PR 485 review). */
+  overflow-y: hidden;
   container-type: inline-size;
 }
 
+/* Flush to the panel's edge, the focus ring is drawn inside the scroller. */
+.home-pickups-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A group grows to fill the band, so one student's zone is as wide as the panel. */
 .home-pickup-group {
   display: grid;
-  flex: none;
+  flex: 1 0 auto;
   align-content: start;
 }
 
 /* A group line is at most the scroller's width, so a long name is cut with "…" instead of
-   widening its group; the portraits still set a wider group (62.7, 77). */
+   widening its group; the portraits still set a wider group (62.7, 77). It keeps the panel's
+   16px inset. */
 .home-pickup-group > .home-pickup-line {
+  box-sizing: border-box;
   max-width: 100cqi;
+  padding-inline: 16px;
 }
 
 .home-pickups-scroll .portraits {
   flex-wrap: nowrap;
 }
 
-/* The zone's line spans every student of the group, past the scroller's visible edge. */
+/* The zone spans every student of the group, past the scroller's visible edge; square, the panel
+   clips it (99). The look is the 미래시's (future.css). */
 .home-pickups-scroll .future-pickups {
+  width: auto;
   max-width: none;
+  margin-top: 50px;
+  padding: 12px 16px 8px;
+}
+
+.home-pickups-scroll .pickup-tab {
+  left: 12px;
 }
 
 .home-pickups-next {
@@ -368,11 +391,17 @@
   margin-right: 6px;
   color: var(--ink-muted);
   content: "▸";
-  transition: transform 0.15s;
 }
 
 .home-pickups-next[open] > summary > .home-pickups-title::before {
   transform: rotate(90deg);
+}
+
+/* The turn answers the press in 120ms, and only for those who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-pickups-next > summary > .home-pickups-title::before {
+    transition: transform 120ms;
+  }
 }
 
 .home-pickup-sum {
@@ -430,7 +459,8 @@
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-left: 4px solid var(--kc, var(--ink-muted));
-  border-radius: var(--radius-s);
+  /* A schedule row is a card: 8px, as the 미래시 row and the 캠페인 row (rules §3). */
+  border-radius: var(--radius-m);
   background: var(--paper);
 }
 
@@ -1342,6 +1372,33 @@
     flex: 1;
   }
 
+  /* The band runs down to the panel's foot, so the panel stays 300px (99). */
+  .home-pickups-now,
+  .home-pickup-group {
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+  }
+
+  .home-pickups-scroll {
+    margin-bottom: -16px;
+  }
+
+  /* In the fixed panel the current group's line is one row: only the event name is cut with
+     "…" (its whole text in title, 62.7, 77); the run tag and the period keep their size. */
+  .home-pickup-group > .home-pickup-line {
+    flex-wrap: nowrap;
+  }
+
+  .home-pickup-group > .home-pickup-line > small {
+    flex: none;
+  }
+
+  /* While the band scrolls sideways (the scroller then takes the focus), the students move up 8px
+     so a classic scrollbar on the panel's foot leaves their names whole. */
+  .home-pickups-scroll[tabindex] .future-pickups {
+    padding-top: 4px;
+  }
+
   .home-pickups-cols:has(> .home-pickups-now):has(> .home-pickups-next) {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   }
@@ -1448,7 +1505,8 @@
   }
 }
 
-/* Under 90rem of content (1440): 64px birthday portraits, so the largest month stays one row. */
+/* Under 90rem of content (a window of about 1760px with the sidebar; 1440 is about 70rem): 64px
+   birthday portraits, so the largest month stays one row. */
 @container home (60rem <= inline-size < 90rem) {
   .home-birthdays .portrait-list {
     --portrait-width: 4rem;
