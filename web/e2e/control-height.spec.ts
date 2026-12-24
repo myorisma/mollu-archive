@@ -154,18 +154,28 @@ for (const path of [
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(path);
     await page.waitForLoadState('networkidle');
+    // Over: the box leaves the window, or its words leave the box (the leaned plate may bleed).
     const over = await page.evaluate(() =>
       [...document.querySelectorAll('.ig-sub, .ig-ok, .ig-final, .ig-danger')]
-        .filter((button) => {
+        .map((button) => {
           const box = button.getBoundingClientRect();
-          return (
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          const words = range.getBoundingClientRect();
+          return { button, box, words };
+        })
+        .filter(
+          ({ box, words }) =>
             box.width > 0 &&
             (box.right > window.innerWidth + 0.5 ||
               box.left < -0.5 ||
-              button.scrollWidth > button.clientWidth + 1)
-          );
-        })
-        .map((button) => `${button.className} "${button.textContent?.trim()}"`),
+              words.right > box.right + 0.5 ||
+              words.left < box.left - 0.5),
+        )
+        .map(
+          ({ button, box, words }) =>
+            `${button.className} "${button.textContent?.trim()}" box ${box.left.toFixed(1)}..${box.right.toFixed(1)} words ${words.left.toFixed(1)}..${words.right.toFixed(1)}`,
+        ),
     );
     expect(over).toEqual([]);
   });

@@ -198,7 +198,12 @@ test('the login popup buttons are 36px plates in 44px boxes with their gaps kept
       const words = [...root.querySelectorAll('.login-provider')].map((button) => {
         const range = document.createRange();
         range.selectNodeContents(button);
-        return [range.getClientRects().length, getComputedStyle(button).fontSize];
+        const lines = new Set(
+          [...range.getClientRects()]
+            .filter((rect) => rect.width > 20)
+            .map((rect) => Math.round(rect.top)),
+        );
+        return [lines.size, getComputedStyle(button).fontSize];
       });
       return {
         google,
@@ -211,12 +216,22 @@ test('the login popup buttons are 36px plates in 44px boxes with their gaps kept
       };
     });
   const now = await read();
-  console.log(`LOGIN-MEASURE ${JSON.stringify(now)}`);
+  // Develop drew the boxes as the plates (44px) with an 8px gap; put its rule back to measure it.
+  await page.addStyleTag({
+    content: '.login-popup .login-methods { gap: var(--space-2) !important; }',
+  });
+  const before = await read();
+  await page.evaluate(() => document.querySelector('style:last-of-type')?.remove());
   for (const plate of [now.google, now.discord]) {
     expect(plate.box).toBeCloseTo(44, 1);
     expect(plate.bottom - plate.top).toBeCloseTo(36, 1);
   }
   expect(now.discord.top - now.google.bottom).toBeCloseTo(12, 0);
+  // 「또는」 sits 8px from the plate above and the one below, and the popup is 16px shorter than
+  // with the 8px gap of before (measured: 447.7 then, 431.7 now).
+  expect(now.orTop - now.discord.bottom).toBeCloseTo(8, 0);
+  expect(now.passkeyTop - now.orBottom).toBeCloseTo(8, 0);
+  expect(before.height - now.height).toBeCloseTo(16, 0);
   for (const [lines, size] of now.words) {
     expect(lines).toBe(1);
     expect(size).toBe('16px');

@@ -1730,7 +1730,7 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
     // The family's compact size: a 44px press box (2.75rem), the one 36px plate (96).
     expect(
       onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
-    ).toBe('2.75rem');
+    ).toBe('var(--control-hit)');
   });
 
   it("gives 되돌리기 the lock's off look in the locked editor", () => {
@@ -3302,7 +3302,7 @@ describe('the 내 학생 selection bar (84.4)', () => {
       onlyRule('.mys-bar-actions.is-long > button', [
         '@container mys-bar (inline-size < 20rem)',
       ]).get('font-size'),
-    ).toBe('var(--size-sm)');
+    ).toBe('var(--size-xs)');
     expect(onlyRule('.mys-bar-actions > button').get('padding-inline')).toBe('var(--space-3)');
   });
 });
@@ -3382,8 +3382,8 @@ describe('one control height (direction.md 96)', () => {
       ),
     ).toEqual([
       'var(--control-hit)',
-      '6.5rem',
-      '0 20px',
+      '8rem',
+      '0 2rem',
       'var(--size-sm)',
       '0 var(--control-foot) 0 var(--sub-drop)',
     ]);
