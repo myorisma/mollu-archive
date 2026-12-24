@@ -130,7 +130,7 @@ const RAIL = /[\\/]rail\.spec\.ts$/;
  * The home (direction.md 71): its balance and forms, and 업데이트 소식's notice that opens into its
  * items (71.6), in WebKit too, where the 1440 story form differs (home-balance.spec.ts).
  */
-const HOME = /[\\/]home(-balance|-update-note)?\.spec\.ts$/;
+const HOME = /[\\/]home(-balance|-update-note|-tactics-card)?\.spec\.ts$/;
 
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
@@ -158,6 +158,9 @@ const COUPONS = /[\\/]coupons\.spec\.ts$/;
 
 /** The 총력전·대결전 kind word (direction.md 88.7): one line in its ink, in WebKit too. */
 const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;
+
+/** 시즌·보스 정보's season dates (direction.md 88.6): the date lines at 390, where Safari is the phone. */
+const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -219,6 +222,7 @@ export default defineConfig({
         NEWS_TAG,
         COUPONS,
         KIND_WORD,
+        RAID_DATES,
       ],
     },
     {

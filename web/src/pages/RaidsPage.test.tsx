@@ -217,7 +217,7 @@ describe('/raids/{key}', () => {
     expect(screen.getByRole('link', { name: '이 보스 택틱 보기' }).getAttribute('href')).toBe(
       '/tactics?boss=drum',
     );
-    expect(screen.getByRole('region', { name: '진행 중' })).toBeTruthy();
+    expect(document.querySelectorAll('.raid-seasons ol > li')).toHaveLength(20);
     expect(screen.queryByRole('link', { name: '보스 정보' })).toBeNull();
     // Both contents: only one here, so no toggle.
     expect(screen.queryByRole('group', { name: '콘텐츠' })).toBeNull();

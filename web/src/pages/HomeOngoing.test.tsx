@@ -214,7 +214,7 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
         .getAllByRole('listitem')
         .map(said);
       expect(slots).toHaveLength(1);
-      expect(slots[0]).toMatch(/^다음 시즌까지 전술 대회 /);
+      expect(slots[0]).toMatch(/^9월 8일부터 다음 시즌까지 전술 대회 /);
       expect(slots[0]).toContain('시즌 11');
       expect(slots[0]).not.toMatch(/남음|오늘|늦어지고|예상|12월/);
       cleanup();
@@ -232,6 +232,53 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       screen.getByRole('region', { name: '전술 대회' }).querySelector('.home-panel-note')
         ?.textContent,
     ).toBe('진행 중인 시즌');
+  });
+
+  // Design 81.2: a running season says its start; the no-map card stays as it was.
+  describe('a running season with no map or no end', () => {
+    const running = (
+      arena: Partial<NonNullable<ForecastItem['tacticalChallenge']>>,
+      startsAt: string | null,
+    ) =>
+      item({
+        kind: 'tactical_challenge',
+        group: 'ongoing',
+        endsAt: null,
+        startsAt,
+        tacticalChallenge: {
+          season: 11,
+          terrain: null,
+          mapKey: null,
+          mapUrl: null,
+          endForecast: false,
+          ...arena,
+        },
+      });
+    const slot = async () =>
+      within(await panel('전술 대회')).getAllByRole('listitem')[0] as HTMLElement;
+
+    it('says the start in one phrase with no map and no end', async () => {
+      stubFetch([running({}, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    it('says the start with a map and no end', async () => {
+      stubFetch([running({ mapKey: 'm1', mapUrl: '/map.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    it('says 진행 중 when the start is not known', async () => {
+      stubFetch([running({}, null)]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('진행 중');
+    });
   });
 });
 
