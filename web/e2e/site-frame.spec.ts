@@ -46,6 +46,20 @@ const stopsOf = (page: Page) =>
       .map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim()),
   );
 
+/**
+ * The width a fixed box's 100% is while the drawer is open: the window less the scrollbar's room,
+ * which the stable gutter keeps although the page does not scroll.
+ */
+const fixedRoom = (page: Page) =>
+  page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position: fixed; inset: 0 auto auto 0; width: 100%';
+    document.body.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
+
 async function boxOf(page: Page, selector: string) {
   return page
     .locator(selector)
@@ -259,7 +273,7 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
     'hidden',
   );
   // 3.5rem short of the screen (at most 22.5rem), so 56px of scrim stay to tap it closed.
-  const room = await page.evaluate(() => document.documentElement.clientWidth);
+  const room = await fixedRoom(page);
   const box = await boxOf(page, '.frame-drawer-dialog');
   expect({ ...box, width: Math.round(box.width) }).toEqual({
     x: 0,
@@ -387,7 +401,7 @@ for (const width of [320, 360, 375, 390]) {
     await menuButton(page).click();
     const drawer = drawerOf(page);
     await expect(drawer).toBeVisible();
-    const room = await page.evaluate(() => document.documentElement.clientWidth);
+    const room = await fixedRoom(page);
     const box = await boxOf(page, '.frame-drawer-dialog');
     expect(room - (box.x + box.width)).toBeGreaterThanOrEqual(56);
     await expectFits(page, width, 'the drawer');
