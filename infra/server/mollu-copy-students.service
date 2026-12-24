@@ -1,0 +1,24 @@
+# Managed by infra/server/install.sh. Runs the three student picture copies one at a time after a
+# successful base-data import (spec 11.5): mollu-copy-student-icons, then -collection, then
+# -portrait. mollu-import.service and mollu-import-daily.service start it without waiting when the
+# import exited 0 or 2; a failed import (exit 1, a timeout or a kill) starts nothing. Not enabled and
+# no timer.
+#
+# "systemctl start" waits until each oneshot copy ends, so the copies never run at the same time.
+# Each line has the "-" prefix: a failed copy does not stop the next one, and it shows in the
+# journal and in that copy's own log (/var/log/mollu-copy/). A masked copy (an asset takedown)
+# refuses to start, so it is skipped and the refusal is logged in this unit's journal. Starting a
+# single copy by hand still works as before.
+#
+# Installed to /etc/systemd/system/ like the import units: a takedown masks the single copy units,
+# not this one.
+[Unit]
+Description=mollu-archive student picture copies after the import
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/systemctl start mollu-copy-student-icons.service
+ExecStart=-/usr/bin/systemctl start mollu-copy-student-collection.service
+ExecStart=-/usr/bin/systemctl start mollu-copy-student-portrait.service
+# Three copies of at most 15 minutes each.
+TimeoutStartSec=50min
