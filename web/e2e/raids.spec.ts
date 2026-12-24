@@ -4,7 +4,7 @@ import { SEASONS, serve } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // 시즌·보스 정보 in the browser (spec 7; direction.md 88.5): the list's groups, paging and filters
-// in the address, the boss page's 난이도 table and gimmicks, an unknown boss, and both pages at
+// in the address, the boss page's facts and gimmicks, an unknown boss, and both pages at
 // 320 to 1920 in both themes with no sideways scroll, no axe finding and no name wrapped. The
 // bosses and seasons are made up and served by the test; the clock is 2026-12-18 (KST).
 
@@ -21,6 +21,8 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
   await expect(main(page).getByRole('heading', { level: 1, name: '시즌·보스 정보' })).toBeVisible();
   // Every beta page: the soft beta tag right after the h1.
   await expect(main(page).locator('h1 + *')).toHaveText('beta');
+  // Only there: no card carries one (88.6).
+  await expect(main(page).getByText('beta', { exact: true })).toHaveCount(1);
   await expect(main(page).getByRole('heading', { level: 2 })).toHaveText([
     '진행 중',
     '예정',
@@ -40,10 +42,12 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
   await expect(main(page).getByRole('button', { name: '더 보기' })).toHaveCount(0);
 
   const now = rows(page, '진행 중').first();
-  await expect(now.getByRole('link', { name: '이 시즌 택틱 보기' })).toHaveAttribute(
+  // 「이 보스 택틱 보기」, by boss only (88.6).
+  await expect(now.getByRole('link', { name: '이 보스 택틱 보기' })).toHaveAttribute(
     'href',
-    '/tactics?boss=drum&content=total_assault&terrain=street&armorType=special&armorType=light',
+    '/tactics?boss=drum',
   );
+  await expect(main(page).getByRole('link', { name: '이 시즌 택틱 보기' })).toHaveCount(0);
   const grand = rows(page, '예정').first();
   // 대결전: one item per armor, its icon, the armor and the Bold difficulty.
   const open = grand.getByRole('list', { name: '방어 타입별 열린 난이도' }).getByRole('listitem');
@@ -51,9 +55,9 @@ test('the list groups every season, pages 지난 시즌 by 20, and links each ro
   await expect(open.first().locator('b')).toHaveText('토먼트');
   // The shared armor icon is a masked span (direction.md 2.5), not an img or svg.
   await expect(open.first().locator('.type-icon')).toHaveCount(1);
-  await expect(grand.getByRole('link', { name: '이 시즌 택틱 보기' })).toHaveAttribute(
+  await expect(grand.getByRole('link', { name: '이 보스 택틱 보기' })).toHaveAttribute(
     'href',
-    '/tactics?boss=kaiten&content=grand_assault&terrain=outdoor',
+    '/tactics?boss=kaiten',
   );
   await grand.getByRole('link', { name: '보스 정보' }).click();
   await expect(page).toHaveURL('/raids/kaiten');
@@ -86,26 +90,24 @@ test('the filters go to the address, come back on reload, and 초기화 clears b
   await expect(page).toHaveURL('/raids');
 });
 
-test('a boss page: facts, the 난이도 table, gimmicks and its seasons; the menu item stays current', async ({
+test('a boss page: facts, gimmicks and its seasons, no 난이도; the menu item stays current', async ({
   page,
 }) => {
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/raids/drum');
   await expect(page).toHaveTitle('드럼통 게 · 몰루 아카이브');
-  await expect(main(page).locator('h1 + *')).toHaveText('beta');
-  const table = main(page).getByRole('table');
-  await expect(table.getByRole('columnheader')).toHaveText([
-    '난이도',
-    '공격 타입',
-    '제한 시간',
-    '한국',
-  ]);
-  await expect(table.getByRole('row')).toHaveCount(9);
-  await expect(table.getByRole('row').nth(5)).toContainText('일반');
-  await expect(table.getByRole('row').nth(6)).toContainText('관통');
-  await expect(table.getByRole('row').nth(8)).toContainText('4분 30초');
-  await expect(table.getByRole('row').nth(8)).toContainText('없음');
+  // The h1 and its beta tag in a title row; the head card has neither (88.6).
+  await expect(main(page).locator('.raid-title > h1 + *')).toHaveText('beta');
+  await expect(main(page).getByText('beta', { exact: true })).toHaveCount(1);
+  await expect(main(page).locator('.raid-head .future-card h1')).toHaveCount(0);
+  // No 난이도 table and no 최고 난이도 (88.6); the head card keeps its one attack chip.
+  await expect(main(page).getByRole('table')).toHaveCount(0);
+  await expect(main(page).getByRole('heading', { name: '난이도' })).toHaveCount(0);
+  await expect(main(page).locator('.raid-facts dt')).toHaveText(['콘텐츠', '방어 타입', '지형']);
+  await expect(main(page).locator('.raid-head .future-card')).toContainText('관통');
+  // One tactic link, the page's: no per-season link (88.6).
+  await expect(main(page).getByRole('link', { name: /택틱 보기/ })).toHaveCount(1);
   await expect(main(page).locator('.raid-gimmicks .block-gimmick')).toHaveText([
     '그로기 게이지',
     /방어 자세/,
@@ -122,9 +124,15 @@ test('a boss page: facts, the 난이도 table, gimmicks and its seasons; the men
   await expect(main(page)).not.toContainText('스킬');
 
   await page.goto('/raids/kaiten');
-  await expect(main(page).getByRole('columnheader', { name: '제한 시간' })).toHaveCount(0);
   await expect(main(page).getByRole('heading', { name: '기믹' })).toHaveCount(0);
   await expect(main(page).getByRole('group', { name: '콘텐츠' })).toBeVisible();
+
+  // The beta tag beside the h1 only: no tag in any boss card (88.6; seen on this page).
+  await page.goto('/raids/shirokuro');
+  await expect(main(page).locator('.raid-row').first()).toBeVisible();
+  await expect(main(page).locator('.future-card.is-boss .plate-tag')).toHaveCount(0);
+  await expect(main(page).locator('.raid-title > h1 + .plate-tag')).toHaveText('beta');
+  await expect(main(page).getByText('beta', { exact: true })).toHaveCount(1);
 });
 
 test('an unknown boss says so and stays at its address', async ({ page }) => {
@@ -184,7 +192,6 @@ for (const width of [1440, 1920]) {
 for (const [path, width] of [
   ['/raids', 1440],
   ['/raids', 1920],
-  ['/raids/kaiten', 1920],
 ] as const) {
   test(`${path} at ${width}: every card's links sit at its foot`, async ({ page }) => {
     await serve(page);
@@ -224,8 +231,6 @@ for (const [width, count] of [
       (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length,
     );
     expect(columns).toBe(count);
-    const table = await page.locator('.raid-difficulties').boundingBox();
-    expect(table?.width ?? 0).toBeLessThanOrEqual(50 * 16);
   });
 }
 
