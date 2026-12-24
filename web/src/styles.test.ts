@@ -1587,7 +1587,18 @@ describe('text centring without nudges (direction.md 3.5)', () => {
   });
 
   it('puts the stars of a 내 학생 card on the middle of the slanted band as seen', () => {
-    expect(onlyRule('.mys-stars').get('padding')).toBe('2px 6px 2px 0');
+    expect(onlyRule('.mys-stars').get('padding')).toBe('1px 6px 1px 0');
+  });
+
+  it('draws the 내 학생 star band as tall as the shared portrait band (C8)', () => {
+    // 16px line + 1px + 2px on the portrait band; 17px + 1px + 1px for the stars, which have no
+    // ink to lift.
+    const tall = (rule: Map<string, string>, height: string) => {
+      const [top, , bottom] = (rule.get('padding') ?? '').split(' ').map(Number.parseFloat);
+      return Number.parseFloat(rule.get(height) ?? '') + top + bottom;
+    };
+    expect(tall(onlyRule('.mys-stars'), 'height')).toBe(19);
+    expect(tall(onlyRule('.portrait-badge'), 'line-height')).toBe(19);
   });
 });
 
@@ -3257,5 +3268,46 @@ describe('the design follow-ups of 2026-12-24', () => {
         'display',
       ),
     ).toBe('none');
+  });
+});
+
+describe('the student screens after the design audit of 2026-12-24', () => {
+  it('gives the 필터 N badge a 20px box of its own, the word on sky in --on-sky (D8)', () => {
+    const badge = onlyRule('.mys-badge');
+    expect([badge.get('display'), badge.get('align-items'), badge.get('height')]).toEqual([
+      'inline-flex',
+      'center',
+      '20px',
+    ]);
+    expect(badge.get('color')).toBe('var(--on-sky)');
+  });
+
+  it('builds the 내 학생 and 학생부 filter panel on the shared surface (E14)', () => {
+    const panel = onlyRule('.mys-panel');
+    for (const own of ['padding', 'border', 'border-radius', 'background'])
+      expect(panel.has(own), own).toBe(false);
+    expect(onlyRule('.mys-panel.is-fixed-head > .mys-groups').get('margin-inline')).toBe(
+      'calc(-1 * var(--surface-pad-x))',
+    );
+  });
+
+  it('marks the costume shown now with --sun and its 2px --sun-edge, not sky (G9)', () => {
+    const current = onlyRule('.sd-costume.is-current');
+    expect([current.get('border-color'), current.get('outline')]).toEqual([
+      'var(--sun-edge)',
+      '3px solid var(--sun)',
+    ]);
+  });
+
+  it('greys a stepper end at its limit with --sub-off, not a dashed edge (E1, 68.18)', () => {
+    const off = onlyRule('.segments.is-plate.stepper > button.segment[aria-disabled="true"]');
+    expect(off.get('color')).toBe('var(--sub-off)');
+    expect(off.has('border-style')).toBe(false);
+  });
+
+  it('leaves the footer room under the floating 필터 및 정렬 button (Q3)', () => {
+    expect(onlyRule(':root:has(.mys-float) .site-footer').get('padding-bottom')).toBe(
+      'calc(var(--space-6) + 2.75rem + var(--space-4))',
+    );
   });
 });
