@@ -32,7 +32,7 @@ Run `.\mollu <command>` from the repository root (`mollu.cmd` calls `server\grad
 
 ## Branches (spec 9.3)
 
-- Work branches `feat/*`, `fix/*`, `docs/*` from and into `develop` (default). `main` is production and deploys on merge; the develop → main PR is opened only to release and merged once `.\mollu check` (CI) is green. `hotfix/*` from main, merged into main and develop. Regular merge, no squash. Retarget an upper stacked PR before merging the lower one (GitHub closes a PR whose base is deleted).
+- Work branches `feat/*`, `fix/*`, `docs/*` from and into `develop` (default). `main` is production and deploys on merge; the develop → main PR (or one from a `release/<date>` branch pinned at a develop SHA) is opened only to release and merged once `.\mollu check` (CI) is green. `hotfix/*` from main, merged into main and develop. Regular merge, no squash. Retarget an upper stacked PR before merging the lower one (GitHub closes a PR whose base is deleted).
 - Infra changes: `terraform -chdir=infra/terraform/prod fmt` and `validate`; `apply` only after the user confirms.
 
 ## Rules
