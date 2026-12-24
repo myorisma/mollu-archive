@@ -61,7 +61,11 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto(place.url);
         const { update } = place;
         const what = `${place.url} ${update ? '업데이트' : '공지'}`;
-        if (place.url === '/' && (await page.locator(place.row).count()) === 0) continue;
+        if (place.url === '/') {
+          // The list itself must have rendered, so an empty page cannot skip silently.
+          await expect(page.locator('.home-news-lines li').first()).toBeVisible();
+          if ((await page.locator(place.row).count()) === 0) continue;
+        }
         await expect(page.locator(place.row).first(), what).toBeVisible();
 
         const row = await tagRow(page, place.row);
