@@ -3336,3 +3336,58 @@ describe('the design follow-ups of 2026-12-24', () => {
     ).toBe('none');
   });
 });
+
+describe('the home 현재 픽업 band’s scroll cue (the wide tables’ cue, direction.md 67.2)', () => {
+  it('moves the flush margins to the cue box, so its shades sit at the panel’s inner edges', () => {
+    const cue = onlyRule('.home-pickups-cue');
+    expect(cue.get('position')).toBe('relative');
+    expect(cue.get('isolation')).toBe('isolate');
+    expect(cue.get('margin')).toBe('0 -16px');
+    expect(onlyRule('.home-pickups-scroll').has('margin')).toBe(false);
+    const wide = ['@container home (inline-size >= 60rem)'];
+    expect(onlyRule('.home-pickups-cue', wide).get('margin-bottom')).toBe('-16px');
+    expect(
+      RULES.some(
+        (rule) =>
+          rule.selector === '.home-pickups-scroll' &&
+          rule.within.join('\n') === wide.join('\n') &&
+          rule.declarations.has('margin-bottom'),
+      ),
+    ).toBe(false);
+    expect(onlyRule('.home-pickups-scroll').get('scroll-padding-inline')).toBe('1.5rem 2rem');
+  });
+
+  it('shades each side with hidden portraits above the scroll bar, with no end line', () => {
+    const both = onlyRule('.home-pickups-cue.has-start::before, .home-pickups-cue.has-end::after');
+    expect(both.get('position')).toBe('absolute');
+    expect(both.get('bottom')).toBe('var(--bar, 0)');
+    expect(both.get('pointer-events')).toBe('none');
+    const start = onlyRule('.home-pickups-cue.has-start::before');
+    expect(start.get('width')).toBe('1.5rem');
+    expect(start.get('background')).toBe(
+      'linear-gradient(to right, var(--scroll-cue), transparent)',
+    );
+    const end = onlyRule('.home-pickups-cue.has-end::after');
+    expect(end.get('width')).toBe('2rem');
+    expect(end.get('background')).toBe('linear-gradient(to left, var(--scroll-cue), transparent)');
+    expect(end.has('border-right')).toBe(false);
+  });
+
+  it('draws a 2px line at each shaded side in forced colors, which drop the shades', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.home-pickups-cue.has-end::after', forced)).toEqual(
+      new Map([
+        ['width', '0'],
+        ['border-right', '2px solid canvastext'],
+        ['background', 'none'],
+      ]),
+    );
+    expect(onlyRule('.home-pickups-cue.has-start::before', forced)).toEqual(
+      new Map([
+        ['width', '0'],
+        ['border-left', '2px solid canvastext'],
+        ['background', 'none'],
+      ]),
+    );
+  });
+});

@@ -2482,6 +2482,112 @@ for (const theme of THEMES) {
   }
 }
 
+/** The home's 현재 픽업 at 390 with [count] students of the six, the pictures on. */
+async function serveBand(page: Page, count: number): Promise<void> {
+  const six = pickupForecast().items.find((each) => each.event?.name === '여섯 학생 이벤트')
+    ?.pickups[0].students;
+  if (!six) throw new Error('no six');
+  await servePickups(page, true);
+  await page.route('**/api/v1/forecast', (route) => {
+    const forecast = sampleForecast();
+    const running = forecast.items.find(
+      (each) => each.kind === 'event' && each.group === 'ongoing',
+    );
+    if (!running?.pickups[0]) throw new Error('no running event pickup');
+    running.welfareStudents = [];
+    running.pickups[0].students = six.slice(0, count);
+    return route.fulfill({ json: forecast });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.home-pickups-scroll .portrait')).toHaveCount(count);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+// The wide tables' scroll cue on the home band (67.2): a shade at each side with hidden students,
+// following the scroll; none when nothing overflows.
+for (const theme of THEMES) {
+  test(`at 390 (${theme}) the home band shades the side with hidden students`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveBand(page, 5);
+    const cue = page.locator('.home-pickups-cue');
+    const scroller = cue.locator('.home-pickups-scroll');
+    expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    // At rest: the end shade only.
+    await expect(cue).toHaveClass('home-pickups-cue has-end');
+    const shade = await cue.evaluate((el) => {
+      const after = getComputedStyle(el, '::after');
+      return { width: after.width, ground: after.backgroundImage, line: after.borderRightWidth };
+    });
+    expect(shade.width).toBe('32px');
+    expect(shade.ground).toMatch(/^linear-gradient/);
+    expect(shade.line).toBe('0px');
+    // The first portrait's tab and "New" sticker are clear of any shade.
+    const clear = await cue.evaluate((el) => {
+      const right = el.getBoundingClientRect().right - 32;
+      const parts = [el.querySelector('.pickup-tab'), el.querySelector('.pickup-new')];
+      return {
+        before: getComputedStyle(el, '::before').content,
+        clear: parts.map((part) => (part as Element).getBoundingClientRect().right <= right),
+      };
+    });
+    expect(clear).toEqual({ before: 'none', clear: [true, true] });
+    // Scrolled to the end: the start shade only.
+    await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+    await expect(cue).toHaveClass('home-pickups-cue has-start');
+    expect(await cue.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('24px');
+  });
+}
+
+test('at 390 the home band with one student draws no shade', async ({ page }) => {
+  await serveBand(page, 1);
+  await expect(page.locator('.home-pickups-cue')).toHaveClass('home-pickups-cue');
+});
+
+test('at 390 the home band’s shade stops above a classic scrollbar', async ({ page }) => {
+  // Headless engines hide the scrollbar: a classic 15px one, drawn by the page.
+  await page.addInitScript(() =>
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent =
+        '.home-pickups-scroll::-webkit-scrollbar { height: 15px } .home-pickups-scroll::-webkit-scrollbar-thumb { background: gray }';
+      document.head.append(style);
+    }),
+  );
+  await serveBand(page, 5);
+  const cue = page.locator('.home-pickups-cue');
+  await expect(cue).toHaveClass('home-pickups-cue has-end');
+  const m = await cue.evaluate((el) => {
+    const scroller = el.querySelector('.home-pickups-scroll') as HTMLElement;
+    const after = getComputedStyle(el, '::after');
+    return {
+      bar: scroller.offsetHeight - scroller.clientHeight,
+      bottom: after.bottom,
+      shadeFoot: el.getBoundingClientRect().top + Number.parseFloat(after.height),
+      barTop: scroller.getBoundingClientRect().top + scroller.clientHeight,
+    };
+  });
+  expect(m.bar, 'a classic scrollbar takes room').toBeGreaterThan(0);
+  expect(m.bottom).toBe(`${m.bar}px`);
+  expect(Math.abs(m.shadeFoot - m.barTop)).toBeLessThan(1);
+});
+
+test('at 390 in forced colors the home band draws a 2px line for each shade', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await serveBand(page, 5);
+  const cue = page.locator('.home-pickups-cue');
+  await expect(cue).toHaveClass('home-pickups-cue has-end');
+  const line = (side: '::before' | '::after') =>
+    cue.evaluate((el, pseudo) => {
+      const style = getComputedStyle(el, pseudo);
+      return [style.borderLeftWidth, style.borderRightWidth, style.backgroundImage];
+    }, side);
+  expect(await line('::after')).toEqual(['0px', '2px', 'none']);
+  await cue.locator('.home-pickups-scroll').evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect(cue).toHaveClass('home-pickups-cue has-start');
+  expect(await line('::before')).toEqual(['2px', '0px', 'none']);
+});
+
 /** The home band's room from 60rem: nothing scrolls it up and down, every name inside the panel. */
 async function expectBandFits(page: Page, what: string, reserve = 0): Promise<void> {
   const m = await page.locator('.home-pickups').evaluate((panel) => {
