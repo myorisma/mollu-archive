@@ -1882,7 +1882,6 @@
   }
 }
 
-/* The 스택 bubble's drawn gauge (94.2): our own drawing, the bubble in the scope colour. */
 /* The 스택 help picture (spec 11.1, 94.2): wide from 21.5rem of bubble content, narrow below, each
    at most its natural size. The hidden one is display: none, so its lazy load never starts. It stays
    light in dark mode: no filter. */
@@ -1917,6 +1916,7 @@
   }
 }
 
+/* The 스택 bubble's drawn gauge (94.2): our own drawing, the bubble in the scope colour. */
 .rr-stack-picture {
   display: grid;
   gap: var(--space-1);
