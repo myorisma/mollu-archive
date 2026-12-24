@@ -731,3 +731,39 @@ describe('the panel while its base data loads (direction.md 5.9 "While waiting",
     expect(off(boss)).toBe(true);
   });
 });
+
+describe('load errors on the list (rules.md §12)', () => {
+  /** An answer that fails first and then gives [then]. */
+  const failOnce = (then: () => Response) => {
+    let calls = 0;
+    return () => (calls++ === 0 ? new Response(null, { status: 500 }) : then());
+  };
+
+  it('asks the list again with 다시 불러오기 under the alert', async () => {
+    const { server } = await open('/tactics', notLoggedIn, {
+      [PUBLIC]: failOnce(() => Response.json(listPage([listItem()]))),
+    });
+    const failed = within(main()).getByRole('alert');
+    expect(failed.closest('.list-failed')).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(within(main()).getByRole('button', { name: '다시 불러오기' }));
+      await settle();
+    });
+    expect(lists(server.requests())).toHaveLength(2);
+    expect(within(main()).queryByRole('alert')).toBeNull();
+    expect(main().querySelector('.list-count')?.textContent).toBe('1개');
+  });
+
+  it('asks the conditions again with 다시 불러오기 under their alert', async () => {
+    const { server } = await open('/tactics', notLoggedIn, {
+      'GET /api/v1/students': failOnce(() => Response.json({ students: [] })),
+    });
+    expect(within(main()).getByRole('alert').textContent).toContain('불러오지 못했습니다');
+    await act(async () => {
+      fireEvent.click(within(main()).getByRole('button', { name: '다시 불러오기' }));
+      await settle();
+    });
+    expect(server.requests().filter((each) => each === 'GET /api/v1/students')).toHaveLength(2);
+    expect(within(main()).queryByRole('alert')).toBeNull();
+  });
+});
