@@ -287,11 +287,14 @@ test('the stars sit on one line in 45px rows, the table alone scrolls, and an er
     const head = main.getByRole('columnheader', { name: '전무 레벨', exact: true });
     await expect(head).toHaveCount(1);
     // On two lines, so the column is the 44px of its cells.
-    const lines = await head.evaluate((th) => {
-      const range = document.createRange();
-      range.selectNodeContents(th);
-      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-    });
+    const lines = await head.evaluate(
+      (th) =>
+        new Set(
+          [...th.querySelectorAll('.mys-head-line')].map((e) =>
+            Math.round(e.getBoundingClientRect().top),
+          ),
+        ).size,
+    );
     expect(lines, `전무 레벨 lines at ${width}`).toBe(2);
     expect((await head.boundingBox())?.width, `전무 레벨 at ${width}`).toBeLessThanOrEqual(44.5);
     if (width >= 1440)
