@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import packageJson from '../package.json' with { type: 'json' };
+import { comingSoonScreens } from '../src/siteNav';
 
 test('the screen comes up with the home and the notices', async ({ page }) => {
   await page.goto('/');
@@ -170,12 +171,33 @@ test('a member page opened by a guest goes home with "로그인하면 볼 수 �
   await expect(page.getByRole('dialog', { name: '로그인' })).toBeVisible();
 });
 
-test('a 준비 중 page shows its name and one line at its own address', async ({ page }) => {
-  await page.goto('/coupons');
+// The sample 준비 중 page is one that stays so (direction.md 89.10): a member's, so the account's
+// answer says a member (its screen asks nothing else).
+const SOON_PAGE = '/me/raids';
+const SOON_LABEL = comingSoonScreens().find((each) => each.item.href === SOON_PAGE)?.item.label;
 
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('쿠폰');
+async function openSoonPage(page: Page) {
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  await page.goto(SOON_PAGE);
+}
+
+test('a 준비 중 page shows its name and one line at its own address', async ({ page }) => {
+  await openSoonPage(page);
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(SOON_LABEL ?? '');
   await expect(page.getByRole('main').getByText('이 화면은 준비 중입니다.')).toBeVisible();
-  await expect(page).toHaveTitle('쿠폰 · 몰루 아카이브');
+  await expect(page).toHaveTitle(`${SOON_LABEL} · 몰루 아카이브`);
 });
 
 // The 준비 중 clip (spec 11.1, direction.md 5.1a). The run uploads none, so the addresses are made up
@@ -199,7 +221,7 @@ async function soonIcons(page: Page, comingSoon: { video: string | null; poster:
 
 test('a 준비 중 page without the clip file is text only', async ({ page }) => {
   await soonIcons(page, { video: `${SOON}missing-0123456789ab.mp4`, poster: null });
-  await page.goto('/coupons');
+  await openSoonPage(page);
 
   await expect(page.getByRole('main').getByText('이 화면은 준비 중입니다.')).toBeVisible();
   await expect(page.locator('.soon-plate')).toHaveCount(0);
@@ -213,7 +235,7 @@ test('under reduced motion the 준비 중 page shows the still beside the line, 
     video: `${SOON}missing-0123456789ab.mp4`,
     poster: `${SOON}soon-poster-0123456789ab.png`,
   });
-  await page.goto('/coupons');
+  await openSoonPage(page);
 
   const plate = page.locator('.soon-plate');
   await expect(plate.locator('img')).toHaveAttribute('alt', '');

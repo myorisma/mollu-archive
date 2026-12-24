@@ -37,6 +37,7 @@ import {
 } from '../api';
 import { Announcer, useAnnounce } from '../components/Announcer';
 import { Dialog } from '../components/Dialog';
+import { Choices } from '../components/editor/Choices';
 import { useGameButton } from '../components/GameButton';
 import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
@@ -559,7 +560,7 @@ function ChapterPicture({
         </label>
       ))}
       {own.length === 0 && <p className="hint">이 지역 그림이 아직 없어요.</p>}
-      <label>
+      <label className="check">
         <input
           type="checkbox"
           checked={showOther}
@@ -1262,21 +1263,19 @@ function UpdateNoticesSection() {
           />
           <span className="hint">공식 공지 제목 그대로, 1~{MAX_NOTICE_TITLE}자</span>
         </div>
-        <fieldset className="field">
-          <legend>서버</legend>
-          {(['kr', 'jp'] as const).map((region) => (
-            <label key={region}>
-              <input
-                type="radio"
-                name={ids.region}
-                checked={form.region === region}
-                disabled={busy}
-                onChange={() => change({ region })}
-              />
-              {region === 'kr' ? '한국' : '일본'}
-            </label>
-          ))}
-        </fieldset>
+        {/* The plate radio row (51.2c), off while sent by aria-disabled, never disabled (51.4). */}
+        <Choices
+          plate
+          locked={busy}
+          legend="서버"
+          name={ids.region}
+          choices={[
+            { value: 'kr', label: '한국' },
+            { value: 'jp', label: '일본' },
+          ]}
+          value={form.region}
+          onChange={(region) => change({ region })}
+        />
         <div className="field">
           <label htmlFor={ids.date}>공지 날짜</label>
           {/* Text, not a native date box (direction.md 40.3, 40.4); checked on save. */}

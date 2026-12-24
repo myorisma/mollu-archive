@@ -463,11 +463,19 @@ for (const theme of THEMES) {
             .filter((each) => each.scrollWidth > each.clientWidth)
             .map((each) => each.textContent);
           // A cut name still keeps one line and carries the whole name in its title (71.4).
-          const wrapped = [
+          // A line that is not drawn has no box: the aria-hidden spacer is display:none while
+          // the rows stack (79.2), so it is left out here, and `hidden` below checks that every
+          // real (not aria-hidden) line is drawn and so still measured.
+          const lines = [
             ...document.querySelectorAll(
               '.home-story-text :is(b, .home-story-title, .home-story-original)',
             ),
-          ]
+          ];
+          const hidden = lines
+            .filter((each) => !each.closest('[aria-hidden]') && each.getClientRects().length === 0)
+            .map((each) => each.textContent);
+          const wrapped = lines
+            .filter((each) => each.getClientRects().length > 0)
             .filter(
               (each) =>
                 each.getClientRects().length !== 1 ||
@@ -476,6 +484,7 @@ for (const theme of THEMES) {
             .map((each) => each.textContent);
           return {
             cut,
+            hidden,
             wrapped,
             panel: rect(document.querySelector('.home-story'))?.height ?? 0,
             panelWidth: rect(document.querySelector('.home-story'))?.width ?? 0,
@@ -488,6 +497,7 @@ for (const theme of THEMES) {
           `MEASURE ${width} ${theme} ${kr.part}부: panel ${measured.panel}px (width ${measured.panelWidth})`,
         );
         expect(measured.region).toEqual(['한국', '일본']);
+        expect(measured.hidden).toEqual([]);
         expect(measured.wrapped).toEqual([]);
         expect(measured.cut).toEqual([]);
         await page.unroute('**/api/v1/home');

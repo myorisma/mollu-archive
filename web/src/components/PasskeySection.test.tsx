@@ -225,6 +225,10 @@ describe('PasskeySection (내 정보)', () => {
       '등록하면 다음부터 로그인 팝업의 "패스키로 로그인"으로 로그인할 수 있습니다.',
     );
     expect(name.value).toBe('패스키 1');
+    // rules §11: the action first, then 취소.
+    expect(
+      [...dialog.querySelectorAll('.dialog-actions button')].map((button) => button.textContent),
+    ).toEqual(['등록', '취소']);
     expect(name.getAttribute('aria-describedby')).toBeTruthy();
 
     fireEvent.change(name, { target: { value: ' 노트북 ' } });

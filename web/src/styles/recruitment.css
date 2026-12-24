@@ -896,7 +896,9 @@
   background: var(--fog);
 }
 
+/* The 2px border takes 1px off the padding, so checking moves nothing (design audit E11). */
 .rr-pick-row.is-checked {
+  padding: 5px calc(var(--space-3) - 1px);
   border: 2px solid var(--link);
   background: var(--fog);
 }
@@ -1528,8 +1530,10 @@
   gap: var(--space-2) var(--space-3);
 }
 
+/* The size of the other part titles (.rr-surface-head h2; design audit C4). */
 .page .rr-star3-head h2 {
   margin: 0;
+  font-size: var(--size-md);
 }
 
 .rr-tally {
@@ -1643,10 +1647,6 @@
   font-size: var(--size-xs);
 }
 
-.rr-picks-hint {
-  margin: var(--space-2) 0 0;
-}
-
 /* A portrait as a button: the whole tile presses. */
 .rr-tile {
   position: relative;
@@ -1665,25 +1665,6 @@
 .rr-tile:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-
-.rr-tile[aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.55;
-}
-
-/* ×n at the picture's lower right, the shared tag above the band (user, 2026-12-22). */
-.rr-count-badge {
-  position: absolute;
-  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 20px);
-  right: -5px;
-  z-index: 3;
-  display: flex;
-}
-
-/* ×n climbs above Pick Up! (63.4 rework). */
-.rr-stars .portrait:has(.rr-pu) .rr-count-badge {
-  top: calc(round(down, calc(var(--portrait-width) * 92 / 68), 1px) - 50px);
 }
 
 /* The New corner (variant S): its own toggle over the sticker; 50 × 44 under a 40rem container. */
@@ -1772,97 +1753,47 @@
   margin: 0 0 var(--space-4);
 }
 
-/* The picker (72.3): the tools row, then the grid. */
+/* The picker (94.1): the tactic editor's search under the chosen list, then the key line. */
 .rr-picker-box {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
 }
 
-.rr-spick-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
+/* The last change under the tiles (94.1); empty, it takes no room. */
+.rr-picks-status {
+  margin: var(--space-2) 0 0;
 }
 
-.rr-spick-search {
-  flex: 1 1 14rem;
-  max-width: 28rem;
-}
-
-.rr-spick-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.rr-spick-chip {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--size-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.rr-spick-chip.is-on {
-  border-color: var(--link);
-  background: color-mix(in srgb, var(--link) 14%, var(--surface));
-  color: var(--link);
-}
-
-.rr-spick-chip:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-@container rr (inline-size < 40rem) {
-  .rr-spick-chip {
-    min-height: 44px;
-  }
-}
-
-.rr-spick-full {
+.rr-picks-status:empty {
   margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
 }
 
-/* Density 촘촘 1 (user): 72px tracks spread across, gaps 14px 8px (14px 4px under 40rem). */
-.rr-spick-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 72px);
-  justify-content: space-between;
-  gap: 14px 8px;
-  margin: 0;
-  /* 4px at the sides and bottom: the tile and 픽업 rings (2px outline, 2px offset) are not cut. */
-  padding: 10px 4px 4px;
-  list-style: none;
+/* "이 배너 픽업" at a found row's end. */
+.rr-row-pickup {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
 }
 
-@container rr (inline-size < 40rem) {
-  .rr-spick-grid {
-    gap: 14px 4px;
+/* The search's own width decides: a long name and the tag do not share a narrow row, so the tag goes
+   under the name, lined up with it, as the shared picker does with its reason (editor-pickers.css),
+   and the name stays whole. */
+.rr-star3 .rr-picker-box {
+  container: rr-search / inline-size;
+}
+
+@container rr-search (width < 22rem) {
+  .rr-star3 .picker-row:has(.rr-row-pickup) {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: var(--space-1) var(--space-2);
   }
-}
 
-/* From a 64rem container the grid scrolls in its own box, about three rows. */
-@container rr (inline-size >= 64rem) {
-  .rr-spick-grid {
-    max-height: 22rem;
-    overflow-y: auto;
+  .rr-star3 .rr-row-pickup {
+    flex-basis: calc(100% - 2rem - var(--space-3));
+    margin-inline-start: calc(2rem + var(--space-3));
   }
-}
-
-.rr-spick-grid > li {
-  position: relative;
 }
 
 /* This banner's pickup: a 2px outline in the scope colour and a small 픽업 tag on its top edge. */
@@ -1892,18 +1823,141 @@
   left: auto;
 }
 
-/* "내 학생" at the picture's top left. */
-.rr-owned {
-  position: absolute;
-  top: 3px;
-  left: 6px;
-  z-index: 2;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  color: var(--ink);
+/* 반천장 실패 counted from the tags (94.3): the tag and "{n}번", then the muted parts line. */
+.rr-counted {
+  flex-wrap: wrap;
+}
+
+.rr-counted-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 이 기록 삭제 (94.4): the form column's end from 64rem; after 저장할 내용 under it. */
+.rr-delete {
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--line-strong);
+}
+
+.rr-delete .hint {
+  margin: 0;
+}
+
+@container rr (inline-size >= 64rem) {
+  .rr-delete {
+    grid-column: 1;
+  }
+}
+
+/* The 스택 bubble's drawn gauge (94.2): our own drawing, the bubble in the scope colour. */
+.rr-stack-picture {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--mist);
+}
+
+.rr-stack-picture-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rr-stack-picture-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  min-height: 1.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  outline: 2px solid var(--sun-edge);
+  outline-offset: 2px;
+  background: var(--scope);
+  color: var(--paper);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* The pointer is the one thing to look at: the --sun highlight with its 2px --sun-edge (2.5). */
+.rr-stack-picture-this {
+  padding: 0 var(--space-1);
+  border: 2px solid var(--sun-edge);
+  border-radius: var(--radius-s);
+  background: var(--sun);
+  color: var(--final-ink);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.rr-stack-picture-lens,
+.rr-stack-picture-slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink-muted);
   font-size: var(--size-2xs);
   font-weight: 700;
+}
+
+.rr-stack-picture-bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 0.5rem;
+  border-radius: var(--radius-s);
+  background: var(--line);
+}
+
+.rr-stack-picture-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 18.5%;
+  border-radius: inherit;
+  background: var(--scope);
+}
+
+.rr-stack-picture-mark {
+  position: absolute;
+  top: 0.75rem;
+  color: var(--ink-muted);
+  font-size: var(--size-2xs);
+  line-height: 1;
+  transform: translateX(-50%);
+}
+
+.rr-stack-picture-mark.is-half {
+  left: 50%;
+}
+
+.rr-stack-picture-mark.is-ceiling {
+  left: 100%;
+  transform: translateX(-100%);
+}
+
+/* Forced colours drop the backgrounds: the bar keeps an edge and its fill draws in the text colour. */
+@media (forced-colors: active) {
+  .rr-stack-picture-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .rr-stack-picture-fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+.rr-stack-picture-row:has(.rr-stack-picture-bar) {
+  padding-bottom: 0.875rem;
 }
 
 /* 설정 (72.6). */

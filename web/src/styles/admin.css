@@ -312,7 +312,7 @@
 }
 
 /* The name takes one line (ellipsis, the full name in its title); the region tag and picture sit under it. */
-.schedule-picture-pick label {
+.schedule-picture-pick label:not(.check) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;

@@ -226,10 +226,10 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
     }
 
     @Test
-    fun `an old record has no stack, its pulled pickups are 그냥 나옴, and a sent tag or count is dropped`() {
+    fun `an old record has no stack, its pulled pickups are 그냥 나옴, and a sent tag is dropped`() {
         save(
             oldPickup,
-            """{"gemPulls": 300, "startStack": 40, "endStack": 7, "manualHalfFailures": 2,
+            """{"gemPulls": 300, "startStack": 40, "endStack": 7,
                "ownChoice": true,
                "students": [{"studentId": $STRIKER_9001, "pityTag": "ceiling"}, {"studentId": $STRIKER_9001}]}""",
         ).andExpect {

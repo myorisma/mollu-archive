@@ -682,7 +682,9 @@ describe('the type', () => {
       '.rr-stored: var(--size-2xs)',
       '.rr-new-slot: var(--size-2xs)',
       '.rr-spick-tag: var(--size-2xs)',
-      '.rr-owned: var(--size-2xs)',
+      // The marks of the 스택 bubble's drawn gauge (94.2), inside a picture named as a whole.
+      '.rr-stack-picture-lens, .rr-stack-picture-slot: var(--size-2xs)',
+      '.rr-stack-picture-mark: var(--size-2xs)',
       '.rr-old-rule .rr-quiet: var(--size-2xs)',
       '.rr-ask-note: var(--size-2xs)',
       // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
@@ -694,6 +696,8 @@ describe('the type', () => {
       '.read-changed: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .video-bar: var(--size-2xs)',
       '@media (width < 40rem) .read-player.is-dock .ig-sub.is-compact: var(--size-2xs)',
+      // 쿠폰: a code of 25 characters or more on a card about a 320 window wide (89.2).
+      '@container cp-card (max-width: 19.99rem) .cp-code.is-long: var(--size-2xs)',
       // The rail flyout's group name (direction.md 31.2).
       // The foot's name from 14 letters (direction.md 31.4).
       '.frame-account .account-name.is-long: var(--size-2xs)',
@@ -1049,28 +1053,6 @@ describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
     const handle = onlyRule('.drag-handle');
     expect(lock.get('left')).toBe(handle.get('left'));
     expect(lock.get('width')).toBe(handle.get('width'));
-  });
-});
-
-describe('the ★3 picker grid', () => {
-  it('leaves room at its sides and bottom for the focus and 픽업 rings of its edge tiles', () => {
-    const px = (value: string | undefined) => Number.parseFloat(value ?? '0');
-    const ring = (selector: string) => {
-      const rule = onlyRule(selector);
-      return px(rule.get('outline')?.split(' ')[0]) + px(rule.get('outline-offset'));
-    };
-    const needed = Math.max(ring('.rr-tile:focus-visible'), ring('.rr-spick-pickup'));
-    // padding: top [right [bottom [left]]]
-    const [top, right = top, bottom = top, left = right] = (
-      onlyRule('.rr-spick-grid').get('padding') ?? ''
-    )
-      .split(' ')
-      .map(px);
-    expect(needed).toBeGreaterThan(0);
-    expect(
-      Math.min(right, bottom, left),
-      `padding ${top} ${right} ${bottom} ${left}`,
-    ).toBeGreaterThanOrEqual(needed);
   });
 });
 
@@ -2487,6 +2469,14 @@ describe('the quiet text action (direction.md 51.3)', () => {
       'var(--error)',
       'color-mix(in srgb, var(--error) 8%, transparent)',
     ]);
+    // An ended coupon's off box: its word reads muted (rules "Disabled"). A busy check elsewhere
+    // keeps its word, so the shared .check has no such rule.
+    expect(onlyRule('.cp-foot .check:has(input[aria-disabled="true"]) > span').get('color')).toBe(
+      'var(--ink-muted)',
+    );
+    expect(
+      RULES.filter((rule) => /^\.check:has\(input\[aria-disabled/.test(rule.selector)),
+    ).toEqual([]);
     // One that cannot act now reads off, at rest and under the pointer (51.4).
     const off = onlyRule('.text-action[aria-disabled="true"]');
     expect([off.get('color'), off.get('cursor')]).toEqual(['var(--ink-muted)', 'default']);
@@ -3155,6 +3145,38 @@ describe('the home after the user feedback of 2026-12-23', () => {
   });
 });
 
+describe('the 모집 form (direction.md 94; design audit 2026-12-24)', () => {
+  it('draws 모집 학생 목록’s h2 at the size of the other part titles (C4)', () => {
+    expect(onlyRule('.page .rr-star3-head h2').get('font-size')).toBe(
+      onlyRule('.page .rr-surface-head h2').get('font-size'),
+    );
+  });
+
+  it('keeps a checked banner row’s box: its padding gives back the 1px its border adds (E11)', () => {
+    const px = (value: string) => Number.parseFloat(value);
+    const box = (selector: string) => {
+      const rule = onlyRule(selector);
+      const border = px(rule.get('border')?.split(' ')[0] ?? '0');
+      // padding: block inline, the inline one maybe a calc() with spaces.
+      const padding = rule.get('padding') ?? '';
+      const cut = padding.indexOf(' ');
+      return { border, block: border + px(padding.slice(0, cut)), inline: padding.slice(cut + 1) };
+    };
+    const rest = box('.rr-pick-row');
+    const checked = box('.rr-pick-row.is-checked');
+    expect(checked.block).toBe(rest.block);
+    expect(checked.inline).toBe(`calc(${rest.inline} - ${checked.border - rest.border}px)`);
+  });
+
+  it('keeps the 스택 gauge in forced colours: the bar an edge, its fill in the text colour (94.2)', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.rr-stack-picture-bar', forced).get('border')).toBe('1px solid canvastext');
+    const fill = onlyRule('.rr-stack-picture-fill', forced);
+    expect(fill.get('background')).toBe('canvastext');
+    expect(fill.get('forced-color-adjust')).toBe('none');
+  });
+});
+
 describe('the 내 학생 popup head name (84.5)', () => {
   it('stays on one line, steps down to 16px when long, and is cut with … only as a last resort', () => {
     const name = onlyRule('.mys-pop-name');
@@ -3194,6 +3216,12 @@ describe('the login popup head', () => {
       .flatMap((rule) => [...rule.declarations.values()])
       .filter((value) => /#[0-9a-f]{3,8}\b/i.test(value) && value.toLowerCase() !== '#ffffff');
     expect(hex).toEqual([]);
+  });
+
+  it('draws the re-consent notice as a --fog panel, with no sky line as its edge (rules §4)', () => {
+    const notice = onlyRule('.login-notice');
+    expect(notice.get('background')).toBe('var(--fog)');
+    expect([...notice.values()].filter((value) => value.includes('--sky'))).toEqual([]);
   });
 });
 
