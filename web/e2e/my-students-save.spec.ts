@@ -232,10 +232,10 @@ test('the cells are the 32px upright plate in the 44px row, text centred, at eve
         ),
       );
       expect(found, what).toEqual([]);
-      // The cells never make a row taller: it is as tall as its 성급 picker (two star lines) or
-      // the 44px cell, plus its line. A row with an error message under a cell grows by design.
+      // The cells never make a row taller: it is as tall as its 성급 picker (one star line) or
+      // the 44px cell, plus its line; a row with an error too, its sentence under the table (98).
       // The phone layout has no 성급 picker in its rows, so this check runs at the wide widths.
-      const rows = main.locator('.mys-table tbody tr:has(.star-pick):not(:has(.growth-error))');
+      const rows = main.locator('.mys-table tbody tr:has(.star-pick)');
       const measured = await rows.count();
       if (width >= 1440) expect(measured, `measured rows ${what}`).toBeGreaterThan(0);
       else expect(measured, `no table 성급 picker at ${what}`).toBe(0);
@@ -253,6 +253,99 @@ test('the cells are the 32px upright plate in the 44px row, text centred, at eve
       await expectFits(page, width, `내 학생 자세히 ${theme}`);
     }
   }
+});
+
+test('the stars sit on one line in 45px rows, the table alone scrolls, and an error is a sentence under it (98)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page);
+  const main = page.getByRole('main');
+  const scroller = main.locator('.growth-scroll');
+  /** Each row's height, and how many lines its stars take. */
+  const rows = () =>
+    main.locator('.mys-table tbody tr').evaluateAll((trs) =>
+      trs.map((tr) => ({
+        height: tr.getBoundingClientRect().height,
+        lines: new Set(
+          [...tr.querySelectorAll('.star-pick-s')].map((s) => Math.round(s.getBoundingClientRect().top)),
+        ).size,
+      })),
+    );
+  for (const width of [1920, 1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/me/students');
+    await expect(main.locator('.mys-table tbody tr')).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready);
+    for (const row of await rows()) {
+      expect(row.height, `row at ${width}`).toBeLessThanOrEqual(45);
+      expect(row.lines, `star lines at ${width}`).toBe(1);
+    }
+    const head = main.getByRole('columnheader', { name: '전무 레벨', exact: true });
+    await expect(head).toHaveCount(1);
+    // On two lines, so the column is the 44px of its cells.
+    const lines = await head.evaluate((th) => {
+      const range = document.createRange();
+      range.selectNodeContents(th);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    expect(lines, `전무 레벨 lines at ${width}`).toBe(2);
+    expect((await head.boundingBox())?.width, `전무 레벨 at ${width}`).toBeLessThanOrEqual(44.5);
+    if (width >= 1440)
+      expect(
+        await scroller.evaluate((e) => e.scrollWidth - e.clientWidth),
+        `table scroll at ${width}`,
+      ).toBeLessThanOrEqual(0);
+    // The page never scrolls sideways; only the table does.
+    const scrolledX = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      const x = window.scrollX;
+      window.scrollTo(0, window.scrollY);
+      return x;
+    });
+    expect(scrolledX, `page scrollX at ${width}`).toBe(0);
+  }
+
+  // At 1280, scrolled to the end, Shift+Tab back to a 성급 star: clear of the sticky names (98.4).
+  await scroller.evaluate((e) => e.scrollTo(e.scrollWidth, 0));
+  await main.getByRole('textbox', { name: '학생1 모집한 날 YYYY-MM-DD' }).focus();
+  for (let at = 0; at < 20; at++) {
+    if (await page.evaluate(() => document.activeElement?.getAttribute('role') === 'radio')) break;
+    await page.keyboard.press('Shift+Tab');
+    await page.waitForTimeout(100);
+  }
+  const clear = await page.evaluate(() => {
+    const star = document.activeElement as HTMLElement;
+    const names = star.closest('tr')?.querySelector('.growth-who') as HTMLElement;
+    return {
+      radio: star.getAttribute('role'),
+      gap: star.getBoundingClientRect().left - names.getBoundingClientRect().right,
+    };
+  });
+  expect(clear.radio).toBe('radio');
+  expect(clear.gap, 'the star clear of the names').toBeGreaterThanOrEqual(0);
+
+  // A wrong value: the cell is marked and described by its sentence under the table.
+  const level = main.getByRole('textbox', { name: '학생1 레벨' });
+  await level.fill('100');
+  await main.getByRole('group', { name: '보유 학생 성장 표' }).focus();
+  const sentence = '학생1 Lv: 레벨은 90까지입니다.';
+  const alert = main.getByRole('alert').filter({ hasText: sentence });
+  await expect(alert).toBeVisible();
+  await expect(level).toHaveAttribute('aria-invalid', 'true');
+  await expect(level).toHaveAccessibleDescription(sentence);
+  expect(
+    await alert.evaluate(
+      (e) =>
+        e.getBoundingClientRect().top >=
+        (document.querySelector('.growth-scroll') as Element).getBoundingClientRect().bottom,
+    ),
+  ).toBe(true);
+  for (const row of await rows()) expect(row.height, 'a row with an error').toBeLessThanOrEqual(45);
+  await level.fill('80');
+  await expect(main.getByText(sentence)).toHaveCount(0);
+  await expect(level).not.toHaveAttribute('aria-invalid', 'true');
 });
 
 test('with short names only, the last cell focused at 320 is whole and no columns are left', async ({
