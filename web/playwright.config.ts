@@ -130,7 +130,7 @@ const RAIL = /[\\/]rail\.spec\.ts$/;
  * The home (direction.md 71): its balance and forms, and 업데이트 소식's notice that opens into its
  * items (71.6), in WebKit too, where the 1440 story form differs (home-balance.spec.ts).
  */
-const HOME = /[\\/]home(-balance|-update-note)?\.spec\.ts$/;
+const HOME = /[\\/]home(-balance|-update-note|-tactics-card)?\.spec\.ts$/;
 
 /**
  * Firefox runs only when MOLLU_E2E_FIREFOX=1 is set: once, as a full run, before each develop →
@@ -149,6 +149,9 @@ const FONT_METRICS = /[\\/]font-metrics\.spec\.ts$/;
 
 /** The tag colours the browser computes (direction.md 69): one of the few specs CI runs. */
 const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
+
+/** The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too. */
+const NEWS_TAG = /[\\/]news-update-tag\.spec\.ts$/;
 
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;
@@ -210,6 +213,7 @@ export default defineConfig({
         HOME,
         FONT_METRICS,
         TAG_COLOURS,
+        NEWS_TAG,
         COUPONS,
       ],
     },
