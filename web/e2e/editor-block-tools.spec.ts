@@ -120,7 +120,8 @@ test('a block with a target is one 44px plate, and the card being edited keeps a
     item(page, id).evaluate((element) => getComputedStyle(element).boxShadow);
   // The pale frame shows on hover (direction.md 56.1).
   await pale.hover();
-  expect(await shadowOf('b')).toContain(colours.line);
+  // The line comes in over the 120ms colour change: read it once that has ended.
+  await expect.poll(() => shadowOf('b')).toContain(colours.line);
   expect(await shadowOf('b')).toContain('1.5px');
   expect(await shadowOf('a')).toContain(colours.strong);
   const add = page.getByRole('button', { name: 'EX 학생10001 대상 고르기' });
