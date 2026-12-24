@@ -50,12 +50,9 @@
   }
 }
 
+/* The panel is a .surface (rules.md 3), as the tactic filter. */
 .mys-panel {
   box-sizing: border-box;
-  padding: var(--space-4);
-  border: 1px solid var(--surface-edge);
-  border-radius: var(--radius-m);
-  background: var(--surface);
 }
 
 .mys-panel-head {
@@ -188,15 +185,16 @@
   color: var(--ink-muted);
 }
 
-/* The star row on the pickup band (67.2): 11px stars, centered on the band as seen. Its slant cuts
+/* The star row on the pickup band (67.2): 11px stars, centered on the band as seen, the band 19px
+   as .portrait-badge (17 + 1 + 1, so the stars sit on its middle). Its slant cuts
    more off the right, so that middle is 2.8px left of the box's: 6px at the right. */
 .mys-stars {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  height: 16px;
-  padding: 2px 6px 2px 0;
+  height: 17px;
+  padding: 1px 6px 1px 0;
 }
 
 .mys-star {
@@ -245,11 +243,17 @@
   gap: var(--space-2);
 }
 
+/* The count badge (67.1b; outside the tag system, rules.md 7): a 20px box of its own, its word
+   centred by layout. */
 .mys-badge {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 20px;
   padding: 0 6px;
   border-radius: var(--radius-s);
   background: var(--sky);
-  color: #0b1a2e;
+  color: var(--on-sky);
   font-variant-numeric: tabular-nums;
 }
 
@@ -280,6 +284,12 @@
   z-index: 15;
   right: var(--space-4);
   bottom: var(--space-4);
+}
+
+/* While it floats, the page ends with room for it (as .has-bar keeps the bar's): the footer's own
+   padding, then the button's 44px and its 16px from the edge, so its last line stays clear. */
+:root:has(.mys-float) .site-footer {
+  padding-bottom: calc(var(--space-6) + 2.75rem + var(--space-4));
 }
 
 .dialog.mys-sheet {
