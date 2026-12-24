@@ -318,6 +318,14 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
     }
   });
 
+  it('serves no 보물찾기 시뮬레이터 in this release: its address goes home as one not served', async () => {
+    openAt('/stories/events/treasure');
+    stubFetch({});
+    render(<App />);
+    expect(await screen.findByText(MISSING)).toBeTruthy();
+    expect(window.location.pathname).toBe('/');
+  });
+
   it("waits for the account before it judges a member's page", () => {
     openAt('/me/raids');
     stubFetch({ '/api/v1/me': () => new Promise<Response>(() => {}) as unknown as Response });
