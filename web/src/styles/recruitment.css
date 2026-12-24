@@ -1174,6 +1174,19 @@
   text-align: center;
 }
 
+.rr-stepper input:hover {
+  border-color: var(--line-strong);
+}
+
+.rr-stepper input:focus {
+  background: var(--paper);
+}
+
+.rr-stepper input[aria-invalid="true"] {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 6%, var(--paper));
+}
+
 /* The warnings (63.6): a row on --warn-ground with a round "!" in --warn. */
 .rr-warnings {
   display: grid;

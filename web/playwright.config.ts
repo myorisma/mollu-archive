@@ -159,6 +159,9 @@ const EVENTS = /[\\/]events\.spec\.ts$/;
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;
 
+/** 시즌·보스 정보's season dates (direction.md 88.6): the date lines at 390, where Safari is the phone. */
+const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './e2e',
   // Browser tests only: e2e/*.test.ts are Vitest's unit tests of the helpers here.
@@ -219,6 +222,7 @@ export default defineConfig({
         NEWS_TAG,
         COUPONS,
         EVENTS,
+        RAID_DATES,
       ],
     },
     {
