@@ -242,7 +242,9 @@ for (const theme of THEMES) {
       });
       expect.soft(tops, `${what}: one line`).toBe(1);
       // Under 40rem the heading steps one size down (24 to 21px) before the "…" cut.
-      await expect.soft(heading, `${what}: size`).toHaveCSS('font-size', width === 390 ? '21px' : '24px');
+      await expect
+        .soft(heading, `${what}: size`)
+        .toHaveCSS('font-size', width === 390 ? '21px' : '24px');
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       await expectNamesOneLine(page, what);
     }
