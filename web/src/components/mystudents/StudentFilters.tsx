@@ -30,6 +30,7 @@ import { useGameButton } from '../GameButton';
 import { BossArmorIcon, BossAttackIcon, maskStyle, useIcons } from '../GameIcons';
 import { IgField } from '../IgField';
 import { ExternalIcon } from '../icons';
+import { ResetButton } from '../ResetButton';
 import { usePicture } from '../StudentFace';
 import { TogglePlate } from '../TogglePlate';
 
@@ -295,16 +296,12 @@ export function ViewPlate({
 function ResetAction({ state, focusNext }: { state: FilterState; focusNext: () => void }) {
   if (state.count === 0) return null;
   return (
-    <button
-      type="button"
-      className="text-action mys-reset"
-      onClick={() => {
+    <ResetButton
+      onReset={() => {
         focusNext();
         state.reset();
       }}
-    >
-      초기화
-    </button>
+    />
   );
 }
 
@@ -476,9 +473,7 @@ export function SheetFilters({ state, shown }: { state: FilterState; shown: numb
             />
           )}
           <p className="mys-sheet-foot">
-            <button type="button" className="text-action" onClick={state.reset}>
-              초기화
-            </button>
+            <ResetButton onReset={state.reset} />
             <button
               type="button"
               className={show.className}

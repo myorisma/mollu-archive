@@ -332,9 +332,8 @@
   box-shadow: inset 0 -3px 0 var(--ink);
 }
 
-/* The list's "좋아요한 택틱" and the toggle groups (40.6): cells of the segmented look, buttons
+/* The toggle groups (40.6), the list's "좋아요한 택틱" too: cells of the segmented look, buttons
    that turn on and off. */
-.liked-toggle,
 .toggle-segments > .segment {
   border: none;
   font: inherit;
@@ -343,7 +342,6 @@
   letter-spacing: var(--tracking-text);
 }
 
-.liked-toggle:focus-visible,
 .toggle-segments > .segment:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
