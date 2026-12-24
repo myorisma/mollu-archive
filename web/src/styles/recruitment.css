@@ -450,6 +450,10 @@
   outline: none;
 }
 
+.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)::before {
+  background: none;
+}
+
 .rr-period-mileage .rr-period-fix:focus-visible .rr-period-fix-word {
   border-radius: 2px;
   outline: 2px solid var(--focus);

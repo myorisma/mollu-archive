@@ -180,3 +180,28 @@ for (const path of [
     expect(over).toEqual([]);
   });
 }
+
+// A text action's ground under the pointer is a 32px tall rounded ::before in its 44px box (96.1).
+test('a text action draws its pointer ground 32px tall in its 44px box', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '작성자');
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/me');
+  const action = page.getByRole('main').locator('.text-action:not(.is-compact)').first();
+  await expect(action).toBeVisible();
+  await action.hover();
+  const found = await action.evaluate((element) => {
+    const ground = getComputedStyle(element, '::before');
+    return {
+      box: element.getBoundingClientRect().height,
+      ground: Number.parseFloat(ground.height),
+      top: Number.parseFloat(ground.top),
+      radius: ground.borderTopLeftRadius,
+      fill: ground.backgroundColor,
+    };
+  });
+  expect(found.box).toBeCloseTo(44, 1);
+  expect(found.ground).toBeCloseTo(32, 1);
+  expect(found.top).toBeCloseTo(6, 1);
+  expect(found.radius).not.toBe('0px');
+  expect(found.fill).not.toBe('rgba(0, 0, 0, 0)');
+});

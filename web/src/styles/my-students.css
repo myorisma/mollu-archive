@@ -428,6 +428,10 @@
   color: var(--link-hover);
 }
 
+.mys-import-link:hover::before {
+  background: none;
+}
+
 .mys-side > .mys-import-link {
   margin-top: 10px;
 }

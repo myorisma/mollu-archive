@@ -237,3 +237,36 @@ test('the login popup buttons are 36px plates in 44px boxes with their gaps kept
     expect(size).toBe('16px');
   }
 });
+
+// The focus ring of Google and Discord goes round the 36px plate, 2px out, not round the 44px box.
+test('the login method buttons ring their plate on keyboard focus, at 390', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?login=error');
+  const dialog = page.getByRole('dialog', { name: '로그인' });
+  await expect(dialog).toBeVisible();
+  const google = dialog.locator('.login-provider.is-google');
+  await google.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(google).toBeFocused();
+  const ring = await google.evaluate((element) => {
+    const own = getComputedStyle(element);
+    const plate = getComputedStyle(element, '::before');
+    return {
+      host: own.outlineStyle,
+      style: plate.outlineStyle,
+      width: plate.outlineWidth,
+      offset: plate.outlineOffset,
+      plate: Number.parseFloat(plate.height),
+      box: element.getBoundingClientRect().height,
+    };
+  });
+  expect(ring).toEqual({
+    host: 'none',
+    style: 'solid',
+    width: '2px',
+    offset: '2px',
+    plate: 36,
+    box: 44,
+  });
+});

@@ -3311,6 +3311,12 @@ describe('the design follow-ups of 2026-12-24', () => {
   it('paints nothing on the 직접 고치기 press area and rings only its word (after PR 461)', () => {
     const press = onlyRule('.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)');
     expect([press.get('background'), press.get('outline')]).toEqual(['none', 'none']);
+    // The text action's ground is its ::before now (96.1): cleared there too.
+    expect(
+      onlyRule('.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)::before').get(
+        'background',
+      ),
+    ).toBe('none');
     const word = onlyRule('.rr-period-mileage .rr-period-fix:focus-visible .rr-period-fix-word');
     expect([word.get('outline'), word.get('outline-offset')]).toEqual([
       '2px solid var(--focus)',
@@ -3481,5 +3487,11 @@ describe('the login popup buttons on the one control height (direction.md 96)', 
       'var(--size-sm)',
     );
     expect(RULES.filter((rule) => rule.selector === '.login-popup .login-or')).toEqual([]);
+  });
+});
+
+describe('text actions that draw no ground (the ground is their ::before, 96.1)', () => {
+  it('clears the ground on the hover of 몰루로그에서 가져오기', () => {
+    expect(onlyRule('.mys-import-link:hover::before').get('background')).toBe('none');
   });
 });
