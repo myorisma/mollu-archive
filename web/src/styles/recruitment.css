@@ -1667,9 +1667,11 @@
   outline-offset: 2px;
 }
 
+/* Off while the list is full (rules §2): a dashed --line-off edge, never opacity. */
 .rr-tile[aria-disabled="true"] {
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
   cursor: default;
-  opacity: 0.55;
 }
 
 /* ×n at the picture's lower right, the shared tag above the band (user, 2026-12-22). */

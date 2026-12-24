@@ -203,7 +203,11 @@ test('in forced colors a chosen and a focused plate keep both the line and the r
   expect(await focused.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid');
 });
 
-test('hover lifts the plate and shows the red × and the target "−"', async ({ page, context }) => {
+// Hover answers in colour only (rules §2): the plate stays where it is.
+test('hover keeps the plate in place and shows the red × and the target "−"', async ({
+  page,
+  context,
+}) => {
   await open(page, context);
   const plate = item(page, 'a');
   const before = await box(plate);
@@ -212,18 +216,18 @@ test('hover lifts the plate and shows the red × and the target "−"', async ({
 
   await page.locator('[data-focus="block-a"]').hover();
   await expect(remove).toBeVisible();
-  await expect.poll(async () => (await box(plate)).y).toBeCloseTo(before.y - 3, 0);
-  // The lift is a 0.12s transition: read the plate and its × once it has ended, not on the way.
   await plate.evaluate((element) =>
     Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
   );
-  const lifted = await box(plate);
+  const hovered = await box(plate);
+  expect(hovered.y).toBeCloseTo(before.y, 1);
+  expect(await plate.evaluate((element) => getComputedStyle(element).transform)).toBe('none');
   const x = await box(remove);
   expect(x.width).toBeCloseTo(24, 1);
   expect(x.height).toBeCloseTo(24, 1);
   // On the frame's top right, 16.5px above it and 18.5px past its right.
-  expect(x.y - lifted.y).toBeCloseTo(-16.5, 1);
-  expect(x.x + x.width - (lifted.x + lifted.width)).toBeCloseTo(18.5, 1);
+  expect(x.y - hovered.y).toBeCloseTo(-16.5, 1);
+  expect(x.x + x.width - (hovered.x + hovered.width)).toBeCloseTo(18.5, 1);
   const minus = page.getByRole('button', { name: 'EX 학생10001 대상 보스 빼기' });
   await expect(minus).toBeVisible();
   const m = await box(minus);
@@ -474,8 +478,6 @@ test('the target picker and 내용 수정 give the focus back to the button the 
   await expect(edit).toBeFocused();
 });
 
-// Every state that shows the × (hover, focus, chosen) lifts the block 3px, reduced motion included, so
-// there is no unlifted × to check.
 test('the red × of a chosen plate overlaps neither the "+" nor the ›', async ({
   page,
   context,
@@ -513,7 +515,7 @@ test('the red × and the target "−" do not overlap, the "−" hit area (4.5px 
   expect(apart, JSON.stringify({ remove, minus })).toBe(true);
 });
 
-test('a chosen, lifted plate keeps its line under the float shadow', async ({ page, context }) => {
+test('a chosen plate keeps its line', async ({ page, context }) => {
   await open(page, context);
   await page.locator('[data-focus="block-a"]').click();
   const plate = item(page, 'a');
@@ -558,8 +560,7 @@ test('the red × overlaps neither ‹ › nor "+" on short and tall chosen block
     await page.locator(`[data-focus="block-${id}"]`).click();
     const block = item(page, id);
     await expect(block).toHaveClass(/is-chosen/);
-    // The chosen block lifts 3px over 0.12s: read the boxes once it has come to rest, or the arrows
-    // are read higher than the × read a moment before.
+    // Read the boxes once any change has come to rest.
     await block.evaluate((element) =>
       Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
     );

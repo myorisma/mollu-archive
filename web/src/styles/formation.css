@@ -642,9 +642,7 @@
   padding: 0 5px 0 4px;
   border-radius: var(--radius-s);
   background: #ffffff;
-  box-shadow:
-    0 1.5px 0 rgb(0 0 0 / 0.1),
-    0 1px 3px rgb(0 0 0 / 0.22);
+  box-shadow: 0 1.5px 0 var(--sub-drop);
   color: #645003;
   font-size: var(--size-2xs);
   font-weight: 700;
@@ -700,9 +698,17 @@
   inset: -10px min(-6px, calc((100% - 44px) / 2));
 }
 
+/* Off (rules §2): a dashed --line-off edge on the plate and a muted word, never opacity. The plate
+   stays white in both themes, so the word is the plate's fixed muted grey (5.34:1 on white). */
 .form-switch[aria-disabled="true"] {
-  opacity: 0.5;
   cursor: default;
+}
+
+.form-switch[aria-disabled="true"] .form-plate {
+  box-shadow: none;
+  outline: 1.5px dashed var(--line-off);
+  outline-offset: -1.5px;
+  color: #566880;
 }
 
 .form-switch:focus-visible {
