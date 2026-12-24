@@ -2437,7 +2437,9 @@ for (const theme of THEMES) {
         // Flush with the panel's inner left edge, inside the panel.
         expect(Math.abs(m.scroller.left - (m.panel.left + 1)), what).toBeLessThan(1);
         expect(m.scroller.right).toBeLessThanOrEqual(m.panel.right - 0.5);
-        if (wide && m.next) {
+        if (wide) {
+          expect(m.next, `${what}: 다음 모집 예정 beside it`).not.toBeNull();
+          if (!m.next) throw new Error('no next');
           // It ends at the 다음 모집 예정 divider.
           expect(Math.abs(m.scroller.right - m.next.left), what).toBeLessThan(1);
         } else {

@@ -255,8 +255,9 @@
 .home-pickups {
   display: flex;
   flex-direction: column;
-  /* The panel's own corner clips the 현재 픽업 band (99). */
-  overflow: hidden;
+  /* The panel's own corner clips the 현재 픽업 band (99); clip, not hidden, so the panel never
+     becomes a scroll container that focus could scroll. */
+  overflow: clip;
 }
 
 .home-pickups-cols {
