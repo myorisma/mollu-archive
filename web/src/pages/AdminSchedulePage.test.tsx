@@ -393,6 +393,8 @@ describe('AdminSchedulePage', () => {
         name: '다른 지역 그림도 보기',
       }) as HTMLInputElement;
       expect(check.checked).toBe(false);
+      // The site's drawn check box row (rules §9), not the browser's own box.
+      expect(check.parentElement?.classList.contains('check')).toBe(true);
       fireEvent.click(check);
       expect(names(group)).toEqual(['그림 없음', 'kr-p2-vol2-fake-c1', 'jp-p2-vol2-fake-c1 일본']);
     });
@@ -825,6 +827,35 @@ describe('AdminSchedulePage update notices', () => {
     expect(alert.textContent).toBe(
       '저장하지 못했습니다. 이미 등록된 공지 주소입니다: 2026-12-03 다른 사람이 올린 안내. 고치려면 목록에서 수정을 눌러 주세요.',
     );
+  });
+
+  it('picks the 서버 on the plate radio row, locked by aria-disabled while sending (51.4)', async () => {
+    let answer: (response: Response) => void = () => {};
+    serve({
+      'POST /api/v1/admin/schedule/notices': () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      '등록한 업데이트 소식이 없습니다.',
+    );
+    const servers = within(section()).getByRole('group', { name: '서버' });
+    expect(servers.querySelector('.segments.is-plate')).toBeTruthy();
+    const jp = within(servers).getByRole('radio', { name: '일본' }) as HTMLInputElement;
+    fireEvent.click(jp);
+    expect(jp.checked).toBe(true);
+
+    fill('가');
+    fireEvent.click(within(section()).getByRole('button', { name: '추가' }));
+    await waitFor(() => expect(jp.getAttribute('aria-disabled')).toBe('true'));
+    const kr = within(servers).getByRole('radio', { name: '한국' }) as HTMLInputElement;
+    expect(kr.disabled).toBe(false);
+    fireEvent.click(kr);
+    expect(jp.checked).toBe(true);
+    answer(Response.json({ ...STORED, region: 'jp' }, { status: 201 }));
+    expect(await within(section()).findByText('추가했습니다.')).toBeTruthy();
   });
 
   it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {
