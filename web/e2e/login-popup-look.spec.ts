@@ -270,3 +270,33 @@ test('the login method buttons ring their plate on keyboard focus, at 390', asyn
     box: 44,
   });
 });
+
+// Words stay on one line (no name wrapping): at 320 the Google label fits inside the 36px plate.
+test('the Google label stays on one line inside its plate at 320', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/?login=error');
+  const google = page.getByRole('dialog', { name: '로그인' }).locator('.login-provider.is-google');
+  await expect(google).toBeVisible();
+  const found = await google.evaluate((element) => {
+    const plate = element.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const rects = [...range.getClientRects()].filter((rect) => rect.width > 4);
+    const edge = getComputedStyle(element, '::before');
+    return {
+      lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+      left: Math.min(...rects.map((rect) => rect.left)) - plate.left,
+      right: plate.right - Math.max(...rects.map((rect) => rect.right)),
+      top: Math.min(...rects.map((rect) => rect.top)) - plate.top - Number.parseFloat(edge.top),
+      bottom:
+        plate.bottom -
+        Number.parseFloat(edge.bottom) -
+        Math.max(...rects.map((rect) => rect.bottom)),
+    };
+  });
+  expect(found.lines).toBe(1);
+  expect(found.left).toBeGreaterThanOrEqual(0);
+  expect(found.right).toBeGreaterThanOrEqual(0);
+  expect(found.top).toBeGreaterThanOrEqual(-0.5);
+  expect(found.bottom).toBeGreaterThanOrEqual(-0.5);
+});
