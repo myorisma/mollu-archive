@@ -259,8 +259,13 @@
   margin-top: var(--space-6);
 }
 
+/* One line: a long name is cut with "…", whole in the title. */
 .page .ev-currency > h2 {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .ev-bonus {

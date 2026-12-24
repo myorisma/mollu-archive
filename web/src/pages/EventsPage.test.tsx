@@ -208,6 +208,12 @@ describe('the event page (90.2, 90.3)', () => {
         .getAllByRole('heading', { level: 2 })
         .map((h) => h.textContent),
     ).toEqual(['재화 1', '가짜 재화']);
+    // Cut with "…" on a narrow page: the whole heading, the fallback too, is in its title.
+    expect(
+      within(main)
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.getAttribute('title')),
+    ).toEqual(['재화 1', '가짜 재화']);
     const first = screen.getByRole('region', { name: '재화 1' });
     expect(
       within(first)

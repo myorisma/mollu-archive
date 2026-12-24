@@ -75,13 +75,16 @@ const STUDENTS = [
   '라',
 ].map((name, index) => ({ id: 10 + index, name }));
 
-async function serve(page: Page) {
+/** A made-up 30-character currency name, past the 390 page's 343px heading box. */
+const LONG_CURRENCY = '가짜 오컬트 연구회의 아주 오래된 고대 주문서의 조각들';
+
+async function serve(page: Page, detail: unknown = DETAIL) {
   await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
   await page.route('**/api/v1/events', (route) => route.fulfill({ json: { events: EVENTS } }));
   await page.route('**/api/v1/events/*', (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
     return id === '801'
-      ? route.fulfill({ json: DETAIL })
+      ? route.fulfill({ json: detail })
       : route.fulfill({
           status: 404,
           contentType: 'application/problem+json',
@@ -209,6 +212,36 @@ for (const theme of THEMES) {
       const what = `event ${theme} ${width}`;
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+    }
+  });
+
+  test(`a long currency name keeps one line with "…" and its title (${theme})`, async ({
+    page,
+  }) => {
+    expect(LONG_CURRENCY).toHaveLength(30);
+    const currencies = DETAIL.currencies.map((currency) =>
+      currency.order === 1 ? { ...currency, name: LONG_CURRENCY } : currency,
+    );
+    await serve(page, { ...DETAIL, currencies });
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.goto('/stories/events/801');
+    const region = main(page).getByRole('region', { name: LONG_CURRENCY, exact: true });
+    const heading = region.getByRole('heading', { level: 2, name: LONG_CURRENCY, exact: true });
+    await expect(heading).toHaveAttribute('title', LONG_CURRENCY);
+
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `long currency ${theme} ${width}`;
+      await page.evaluate(() => document.fonts.ready);
+      const tops = await heading.evaluate((h2) => {
+        const range = document.createRange();
+        range.selectNodeContents(h2);
+        return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top))
+          .size;
+      });
+      expect.soft(tops, `${what}: one line`).toBe(1);
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       await expectNamesOneLine(page, what);
     }
   });
