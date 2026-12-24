@@ -16,6 +16,16 @@
   margin: 0;
 }
 
+/* The event's name under the h1: one line, cut with … (its whole name in the title). */
+.tr-event {
+  overflow: hidden;
+  margin: 0 0 var(--space-3);
+  color: var(--ink);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tr-lead {
   max-width: 40rem;
   margin: 0 0 var(--space-6);
@@ -44,12 +54,12 @@
   font-weight: 700;
 }
 
-/* Setup */
-.ig-field.tr-num {
-  width: 5.5rem;
+.tr-h3.is-first {
+  margin-top: 0;
 }
 
-.ig-field.tr-num.is-wide {
+/* Setup */
+.ig-field.tr-num {
   width: 8rem;
 }
 
@@ -472,25 +482,9 @@
   text-align: end;
 }
 
-/* Empty */
-.tr-empty {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
-  padding: var(--space-6) var(--space-4);
-  border: 2px dotted var(--line);
-  border-radius: var(--radius-m);
-}
-
-.tr-empty-line {
-  margin: 0;
-  color: var(--ink);
-  font-weight: 700;
-}
-
-/* Under 52rem one column; once a board exists, the board first (92.3). */
+/* Under 52rem one column, the board first (92.3). */
 @container tr (width < 52rem) {
-  .tr-cols:not(.is-empty) .tr-board-sec {
+  .tr-cols .tr-board-sec {
     order: -1;
   }
 }
@@ -514,11 +508,11 @@
 }
 
 @container tr (width >= 90rem) {
-  .tr-cols:not(.is-empty) {
+  .tr-cols {
     grid-template-columns: 24rem auto minmax(20rem, 1fr);
   }
 
-  .tr-cols:not(.is-empty) .tr-side {
+  .tr-cols .tr-side {
     display: block;
   }
 

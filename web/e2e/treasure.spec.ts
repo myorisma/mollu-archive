@@ -2,14 +2,16 @@ import { expect, type Page, test } from '@playwright/test';
 import { seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
-// 보물찾기 시뮬레이터 with its presets (docs/design/direction.md 92.2, 92.3, checks 92.5): the page
-// opens on the newest preset's first round group (a 9 × 5 board, three item kinds), at 1920, 1440,
-// 1280, 390 and 320 in light and dark. With MOLLU_SHOTS_DIR set, each width and theme is taken into
-// that folder for the review by eye.
+// 보물찾기 시뮬레이터 with its presets (docs/design/direction.md 92.2, 92.3, checks 92.5): the page of
+// event 861 opens on its first round group (a 9 × 5 board with three item kinds), at
+// 1920, 1440, 1280, 390 and 320 in light and dark. With MOLLU_SHOTS_DIR set, each width and theme
+// is taken into that folder for the review by eye.
 
 const THEMES = ['light', 'dark'] as const;
 const WIDTHS = [1920, 1440, 1280, 390, 320];
 const SHOTS = process.env.MOLLU_SHOTS_DIR;
+/** Event 861's simulator (web/src/content/treasure/861.json): the asserts below read its groups. */
+const EVENT_861 = '/stories/events/861/treasure';
 
 async function mark(page: Page, cell: RegExp, pick: string) {
   await page.getByRole('button', { name: cell }).click();
@@ -17,7 +19,7 @@ async function mark(page: Page, cell: RegExp, pick: string) {
 }
 
 async function openMidGame(page: Page) {
-  await page.goto('/stories/events/treasure');
+  await page.goto(EVENT_861);
   await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
   await expect(
     page.getByRole('group', { name: '회차' }).getByRole('button').first(),
@@ -160,7 +162,8 @@ test('a round group loads its board; the events page links here', async ({ page 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/stories/events');
   await page.getByRole('link', { name: '보물찾기 시뮬레이터' }).click();
-  await expect(page).toHaveURL(/\/stories\/events\/treasure$/);
+  await expect(page).toHaveURL(/\/stories\/events\/861\/treasure$/);
+  await expect(page.getByRole('combobox')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   await expect(page.locator('#tr-cols')).toHaveCount(0);
@@ -175,16 +178,16 @@ test('a round group loads its board; the events page links here', async ({ page 
 
 test('the references page credits the board values', async ({ page }) => {
   await page.goto('/references');
-  const link = page.getByRole('link', { name: 'treasure.alphaorderly.com' });
+  const link = page.getByRole('link', { name: 'alphaorderly/blueaka_game' });
   await expect(link).toHaveAttribute('href', 'https://github.com/alphaorderly/blueaka_game');
   await expect(page.getByRole('listitem').filter({ has: link })).toHaveText(
-    '보물찾기 판 구성 값: treasure.alphaorderly.com',
+    '보물찾기 판 구성 값: treasure.alphaorderly.com (alphaorderly/blueaka_game)',
   );
 });
 
 test('no request from the page while it is used', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/stories/events/treasure');
+  await page.goto(EVENT_861);
   await expect(page.locator('.tr-cell').first()).toBeVisible();
   // The one request is the event list, for the names, as the page opens.
   await page.waitForLoadState('networkidle');
@@ -196,4 +199,16 @@ test('no request from the page while it is used', async ({ page }) => {
   await page.getByRole('group', { name: '회차' }).getByRole('button').nth(1).click();
   await mark(page, /^2줄 2칸,/, '보물 (모양 모름)');
   expect(asked).toEqual([]);
+});
+
+test('the old address goes on to the newest preset event; an event with none is not served', async ({
+  page,
+}) => {
+  await page.goto('/stories/events/treasure');
+  await expect(page).toHaveURL(/\/stories\/events\/861\/treasure$/);
+  await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
+  await expect(page.locator('.tr-event')).not.toBeEmpty();
+  await page.goto('/stories/events/1/treasure');
+  await expect(page.getByText('없는 주소라 홈으로 왔어요')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });

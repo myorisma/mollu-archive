@@ -18,9 +18,10 @@ import {
   eventPath,
   eventTitle,
   periodLabel,
-  TREASURE_PATH,
+  treasurePath,
 } from '../events';
 import { dayLabel, seoulYear, splitEventName } from '../forecast';
+import { TREASURE_PRESETS } from '../treasurePresets';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 type Answer =
@@ -88,7 +89,7 @@ export function EventsPage() {
         <EventSections events={answer.events} forecast={answer.forecast} now={new Date()} />
       )}
       <p className="ev-foot">
-        <Link className="text-action" to={TREASURE_PATH}>
+        <Link className="text-action" to={treasurePath(TREASURE_PRESETS[0].eventId)}>
           보물찾기 시뮬레이터
         </Link>
       </p>

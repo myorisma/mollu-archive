@@ -37,6 +37,11 @@ export const TREASURE_PRESETS: TreasurePreset[] = sortPresets(
   ),
 );
 
+/** The preset of an event, if it has one. */
+export function presetOf(eventId: number): TreasurePreset | undefined {
+  return TREASURE_PRESETS.find((p) => p.eventId === eventId);
+}
+
 /** "1, 5, 9회차", or with [orLater] "13회차부터". */
 export function groupLabel(group: TreasureGroup): string {
   return `${group.rounds.join(', ')}회차${group.orLater ? '부터' : ''}`;

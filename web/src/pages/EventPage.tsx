@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { ApiError, type EventDetail, fetchEvent, fetchStudents, type Student } from '../api';
 import { GoHome } from '../components/Guards';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
@@ -11,8 +12,10 @@ import {
   drawnCurrencies,
   eventTitle,
   fullPeriodLabel,
+  treasurePath,
 } from '../events';
 import { splitEventName } from '../forecast';
+import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
 import { EventArt, EventsFailed } from './EventsPage';
 
@@ -25,7 +28,8 @@ type Answer =
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
  * a line per run, then one section per currency with its bonus students. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
- * pictures; without it each student is "학생 {ID}" with the drawn shape.
+ * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
+ * preset links its simulator at the foot.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const id = /^\d{1,9}$/.test(eventId) ? Number(eventId) : null;
@@ -167,6 +171,14 @@ export function EventPage({ eventId }: { eventId: string }) {
             <p className="ev-source">{currencySource(currency)}</p>
           </section>
         ))
+      )}
+      {/* Only for an event with a 보물찾기 preset (direction.md 92.2). */}
+      {presetOf(event.eventId) && (
+        <p className="ev-foot">
+          <Link className="text-action" to={treasurePath(event.eventId)}>
+            보물찾기 시뮬레이터
+          </Link>
+        </p>
       )}
     </div>
   );

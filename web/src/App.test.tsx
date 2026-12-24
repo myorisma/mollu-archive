@@ -318,15 +318,45 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
     }
   });
 
-  it('serves the 보물찾기 시뮬레이터 with its presets (direction.md 92.2)', async () => {
+  it("serves the 보물찾기 시뮬레이터 per event with a preset (direction.md 92.2), the event's name under the h1", async () => {
+    openAt('/stories/events/861/treasure');
+    stubFetch({
+      '/api/v1/events/861': () =>
+        Response.json({ eventId: 861, name: '가짜 바다 이벤트', runs: [], currencies: [] }),
+    });
+    render(<App />);
+    const h1 = await screen.findByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' });
+    expect(window.location.pathname).toBe('/stories/events/861/treasure');
+    expect(screen.queryByText(MISSING)).toBeNull();
+    await waitFor(() =>
+      expect(h1.closest('.tr-page')?.querySelector('.tr-event')?.textContent).toBe(
+        '가짜 바다 이벤트',
+      ),
+    );
+  });
+
+  it('sends the old 보물찾기 address on to the newest preset event, in place', async () => {
     openAt('/stories/events/treasure');
-    stubFetch({});
+    stubFetch({ '/api/v1/events/861': () => new Response(null, { status: 500 }) });
+    const entries = window.history.length;
     render(<App />);
     expect(
       await screen.findByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' }),
     ).toBeTruthy();
-    expect(window.location.pathname).toBe('/stories/events/treasure');
-    expect(screen.queryByText(MISSING)).toBeNull();
+    expect(window.location.pathname).toBe('/stories/events/861/treasure');
+    // In place: no history entry is added for the old address.
+    expect(window.history.length).toBe(entries);
+  });
+
+  it('sends an event with no 보물찾기 preset home as an address not served', async () => {
+    for (const path of ['/stories/events/801/treasure', '/stories/events/abc/treasure']) {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
+      expect(await screen.findByText(MISSING)).toBeTruthy();
+      expect(window.location.pathname).toBe('/');
+      cleanup();
+    }
   });
 
   it("waits for the account before it judges a member's page", () => {
@@ -642,10 +672,10 @@ describe('App by address', () => {
     // Another is the recruitment guide, built on the official notice and video (plan 2026-12-22 9).
     expect(within(page).getAllByRole('listitem')).toHaveLength(7);
     // The 보물찾기 presets' board values (spec 11.2): the site, linked to its repository.
-    const treasure = within(page).getByRole('link', { name: 'treasure.alphaorderly.com' });
+    const treasure = within(page).getByRole('link', { name: 'alphaorderly/blueaka_game' });
     expect(treasure.getAttribute('href')).toBe('https://github.com/alphaorderly/blueaka_game');
     expect(treasure.closest('li')?.textContent).toBe(
-      '보물찾기 판 구성 값: treasure.alphaorderly.com',
+      '보물찾기 판 구성 값: treasure.alphaorderly.com (alphaorderly/blueaka_game)',
     );
     // The stat calculator's sources (Step 12 plan A5): 몰루로그's code and the 능력 개방 rate.
     const mollulog = within(page).getByRole('link', { name: '몰루로그' });

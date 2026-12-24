@@ -29,28 +29,19 @@ const PRESETS: TreasurePreset[] = [
   },
 ];
 
-function stubEvents(names: Record<number, string> | 'fail' = { 901: '가짜 이벤트' }) {
+function stubEvent(name: string | 'fail' = '가짜 이벤트') {
   const fetch = vi.fn(async (_url: string) =>
-    names === 'fail'
+    name === 'fail'
       ? new Response(null, { status: 500 })
-      : Response.json({
-          events: Object.entries(names).map(([id, name]) => ({ eventId: Number(id), name })),
-        }),
+      : Response.json({ eventId: 901, name, runs: [], currencies: [] }),
   );
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
 
-function renderPage(presets = PRESETS) {
-  const router = createMemoryRouter([{ path: '/', element: <TreasurePage presets={presets} /> }]);
+function renderPage(preset = PRESETS[0]) {
+  const router = createMemoryRouter([{ path: '/', element: <TreasurePage preset={preset} /> }]);
   return render(<RouterProvider router={router} />);
-}
-
-const eventBox = () => screen.getByRole('combobox', { name: '이벤트' });
-
-function pickEvent(name: string) {
-  fireEvent.click(eventBox());
-  fireEvent.click(screen.getByRole('option', { name }));
 }
 
 afterEach(() => {
@@ -59,15 +50,18 @@ afterEach(() => {
 });
 
 describe('TreasurePage', () => {
-  it("opens on the newest event's first round group, named from the event list", async () => {
-    const fetch = stubEvents();
+  it("opens on the event's first round group, its name under the h1 from the event's own answer", async () => {
+    const fetch = stubEvent();
     renderPage();
-    // Before the list answers, the event reads by its ID.
-    expect(eventBox().textContent).toBe('이벤트 901');
-    await waitFor(() => expect(eventBox().textContent).toBe('가짜 이벤트'));
+    const name = () => document.querySelector('.tr-event')?.textContent;
+    // Before the answer, the event reads by its ID.
+    expect(name()).toBe('이벤트 901');
+    await waitFor(() => expect(name()).toBe('가짜 이벤트'));
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(String(fetch.mock.calls[0]?.[0])).toContain('/api/v1/events');
+    expect(String(fetch.mock.calls[0]?.[0])).toBe('/api/v1/events/901');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('보물찾기 시뮬레이터');
 
+    // The round groups are the one picker: no event box, nothing to type, no rotation box.
     const rounds = screen.getByRole('group', { name: '회차' });
     expect(
       [...rounds.querySelectorAll('button')].map((b) => [
@@ -78,29 +72,24 @@ describe('TreasurePage', () => {
       ['1, 3회차', 'true'],
       ['2회차부터', 'false'],
     ]);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText('고르지 않음')).toBeNull();
     expect(screen.getByText('2×1, 1개')).toBeTruthy();
     expect(screen.getByRole('button', { name: '1줄 2칸, 100%, 추천' })).toBeTruthy();
-    // Nothing to type: no board size, no item rows, no rotation box.
     expect(screen.queryByRole('textbox', { name: '가로' })).toBeNull();
     expect(screen.queryByRole('button', { name: '+ 보물 추가' })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('keeps the ID names when the event list fails', async () => {
-    const fetch = stubEvents('fail');
+  it('keeps the ID name when the event does not answer', async () => {
+    const fetch = stubEvent('fail');
     renderPage();
     await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(eventBox().textContent).toBe('이벤트 901');
-    fireEvent.click(eventBox());
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
-      '고르지 않음',
-      '이벤트 901',
-      '이벤트 902',
-    ]);
+    expect(document.querySelector('.tr-event')?.textContent).toBe('이벤트 901');
   });
 
   it('counts the board, marks a cell, moves by arrows and starts over', () => {
-    stubEvents();
+    stubEvent();
     renderPage();
     expect(screen.getByRole('button', { name: '1줄 1칸, 50%' })).toBeTruthy();
     expect(screen.getAllByText('남은 보물 1개, 남은 칸 3개').length).toBeGreaterThan(0);
@@ -123,7 +112,7 @@ describe('TreasurePage', () => {
   });
 
   it('loads another round group and clears the marks', () => {
-    stubEvents();
+    stubEvent();
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /^1줄 1칸/ }));
     fireEvent.click(screen.getByRole('menuitem', { name: '빈 칸' }));
@@ -137,11 +126,32 @@ describe('TreasurePage', () => {
     expect(screen.queryByRole('button', { name: /빈 칸$/ })).toBeNull();
   });
 
-  it('loads another event at its first group, and says so when nothing fits', () => {
-    stubEvents();
+  it('keeps the marks when the round group already on is pressed again', () => {
+    stubEvent();
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: '2회차부터' }));
-    pickEvent('이벤트 902');
+    fireEvent.click(screen.getByRole('button', { name: /^1줄 1칸/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '빈 칸' }));
+    fireEvent.click(screen.getByRole('button', { name: '1, 3회차' }));
+    expect(screen.getByRole('button', { name: '1줄 1칸, 빈 칸' })).toBeTruthy();
+  });
+
+  it('gives the too-many line, never a number, for a board past the limit', () => {
+    stubEvent();
+    renderPage({
+      ...PRESETS[0],
+      rows: 9,
+      cols: 9,
+      groups: [{ rounds: [1], orLater: true, items: [{ w: 1, h: 1, count: 40 }] }],
+    });
+    expect(
+      screen.getAllByText('칸이나 보물이 너무 많아 계산할 수 없습니다.').length,
+    ).toBeGreaterThan(0);
+    expect(document.querySelector('.tr-pct')).toBeNull();
+  });
+
+  it('says so when nothing fits on the board', () => {
+    stubEvent();
+    renderPage(PRESETS[1]);
     expect(screen.getByRole('button', { name: '1회차부터' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -150,17 +160,8 @@ describe('TreasurePage', () => {
     );
   });
 
-  it('shows the empty board with no event picked', () => {
-    stubEvents();
-    renderPage();
-    pickEvent('고르지 않음');
-    expect(screen.getByText('이벤트를 고르면 여기에 판이 나타납니다.')).toBeTruthy();
-    expect(screen.queryByRole('group', { name: '회차' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^1줄 1칸/ })).toBeNull();
-  });
-
   it('counts tickets down per opened cell, down to 0', () => {
-    stubEvents();
+    stubEvent();
     renderPage();
     fireEvent.change(screen.getByRole('textbox', { name: '티켓 (선택)' }), {
       target: { value: '1' },
@@ -173,7 +174,7 @@ describe('TreasurePage', () => {
   });
 
   it("lists a certain open cell as the item's best cell, reads the status out, and shows 추천 in the legend", () => {
-    stubEvents();
+    stubEvent();
     const { container } = renderPage();
     const best = container.querySelector('.tr-best li');
     expect(best?.textContent).toContain('1줄 2칸');

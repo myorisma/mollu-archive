@@ -43,11 +43,12 @@ export function ReferencesPage() {
           </a>
         </li>
         <li>
-          보물찾기 판 구성 값:{' '}
+          보물찾기 판 구성 값: treasure.alphaorderly.com (
           <a href="https://github.com/alphaorderly/blueaka_game">
             <ExternalIcon />
-            treasure.alphaorderly.com
+            alphaorderly/blueaka_game
           </a>
+          )
         </li>
         <li>
           <Link to={RECRUITMENT_GUIDE_PATH}>모집 규칙 정리</Link>: 넥슨 포럼의 모집 개편 공지와 공식

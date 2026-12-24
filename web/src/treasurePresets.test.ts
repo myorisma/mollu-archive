@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { solve } from './treasure';
 import {
   groupLabel,
+  presetOf,
   presetRound,
   sortPresets,
   TREASURE_PRESETS,
@@ -11,8 +12,17 @@ import {
 const whole = (n: unknown) => Number.isInteger(n) && (n as number) > 0;
 
 describe('the preset files (direction.md 92.2)', () => {
+  it('names each file by its eventId', () => {
+    const files = import.meta.glob<TreasurePreset>('./content/treasure/*.json', {
+      eager: true,
+      import: 'default',
+    });
+    for (const [path, preset] of Object.entries(files))
+      expect(path).toBe(`./content/treasure/${preset.eventId}.json`);
+  });
+
   it('has the events read so far, newest first', () => {
-    expect(TREASURE_PRESETS.map((p) => p.eventId)).toEqual([861, 847, 842, 840, 60000]);
+    expect(TREASURE_PRESETS.map((p) => p.eventId)).toEqual([861, 847, 842, 840]);
   });
 
   for (const preset of TREASURE_PRESETS)
@@ -39,9 +49,10 @@ describe('the preset files (direction.md 92.2)', () => {
         }
       });
 
-      it('names each round once, with only the last group open-ended', () => {
-        const rounds = preset.groups.flatMap((g) => g.rounds);
-        expect(new Set(rounds).size).toBe(rounds.length);
+      it('names the rounds 1 to N once each, the highest open-ended in the last group only', () => {
+        const rounds = preset.groups.flatMap((g) => g.rounds).sort((a, b) => a - b);
+        expect(rounds).toEqual(Array.from({ length: rounds.length }, (_, i) => i + 1));
+        expect(preset.groups.at(-1)?.rounds).toContain(rounds.at(-1));
         const last = preset.groups.at(-1);
         expect(last?.orLater).toBe(true);
         expect(preset.groups.slice(0, -1).some((g) => g.orLater)).toBe(false);
@@ -57,6 +68,11 @@ describe('the preset files (direction.md 92.2)', () => {
 });
 
 describe('groupLabel and presetRound', () => {
+  it("finds an event's preset, and none for an event without one", () => {
+    expect(presetOf(861)?.groups).toHaveLength(5);
+    expect(presetOf(801)).toBeUndefined();
+  });
+
   it('reads the rounds as the picker shows them', () => {
     expect(groupLabel({ rounds: [1, 5, 9], items: [] })).toBe('1, 5, 9회차');
     expect(groupLabel({ rounds: [7], orLater: true, items: [] })).toBe('7회차부터');
