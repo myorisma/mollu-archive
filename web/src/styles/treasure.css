@@ -1,4 +1,4 @@
-/* 보물찾기 시뮬레이터 (direction.md 92.3). Built on surface, ig-field, ig-sub, check, the shared
+/* 보물찾기 시뮬레이터 (direction.md 92.3). Built on surface, ig-field, ig-sub, the dropdown, the toggle plate, the shared
    tag and text-action; the columns follow the page box by a container query (rules §8). */
 .page > .tr-page {
   max-width: none;
@@ -14,6 +14,24 @@
 
 .page .tr-title > h1 {
   margin: 0;
+}
+
+/* The event's name under the h1: one line, cut with … (its whole name in the title). */
+.tr-event {
+  overflow: hidden;
+  margin: 0 0 var(--space-3);
+  color: var(--ink);
+  font-size: var(--size-md);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Under 40rem the name steps one size down before the cut (rules 6). */
+@media (max-width: 40rem) {
+  .tr-event {
+    font-size: var(--size-sm);
+  }
 }
 
 .tr-lead {
@@ -44,34 +62,18 @@
   font-weight: 700;
 }
 
-/* Setup */
-.ig-field.tr-num {
-  width: 5.5rem;
+.tr-h3.is-first {
+  margin-top: 0;
 }
 
-.ig-field.tr-num.is-wide {
+/* Setup */
+.ig-field.tr-num {
   width: 8rem;
 }
 
 .ig-field.tr-num .ig-field-input {
   font-variant-numeric: tabular-nums;
   text-align: center;
-}
-
-.tr-size {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-
-.tr-times {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: var(--ink-muted);
-  font-weight: 700;
 }
 
 .tr-items {
@@ -82,19 +84,16 @@
 }
 
 .tr-item {
-  padding: var(--space-3) 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-1) 0;
   border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .tr-item:last-child {
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-.tr-item-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.75rem;
 }
 
 .tr-item-name {
@@ -103,17 +102,11 @@
   white-space: nowrap;
 }
 
-.tr-remove {
+.tr-item-size {
   margin-inline-start: auto;
-}
-
-.tr-none {
-  margin: 0 0 var(--space-3);
-}
-
-.tr-rotate {
-  margin-top: var(--space-3);
   color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .tr-tickets {
@@ -497,30 +490,10 @@
   text-align: end;
 }
 
-/* Empty */
-.tr-empty {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-1);
-  padding: var(--space-6) var(--space-4);
-  border: 2px dotted var(--line);
-  border-radius: var(--radius-m);
-}
-
-.tr-empty-line {
-  margin: 0;
-  color: var(--ink);
-  font-weight: 700;
-}
-
-/* Under 52rem one column; once a board exists, the board first (92.3). */
+/* Under 52rem one column, the board first (92.3). */
 @container tr (width < 52rem) {
-  .tr-cols:not(.is-empty) .tr-board-sec {
+  .tr-cols .tr-board-sec {
     order: -1;
-  }
-
-  .ig-field.tr-num {
-    width: 4.5rem;
   }
 }
 
@@ -543,11 +516,11 @@
 }
 
 @container tr (width >= 90rem) {
-  .tr-cols:not(.is-empty) {
+  .tr-cols {
     grid-template-columns: 24rem auto minmax(20rem, 1fr);
   }
 
-  .tr-cols:not(.is-empty) .tr-side {
+  .tr-cols .tr-side {
     display: block;
   }
 

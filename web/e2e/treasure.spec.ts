@@ -2,33 +2,16 @@ import { expect, type Page, test } from '@playwright/test';
 import { seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
-// Not served in the 2026-12-24 release (user: "오늘은 빼기"); the stage-preset version brings it back.
-test.skip(true, 'the 보물찾기 simulator is not routed in this release');
-
-// 보물찾기 시뮬레이터, the manual board (docs/design/direction.md 92.3, checks 92.5): a 9 × 5 board
-// with three made-up item kinds, at 1920, 1440, 1280, 390 and 320 in light and dark. With
-// MOLLU_SHOTS_DIR set, each width and theme is taken into that folder for the review by eye.
+// 보물찾기 시뮬레이터 with its presets (docs/design/direction.md 92.2, 92.3, checks 92.5): the page of
+// event 861 opens on its first round group (a 9 × 5 board with three item kinds), at
+// 1920, 1440, 1280, 390 and 320 in light and dark. With MOLLU_SHOTS_DIR set, each width and theme
+// is taken into that folder for the review by eye.
 
 const THEMES = ['light', 'dark'] as const;
 const WIDTHS = [1920, 1440, 1280, 390, 320];
 const SHOTS = process.env.MOLLU_SHOTS_DIR;
-
-async function fillBoard(
-  page: Page,
-  cols: number,
-  rows: number,
-  items: [number, number, number][],
-) {
-  await page.locator('#tr-cols').fill(String(cols));
-  await page.locator('#tr-rows').fill(String(rows));
-  for (const [index, [w, h, n]] of items.entries()) {
-    await page.getByRole('button', { name: '+ 보물 추가' }).click();
-    const letter = 'ABCD'[index];
-    await page.getByRole('textbox', { name: `보물 ${letter} 가로` }).fill(String(w));
-    await page.getByRole('textbox', { name: `보물 ${letter} 세로` }).fill(String(h));
-    await page.getByRole('textbox', { name: `보물 ${letter} 개수` }).fill(String(n));
-  }
-}
+/** Event 861's simulator (web/src/content/treasure/861.json): the asserts below read its groups. */
+const EVENT_861 = '/stories/events/861/treasure';
 
 async function mark(page: Page, cell: RegExp, pick: string) {
   await page.getByRole('button', { name: cell }).click();
@@ -36,17 +19,43 @@ async function mark(page: Page, cell: RegExp, pick: string) {
 }
 
 async function openMidGame(page: Page) {
-  await page.goto('/stories/events/treasure');
+  await page.goto(EVENT_861);
   await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
-  await fillBoard(page, 9, 5, [
-    [2, 3, 1],
-    [2, 2, 2],
-    [1, 2, 3],
-  ]);
-  await page.getByText('보물을 돌려 놓을 수 있음').click();
+  await expect(
+    page.getByRole('group', { name: '회차' }).getByRole('button').first(),
+  ).toHaveAttribute('aria-pressed', 'true');
   await mark(page, /^1줄 1칸,/, '빈 칸');
   await mark(page, /^3줄 5칸,/, '보물 (모양 모름)');
   await mark(page, /^5줄 9칸,/, '보물 C');
+}
+
+/** A made-up answer for event 861, so the name line and the event page read known words. */
+const FAKE_NAME = '가짜 바다 이벤트';
+async function fakeEvent861(page: Page) {
+  await page.route('**/api/v1/events/861', (route) =>
+    route.fulfill({
+      json: {
+        eventId: 861,
+        name: FAKE_NAME,
+        runs: [
+          {
+            runType: 'first',
+            global: { startsAt: '2026-12-08T02:00:00Z', endsAt: '2026-12-22T01:59:00Z' },
+          },
+        ],
+        currencies: [
+          {
+            itemId: 1,
+            order: 1,
+            name: null,
+            region: 'jp',
+            list: 'first',
+            students: [{ studentId: 1, bonusBp: 1000 }],
+          },
+        ],
+      },
+    }),
+  );
 }
 
 /** Sideways scroll as the page allows it (scrollWidth hides up to 15px in Chromium). */
@@ -69,6 +78,10 @@ for (const theme of THEMES) {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       const what = `${theme} ${width}`;
+      // The event's name, one line; under 40rem one size down before the cut (rules 6).
+      await expect
+        .soft(page.locator('.tr-event'), `${what}: name size`)
+        .toHaveCSS('font-size', width <= 390 ? '16px' : '18px');
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
 
@@ -155,9 +168,9 @@ test('the legend names items with sizes and the fill scales to the top cell', as
   await page.setViewportSize({ width: 1440, height: 900 });
   await openMidGame(page);
   const legend = page.locator('.tr-board-sec .tr-legend');
-  await expect(legend).toContainText('보물 A 2×3');
-  await expect(legend).toContainText('보물 B 2×2');
-  await expect(legend).toContainText('보물 C 1×2');
+  await expect(legend).toContainText('보물 A 3×2');
+  await expect(legend).toContainText('보물 B 1×4');
+  await expect(legend).toContainText('보물 C 3×1');
   await expect(page.getByRole('button', { name: '5줄 9칸, 보물 C' })).toHaveText('C');
   await expect(page.locator('.tr-cell.is-top')).toHaveAttribute('style', /--tint: 24%/);
 });
@@ -178,40 +191,77 @@ test('arrows move between cells and Enter opens the menu', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^3줄 3칸,/ })).toBeFocused();
 });
 
-test('too many layouts give the too-many line, never a number', async ({ page }) => {
+test('a round group loads its board; the events page links here', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/stories/events/treasure');
-  await fillBoard(page, 9, 9, [[1, 1, 40]]);
-  await expect(page.getByText('칸이나 보물이 너무 많아 계산할 수 없습니다.').first()).toBeVisible();
-  await expect(page.locator('.tr-pct')).toHaveCount(0);
+  await page.goto('/stories/events');
+  await page.getByRole('link', { name: '보물찾기 시뮬레이터' }).click();
+  await expect(page).toHaveURL(/\/stories\/events\/861\/treasure$/);
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await mark(page, /^1줄 1칸,/, '빈 칸');
+  const second = page.getByRole('group', { name: '회차' }).getByRole('button').nth(1);
+  await second.click();
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  // Another board: the marks are gone and its own treasures are listed.
+  await expect(page.getByRole('button', { name: /^1줄 1칸, 빈 칸/ })).toHaveCount(0);
+  await expect(page.locator('.tr-board-sec .tr-legend')).toContainText('보물 A 4×2');
 });
 
-test('a board with no possible layout says so', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/stories/events/treasure');
-  await fillBoard(page, 1, 1, [[2, 1, 1]]);
-  await expect(
-    page.locator('.tr-board-sec .tr-status .hint.error', {
-      hasText: '배치할 수 없습니다. 입력을 확인해 주세요.',
-    }),
-  ).toBeVisible();
+test('the references page credits the board values', async ({ page }) => {
+  await page.goto('/references');
+  const link = page.getByRole('link', { name: 'alphaorderly/blueaka_game' });
+  await expect(link).toHaveAttribute('href', 'https://github.com/alphaorderly/blueaka_game');
+  await expect(page.getByRole('listitem').filter({ has: link })).toHaveText(
+    '보물찾기 판 구성 값: treasure.alphaorderly.com (alphaorderly/blueaka_game)',
+  );
 });
 
-test('the empty state, and no request from the page while it is used', async ({ page }) => {
+test('no request from the page while it is used', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/stories/events/treasure');
-  await expect(page.getByText('판 크기와 보물을 적으면 여기에 판이 나타납니다.')).toBeVisible();
-  if (SHOTS)
-    await page.screenshot({ path: `${SHOTS}/treasure-empty-1280-light.png`, fullPage: true });
+  await page.goto(EVENT_861);
+  await expect(page.locator('.tr-cell').first()).toBeVisible();
+  // The one request is the event itself, for its name, as the page opens.
   await page.waitForLoadState('networkidle');
   const asked: string[] = [];
   page.on('request', (request) => {
     if (['fetch', 'xhr'].includes(request.resourceType())) asked.push(request.url());
   });
-  await fillBoard(page, 9, 5, [
-    [2, 3, 1],
-    [2, 2, 2],
-  ]);
   await mark(page, /^1줄 1칸,/, '빈 칸');
+  await page.getByRole('group', { name: '회차' }).getByRole('button').nth(1).click();
+  await mark(page, /^2줄 2칸,/, '보물 (모양 모름)');
   expect(asked).toEqual([]);
+});
+
+test('the old address goes on to the newest preset event; an event with none is not served', async ({
+  page,
+}) => {
+  await fakeEvent861(page);
+  await page.goto('/stories/events/treasure');
+  await expect(page).toHaveURL(/\/stories\/events\/861\/treasure$/);
+  await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
+  await expect(page.locator('.tr-event')).toHaveText(FAKE_NAME);
+  await page.goto('/stories/events/1/treasure');
+  await expect(page.getByText('없는 주소라 홈으로 왔어요')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('an event with a preset links its simulator under its head, as a white button', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fakeEvent861(page);
+  await page.goto('/stories/events/861');
+  const link = page.getByRole('link', { name: '보물찾기 시뮬레이터' });
+  await expect(link).toHaveClass(/\big-sub\b/);
+  const box = await link.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // After the run lines, before the first currency section (90.2).
+  const runs = await page.locator('.ev-runs').boundingBox();
+  const section = await page.locator('.ev-currency').first().boundingBox();
+  expect((box?.y ?? 0) > (runs?.y ?? 0)).toBe(true);
+  expect((box?.y ?? 0) + (box?.height ?? 0) <= (section?.y ?? 0)).toBe(true);
+  await link.click();
+  await expect(page).toHaveURL(/\/stories\/events\/861\/treasure$/);
+  await expect(page.locator('.tr-event')).toHaveText(FAKE_NAME);
 });
