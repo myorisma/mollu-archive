@@ -1554,9 +1554,12 @@ describe('text centring without nudges (direction.md 3.5)', () => {
       'round(1.7em, 1px)',
     );
     expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('round(up, 1.15em, 1px)');
+    // The same em rule on the phone (18px: 21px), not a 1.15 line (20.7px) again.
     expect(
-      onlyRule('.read-band .ig-boss-name', ['@media (width < 40rem)']).get('line-height'),
-    ).toBe('1.15');
+      RULES.filter((rule) => rule.selector === '.read-band .ig-boss-name').map(
+        (rule) => rule.within,
+      ),
+    ).toEqual([[]]);
     expect(onlyRule('.mine-link .ig-meta', ['@media (width < 40rem)']).get('line-height')).toBe(
       'round(down, 1.5em, 1px)',
     );
@@ -1620,7 +1623,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
 
   it('lift the bottom-heavy picture 1px inside its box on the card line 3 and the filter segments', () => {
     const lift = onlyRule(
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
   });
@@ -1634,7 +1637,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
     const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
     expect(lifted.map((rule) => rule.selector)).toEqual([
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     ]);
     expect(onlyRule('.game-icon').get('mask-position')).toBe('center');
     for (const rule of RULES.filter((each) =>
@@ -2095,6 +2098,41 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
         rule.declarations.has('margin-inline-start'),
     );
     expect(loose).toEqual([]);
+  });
+
+  it('counts the 1px border inside the 44px picked chip and the 36px condition chip (C7)', () => {
+    for (const selector of ['.picked', '.cond']) {
+      expect(onlyRule(selector).get('box-sizing'), selector).toBe('border-box');
+    }
+  });
+
+  it("puts a student row's name on the first 44px line's middle by layout, not padding (D5)", () => {
+    const label = onlyRule('.filter-section > .filter-label');
+    expect(Object.fromEntries(label)).toEqual({
+      display: 'flex',
+      'align-items': 'center',
+      'min-height': '2.75rem',
+    });
+    expect(onlyRule('.filter-fold .filter-section > .filter-label').get('min-height')).toBe('0');
+  });
+
+  it('gives every box of the phone fold the whole row, 난이도 too (F5)', () => {
+    expect(onlyRule('.filter-fold .filter-row').get('grid-template-columns')).toBe(
+      'minmax(0, 1fr)',
+    );
+  });
+
+  it("keeps the picked chip's star line in the filter's file, under its own container (G18)", () => {
+    const narrow = ['@container filter-picks (width < 22rem)'];
+    expect(onlyRule('.picked .star-pick', narrow).get('grid-row')).toBe('2');
+    expect(onlyRule('.filter-picks').get('container')).toBe('filter-picks / inline-size');
+    const late = readFileSync(join(import.meta.dirname, 'styles/late-additions.css'), 'utf8');
+    expect(late).not.toMatch(/picked|filter-picks|star-pick/);
+  });
+
+  it('pushes 초기화 to the end of the 상세 조건 row only, not in a sheet foot (E6)', () => {
+    expect(onlyRule('.filter-reset').has('margin-inline-start')).toBe(false);
+    expect(onlyRule('.filter-detail-bar > .filter-reset').get('margin-inline-start')).toBe('auto');
   });
 });
 
