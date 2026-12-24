@@ -1,0 +1,82 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page, test } from '@playwright/test';
+import { applyDarkTheme } from './theme-attribute';
+
+// The 업데이트 kind tag of 몰루 아카이브 소식 (direction.md 69; user 2026-12-24 "업데이트로 따로"):
+// info soft s with the up glyph, on one line beside the date, on /news and on the home line, at 390
+// and 1280, light and dark, in Chromium and WebKit; no contrast problem, and in forced colors the
+// word still shows. The bundled 2026-12-24 entry is the update; 공지 stays muted.
+
+const WIDTHS = [390, 1280];
+
+/** The word's lines (one text node range) and whether the date shares its row. */
+async function tagRow(page: Page, row: string) {
+  return page.locator(row).evaluate((element) => {
+    const tag = element.querySelector('.plate-tag');
+    const word = tag?.querySelector('.plate-tag-word');
+    const date = element.querySelector('time');
+    if (!tag || !word || !date) throw new Error('no tag, word or date in the row');
+    const range = document.createRange();
+    range.selectNodeContents(word);
+    const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    const middle = (box: DOMRect) => box.top + box.height / 2;
+    return {
+      className: tag.className,
+      text: word.textContent,
+      lines,
+      sameRow: Math.abs(middle(tag.getBoundingClientRect()) - middle(date.getBoundingClientRect())),
+      hasIcon: tag.querySelector('.plate-tag-icon svg') !== null,
+    };
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of WIDTHS) {
+    test(`the 업데이트 tag at ${width}, ${theme}: one line beside the date, readable`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      await page.setViewportSize({ width, height: 900 });
+
+      const places = [
+        { url: '/news', row: '.news-entry:has(h2[id="2026-12-24-update"]) .news-meta' },
+        { url: '/', row: '.home-news-lines li:has(a[href="/news#2026-12-24-update"])' },
+        { url: '/news', row: '.news-entry:has(h2[id="2026-12-23-guide"]) .news-meta' },
+      ];
+      for (const place of places) {
+        await page.goto(place.url);
+        const update = place.row.includes('update');
+        const what = `${place.url} ${update ? '업데이트' : '공지'}`;
+        await expect(page.locator(place.row), what).toBeVisible();
+
+        const row = await tagRow(page, place.row);
+        expect(row.text, what).toBe(update ? '업데이트' : '공지');
+        expect(row.className, what).toContain(update ? 'is-info' : 'is-muted');
+        expect(row.className, what).toContain('is-soft is-s');
+        expect(row.hasIcon, `${what}: the up glyph`).toBe(update);
+        expect(row.lines, `${what}: the word on one line`).toBe(1);
+        expect(row.sameRow, `${what}: beside the date`).toBeLessThan(4);
+
+        const contrast = await new AxeBuilder({ page })
+          .include(place.row)
+          .withRules(['color-contrast'])
+          .analyze();
+        expect(
+          contrast.violations.flatMap((rule) => rule.nodes.map((node) => node.target.join(' '))),
+          `${what}: contrast`,
+        ).toEqual([]);
+
+        // In forced colors the system draws the colours; the word still shows.
+        await page.emulateMedia({ forcedColors: 'active' });
+        const word = page.locator(`${place.row} .plate-tag-word`);
+        await expect(word, `${what}: the word in forced colors`).toBeVisible();
+        await expect(word).toHaveText(update ? '업데이트' : '공지');
+        expect(
+          await word.evaluate((element) => getComputedStyle(element).visibility),
+          `${what}: not hidden in forced colors`,
+        ).toBe('visible');
+        await page.emulateMedia({ forcedColors: 'none' });
+      }
+    });
+  }
+}
