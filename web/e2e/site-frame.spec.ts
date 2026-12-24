@@ -405,6 +405,24 @@ for (const width of [320, 360, 375, 390]) {
     const box = await boxOf(page, '.frame-drawer-dialog');
     expect(room - (box.x + box.width)).toBeGreaterThanOrEqual(56);
     await expectFits(page, width, 'the drawer');
+    // Inside the drawer's own scroll box too, which the page's measure cannot see: nothing runs
+    // past its width, and each tile's word stays on one line.
+    const panel = drawer.locator('.frame-drawer');
+    const overflow = await panel.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const tiles = await drawer.locator('[data-group="top"] a .frame-word').evaluateAll((labels) =>
+      labels.map((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return {
+          text: label.textContent,
+          lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
+          cut: label.scrollWidth > label.clientWidth,
+        };
+      }),
+    );
+    expect(tiles.length).toBe(4);
+    for (const tile of tiles) expect(tile, tile.text ?? '').toMatchObject({ lines: 1, cut: false });
     await page.mouse.click((box.x + box.width + room) / 2, 400);
     await expect(drawer).toBeHidden();
   });
