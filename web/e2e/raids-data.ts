@@ -90,11 +90,11 @@ export const SEASONS = [
     jp: run('40', '2026-09-01T02:00:00Z'),
     global: run('37', '2027-01-05T02:00:00Z'),
   }),
-  // Japan only: the 미래시 forecasts it (FORECAST below).
+  // Japan only: the 미래시 forecasts it (FORECAST below). Both runs cross a year: the widest dates.
   season(202, 'shirokuro', {
     content: 'grand_assault',
     armorTypes: GRAND_ARMORS,
-    jp: run('41', '2026-10-01T02:00:00Z'),
+    jp: run('41', '2025-12-30T02:00:00Z'),
   }),
 ];
 
@@ -108,10 +108,10 @@ const FORECAST = {
       group: 'upcoming',
       state: 'forecast',
       kind: 'grand_assault',
-      startsAt: '2027-02-04T02:00:00Z',
-      endsAt: '2027-02-10T02:00:00Z',
+      startsAt: '2027-12-28T02:00:00Z',
+      endsAt: '2028-01-03T19:00:00Z',
       afterMaintenance: false,
-      jpStartsAt: '2026-10-01T02:00:00Z',
+      jpStartsAt: '2025-12-30T02:00:00Z',
       late: false,
       assault: {
         bossKey: 'shirokuro',

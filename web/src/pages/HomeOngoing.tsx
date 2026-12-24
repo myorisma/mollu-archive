@@ -315,11 +315,11 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
  */
 function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
   // A running 전술 대회 season always runs until the next one starts: no date, count or 예상
-  // (spec 4.1, design 81.2).
+  // (spec 4.1, design 81.2); its start is said, as one phrase.
   if (item?.group === 'ongoing' && item.kind === 'tactical_challenge')
     return (
       <p className="home-slot-date">
-        <b>{OPEN_SEASON}</b>
+        <b>{item.startsAt ? `${slotFromLabel(item.startsAt)} ${OPEN_SEASON}` : '진행 중'}</b>
       </p>
     );
   if (item?.group === 'ongoing' && item.endsAt)

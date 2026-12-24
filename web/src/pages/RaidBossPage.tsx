@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ApiError, type Boss, type BossSkill, fetchBossSkills } from '../api';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { Toggles } from '../components/list/FilterPanel';
-import { RaidGroups } from '../components/raids/RaidRows';
+import { BossSeasons } from '../components/raids/BossSeasons';
 import { Tag } from '../components/Tag';
 import {
   ARMOR_TYPE_LABELS,
@@ -337,7 +337,7 @@ function BossView({
               </div>
             )}
             {seasons.length > 0 ? (
-              <RaidGroups key={content ?? ''} rows={seasons} now={now} level="h3" onBoss />
+              <BossSeasons key={content ?? ''} rows={seasons} now={now} />
             ) : (
               <p className="raid-muted">이 보스의 한국 시즌이 아직 없습니다.</p>
             )}

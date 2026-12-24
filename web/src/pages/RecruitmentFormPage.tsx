@@ -1075,7 +1075,11 @@ function StarPart({
               ★3 <strong>{stored ?? star3Of(form)}명</strong>
             </output>
           )}
-          {!form.studentsUnnamed && stored !== null && <span className="rr-stored">저장된 수</span>}
+          {!form.studentsUnnamed && stored !== null && (
+            <Tag tone="muted" look="soft" size="s">
+              저장된 수
+            </Tag>
+          )}
         </div>
         <label className="rr-switch">
           <input

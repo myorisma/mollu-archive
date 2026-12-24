@@ -275,6 +275,60 @@ test('the filters follow the main column at each width', async ({ page }) => {
   });
 });
 
+test('the floating 필터 및 정렬 button leaves the footer whole at the page end (67.1b)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ['/me/students', '/students']) {
+      await page.goto(path);
+      const button = filterButton(page);
+      await expect(button).toBeVisible();
+      // The list loads after the button: its full length first, then the page end.
+      await expect(main(page).locator('.mys-card').first()).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      // The footer's last line ends above the button, at the page's furthest scroll.
+      const gap = await button.evaluate((float) => {
+        const last = document.querySelector('.site-footer')?.lastElementChild;
+        if (!last) throw new Error('no footer');
+        return float.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+      });
+      expect(gap, `footer under the button on ${path} at ${width}`).toBeGreaterThanOrEqual(0);
+    }
+  }
+});
+
+test('with the selection bar up, the footer still ends above the bar and the button (84.4)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveSelect(page);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/me/students');
+    await expect(main(page).locator('.mys-card')).toHaveCount(12);
+    await main(page).locator('.mys-select').click();
+    await main(page).locator('.mys-card-button').first().click();
+    const bar = main(page).getByRole('region', { name: '선택한 학생' });
+    await expect(bar).toBeVisible();
+    // The bar's height reaches the page after a layout pass: scroll to the end and measure again
+    // until it settles. The footer's last line ends above the bar and above the risen button.
+    const clear = () =>
+      bar.evaluate((root) => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const last = document.querySelector('.site-footer')?.lastElementChild;
+        const float = document.querySelector('.mys-float');
+        if (!last || !float) throw new Error('no footer or button');
+        const bottom = last.getBoundingClientRect().bottom;
+        return (
+          root.getBoundingClientRect().top >= bottom && float.getBoundingClientRect().top >= bottom
+        );
+      });
+    await expect.poll(clear, `footer under the bar or the button at ${width}`).toBe(true);
+  }
+});
+
 /** The longest real names (direction.md 43.5, 32.11): whole names and costumes. */
 const LONG_NAMES = [
   '미사카 미코토',
@@ -555,18 +609,23 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
     await expect.poll(cues, 'at 1280').toEqual({ start: null, end: END, lines: true });
     for (const width of [1440, 1920]) {
       await page.setViewportSize({ width, height: 1080 });
+      // The 40 long names make the table 25px wider than the 1121px column at 1440 (98.1: the
+      // one-line stars cost width); 1920 still fits whole.
       await expect
-        .poll(cues, `a table that fits, ${width}`)
-        .toEqual({ start: null, end: null, lines: true });
-      expect(await box.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
-      expect(await page.locator('.mys-main').evaluate((e) => e.clientWidth)).toBe(1088);
+        .poll(cues, `a table with long names, ${width}`)
+        .toEqual({ start: null, end: width === 1440 ? END : null, lines: true });
+      expect((await box.evaluate((e) => e.scrollWidth - e.clientWidth)) > 0).toBe(width === 1440);
+      // 1136 at 1440, less the 15px of a classic scroll bar when the page has one.
+      const main = await page.locator('.mys-main').evaluate((e) => e.clientWidth);
+      if (width === 1440) expect([1121, 1136]).toContain(main);
+      else expect(main).toBe(1152);
     }
     const column = () =>
       page.locator('.mys-body').evaluate((body) => {
         const [main, side] = [...body.children].map((each) => each.getBoundingClientRect());
         return { width: main.width, gap: side.left - main.right };
       });
-    expect(await column(), 'the column of the table').toEqual({ width: 1088, gap: 24 });
+    expect(await column(), 'the column of the table').toEqual({ width: 1152, gap: 24 });
     await sidePanel(page).getByRole('button', { name: '간략히' }).click();
     await expect(main(page).locator('.mys-card-button').first()).toBeVisible();
     expect(await column(), 'the column of the cards').toEqual({ width: 1026, gap: 24 });
