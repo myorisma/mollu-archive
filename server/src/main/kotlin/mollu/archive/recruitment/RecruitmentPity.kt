@@ -9,7 +9,7 @@ import java.time.Instant
  */
 object RecruitmentPity {
     /** Stored with each record's derived values (plan 4.2). Raise it when a rule below changes. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     /**
      * The stack rule starts with the maintenance of 2026-11-10 at 11:00 Korean time (plan 2;
@@ -106,8 +106,33 @@ object RecruitmentPity {
     }
 
     /**
+     * The 반천장 실패 count of a manual record with named students (design standard 94.3): counted from
+     * its tags and stacks, never typed. [s] start stack and [e] end stack (null: empty), [n] all pulls,
+     * [tags] one per copy of this banner's pickup in pull order (null: no tag). Only what the numbers
+     * prove counts; an unknown part counts 0.
+     */
+    fun countedHalfFailures(
+        s: Int?,
+        n: Int,
+        e: Int?,
+        tags: List<PityTag?>,
+    ): Int {
+        val k = tags.size
+        // A: each 천장 failed its 100 first; a first 천장 from a start of 100 or more failed it in an earlier record.
+        val ceilings = tags.count { it == PityTag.CEILING }
+        val earlier = if (s != null && s >= HALF && tags.firstOrNull() == PityTag.CEILING) 1 else 0
+        // B: the end stack is 100 or more and the 100 was reached in this record.
+        val end = if (e != null && e >= HALF && (k >= 1 || (s != null && s < HALF))) 1 else 0
+        // C: a lone 그냥 나옴 after the 100 was passed; with two copies or more the numbers never prove it.
+        val lone = k == 1 && tags[0] == PityTag.NATURAL
+        val passed = if (lone && s != null && e != null && s < HALF && HALF < s + n - e) 1 else 0
+        return ceilings - earlier + end + passed
+    }
+
+    /**
      * Plan 5.3, the warnings one record shows by itself; they never block saving. [others] is the
-     * number of ★3 entries that are not this banner's pickup, null when the students are not named.
+     * number of ★3 entries that are not this banner's pickup, null when the students are not named;
+     * [counted] the 반천장 실패 count of a manual record ([countedHalfFailures]), null: the rule's.
      */
     fun warnings(
         s: Int,
@@ -115,6 +140,7 @@ object RecruitmentPity {
         e: Int,
         k: Int,
         others: Int?,
+        counted: Int? = null,
     ): List<RecruitmentWarning> {
         val found = mutableListOf<RecruitmentWarning>()
         val c = s + n - e
@@ -125,7 +151,7 @@ object RecruitmentPity {
             if (e != s + n) found += RecruitmentWarning(WarningCode.END_STACK_NO_PICKUP, value = s + n)
             if (s + n >= CEILING) found += RecruitmentWarning(WarningCode.CEILING_MISSED)
         }
-        val failures = derive(s, n, e, k)?.halfFailures ?: 0
+        val failures = counted ?: derive(s, n, e, k)?.halfFailures ?: 0
         if (others != null && failures > others) {
             found += RecruitmentWarning(WarningCode.HALF_FAILURE_WITHOUT_OTHER, value = failures)
         }

@@ -14,6 +14,7 @@ import { AdminRoute, ComingSoonRoute, GoHome } from './components/Guards';
 import { LoginPopupProvider } from './components/LoginPopup';
 import { RECRUITMENT_GUIDE_PATH } from './components/recruitment/GuideLink';
 import { SiteFrame } from './components/SiteFrame';
+import { COUPONS_PATH } from './coupons';
 import { tidyPath } from './navigation';
 import { NEWS_PATH } from './news';
 import { AdminCardPicturesPage } from './pages/AdminCardPicturesPage';
@@ -21,6 +22,7 @@ import { AdminInquiriesPage } from './pages/AdminInquiriesPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { CouponsPage } from './pages/CouponsPage';
 import { EditorPage } from './pages/EditorPage';
 import { EventPage } from './pages/EventPage';
 import { EventsPage } from './pages/EventsPage';
@@ -46,7 +48,6 @@ import { TacticListPage } from './pages/TacticListPage';
 import { TacticPage } from './pages/TacticPage';
 import { TacticPopupPage } from './pages/TacticPopupPage';
 import { TermsPage } from './pages/TermsPage';
-import { TreasurePage } from './pages/TreasurePage';
 import { REFERENCES_PATH } from './references';
 import { comingSoonScreens } from './siteNav';
 
@@ -153,7 +154,7 @@ export const routes: RouteObject[] = [
       { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
       { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
       { path: 'stories/events', caseSensitive: true, element: <EventsPage /> },
-      { path: 'stories/events/treasure', caseSensitive: true, element: <TreasurePage /> },
+      { path: COUPONS_PATH.slice(1), caseSensitive: true, element: <CouponsPage /> },
       { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },
       { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
       // No key: a 폼 swap keeps the page, which shows the previous 폼 until the new one arrives.

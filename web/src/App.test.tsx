@@ -17,6 +17,7 @@ const baseAnswers: Record<string, Answer> = {
   '/api/v1/bosses': () => Response.json({ bosses: [] }),
   '/api/v1/students': () => Response.json({ students: [] }),
   '/api/v1/seasons': () => Response.json({ seasons: [] }),
+  '/api/v1/coupons': () => Response.json([]),
 };
 
 /** Answers each address with a fresh Response, since a body can be read only once. */
@@ -207,11 +208,12 @@ describe('the menu items', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
     const main = screen.getByRole('main');
 
-    // 학생부, then one 준비 중 page after another: the router keeps the component, the focus
-    // still moves.
+    // 학생부, 쿠폰, then one 준비 중 page after another: the router keeps the component, the
+    // focus still moves.
     for (const [name, path] of [
       ['학생부', '/students'],
-      ['쿠폰', '/coupons'],
+      // A beta item reads "{이름}, beta" (direction.md 86.3).
+      ['쿠폰, beta', '/coupons'],
       ['메인 스토리', '/stories/main'],
       ['택틱', '/tactics'],
       ['홈', '/'],
@@ -259,21 +261,21 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
   const MISSING = '없는 주소라 홈으로 왔어요';
   const LOGIN = '로그인하면 볼 수 있는 페이지예요';
 
-  it.each([
-    ['/stories/main', '메인 스토리'],
-    ['/coupons', '쿠폰'],
-  ])('opens %s as the 준비 중 page of %s, for anyone', async (path, label) => {
-    openAt(path);
-    stubFetch({});
-    render(<App />);
+  it.each([['/stories/main', '메인 스토리']])(
+    'opens %s as the 준비 중 page of %s, for anyone',
+    async (path, label) => {
+      openAt(path);
+      stubFetch({});
+      render(<App />);
 
-    const main = screen.getByRole('main');
-    expect((await within(main).findByRole('heading', { level: 1 })).textContent).toBe(label);
-    expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
-      '이 화면은 준비 중입니다.',
-    ]);
-    expect(document.title).toBe(`${label} · 몰루 아카이브`);
-  });
+      const main = screen.getByRole('main');
+      expect((await within(main).findByRole('heading', { level: 1 })).textContent).toBe(label);
+      expect([...main.querySelectorAll('p')].map((line) => line.textContent)).toEqual([
+        '이 화면은 준비 중입니다.',
+      ]);
+      expect(document.title).toBe(`${label} · 몰루 아카이브`);
+    },
+  );
 
   it("opens a member's 준비 중 page for a member, and sends a guest home with the login notice", async () => {
     openAt('/me/raids');
@@ -314,6 +316,14 @@ describe('the 준비 중 pages and the guards (spec 7)', () => {
       expect(screen.queryByRole('heading', { name: '설정' })).toBeNull();
       cleanup();
     }
+  });
+
+  it('serves no 보물찾기 시뮬레이터 in this release: its address goes home as one not served', async () => {
+    openAt('/stories/events/treasure');
+    stubFetch({});
+    render(<App />);
+    expect(await screen.findByText(MISSING)).toBeTruthy();
+    expect(window.location.pathname).toBe('/');
   });
 
   it("waits for the account before it judges a member's page", () => {

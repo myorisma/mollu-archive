@@ -75,7 +75,8 @@ async function expectLabel(icon: Locator, height: number) {
   await expect(label, name).toHaveCSS('clip-path', 'none');
   const at = await rectOf(label);
   const of = await rectOf(icon);
-  expect(at.left, name).toBeCloseTo(68, 0);
+  // 8px from the rail's 72px edge, never over the rail itself.
+  expect(at.left, name).toBeCloseTo(80, 0);
   expect(at.width, name).toBeGreaterThan(20);
   expect(at.top, name).toBeGreaterThanOrEqual(0);
   expect(at.bottom, name).toBeLessThanOrEqual(height);

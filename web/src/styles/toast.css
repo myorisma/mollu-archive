@@ -1,7 +1,7 @@
 /*
  * Toasts (알림, direction.md 65.4): centred over the content area at its top, newest on top; under
- * 64rem below the 56px top bar. A paper pill with a 20px mark: a white check on --link (done) or a
- * white "!" on --error (error, which keeps 닫기). Only the pills take the pointer.
+ * 64rem below the 56px top bar. A paper pill with a 20px mark: a --paper check on --link (done) or a
+ * --paper "!" on --error (error, which keeps 닫기). Only the pills take the pointer.
  */
 .toasts {
   position: fixed;
@@ -62,11 +62,13 @@
   background: var(--error);
 }
 
+/* The glyph in --paper: white on the light theme's deep disc, night navy on the dark theme's pale
+   one, 3:1 or more on both discs in both themes (white on the dark discs was 1.7:1 and 2.0:1). */
 .toast-mark::before {
   content: "";
   position: absolute;
   inset: 3px;
-  background-color: #fff;
+  background-color: var(--paper);
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.5 3.5 7.5-8' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   mask-position: center;
   mask-repeat: no-repeat;

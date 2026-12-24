@@ -610,8 +610,12 @@ test('the drawer closes on the scrim after a link was dragged out onto it', asyn
   await page.getByRole('button', { name: '메뉴', exact: true }).click();
   const home = await drawer.getByRole('link', { name: '홈' }).boundingBox();
   if (!home) throw new Error('no 홈');
-  // Beside the 360px drawer, short of the scrollbar's room, which the scrim leaves undimmed.
-  const scrim = (360 + (await pageWidth(page))) / 2;
+  // Beside the drawer (3.5rem short of the screen), short of the scrollbar's room, which the scrim
+  // leaves undimmed.
+  const edge = await page
+    .locator('.frame-drawer-dialog')
+    .evaluate((element) => element.getBoundingClientRect().right);
+  const scrim = (edge + (await pageWidth(page))) / 2;
   await page.mouse.move(home.x + 10, home.y + home.height / 2);
   await page.mouse.down();
   await page.mouse.move(scrim, 400, { steps: 6 });

@@ -165,11 +165,11 @@ export function NamecardDialog({
           </p>
         )}
         <p className="dialog-actions">
-          <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
-            취소
-          </button>
           <button type="submit" className={finalLook.className} style={finalLook.style}>
             {busy ? '저장하는 중' : '저장'}
+          </button>
+          <button type="button" className={subLook.className} style={subLook.style} onClick={close}>
+            취소
           </button>
         </p>
       </form>
