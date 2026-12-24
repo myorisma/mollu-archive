@@ -68,8 +68,12 @@ for (const width of [390, 1440]) {
       expect(inset, `${name} inset`).toBeCloseTo(4, 1);
       // The ig-ok's foot is its own 1.5px band and soft shadow (direction.md 5.2).
       if (!name.includes('ig-ok')) expect(foot, `${name} foot`).toContain('0px 2px 0px');
-      // The boss box draws its words in the name span (the box itself keeps the field size).
-      const wordsOf = name.startsWith('보스') ? control.locator('.boss-row-name') : control;
+      // The boss box draws its words in the name span (the box itself keeps the field size), a toggle in its parts.
+      const wordsOf = name.startsWith('보스')
+        ? control.locator('.boss-row-name')
+        : name.includes('toggle')
+          ? control.getByRole('button').first()
+          : control;
       expect(await wordSize(wordsOf), `${name} words`).toBe(words);
     }
     // A toggle part's words, and its pressed fill 30px tall inside the plate.
@@ -85,7 +89,9 @@ for (const width of [390, 1440]) {
     await main.getByRole('button', { name: '포함 학생 선택' }).click();
     const dialog = page.getByRole('dialog');
     const input = dialog.getByRole('combobox', { name: '이름으로 찾기' });
-    const field = dialog.locator('.ig-field').filter({ has: input });
+    const field = dialog.locator('.ig-field').filter({
+      has: page.getByRole('combobox', { name: '이름으로 찾기' }),
+    });
     const { box, plate, inset, foot } = await measure(field);
     expect([box, plate, inset]).toEqual([44, 36, 4]);
     expect(foot).toContain('0px 2px 0px');

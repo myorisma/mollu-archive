@@ -581,7 +581,8 @@ for (const width of [390, 1280, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/students/96001');
     const tabs = main(page).getByRole('tab');
-    await expect(tabs).toHaveCount(4);
+    // Four tabs below 96rem; the wide layout shows the profile beside them, so three.
+    await expect(tabs).toHaveCount(width >= 1536 ? 3 : 4);
     const found = await tabs.evaluateAll((all) =>
       all.map((element) => {
         const box = element.getBoundingClientRect();
