@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   type AdminReport,
   type AdminReportedTactic,
@@ -8,6 +8,7 @@ import {
   type ReportStatus,
 } from '../api';
 import { Tag } from '../components/Tag';
+import { TogglePlate } from '../components/TogglePlate';
 import { shownTitle } from '../components/tactic/TacticHead';
 import { errorMessage } from '../errorMessages';
 import { shortClockText } from '../tactic/format';
@@ -83,27 +84,19 @@ export function AdminReportsPage() {
         <span id={`${ids}-status`} className="filter-label">
           상태
         </span>
-        {/* biome-ignore lint/a11y/useSemanticElements: the segmented row (40.6); a fieldset's legend is no flex item */}
-        <span
-          className="segments toggle-segments is-plate"
+        <TogglePlate
+          parts={STATUSES.map((each) => ({
+            value: each.value,
+            label:
+              each.value === 'pending' && pending !== null
+                ? `${each.label} ${pending}`
+                : each.label,
+          }))}
+          isOn={(value) => value === status}
+          onPress={pick}
           role="group"
           aria-labelledby={`${ids}-status`}
-          style={{ '--columns': STATUSES.length } as CSSProperties}
-        >
-          {STATUSES.map((each) => (
-            <button
-              key={each.value}
-              type="button"
-              className={each.value === status ? 'segment is-on' : 'segment'}
-              aria-pressed={each.value === status}
-              onClick={() => pick(each.value)}
-            >
-              {each.value === 'pending' && pending !== null
-                ? `${each.label} ${pending}`
-                : each.label}
-            </button>
-          ))}
-        </span>
+        />
       </span>
       {list.status === 'loading' && <p role="status">불러오는 중입니다.</p>}
       {list.status === 'failed' && (

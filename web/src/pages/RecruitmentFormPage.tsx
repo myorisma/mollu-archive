@@ -36,6 +36,7 @@ import {
 } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
 import { StarPicks } from '../components/recruitment/StarPicks';
+import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
 import { errorMessage } from '../errorMessages';
@@ -52,6 +53,7 @@ import {
   keptIdOf,
   kindOf,
   type Live,
+  liveCountedParts,
   liveHalfFailures,
   liveOf,
   liveTags,
@@ -64,10 +66,11 @@ import {
   pickupNames,
   type RecordForm,
   rekind,
-  removeCopy,
   requestOf,
   resultSentence,
   SCOPE_LABELS,
+  type Scope,
+  STACK_RULE_LINE,
   scopeOf,
   setNew,
   star3Of,
@@ -411,7 +414,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
     try {
       const manual = live !== null && live.reason !== null;
       const saved = await saveRecruitmentRecord(page.banner.id, {
-        ...requestOf(form, stack, manual),
+        ...requestOf(form, stack, manual, live?.derived ?? null),
         ...(line ? { pulls: numberOf(total) } : {}),
       });
       const offered = saved.newStudents?.offered ?? [];
@@ -534,12 +537,19 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
                   state: { savedBanner: page?.banner.id } satisfies SavedState,
                 })
               }
+            />
+          </aside>
+          {/* 94.4: the form column's end from 64rem, after 저장할 내용 under it; never on a new record. */}
+          {page?.record && (
+            <DeleteRecord
+              banner={page.banner}
+              busy={busy}
               onDeleted={() => {
                 toast('done', '기록을 삭제했습니다.');
                 navigate(LIST);
               }}
             />
-          </aside>
+          )}
         </form>
       )}
     </div>
@@ -664,12 +674,30 @@ const GEMS_HELP = {
   example: '예: 140회 모집 → 티켓 2장(70, 130) → 청휘석은 120회분 14,400개',
 };
 
-function Part({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) {
+function Part({
+  title,
+  help,
+  meta,
+  children,
+}: {
+  title: string;
+  /** An inline "?" right after the h2 (94.2). */
+  help?: ReactNode;
+  meta?: ReactNode;
+  children: ReactNode;
+}) {
   const id = useId();
   return (
     <section className="surface rr-part" aria-labelledby={id}>
-      <div className="rr-surface-head">
-        <h2 id={id}>{title}</h2>
+      <div className={help ? 'rr-surface-head has-help' : 'rr-surface-head'}>
+        {help ? (
+          <span className="rr-surface-title">
+            <h2 id={id}>{title}</h2>
+            {help}
+          </span>
+        ) : (
+          <h2 id={id}>{title}</h2>
+        )}
         {meta && <span className="rr-surface-meta">{meta}</span>}
       </div>
       {children}
@@ -1009,8 +1037,8 @@ const oldRule = (name: string) => ({
 });
 
 /**
- * 나온 ★3 (direction.md 72.2, 72.3): the head with the derived "★3 n명" and the 학생은 적지 않기
- * switch; then the chosen list and the always-open picker, or with the switch on a typed count.
+ * 모집 학생 목록 (direction.md 94.0, 94.1; 72.2): the head with the derived "★3 n명" and the 학생은
+ * 적지 않기 switch; then the chosen list and the search, or with the switch on a typed count.
  */
 function StarPart({
   page,
@@ -1040,8 +1068,8 @@ function StarPart({
     <section className={`surface rr-part rr-star3 ${scopeClass(page.banner)}`} aria-labelledby={id}>
       <div className="rr-star3-head">
         <div className="rr-star3-title has-help">
-          <h2 id={id}>나온 ★3</h2>
-          <InlineHelp label="나온 ★3" {...TERMS} more={MORE} />
+          <h2 id={id}>모집 학생 목록</h2>
+          <InlineHelp label="모집 학생 목록" {...TERMS} more={MORE} />
           {!form.studentsUnnamed && (
             <output className="rr-tally" aria-live="polite">
               ★3 <strong>{stored ?? star3Of(form)}명</strong>
@@ -1120,8 +1148,11 @@ function StarPart({
               ),
             }))
           }
-          onRemove={(studentId) =>
-            setForm((before) => ({ ...before, students: removeCopy(before.students, studentId) }))
+          onRemove={(index) =>
+            setForm((before) => ({
+              ...before,
+              students: before.students.filter((_, at) => at !== index),
+            }))
           }
           onNew={(studentId, isNew) =>
             setForm((before) => ({
@@ -1301,6 +1332,45 @@ function HalfFailures({
   );
 }
 
+/** The form's 스택 bubble (94.2, the user's words): the shared rule line, then where to read it. */
+const STACK_FORM_HELP = [
+  STACK_RULE_LINE,
+  '시작 스택은 모집하기 전, 끝 스택은 모집한 뒤 게임 모집 화면의 숫자를 적어 주세요.',
+];
+
+/**
+ * The 스택 bubble's picture (94.2, AI pick): our own drawn gauge, not a game picture, as a help
+ * bubble is no data place. The bar to 200 with its 100 mark, a bubble holding a number only and
+ * outlined with "◀ 이 숫자", the magnifier square and two neutral reward slots; no student face.
+ * The bubble is blue for 통상 and pink for 한정, as the banner's scope.
+ */
+function StackPicture({ scope }: { scope: Scope }) {
+  return (
+    <span
+      className={`rr-stack-picture is-${scope}`}
+      role="img"
+      aria-label="게임 모집 화면의 스택 막대: 말풍선 숫자가 스택"
+    >
+      <span className="rr-stack-picture-row" aria-hidden="true">
+        <span className="rr-stack-picture-bubble">
+          <span className="num">37</span>
+        </span>
+        <span className="rr-stack-picture-this">◀ 이 숫자</span>
+      </span>
+      <span className="rr-stack-picture-row" aria-hidden="true">
+        <span className="rr-stack-picture-lens" />
+        <span className="rr-stack-picture-bar">
+          <span className="rr-stack-picture-fill" />
+          <span className="rr-stack-picture-mark is-half">100</span>
+          <span className="rr-stack-picture-mark is-ceiling">200</span>
+        </span>
+        <span className="rr-stack-picture-slot">?</span>
+        <span className="rr-stack-picture-slot">?</span>
+      </span>
+    </span>
+  );
+}
+
 const ORDINALS = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
 
 function StackPart({
@@ -1355,7 +1425,17 @@ function StackPart({
   const end = form.endStack === '' ? null : numberOf(form.endStack);
 
   return (
-    <Part title="스택" meta={<ScopeLabel scope={scope} />}>
+    <Part
+      title="스택"
+      help={
+        <InlineHelp
+          label="스택"
+          lines={STACK_FORM_HELP}
+          picture={scope && <StackPicture scope={scope} />}
+        />
+      }
+      meta={<ScopeLabel scope={scope} />}
+    >
       {stack === 'none' && <p className="hint">스택이 없는 배너라 스택을 적지 않아요.</p>}
       {stack === 'endOnly' && (
         <p className="hint">11월 10일에 스택이 생긴 배너라 시작 스택은 적지 않아요.</p>
@@ -1513,20 +1593,35 @@ function ManualTags({
             </div>
           );
         })}
-      {/* With the students unnamed the count sits in 설정 (72.6). */}
-      {!form.studentsUnnamed && (
-        <div className="rr-manual-row">
-          <span className="rr-manual-name" id="rr-half-failures-label">
-            반천장 실패
-          </span>
-          <HalfFailures
-            live={live}
-            form={form}
-            setForm={setForm}
-            labelId="rr-half-failures-label"
-          />
-        </div>
-      )}
+      {/* With the students unnamed the count is typed in 설정 (72.6); named, it is counted (94.3). */}
+      {!form.studentsUnnamed && <CountedFailures live={live} form={form} />}
+    </div>
+  );
+}
+
+/**
+ * The 반천장 실패 of a manual record with named students (94.3): counted from the tags and stacks,
+ * never typed. The tag, "{n}번", then which parts it counted. In the box's live region.
+ */
+function CountedFailures({ live, form }: { live: Live; form: RecordForm }) {
+  const failures = liveHalfFailures(live, form);
+  const parts = liveCountedParts(live, form);
+  const named = [
+    parts.ceilings > 0 && `천장 ${parts.ceilings}번`,
+    parts.end && '끝 스택 100 이상',
+    parts.passed && '픽업 전 100번째',
+  ].filter((part): part is string => typeof part === 'string');
+  return (
+    <div className="rr-manual-row rr-counted" aria-live="polite">
+      <span className="rr-counted-count">
+        <Tag tone="bad" look="soft">
+          반천장 실패
+        </Tag>
+        <strong>{failures}번</strong>
+      </span>
+      <span className="rr-quiet">
+        {named.length > 0 ? `${named.join(', ')}에서 셈 · 직접 적지 않아요` : '직접 적지 않아요'}
+      </span>
     </div>
   );
 }
@@ -1541,7 +1636,6 @@ function Summary({
   busy,
   asked,
   onAnswered,
-  onDeleted,
 }: {
   page: RecruitmentRecordPage | null;
   live: Live | null;
@@ -1551,17 +1645,10 @@ function Summary({
   busy: boolean;
   asked: AskState['ask'] | null;
   onAnswered: () => void;
-  onDeleted: () => void;
 }) {
   const id = useId();
   const save = useGameButton('final', { small: true });
   const cancel = useGameButton('sub', { small: true });
-  const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  // Set at once, before the next press: a second confirm or a press during a save sends nothing.
-  const deletingNow = useRef(false);
-  const deleteOpener = useRef<HTMLButtonElement>(null);
-  const toast = useToast();
   // 72.2: picked students the switch keeps out of the save.
   const dropped = form.studentsUnnamed ? form.students.length : 0;
   const actions = (
@@ -1571,19 +1658,6 @@ function Summary({
       )}
       {dropped > 0 && <p className="rr-dropped">고른 학생 {dropped}명은 저장되지 않아요</p>}
       <p className="rr-actions">
-        {page?.record && (
-          <button
-            ref={deleteOpener}
-            type="button"
-            className="text-action text-action-danger"
-            aria-disabled={deleting || undefined}
-            onClick={() => {
-              if (!deletingNow.current) setConfirming(true);
-            }}
-          >
-            삭제
-          </button>
-        )}
         <Link className={cancel.className} style={cancel.style} to={LIST}>
           취소
         </Link>
@@ -1686,6 +1760,43 @@ function Summary({
         </p>
       }
       {actions}
+    </section>
+  );
+}
+
+/**
+ * 이 기록 삭제 (94.4): a dashed hairline, the danger text action and one line, after everything
+ * else; the press opens the confirm (63.8 "Delete") with 취소 first.
+ */
+function DeleteRecord({
+  banner,
+  busy,
+  onDeleted,
+}: {
+  banner: RecruitmentBanner;
+  busy: boolean;
+  onDeleted: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Set at once, before the next press: a second confirm or a press during a save sends nothing.
+  const deletingNow = useRef(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const toast = useToast();
+  return (
+    <div className="rr-delete">
+      <button
+        ref={opener}
+        type="button"
+        className="text-action text-action-danger"
+        aria-disabled={deleting || undefined}
+        onClick={() => {
+          if (!deletingNow.current) setConfirming(true);
+        }}
+      >
+        {deleting ? '삭제하는 중' : '이 기록 삭제'}
+      </button>
+      <p className="hint">기록과 메모가 지워지고 되돌릴 수 없어요.</p>
       {confirming && (
         <ConfirmDialog
           title="기록 삭제"
@@ -1706,12 +1817,12 @@ function Summary({
             }
           }}
           onCancel={() => setConfirming(false)}
-          returnFocus={deleteOpener}
+          returnFocus={opener}
         >
           <p>{bannerLabel(banner)} 기록을 삭제합니다. 되돌릴 수 없습니다.</p>
         </ConfirmDialog>
       )}
-    </section>
+    </div>
   );
 }
 

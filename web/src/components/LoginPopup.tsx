@@ -548,9 +548,6 @@ function SignupStep({
           : '동의에 체크하면 로그인할 수 있어요.'}
       </p>
       <p className="dialog-actions">
-        <button type="button" className={cancel.className} style={cancel.style} onClick={onCancel}>
-          취소
-        </button>
         <button
           type="submit"
           className={confirm.className}
@@ -559,6 +556,9 @@ function SignupStep({
           aria-describedby={hintId}
         >
           {signup ? '가입하기' : '동의하고 로그인'}
+        </button>
+        <button type="button" className={cancel.className} style={cancel.style} onClick={onCancel}>
+          취소
         </button>
       </p>
     </form>

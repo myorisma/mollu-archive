@@ -143,7 +143,9 @@ export function EventPage({ eventId }: { eventId: string }) {
             className="ev-currency"
             aria-labelledby={`ev-currency-${currency.itemId}`}
           >
-            <h2 id={`ev-currency-${currency.itemId}`}>{currencyTitle(currency)}</h2>
+            <h2 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
+              {currencyTitle(currency)}
+            </h2>
             <StudentPortraits>
               {bonusStudents(currency, students).map((student) => (
                 <StudentPortrait

@@ -290,7 +290,7 @@ describe('the form', () => {
     expect(saved.students).toEqual([
       { studentId: 101, kind: 'pickup', pityTag: null, isNew: false },
     ]);
-    // The member's own tag and count stay as saved.
+    // The member's own tag stays as saved; a named record's count is counted, never typed (94.3).
     const own = formOf(
       record({
         halfFailures: 2,
@@ -301,8 +301,14 @@ describe('the form', () => {
       }),
       { value: 0 },
     );
-    expect(own.halfFailures).toBe('2');
+    expect(own.halfFailures).toBe('');
     expect(own.students[0].pityTag).toBe('ceiling');
+    // With the students unnamed the typed count stays as saved.
+    const unnamed = formOf(
+      record({ studentsUnnamed: true, students: [], halfFailures: 2, derivedHalfFailures: 0 }),
+      { value: 0 },
+    );
+    expect(unnamed.halfFailures).toBe('2');
     const fresh = formOf(null, { value: 37, fromBannerId: 7 });
     expect(fresh).toMatchObject({ gemPulls: '', startStack: '37', endStack: '', students: [] });
     expect(formOf(null, { value: null }).startStack).toBe('');
@@ -382,8 +388,12 @@ describe('the form', () => {
       students: [{ studentId: 101, pityTag: 'half', isNew: true }],
       startStack: null,
       endStack: 7,
-      manualHalfFailures: 2,
+      // Named: the server counts it (94.3), so no count goes.
+      manualHalfFailures: null,
     });
+    expect(
+      requestOf({ ...form, studentsUnnamed: true, halfFailures: '2' }, 'full', true),
+    ).toMatchObject({ manualHalfFailures: 2 });
     expect(
       requestOf({ ...form, studentsUnnamed: true, star3Count: '2' }, 'none', true),
     ).toMatchObject({
@@ -585,5 +595,40 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       { studentId: 7, kind: 'other', isNew: false },
       { studentId: 101, kind: 'pickup', isNew: false },
     ]);
+  });
+});
+
+describe('the tags a manual record with named students sends (direction.md 94.3)', () => {
+  const pickup = { studentId: 101, kind: 'pickup' as const, isNew: false };
+  const base = {
+    ...formOf(null, { value: null }),
+    gemPulls: '10',
+    startStack: '10',
+    endStack: '0',
+    ownChoice: true,
+  };
+
+  it('sends the tag the form shows for a copy without its own: a pin, a copy out, a copy in', () => {
+    // Pinned [천장, 반천장]; the first copy goes and one is added. The form shows the rule's tag on
+    // the new copy, so that tag goes, not the pin's frozen tag at that place (review m4).
+    const form = {
+      ...base,
+      students: [
+        { ...pickup, pityTag: 'half' as const },
+        { ...pickup, pityTag: null },
+      ],
+    };
+    const derived = { tags: ['natural', 'natural'] as const, halfFailures: 0 };
+    expect(
+      requestOf(form, 'full', true, { tags: [...derived.tags], halfFailures: 0 }).students.map(
+        (student) => student.pityTag,
+      ),
+    ).toEqual(['half', 'natural']);
+    // Auto sends no tag at all.
+    expect(
+      requestOf(form, 'full', false, { tags: [...derived.tags], halfFailures: 0 }).students.map(
+        (student) => student.pityTag,
+      ),
+    ).toEqual([null, null]);
   });
 });
