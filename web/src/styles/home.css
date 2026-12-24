@@ -525,6 +525,15 @@
   margin: 0;
 }
 
+/* 전술 대회's one slot hugs its card; the panel keeps the row's height (81.2). */
+.home-slots.is-one {
+  align-content: start;
+}
+
+.home-slots.is-one .home-slot {
+  align-self: start;
+}
+
 /* One line of a whole 24px, kept empty when there is no date, so every slot is as tall as the
    others in every engine (62.7; WebKit grew the line to 24.66px with the 14px count beside it). */
 .home-slot-date {
