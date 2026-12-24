@@ -974,7 +974,9 @@ for (const width of [1280, 390, 320]) {
       // The band: one line across the panel's foot, off the face (the lowest fifth).
       expect(Math.round(band.height)).toBe(19);
       expect(band.y).toBeGreaterThan(pic.y + pic.height * 0.75);
-      expect(Math.round(band.y + band.height)).toBe(Math.round(pic.y + pic.height));
+      // On a kind rim (101 B: 페스, 한정, 아카이브) the band sits 3px inside it.
+      const inset = [1, 3, 4].includes(index) ? 3 : 0;
+      expect(Math.round(band.y + band.height)).toBe(Math.round(pic.y + pic.height) - inset);
       // The name and costume lines: one 12px line each, never cut, 5px under the panel.
       for (const line of await card.locator('.portrait-base, .portrait-costume').all()) {
         const size = await line.evaluate((element) => [element.scrollWidth, element.clientWidth]);
@@ -2307,6 +2309,52 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
   ).toHaveCount(0);
   await expectFits(page, 390, 'the pickup zones without pictures', { axe: true });
 });
+
+// 101: a pickup portrait wears the rim of the student's 모집 유형, the record's rim (63.4), with
+// the band 3px inside it (B); 배포 keeps the default rim and its band at the panel's edges.
+for (const theme of THEMES) {
+  test(`(${theme}) a 한정 pickup wears the limited rim with its band 3px in, 배포 the default rim`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await servePickups(page, true);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const zone = page.locator('.future-row', { hasText: '여섯 학생 이벤트' }).locator('.portrait');
+    const drawn = async (name: string) =>
+      zone
+        .filter({ hasText: name })
+        .evaluate((card) => {
+          const gradient = (top: string, foot: string) => {
+            const probe = document.createElement('div');
+            probe.style.background = `linear-gradient(to bottom, var(${top}), var(${foot}))`;
+            card.append(probe);
+            const value = getComputedStyle(probe).backgroundImage;
+            probe.remove();
+            return value;
+          };
+          const pic = card.querySelector('.portrait-pic') as HTMLElement;
+          const image = getComputedStyle(pic).backgroundImage;
+          const p = pic.getBoundingClientRect();
+          const f = (card.querySelector('.portrait-frame') as HTMLElement).getBoundingClientRect();
+          const b = (card.querySelector('.portrait-badge') as HTMLElement).getBoundingClientRect();
+          return {
+            rim:
+              image === gradient('--rim-limited-top', '--rim-limited-foot')
+                ? 'limited'
+                : image === gradient('--portrait-rim-top', '--portrait-rim-foot')
+                  ? 'default'
+                  : image,
+            frame: Math.round(f.left - p.left),
+            band: [b.left - p.left, p.right - b.right, p.bottom - b.bottom].map(Math.round),
+            height: Math.round(b.height),
+          };
+        });
+    expect(await drawn('신규다')).toEqual({ rim: 'limited', frame: 3, band: [3, 3, 3], height: 19 });
+    expect(await drawn('복각나')).toEqual({ rim: 'default', frame: 2, band: [0, 0, 0], height: 19 });
+  });
+}
 
 /** No sideways scroll: scrolled to the far right, the page has not moved (scrollWidth hides 15px). */
 async function expectNoSidewaysScroll(page: Page, what: string): Promise<void> {

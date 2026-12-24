@@ -3135,10 +3135,23 @@ describe('the shared tag tones', () => {
     expect(tokens('light').get('--rim-fes-top')).toBe('#fff3b0');
     expect(tokens('dark').get('--rim-fes-foot')).toBe('#b38c00');
     expect(
-      onlyRule('.rr-left .portrait-frame, .rr-stars .portrait:has(.rr-pu) .portrait-frame').get(
-        'inset',
-      ),
+      onlyRule(
+        '.portrait:is(.is-rim-regular, .is-rim-limited, .is-rim-fes, .is-rim-archive) .portrait-frame',
+      ).get('inset'),
     ).toBe('3px');
+  });
+
+  // 101 B: on a rimmed portrait the band sits 3px inside the rim, so the rim shows on all four sides.
+  it('keeps the band of a rimmed portrait 3px inside its rim (101)', () => {
+    expect(onlyRule('.portrait.is-rim-limited').get('--rim-top')).toBe('var(--rim-limited-top)');
+    const band = onlyRule(
+      '.portrait:is(.is-rim-regular, .is-rim-limited, .is-rim-fes, .is-rim-archive) .portrait-badge',
+    );
+    expect([band.get('left'), band.get('right'), band.get('bottom')]).toEqual([
+      '3px',
+      '3px',
+      'calc(5px + 2 * 1.25 * var(--size-2xs) + 3px)',
+    ]);
   });
 
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
