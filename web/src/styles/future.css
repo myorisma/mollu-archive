@@ -436,20 +436,30 @@
   height: 40px;
 }
 
-/* On the 미래시 rows (80.4) the zone is a light panel as wide as the content column: the 2px line
-   is its top edge, square at the top left under the tab. The home's zone (62.7) keeps 55.1. */
-.future .future-pickups {
-  width: auto;
-  margin-top: 50px;
-  padding: 12px 10px 8px;
+/* The tinted zone of the 미래시 rows (80.4) and of the home's 현재 픽업 (99): the 8% ground, the 2px
+   line as its top edge, the tab 42px up. Its place and padding are each screen's own. */
+.future .future-pickups,
+.home-pickups-scroll .future-pickups {
   border-top: 0;
-  border-radius: 0 var(--radius-m) var(--radius-m) var(--radius-m);
   background: color-mix(in srgb, var(--link) 8%, var(--paper));
   box-shadow: inset 0 2px 0 var(--link);
 }
 
-.future .pickup-tab {
+.future .pickup-tab,
+.home-pickups-scroll .pickup-tab {
   top: -42px;
+}
+
+/* On the 미래시 rows (80.4) the zone is a light panel as wide as the content column, square at the
+   top left under the tab. */
+.future .future-pickups {
+  width: auto;
+  margin-top: 50px;
+  padding: 12px 10px 8px;
+  border-radius: 0 var(--radius-m) var(--radius-m) var(--radius-m);
+}
+
+.future .pickup-tab {
   left: 6px;
 }
 

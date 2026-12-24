@@ -1165,8 +1165,13 @@ test('every boss card has its scrim, or its band, under the words', async ({ pag
         pseudo,
       );
 
-  await page.setViewportSize({ width: 1280, height: 900 });
-  for (const path of ['/', '/future']) {
+  // The side-by-side cards: the home at 1280, the 미래시 at 1920, where its halves are 34rem or
+  // wider (80.5).
+  for (const [path, width] of [
+    ['/', 1280],
+    ['/future', 1920],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
     await page.goto(path);
     await expect(page.locator('.future-card.is-boss').first()).toBeVisible();
     const drawn = await grounds('.ig-scrim');
@@ -2362,32 +2367,108 @@ for (const theme of THEMES) {
   }
 }
 
-// 80.4: the home's 픽업 학생 panel (62.7) keeps 55.1: no fill, the 2px line, the tab 44px above
-// the line's foot.
-test("the home's pickup zone keeps its line and no fill", async ({ page }) => {
-  await serveForecast(page);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/');
-  const zone = page.locator('.home-pickups-scroll .future-pickups').first();
-  await expect(zone.locator('.pickup-tab')).toBeVisible();
-  const look = await zone.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const tab = (element.querySelector('.pickup-tab') as HTMLElement).getBoundingClientRect();
-    const box = element.getBoundingClientRect();
-    return {
-      ground: style.backgroundColor,
-      line: `${style.borderTopWidth} ${style.borderTopStyle}`,
-      edge: style.boxShadow,
-      tab: [Math.round(tab.top - box.top), Math.round(tab.left - box.left)],
-    };
-  });
-  expect(look).toEqual({
-    ground: 'rgba(0, 0, 0, 0)',
-    line: '2px solid',
-    edge: 'none',
-    tab: [-42, 4],
-  });
-});
+// 99: the home's 현재 픽업 is one band in the panel, the 미래시's tint and line: flush with the
+// panel's inner edges (from 60rem down to its foot and up to the 다음 모집 예정 divider), square, as
+// wide as the column with one student, the panel still 300px; the tab 8px under the group line.
+for (const theme of THEMES) {
+  for (const width of [320, 390, 1280, 1920]) {
+    test(`at ${width} (${theme}) the home's 현재 픽업 is one band in its panel`, async ({
+      page,
+    }) => {
+      if (theme === 'dark') await applyDarkTheme(page);
+      const six = pickupForecast().items.find((each) => each.event?.name === '여섯 학생 이벤트')
+        ?.pickups[0].students;
+      if (!six) throw new Error('no six');
+      let count = 1;
+      await servePickups(page, true);
+      await page.route('**/api/v1/forecast', (route) => {
+        const forecast = sampleForecast();
+        const running = forecast.items.find(
+          (each) => each.kind === 'event' && each.group === 'ongoing',
+        );
+        if (!running?.pickups[0]) throw new Error('no running event pickup');
+        running.welfareStudents = [];
+        running.pickups[0].students = six.slice(0, count);
+        return route.fulfill({ json: forecast });
+      });
+      await page.setViewportSize({ width, height: 900 });
+      const wide = width >= 1280;
+      for (const students of [1, 4, 5, 6]) {
+        count = students;
+        await page.goto('/');
+        const zone = page.locator('.home-pickups-scroll .future-pickups');
+        await expect(zone).toHaveCount(1);
+        await expect(zone.locator('.portrait')).toHaveCount(students);
+        await expect(zone.getByRole('img', { name: 'Pick Up!' })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const m = await page.locator('.home-pickups').evaluate((panel) => {
+          const box = (el: Element) => el.getBoundingClientRect().toJSON() as DOMRect;
+          const scroller = panel.querySelector('.home-pickups-scroll') as HTMLElement;
+          const zoneEl = scroller.querySelector('.future-pickups') as HTMLElement;
+          const style = getComputedStyle(zoneEl);
+          const next = panel.querySelector('.home-pickups-next');
+          return {
+            panel: box(panel),
+            panelGround: getComputedStyle(panel).backgroundColor,
+            scroller: box(scroller),
+            overflows: scroller.scrollWidth > scroller.clientWidth,
+            zone: box(zoneEl),
+            line: box(scroller.querySelector('.home-pickup-line') as Element),
+            tab: box(zoneEl.querySelector('.pickup-tab') as Element),
+            next: next ? box(next) : null,
+            ground: style.backgroundColor,
+            edge: style.boxShadow,
+            frame: [style.borderTopWidth, style.borderLeftWidth, style.borderTopLeftRadius],
+            wrapped: [
+              ...zoneEl.querySelectorAll('.portrait-base, .portrait-costume, .portrait-badge span'),
+            ].filter(
+              (el) =>
+                el.getBoundingClientRect().height >=
+                1.8 * (Number.parseFloat(getComputedStyle(el).lineHeight) || 16),
+            ).length,
+          };
+        });
+        const what = `${students} students`;
+        expect(m.ground, `${what}: tinted`).not.toBe(m.panelGround);
+        expect(m.edge).toMatch(/inset/);
+        expect(m.edge).toMatch(/0px 2px 0px/);
+        // One frame: the band has no edge or corner of its own.
+        expect(m.frame).toEqual(['0px', '0px', '0px']);
+        // Flush with the panel's inner left edge, inside the panel.
+        expect(Math.abs(m.scroller.left - (m.panel.left + 1)), what).toBeLessThan(1);
+        expect(m.scroller.right).toBeLessThanOrEqual(m.panel.right - 0.5);
+        if (wide && m.next) {
+          // It ends at the 다음 모집 예정 divider.
+          expect(Math.abs(m.scroller.right - m.next.left), what).toBeLessThan(1);
+        } else {
+          expect(Math.abs(m.scroller.right - (m.panel.right - 1)), what).toBeLessThan(1);
+        }
+        if (wide) {
+          // Down to the panel's foot; the panel stays 300px.
+          expect(Math.round(m.panel.height)).toBe(300);
+          expect(Math.abs(m.zone.bottom - (m.panel.bottom - 1)), what).toBeLessThan(1.5);
+        }
+        // Never narrower than its column, and past it only when the students scroll.
+        expect(m.zone.width).toBeGreaterThanOrEqual(m.scroller.width - 0.5);
+        if (!m.overflows) expect(m.zone.right).toBeLessThanOrEqual(m.scroller.right + 0.5);
+        // The tab: 8px under the group line, 42px above the band, no wider than the band.
+        expect(Math.round(m.tab.top - m.line.bottom), `${what}: tab clear of the line`).toBe(8);
+        expect(Math.abs(m.tab.top - (m.zone.top - 42))).toBeLessThan(1);
+        expect(m.tab.width).toBeLessThanOrEqual(m.zone.width);
+        expect(m.wrapped, `${what}: names on one line`).toBe(0);
+        const contrast = await new AxeBuilder({ page })
+          .include('.home-pickups')
+          .withRules(['color-contrast'])
+          .analyze();
+        expect(
+          contrast.violations.flatMap((rule) => rule.nodes.map((node) => node.target.join(' '))),
+          `${what}: portrait words on the tint`,
+        ).toEqual([]);
+        await expectNoSidewaysScroll(page, `the home at ${width} with ${what}`);
+      }
+    });
+  }
+}
 
 /** Event rows of 1, 4 and 6 students, each with and without a banner (80.4). */
 function panelForecast() {
@@ -2437,11 +2518,27 @@ for (const theme of THEMES) {
       await servePickups(page, true, panelForecast());
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/future');
-      await waitForRows(page);
+      // Not waitForRows: the lazy pictures far below the window never load; each row is brought
+      // into view and its pictures waited for below.
+      await expect(page.getByRole('heading', { level: 2, name: '진행 중' })).toBeVisible();
 
       for (const count of [1, 4, 6]) {
         for (const banner of ['배너', '글']) {
           const eventName = `패널 ${count}명 ${banner}`;
+          const row = page.locator('.future-row', { hasText: eventName });
+          await row.scrollIntoViewIfNeeded();
+          await row.evaluate((element) =>
+            Promise.all(
+              [...element.querySelectorAll('img')].map(
+                (image) =>
+                  image.complete ||
+                  new Promise((resolve) => {
+                    image.addEventListener('load', resolve, { once: true });
+                    image.addEventListener('error', resolve, { once: true });
+                  }),
+              ),
+            ),
+          );
           const m = await measureZone(page, eventName);
           expect(m.names).toHaveLength(count);
           const look = await page.locator('.future-row', { hasText: eventName }).evaluate((row) => {
