@@ -269,7 +269,9 @@ test('the stars sit on one line in 45px rows, the table alone scrolls, and an er
       trs.map((tr) => ({
         height: tr.getBoundingClientRect().height,
         lines: new Set(
-          [...tr.querySelectorAll('.star-pick-s')].map((s) => Math.round(s.getBoundingClientRect().top)),
+          [...tr.querySelectorAll('.star-pick-s')].map((s) =>
+            Math.round(s.getBoundingClientRect().top),
+          ),
         ).size,
       })),
     );

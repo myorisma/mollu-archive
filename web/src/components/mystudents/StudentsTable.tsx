@@ -44,7 +44,12 @@ export function StudentsTable({
     return [...SPEC_COLUMNS, DATE_COLUMN].flatMap(({ path, head }) => {
       const problem = found[path];
       return problem
-        ? [{ id: errorId(headId, student.id, path), text: `${student.name} ${head}: ${problem.text}` }]
+        ? [
+            {
+              id: errorId(headId, student.id, path),
+              text: `${student.name} ${head}: ${problem.text}`,
+            },
+          ]
         : [];
     });
   });
