@@ -1146,7 +1146,7 @@
   border-color: var(--line-strong);
 }
 
-.rr-stepper input:focus-visible {
+.rr-stepper input:focus {
   background: var(--paper);
 }
 

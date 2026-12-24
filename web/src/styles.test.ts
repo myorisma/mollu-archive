@@ -3368,7 +3368,7 @@ describe('the editor drift fixes of 2026-12-24 (rules.md §2-§5, §9)', () => {
 
   it('gives the ★3 count stepper the field hover, focus and invalid looks (F2)', () => {
     expect(onlyRule('.rr-stepper input:hover').get('border-color')).toBe('var(--line-strong)');
-    expect(onlyRule('.rr-stepper input:focus-visible').get('background')).toBe('var(--paper)');
+    expect(onlyRule('.rr-stepper input:focus').get('background')).toBe('var(--paper)');
     const invalid = onlyRule('.rr-stepper input[aria-invalid="true"]');
     expect(invalid.get('border-color')).toBe('var(--error)');
     expect(invalid.get('background')).toBe('color-mix(in srgb, var(--error) 6%, var(--paper))');
