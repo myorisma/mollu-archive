@@ -1020,7 +1020,11 @@ for (const [width, inDrawer] of [
           hitsIcon: tagRect ? meets(tagRect, icon) : null,
           // The room between the tag and the icon: the widest of the gaps above, left and right.
           iconRoom: tagRect
-            ? Math.max(icon.top - tagRect.bottom, icon.left - tagRect.right, tagRect.left - icon.right)
+            ? Math.max(
+                icon.top - tagRect.bottom,
+                icon.left - tagRect.right,
+                tagRect.left - icon.right,
+              )
             : null,
           hitsLabel: tagRect ? meets(tagRect, label) : null,
           clipped,
