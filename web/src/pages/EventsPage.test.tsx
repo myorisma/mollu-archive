@@ -283,7 +283,16 @@ describe('the event page (90.2, 90.3)', () => {
     await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
     const link = screen.getByRole('link', { name: '보물찾기 시뮬레이터' });
     expect(link.getAttribute('href')).toBe('/stories/events/861/treasure');
-    expect(link.classList.contains('text-action')).toBe(true);
+    // A white game button under the head: after the run lines, before the first currency (90.2).
+    expect(link.classList.contains('ig-sub')).toBe(true);
+    expect(link.classList.contains('is-small')).toBe(true);
+    const main = screen.getByRole('main');
+    const runs = main.querySelector('.ev-runs') as Element;
+    const firstSection = main.querySelector('.ev-currency') as Element;
+    expect(runs.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // No request more than an event without a preset makes.
     expect(asked(fetch)).toEqual(plainAsked.map((url) => url.replace('801', '861')));
   });

@@ -21,9 +21,17 @@
   overflow: hidden;
   margin: 0 0 var(--space-3);
   color: var(--ink);
+  font-size: var(--size-md);
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Under 40rem the name steps one size down before the cut (rules 6). */
+@media (max-width: 40rem) {
+  .tr-event {
+    font-size: var(--size-sm);
+  }
 }
 
 .tr-lead {

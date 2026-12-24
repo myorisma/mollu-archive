@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError, type EventDetail, fetchEvent, fetchStudents, type Student } from '../api';
+import { useGameButton } from '../components/GameButton';
 import { GoHome } from '../components/Guards';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
@@ -29,7 +30,7 @@ type Answer =
  * a line per run, then one section per currency with its bonus students. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
- * preset links its simulator at the foot.
+ * preset links its simulator under the head.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const id = /^\d{1,9}$/.test(eventId) ? Number(eventId) : null;
@@ -37,6 +38,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   const [answer, setAnswer] = useState<Answer | null>(null);
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
+  const treasureButton = useGameButton('sub', { small: true });
   // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
   const retried = useRef(false);
   useEffect(() => {
@@ -138,6 +140,14 @@ export function EventPage({ eventId }: { eventId: string }) {
           </ul>
         </div>
       </div>
+      {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
+      {presetOf(event.eventId) && (
+        <p className="ev-treasure">
+          <Link {...treasureButton} to={treasurePath(event.eventId)}>
+            보물찾기 시뮬레이터
+          </Link>
+        </p>
+      )}
       {currencies.length === 0 ? (
         <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
       ) : (
@@ -171,14 +181,6 @@ export function EventPage({ eventId }: { eventId: string }) {
             <p className="ev-source">{currencySource(currency)}</p>
           </section>
         ))
-      )}
-      {/* Only for an event with a 보물찾기 preset (direction.md 92.2). */}
-      {presetOf(event.eventId) && (
-        <p className="ev-foot">
-          <Link className="text-action" to={treasurePath(event.eventId)}>
-            보물찾기 시뮬레이터
-          </Link>
-        </p>
       )}
     </div>
   );

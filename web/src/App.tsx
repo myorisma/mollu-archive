@@ -170,7 +170,11 @@ export const routes: RouteObject[] = [
       {
         path: 'stories/events/treasure',
         caseSensitive: true,
-        element: <Navigate to={treasurePath(TREASURE_PRESETS[0].eventId)} replace />,
+        element: TREASURE_PRESETS[0] ? (
+          <Navigate to={treasurePath(TREASURE_PRESETS[0].eventId)} replace />
+        ) : (
+          <GoHome notice="missing" />
+        ),
       },
       { path: COUPONS_PATH.slice(1), caseSensitive: true, element: <CouponsPage /> },
       { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },

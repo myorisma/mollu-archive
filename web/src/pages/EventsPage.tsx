@@ -24,6 +24,9 @@ import { dayLabel, seoulYear, splitEventName } from '../forecast';
 import { TREASURE_PRESETS } from '../treasurePresets';
 import { useArrivalFocus } from '../useArrivalFocus';
 
+/** The foot link's event: the newest with a 보물찾기 preset (none: no link). */
+const newestPreset = TREASURE_PRESETS.at(0);
+
 type Answer =
   | { status: 'loaded'; events: EventItem[]; forecast: ForecastItem[] }
   | { status: 'failed' };
@@ -88,11 +91,13 @@ export function EventsPage() {
       {answer?.status === 'loaded' && (
         <EventSections events={answer.events} forecast={answer.forecast} now={new Date()} />
       )}
-      <p className="ev-foot">
-        <Link className="text-action" to={treasurePath(TREASURE_PRESETS[0].eventId)}>
-          보물찾기 시뮬레이터
-        </Link>
-      </p>
+      {newestPreset && (
+        <p className="ev-foot">
+          <Link className="text-action" to={treasurePath(newestPreset.eventId)}>
+            보물찾기 시뮬레이터
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

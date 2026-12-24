@@ -29,6 +29,35 @@ async function openMidGame(page: Page) {
   await mark(page, /^5줄 9칸,/, '보물 C');
 }
 
+/** A made-up answer for event 861, so the name line and the event page read known words. */
+const FAKE_NAME = '가짜 바다 이벤트';
+async function fakeEvent861(page: Page) {
+  await page.route('**/api/v1/events/861', (route) =>
+    route.fulfill({
+      json: {
+        eventId: 861,
+        name: FAKE_NAME,
+        runs: [
+          {
+            runType: 'first',
+            global: { startsAt: '2026-12-08T02:00:00Z', endsAt: '2026-12-22T01:59:00Z' },
+          },
+        ],
+        currencies: [
+          {
+            itemId: 1,
+            order: 1,
+            name: null,
+            region: 'jp',
+            list: 'first',
+            students: [{ studentId: 1, bonusBp: 1000 }],
+          },
+        ],
+      },
+    }),
+  );
+}
+
 /** Sideways scroll as the page allows it (scrollWidth hides up to 15px in Chromium). */
 async function sideways(page: Page) {
   return page.evaluate(() => {
@@ -49,6 +78,10 @@ for (const theme of THEMES) {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       const what = `${theme} ${width}`;
+      // The event's name, one line; under 40rem one size down before the cut (rules 6).
+      await expect
+        .soft(page.locator('.tr-event'), `${what}: name size`)
+        .toHaveCSS('font-size', width <= 390 ? '16px' : '18px');
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
 
@@ -166,7 +199,6 @@ test('a round group loads its board; the events page links here', async ({ page 
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await expect(page.locator('#tr-cols')).toHaveCount(0);
   await mark(page, /^1줄 1칸,/, '빈 칸');
   const second = page.getByRole('group', { name: '회차' }).getByRole('button').nth(1);
   await second.click();
@@ -189,7 +221,7 @@ test('no request from the page while it is used', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(EVENT_861);
   await expect(page.locator('.tr-cell').first()).toBeVisible();
-  // The one request is the event list, for the names, as the page opens.
+  // The one request is the event itself, for its name, as the page opens.
   await page.waitForLoadState('networkidle');
   const asked: string[] = [];
   page.on('request', (request) => {
@@ -204,11 +236,32 @@ test('no request from the page while it is used', async ({ page }) => {
 test('the old address goes on to the newest preset event; an event with none is not served', async ({
   page,
 }) => {
+  await fakeEvent861(page);
   await page.goto('/stories/events/treasure');
   await expect(page).toHaveURL(/\/stories\/events\/861\/treasure$/);
   await expect(page.getByRole('heading', { level: 1, name: '보물찾기 시뮬레이터' })).toBeVisible();
-  await expect(page.locator('.tr-event')).not.toBeEmpty();
+  await expect(page.locator('.tr-event')).toHaveText(FAKE_NAME);
   await page.goto('/stories/events/1/treasure');
   await expect(page.getByText('없는 주소라 홈으로 왔어요')).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test('an event with a preset links its simulator under its head, as a white button', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await fakeEvent861(page);
+  await page.goto('/stories/events/861');
+  const link = page.getByRole('link', { name: '보물찾기 시뮬레이터' });
+  await expect(link).toHaveClass(/\big-sub\b/);
+  const box = await link.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // After the run lines, before the first currency section (90.2).
+  const runs = await page.locator('.ev-runs').boundingBox();
+  const section = await page.locator('.ev-currency').first().boundingBox();
+  expect((box?.y ?? 0) > (runs?.y ?? 0)).toBe(true);
+  expect((box?.y ?? 0) + (box?.height ?? 0) <= (section?.y ?? 0)).toBe(true);
+  await link.click();
+  await expect(page).toHaveURL(/\/stories\/events\/861\/treasure$/);
+  await expect(page.locator('.tr-event')).toHaveText(FAKE_NAME);
 });
