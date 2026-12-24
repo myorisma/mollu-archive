@@ -180,6 +180,8 @@ sealed interface ScheduleEntryInput {
          * of the same Japanese update (plan 2026-12-22 3.1). Refused on a `kr` entry.
          */
         val anchor: TacticalChallengeAnchor? = null,
+        /** Optional: the terrain the notice states; with a [mapKey] it must be the map's. */
+        val terrain: Terrain? = null,
     ) : ScheduleEntryInput
 
     @JsonTypeName("maintenance")
@@ -300,6 +302,7 @@ sealed interface ScheduleEntryInput {
                         details.season,
                         details.mapKey,
                         details.anchor,
+                        details.terrain,
                     )
                 }
 

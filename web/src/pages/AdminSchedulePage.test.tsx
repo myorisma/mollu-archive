@@ -28,7 +28,7 @@ import {
   setCsrfCookie,
 } from '../testing/fakeServer';
 import { item, sampleForecast } from '../testing/forecastFixtures';
-import { anchorOptions, withAnchor } from './AdminSchedulePage';
+import { anchorOptions, withAnchor, withTerrain } from './AdminSchedulePage';
 
 // The page's live region repeats the visible lines: queries look at the visible ones.
 configure({ defaultIgnore: 'script, style, .visually-hidden[aria-live]' });
@@ -1071,5 +1071,74 @@ describe('the 전술 대회 anchor pick', () => {
     expect(screen.queryByRole('group', { name: '전술 대회 시즌 20 기준' })).toBeNull();
     fireEvent.click(button('미리보기'));
     await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+  });
+});
+
+// Spec 4.1 "전술 대회 terrain": an optional terrain per season, written into the draft.
+describe('the 전술 대회 terrain pick', () => {
+  const KR_URL = 'https://forum.nexon.com/bluearchive/board_view?board=1076&thread=1';
+  const season = (terrain?: string) => ({
+    kind: 'tactical_challenge',
+    startsAt: '2026-09-08T11:00+09:00',
+    season: 11,
+    mapKey: null,
+    ...(terrain ? { terrain } : {}),
+  });
+  const draft = (terrain?: string) =>
+    JSON.stringify({ sourceUrl: KR_URL, noticeDate: '2026-09-08', entries: [season(terrain)] });
+
+  it('writes the picked terrain into the season, or takes it out', () => {
+    expect(JSON.parse(withTerrain(draft(), 0, 'street') ?? '').entries[0].terrain).toBe('street');
+    expect(
+      JSON.parse(withTerrain(draft('street'), 0, undefined) ?? '').entries[0],
+    ).not.toHaveProperty('terrain');
+    expect(withTerrain(draft('indoor'), 0, 'indoor')).toBe(draft('indoor'));
+  });
+
+  it('previews the draft again with the picked terrain and shows it in the table', async () => {
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) => {
+        const terrain = (request.body as { entries: { terrain?: string }[] }).entries[0].terrain;
+        return Response.json({
+          notice: {
+            sourceUrl: KR_URL,
+            noticeDate: '2026-09-08',
+            region: 'kr',
+            savedAt: null,
+            entries: [{ ...season(terrain), endsAt: null, afterMaintenance: false }],
+          },
+          names: NAMES,
+        });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), { target: { value: draft() } });
+    fireEvent.click(button('미리보기'));
+
+    const pick = (await screen.findByRole('combobox', {
+      name: '전술 대회 시즌 11 지형',
+    })) as HTMLSelectElement;
+    expect(pick.value).toBe('');
+    expect([...pick.options].map((option) => option.text)).toEqual([
+      '지형 없음',
+      '시가지',
+      '야외',
+      '실내',
+    ]);
+    fireEvent.change(pick, { target: { value: 'outdoor' } });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('combobox', { name: '전술 대회 시즌 11 지형' }) as HTMLSelectElement)
+          .value,
+      ).toBe('outdoor'),
+    );
+    const last = server.sent.filter((request) => request.url.endsWith('/preview')).at(-1);
+    expect(((last as Sent).body as { entries: { terrain?: string }[] }).entries[0].terrain).toBe(
+      'outdoor',
+    );
+    expect(screen.getByRole('table', { name: /미리보기/ }).textContent).toContain(
+      '시즌 11 · 맵 없음 · 야외',
+    );
   });
 });

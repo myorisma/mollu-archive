@@ -263,6 +263,37 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
     });
 
+    // Design 81.2 "Map not known: the terrain only" (sheet 1, A).
+    it('draws the terrain alone on its ground when the map is not known', async () => {
+      stubFetch([running({ terrain: 'street', mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-street');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('시가지');
+      expect(li.querySelector('.ig-meta svg, .ig-meta img')).not.toBeNull();
+    });
+
+    it('keeps the 「?」 map with neither a terrain nor a map', async () => {
+      stubFetch([running({ mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/obscured.png');
+      expect(li.querySelector('.ig-meta')).toBeNull();
+    });
+
+    it('draws the map when there is a map key', async () => {
+      stubFetch([
+        running(
+          { mapKey: 'Outdoor_01', terrain: 'outdoor', mapUrl: '/outdoor_01.png' },
+          '2026-12-08T15:00:00Z',
+        ),
+      ]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/outdoor_01.png');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('야외');
+    });
+
     it('says 진행 중 when the start is not known', async () => {
       stubFetch([running({}, null)]);
       render(<App />);

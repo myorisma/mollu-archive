@@ -403,7 +403,8 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         // No map key: the band's street gradient (52.6).
         ground: arena.terrain ?? 'street',
         boss: null,
-        background: arena.mapUrl,
+        // A terrain and no map key: the terrain alone on its ground, no 「?」 map (81.2).
+        background: arena.mapKey === null && arena.terrain ? null : arena.mapUrl,
         rules: [],
       };
     }

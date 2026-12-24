@@ -32,6 +32,7 @@ import {
   type SchedulePreview,
   saveBaselines,
   saveSchedule,
+  type Terrain,
   type UpdateNotice,
   type UpdateNoticeRequest,
 } from '../api';
@@ -45,7 +46,7 @@ import { SubmitButton } from '../components/SubmitButton';
 import { ServerTag } from '../components/Tag';
 import { errorMessage } from '../errorMessages';
 import { eventName, shortDay, studentName } from '../forecast';
-import { KIND_LABELS } from '../labels';
+import { KIND_LABELS, TERRAIN_LABELS } from '../labels';
 import {
   entryText,
   errorLine,
@@ -122,6 +123,24 @@ export type Anchor = { eventId?: number; pickupStudents?: number[] };
  * is when nothing changes, null when the rewrite would not keep the text's own values.
  */
 export function withAnchor(text: string, nth: number, anchor: Anchor | undefined): string | null {
+  return withSeasonField(text, nth, 'anchor', anchor);
+}
+
+/** As [withAnchor], for the season's terrain (spec 4.1 "전술 대회 terrain"). */
+export function withTerrain(
+  text: string,
+  nth: number,
+  terrain: Terrain | undefined,
+): string | null {
+  return withSeasonField(text, nth, 'terrain', terrain);
+}
+
+function withSeasonField(
+  text: string,
+  nth: number,
+  field: 'anchor' | 'terrain',
+  value: Anchor | Terrain | undefined,
+): string | null {
   let draft: { entries?: unknown };
   try {
     draft = JSON.parse(text);
@@ -134,9 +153,9 @@ export function withAnchor(text: string, nth: number, anchor: Anchor | undefined
   const entry = draft.entries
     .filter((e) => e?.kind === 'tactical_challenge')
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[nth];
-  if (!entry || JSON.stringify(entry.anchor) === JSON.stringify(anchor)) return text;
-  if (anchor === undefined) delete entry.anchor;
-  else entry.anchor = anchor;
+  if (!entry || JSON.stringify(entry[field]) === JSON.stringify(value)) return text;
+  if (value === undefined) delete entry[field];
+  else entry[field] = value;
   return exact ? JSON.stringify(draft, null, 2) : null;
 }
 
@@ -277,11 +296,13 @@ function DraftSection({
   // art"); nothing is filled in from another entry.
   const [pictureNote, setPictureNote] = useState(false);
   const [anchorNote, setAnchorNote] = useState(false);
+  const [terrainNote, setTerrainNote] = useState(false);
 
   async function onPreview(sent = text) {
     if (busy) return;
     setPictureNote(false);
     setAnchorNote(false);
+    setTerrainNote(false);
     setText(sent);
     setBusy(true);
     setProblem(null);
@@ -409,6 +430,25 @@ function DraftSection({
             void onPreview(next);
           }}
         />
+      )}
+      {preview && preview.text === text && (
+        <TerrainPicks
+          entries={preview.answer.notice.entries}
+          onPick={(nth, terrain) => {
+            if (busy) return;
+            const next = withTerrain(text, nth, terrain);
+            if (next === null) {
+              setTerrainNote(true);
+              return;
+            }
+            void onPreview(next);
+          }}
+        />
+      )}
+      {terrainNote && (
+        <p className="hint error">
+          초안을 그대로 다시 쓸 수 없어 지형을 넣지 못했습니다. terrain을 초안에 직접 적어 주세요.
+        </p>
       )}
       {anchorNote && (
         <p className="hint error">
@@ -710,6 +750,52 @@ function AnchorPick({
     </fieldset>
   );
 }
+
+/**
+ * One optional terrain pick per 전술 대회 season of the previewed draft (spec 4.1 "전술 대회
+ * terrain"); a pick previews it again.
+ */
+function TerrainPicks({
+  entries,
+  onPick,
+}: {
+  entries: ScheduleNotice['entries'];
+  onPick: (nth: number, terrain: Terrain | undefined) => void;
+}) {
+  const seasons = entries.filter(
+    (entry): entry is Extract<ScheduleEntry, { kind: 'tactical_challenge' }> =>
+      entry.kind === 'tactical_challenge',
+  );
+  if (seasons.length === 0) return null;
+  return (
+    <div className="schedule-pictures">
+      {seasons.map((season, nth) => (
+        <label
+          // biome-ignore lint/suspicious/noArrayIndexKey: the entries are fixed per preview, and two may share a season.
+          key={nth}
+          className="schedule-terrain-pick"
+        >
+          전술 대회 시즌 {season.season} 지형{' '}
+          <select
+            value={season.terrain ?? ''}
+            onChange={(event) =>
+              onPick(nth, (event.target.value || undefined) as Terrain | undefined)
+            }
+          >
+            <option value="">지형 없음</option>
+            {TERRAINS.map((terrain) => (
+              <option key={terrain} value={terrain}>
+                {TERRAIN_LABELS[terrain]}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+const TERRAINS = Object.keys(TERRAIN_LABELS) as Terrain[];
 
 function ProblemPanel({ problem }: { problem: Problem }) {
   return (

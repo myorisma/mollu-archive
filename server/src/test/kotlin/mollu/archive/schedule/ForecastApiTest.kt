@@ -347,6 +347,18 @@ class ForecastApiTest {
             ForecastTacticalChallengeResponse(5, null, null, "/images/ui/arena-maps/obscured-0123456789ab.png"),
             bare.tacticalChallenge,
         )
+        // Spec 4.1 "전술 대회 terrain": an entered terrain is sent when there is no map key.
+        dsl.execute("delete from schedule_entries")
+        entry("tactical_challenge", """{"season": 6, "mapKey": null, "terrain": "outdoor"}""")
+        assertEquals(
+            Terrain.OUTDOOR,
+            forecasts
+                .forecast(now)
+                .items
+                .single { it.kind == ScheduleKind.TACTICAL_CHALLENGE }
+                .tacticalChallenge!!
+                .terrain,
+        )
         dsl.execute("delete from raid_pictures where kind = 'arena-map'")
         assertNull(
             forecasts

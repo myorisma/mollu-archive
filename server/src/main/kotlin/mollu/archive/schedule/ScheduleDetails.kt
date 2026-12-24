@@ -232,7 +232,7 @@ data class GrandAssaultDetails(
  * `tactical_challenge` (전술 대회, spec 6.2): a Korean season from a Korean notice, or a Japanese
  * season from a Japanese one, the basis of the Korean next-season prediction (plan
  * 2026-12-22-tactical-challenge-jp-forecast 3.1). [mapKey] is the season's map when the notice
- * names it; the terrain is read from its prefix.
+ * names it; the terrain is read from its prefix, else it is the entered [terrain].
  */
 data class TacticalChallengeDetails(
     /** The season number, from 1. */
@@ -242,18 +242,28 @@ data class TacticalChallengeDetails(
     /** A `jp` entry only, optional: the content the season shipped with. Not written when null. */
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val anchor: TacticalChallengeAnchor? = null,
+    /**
+     * Optional (spec 4.1 "전술 대회 terrain"): the terrain the notice states; with a [mapKey] it
+     * must be the map's. Not written when null.
+     */
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val terrain: Terrain? = null,
 ) : ScheduleDetails {
     init {
         require(season > 0) { "season is not a positive number" }
         require(mapKey == null || mapKey in MAP_KEYS) { "mapKey is not one of the twelve maps" }
         require(anchor == null || anchor.holdsExactlyOne()) { "anchor does not name exactly one event or pickup" }
+        require(terrain == null || mapKey == null || terrain == terrainOf(mapKey)) { "terrain is not the map's" }
     }
 
-    /** The terrain of [mapKey]'s prefix; null without a map key. */
-    val terrain: Terrain?
-        @JsonIgnore get() = mapKey?.let { key -> MAP_TERRAINS.entries.first { key.startsWith(it.key) }.value }
+    /** The season's terrain: [mapKey]'s prefix, else the entered [terrain]; null with neither. */
+    val seasonTerrain: Terrain?
+        @JsonIgnore get() = mapKey?.let(::terrainOf) ?: terrain
 
     companion object {
+        /** The terrain of a map key's prefix; null when [mapKey] is not one of [MAP_KEYS]. */
+        fun terrainOf(mapKey: String): Terrain? = MAP_TERRAINS.entries.firstOrNull { mapKey.startsWith(it.key) }?.value
+
         private val MAP_TERRAINS =
             mapOf(
                 "Indoor_" to Terrain.INDOOR,

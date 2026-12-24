@@ -10202,6 +10202,10 @@
             "type" : "string",
             "format" : "date-time",
             "example" : "2026-01-02T15:00+09:00"
+          },
+          "terrain" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "street", "outdoor", "indoor", null ]
           }
         },
         "required" : [ "kind", "season", "startsAt" ]

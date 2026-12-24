@@ -196,7 +196,8 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
       return `${students}${run}${bound}`;
     }
     case 'tactical_challenge': {
-      const map = `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
+      const terrain = entry.terrain ? ` · ${TERRAIN_LABELS[entry.terrain]}` : '';
+      const map = `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}${terrain}`;
       return entry.anchor ? `${map} · 기준 ${anchorText(entry.anchor, names)}` : map;
     }
     case 'maintenance':

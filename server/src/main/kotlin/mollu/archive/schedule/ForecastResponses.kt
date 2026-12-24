@@ -95,7 +95,7 @@ data class ForecastTacticalChallengeResponse(
     val season: Int,
     /** One of the twelve map keys; null when the notice did not name the map. */
     val mapKey: String?,
-    /** From [mapKey]'s prefix; null without one. */
+    /** From [mapKey]'s prefix, else the entered terrain (spec 4.1 "전술 대회 terrain"); null with neither. */
     val terrain: Terrain?,
     /**
      * The card's background: the map of [mapKey], else `Arena_Map_Obscured`, else the lobby tile
