@@ -1026,6 +1026,8 @@ class ForecastCalculatorTest {
                 entry(MainStoryDetails(2, "Vol.9", 1), "2027-01-05T12:00", null),
                 // Not the events' start, so not nested in one.
                 entry(pickup(PickupRunType.FIRST, 501), "2027-01-06T12:00", "2027-01-16T12:00"),
+                // After the pickups, ending sooner than them or not (plan 4.8).
+                entry(RecollectDetails(RecollectMode.ENCORE, listOf(502)), "2027-01-07T12:00", "2027-01-11T11:00"),
                 entry(EventDetails(101, EventRunType.FIRST), "2027-01-01T12:00", "2027-01-20T12:00"),
                 entry(EventDetails(102, EventRunType.FIRST), "2027-01-02T12:00", "2027-01-17T12:00"),
             )
@@ -1038,6 +1040,7 @@ class ForecastCalculatorTest {
                 ScheduleKind.EVENT to 102,
                 ScheduleKind.EVENT to 101,
                 ScheduleKind.PICKUP to null,
+                ScheduleKind.RECOLLECT to null,
                 ScheduleKind.MAIN_STORY to null,
                 ScheduleKind.TOTAL_ASSAULT to null,
                 ScheduleKind.GRAND_ASSAULT to null,
@@ -1518,6 +1521,113 @@ class ForecastCalculatorTest {
         assertEquals(kst("2026-12-20T11:00"), next(300))
     }
 
+    // -----------------------------------------------------------------------------------------
+    // 리콜렉트 and 앙코르 (plan 4.8)
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun `a 리콜렉트 run pairs as a whole by order and mode, and later Japan runs take the event lag`() {
+        val result =
+            calculate(
+                now = kst("2026-12-22T12:00"),
+                events = borrowedLag100(),
+                entries =
+                    listOf(
+                        // Another mode: not the first pair, and before it, so not forecast.
+                        jpEntry(recollect(RecollectMode.ENCORE, 611), "2026-08-20T11:00"),
+                        // Japan 09-05 → Korea 12-20: the pair (106 days; the event lag is used).
+                        jpEntry(recollect(RecollectMode.RECOLLECT, 601, 602), "2026-09-05T11:00"),
+                        // 10-01 + 100 days = 01-09; 11-01 + 100 days = 02-09.
+                        jpEntry(recollect(RecollectMode.ENCORE, 603), "2026-10-01T11:00"),
+                        jpEntry(recollect(RecollectMode.RECOLLECT, 601, 604), "2026-11-01T11:00"),
+                        entry(recollect(RecollectMode.RECOLLECT, 602, 601), "2026-12-20T11:00", "2026-12-27T10:59"),
+                    ),
+            )
+
+        val runs = result.items.filter { it.kind == ScheduleKind.RECOLLECT }
+        assertEquals(
+            listOf(
+                listOf(ForecastGroup.ONGOING, ForecastState.CONFIRMED, kst("2026-12-20T11:00"), RecollectMode.RECOLLECT),
+                listOf(ForecastGroup.UPCOMING, ForecastState.FORECAST, kst("2027-01-09T11:00"), RecollectMode.ENCORE),
+                listOf(ForecastGroup.UPCOMING, ForecastState.FORECAST, kst("2027-02-09T11:00"), RecollectMode.RECOLLECT),
+            ),
+            runs.map { listOf(it.group, it.state, it.span!!.start, (it.details as RecollectDetails).mode) },
+        )
+        // The candidates in the notice's order; the Japan length is kept (7 days less a minute).
+        assertEquals(
+            listOf(PickupStudent(602, PickupRunType.RERUN), PickupStudent(601, PickupRunType.RERUN)),
+            runs[0].students,
+        )
+        assertEquals(listOf(601, 604), runs[2].students.map { it.studentId })
+        assertEquals(kst("2027-02-16T10:59"), runs[2].span!!.end)
+        assertEquals(kst("2026-11-01T11:00"), runs[2].jpStart)
+        assertEquals(emptyList(), result.hiddenKinds)
+    }
+
+    @Test
+    fun `a Japan 리콜렉트 run with no Korean pair is upcoming, and a run of another mode breaks the order`() {
+        val japan = jpEntry(recollect(RecollectMode.RECOLLECT, 601), "2026-12-30T11:00")
+
+        val upcoming = calculate(now = kst("2027-01-01T12:00"), events = borrowedLag100(), entries = listOf(japan))
+        // 12-30 + 100 days = 04-09.
+        assertEquals(
+            listOf(kst("2027-04-09T11:00") to ForecastState.FORECAST),
+            upcoming.items.map { it.span!!.start to it.state },
+        )
+
+        val first = jpEntry(recollect(RecollectMode.RECOLLECT, 601), "2026-09-05T11:00")
+        val broken =
+            calculate(
+                now = kst("2027-01-20T12:00"),
+                events = borrowedLag100(),
+                entries =
+                    listOf(
+                        first,
+                        japan,
+                        entry(recollect(RecollectMode.RECOLLECT, 601), "2026-12-20T11:00", "2026-12-27T10:59"),
+                        // Korea's next run is an 앙코르, Japan's next a 리콜렉트.
+                        entry(recollect(RecollectMode.ENCORE, 603), "2027-01-15T11:00", "2027-01-22T10:59"),
+                    ),
+            )
+        assertEquals(listOf(ScheduleKind.RECOLLECT), broken.hiddenKinds)
+        assertTrue(broken.items.none { it.state == ForecastState.FORECAST })
+    }
+
+    @Test
+    fun `a confirmed 리콜렉트 run drops the pickup record of its candidates, and their pickups pair as before`() {
+        val result =
+            calculate(
+                now = kst("2027-03-26T12:00"),
+                events = borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 601), "2026-12-05T11:00", days = 14),
+                        observation(Region.JP, pickup(PickupRunType.RERUN, 601), "2027-01-20T11:00", days = 14),
+                    ),
+                globalObservations =
+                    listOf(
+                        // 12-05 → 03-15: 100 days.
+                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 601), "2027-03-15T11:00", days = 14),
+                        // SchaleDB's view of the run below: a pickup of every candidate. As a pickup,
+                        // 601 would pair with Japan's 01-20 (64 days, 36 off) and lose its forecast.
+                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 601, 602), "2027-03-25T11:00", days = 7),
+                    ),
+                entries =
+                    listOf(entry(recollect(RecollectMode.RECOLLECT, 601, 602), "2027-03-25T11:00", "2027-04-01T10:59")),
+            )
+
+        assertEquals(
+            listOf(
+                listOf(ScheduleKind.PICKUP, ForecastState.CONFIRMED, kst("2027-03-15T11:00"), listOf(601)),
+                listOf(ScheduleKind.RECOLLECT, ForecastState.CONFIRMED, kst("2027-03-25T11:00"), listOf(601, 602)),
+                // 601's next Japan pickup: 01-20 + 100 days = 04-30.
+                listOf(ScheduleKind.PICKUP, ForecastState.FORECAST, kst("2027-04-30T11:00"), listOf(601)),
+            ),
+            result.items.map { listOf(it.kind, it.state, it.span!!.start, it.students.map { s -> s.studentId }) },
+        )
+    }
+
     private fun calculate(
         now: Instant,
         events: List<EventRun> = emptyList(),
@@ -1601,6 +1711,23 @@ class ForecastCalculatorTest {
         region: EntryRegion = EntryRegion.KR,
         url: String = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=0",
     ) = StoredEntry(nextId++, url, region, Span(kst(start), end?.let { kst(it) }), afterMaintenance, details)
+
+    /** A Japan notice's entry of 7 days less a minute, as a run is written. */
+    private fun jpEntry(
+        details: ScheduleDetails,
+        start: String,
+    ) = entry(
+        details,
+        start,
+        LocalDateTime.parse(start).plusDays(7).minusMinutes(1).toString(),
+        region = EntryRegion.JP,
+        url = JP_NOTICE,
+    )
+
+    private fun recollect(
+        mode: RecollectMode,
+        vararg students: Int,
+    ) = RecollectDetails(mode, students.toList())
 
     private fun tactical(
         season: Int,

@@ -2982,3 +2982,48 @@ for (const width of [390, 320]) {
     expect(measured.moved).toBe(true);
   });
 }
+
+// Plan 4.8: a 리콜렉트·앙코르 run is its own plain row on the 미래시 (the kind, the period, the
+// candidates with no band word), never a bar of the 8주 일정 and never in the home's 픽업 학생.
+// Its look is design's proposal, later.
+for (const width of [390, 1280]) {
+  test(`at ${width} a 리콜렉트 run is its own 미래시 row, with no bar and not in the home's pickups`, async ({
+    page,
+  }) => {
+    const forecast = sampleForecast();
+    forecast.items.splice(
+      forecast.items.findIndex((each) => each.group === 'upcoming'),
+      0,
+      item({
+        kind: 'recollect',
+        startsAt: '2026-12-03T02:00:00Z',
+        endsAt: '2026-12-10T01:59:00Z',
+        group: 'ongoing',
+        recollect: { mode: 'recollect' },
+        students: [
+          student(91041, '후보학생하나', { runType: 'rerun', kind: 'limited' }),
+          student(91042, '후보학생둘', { runType: 'rerun', kind: 'fes' }),
+        ],
+      }),
+    );
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const row = page.locator('.future-row', { hasText: '후보학생하나' });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('.future-kind')).toContainText('리콜렉트·앙코르');
+    await expect(row.locator('.portrait')).toHaveCount(2);
+    await expect(row.locator('.portrait-badge')).toHaveCount(0);
+    await expect(row.locator('.portrait').first()).toContainText('후보학생하나');
+    await expect(page.locator('.future-htl')).not.toContainText('후보학생');
+    await expect(page.locator('.future-htl')).not.toContainText('리콜렉트');
+    await expectFits(page, width, `the 미래시 at ${width} with a 리콜렉트 run`);
+
+    await page.goto('/');
+    await expect(page.locator('.home-pickups')).toBeVisible();
+    await expect(page.locator('.home-pickups')).not.toContainText('후보학생');
+  });
+}

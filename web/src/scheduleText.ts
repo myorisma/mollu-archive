@@ -1,5 +1,11 @@
 import type { ApiError, ScheduleEntry, ScheduleError, ScheduleNames, ScheduleReason } from './api';
-import { ARMOR_TYPE_LABELS, CAMPAIGN_AREA_LABELS, DUNGEON_LABELS, TERRAIN_LABELS } from './labels';
+import {
+  ARMOR_TYPE_LABELS,
+  CAMPAIGN_AREA_LABELS,
+  DUNGEON_LABELS,
+  RECOLLECT_MODE_LABELS,
+  TERRAIN_LABELS,
+} from './labels';
 
 // The words of the confirmed schedule admin screen (plan 2026-11-29-future-schedule, section 5):
 // an entry as one readable line, and why a draft or a date was refused. The kind tags and the
@@ -195,6 +201,8 @@ export function entryText(entry: ScheduleEntry, names: ScheduleNames): string {
             : '';
       return `${students}${run}${bound}`;
     }
+    case 'recollect':
+      return `${RECOLLECT_MODE_LABELS[entry.mode]} · ${entry.studentIds.map((id) => studentName(names, id)).join(', ')}`;
     case 'tactical_challenge': {
       const map = `시즌 ${entry.season} · ${entry.mapKey == null ? '맵 없음' : `맵 ${entry.mapKey}`}`;
       return entry.anchor ? `${map} · 기준 ${anchorText(entry.anchor, names)}` : map;

@@ -97,6 +97,7 @@ export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
+export type RecollectMode = components['schemas']['RecollectEntry']['mode'];
 
 // 이벤트 스토리 (spec 8 `GET /events`, `GET /events/{eventId}`; direction.md 90).
 export type EventItem = components['schemas']['EventItemResponse'];

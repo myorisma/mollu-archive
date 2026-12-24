@@ -13,6 +13,8 @@ import mollu.archive.schedule.MainStoryDetails
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.MainStoryPictures
 import mollu.archive.schedule.PickupDetails
+import mollu.archive.schedule.RecollectDetails
+import mollu.archive.schedule.ScheduleDetails
 import mollu.archive.schedule.ScheduleEntries
 import mollu.archive.schedule.ScheduleEntryInput
 import mollu.archive.schedule.ScheduleNames
@@ -219,8 +221,16 @@ class HomeService(
         sourceUrl = notice.sourceUrl,
         entries = linked.map { entryView(it.startsAt, it.endsAt, it.afterMaintenance, it.details) },
         names = entries.names(linked.map { it.details }),
-        faces = faces(linked.flatMap { (it.details as? PickupDetails)?.studentIds.orEmpty() }.distinct()),
+        faces = faces(linked.flatMap { studentsOf(it.details) }.distinct()),
     )
+
+    /** A pickup's students or a 리콜렉트·앙코르 run's candidates (plan 4.8); none for other kinds. */
+    private fun studentsOf(details: ScheduleDetails): List<Int> =
+        when (details) {
+            is PickupDetails -> details.studentIds
+            is RecollectDetails -> details.studentIds
+            else -> emptyList()
+        }
 
     /** The icons of [ids], in that order, as the birthdays' (none while the icons are taken down). */
     private fun faces(ids: List<Int>): List<HomeStudentFace> {

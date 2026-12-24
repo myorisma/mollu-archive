@@ -9,7 +9,7 @@ import type {
   Terrain,
 } from './api';
 import type { BandBoss } from './components/tactic/ArtBand';
-import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
+import { DRILL_NAMES, KIND_LABELS, RECOLLECT_MODE_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { type ChapterName, mainStoryLabel, mainStoryOriginal } from './scheduleText';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
@@ -259,6 +259,8 @@ export function kindOnly(item: ForecastItem): boolean {
       return false;
     case 'pickup':
       return item.students.length === 0;
+    case 'recollect':
+      return !item.recollect;
   }
 }
 
@@ -625,6 +627,8 @@ export function shortName(item: ForecastItem): string {
       return item.students.length > 0
         ? item.students.map(studentName).join(' · ')
         : KIND_LABELS.pickup;
+    case 'recollect':
+      return item.recollect ? RECOLLECT_MODE_LABELS[item.recollect.mode] : KIND_LABELS.recollect;
     case 'time_attack':
       return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':

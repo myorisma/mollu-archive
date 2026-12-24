@@ -17,6 +17,7 @@ import {
   placeMarks,
   raidCard,
   seoulYear,
+  shortName,
   splitEventName,
   statusLine,
   studentName,
@@ -260,6 +261,14 @@ describe('the name line', () => {
     expect(
       kindOnly(item({ kind: 'main_story', mainStory: { part: 1, volume: 'Vol.1', chapter: 2 } })),
     ).toBe(false);
+  });
+
+  it('names a 리콜렉트·앙코르 run by its mode, the kind alone without one (plan 4.8)', () => {
+    const run = item({ kind: 'recollect', recollect: { mode: 'encore' }, students: [student(1, '가')] });
+    expect(kindOnly(run)).toBe(false);
+    expect(shortName(run)).toBe('앙코르');
+    expect(kindOnly(item({ kind: 'recollect' }))).toBe(true);
+    expect(shortName(item({ kind: 'recollect' }))).toBe('리콜렉트·앙코르');
   });
 
   it('names a student the base data does not know by number', () => {

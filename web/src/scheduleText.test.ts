@@ -167,6 +167,16 @@ describe('entryText', () => {
       },
       '시로코, 학생 99999 · 복각 · 이벤트와 같이',
     ],
+    [
+      {
+        kind: 'recollect',
+        startsAt: START,
+        endsAt: END,
+        mode: 'encore',
+        studentIds: [99999, 10001],
+      },
+      '앙코르 · 학생 99999, 시로코',
+    ],
     [{ kind: 'other', startsAt: START, endsAt: END, label: '출석 이벤트' }, '출석 이벤트'],
     [
       {

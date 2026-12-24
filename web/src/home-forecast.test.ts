@@ -125,6 +125,22 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(current.map((group) => group.students[0].id)).toEqual([4, 1, 3, 2]);
   });
 
+  // Plan 4.8: a 리콜렉트·앙코르 run is not a pickup; whether the home shows it is design's.
+  it('keeps a 리콜렉트 run out of 픽업 학생, running or next', () => {
+    const run = (group: 'ongoing' | 'upcoming', startsAt: string) =>
+      item({
+        group,
+        kind: 'recollect',
+        startsAt,
+        endsAt: '2026-12-30T02:00:00Z',
+        recollect: { mode: 'encore' },
+        students: [student(7, '후보')],
+      });
+    expect(
+      homePickups([run('ongoing', '2026-12-15T02:00:00Z'), run('upcoming', '2026-12-20T02:00:00Z')], now),
+    ).toEqual({ current: [], next: [] });
+  });
+
   it('keeps a late forecast pickup out of 현재 픽업: next, with the late line and no count', () => {
     // The server keeps a forecast whose predicted start has passed as upcoming and late.
     const late = item({

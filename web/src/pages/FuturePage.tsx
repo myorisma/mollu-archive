@@ -297,7 +297,9 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
               </p>
             );
           })}
-        {students.length > 0 && <PickupPortraits students={students} />}
+        {students.length > 0 && (
+          <PickupPortraits students={students} candidates={item.kind === 'recollect'} />
+        )}
         {rowNote(item) && <p className="future-hint">{rowNote(item)}</p>}
       </div>
     </li>
@@ -403,8 +405,16 @@ export function RaidCardView({
 /**
  * The pickups (43.5 item 6) in their zone (design standard 55): a pink panel labelled "Pick Up!",
  * list portraits 72px wide wrapping 8px apart, each with its band, 신규 first with the "New" sticker.
+ * A 리콜렉트·앙코르 run's [candidates] keep the notice's order with no band and no sticker: their
+ * look is design's proposal (plan 4.8).
  */
-export function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
+export function PickupPortraits({
+  students,
+  candidates = false,
+}: {
+  students: ForecastItem['students'];
+  candidates?: boolean;
+}) {
   const gacha = useIcons()?.gacha;
   const tab = useFace(gacha?.pickup);
   const sticker = useFace(gacha?.new);
@@ -417,16 +427,17 @@ export function PickupPortraits({ students }: { students: ForecastItem['students
         <span className="pickup-tab is-text pickup-word slant">Pick Up!</span>
       )}
       <StudentPortraits>
-        {pickupOrder(students).map((student) => (
+        {(candidates ? students : pickupOrder(students)).map((student) => (
           <StudentPortrait
             key={student.id}
             name={studentName(student)}
             collectionUrl={student.collectionUrl}
             imageUrl={student.imageUrl}
-            band={pickupBand(student)}
+            band={candidates ? null : pickupBand(student)}
             size="list"
             // Silent: the band already says 신규.
             sticker={
+              !candidates &&
               isNewPickup(student) &&
               (sticker.src ? (
                 <img

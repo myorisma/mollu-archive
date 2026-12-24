@@ -693,6 +693,41 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(list.querySelector('.future-row.k-pickup')?.textContent).toContain('시험학생라');
   });
 
+  // Plan 4.8: a 리콜렉트·앙코르 run is its own plain row: the kind, the period and the candidates in
+  // the notice's order with no band word; no bar (the look is design's, later).
+  it('draws a 리콜렉트 run as its own row with its candidates unbanded, and no bar', async () => {
+    const forecast = sampleForecast();
+    forecast.items = [
+      item({
+        kind: 'recollect',
+        state: 'forecast',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-22T01:59:00Z',
+        recollect: { mode: 'recollect' },
+        students: [
+          student(95, '후보학생나', { runType: 'rerun', kind: 'limited' }),
+          student(94, '후보학생가', { runType: 'rerun', kind: 'fes' }),
+        ],
+      }),
+    ];
+    stubFetch(json(forecast));
+    const { container } = render(<App />);
+
+    const band = await screen.findByRole('region', { name: '8주 일정' });
+    const row = rows('2026년 12월').find((each) => each.includes('후보학생나')) as string;
+    expect(row).toContain('리콜렉트·앙코르');
+    expect(row.indexOf('후보학생나')).toBeLessThan(row.indexOf('후보학생가'));
+    expect(row).not.toContain('복각');
+    expect(row).not.toContain('한정');
+    const portraits = [...container.querySelectorAll('.future-row.k-other .portrait')].filter((each) =>
+      each.textContent?.includes('후보학생'),
+    );
+    expect(portraits).toHaveLength(2);
+    expect(portraits.every((each) => each.querySelector('.portrait-badge') === null)).toBe(true);
+    expect(band.textContent).not.toContain('후보학생');
+    expect(band.textContent).not.toContain('리콜렉트');
+  });
+
   it('draws a main story as a mark read as its name and release day (2026-12-22)', async () => {
     const forecast = sampleForecast();
     forecast.items.push(
