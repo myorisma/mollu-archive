@@ -641,6 +641,7 @@ describe('the type', () => {
       '.inquiry-counter: var(--size-2xs)',
       // The name under a new face in the Mollulog preview (direction.md 93.4).
       '.mys-import-face-name: var(--size-2xs)',
+      '.mys-table-errors > p: var(--size-2xs)',
       // The student detail: a costume's name without its face, a skill's kind line (direction.md
       // 68.6, 68.7); a gift's name and grade word (68.8).
       // Redo 3 (68.18, 68.21): the terrain words, the 성장 단계 labels, and a 장비 tile's slot,
@@ -3384,6 +3385,16 @@ describe('the design follow-ups of 2026-12-24', () => {
         '@container raids (inline-size >= 68rem)',
       ]).get('margin-top'),
     ).toBe('0');
+  });
+
+  it("lays the boss page's dated list out as a grid from 46rem, at design's column minimums (PR 504)", () => {
+    const grid = onlyRule('.raid-dated-head, .raid-dated-row', [
+      '@container seasons (inline-size >= 46rem)',
+    ]);
+    expect([grid.get('display'), grid.get('grid-template-columns')]).toEqual([
+      'grid',
+      '8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr)',
+    ]);
   });
 
   it('never hides the 「회」 unit of a pull field (after PR 425)', () => {

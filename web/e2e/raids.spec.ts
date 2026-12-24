@@ -144,7 +144,7 @@ for (const theme of ['light', 'dark'] as const)
       await serve(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(path);
-      await expect(main(page).locator('.raid-row').first()).toBeVisible();
+      await expect(main(page).locator('.raid-row, .raid-seasons li').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       for (const width of [320, 390, 1024, 1280, 1440, 1920]) {
         await expectFits(page, width, `${path} ${theme}`);
@@ -184,7 +184,6 @@ for (const width of [1440, 1920]) {
 for (const [path, width] of [
   ['/raids', 1440],
   ['/raids', 1920],
-  ['/raids/kaiten', 1920],
 ] as const) {
   test(`${path} at ${width}: every card's links sit at its foot`, async ({ page }) => {
     await serve(page);
@@ -209,22 +208,13 @@ for (const [path, width] of [
   });
 }
 
-for (const [width, count] of [
-  [1024, 1],
-  [1440, 1],
-  [1920, 2],
-] as const) {
-  test(`at ${width} the boss page puts its seasons in ${count} column(s)`, async ({ page }) => {
+for (const width of [1024, 1440, 1920]) {
+  test(`at ${width} the boss page's 난이도 table is at most 50rem`, async ({ page }) => {
     await serve(page);
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/raids/kaiten');
-    const list = group(page, '지난 시즌').locator('.raid-list');
-    await expect(list).toBeVisible();
-    const columns = await list.evaluate(
-      (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length,
-    );
-    expect(columns).toBe(count);
     const table = await page.locator('.raid-difficulties').boundingBox();
+    expect(table?.width ?? 0).toBeGreaterThan(0);
     expect(table?.width ?? 0).toBeLessThanOrEqual(50 * 16);
   });
 }
@@ -246,7 +236,7 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
   for (const path of ['/raids', '/raids/drum']) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
-    await expect(main(page).locator('.raid-row').first()).toBeVisible();
+    await expect(main(page).locator('.raid-row, .raid-seasons li').first()).toBeVisible();
     await expectFits(page, 390, `${path} forced colours`);
     await expectFits(page, 1440, `${path} forced colours`);
   }
