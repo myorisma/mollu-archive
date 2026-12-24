@@ -248,7 +248,8 @@ function BossView({
                   // Two skills may share a name, never a name and a text (the import drops twins).
                   <li key={`${skill.name}\n${skill.description}`}>
                     <h3 title={skill.name}>{skill.name}</h3>
-                    {/* The marks as their words (spec 11.1: no icons, cost or kind). */}
+                    {/* A mark as its word. A `<?n>` number slot is dropped: no Parameters are kept (spec
+                        11.1); SchaleDB's boss texts have none today. */}
                     <p>
                       {describeSkill(skill.description, null, 1)
                         .map((part) => part.text)

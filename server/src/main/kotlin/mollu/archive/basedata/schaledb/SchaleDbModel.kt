@@ -82,6 +82,8 @@ data class SchaleDbData(
     val giftsRead: Boolean = true,
     /** `localization.min.json` gave the club names, so the import writes them; else the stored ones stay. */
     val clubsRead: Boolean = true,
+    /** `raids.min.json` gave usable `RaidSkills`, so the import writes the boss skills; else the stored ones stay. */
+    val bossSkillsRead: Boolean = true,
 )
 
 /**

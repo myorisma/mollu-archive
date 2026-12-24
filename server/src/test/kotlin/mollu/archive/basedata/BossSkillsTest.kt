@@ -1,5 +1,8 @@
 package mollu.archive.basedata
 
+import mollu.archive.basedata.schaledb.SchaleDbFixtures
+import mollu.archive.basedata.schaledb.SchaleDbSource
+import mollu.archive.basedata.schaledb.copy
 import mollu.archive.jooq.tables.references.BOSS_SKILLS
 import org.junit.jupiter.api.Test
 import org.postgresql.util.PSQLException
@@ -94,6 +97,14 @@ class BossSkillsTest : BaseDataDbTest() {
         dsl.execute("delete from operation_flags")
         runImport()
         assertEquals(2, stored().size, "reopening: the next import fills them again")
+    }
+
+    @Test
+    fun `without usable RaidSkills the import keeps the stored skills`() {
+        runImport()
+        val raids = String(SchaleDbFixtures.read("raids.min.json")).replace(""""RaidSkills": {""", """"Renamed": {""")
+        runImport(SchaleDbSource { SchaleDbFixtures.files().copy(raids = raids.toByteArray()) })
+        assertEquals(2, stored().size, "a renamed RaidSkills does not empty every boss")
     }
 
     @Test

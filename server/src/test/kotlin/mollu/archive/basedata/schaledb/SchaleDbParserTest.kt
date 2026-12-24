@@ -290,6 +290,14 @@ class SchaleDbParserTest {
         val result = parser.parse(SchaleDbFixtures.files().copy(raids = other.toByteArray())).bosses
         assertEquals(emptyList(), result.items.first { it.pathName == "alpha" }.skills, "another shape is none")
         assertEquals(emptyMap(), result.failedKeys, "the boss still comes")
+        // Told, so that the import keeps the stored skills instead of emptying every boss.
+        val data = parser.parse(SchaleDbFixtures.files().copy(raids = other.toByteArray()))
+        assertEquals(false, data.bossSkillsRead)
+        assertEquals(
+            listOf(ScheduleProblem(SchaleDbParser.BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")),
+            data.schedule.problems.filter { it.source == SchaleDbParser.BOSS_SKILLS },
+        )
+        assertEquals(true, this.data.bossSkillsRead)
     }
 
     @Test

@@ -25,7 +25,7 @@ data class BossSkillListResponse(
 /** A boss skill's name and description, game text under spec 11.1 "Exception: boss skill text". */
 data class BossSkillResponse(
     val name: String,
-    /** SchaleDB's `Desc` with the marks named, as a student skill's (`<?n>` left as it is). */
+    /** SchaleDB's `Desc` with the marks named and its formatting tags dropped (SchaleDbParser). */
     val description: String,
 )
 

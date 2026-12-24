@@ -55,6 +55,9 @@ for (const width of [390, 1280]) {
     const skillsTop = (await section(page).boundingBox())?.y ?? 0;
     const seasonsTop = (await main(page).locator('.raid-seasons').boundingBox())?.y ?? 0;
     expect(skillsTop, '보스 스킬 above 시즌').toBeLessThan(seasonsTop);
+    // A card is at most 50rem in the one-column form (rules §8): at 1280 the content is about 60rem.
+    const skillsWidth = (await section(page).boundingBox())?.width ?? 0;
+    expect(skillsWidth, '보스 스킬 at most 50rem').toBeLessThanOrEqual(800);
     await expectFits(page, width, `boss skills ${width}`);
   });
 }

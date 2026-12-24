@@ -117,6 +117,17 @@ test('a boss page: facts, the 난이도 table, boss skills and its seasons; the 
   ).toHaveCount(1);
   // The skill text is in 보스 스킬 only (88.6): nothing else on the page holds it.
   await expect(main(page).getByText(SKILLS[0]?.name ?? '')).toHaveCount(1);
+  const outside = await main(page).evaluate((root) => {
+    const copy = root.cloneNode(true) as HTMLElement;
+    for (const each of copy.querySelectorAll('.raid-skills')) each.remove();
+    return copy.textContent ?? '';
+  });
+  for (const skill of SKILLS) {
+    expect(outside, `no "${skill.name}" outside 보스 스킬`).not.toContain(skill.name);
+    expect(outside, `no text of "${skill.name}" outside 보스 스킬`).not.toContain(
+      skill.description.replace(/<[bdcs]:([^>]+)>/g, '$1'),
+    );
+  }
 
   await page.goto('/raids/kaiten');
   await expect(main(page).getByRole('columnheader', { name: '제한 시간' })).toHaveCount(0);

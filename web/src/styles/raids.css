@@ -210,7 +210,7 @@
   min-width: 0;
 }
 
-/* Under 70rem of content one column: head, facts, 난이도, 기믹, 시즌 (88.3). */
+/* Under 70rem of content one column: head, facts, 보스 스킬, 난이도, 시즌 (88.3, 88.6). */
 @container raids (inline-size < 70rem) {
   .raid-boss {
     display: flex;
@@ -236,6 +236,7 @@
 
   /* A card is at most 50rem (rules §8). */
   .raid-side > *,
+  .raid-skills,
   .raid-difficulties {
     max-width: 50rem;
   }
@@ -246,7 +247,7 @@
   container: card-column / inline-size;
 }
 
-/* From 70rem (per docs PR 584): left 28rem (head, facts, 기믹), sticky while it fits; right one
+/* From 70rem (per docs PR 584): left 28rem (head, facts), sticky while it fits; right (보스 스킬) one
    column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 runs in
    two columns of 24–50rem with a 24px gap. */
 @container raids (inline-size >= 70rem) {

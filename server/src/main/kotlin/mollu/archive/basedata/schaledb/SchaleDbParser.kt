@@ -55,11 +55,12 @@ class SchaleDbParser(
         }
         val seasonLists = seasonLists(raidSeasons)
         val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
+        val raidSkills = raidSkills(raids)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
             students = parseStudents(students, details),
-            bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills(raids), details),
+            bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details),
             seasons = parseSeasons(seasonLists),
             schedule =
                 SchaleDbScheduleParser
@@ -78,11 +79,17 @@ class SchaleDbParser(
                                 it.source !in LOCALIZATION_PROBLEMS ||
                                     schedule.eventNames != null
                             }
-                        schedule.copy(problems = schedule.problems + extra)
+                        val skills =
+                            listOfNotNull(
+                                ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
+                                    .takeIf { raidSkills == null },
+                            )
+                        schedule.copy(problems = schedule.problems + extra + skills)
                     },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,
+            bossSkillsRead = raidSkills != null,
         )
     }
 
@@ -300,10 +307,11 @@ class SchaleDbParser(
 
     /**
      * `RaidSkills`, an object keyed by skill ID. Lenient: an entry without a usable `Name` and `Desc`
-     * is left out; any other shape is none.
+     * is left out. Null when there is no usable skill at all (renamed or reshaped): the import then
+     * keeps the stored skills, as it keeps the gifts without a gift list.
      */
-    private fun raidSkills(raids: JsonNode): Map<String, BossSkillText> {
-        val node = raids.field("RaidSkills")?.takeIf { it.isObject } ?: return emptyMap()
+    private fun raidSkills(raids: JsonNode): Map<String, BossSkillText>? {
+        val node = raids.field("RaidSkills")?.takeIf { it.isObject } ?: return null
         return node
             .properties()
             .mapNotNull { (id, skill) ->
@@ -311,6 +319,7 @@ class SchaleDbParser(
                 val desc = skill.skillText("Desc", MAX_SKILL_TEXT) ?: return@mapNotNull null
                 id to BossSkillText(name, desc)
             }.toMap()
+            .ifEmpty { null }
     }
 
     private fun JsonNode.skillText(
@@ -617,6 +626,9 @@ class SchaleDbParser(
     ) = SchaleDbFileException(message, cause)
 
     companion object {
+        /** [ScheduleProblem.source] of the boss skills (`RaidSkills`). */
+        const val BOSS_SKILLS = "raids/boss_skills"
+
         /** The detail problems that come from the localization file. */
         private val LOCALIZATION_PROBLEMS = setOf(SchaleDbDetailParser.CLUBS, SchaleDbDetailParser.SKILL_MARKS)
 
