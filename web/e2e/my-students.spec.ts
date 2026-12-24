@@ -561,9 +561,10 @@ test('names are whole, and panels, sheet and dialog keep their ends in view', as
         .poll(cues, `a table with long names, ${width}`)
         .toEqual({ start: null, end: width === 1440 ? END : null, lines: true });
       expect((await box.evaluate((e) => e.scrollWidth - e.clientWidth)) > 0).toBe(width === 1440);
-      expect(await page.locator('.mys-main').evaluate((e) => e.clientWidth)).toBe(
-        width === 1440 ? 1121 : 1152,
-      );
+      // 1136 at 1440, less the 15px of a classic scroll bar when the page has one.
+      const main = await page.locator('.mys-main').evaluate((e) => e.clientWidth);
+      if (width === 1440) expect([1121, 1136]).toContain(main);
+      else expect(main).toBe(1152);
     }
     const column = () =>
       page.locator('.mys-body').evaluate((body) => {

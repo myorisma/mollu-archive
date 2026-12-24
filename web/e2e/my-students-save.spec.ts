@@ -297,11 +297,25 @@ test('the stars sit on one line in 45px rows, the table alone scrolls, and an er
     );
     expect(lines, `전무 레벨 lines at ${width}`).toBe(2);
     expect((await head.boundingBox())?.width, `전무 레벨 at ${width}`).toBeLessThanOrEqual(44.5);
-    if (width >= 1440)
-      expect(
-        await scroller.evaluate((e) => e.scrollWidth - e.clientWidth),
-        `table scroll at ${width}`,
-      ).toBeLessThanOrEqual(0);
+    const over = await scroller.evaluate((e) => e.scrollWidth - e.clientWidth);
+    if (width === 1920) expect(over, `table scroll at ${width}`).toBeLessThanOrEqual(0);
+    if (width === 1440) {
+      // The longest name keeps the table 25px past its box here (the fit point moves with the
+      // longest name, 98.1): the end cue shows and the names' width is kept clear on scrolling.
+      expect(over, 'table scroll at 1440').toBeGreaterThan(0);
+      const cue = await scroller.evaluate((e) => {
+        const who = e.querySelector('.growth-who') as HTMLElement;
+        return {
+          end: e.parentElement?.classList.contains('has-end') === true,
+          pad: Number.parseFloat(getComputedStyle(e).scrollPaddingInlineStart),
+          who: who.getBoundingClientRect().width,
+        };
+      });
+      expect(cue.end, 'the end cue at 1440').toBe(true);
+      expect(Math.abs(cue.pad - cue.who), 'scroll padding is the names column').toBeLessThanOrEqual(
+        2,
+      );
+    }
     // The page never scrolls sideways; only the table does.
     const scrolledX = await page.evaluate(() => {
       window.scrollTo(9999, window.scrollY);
@@ -351,6 +365,27 @@ test('the stars sit on one line in 45px rows, the table alone scrolls, and an er
   await level.fill('80');
   await expect(main.getByText(sentence)).toHaveCount(0);
   await expect(level).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('with names that keep the 학생 column at its 136px minimum, the table fits at 1440 with no scroll (98)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await serveTable(page, ['아루', '히나', '노노']);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/me/students');
+  const scroller = page.getByRole('main').locator('.growth-scroll');
+  await expect(page.getByRole('main').locator('.mys-table tbody tr')).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
+  const size = await scroller.evaluate((e) => ({
+    over: e.scrollWidth - e.clientWidth,
+    who: e.querySelector('.growth-who')?.getBoundingClientRect().width,
+    end: e.parentElement?.classList.contains('has-end'),
+  }));
+  // 136px plus its 2px end line, and the rounding of the engines.
+  expect(size.who, 'the 학생 column at its minimum').toBeLessThanOrEqual(140);
+  expect(size.over, 'table scroll at 1440').toBeLessThanOrEqual(0);
+  expect(size.end, 'no end cue').toBe(false);
 });
 
 test('with short names only, the last cell focused at 320 is whole and no columns are left', async ({
