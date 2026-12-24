@@ -53,7 +53,8 @@ locals {
   # fill-boss-banners, fill-boss-insane, fill-boss-lobby-bg, fill-event-banners, fill-event-enter,
   # fill-event-main, fill-event-logo, fill-event-key-art, fill-story-main-chapter,
   # fill-raid-pictures, fill-detail-pictures; coupons/picture/ from coupon-picture; ui/stack-help/,
-  # items/currency/, items/reward/ (keys items/reward/<kind>/<id>.png) and ui/raid-grade/ by hand, one file at a time after the user's OK, spec 11.1).
+  # items/currency/ and ui/raid-grade/ by hand, one file at a time after the user's OK; items/reward/
+  # (keys items/reward/<kind>/<id>.png) by an upload command after the user's OK on the list; spec 11.1).
   asset_read_only_prefixes = [
     "ui/class/",
     "ui/sprite/",
