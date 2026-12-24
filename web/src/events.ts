@@ -164,6 +164,33 @@ export function bonusStudents(
     .sort((a, b) => b.bonusBp - a.bonusBp || a.name.localeCompare(b.name, 'ko'));
 }
 
+/** A bonus list card (90.3): [missing] when 내 학생 lacks the student, [breakBefore] for the 미보유 row. */
+export type BonusRow = BonusStudent & { missing: boolean; breakBefore: boolean };
+
+/**
+ * Owned first (90.3, from 2026-12-24): [students] in [bonusStudents]' order, the owned ones moved
+ * ahead, each run keeping that order. [owned] is the member's 내 학생 by ID; null (a guest) or empty
+ * marks no one, so the list stays as it is. The 미보유 break comes before the first not-owned card
+ * after an owned one.
+ */
+export function bonusRows(
+  students: readonly BonusStudent[],
+  owned: ReadonlyMap<number, unknown> | null,
+): BonusRow[] {
+  const marks = owned !== null && owned.size > 0;
+  const rows: BonusRow[] = students.map((student) => ({
+    ...student,
+    missing: marks && !owned.has(student.id),
+    breakBefore: false,
+  }));
+  // A stable sort: each run keeps the bonus-then-name order.
+  rows.sort((a, b) => Number(a.missing) - Number(b.missing));
+  const first = rows.findIndex((row) => row.missing);
+  const row = rows[first];
+  if (first > 0 && row) row.breakBefore = true;
+  return rows;
+}
+
 /** The currencies the page draws (90.3): those with a bonus list, in item ID order. */
 export function drawnCurrencies(currencies: readonly EventCurrency[]): EventCurrency[] {
   return currencies

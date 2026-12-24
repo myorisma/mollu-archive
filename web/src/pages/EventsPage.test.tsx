@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
-import { notLoggedIn, openAt, problem } from '../testing/fakeServer';
+import { member, notLoggedIn, openAt, problem } from '../testing/fakeServer';
 
 // 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
 
@@ -268,5 +268,67 @@ describe('the event page (90.2, 90.3)', () => {
     render(<App />);
     expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+});
+
+describe('owned and not owned in the bonus lists (90.3, from 2026-12-24)', () => {
+  const mine = (...ids: number[]) => ({
+    students: ids.map((studentId) => ({
+      studentId,
+      spec: { star: 3 },
+      updatedAt: '2026-12-01T00:00:00Z',
+    })),
+  });
+  const rows = (region: HTMLElement) =>
+    [...region.querySelectorAll('.portraits > li')].map(
+      (li) =>
+        `${li.getAttribute('aria-hidden') === 'true' ? '[hidden] ' : ''}${li.className.includes('is-missing') ? '(grey) ' : ''}${li.textContent}`,
+    );
+
+  it('shows a member the owned first in colour, then a 미보유 break and the rest in grey', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/me': () => Response.json(member()),
+      '/api/v1/me/students': () => Response.json(mine(1)),
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const first = await screen.findByRole('region', { name: '재화 1' });
+    expect(rows(first)).toEqual(['하나+10%', '[hidden] 미보유', '(grey) 두리+20%, 미보유']);
+    // The screen reader hears the grey one as not owned; the break row is silent.
+    expect(
+      within(first)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['하나+10%', '두리+20%, 미보유']);
+    // A list with no owned student has no break.
+    const named = screen.getByRole('region', { name: '가짜 재화' });
+    expect(rows(named)).toEqual(['(grey) 학생 3+12.5%, 미보유']);
+  });
+
+  it('keeps a member with an empty 내 학생 in colour, by bonus only', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/me': () => Response.json(member()),
+      '/api/v1/me/students': () => Response.json(mine()),
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const first = await screen.findByRole('region', { name: '재화 1' });
+    expect(rows(first)).toEqual(['두리+20%', '하나+10%']);
+  });
+
+  it('asks a guest for no 내 학생 and shows everyone in colour', async () => {
+    openAt('/stories/events/801');
+    const fetchMock = stubFetch({
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const first = await screen.findByRole('region', { name: '재화 1' });
+    expect(rows(first)).toEqual(['두리+20%', '하나+10%']);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/v1/me/students');
   });
 });
