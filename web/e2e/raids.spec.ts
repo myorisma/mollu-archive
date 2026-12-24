@@ -208,6 +208,17 @@ for (const [path, width] of [
   });
 }
 
+for (const width of [1024, 1440, 1920]) {
+  test(`at ${width} the boss page's 난이도 table is at most 50rem`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/raids/kaiten');
+    const table = await page.locator('.raid-difficulties').boundingBox();
+    expect(table?.width ?? 0).toBeGreaterThan(0);
+    expect(table?.width ?? 0).toBeLessThanOrEqual(50 * 16);
+  });
+}
+
 test("the boss page's left part sticks only while it fits the window", async ({ page }) => {
   await serve(page);
   await page.setViewportSize({ width: 1440, height: 1000 });

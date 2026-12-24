@@ -247,8 +247,8 @@
 }
 
 /* From 70rem (per docs PR 584): left 28rem (head, facts, 기믹), sticky while it fits; right one
-   column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 runs in
-   two columns of 24–50rem with a 24px gap. */
+   column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 is not
+   capped. */
 @container raids (inline-size >= 70rem) {
   .raid-boss {
     display: grid;
@@ -350,7 +350,7 @@
   margin-top: var(--space-6);
 }
 
-/* The 시즌 dated list (88.6 "Boss page layout"): three lines under 44rem of the section, one grid
+/* The 시즌 dated list (88.6 "Boss page layout"): three lines under 46rem of the section, one grid
    row under a header row from there. A forecast is the dashed --fog row, as the list's cards. */
 .raid-dated {
   margin: var(--space-3) 0 0;
@@ -402,7 +402,7 @@
   white-space: nowrap;
 }
 
-/* Lines 2 and 3 under 44rem: each run on its own line, its label before it. */
+/* Lines 2 and 3 under 46rem: each run on its own line, its label before it. */
 .raid-dated-jp,
 .raid-dated-kr {
   display: flex;
@@ -429,12 +429,13 @@
   display: none;
 }
 
-@container seasons (inline-size >= 44rem) {
+@container seasons (inline-size >= 46rem) {
   .raid-dated-head,
   .raid-dated-row {
     display: grid;
-    /* design's 12rem and 14rem date minimums, 1rem less each so the row fits from 44rem exactly. */
-    grid-template-columns: 8.5rem 4.5rem 6rem minmax(11rem, 1fr) minmax(13rem, 1.15fr);
+    /* The widest dates fit at the minimums: a cross-year Japan run (188.5px) and a cross-year
+       forecast with 예상 (226.4px), so the grid starts at 46rem, their sum with the padding. */
+    grid-template-columns: 8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr);
     align-items: center;
     gap: 0;
     padding: 0 0 0 12px;

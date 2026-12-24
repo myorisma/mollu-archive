@@ -27,8 +27,8 @@ for (const width of [390, 1280]) {
     await expect(confirmed.locator('.raid-kind')).toContainText('예정');
     await expect(confirmed.locator('.raid-date')).toHaveText('한국2027.01.05 ~ 01.12');
     await expect(confirmed.locator('.raid-jp')).toHaveText('일본 09.01 ~ 09.08');
-    await expect(forecast.locator('.raid-date')).toHaveText('한국2027.02.04 ~ 02.10예상');
-    await expect(forecast.locator('.raid-jp')).toHaveText('일본 10.01 ~ 10.08');
+    await expect(forecast.locator('.raid-date')).toHaveText('한국2027.12.28 ~ 2028.01.04예상');
+    await expect(forecast.locator('.raid-jp')).toHaveText('일본 2025.12.30 ~ 2026.01.06');
 
     // A past season shows its Japan run too, and no mark.
     const past = rows(page, '지난 시즌').first();
@@ -69,7 +69,46 @@ for (const width of [390, 1280]) {
     await page.goto('/raids/shirokuro');
     const forecast = main(page).locator('.raid-seasons ol > li.is-forecast');
     await expect(forecast).toHaveCount(1);
-    await expect(forecast.locator('.raid-dated-kr')).toHaveText('한국2027.02.04 ~ 02.10예상');
+    await expect(forecast.locator('.raid-dated-kr')).toHaveText('한국2027.12.28 ~ 2028.01.04예상');
     await expect(forecast).toHaveCSS('border-top-style', 'dashed');
   });
 }
+
+test('the 시즌 grid starts at 46rem and holds the widest dates in their cells, unwrapped', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto('/raids/shirokuro');
+  const seasons = main(page).locator('.raid-seasons');
+  // The forecast crosses a year in both runs and adds 예상: the widest cells (design, PR 504).
+  await expect(seasons.locator('li.is-forecast .raid-dated-kr')).toHaveText(
+    '한국2027.12.28 ~ 2028.01.04예상',
+  );
+  const sized = (width: string) =>
+    seasons.evaluate((e, w) => {
+      e.style.width = w;
+      e.style.maxWidth = 'none';
+    }, width);
+  // Just under 46rem: still the three-line form, labels shown, no header row.
+  await sized('45.9rem');
+  await expect(seasons.locator('.raid-dated-head')).toBeHidden();
+  const label = seasons.locator('li.is-forecast .raid-dated-label').first();
+  expect(await label.evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(1);
+  await sized('46rem');
+  await expect(seasons.locator('.raid-dated-head')).toBeVisible();
+  const cells = await seasons.locator('.raid-dated-jp, .raid-dated-kr').evaluateAll((all) =>
+    all.map((cell) => ({
+      text: cell.textContent,
+      over: cell.scrollWidth - cell.clientWidth,
+      lines: [...cell.querySelectorAll('.raid-dated-date')].map((d) => d.getClientRects().length),
+      tall: cell.getBoundingClientRect().height,
+    })),
+  );
+  expect(cells.length).toBeGreaterThan(2);
+  for (const cell of cells) {
+    expect.soft(cell.over, `${cell.text}: overflows its cell`).toBeLessThanOrEqual(0);
+    expect.soft(cell.lines, `${cell.text}: wraps`).toEqual([1]);
+    expect.soft(cell.tall, `${cell.text}: more than one line`).toBeLessThan(30);
+  }
+});

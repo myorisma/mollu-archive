@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CONTENT_LABELS, TERRAIN_LABELS } from '../../labels';
 import {
   newestFirst,
@@ -26,11 +26,19 @@ function None() {
  * The boss page's 시즌 (direction.md 88.6 "Boss page layout"): one dated list, newest Korean start
  * first (a forecast's counting), no group heads and no tactic link. Each row: 시즌 N and its state
  * Tag, 콘텐츠, 지형, the Japan run and the Korean run, 「예상」 after a forecast's. From 44rem of the
- * section a grid under a header row; below, three lines with visible 일본 and 한국 labels. 20 rows,
+ * section a grid under a header row (46rem: the widest dates fit); below, three lines with visible 일본 and 한국 labels. 20 rows,
  * then 더 보기 adds 20.
  */
 export function BossSeasons({ rows, now }: { rows: readonly RaidRow[]; now: Date }) {
   const [shown, setShown] = useState(PAGE_SIZE);
+  // After the last 더 보기 the button is gone: focus goes to the first newly shown row.
+  const [focusAt, setFocusAt] = useState<number | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (focusAt === null) return;
+    (listRef.current?.children[focusAt] as HTMLElement | undefined)?.focus();
+    setFocusAt(null);
+  }, [focusAt]);
   const more = useGameButton('sub');
   const all = newestFirst(rows);
   const list = all.slice(0, shown);
@@ -45,12 +53,14 @@ export function BossSeasons({ rows, now }: { rows: readonly RaidRow[]; now: Date
         <span>일본</span>
         <span>한국</span>
       </div>
-      <ol className="raid-dated">
+      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops the list role without it */}
+      <ol ref={listRef} className="raid-dated" role="list">
         {list.map((row) => {
           const { jp, kr } = seasonDates(row);
           return (
             <li
               key={row.season.id}
+              tabIndex={-1}
               className={row.forecast ? 'raid-dated-row is-forecast' : 'raid-dated-row'}
             >
               <span className="raid-dated-season">
@@ -90,7 +100,10 @@ export function BossSeasons({ rows, now }: { rows: readonly RaidRow[]; now: Date
             type="button"
             className={more.className}
             style={more.style}
-            onClick={() => setShown((count) => count + PAGE_SIZE)}
+            onClick={() => {
+              setShown(shown + PAGE_SIZE);
+              if (shown + PAGE_SIZE >= all.length) setFocusAt(shown);
+            }}
           >
             더 보기
           </button>

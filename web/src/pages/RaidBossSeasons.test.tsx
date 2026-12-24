@@ -87,6 +87,8 @@ describe('the boss page 시즌 list', () => {
     serve();
     await open();
     expect(section().querySelectorAll('ol')).toHaveLength(1);
+    // list-style: none drops the list role in Safari; the role keeps it.
+    expect(section().querySelector('ol')?.getAttribute('role')).toBe('list');
     expect(screen.queryByRole('heading', { name: '진행 중' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '지난 시즌' })).toBeNull();
     expect(section().querySelectorAll('a')).toHaveLength(0);
@@ -117,5 +119,7 @@ describe('the boss page 시즌 list', () => {
     fireEvent.click(screen.getByRole('button', { name: '더 보기' }));
     expect(items()).toHaveLength(25);
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
+    // The button is gone: focus lands on the first newly shown row, not on the page body.
+    expect(document.activeElement).toBe(items()[20]);
   });
 });
