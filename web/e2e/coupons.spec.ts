@@ -122,6 +122,10 @@ async function codeBoxes(page: Page, at: number) {
       left: box.left,
       right: box.right,
       bottom: box.bottom,
+      width: box.width,
+      height: box.height,
+      // The drawn icon: the 44px press box reaches into the card's padding by its negative margin.
+      faceRight: (each.querySelector('.copy-face') as Element).getBoundingClientRect().right,
       whole: each.scrollWidth <= each.clientWidth + 1 && each.scrollHeight <= each.clientHeight + 1,
     };
   });
@@ -164,7 +168,8 @@ test('a 24-character code stays on one line at 320', async ({ page }) => {
   const widths = `code ${code.width}px at ${code.size}, row ${inner - code.left}px`;
   expect(code.height, `one line (${widths})`).toBeLessThanOrEqual(code.line + 1);
   expect(code.right, widths).toBeLessThanOrEqual(inner + 0.5);
-  expect(copy.right).toBeLessThanOrEqual(inner + 0.5);
+  expect(copy.faceRight, 'icon inside the card body').toBeLessThanOrEqual(inner + 0.5);
+  expect([copy.width, copy.height], 'press box').toEqual([44, 44]);
 });
 
 // At 320 a 32-character code breaks (89.2 as amended): at most 2 lines, and the copy button is whole
@@ -177,7 +182,8 @@ test('a 32-character code takes at most 2 lines at 320, its copy button whole', 
   const { code, copy, inner } = await codeBoxes(page, 0);
   expect(code.height, 'at most 2 lines').toBeLessThanOrEqual(code.line * 2 + 1);
   expect(copy.whole, 'button not clipped').toBe(true);
-  expect(copy.right, 'button inside the card body').toBeLessThanOrEqual(inner + 0.5);
+  expect(copy.faceRight, 'icon inside the card body').toBeLessThanOrEqual(inner + 0.5);
+  expect([copy.width, copy.height], 'press box').toEqual([44, 44]);
   const sameRow =
     copy.y < code.top + code.height && code.top + code.height - code.line < copy.bottom;
   const ownRow = copy.y >= code.top + code.height - 0.5;
