@@ -272,6 +272,8 @@ export function FilteredTactics({
         ? answer.list
         : null;
   const refused = current?.status === 'failed' && hasCode(current.error, 'invalidFilter');
+  // The list's own failure that 조건 초기화 cannot answer (the conditions' button then asks both).
+  const listFailed = current?.status === 'failed' && !refused;
   const sortChange = (sort: string, move: boolean) =>
     change({ ...draft, sort }, move ? 'sort' : undefined);
   // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
@@ -302,8 +304,14 @@ export function FilteredTactics({
           <p>
             <ReloadButton
               onPress={() => {
+                // Both loads failed: one button asks for both.
+                if (listFailed) {
+                  setAnswer(null);
+                  setReloads((count) => count + 1);
+                }
                 setData({ status: 'loading' });
                 setDataLoads((count) => count + 1);
+                heading.current?.focus();
               }}
             />
           </p>
@@ -351,7 +359,7 @@ export function FilteredTactics({
       </div>
       {/* The results head's loader: shown by CSS only past 150ms of pending (direction.md 39.2). */}
       <div className="list-progress" aria-hidden="true" />
-      {current?.status === 'failed' && (
+      {current?.status === 'failed' && !(listFailed && data.status === 'failed') && (
         <div className="list-failed">
           <p role="alert" className="error">
             {refused ? errorMessage(current.error) : errorMessage(current.error, failedWords)}
@@ -372,6 +380,7 @@ export function FilteredTactics({
                 onPress={() => {
                   setAnswer(null);
                   setReloads((count) => count + 1);
+                  heading.current?.focus();
                 }}
               />
             )}

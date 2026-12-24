@@ -766,4 +766,32 @@ describe('load errors on the list (rules.md §12)', () => {
     expect(server.requests().filter((each) => each === 'GET /api/v1/students')).toHaveLength(2);
     expect(within(main()).queryByRole('alert')).toBeNull();
   });
+
+  it('shows one 다시 불러오기 when both loads failed, and it asks both again', async () => {
+    const { server } = await open('/tactics', notLoggedIn, {
+      'GET /api/v1/students': failOnce(() => Response.json({ students: [] })),
+      [PUBLIC]: failOnce(() => Response.json(listPage([listItem()]))),
+    });
+    expect(within(main()).getAllByRole('button', { name: '다시 불러오기' })).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(within(main()).getByRole('button', { name: '다시 불러오기' }));
+      await settle();
+    });
+    expect(lists(server.requests())).toHaveLength(2);
+    expect(server.requests().filter((each) => each === 'GET /api/v1/students')).toHaveLength(2);
+    expect(within(main()).queryByRole('alert')).toBeNull();
+  });
+
+  it('moves the focus to the heading when 다시 불러오기 is pressed', async () => {
+    await open('/tactics', notLoggedIn, {
+      [PUBLIC]: failOnce(() => Response.json(listPage([listItem()]))),
+    });
+    const again = within(main()).getByRole('button', { name: '다시 불러오기' });
+    again.focus();
+    await act(async () => {
+      fireEvent.click(again);
+      await settle();
+    });
+    expect(document.activeElement).toBe(within(main()).getByRole('heading', { level: 1 }));
+  });
 });
