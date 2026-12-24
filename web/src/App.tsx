@@ -48,7 +48,6 @@ import { TacticListPage } from './pages/TacticListPage';
 import { TacticPage } from './pages/TacticPage';
 import { TacticPopupPage } from './pages/TacticPopupPage';
 import { TermsPage } from './pages/TermsPage';
-import { TreasurePage } from './pages/TreasurePage';
 import { REFERENCES_PATH } from './references';
 import { comingSoonScreens } from './siteNav';
 
@@ -155,7 +154,6 @@ export const routes: RouteObject[] = [
       { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
       { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
       { path: 'stories/events', caseSensitive: true, element: <EventsPage /> },
-      { path: 'stories/events/treasure', caseSensitive: true, element: <TreasurePage /> },
       { path: COUPONS_PATH.slice(1), caseSensitive: true, element: <CouponsPage /> },
       { path: 'stories/events/:eventId', caseSensitive: true, element: <EventRoute /> },
       { path: 'students', caseSensitive: true, element: <StudentBookPage /> },
