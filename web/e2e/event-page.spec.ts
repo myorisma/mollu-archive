@@ -208,14 +208,8 @@ test('a 챌린지 with four armour types fits at 320 and 390: two fact lines and
       const rects = items.map((li) => li.getBoundingClientRect());
       return {
         outside: rects.filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length,
-        // A fact split inside itself has more than one line box.
-        split: items.filter((li) => {
-          const range = document.createRange();
-          range.selectNodeContents(li);
-          const bottoms = [...range.getClientRects()].map((r) => r.bottom);
-          // An icon and its word sit a pixel or two apart; a second line is a whole line lower.
-          return Math.max(...bottoms) - Math.min(...bottoms) > 8;
-        }).length,
+        // A fact split inside itself is taller than the one-word 레벨 fact.
+        split: items.filter((li) => li.getBoundingClientRect().height > rects[0].height + 4).length,
         lines: new Set(rects.map((r) => Math.round(r.top / 8))).size,
         goalBelow: goal.getBoundingClientRect().top >= Math.max(...rects.map((r) => r.bottom)) - 1,
       };

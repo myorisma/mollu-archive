@@ -424,7 +424,11 @@ for (const theme of THEMES) {
     await serve(page);
     if (theme === 'dark') await applyDarkTheme(page);
     await page.goto('/stories/events');
-    const tag = main(page).getByRole('region', { name: '예정' }).locator('.plate-tag.is-soon');
+    // The fixture has two coming events; the first card's tag stands for both.
+    const tag = main(page)
+      .getByRole('region', { name: '예정' })
+      .locator('.plate-tag.is-soon')
+      .first();
     for (const width of [390, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await expectSoonTag(tag, theme, `events ${theme} ${width}`);
