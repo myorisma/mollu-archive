@@ -22,13 +22,18 @@ create table event_stages (
   constraint event_stages_event_id_check check (event_id > 0),
   constraint event_stages_kind_check check (kind in ('quest', 'challenge')),
   constraint event_stages_number_check check (number > 0),
-  constraint event_stages_level_check check (level > 0),
   constraint event_stages_terrain_check check (terrain in ('street', 'outdoor', 'indoor')),
   constraint event_stages_seconds_check check (challenge_seconds is null or challenge_seconds > 0),
   constraint event_stages_turns_check check (challenge_turns is null or challenge_turns > 0)
 );
 
 create index event_stages_event_idx on event_stages (event_id);
+
+-- The ignore comments: jOOQ generates code from these files and its parser reads `level` here as
+-- its LEVEL keyword. A check adds no column, so the generated code loses nothing.
+/* [jooq ignore start] */
+alter table event_stages add constraint event_stages_level_check check (level > 0);
+/* [jooq ignore stop] */
 
 -- The takedown scope of the stage names (spec 11.1): with the row on, the import writes no names,
 -- clears the stored ones, and the API gives null.

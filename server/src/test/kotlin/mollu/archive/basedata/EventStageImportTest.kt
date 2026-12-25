@@ -6,8 +6,10 @@ import mollu.archive.basedata.schaledb.SchaleDbSource
 import mollu.archive.jooq.tables.references.EVENT_STAGES
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import org.junit.jupiter.api.Test
+import org.postgresql.util.PSQLException
 import java.time.OffsetDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** `event_stages` from `events.min.json` `Stages` (spec 7, 11.1 "Exception: event stage names"). */
 class EventStageImportTest : BaseDataDbTest() {
@@ -106,5 +108,18 @@ class EventStageImportTest : BaseDataDbTest() {
         dsl.deleteFrom(OPERATION_FLAGS).execute()
         importerWith().run(ImportTrigger.COMMAND)
         assertEquals(fixture, stored())
+    }
+
+    @Test
+    fun `V80 refuses a stage of level 0`() {
+        val sql =
+            "insert into event_stages (stage_id, event_id, kind, number, level, terrain, armor_types, updated_at) " +
+                "values (1, 1, 'quest', 1, 0, 'street', '{}', now())"
+        val error = assertFailsWith<RuntimeException> { dsl.execute(sql) }
+        val cause =
+            generateSequence<Throwable>(error) { it.cause }
+                .filterIsInstance<PSQLException>()
+                .firstOrNull()
+        assertEquals("event_stages_level_check", cause?.serverErrorMessage?.constraint)
     }
 }
