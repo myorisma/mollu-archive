@@ -558,8 +558,7 @@ class SchaleDbScheduleParserTest {
         assertTrue(missing.problems.any { it.source == SchaleDbScheduleParser.EVENT_CURRENCY })
     }
 
-    private fun stages(events: String) =
-        parse(SchaleDbFixtures.files(events = SchaleDbFixtures.text(events)))
+    private fun stages(events: String) = parse(SchaleDbFixtures.files(events = SchaleDbFixtures.text(events)))
 
     @Test
     fun `the fixture's Difficulty 1 and 2 stages are 퀘스트 and 챌린지, and Difficulty 0 is left out`() {
@@ -568,16 +567,43 @@ class SchaleDbScheduleParserTest {
         assertEquals(
             listOf(
                 SchaleDbEventStage(
-                    9010101, 901, EventStageKind.QUEST, 1, "가짜 퀘스트 하나", 23, Terrain.OUTDOOR,
-                    listOf(ArmorType.LIGHT), listOf(120, 1), 75, null,
+                    9010101,
+                    901,
+                    EventStageKind.QUEST,
+                    1,
+                    "가짜 퀘스트 하나",
+                    23,
+                    Terrain.OUTDOOR,
+                    listOf(ArmorType.LIGHT),
+                    listOf(120, 1),
+                    75,
+                    null,
                 ),
                 SchaleDbEventStage(
-                    9010102, 901, EventStageKind.QUEST, 2, "가짜 퀘스트 둘", 45, Terrain.STREET,
-                    listOf(ArmorType.HEAVY, ArmorType.LIGHT), listOf(6, 5), 360, 3,
+                    9010102,
+                    901,
+                    EventStageKind.QUEST,
+                    2,
+                    "가짜 퀘스트 둘",
+                    45,
+                    Terrain.STREET,
+                    listOf(ArmorType.HEAVY, ArmorType.LIGHT),
+                    listOf(6, 5),
+                    360,
+                    3,
                 ),
                 SchaleDbEventStage(
-                    9010201, 901, EventStageKind.CHALLENGE, 1, "가짜 챌린지", 50, Terrain.INDOOR,
-                    listOf(ArmorType.SPECIAL), listOf(150, 1), null, null,
+                    9010201,
+                    901,
+                    EventStageKind.CHALLENGE,
+                    1,
+                    "가짜 챌린지",
+                    50,
+                    Terrain.INDOOR,
+                    listOf(ArmorType.SPECIAL),
+                    listOf(150, 1),
+                    null,
+                    null,
                 ),
             ),
             read.stages,
@@ -594,9 +620,11 @@ class SchaleDbScheduleParserTest {
                         """"1": {"Id": 1, "EventId": 10905, "Difficulty": 2, "Stage": 3, "Name": " ", "Level": 9, """ +
                         """"Terrain": "Street", "ArmorTypes": ["LightArmor"], "StarCondition": ["x"], """ +
                         """"ChallengeCondition": [[1, 2], ["Turns", 4]]}, """ +
-                        """"2": {"Id": 2, "EventId": 905, "Difficulty": 1, "Stage": 1, "Level": 9, "Terrain": "Moon", """ +
+                        """"2": {"Id": 2, "EventId": 905, "Difficulty": 1, "Stage": 1, "Level": 9, """ +
+                        """"Terrain": "Moon", """ +
                         """"ArmorTypes": ["LightArmor"]}, """ +
-                        """"3": {"Id": 3, "EventId": 905, "Difficulty": 1, "Stage": 2, "Level": 9, "Terrain": "Street", """ +
+                        """"3": {"Id": 3, "EventId": 905, "Difficulty": 1, "Stage": 2, "Level": 9, """ +
+                        """"Terrain": "Street", """ +
                         """"ArmorTypes": ["LightArmor", "Paper"]}}}""",
                 ).eventStages,
             )
