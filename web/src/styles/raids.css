@@ -522,3 +522,16 @@
 .raid-boss .sd-badge {
   height: 24px;
 }
+
+/* The boss page's 콘텐츠 toggle on a phone: as wide as its words, 12px beside each, not equal
+   columns. */
+@media (width < 40rem) {
+  .raid-seasons .segments.is-plate {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+
+  .raid-seasons .segments.is-plate > .segment {
+    padding-inline: var(--space-3);
+  }
+}

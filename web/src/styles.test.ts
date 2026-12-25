@@ -2709,6 +2709,9 @@ describe('the input family (direction.md 51.2)', () => {
         forced,
       ).get('outline'),
     ).toBe('2px solid highlight');
+    // The plate's Canvas is stated, not left to the repaint: the light --sub-plate under the white
+    // CanvasText words of forced dark reads as nothing.
+    expect(onlyRule('.segments.is-plate::before', forced).get('background')).toBe('canvas');
     // A joined plate's part: 14px sides, the leaned divider, the pressed navy inset with white words.
     const part = onlyRule('.segments.is-plate > .segment');
     expect([part.get('padding'), part.get('color'), part.get('white-space')]).toEqual([
