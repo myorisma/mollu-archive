@@ -150,10 +150,10 @@
   white-space: nowrap;
 }
 
-/* A 3 digit count steps the finals one size down (md to sm) only in the 320 phone bar (84.4, rules §6). */
+/* A 3 digit count steps the finals one size down (sm to xs) only in the 320 phone bar (84.4, rules §6). */
 @container mys-bar (inline-size < 20rem) {
   .mys-bar-actions.is-long > button {
-    font-size: var(--size-sm);
+    font-size: var(--size-xs);
   }
 }
 

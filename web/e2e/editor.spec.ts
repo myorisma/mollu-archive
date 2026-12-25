@@ -844,13 +844,13 @@ test('the edit bar joins 공유 설정 and 미리보기, and 저장 waits for an
   expect(saveBox.x - (plate.x + plate.width)).toBeCloseTo(12, 0);
   expect(saveBox.y).toBeCloseTo(plate.y, 0);
   expect(saveBox.width).toBeGreaterThanOrEqual(104);
-  // The leaned line: a 1px border on the second half, 9px off the plate's top and bottom; the
+  // The leaned line: a 1px border on the second half, 13px off the press box's top and bottom (9px off the 36px plate); the
   // plate's edge holds 3:1 on light paper (29.1).
   const line = await preview.evaluate((button) => {
     const style = getComputedStyle(button, '::after');
     return [style.borderInlineStartWidth, style.top, style.bottom, style.borderInlineStartColor];
   });
-  expect(line).toEqual(['1px', '9px', '9px', 'rgb(94, 134, 179)']);
+  expect(line).toEqual(['1px', '13px', '13px', 'rgb(94, 134, 179)']);
   expect(await pair.evaluate((element) => getComputedStyle(element, '::after').boxShadow)).toBe(
     'rgb(94, 134, 179) 0px 0px 0px 1px inset',
   );

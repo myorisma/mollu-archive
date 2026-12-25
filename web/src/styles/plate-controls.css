@@ -40,8 +40,19 @@
   background: var(--sub-plate);
   box-shadow:
     var(--plate-edge),
-    0 3px 0 var(--sub-drop);
+    0 var(--control-foot) 0 var(--sub-drop);
   transform: skewX(-10deg);
+}
+
+/* The 44px ones draw their plate --control-h tall (direction.md 96.1); the form's boss box keeps
+   its full height. */
+:is(
+  .segments.is-plate,
+  .dropdown-box,
+  .filter-boss .boss-picker-box,
+  .season-picker .boss-picker-box
+)::before {
+  inset-block: var(--plate-inset);
 }
 
 :is(.dropdown-box, .boss-picker-box).is-set {
@@ -71,7 +82,8 @@
 }
 
 /* The joined toggle plate (51.2c): one plate for the group, the parts split by a leaned 1px line
-   10px short of the top and the bottom; a pressed part is a leaned #2d4664 inset with a white word. */
+   8px short of the plate's top and bottom; a pressed part is a leaned #2d4664 inset with a white
+   word, 30px tall (96.2). */
 .segments.is-plate {
   flex-wrap: nowrap;
   gap: 0;
@@ -81,7 +93,7 @@
 
 .segments.is-plate > .segment {
   position: relative;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 14px;
   border: 0;
   border-radius: 0;
@@ -94,7 +106,7 @@
 .segments.is-plate > .segment + .segment::after {
   content: "";
   position: absolute;
-  inset-block: 10px;
+  inset-block: calc(var(--plate-inset) + 8px);
   left: 0;
   width: 1px;
   background: var(--sub-edge);
@@ -105,7 +117,7 @@
 .segments.is-plate > .segment::before {
   content: "";
   position: absolute;
-  inset: 4px 3px;
+  inset: calc(var(--plate-inset) + 3px) 3px;
   z-index: -1;
   border-radius: 4px;
   transform: skewX(-10deg);
@@ -284,7 +296,7 @@
   .is-join > .segments + .segments > .segment:first-child::after {
     content: "";
     position: absolute;
-    inset-block: 10px;
+    inset-block: calc(var(--plate-inset) + 8px);
     left: 0;
     width: 1px;
     background: var(--sub-edge);
@@ -298,7 +310,7 @@
 .ig-sub.is-filter {
   gap: 6px;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 16px;
   font-size: var(--size-xs);
 }
@@ -332,6 +344,20 @@
 
 .segments.is-plate.stepper > button.segment[aria-disabled="true"]:hover {
   background: none;
+}
+
+/* The stepper is its own 36px plate with a 44px press area (rules.md 2), so the one-height insets of
+   the toggle plate (direction.md 96) do not apply to it: its plate fills its own box. */
+.segments.is-plate.stepper::before {
+  inset-block: 0;
+}
+
+.segments.is-plate.stepper > .segment + .segment::after {
+  inset-block: 10px;
+}
+
+.segments.is-plate.stepper > .segment::before {
+  inset: 4px 3px;
 }
 
 /* − and + as 2px bars, 12px wide, centred by the part's layout. */
