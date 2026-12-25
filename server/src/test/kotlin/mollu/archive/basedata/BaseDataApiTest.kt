@@ -918,8 +918,6 @@ class BaseDataApiTest : BaseDataDbTest() {
                     // 제안/문의 (spec 8, Step 11k).
                     InquiryKind.entries,
                     InquiryStatus.entries,
-                    // 이벤트 스테이지 (spec 7).
-                    EventStageKind.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // 내 학생's position (my students plan 3).
                 listOf(Position.entries.map { it.code }) +
@@ -928,6 +926,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     TerrainAptitude.entries,
                     SkillKind.entries,
                     GiftGrade.entries,
+                    // 이벤트 스테이지 (spec 7).
+                    EventStageKind.entries,
                 ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())

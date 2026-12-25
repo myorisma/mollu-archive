@@ -651,7 +651,7 @@ class SchaleDbScheduleParserTest {
     }
 
     @Test
-    fun `stages that do not read are an event stage problem; no file or no Stages key is none`() {
+    fun `stages that do not read are an event stage problem, and no file or no Stages key is none`() {
         val files =
             listOf(
                 """{"Events": [], "Stages": []}""",
