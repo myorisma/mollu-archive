@@ -410,7 +410,7 @@ describe('the event page (90.2, 90.3)', () => {
     expect(region.querySelector('.ev-pickup-line')).toBeNull();
   });
 
-  it('lists 퀘스트 rows and 챌린지 cards with their facts and the 도전 goal (90.8)', async () => {
+  it('lists 퀘스트 rows and 챌린지 cards with their facts and the 도전과제 goal (90.8)', async () => {
     openAt('/stories/events/801');
     const stage = (kind: string, number: number, name: string | null, more = {}) => ({
       kind,
@@ -458,9 +458,9 @@ describe('the event page (90.2, 90.3)', () => {
     expect(rows[0].querySelector('.ev-stage-name')?.getAttribute('title')).toBe('가짜 퀘스트 하나');
     expect(rows[2].querySelector('.ev-stage-name')?.classList.contains('is-number')).toBe(true);
     expect(rows[2].querySelector('.ev-stage-name')?.hasAttribute('title')).toBe(false);
-    // Read as "도전 조건: 360초, 3턴", the shown 「도전」 hidden from the reader; no ★ anywhere.
+    // Read as "도전과제: 360초, 3턴", the shown 「도전과제」 hidden from the reader; no ★ anywhere.
     expect(rows[1].querySelector('.ev-facts')?.textContent).toBe(
-      '레벨 Lv.23지형 야외적 방어 타입 중장적 방어 타입 경장도전 조건: 도전\u00a0360초, 3턴',
+      '레벨 Lv.23지형 야외적 방어 타입 중장적 방어 타입 경장도전과제: 도전과제\u00a0360초, 3턴',
     );
     expect(region.textContent).not.toContain('★');
     expect(region.textContent).not.toContain('120');

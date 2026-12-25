@@ -94,8 +94,8 @@ function StageFacts({ stage }: { stage: EventStage }) {
       ))}
       {goal && (
         <li className="ev-goal">
-          <span className="visually-hidden">도전 조건: </span>
-          <span aria-hidden="true">도전&nbsp;</span>
+          <span className="visually-hidden">도전과제: </span>
+          <span aria-hidden="true">도전과제&nbsp;</span>
           {goal}
         </li>
       )}

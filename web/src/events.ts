@@ -283,7 +283,7 @@ export function stageNumberName(stage: Pick<EventStage, 'kind' | 'number'>): str
   return `${stage.kind === 'quest' ? '퀘스트' : '챌린지'} ${stage.number}`;
 }
 
-/** The goal's words after 「도전」 (90.8): "75초", "360초, 3턴"; null when the stage has none. */
+/** The goal's words after 「도전과제」 (90.8): "75초", "360초, 3턴"; null when the stage has none. */
 export function stageGoal(stage: Pick<EventStage, 'seconds' | 'turns'>): string | null {
   const parts = [
     stage.seconds ? `${stage.seconds}초` : null,
