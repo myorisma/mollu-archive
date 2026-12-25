@@ -1,0 +1,37 @@
+# Managed by infra/server/install.sh. Runs the three student picture copies one at a time after a
+# successful base-data import (spec 11.5): mollu-copy-student-icons, then -collection, then
+# -portrait. mollu-import.service and mollu-import-daily.service start it without waiting when the
+# import exited 0 or 2; a failed import (exit 1, a timeout or a kill) starts nothing. Not enabled and
+# no timer.
+#
+# "systemctl start" waits until each oneshot copy ends, so the copies never run at the same time.
+# Each line has the "-" prefix: a failed copy does not stop the next one, and it shows in the
+# journal and in that copy's own log (/var/log/mollu-copy/). A masked copy (an asset takedown)
+# refuses to start, so it is skipped and the refusal is logged in this unit's journal. Starting a
+# single copy by hand still works as before.
+#
+# A copy whose one-run override file is there (the optional EnvironmentFile=- of that copy unit:
+# all mode, a file: source) is skipped here and the skip is logged in this unit's journal: a file
+# left behind after a run by hand must not steer every run after the daily import (as the daily
+# import itself never reads /etc/mollu/import.env, plan Q10). Remove the file, or start that copy
+# by hand.
+#
+# An import that ends while a chain is still running starts no second chain: its start merges into
+# the running job, so students that second import added wait for the next daily run (or a copy by
+# hand).
+#
+# The timeout below stops only the systemctl client waiting on a copy: the copy that is running
+# keeps going to its own end, and the copies after it are not started.
+#
+# Installed to /etc/systemd/system/ like the import units: a takedown masks the single copy units,
+# not this one.
+[Unit]
+Description=mollu-archive student picture copies after the import
+
+[Service]
+Type=oneshot
+ExecStart=-/bin/sh -c 'if [ -e /etc/mollu/student-icons.env ]; then echo "skip icons: override file present" >&2; else exec /usr/bin/systemctl start mollu-copy-student-icons.service; fi'
+ExecStart=-/bin/sh -c 'if [ -e /etc/mollu/student-art-collection.env ]; then echo "skip collection: override file present" >&2; else exec /usr/bin/systemctl start mollu-copy-student-collection.service; fi'
+ExecStart=-/bin/sh -c 'if [ -e /etc/mollu/student-art-portrait.env ]; then echo "skip portrait: override file present" >&2; else exec /usr/bin/systemctl start mollu-copy-student-portrait.service; fi'
+# Three copies of at most 15 minutes each.
+TimeoutStartSec=50min
