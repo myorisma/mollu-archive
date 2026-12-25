@@ -445,7 +445,7 @@ describe('the tactic delete', () => {
     expect(document.activeElement).toBe(removeButton());
   });
 
-  it('opens My tactics with the notice in place of the read screen after the delete', async () => {
+  it('opens My tactics with the done toast in place of the read screen after the delete', async () => {
     setCsrfCookie('token-1');
     const server = fakeServer({
       'GET /api/v1/me': () => Response.json(member()),
@@ -470,8 +470,12 @@ describe('the tactic delete', () => {
 
     expect(server.requests()).toContain(DELETE);
     expect(router.state.location.pathname).toBe('/me/tactics');
-    const notice = await screen.findByText('택틱을 삭제했습니다.');
-    expect(notice.getAttribute('role')).toBe('status');
+    // The result is a toast (rules.md §10, direction.md 65.4), not a panel that pushes the filter
+    // down; the focus goes to the list's heading.
+    const toast = await screen.findByText('택틱을 삭제했습니다.', { selector: '.toast-text' });
+    expect(toast.closest('.toast')?.classList.contains('is-done')).toBe(true);
+    expect(document.querySelector('.done')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '내 택틱' }));
     // In place of the read screen: back goes to the screen before it.
     await act(async () => {
       await router.navigate(-1);
@@ -491,7 +495,9 @@ describe('the tactic delete', () => {
       await settle();
     });
     expect(router.state.location.pathname).toBe('/me/tactics');
-    expect(await screen.findByText('택틱을 삭제했습니다.')).toBeTruthy();
+    expect(
+      await screen.findByText('택틱을 삭제했습니다.', { selector: '.toast-text' }),
+    ).toBeTruthy();
   });
 
   it('opens the login popup when the session ended', async () => {
