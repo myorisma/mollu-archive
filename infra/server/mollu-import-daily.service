@@ -13,6 +13,9 @@
 # infra/terraform/prod/monitoring.tf mails when no run has succeeded (0 or 2) for about 60 hours.
 # Both units take the import's database lock, so a manual run at the same moment makes one of them
 # fail with exit 1.
+#
+# As in mollu-import.service, ExecStopPost starts mollu-copy-students.service without waiting only
+# when the import exited 0 or 2 (spec 11.5).
 [Unit]
 Description=mollu-archive daily base data import
 After=network-online.target postgresql.service
@@ -29,6 +32,8 @@ Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOut
 # The same log file as mollu-import.service (CloudWatch stream <instance_id>/import).
 Environment=LOGGING_FILE_NAME=/var/log/mollu/import.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-base-data
+# The same line as in mollu-import.service; see the comments there.
+ExecStopPost=+/bin/sh -c 'case "$$SERVICE_RESULT $$EXIT_CODE $$EXIT_STATUS" in "success exited 0"|"exit-code exited 2") /usr/bin/systemctl start --no-block mollu-copy-students.service ;; esac'
 TimeoutStartSec=15min
 NoNewPrivileges=yes
 PrivateTmp=yes

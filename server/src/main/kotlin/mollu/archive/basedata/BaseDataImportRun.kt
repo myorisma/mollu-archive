@@ -44,6 +44,26 @@ internal class BaseDataImportRun(
         importBirthdays()
         importDetails()
         importEnemyStats()
+        importBossSkills()
+    }
+
+    /**
+     * Last: the skills of this run's imported bosses (spec 11.1 "Exception: boss skill text"). While
+     * `game_text_hidden` `boss_skills` is on, none is written and every stored one is cleared. Without
+     * usable `RaidSkills` the stored ones stay (the problem is in the run details and the log).
+     */
+    private fun importBossSkills() {
+        if (tables.bossSkillsHidden()) {
+            tables.clearBossSkills()
+            return
+        }
+        if (!data.bossSkillsRead) return
+        val keys = tables.bossKeysByExternalId()
+        tables.replaceBossSkills(
+            data.bosses.items
+                .mapNotNull { boss -> keys[boss.externalId]?.let { it to boss.skills } }
+                .toMap(),
+        )
     }
 
     // -----------------------------------------------------------------------------------------

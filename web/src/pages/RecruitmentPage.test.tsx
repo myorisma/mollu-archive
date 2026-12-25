@@ -542,10 +542,13 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     expect(card.querySelector('.rr-count-badge')).toBeNull();
     // No 픽업 / 픽업 외 band any more.
     expect(card.querySelector('.portrait-badge')).toBeNull();
-    // The left portrait wears the banner kind's rim.
-    expect(card.querySelector('.rr-left')?.closest('.rr-card')?.classList).toContain(
-      'rr-kind-regular',
-    );
+    // The left portrait and the pickup's tile wear the banner kind's rim; the other copies do not.
+    expect(card.querySelector('.rr-left')?.classList).toContain('is-rim-regular');
+    expect(items.map((item) => item.className.includes('is-rim-regular'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
   it('draws no 픽업 word in the scope colour on a record with no scope (QA: 3.55:1)', async () => {
