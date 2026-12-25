@@ -129,7 +129,7 @@ test('a boss page: facts, gimmicks and its seasons, no 난이도; the menu item 
 
   // The beta tag beside the h1 only: no tag in any boss card (88.6; seen on this page).
   await page.goto('/raids/shirokuro');
-  await expect(main(page).locator('.raid-row').first()).toBeVisible();
+  await expect(main(page).locator('.raid-seasons li').first()).toBeVisible();
   await expect(main(page).locator('.future-card.is-boss .plate-tag')).toHaveCount(0);
   await expect(main(page).locator('.raid-title > h1 + .plate-tag')).toHaveText('beta');
   await expect(main(page).getByText('beta', { exact: true })).toHaveCount(1);
