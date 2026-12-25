@@ -3115,10 +3115,23 @@ describe('the shared tag tones', () => {
     expect(tokens('light').get('--rim-fes-top')).toBe('#fff3b0');
     expect(tokens('dark').get('--rim-fes-foot')).toBe('#b38c00');
     expect(
-      onlyRule('.rr-left .portrait-frame, .rr-stars .portrait:has(.rr-pu) .portrait-frame').get(
-        'inset',
-      ),
+      onlyRule(
+        '.portrait:is(.is-rim-regular, .is-rim-limited, .is-rim-fes, .is-rim-archive) .portrait-frame',
+      ).get('inset'),
     ).toBe('3px');
+  });
+
+  // 101 B: on a rimmed portrait the band sits 3px inside the rim, so the rim shows on all four sides.
+  it('keeps the band of a rimmed portrait 3px inside its rim (101)', () => {
+    expect(onlyRule('.portrait.is-rim-limited').get('--rim-top')).toBe('var(--rim-limited-top)');
+    const band = onlyRule(
+      '.portrait:is(.is-rim-regular, .is-rim-limited, .is-rim-fes, .is-rim-archive) .portrait-badge',
+    );
+    expect([band.get('left'), band.get('right'), band.get('bottom')]).toEqual([
+      '3px',
+      '3px',
+      'calc(5px + 2 * 1.25 * var(--size-2xs) + 3px)',
+    ]);
   });
 
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
@@ -3367,9 +3380,9 @@ describe('the design follow-ups of 2026-12-24', () => {
     ).toBe('0');
   });
 
-  it("lays the boss page's dated list out as a grid from 46rem, at design's column minimums (PR 504)", () => {
+  it("lays the boss page's dated list out as a grid from 46.125rem, at design's column minimums (PR 504)", () => {
     const grid = onlyRule('.raid-dated-head, .raid-dated-row', [
-      '@container seasons (inline-size >= 46rem)',
+      '@container seasons (inline-size >= 46.125rem)',
     ]);
     expect([grid.get('display'), grid.get('grid-template-columns')]).toEqual([
       'grid',
@@ -3390,6 +3403,61 @@ describe('the design follow-ups of 2026-12-24', () => {
         'display',
       ),
     ).toBe('none');
+  });
+});
+
+describe('the home 현재 픽업 band’s scroll cue (the wide tables’ cue, direction.md 67.2)', () => {
+  it('moves the flush margins to the cue box, so its shades sit at the panel’s inner edges', () => {
+    const cue = onlyRule('.home-pickups-cue');
+    expect(cue.get('position')).toBe('relative');
+    expect(cue.get('isolation')).toBe('isolate');
+    expect(cue.get('margin')).toBe('0 -16px');
+    expect(onlyRule('.home-pickups-scroll').has('margin')).toBe(false);
+    const wide = ['@container home (inline-size >= 60rem)'];
+    expect(onlyRule('.home-pickups-cue', wide).get('margin-bottom')).toBe('-16px');
+    expect(
+      RULES.some(
+        (rule) =>
+          rule.selector === '.home-pickups-scroll' &&
+          rule.within.join('\n') === wide.join('\n') &&
+          rule.declarations.has('margin-bottom'),
+      ),
+    ).toBe(false);
+    expect(onlyRule('.home-pickups-scroll').get('scroll-padding-inline')).toBe('1.5rem 2rem');
+  });
+
+  it('shades each side with hidden portraits above the scroll bar, with no end line', () => {
+    const both = onlyRule('.home-pickups-cue.has-start::before, .home-pickups-cue.has-end::after');
+    expect(both.get('position')).toBe('absolute');
+    expect(both.get('bottom')).toBe('var(--bar, 0)');
+    expect(both.get('pointer-events')).toBe('none');
+    const start = onlyRule('.home-pickups-cue.has-start::before');
+    expect(start.get('width')).toBe('1.5rem');
+    expect(start.get('background')).toBe(
+      'linear-gradient(to right, var(--scroll-cue), transparent)',
+    );
+    const end = onlyRule('.home-pickups-cue.has-end::after');
+    expect(end.get('width')).toBe('2rem');
+    expect(end.get('background')).toBe('linear-gradient(to left, var(--scroll-cue), transparent)');
+    expect(end.has('border-right')).toBe(false);
+  });
+
+  it('draws a 2px line at each shaded side in forced colors, which drop the shades', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.home-pickups-cue.has-end::after', forced)).toEqual(
+      new Map([
+        ['width', '0'],
+        ['border-right', '2px solid canvastext'],
+        ['background', 'none'],
+      ]),
+    );
+    expect(onlyRule('.home-pickups-cue.has-start::before', forced)).toEqual(
+      new Map([
+        ['width', '0'],
+        ['border-left', '2px solid canvastext'],
+        ['background', 'none'],
+      ]),
+    );
   });
 });
 

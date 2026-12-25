@@ -85,6 +85,8 @@ export type MyStudents = components['schemas']['MyStudentsResponse'];
 export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];
+/** A boss skill of the boss page's 보스 스킬 (spec 11.1 "Exception: boss skill text"). */
+export type BossSkill = components['schemas']['BossSkillResponse'];
 
 // The 미래시 (spec 7, 8 `GET /forecast`; plan section 5).
 export type Forecast = components['schemas']['ForecastResponse'];
@@ -318,6 +320,17 @@ export function fetchStudent(id: number, signal?: AbortSignal): Promise<StudentD
 
 export function fetchBosses(signal?: AbortSignal): Promise<BossList> {
   return getJson<BossList>('/api/v1/bosses', signal);
+}
+
+/** A boss's skills in order; null while they are taken down. @throws ApiError 404 for no such boss. */
+export function fetchBossSkills(
+  bossKey: string,
+  signal?: AbortSignal,
+): Promise<BossSkill[] | null> {
+  return getJson<components['schemas']['BossSkillListResponse']>(
+    `/api/v1/bosses/${encodeURIComponent(bossKey)}/skills`,
+    signal,
+  ).then((list) => list.skills ?? null);
 }
 
 export function fetchIcons(signal?: AbortSignal): Promise<Icons> {

@@ -966,6 +966,75 @@ test('a group with no pickup shows "—" twice and no 기준 (95.4)', async ({ p
   await expect(fes.locator('.rr-stat-star strong')).toHaveText('3.00%');
 });
 
+// 63.4 "Kind rim": the left portrait and the obtained pickup's ★3 tile take the banner kind's rim
+// (the --rim-<kind>-top to -foot gradient, the frame 3px in); another ★3 keeps the default rim.
+test('each record wears its banner kind rim, and only the pickup tile shares it (63.4)', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const off = { studentId: PLAIN.pickups[0].id, kind: 'other', pityTag: null, isNew: false };
+  const kinds = [
+    ['pickup', 'regular'],
+    ['special_pickup', 'limited'],
+    ['fes', 'fes'],
+    ['recollect', 'archive'],
+    ['encore', 'archive'],
+  ] as const;
+  await serve(page, {
+    records: kinds.map(([type], index) => {
+      const b = { ...LONG, id: 40 + index, type };
+      return record(b, { students: [{ ...record(LONG).students[0] }, off], star3Count: 2 });
+    }),
+  });
+  for (const theme of ['light', 'dark'] as const) {
+    if (theme === 'dark') {
+      await applyDarkTheme(page);
+      await page.reload();
+    } else await page.goto('/me/recruitment');
+    await expect(page.locator('.rr-card')).toHaveCount(kinds.length);
+    const drawn = await page.locator('.rr-card').evaluateAll((cards) => {
+      const gradient = (top: string, foot: string) => {
+        const probe = document.createElement('div');
+        probe.style.background = `linear-gradient(to bottom, var(${top}), var(${foot}))`;
+        document.body.append(probe);
+        const value = getComputedStyle(probe).backgroundImage;
+        probe.remove();
+        return value;
+      };
+      const rim = (pic: Element | null | undefined) => {
+        if (!pic) return 'none';
+        const frame = pic.querySelector('.portrait-frame') as HTMLElement;
+        const inset = frame.getBoundingClientRect().left - pic.getBoundingClientRect().left;
+        const image = getComputedStyle(pic).backgroundImage;
+        const kind = ['regular', 'limited', 'fes', 'archive'].find(
+          (each) => image === gradient(`--rim-${each}-top`, `--rim-${each}-foot`),
+        );
+        const plain = image === gradient('--portrait-rim-top', '--portrait-rim-foot');
+        return `${kind ?? (plain ? 'default' : image)} ${Math.round(inset)}px`;
+      };
+      return cards.map((card) => {
+        const tiles = [...card.querySelectorAll('.rr-stars .portrait')];
+        const pickup = tiles.find((tile) => tile.querySelector('.rr-pu'));
+        const other = tiles.find((tile) => !tile.querySelector('.rr-pu'));
+        return [
+          card.id,
+          rim(card.querySelector('.portrait-pic')),
+          rim(pickup?.querySelector('.portrait-pic')),
+          rim(other?.querySelector('.portrait-pic')),
+        ];
+      });
+    });
+    expect(drawn.sort(), theme).toEqual(
+      kinds.map(([, rim], index) => [
+        `record-${40 + index}`,
+        `${rim} 3px`,
+        `${rim} 3px`,
+        'default 2px',
+      ]),
+    );
+  }
+});
+
 test('the list is tabbed in the order it is read: stacks, records, 통계, the setting', async ({
   page,
 }) => {
