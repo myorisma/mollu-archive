@@ -1000,9 +1000,10 @@ function CouponTable({ notice, caption }: { notice: CouponNotice; caption: strin
               <td>{coupon.code}</td>
               <td>{coupon.rewards.map(rewardLabel).join(', ')}</td>
               <td>
-                {timeText(coupon.startsAt)} ~ {timeText(coupon.endsAt)}
+                <span className="coupon-time">{timeText(coupon.startsAt)}</span>{' '}
+                <span className="coupon-time">~ {timeText(coupon.endsAt)}</span>
               </td>
-              <td>
+              <td className="coupon-picture-key">
                 {coupon.pictureKey ?? (
                   <>
                     <span aria-hidden="true">—</span>

@@ -174,6 +174,54 @@ const sideways = (page: Page) =>
     return x;
   });
 
+// Long made-up data: a 32-character code, three rewards, a long picture key, a row with none.
+const LONG_COUPON_DRAFT = JSON.stringify({
+  sourceUrl: COUPON_URL,
+  noticeDate: '2026-01-01',
+  coupons: [
+    {
+      code: 'E2ELONGCOUPONCODE0123456789ABCDE',
+      startsAt: '2026-01-02T11:00+09:00',
+      endsAt: '2026-01-31T23:59+09:00',
+      rewards: [
+        { item: 'pyroxene', amount: 1200 },
+        { item: 'credit', amount: 1000000 },
+        { item: 'other', label: '가짜 보상 상자 이십자 이름입니다', amount: 10 },
+      ],
+      pictureKey: 'coupons/picture/e2e-a-very-long-made-up-coupon-picture-name-2026.webp',
+      pictureSourceUrl: 'https://example.com/e2e-a-very-long-made-up-coupon-picture-name.png',
+    },
+    {
+      code: 'E2ESHORT',
+      startsAt: '2026-01-02T11:00+09:00',
+      endsAt: '2026-01-31T23:59+09:00',
+      rewards: [{ item: 'pyroxene', amount: 300 }],
+    },
+  ],
+});
+
+test('a coupon period keeps each time on one line at 1280', async ({ page }) => {
+  await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/admin/schedule');
+  await page.getByRole('textbox', { name: '쿠폰 초안(JSON)' }).fill(LONG_COUPON_DRAFT);
+  await page.getByRole('button', { name: '쿠폰 미리보기', exact: true }).click();
+  const preview = page.getByRole('table', { name: /쿠폰 미리보기/ });
+  await expect(preview).toBeVisible();
+  // At most two lines (start, then ~ end): never a word per line.
+  const lines = await preview.locator('tbody td:nth-child(3)').evaluateAll((cells) =>
+    cells.map((cell) => {
+      // A td is as tall as its row: count the lines of the text itself.
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+      return tops.size;
+    }),
+  );
+  expect(lines).toEqual([expect.any(Number), expect.any(Number)]);
+  for (const count of lines) expect(count).toBeLessThanOrEqual(2);
+});
+
 test('the coupon section does not scroll the page sideways at 390', async ({ page }) => {
   await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -181,32 +229,7 @@ test('the coupon section does not scroll the page sideways at 390', async ({ pag
   const field = page.getByRole('textbox', { name: '쿠폰 초안(JSON)' });
   const previewButton = page.getByRole('button', { name: '쿠폰 미리보기', exact: true });
 
-  // Long made-up data: a 32-character code, three rewards, a long picture key, a row with none.
-  const long = JSON.stringify({
-    sourceUrl: COUPON_URL,
-    noticeDate: '2026-01-01',
-    coupons: [
-      {
-        code: 'E2ELONGCOUPONCODE0123456789ABCDE',
-        startsAt: '2026-01-02T11:00+09:00',
-        endsAt: '2026-01-31T23:59+09:00',
-        rewards: [
-          { item: 'pyroxene', amount: 1200 },
-          { item: 'credit', amount: 1000000 },
-          { item: 'other', label: '가짜 보상 상자 이십자 이름입니다', amount: 10 },
-        ],
-        pictureKey: 'coupons/picture/e2e-a-very-long-made-up-coupon-picture-name-2026.webp',
-        pictureSourceUrl: 'https://example.com/e2e-a-very-long-made-up-coupon-picture-name.png',
-      },
-      {
-        code: 'E2ESHORT',
-        startsAt: '2026-01-02T11:00+09:00',
-        endsAt: '2026-01-31T23:59+09:00',
-        rewards: [{ item: 'pyroxene', amount: 300 }],
-      },
-    ],
-  });
-  await field.fill(long);
+  await field.fill(LONG_COUPON_DRAFT);
   await previewButton.click();
   await expect(page.getByRole('table', { name: /쿠폰 미리보기/ })).toBeVisible();
   expect(await sideways(page)).toBe(0);

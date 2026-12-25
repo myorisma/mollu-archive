@@ -256,6 +256,16 @@
   color: var(--warn);
 }
 
+/* A coupon period breaks only between its start and its end; a long picture key breaks anywhere. */
+.coupon-time {
+  white-space: nowrap;
+}
+
+.admin-schedule .schedule-table .coupon-picture-key {
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
 .schedule-notice {
   display: grid;
   gap: var(--space-2);
