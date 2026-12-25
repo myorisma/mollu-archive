@@ -43,10 +43,11 @@ enum class UiIconKind(
     COMING_SOON("coming-soon", AssetPrefixes.UI_COMING_SOON, listOf("soon-video", "soon-poster")),
 
     /**
-     * The 미래시 pickup zone's "Pick Up!" tab and "New" sticker (spec 11.1, design standard 55),
-     * uploaded like the sprites and filled by `fill-ui-sprites`.
+     * The 미래시 pickup zone's "Pick Up!" tab and "New" sticker (spec 11.1, design standard 55), and
+     * 내 모집 기록's 초회 mark (design standard 103), uploaded like the sprites and filled by
+     * `fill-ui-sprites`.
      */
-    GACHA("gacha", AssetPrefixes.UI_GACHA, listOf("pickup", "new")),
+    GACHA("gacha", AssetPrefixes.UI_GACHA, listOf("pickup", "new", "first")),
 
     /**
      * The three gift-grade faces of the favourite gifts (design standard 68.8), uploaded like the
@@ -170,6 +171,9 @@ enum class SpriteImage(
 
     /** "New" (`Gacha_New`, 110×48), the sticker on a 신규 pickup student, `gacha.new`. */
     GACHA_NEW("new", "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b", AssetPrefixes.UI_GACHA),
+
+    /** 초회 (40×41), the mark on a pickup's first copy in 내 모집 기록 (design standard 103), `gacha.first`. */
+    GACHA_FIRST("first", "de6e3143575ea609f3773f1ff1c5866716ecba7af380753b3b3087024287f9ea", AssetPrefixes.UI_GACHA),
 
     /** The gift-grade faces, best to like, `giftGrade.*`. */
     GIFT_GRADE_BEST(

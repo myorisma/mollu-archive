@@ -527,54 +527,80 @@ describe('the home 공식 링크 by owner, with the official marks (direction.md
     youtubeUrl: 'https://cdn.example/brand/youtube-000000000000.png',
   };
 
-  it('groups the links by owner: the name, then X, YouTube and the site, in that order', async () => {
+  it('heads each country with its soft tag and groups the owners under it (74.4)', async () => {
     stubFetch({});
     render(<App />);
     const links = await screen.findByRole('region', { name: '공식 링크' });
-    const owners = [...links.querySelectorAll('.home-links-owner')].map((owner) => ({
-      name: owner.querySelector('.home-links-name')?.textContent,
-      links: within(owner as HTMLElement)
-        .getAllByRole('link')
-        .map((link) => [
-          squeeze(link.getAttribute('aria-label') ?? link.textContent ?? ''),
-          link.getAttribute('href'),
-        ]),
+    const groups = [...links.querySelectorAll('dl > div')].map((group) => ({
+      tag: group.querySelector('dt > .plate-tag')?.className,
+      country: group.querySelector('dt')?.textContent,
+      owners: [...group.querySelectorAll('dd > .home-links-owner')].map(
+        (owner) => owner.querySelector('.home-links-name')?.textContent,
+      ),
     }));
-    expect(owners).toEqual([
+    expect(groups).toEqual([
       {
-        name: '블루 아카이브',
-        links: [
-          ['블루아카이브X(새탭)', 'https://x.com/KR_BlueArchive'],
-          ['블루아카이브유튜브(새탭)', 'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ'],
-          ['넥슨커뮤니티(새탭)', 'https://forum.nexon.com/bluearchive/'],
-        ],
+        tag: 'plate-tag is-muted is-soft is-s is-plain',
+        country: '한국',
+        owners: ['블루 아카이브', '카페 메모리얼'],
       },
       {
-        name: '카페 메모리얼',
-        links: [
-          ['카페메모리얼X(새탭)', 'https://x.com/CAFE_MEMORIAL'],
-          ['홈페이지(새탭)', 'https://www.bluearchivecafe.com/'],
-        ],
-      },
-      {
-        name: '블루 아카이브',
-        links: [
-          ['블루아카이브X(새탭)', 'https://x.com/Blue_ArchiveJP'],
-          ['블루아카이브유튜브(새탭)', 'https://www.youtube.com/@BlueArchive_JP'],
-          ['공식사이트(새탭)', 'https://bluearchive.jp/'],
-        ],
+        tag: 'plate-tag is-warn is-soft is-s is-plain',
+        country: '일본',
+        owners: ['블루 아카이브'],
       },
     ]);
   });
 
-  it('writes "X" and "유튜브" as text links while the addresses are null', async () => {
+  it('names each link by its owner and its visible word, in 74.1 order (74.4)', async () => {
+    stubFetch({});
+    render(<App />);
+    const links = await screen.findByRole('region', { name: '공식 링크' });
+    const owners = [...links.querySelectorAll('.home-links-owner')].map((owner) =>
+      within(owner as HTMLElement)
+        .getAllByRole('link')
+        .map((link) => [
+          link.getAttribute('aria-label'),
+          link.textContent,
+          link.getAttribute('href'),
+        ]),
+    );
+    expect(owners).toEqual([
+      [
+        ['블루 아카이브 X (새 탭)', 'X', 'https://x.com/KR_BlueArchive'],
+        [
+          '블루 아카이브 유튜브 (새 탭)',
+          '유튜브',
+          'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
+        ],
+        [
+          '블루 아카이브 넥슨 커뮤니티 (새 탭)',
+          '넥슨 커뮤니티',
+          'https://forum.nexon.com/bluearchive/',
+        ],
+      ],
+      [
+        ['카페 메모리얼 X (새 탭)', 'X', 'https://x.com/CAFE_MEMORIAL'],
+        ['카페 메모리얼 홈페이지 (새 탭)', '홈페이지', 'https://www.bluearchivecafe.com/'],
+      ],
+      [
+        ['블루 아카이브 X (새 탭)', 'X', 'https://x.com/Blue_ArchiveJP'],
+        ['블루 아카이브 유튜브 (새 탭)', '유튜브', 'https://www.youtube.com/@BlueArchive_JP'],
+        ['블루 아카이브 공식 사이트 (새 탭)', '공식 사이트', 'https://bluearchive.jp/'],
+      ],
+    ]);
+    // The visible word repeats in no title (74.2).
+    expect(links.querySelector('a[title]')).toBeNull();
+  });
+
+  it('writes "X" and "유튜브" after the external-link icon while the addresses are null', async () => {
     stubFetch({});
     render(<App />);
     const links = await screen.findByRole('region', { name: '공식 링크' });
     expect(links.querySelector('img')).toBeNull();
     const x = within(links).getAllByRole('link', { name: '블루 아카이브 X (새 탭)' })[0];
     expect(x.textContent).toBe('X');
-    expect(x.getAttribute('title')).toBe('블루 아카이브 X');
+    expect(x.firstElementChild?.matches('svg.external-icon')).toBe(true);
     const youtube = within(links).getAllByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' })[0];
     expect(youtube.textContent).toBe('유튜브');
   });
@@ -592,16 +618,21 @@ describe('the home 공식 링크 by owner, with the official marks (direction.md
     expect(white.closest('.is-dark')).not.toBeNull();
     expect(black.getAttribute('alt')).toBe('');
     expect(x.querySelector('svg.external-icon')).toBeNull();
-    expect(x.getAttribute('title')).toBe('블루 아카이브 X');
+    // The word stays beside the mark (74.4).
+    expect(x.textContent).toBe('X');
     const youtube = within(links).getAllByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' })[0];
     expect(youtube.querySelector('img')?.getAttribute('src')).toBe(MARKS.youtubeUrl);
-    // The white X fails: only the dark-theme side turns into the word, the black X stays.
+    expect(youtube.textContent).toBe('유튜브');
+    // The white X fails: only the dark-theme side turns into the icon, the black X stays.
     fireEvent.error(white);
-    expect(x.querySelector('.is-dark')?.textContent).toBe('X');
+    expect(x.querySelector('.is-dark svg.external-icon')).not.toBeNull();
     expect(x.querySelector('.is-light img')).not.toBeNull();
+    expect(x.textContent).toBe('X');
     // The site links stay text links.
     expect(
-      within(links).getByRole('link', { name: '넥슨 커뮤니티 (새 탭)' }).querySelector('img'),
+      within(links)
+        .getByRole('link', { name: '블루 아카이브 넥슨 커뮤니티 (새 탭)' })
+        .querySelector('img'),
     ).toBeNull();
   });
 });

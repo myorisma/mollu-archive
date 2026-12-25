@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError, type Boss, type BossSkill, fetchBossSkills } from '../api';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
+import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
 import { BossSeasons } from '../components/raids/BossSeasons';
 import { Tag } from '../components/Tag';
@@ -161,11 +162,9 @@ function BossView({
           </div>
           <dl className="details raid-facts">
             <dt>콘텐츠</dt>
-            <dd className="raid-inline">
+            <dd className="raid-inline raid-contents">
               {contents.map((each) => (
-                <Tag key={each} tone="info" look="soft">
-                  {CONTENT_LABELS[each]}
-                </Tag>
+                <KindWord key={each} content={each} piece />
               ))}
             </dd>
             <dt>방어 타입</dt>

@@ -1238,7 +1238,7 @@ export interface components {
             ignored: boolean;
             jpBackfillFrom?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "campaign" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "recollect" | "tactical_challenge" | "maintenance" | "campaign" | "other";
         };
         BaselinesRequest: {
             /** Format: date */
@@ -1685,12 +1685,13 @@ export interface components {
             /** Format: date-time */
             jpStartsAt?: string | null;
             /** @enum {string} */
-            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "campaign" | "other";
+            kind: "main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "recollect" | "tactical_challenge" | "maintenance" | "campaign" | "other";
             label?: string | null;
             late: boolean;
             mainStory?: components["schemas"]["ForecastMainStoryResponse"] | null;
             multiFloorRaid?: components["schemas"]["ForecastMultiFloorRaidResponse"] | null;
             pickups: components["schemas"]["ForecastPickupResponse"][];
+            recollect?: components["schemas"]["ForecastRecollectResponse"] | null;
             sourceUrl?: string | null;
             /** Format: date-time */
             startsAt?: string | null;
@@ -1745,10 +1746,14 @@ export interface components {
             state: "confirmed" | "forecast";
             students: components["schemas"]["ForecastStudentResponse"][];
         };
+        ForecastRecollectResponse: {
+            /** @enum {string} */
+            mode: "recollect" | "encore";
+        };
         ForecastResponse: {
             /** Format: date */
             collectingSince?: string | null;
-            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "tactical_challenge" | "maintenance" | "campaign" | "other")[];
+            hiddenKinds: ("main_story" | "event" | "time_attack" | "total_assault" | "grand_assault" | "multi_floor_raid" | "pickup" | "recollect" | "tactical_challenge" | "maintenance" | "campaign" | "other")[];
             items: components["schemas"]["ForecastItemResponse"][];
             /** Format: date-time */
             lastImportAt?: string | null;
@@ -1805,6 +1810,7 @@ export interface components {
             url: string;
         };
         GachaIcons: {
+            first?: string | null;
             new?: string | null;
             pickup?: string | null;
         };
@@ -1954,6 +1960,7 @@ export interface components {
                 [key: string]: string | null;
             };
             spec: components["schemas"]["SpecIcons"];
+            stackHelp: components["schemas"]["StackHelpIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];
             tacticRole: components["schemas"]["TacticRoleIcons"];
             terrain: components["schemas"]["TerrainIcons"];
@@ -2340,6 +2347,24 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        RecollectEntry: {
+            afterMaintenance?: boolean | null;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "recollect";
+            /** @enum {string} */
+            mode: "recollect" | "encore";
+            /**
+             * Format: date-time
+             * @example 2026-01-02T15:00+09:00
+             */
+            startsAt: string;
+            studentIds: number[];
+        };
         RecruitmentBanner: {
             /** Format: date-time */
             endsAt: string;
@@ -2687,7 +2712,7 @@ export interface components {
             region?: "kr" | "jp" | null;
             sourceUrl: string;
         };
-        ScheduleEntryInput: components["schemas"]["CampaignEntry"] | components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MaintenanceEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
+        ScheduleEntryInput: components["schemas"]["CampaignEntry"] | components["schemas"]["EventEntry"] | components["schemas"]["GrandAssaultEntry"] | components["schemas"]["MainStoryEntry"] | components["schemas"]["MaintenanceEntry"] | components["schemas"]["MultiFloorRaidEntry"] | components["schemas"]["OtherEntry"] | components["schemas"]["PickupEntry"] | components["schemas"]["RecollectEntry"] | components["schemas"]["TacticalChallengeEntry"] | components["schemas"]["TimeAttackEntry"] | components["schemas"]["TotalAssaultEntry"];
         ScheduleError: {
             path: string;
             /** @enum {string} */
@@ -2794,6 +2819,12 @@ export interface components {
         SpecIcons: {
             star?: string | null;
             weaponStar?: string | null;
+        };
+        StackHelpIcons: {
+            limited?: string | null;
+            limitedNarrow?: string | null;
+            normal?: string | null;
+            normalNarrow?: string | null;
         };
         StackPrefill: {
             /** Format: int64 */
@@ -3288,6 +3319,8 @@ export interface components {
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
         TerrainAptitudes: {

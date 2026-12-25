@@ -115,14 +115,52 @@
 
 .k-total {
   --kc: var(--kind-total);
+  --kw: var(--kind-total-ink);
 }
 
 .k-grand {
   --kc: var(--kind-grand);
+  --kw: var(--kind-grand-ink);
 }
 
 .k-pickup {
   --kc: var(--kind-pickup);
+}
+
+/* 총력전 or 대결전 as a word in its kind ink, not a tag (88.7); beside a card's strip, or with its
+   own 3×16px strip piece where there is no edge (.has-piece). */
+.kind-word {
+  color: var(--kw);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.kind-word.has-piece {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kind-word.has-piece::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--kc);
+}
+
+@media (forced-colors: active) {
+  .kind-word {
+    color: CanvasText;
+  }
+
+  .kind-word.has-piece::before {
+    box-sizing: border-box;
+    border-left: 3px solid CanvasText;
+  }
 }
 
 .future-date {
@@ -200,7 +238,8 @@
 
 /* An event's name is the row's title (43.5 item 3), on two lines (77): the main name with its run
    mark, then the subtitle; each line one line, cut with "…". */
-.future-row.k-event .future-name {
+.future-row.k-event .future-name,
+.future-row.k-pickup .future-name {
   display: grid;
   gap: 0;
   min-width: 0;

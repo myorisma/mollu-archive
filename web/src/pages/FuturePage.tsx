@@ -11,6 +11,7 @@ import { Link } from 'react-router';
 import { type Forecast, type ForecastItem, fetchForecast } from '../api';
 import { useIcons } from '../components/GameIcons';
 import { HelpButton } from '../components/HelpButton';
+import { isRaidContent, KindWord } from '../components/KindWord';
 import { useFace } from '../components/StudentFace';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
@@ -34,6 +35,7 @@ import {
   pickupOrder,
   type RaidCard,
   raidCard,
+  recollectTitle,
   rimOf,
   STATE_LABELS,
   seoulYear,
@@ -267,9 +269,14 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
       </div>
       <div className="future-main">
         <p className="future-kind">
-          <Tag tone="info" look="soft" size="s">
-            {KIND_LABELS[item.kind]}
-          </Tag>
+          {isRaidContent(item.kind) ? (
+            <KindWord content={item.kind} />
+          ) : (
+            <Tag tone="info" look="soft" size="s">
+              {/* A run says 리콜렉트 or 앙코르 in its title (plan 4.8). */}
+              {KIND_LABELS[item.kind === 'recollect' ? 'pickup' : item.kind]}
+            </Tag>
+          )}
           {forecast ? (
             <span className="visually-hidden">{STATE_LABELS.forecast}</span>
           ) : (
@@ -298,7 +305,9 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
               </p>
             );
           })}
-        {students.length > 0 && <PickupPortraits students={students} />}
+        {students.length > 0 && (
+          <PickupPortraits students={students} candidates={item.kind === 'recollect'} />
+        )}
         {rowNote(item) && <p className="future-hint">{rowNote(item)}</p>}
       </div>
     </li>
@@ -383,8 +392,16 @@ export function RaidCardView({ card }: { card: RaidCard }) {
 /**
  * The pickups (43.5 item 6) in their zone (design standard 55): a pink panel labelled "Pick Up!",
  * list portraits 72px wide wrapping 8px apart, each with its band, 신규 first with the "New" sticker.
+ * A 리콜렉트·앙코르 run's [candidates] keep the notice's order, each band the kind alone, with no
+ * sticker (plan 4.8).
  */
-export function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
+export function PickupPortraits({
+  students,
+  candidates = false,
+}: {
+  students: ForecastItem['students'];
+  candidates?: boolean;
+}) {
   const gacha = useIcons()?.gacha;
   const tab = useFace(gacha?.pickup);
   const sticker = useFace(gacha?.new);
@@ -397,17 +414,18 @@ export function PickupPortraits({ students }: { students: ForecastItem['students
         <span className="pickup-tab is-text pickup-word slant">Pick Up!</span>
       )}
       <StudentPortraits>
-        {pickupOrder(students).map((student) => (
+        {(candidates ? students : pickupOrder(students)).map((student) => (
           <StudentPortrait
             key={student.id}
             name={studentName(student)}
             collectionUrl={student.collectionUrl}
             imageUrl={student.imageUrl}
-            band={pickupBand(student)}
+            band={pickupBand(student, candidates) || null}
             rim={rimOf(student.kind)}
             size="list"
             // Silent: the band already says 신규.
             sticker={
+              !candidates &&
               isNewPickup(student) &&
               (sticker.src ? (
                 <img
@@ -455,6 +473,20 @@ function NameLine({ item }: { item: ForecastItem }) {
       return item.mainStory ? <FitName text={mainStoryLabel(item.mainStory)} /> : null;
     case 'other':
       return <span className="future-name">{item.label}</span>;
+    case 'recollect': {
+      if (!item.recollect) return null;
+      const title = recollectTitle(item.recollect.mode);
+      return (
+        <>
+          <span className="future-name">
+            <span className="future-line" title={title}>
+              {title}
+            </span>
+          </span>
+          <p className="future-hint">이 중 한 명을 골라 픽업합니다.</p>
+        </>
+      );
+    }
     default:
       // The raid kinds draw a card (52.1); a pickup row has its portraits.
       return null;

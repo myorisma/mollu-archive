@@ -13,16 +13,20 @@ import {
   type Baseline,
   type Baselines,
   type BaselinesRequest,
+  type CouponList,
+  type CouponNotice,
   deleteScheduleNotice,
   deleteUpdateNotice,
   editUpdateNotice,
   type ForecastItem,
+  fetchAdminCoupons,
   fetchBaselines,
   fetchForecast,
   fetchMainStoryPictures,
   fetchSchedule,
   fetchUpdateNotices,
   type MainStoryPicture,
+  previewCoupons,
   previewSchedule,
   type ScheduleEntry,
   type ScheduleError,
@@ -30,8 +34,11 @@ import {
   type ScheduleNames,
   type ScheduleNotice,
   type SchedulePreview,
+  type ScheduleReason,
   saveBaselines,
+  saveCoupons,
   saveSchedule,
+  type Terrain,
   type UpdateNotice,
   type UpdateNoticeRequest,
 } from '../api';
@@ -43,10 +50,12 @@ import { IgField, IgTextArea } from '../components/IgField';
 import { ExternalIcon } from '../components/icons';
 import { SubmitButton } from '../components/SubmitButton';
 import { ServerTag } from '../components/Tag';
+import { rewardLabel } from '../coupons';
 import { errorMessage } from '../errorMessages';
 import { eventName, shortDay, studentName } from '../forecast';
-import { KIND_LABELS } from '../labels';
+import { KIND_LABELS, TERRAIN_LABELS } from '../labels';
 import {
+  COUPON_REASON_MESSAGES,
   entryText,
   errorLine,
   periodText,
@@ -122,6 +131,24 @@ export type Anchor = { eventId?: number; pickupStudents?: number[] };
  * is when nothing changes, null when the rewrite would not keep the text's own values.
  */
 export function withAnchor(text: string, nth: number, anchor: Anchor | undefined): string | null {
+  return withSeasonField(text, nth, 'anchor', anchor);
+}
+
+/** As [withAnchor], for the season's terrain (spec 4.1 "전술 대회 terrain"). */
+export function withTerrain(
+  text: string,
+  nth: number,
+  terrain: Terrain | undefined,
+): string | null {
+  return withSeasonField(text, nth, 'terrain', terrain);
+}
+
+function withSeasonField(
+  text: string,
+  nth: number,
+  field: 'anchor' | 'terrain',
+  value: Anchor | Terrain | undefined,
+): string | null {
   let draft: { entries?: unknown };
   try {
     draft = JSON.parse(text);
@@ -134,9 +161,9 @@ export function withAnchor(text: string, nth: number, anchor: Anchor | undefined
   const entry = draft.entries
     .filter((e) => e?.kind === 'tactical_challenge')
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[nth];
-  if (!entry || JSON.stringify(entry.anchor) === JSON.stringify(anchor)) return text;
-  if (anchor === undefined) delete entry.anchor;
-  else entry.anchor = anchor;
+  if (!entry || JSON.stringify(entry[field]) === JSON.stringify(value)) return text;
+  if (value === undefined) delete entry[field];
+  else entry[field] = value;
   return exact ? JSON.stringify(draft, null, 2) : null;
 }
 
@@ -235,6 +262,7 @@ function SchedulePage() {
       </p>
       <DraftSection onSaved={reload} pictures={pictures} />
       <SavedSection list={list} error={listError} onChanged={reload} />
+      <CouponSection />
       <UpdateNoticesSection />
       <BaselinesSection baselines={baselines} error={baselinesError} onSaved={setBaselines} />
     </div>
@@ -277,11 +305,13 @@ function DraftSection({
   // art"); nothing is filled in from another entry.
   const [pictureNote, setPictureNote] = useState(false);
   const [anchorNote, setAnchorNote] = useState(false);
+  const [terrainNote, setTerrainNote] = useState(false);
 
   async function onPreview(sent = text) {
     if (busy) return;
     setPictureNote(false);
     setAnchorNote(false);
+    setTerrainNote(false);
     setText(sent);
     setBusy(true);
     setProblem(null);
@@ -409,6 +439,25 @@ function DraftSection({
             void onPreview(next);
           }}
         />
+      )}
+      {preview && preview.text === text && (
+        <TerrainPicks
+          entries={preview.answer.notice.entries}
+          onPick={(nth, terrain) => {
+            if (busy) return;
+            const next = withTerrain(text, nth, terrain);
+            if (next === null) {
+              setTerrainNote(true);
+              return;
+            }
+            void onPreview(next);
+          }}
+        />
+      )}
+      {terrainNote && (
+        <p className="hint error">
+          초안을 그대로 다시 쓸 수 없어 지형을 넣지 못했습니다. terrain을 초안에 직접 적어 주세요.
+        </p>
       )}
       {anchorNote && (
         <p className="hint error">
@@ -711,14 +760,85 @@ function AnchorPick({
   );
 }
 
-function ProblemPanel({ problem }: { problem: Problem }) {
+/**
+ * One optional terrain pick per 전술 대회 season of the previewed draft (spec 4.1 "전술 대회
+ * terrain"); a pick previews it again.
+ */
+function TerrainPicks({
+  entries,
+  onPick,
+}: {
+  entries: ScheduleNotice['entries'];
+  onPick: (nth: number, terrain: Terrain | undefined) => void;
+}) {
+  const seasons = entries.filter(
+    (entry): entry is Extract<ScheduleEntry, { kind: 'tactical_challenge' }> =>
+      entry.kind === 'tactical_challenge',
+  );
+  if (seasons.length === 0) return null;
+  return (
+    <div className="schedule-pictures">
+      {seasons.map((season, nth) => (
+        <TerrainPick
+          // biome-ignore lint/suspicious/noArrayIndexKey: the entries are fixed per preview, and two may share a season.
+          key={nth}
+          season={season.season}
+          value={season.terrain ?? undefined}
+          onPick={(terrain) => onPick(nth, terrain)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function TerrainPick({
+  season,
+  value,
+  onPick,
+}: {
+  season: number;
+  value: Terrain | undefined;
+  onPick: (terrain: Terrain | undefined) => void;
+}) {
+  const name = useId();
+  // Radios as [AnchorPick]: no native <select> (direction.md 40.4).
+  return (
+    <fieldset className="schedule-picture-pick">
+      <legend>전술 대회 시즌 {season} 지형</legend>
+      {TERRAIN_OPTIONS.map((terrain) => (
+        <label key={terrain ?? 'none'}>
+          <input
+            type="radio"
+            name={name}
+            checked={terrain === value}
+            onChange={() => onPick(terrain)}
+          />
+          {terrain ? TERRAIN_LABELS[terrain] : '지형 없음'}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const TERRAIN_OPTIONS: (Terrain | undefined)[] = [
+  undefined,
+  ...(Object.keys(TERRAIN_LABELS) as Terrain[]),
+];
+
+function ProblemPanel({
+  problem,
+  reasons,
+}: {
+  problem: Problem;
+  reasons?: Record<ScheduleReason, string>;
+}) {
   return (
     <div role="alert" className="error schedule-problem">
       <p>{problem.message}</p>
       {problem.errors.length > 0 && (
         <ul>
           {problem.errors.map((error) => (
-            <li key={`${error.path} ${error.reason}`}>{errorLine(error)}</li>
+            <li key={`${error.path} ${error.reason}`}>{errorLine(error, reasons)}</li>
           ))}
         </ul>
       )}
@@ -767,6 +887,235 @@ function NoticeTable({
               <td>{periodText(entry)}</td>
               <td>{KIND_LABELS[entry.kind]}</td>
               <td>{entryText(entry, names)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * 쿠폰 (spec 8 `/admin/coupons`; schedule-entry.md "Coupons"): the coupon draft of one notice is
+ * pasted, previewed as a table and saved, as the schedule draft above; the saved coupons are listed
+ * below it so an address already saved is seen before a save replaces its coupons.
+ */
+function CouponSection() {
+  const titleId = useId();
+  const fieldId = useId();
+  const saveHint = useId();
+  const errorId = useId();
+  const [saved, setSaved] = useState<CouponList | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const [preview, setPreview] = useState<{ text: string; notice: CouponNotice } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [done, setDone] = useDoneLine();
+  const ready = !busy && preview !== null && preview.text === text;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const previewLook = useGameButton('sub', { small: true });
+  const [noDraft, setNoDraft] = useState(false);
+  const [unpreviewed, setUnpreviewed] = useState(false);
+  const emptyShown = noDraft && text.trim() === '';
+  const stored = preview
+    ? saved?.notices.find((notice) => notice.sourceUrl === preview.notice.sourceUrl)
+    : undefined;
+
+  const reload = useCallback(async () => {
+    try {
+      setSaved(await fetchAdminCoupons());
+      setListError(null);
+    } catch (error) {
+      setListError(errorMessage(error, '저장한 쿠폰을 불러오지 못했습니다.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  function askDraft() {
+    setNoDraft(true);
+    field.current?.focus();
+  }
+
+  async function onPreview() {
+    if (busy) return;
+    const sent = text;
+    setBusy(true);
+    setProblem(null);
+    setDone(null);
+    try {
+      setPreview({ text: sent, notice: await previewCoupons(sent) });
+    } catch (error) {
+      setPreview(null);
+      setProblem(problemOf(error, '미리보기를 불러오지 못했습니다.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    if (text.trim() === '') {
+      askDraft();
+      return;
+    }
+    if (!ready) {
+      setUnpreviewed(true);
+      previewButton.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      const answer = await saveCoupons(text);
+      const count = answer.notice.coupons.length;
+      setDone(
+        answer.replaced > 0
+          ? `저장했습니다. 이 공지의 쿠폰 ${answer.replaced}개를 새 쿠폰 ${count}개로 바꿨습니다.`
+          : `저장했습니다. 새 공지의 쿠폰 ${count}개입니다.`,
+      );
+      setText('');
+      setPreview(null);
+      await reload();
+    } catch (error) {
+      setProblem(problemOf(error, '저장하지 못했습니다.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby={titleId} className="admin-section">
+      <h2 id={titleId}>쿠폰</h2>
+      <form className="form" onSubmit={onSubmit} noValidate>
+        <div className="field">
+          <label htmlFor={fieldId}>쿠폰 초안(JSON)</label>
+          <IgTextArea
+            ref={field}
+            id={fieldId}
+            className="schedule-draft"
+            value={text}
+            readOnly={busy}
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={
+              emptyShown || (problem !== null && problem.errors.length > 0) ? true : undefined
+            }
+            aria-describedby={emptyShown ? errorId : undefined}
+            onChange={(event) => {
+              setText(event.target.value);
+              setDone(null);
+            }}
+          />
+          {emptyShown && (
+            <p id={errorId} className="hint error">
+              초안을 입력해 주세요.
+            </p>
+          )}
+        </div>
+        <p className="admin-actions">
+          <button
+            ref={previewButton}
+            type="button"
+            className={previewLook.className}
+            style={previewLook.style}
+            aria-disabled={busy || undefined}
+            aria-describedby={unpreviewed && !ready ? saveHint : undefined}
+            onClick={() => {
+              if (busy) return;
+              if (text.trim() === '') askDraft();
+              else {
+                setUnpreviewed(false);
+                void onPreview();
+              }
+            }}
+          >
+            쿠폰 미리보기
+          </button>
+          <SubmitButton busy={busy} describedBy={saveHint} kind="final">
+            쿠폰 저장
+          </SubmitButton>
+        </p>
+        <p id={saveHint} className={unpreviewed && !ready ? 'hint error' : 'hint'}>
+          미리보기로 확인한 초안만 저장할 수 있습니다. 미리보기 뒤에 초안을 수정하면 다시 미리보기를
+          눌러 주세요.
+        </p>
+      </form>
+      {problem && <ProblemPanel problem={problem} reasons={COUPON_REASON_MESSAGES} />}
+      {done && <p className="done">{done}</p>}
+      {preview && stored && (
+        <p className="hint error">
+          이 공지 주소로 저장한 쿠폰 {stored.coupons.length}개가 있습니다. 저장하면 모두 이 초안으로
+          바뀝니다.
+        </p>
+      )}
+      {preview && <CouponTable notice={preview.notice} caption="쿠폰 미리보기" />}
+      <h3>저장한 쿠폰</h3>
+      {listError && (
+        <p role="alert" className="error">
+          {listError}
+        </p>
+      )}
+      {!listError && saved === null && <p role="status">불러오는 중입니다.</p>}
+      {saved && saved.notices.length === 0 && (
+        <p className="schedule-empty">저장한 쿠폰이 없습니다.</p>
+      )}
+      {saved?.notices.map((notice) => (
+        <div key={notice.sourceUrl} className="schedule-notice">
+          <CouponTable notice={notice} caption="저장한 쿠폰" />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** One notice's coupons as a table: code, rewards, period, and the picture key when there is one. */
+function CouponTable({ notice, caption }: { notice: CouponNotice; caption: string }) {
+  return (
+    <div className="schedule-table-wrap">
+      <table className="schedule-table">
+        <caption>
+          <div className="schedule-caption">
+            <span className="schedule-caption-title">{caption}</span>
+            <span className="schedule-source">
+              공지 {notice.noticeDate} ·{' '}
+              <a href={notice.sourceUrl} target="_blank" rel="noreferrer noopener">
+                <ExternalIcon />
+                {notice.sourceUrl}
+              </a>
+            </span>
+          </div>
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">코드</th>
+            <th scope="col">보상</th>
+            <th scope="col">기간</th>
+            <th scope="col">그림</th>
+          </tr>
+        </thead>
+        <tbody>
+          {notice.coupons.map((coupon) => (
+            <tr key={coupon.code}>
+              <td>{coupon.code}</td>
+              <td>{coupon.rewards.map(rewardLabel).join(', ')}</td>
+              <td>
+                <span className="coupon-time">{timeText(coupon.startsAt)}</span>{' '}
+                <span className="coupon-time">~ {timeText(coupon.endsAt)}</span>
+              </td>
+              <td className="coupon-picture-key">
+                {coupon.pictureKey ?? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="visually-hidden">없음</span>
+                  </>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

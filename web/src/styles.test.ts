@@ -512,9 +512,6 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-original: 11px',
-      // The 링크 owner's name, 13px Bold like its links (direction.md 74.1).
-      '.home-links-name: 13px',
-      '.home-links a: 13px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -592,8 +589,7 @@ describe('the type', () => {
       // 3.75rem slot (direction.md 3.3, 32.10).
       '.picture-pending: var(--size-2xs)',
       // The home's small lines: the hero's tag, the 예상 mark, the pickup run and costume, the main
-      // story's date and link, the birthday tiles' three lines and the link countries (direction.md
-      // 62.2–62.9).
+      // story's date and link and the birthday tiles' three lines (direction.md 62.2–62.8).
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
       // The 메인 스토리 plate's part and the 공지 게시판 link (direction.md 71.4, 71.5).
@@ -610,7 +606,6 @@ describe('the type', () => {
       '.home-note-sub: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
-      '.home-links dt: var(--size-2xs)',
       // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
       '.cond: var(--size-2xs)',
@@ -785,10 +780,12 @@ describe('the student faces', () => {
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
     // user's decision (67.2), with the drawn shape that stands in for a missing picture; and a new
-    // face the Mollulog preview leaves out, as a 미보유 card (93.4). Nothing else, and no other face.
+    // face the Mollulog preview leaves out, as a 미보유 card (93.4); and a not-owned student in the
+    // event page's bonus lists, the same look (90.3, user 2026-12-24). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
+      '.portrait.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic: grayscale(1) contrast(0.85)',
     ]);
@@ -3193,6 +3190,30 @@ describe('the shared tag tones', () => {
     ]);
   });
 
+  // 예정 (user 2026-12-25, "A 진한 태그", no glyph): the one solid state tag, the ink turned over.
+  it('draws 예정 as the ink turned over, the word at 9.6:1 or more', () => {
+    for (const [theme, plate, word] of [
+      ['light', '#2d4664', '#ffffff'],
+      ['dark', '#e5e8f3', '#0b1a2e'],
+    ] as const) {
+      expect(tokens(theme).get('--tag-soon')).toBe(plate);
+      expect(tokens(theme).get('--tag-soon-word')).toBe(word);
+      expect(contrast(word, plate), theme).toBeGreaterThanOrEqual(9.6);
+    }
+    expect(FALLBACK.get('--tag-soon')).toBe('#2d4664');
+    expect(FALLBACK.get('--tag-soon-word')).toBe('#ffffff');
+    expect([...onlyRule('.plate-tag.is-soon')]).toEqual([
+      ['--k', 'var(--tag-soon)'],
+      ['color', 'var(--tag-soon-word)'],
+    ]);
+    // In forced colours the word stays CanvasText, also inside a card link (not LinkText).
+    const forced = onlyRule('.plate-tag.is-soon', ['@media (forced-colors: active)']);
+    expect([...forced]).toEqual([['color', 'canvastext']]);
+    // No glyph, so the plain padding and the two shared heights.
+    expect(onlyRule('.plate-tag').get('height')).toBe('22px');
+    expect(onlyRule('.plate-tag.is-s').get('height')).toBe('18px');
+  });
+
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
     expect(onlyRule('.plate-tag.is-regular').get('--k')).toBe('var(--tag-regular)');
     expect(onlyRule('.plate-tag.is-plain').get('padding')).toBe('0 11px');
@@ -3813,5 +3834,70 @@ describe('the stepper keeps its own 36px plate beside the one control height (di
     ).toBe('10px');
     expect(onlyRule('.segments.is-plate.stepper > .segment::before').get('inset')).toBe('4px 3px');
     expect(onlyRule('.segments.is-plate.stepper > .segment').get('min-height')).toBe('36px');
+  });
+});
+
+// The 총력전·대결전 marker (direction.md 88.7): a word in the kind ink, not a tag.
+describe('the battle content kind word', () => {
+  /** A sRGB mix of #rrggbb [a] at [percent] over black. */
+  const overBlack = (a: string, percent: number) =>
+    `#${[1, 3, 5]
+      .map((at) => Math.round((Number.parseInt(a.slice(at, at + 2), 16) * percent) / 100))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')}`;
+
+  it.each([
+    ['total', '#d9486f', '#ff8fae'],
+    ['grand', '#6a4fe0', '#b6a4ff'],
+  ])(
+    'gives %s its ink at 4.5:1 on --paper, --fog and --ground in both themes',
+    (kind, light, dark) => {
+      expect(ROOT.get(`--kind-${kind}-ink`)).toBe(
+        `light-dark(color-mix(in srgb, ${light} 82%, #000), ${dark})`,
+      );
+      expect(onlyRule(`.k-${kind}`).get('--kw')).toBe(`var(--kind-${kind}-ink)`);
+      for (const [theme, ink] of [
+        ['light', overBlack(light, 82)],
+        ['dark', dark],
+      ] as const) {
+        for (const ground of ['--paper', '--fog', '--ground']) {
+          expect(
+            contrast(ink, tokens(theme).get(ground) ?? ''),
+            `${kind} ${theme} ${ground}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+
+  it('draws the word sm Bold in its ink on one line, with no ground', () => {
+    const word = onlyRule('.kind-word');
+    expect(word.get('color')).toBe('var(--kw)');
+    expect(word.get('font-size')).toBe('var(--size-sm)');
+    expect(word.get('font-weight')).toBe('700');
+    expect(word.get('white-space')).toBe('nowrap');
+    expect(word.has('background')).toBe(false);
+    expect(word.has('background-color')).toBe(false);
+  });
+
+  it('puts the 3×16px strip piece 6px before the word where there is no card edge', () => {
+    expect(onlyRule('.kind-word.has-piece').get('display')).toBe('inline-flex');
+    expect(onlyRule('.kind-word.has-piece').get('gap')).toBe('6px');
+    const piece = onlyRule('.kind-word.has-piece::before');
+    expect(piece.get('width')).toBe('3px');
+    expect(piece.get('height')).toBe('16px');
+    expect(piece.get('border-radius')).toBe('2px');
+    expect(piece.get('background')).toBe('var(--kc)');
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.kind-word', forced).get('color')).toBe('canvastext');
+    expect(onlyRule('.kind-word.has-piece::before', forced).get('border-left')).toBe(
+      '3px solid canvastext',
+    );
+  });
+
+  it('colours the 업데이트 소식 kind with the same ink, the other kinds as before', () => {
+    expect(onlyRule('.home-note-kind').get('color')).toBe(
+      'var(--kw, color-mix(in srgb, var(--kc) 35%, var(--ink)))',
+    );
   });
 });

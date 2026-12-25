@@ -33,6 +33,7 @@ import mollu.archive.schedule.ForecastGroup
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.PickupRunType
+import mollu.archive.schedule.RecollectMode
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleReason
 import mollu.archive.schedule.ScheduleRegion
@@ -887,6 +888,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     ScheduleRegion.entries,
                     EventRunType.entries,
                     PickupRunType.entries,
+                    // A 리콜렉트·앙코르 run's mode (plan 4.8).
+                    RecollectMode.entries,
                     DungeonType.entries,
                     // The pickup band's kind (design standard 43.5 item 6).
                     RecruitKind.entries,

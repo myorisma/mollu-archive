@@ -5,6 +5,7 @@ import {
   CAMPAIGN_AREA_LABELS,
   DRILL_NAMES,
   KIND_LABELS,
+  RECOLLECT_MODE_LABELS,
   TERRAIN_LABELS,
 } from './labels';
 import { mainStoryLabel } from './scheduleText';
@@ -27,6 +28,7 @@ const KIND_ORDER: readonly ScheduleKind[] = [
   'grand_assault',
   'multi_floor_raid',
   'pickup',
+  'recollect',
   'tactical_challenge',
   'campaign',
   'other',
@@ -47,7 +49,7 @@ export type NoteRow = {
   name: string | null;
   /** The quiet line under the name: the chapter title, or the terrain and armour. */
   sub: string | null;
-  /** A pickup's students, in the notice's order, each with its face address or null. */
+  /** A pickup's students or a 리콜렉트·앙코르 run's candidates, in the notice's order, each with its face address or null. */
   students: { id: number; name: string; imageUrl: string | null }[];
 };
 
@@ -104,6 +106,12 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
     students: [] as NoteRow['students'],
   };
   const boss = (key: string) => names.bosses.find((each) => each.key === key)?.name ?? key;
+  const students = (ids: readonly number[]) =>
+    ids.map((id) => ({
+      id,
+      name: names.students.find((each) => each.id === id)?.name ?? `학생 ${id}`,
+      imageUrl: item.faces.find((each) => each.id === id)?.imageUrl ?? null,
+    }));
   switch (entry.kind) {
     case 'event': {
       const name = names.events.find((each) => each.id === entry.eventId)?.name?.trim();
@@ -145,11 +153,13 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
       return {
         ...base,
         run: entry.runType === 'rerun' ? '복각' : '신규',
-        students: entry.studentIds.map((id) => ({
-          id,
-          name: names.students.find((each) => each.id === id)?.name ?? `학생 ${id}`,
-          imageUrl: item.faces.find((each) => each.id === id)?.imageUrl ?? null,
-        })),
+        students: students(entry.studentIds),
+      };
+    case 'recollect':
+      return {
+        ...base,
+        name: RECOLLECT_MODE_LABELS[entry.mode],
+        students: students(entry.studentIds),
       };
     case 'tactical_challenge':
       return { ...base, name: `시즌 ${entry.season}` };

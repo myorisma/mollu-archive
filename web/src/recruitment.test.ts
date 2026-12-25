@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecruitmentPeriodRecords, Student } from './api';
 import {
   addCopy,
+  type BannerType,
   bannerLabel,
   bannerStack,
   digitsOnly,
@@ -589,12 +590,33 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       }),
     );
     expect(tiles).toEqual([
-      { studentId: 7, kind: 'other', isNew: false },
-      { studentId: 8, kind: 'otherPickup', isNew: true },
-      { studentId: 101, kind: 'pickup', isNew: true },
-      { studentId: 7, kind: 'other', isNew: false },
-      { studentId: 101, kind: 'pickup', isNew: false },
+      { studentId: 7, kind: 'other', isNew: false, isFirst: false },
+      { studentId: 8, kind: 'otherPickup', isNew: true, isFirst: false },
+      { studentId: 101, kind: 'pickup', isNew: true, isFirst: true },
+      { studentId: 7, kind: 'other', isNew: false, isFirst: false },
+      { studentId: 101, kind: 'pickup', isNew: false, isFirst: false },
     ]);
+  });
+
+  it('marks 초회 on the first copy of each pickup, on every banner kind (spec 11.1)', () => {
+    const copy = (studentId: number, kind: 'pickup' | 'other') => ({
+      studentId,
+      kind,
+      pityTag: null,
+      tagSource: 'auto' as const,
+      isNew: false,
+    });
+    const students = [
+      copy(7, 'other'),
+      copy(101, 'pickup'),
+      copy(102, 'pickup'),
+      copy(101, 'pickup'),
+    ];
+    const firsts = (type: BannerType) =>
+      resultTiles(record({ banner: banner({ type }), students })).map((tile) => tile.isFirst);
+    for (const type of ['pickup', 'special_pickup', 'fes', 'recollect', 'encore'] as const) {
+      expect(firsts(type), type).toEqual([false, true, true, false]);
+    }
   });
 });
 
