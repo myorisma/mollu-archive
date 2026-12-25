@@ -276,6 +276,128 @@ for (const theme of THEMES) {
   });
 }
 
+test('a member sees the owned first in colour, then the 미보유 break and the rest in grey', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: {
+        displayName: '테스트선생',
+        role: 'member',
+        joinedAt: '2026-11-27T01:00:00Z',
+        identities: [{ provider: 'google' }],
+        namecardBackground: 'sky',
+        namecardLineMode: 'official',
+      },
+    }),
+  );
+  // 재화 1 lists IDs 10–16, bonus 20% down to 5%; the member owns 12 and 15.
+  await page.route('**/api/v1/me/students', (route) =>
+    route.fulfill({
+      json: {
+        students: [12, 15].map((studentId) => ({
+          studentId,
+          spec: { star: 3 },
+          updatedAt: '2026-12-01T00:00:00Z',
+        })),
+      },
+    }),
+  );
+  await page.goto('/stories/events/801');
+  const first = main(page).getByRole('region', { name: '재화 1' });
+  await expect(first.locator('.portrait')).toHaveCount(7);
+  // Each card as read: the whole name, the plate, and ", 미보유" last for a grey one.
+  const read = await first
+    .locator('.portrait')
+    .evaluateAll((cards) =>
+      cards.map((card) =>
+        [
+          card.querySelector('.portrait-name')?.getAttribute('title'),
+          card.querySelector('.ev-bonus')?.textContent,
+          card.lastElementChild?.matches('.visually-hidden')
+            ? card.lastElementChild.textContent
+            : '',
+        ].join(''),
+      ),
+    );
+  expect(read).toEqual([
+    '스나오오카미 시로코(라이딩)+15%',
+    '나+7.5%',
+    '쇼쿠호 미사키+20%, 미보유',
+    '미사카 미코토+17.5%, 미보유',
+    '하루카(수영복)+12.5%, 미보유',
+    '가짜 학생+10%, 미보유',
+    '다+5%, 미보유',
+  ]);
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const what = `owned ${width}`;
+    const look = await first.evaluate((section) => {
+      const list = section.querySelector('.portraits') as HTMLElement;
+      const items = [...list.children] as HTMLElement[];
+      const head = list.querySelector('.ev-missing-head') as HTMLElement;
+      const style = (element: Element | null) => (element ? getComputedStyle(element) : null);
+      const shape = (li: Element) => style(li.querySelector('.portrait-shape'))?.filter;
+      const plate = (li: Element) => {
+        const tag = li.querySelector('.ev-bonus > *');
+        const s = style(tag);
+        return s ? `${s.color} ${s.backgroundColor} ${s.filter} ${s.opacity}` : null;
+      };
+      const name = (li: Element) => style(li.querySelector('.portrait-name'))?.color;
+      // --ink-muted as the page computes it (the source line that showed it is gone, 90.1).
+      const probe = section.appendChild(document.createElement('span'));
+      probe.style.color = 'var(--ink-muted)';
+      const mutedRgb = getComputedStyle(probe).color;
+      probe.remove();
+      const owned = items[0] as HTMLElement;
+      const missing = items[3] as HTMLElement;
+      const headStyle = getComputedStyle(head);
+      return {
+        heads: list.querySelectorAll('.ev-missing-head').length,
+        headIndex: items.indexOf(head),
+        headHidden: head.getAttribute('aria-hidden'),
+        headText: head.textContent,
+        headFull: Math.abs(head.getBoundingClientRect().width - list.clientWidth) < 1,
+        headRule: `${headStyle.borderTopWidth} ${headStyle.borderTopStyle}`,
+        headWeight: headStyle.fontWeight,
+        headSize: headStyle.fontSize,
+        headColour: headStyle.color === mutedRgb,
+        // The break row starts a line of its own, under the owned run.
+        headBelow:
+          head.getBoundingClientRect().top >= owned.getBoundingClientRect().bottom - 1 &&
+          missing.getBoundingClientRect().top >= head.getBoundingClientRect().bottom,
+        ownedFilter: shape(owned),
+        missingFilter: shape(missing),
+        ownedName: name(owned) === mutedRgb,
+        missingName: name(missing) === mutedRgb,
+        samePlate: plate(owned) === plate(missing),
+      };
+    });
+    expect.soft(look, what).toEqual({
+      heads: 1,
+      headIndex: 2,
+      headHidden: 'true',
+      headText: '미보유',
+      headFull: true,
+      headRule: '1px solid',
+      headWeight: '700',
+      headSize: '14px',
+      headColour: true,
+      headBelow: true,
+      ownedFilter: 'none',
+      missingFilter: 'grayscale(1) contrast(0.85)',
+      ownedName: false,
+      missingName: true,
+      samePlate: true,
+    });
+    expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+    expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+    await expectNamesOneLine(page, what);
+  }
+});
+
 test('an unknown event goes home with the not-found notice', async ({ page }) => {
   await serve(page);
   await page.goto('/stories/events/999');

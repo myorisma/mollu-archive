@@ -42,6 +42,7 @@ export function StudentPortrait({
   size = 'normal',
   sticker = null,
   caption = null,
+  missing = false,
   rim = null,
 }: {
   name: string;
@@ -53,14 +54,19 @@ export function StudentPortrait({
   sticker?: ReactNode;
   /** Lines under the name (the home's birthday date and D-day, direction.md 62.4). */
   caption?: ReactNode;
+  /** Not in the member's 내 학생 (the event page, 90.3): the 미보유 look, and ", 미보유" read last. */
+  missing?: boolean;
   /** The 모집 유형's rim in place of the white-to-sky one (63.4 "Kind rim", 101). */
   rim?: Rim | null;
 }) {
   return (
-    <li className={`portrait portrait-${size}${rim ? ` is-rim-${rim}` : ''}`}>
+    <li
+      className={`portrait portrait-${size}${rim ? ` is-rim-${rim}` : ''}${missing ? ' is-missing' : ''}`}
+    >
       <PortraitPicture collectionUrl={collectionUrl} imageUrl={imageUrl} />
       <PortraitName name={name} />
       {caption}
+      {missing && <span className="visually-hidden">, 미보유</span>}
       {band && (
         <span className="portrait-badge">
           <span>{band}</span>
