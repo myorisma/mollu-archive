@@ -7,7 +7,6 @@ import { barLabel, kindTone, markLabel, shortName, timeline } from '../forecast'
 
 type Props = { items: ForecastItem[]; now: Date };
 
-
 /**
  * "8주 일정" with its span on the right, in a --paper box: six lanes (이벤트, 모집 (리콜렉트·앙코르 only), 메인 스토리, 총력전·대결전, 종합전술시험, 제약해제결전; names in a sticky column),
  * the weeks as columns headed by their Monday (the month at a month's first week), the bars with
