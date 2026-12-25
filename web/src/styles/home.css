@@ -1329,16 +1329,17 @@
   white-space: nowrap;
 }
 
-/* Breaks only between links, where a row does not fit (a 320 window). */
+/* Breaks only between links, where a row does not fit (a 320 window). The row starts 8px left, so
+   the first link of every line, a wrapped one too, puts its mark under the name. */
 .home-links-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 4px;
+  margin-left: -8px;
 }
 
-/* Every link, mark or text (74.4): 44px, xs Bold, the mark or icon then the word. The first one of
-   a row starts 8px left, so its mark lines up with the name above it. */
+/* Every link, mark or text (74.4): 44px, xs Bold, the mark or icon then the word. */
 .home-links a {
   display: inline-flex;
   align-items: center;
@@ -1349,10 +1350,6 @@
   font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
-}
-
-.home-links a:first-child {
-  margin-left: -8px;
 }
 
 /* Hover is a 10% --link ground on the box, never on the mark (74.2). */
