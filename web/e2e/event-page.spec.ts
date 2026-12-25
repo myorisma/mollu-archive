@@ -32,6 +32,7 @@ const stage = (kind: string, number: number, name: string | null, more = {}) => 
   armorTypes: ['light'],
   seconds: 75,
   turns: null,
+  starSeconds: null,
   ...more,
 });
 
@@ -69,9 +70,9 @@ const DETAIL = {
         ...(index % 4 === 3 && { armorTypes: ['heavy', 'light'], seconds: 360, turns: 3 }),
       }),
     ),
-    stage('challenge', 1, LONG_STAGE, { armorTypes: ['heavy', 'special'], seconds: 630, turns: 5 }),
+    stage('challenge', 1, LONG_STAGE, { armorTypes: ['heavy', 'special'], seconds: 630, turns: 5, starSeconds: 180 }),
     stage('challenge', 2, '가짜 챌린지', { seconds: null }),
-    stage('challenge', 3, null),
+    stage('challenge', 3, null, { starSeconds: 240 }),
   ],
 };
 
@@ -126,7 +127,9 @@ for (const theme of THEMES) {
     await expect(pickups.locator('.ev-pickup-line')).toHaveText(['2024년 3월 5일 ~ 3월 19일', '예상일본 서버 기준']);
     await expect(main.locator('.ev-bonus')).toHaveText(['+50%', '+30%', '+25%', '+22%', '+15%', '+10%']);
     await expect(main.locator('.ev-stage-name.is-number')).toHaveText(['퀘스트 7']);
-    await expect(main).not.toContainText('★');
+    // The ★ time only at a 챌린지 head with one (90.8), never on a 퀘스트.
+    await expect(main.locator('.ev-stage-list')).not.toContainText('★');
+    await expect(main.locator('.ev-head-star')).toHaveText(['별 조건: ★ 180초', '별 조건: ★ 240초']);
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
@@ -140,6 +143,29 @@ for (const theme of THEMES) {
       expect.soft(await columns(page, '.ev-halves'), `${what}: stage halves`).toBe(wide);
       // A long stage name keeps one line with "…" and its title.
       await expect.soft(main.locator('.ev-stage-name').nth(3)).toHaveAttribute('title', LONG_STAGE);
+      // The ★ sits on the long 챌린지 name line, in one line, inside the card.
+      expect.soft(await starPlace(page), `${what}: ★ at the head end`).toEqual({
+        sameLine: true,
+        oneLine: true,
+        inside: true,
+      });
     }
+  });
+}
+
+/** Where the first 챌린지 ★ sits against its name and card. */
+function starPlace(page: Page) {
+  return page.evaluate(() => {
+    const star = document.querySelector('.ev-head-star') as HTMLElement;
+    const name = star.parentElement?.querySelector('.ev-stage-title') as HTMLElement;
+    const card = star.closest('.ev-challenge') as HTMLElement;
+    const s = star.getBoundingClientRect();
+    const n = name.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    return {
+      sameLine: Math.abs(s.top - n.top) < 2,
+      oneLine: s.height < parseFloat(getComputedStyle(star).lineHeight) * 1.5,
+      inside: s.right <= c.right,
+    };
   });
 }

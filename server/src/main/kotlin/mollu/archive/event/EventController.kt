@@ -149,7 +149,19 @@ data class EventStageResponse(
     /** The goal (`ChallengeCondition`): seconds and turns; both null when the stage has none. */
     val seconds: Int?,
     val turns: Int?,
+    /** The 챌린지 ★ time (spec 7): the stored `StarCondition` `[seconds, 1]`; null on a 퀘스트 and on any other pair. */
+    val starSeconds: Int?,
 )
+
+/** [EventStageResponse.starSeconds] from the kind and the stored `star_condition`. */
+internal fun starSecondsOf(
+    kind: EventStageKind,
+    starCondition: List<Int?>?,
+): Int? =
+    starCondition
+        ?.takeIf { kind == EventStageKind.CHALLENGE && it.size == 2 && it[1] == 1 }
+        ?.first()
+        ?.takeIf { it > 0 }
 
 @Service
 class EventService(
@@ -273,8 +285,9 @@ class EventService(
             .where(s.EVENT_ID.eq(eventId))
             .fetch()
             .mapNotNull { row ->
+                val kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null
                 EventStageResponse(
-                    kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null,
+                    kind = kind,
                     number = row.number!!,
                     name = row.name.takeUnless { hidden },
                     level = row.level!!,
@@ -282,6 +295,7 @@ class EventService(
                     armorTypes = row.armorTypes!!.mapNotNull { it?.let(ArmorType::fromCode) },
                     seconds = row.challengeSeconds,
                     turns = row.challengeTurns,
+                    starSeconds = starSecondsOf(kind, row.starCondition?.toList()),
                 )
             }.sortedWith(compareBy({ it.kind.ordinal }, { it.number }))
     }

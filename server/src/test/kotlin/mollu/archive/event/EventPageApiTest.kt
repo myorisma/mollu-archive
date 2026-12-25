@@ -98,7 +98,7 @@ class EventPageApiTest {
             listOf(
                 stageResponse(EventStageKind.QUEST, 1, "가짜 퀘스트 하나", listOf(ArmorType.LIGHT), 75, null),
                 stageResponse(EventStageKind.QUEST, 2, "가짜 퀘스트 둘", listOf(ArmorType.HEAVY, ArmorType.LIGHT), 360, 3),
-                stageResponse(EventStageKind.CHALLENGE, 1, "가짜 챌린지", listOf(ArmorType.SPECIAL), null, null),
+                stageResponse(EventStageKind.CHALLENGE, 1, "가짜 챌린지", listOf(ArmorType.SPECIAL), null, null, 120),
             )
         assertEquals(stages, events.detail(844, now).stages)
 
@@ -122,6 +122,8 @@ class EventPageApiTest {
             jsonPath("$.stages[1].turns") { value(3) }
             jsonPath("$.stages[2].kind") { value("challenge") }
             jsonPath("$.stages[2].seconds") { doesNotExist() }
+            jsonPath("$.stages[2].starSeconds") { value(120) }
+            jsonPath("$.stages[0].starSeconds") { doesNotExist() }
         }
         mockMvc.get("/api/v1/events/846").andExpect {
             jsonPath("$.stages.length()") { value(1) }
@@ -203,7 +205,8 @@ class EventPageApiTest {
         armor: List<ArmorType>,
         seconds: Int?,
         turns: Int?,
-    ) = EventStageResponse(kind, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns)
+        starSeconds: Int? = null,
+    ) = EventStageResponse(kind, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns, starSeconds)
 
     private fun stage(
         id: Int,

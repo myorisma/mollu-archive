@@ -153,7 +153,7 @@ data class SchaleDbEventStage(
     val level: Int,
     val terrain: Terrain,
     val armorTypes: List<ArmorType>,
-    /** `StarCondition` as it is; null when it is not a list of whole numbers. Stored, not shown. */
+    /** `StarCondition` as it is; null when it is not a list of whole numbers. The API reads the 챌린지 ★ time from it. */
     val starCondition: List<Int>?,
     /** `ChallengeCondition` `Time` and `Turns`; null when absent. */
     val challengeSeconds: Int?,

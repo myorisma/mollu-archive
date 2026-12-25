@@ -114,8 +114,8 @@ function nameProps(stage: EventStage, className: string) {
 
 /**
  * 스테이지 (90.8): h2, then h3 퀘스트 and h3 챌린지 with their counts, side by side from 60rem of
- * content. A 퀘스트 is a row; a 챌린지 a card with an h4 and, until the guides are picked, the
- * "none yet" line. The h2 stays with one line when the event has no stage data.
+ * content. A 퀘스트 is a row; a 챌린지 a card with an h4, its ★ time at the head end when it has one,
+ * and, until the guides are picked, the "none yet" line. The h2 stays with one line when the event has no stage data.
  */
 export function EventStages({ stages }: { stages: readonly EventStage[] }) {
   const quests = stages.filter((stage) => stage.kind === 'quest');
@@ -162,6 +162,13 @@ export function EventStages({ stages }: { stages: readonly EventStage[] }) {
                         {stage.number}
                       </span>
                       <h4 {...nameProps(stage, 'ev-stage-title')}>{stage.name ?? stageNumberName(stage)}</h4>
+                      {stage.starSeconds != null && (
+                        <p className="ev-head-star">
+                          <span className="visually-hidden">별 조건: </span>
+                          <span aria-hidden="true">★&nbsp;</span>
+                          {stage.starSeconds}초
+                        </p>
+                      )}
                       <StageFacts stage={stage} />
                     </div>
                     <p className="ev-guides-none">아직 고른 공략 영상이 없어요.</p>
