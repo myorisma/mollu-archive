@@ -19,7 +19,7 @@ import {
   specForm,
   withoutGaps,
 } from '../../myStudents';
-import { starPress, weaponOff, weaponPress } from '../../myStudentsPicks';
+import { starPress, weaponPress } from '../../myStudentsPicks';
 import { useMediaQuery } from '../../navRail';
 import type { SpecPath } from '../../tactic/spec';
 import { storage } from '../../theme';
@@ -33,7 +33,7 @@ import { RemoveConfirm } from './RemoveConfirm';
 /** 「레벨·스킬·장비 더 보기」 is remembered per device (84.5, AI pick). */
 export const MORE_STORAGE_KEY = 'mollu-archive.my-students-more';
 
-/** The rows behind 「더 보기」 (84.5): 기본 (레벨, 인연), 스킬, 장비, 능력 개방; 전무 레벨 is up top. */
+/** The rows behind 「더 보기」 (84.5): 기본 (레벨, 인연), 스킬, 장비, 능력 개방. */
 const FOLD_GROUPS: readonly { head: string; columns: readonly SpecColumn[] }[] = [
   {
     head: '기본',
@@ -47,7 +47,6 @@ const FOLD_GROUPS: readonly { head: string; columns: readonly SpecColumn[] }[] =
 
 /** Letters from which the head name steps down from lg to sm (하나에(크리스마스) at 320). */
 const LONG_NAME = 8;
-const WEAPON_LEVEL: SpecColumn = { path: 'weaponLevel', head: '레벨', name: '전무 레벨' };
 const FOLDED = new Set<string>([
   ...FOLD_GROUPS.flatMap((group) => group.columns.map((column) => column.path)),
   'date',
@@ -62,9 +61,9 @@ function readMore(): boolean {
 }
 
 /**
- * A student's compact popup (direction.md 84.5): the face and the name, 성급 and 전무 as stars with
- * 전무 레벨, and 「레벨·스킬·장비 더 보기」 for the other values and 모집한 날. 저장 sends every value,
- * the folded ones too. Opened by the add of a grey card ([added]) it says so under the name, and
+ * A student's compact popup (direction.md 84.5): the face and the name, 성급 and 전무 as stars,
+ * and 「레벨·스킬·장비 더 보기」 for the other values and 모집한 날. 저장 sends every value,
+ * the folded ones and the 전무 레벨 without a field here too. Opened by the add of a grey card ([added]) it says so under the name, and
  * 「내 학생에서 빼기」 undoes the add at once; otherwise it asks first.
  */
 export function StudentEditDialog({
@@ -235,7 +234,6 @@ export function StudentEditDialog({
       );
     });
 
-  const weaponWhy = weaponOff(form);
   const star = form.star === '' ? 0 : form.star.startsWith('w') ? 5 : Number(form.star);
   const weapon = form.star.startsWith('w') ? Number(form.star.slice(1)) : 0;
 
@@ -280,7 +278,6 @@ export function StudentEditDialog({
                 kind="star"
                 count={5}
                 value={star}
-                off={null}
                 onPress={(n) => change(starPress(form, n))}
               />
             </div>
@@ -294,11 +291,8 @@ export function StudentEditDialog({
                 kind="weapon"
                 count={4}
                 value={weapon}
-                off={star === 5 ? null : '5성부터 입력할 수 있습니다.'}
                 onPress={(n) => change(weaponPress(form, n))}
               />
-              <div className="mys-pop-level">{field(WEAPON_LEVEL, weaponWhy, '전무')}</div>
-              {rowErrors('전무', [WEAPON_LEVEL])}
             </div>
             <button
               type="button"
@@ -398,7 +392,7 @@ export function StudentEditDialog({
 
 /**
  * A row of stars as a radio group (84.5): a press on the nth sets n, arrows move and pick, as the
- * editor's star picker. [off] says why it cannot be set now: drawn off, `aria-disabled`.
+ * editor's star picker.
  */
 function StarRow({
   label,
@@ -406,7 +400,6 @@ function StarRow({
   kind,
   count,
   value,
-  off,
   onPress,
 }: {
   label: string;
@@ -414,11 +407,9 @@ function StarRow({
   kind: 'star' | 'weapon';
   count: number;
   value: number;
-  off: string | null;
   onPress: (n: number) => void;
 }) {
   const sprites = useSprites();
-  const whyId = useId();
   const stars = useRef<(HTMLButtonElement | null)[]>([]);
   const tabStop = Math.max(value, 1) - 1;
   const sprite = kind === 'weapon' ? sprites.weapon : sprites.star;
@@ -437,15 +428,13 @@ function StarRow({
     event.preventDefault();
     stars.current[to[event.key]]?.focus();
     // A move picks, but never lowers by pressing the set star again.
-    if (off === null && to[event.key] + 1 !== value) onPress(to[event.key] + 1);
+    if (to[event.key] + 1 !== value) onPress(to[event.key] + 1);
   }
 
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      aria-disabled={off !== null || undefined}
-      aria-describedby={off === null ? undefined : whyId}
       className={`star-pick mys-pop-stars ${className}`}
       style={sprites.style}
       onKeyDown={onKeyDown}
@@ -471,22 +460,14 @@ function StarRow({
               .join(' ')}
             aria-checked={at + 1 === value}
             aria-label={kind === 'weapon' ? `전무 ${at + 1}` : `${at + 1}성`}
-            aria-disabled={off !== null || undefined}
             tabIndex={at === tabStop ? 0 : -1}
             data-at={at}
-            onClick={() => {
-              if (off === null) onPress(at + 1);
-            }}
+            onClick={() => onPress(at + 1)}
           >
             <i aria-hidden="true" />
           </button>
         ))}
       </span>
-      {off && (
-        <span id={whyId} hidden>
-          {off}
-        </span>
-      )}
     </div>
   );
 }

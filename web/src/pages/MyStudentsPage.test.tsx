@@ -498,6 +498,53 @@ describe('내 학생 (direction.md 67)', () => {
     ]);
   });
 
+  it('fills 성급 to ★5 at a 전무 star press, and clears 전무 when 성급 is lowered', async () => {
+    const server = serve([owned(10, { spec: { star: 3 } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    await click(screen.getByRole('button', { name: '아루, ★3' }));
+    const dialog = screen.getByRole('dialog', { name: '아루' });
+    const row = (name: string) => within(dialog).getByRole('radiogroup', { name });
+    const pressed = (name: string) =>
+      within(row(name)).queryByRole('radio', { checked: true })?.getAttribute('aria-label');
+    expect(row('전무').getAttribute('aria-disabled')).toBeNull();
+    await click(within(row('전무')).getByRole('radio', { name: '전무 2' }));
+    expect([pressed('성급'), pressed('전무')]).toEqual(['5성', '전무 2']);
+    await click(within(row('성급')).getByRole('radio', { name: '4성' }));
+    expect([pressed('성급'), pressed('전무')]).toEqual(['4성', undefined]);
+    await click(within(row('전무')).getByRole('radio', { name: '전무 1' }));
+    await click(within(dialog).getByRole('button', { name: '저장' }));
+    expect(puts(server).map((rows) => rows[0].spec)).toEqual([{ star: 5, weaponStar: 1 }]);
+  });
+
+  it('has no 전무 레벨 box in the popup, which still sends it until 전무 goes to none', async () => {
+    const server = serve([owned(10, { spec: { star: 5, weaponStar: 1, weaponLevel: 30 } })], {
+      'PUT /api/v1/me/students': (request) =>
+        Response.json({ students: (request.body as { students: MyStudent[] }).students }),
+    });
+    await open();
+    const card = () => screen.getByRole('button', { name: /^아루, / });
+    const dialog = () => screen.getByRole('dialog', { name: '아루' });
+    const save = () => click(within(dialog()).getByRole('button', { name: '저장' }));
+    await click(card());
+    await more(dialog());
+    expect(within(dialog()).queryByRole('textbox', { name: /전무 레벨/ })).toBeNull();
+    // The student's own 레벨 stays behind 「더 보기」.
+    expect(within(dialog()).getByRole('textbox', { name: '레벨' })).toBeTruthy();
+    await save();
+    await click(card());
+    await click(within(dialog()).getByRole('radio', { name: '전무 1' }));
+    await save();
+    expect(puts(server).map((rows) => rows[0].spec)).toEqual([
+      { star: 5, weaponStar: 1, weaponLevel: 30 },
+      { star: 5 },
+    ]);
+    await click(screen.getByRole('button', { name: '자세히' }));
+    expect(screen.getByRole('textbox', { name: '아루 전무 레벨' })).toBeTruthy();
+  });
+
   it('saves a star picked by a press that takes no focus (WebKit)', async () => {
     localStorage.setItem(VIEW_STORAGE_KEY, 'table');
     const server = serve([owned(10, { spec: { star: 3 } })], {
