@@ -1144,7 +1144,8 @@
 }
 
 .home-note-kind {
-  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  /* 총력전 and 대결전 take their kind ink (88.7); the other kinds the 35% mix. */
+  color: var(--kw, color-mix(in srgb, var(--kc) 35%, var(--ink)));
   font-size: var(--size-2xs);
   font-weight: 700;
   white-space: nowrap;

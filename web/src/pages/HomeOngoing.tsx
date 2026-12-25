@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState }
 import { Link } from 'react-router';
 import type { ForecastItem, HomeCampaign } from '../api';
 import { ExternalIcon } from '../components/icons';
+import { isRaidContent, KindWord } from '../components/KindWord';
 import { useFace } from '../components/StudentFace';
 import { RunTag, Tag } from '../components/Tag';
 import {
@@ -385,6 +386,17 @@ function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
   return <p className="home-slot-date" aria-hidden="true" />;
 }
 
+/** A slot's kind: 총력전 and 대결전 as their kind word (direction.md 88.7), the rest the shared tag. */
+function SlotKind({ kind }: { kind: ForecastItem['kind'] }) {
+  return isRaidContent(kind) ? (
+    <KindWord content={kind} />
+  ) : (
+    <Tag tone="info" look="soft" size="s">
+      {KIND_LABELS[kind]}
+    </Tag>
+  );
+}
+
 /**
  * One fixed slot (design 62.7): the date line, the kind tag ("예상" when not confirmed) and the
  * 미래시 card; 총력전 and 대결전 link to their filtered tactic list. With nothing running or next, a
@@ -405,9 +417,7 @@ function Slot({
       <li className={`${tone} is-empty`}>
         <SlotDate item={null} now={now} />
         <p className="future-kind">
-          <Tag tone="info" look="soft" size="s">
-            {KIND_LABELS[kind]}
-          </Tag>
+          <SlotKind kind={kind} />
         </p>
         <p className="home-slot-none">일정 없음</p>
       </li>
@@ -418,9 +428,7 @@ function Slot({
     <li className={tone}>
       <SlotDate item={item} now={now} />
       <p className="future-kind">
-        <Tag tone="info" look="soft" size="s">
-          {KIND_LABELS[kind]}
-        </Tag>
+        <SlotKind kind={kind} />
         {item.state === 'forecast' && <Guess />}
       </p>
       {!card && <SlotTbdBox item={item} />}

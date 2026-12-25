@@ -159,6 +159,9 @@ const EVENTS = /[\\/]events\.spec\.ts$/;
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;
 
+/** The 총력전·대결전 kind word (direction.md 88.7): one line in its ink, in WebKit too. */
+const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;
+
 /** 보스 스킬 (direction.md 88.6): a description wraps by the engine's own line breaking. */
 const BOSS_SKILLS = /[\\/]raid-skills\.spec\.ts$/;
 
@@ -224,6 +227,7 @@ export default defineConfig({
         TAG_COLOURS,
         NEWS_TAG,
         COUPONS,
+        KIND_WORD,
         EVENTS,
         BOSS_SKILLS,
         RAID_DATES,
