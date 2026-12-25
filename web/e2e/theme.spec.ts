@@ -145,7 +145,7 @@ test('the built style sheet keeps light-dark() and the fallback for browsers wit
   expect(css).not.toContain('--lightningcss-');
 
   // The fallback arrives whole, as the browser has read it: every light-dark() token of :root is
-  // in it again, and it keeps the page light. styles.test.ts checks the values in the source.
+  // in it again, and it keeps the page light. styles/tokens.test.ts checks the values in the source.
   const parsed = await page.evaluate(() => {
     const topLevel = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
     const styleRules = (rules: CSSRule[]) =>

@@ -416,6 +416,44 @@ test('the list shows the stacks, 통계, the setting and the cards, names on one
   await expect(main.getByRole('article')).toHaveCount(1);
 });
 
+test('a two-pickup card title is cut with … on a phone, and nothing scrolls sideways', async ({
+  page,
+}) => {
+  await signUp(page, MEMBER_SUBJECT, '모집회원');
+  const pickups = [
+    { id: 90_901, name: '긴이름시험학생(크리스마스)', collectionUrl: ART },
+    { id: 90_902, name: '아주긴이름시험학생(수영복)', collectionUrl: ART },
+  ];
+  await serve(page, {
+    more: pickups.map((each) => student(each.id, each.name)),
+    records: [record(banner(9, '', { pickups }))],
+  });
+  await page.goto('/me/recruitment');
+  const name = pickups.map((each) => each.name).join(' & ');
+  const card = page.getByRole('main').getByRole('article', { name });
+  const title = card.getByRole('heading', { name });
+  await expect(title).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    // Not scrollWidth - clientWidth on the page: Chromium's scrollbar gutter hides up to 15px.
+    const sideways = await page.evaluate(() => {
+      window.scrollTo(9999, window.scrollY);
+      const x = window.scrollX;
+      window.scrollTo(0, window.scrollY);
+      return x;
+    });
+    expect.soft(sideways, `${width}: no sideways scroll`).toBe(0);
+    const over = await card.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect.soft(over, `${width}: the card holds its content`).toBe(0);
+    await expect.soft(title).toHaveCSS('white-space', 'nowrap');
+    await expect.soft(title).toHaveCSS('text-overflow', 'ellipsis');
+    const cut = await title.evaluate((element) => element.scrollWidth > element.clientWidth);
+    expect.soft(cut, `${width}: the long name is cut`).toBe(true);
+    await expectOneLine(page, `${width}`);
+  }
+});
+
 test('an empty list offers 첫 기록하기', async ({ page }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   await serve(page, { empty: true });
