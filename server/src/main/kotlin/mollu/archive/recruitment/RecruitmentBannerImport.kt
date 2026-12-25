@@ -31,8 +31,8 @@ data class RecruitmentBannerRow(
      * False: not read yet. File data only; [RecruitmentEventFill] carries a checked event to the database.
      */
     val eventChecked: Boolean = false,
-    /** The period's pool (plan 3.1): absent, the usual one; a 리콜렉트 or 앙코르 run its own. */
-    val pool: RecruitmentPool = RecruitmentPool.MAIN,
+    /** The period's pool (plan 3.1); it follows [type], so a given one that disagrees refuses the file. */
+    val pool: RecruitmentPool? = null,
 ) {
     fun toInput() = RecruitmentBannerInput(start, end, type, rerun, event, students, scope, source)
 }

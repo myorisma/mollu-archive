@@ -21,6 +21,17 @@ enum class RecruitmentPool(
     MAIN("main"),
     RECOLLECT("recollect"),
     ENCORE("encore"),
+    ;
+
+    companion object {
+        /** A 리콜렉트 or 앙코르 banner's own pool; every other type the usual one. */
+        fun of(type: BannerType): RecruitmentPool =
+            when (type) {
+                BannerType.RECOLLECT -> RECOLLECT
+                BannerType.ENCORE -> ENCORE
+                else -> MAIN
+            }
+    }
 }
 
 /** `recruitment_banners.stack_scope`: 통상 스택, 한정 스택 or none (glossary). */

@@ -38,7 +38,7 @@ class RecruitmentBanners(
         records.lockBannersForChange()
         validate(input)
         check(existing(input) == null, RecruitmentError.BANNER_EXISTS)
-        val id = write(null, input, input.stackScope ?: defaultScope(input.type), RecruitmentPool.MAIN)
+        val id = write(null, input, input.stackScope ?: defaultScope(input.type))
         records.recalculateMembers(id, listOf(scopeOf(id)))
         return banner(id)
     }
@@ -60,8 +60,7 @@ class RecruitmentBanners(
                 !dsl.fetchExists(RECRUITMENT_RECORDS, RECRUITMENT_RECORDS.BANNER_ID.eq(id)),
             RecruitmentError.RECORDS_ACROSS_RULE_CHANGE,
         )
-        val pool = dsl.fetchValue(RECRUITMENT_PERIODS.POOL, RECRUITMENT_PERIODS.ID.eq(before.periodId))!!
-        write(id, input, input.stackScope ?: before.stackScope, codeValueOf<RecruitmentPool>(pool)!!)
+        write(id, input, input.stackScope ?: before.stackScope)
         moveExchanges(before.periodId, banner(id).periodId)
         // Overrides of members left with no record there go (plan 5.7 P7); the moved records count in the new period.
         records.dropSplitsWithoutRecords(before.periodId)
@@ -86,6 +85,9 @@ class RecruitmentBanners(
             } catch (e: RecruitmentException) {
                 throw IllegalArgumentException("${row.source} ${row.students}: ${e.error.code}", e)
             }
+            require(row.pool == null || row.pool == RecruitmentPool.of(row.type)) {
+                "${row.source} ${row.students}: pool ${row.pool?.code} does not match type ${row.type.code}"
+            }
         }
         val loaded =
             dsl
@@ -97,7 +99,7 @@ class RecruitmentBanners(
         require(added.distinctBy { it.source to it.students.first() }.size == added.size) {
             "two rows of one notice have the same first pickup student"
         }
-        added.forEach { write(null, it.toInput(), it.scope ?: defaultScope(it.type), it.pool) }
+        added.forEach { write(null, it.toInput(), it.scope ?: defaultScope(it.type)) }
         records.recalculateMembers(null, StackScope.entries)
         return added.size to rows.size - added.size
     }
@@ -140,12 +142,11 @@ class RecruitmentBanners(
         id: Long?,
         input: RecruitmentBannerInput,
         scope: StackScope,
-        pool: RecruitmentPool,
     ): Long {
         val now = clock.now().atOffset(ZoneOffset.UTC)
         val values =
             mapOf(
-                RECRUITMENT_BANNERS.PERIOD_ID to period(input, pool),
+                RECRUITMENT_BANNERS.PERIOD_ID to period(input, RecruitmentPool.of(input.type)),
                 RECRUITMENT_BANNERS.TYPE to input.type.code,
                 RECRUITMENT_BANNERS.RERUN to input.rerun,
                 RECRUITMENT_BANNERS.EVENT_ID to input.eventId,
