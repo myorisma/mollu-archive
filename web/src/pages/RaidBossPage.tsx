@@ -5,23 +5,8 @@ import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { Toggles } from '../components/list/FilterPanel';
 import { BossSeasons } from '../components/raids/BossSeasons';
 import { Tag } from '../components/Tag';
-import {
-  ARMOR_TYPE_LABELS,
-  BOSS_ATTACK_COLORS,
-  BOSS_ATTACK_LABELS,
-  CONTENT_LABELS,
-  DIFFICULTY_LABELS,
-  TERRAIN_LABELS,
-  TYPE_COLORS,
-} from '../labels';
-import {
-  bossTacticsHref,
-  difficultyRows,
-  RAIDS_PATH,
-  type RaidContent,
-  raidRows,
-  secondsText,
-} from '../raids';
+import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
+import { bossTacticsHref, RAIDS_PATH, type RaidContent, raidRows } from '../raids';
 import { describeSkill } from '../studentDetail';
 import { bossPictures } from '../tactic/editor/preview';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -30,20 +15,11 @@ import { RaidCardView } from './FuturePage';
 import { type RaidData, RaidsFailed, useRaidData } from './RaidsPage';
 import { TypeBadge } from './StudentDetailPage';
 
-/** "—" for the eye, "없음" for a screen reader (rules §12). */
-function None() {
-  return (
-    <>
-      <span aria-hidden="true">—</span>
-      <span className="visually-hidden">없음</span>
-    </>
-  );
-}
-
 /**
- * `/raids/{bossKey}`, one boss of 시즌·보스 정보 (spec 7, direction.md 88.3; beta): the head card,
- * the facts, the 난이도 table, the boss skills (88.6; spec 11.1 "Exception: boss skill text") and
- * the boss's seasons. No profile or rules text (spec 11.1). An unknown key stays at its address with "없는 보스입니다.".
+ * `/raids/{bossKey}`, one boss of 시즌·보스 정보 (spec 7, direction.md 88.3, 88.6; beta): the title
+ * row, the head card, the facts, the boss skills (spec 11.1 "Exception: boss skill text") and the
+ * boss's seasons. No profile or rules text (spec 11.1). An unknown key stays at its address with
+ * "없는 보스입니다.".
  */
 export function RaidBossPage({ bossKey }: { bossKey: string }) {
   const [reloads, setReloads] = useState(0);
@@ -142,8 +118,6 @@ function BossView({
     now,
     data.forecast,
   ).filter((row) => content === null || row.season.content === content);
-  const rows = difficultyRows(boss);
-  const timed = boss.battleSeconds.length > 0;
   const contents = (Object.keys(CONTENT_LABELS) as RaidContent[]).filter((each) =>
     each === 'total_assault' ? boss.supportsTotalAssault : boss.supportsGrandAssault,
   );
@@ -152,11 +126,19 @@ function BossView({
     <div className="raids">
       <title>{`${boss.name} · 몰루 아카이브`}</title>
       {back}
+      {/* The h1 and the beta tag in a title row above the card, full width (88.6). */}
+      <div className="raid-title">
+        <h1 ref={heading} tabIndex={-1} title={boss.name}>
+          {boss.name}
+        </h1>
+        <Tag tone="info" look="soft" size="s">
+          beta
+        </Tag>
+      </div>
       <div className="raid-boss">
         <div ref={setSide} className={fits ? 'raid-side is-sticky' : 'raid-side'}>
           <div className="raid-head">
             <RaidCardView
-              heading={heading}
               card={{
                 tone: 'boss',
                 name: boss.name,
@@ -215,23 +197,6 @@ function BossView({
                 ))}
               </ul>
             </dd>
-            <dt>최고 난이도</dt>
-            <dd className="raid-inline raid-max">
-              <span>
-                한국{' '}
-                <b>
-                  {boss.maxDifficultyGlobal ? (
-                    DIFFICULTY_LABELS[boss.maxDifficultyGlobal]
-                  ) : (
-                    <None />
-                  )}
-                </b>
-              </span>
-              <span>
-                일본{' '}
-                <b>{boss.maxDifficultyJp ? DIFFICULTY_LABELS[boss.maxDifficultyJp] : <None />}</b>
-              </span>
-            </dd>
           </dl>
           <p className="raid-boss-tactics">
             <Link className="text-action" to={bossTacticsHref(boss.key)}>
@@ -258,70 +223,6 @@ function BossView({
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-          {rows.length > 0 && (
-            <section className="surface raid-difficulties">
-              <h2>난이도</h2>
-              <table className="raid-table">
-                <thead>
-                  <tr>
-                    <th scope="col">난이도</th>
-                    <th scope="col">공격 타입</th>
-                    {timed && <th scope="col">제한 시간</th>}
-                    <th scope="col">한국</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.difficulty}>
-                      <th scope="row">{DIFFICULTY_LABELS[row.difficulty]}</th>
-                      <td>
-                        {row.attackType ? (
-                          <ul className="raid-inline">
-                            <TypeBadge
-                              color={BOSS_ATTACK_COLORS[row.attackType]}
-                              icon={icons?.type.attack ?? null}
-                              word={BOSS_ATTACK_LABELS[row.attackType]}
-                              hidden="공격 타입 "
-                            />
-                          </ul>
-                        ) : (
-                          <None />
-                        )}
-                      </td>
-                      {timed && (
-                        <td>{row.seconds === null ? <None /> : secondsText(row.seconds)}</td>
-                      )}
-                      <td>
-                        {row.openInKorea ? (
-                          <>
-                            <svg
-                              className="raid-check"
-                              viewBox="0 0 12 12"
-                              width="16"
-                              height="16"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d="M1.5 6.5 4.5 9.5 10.5 2.5"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.6"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
-                            <span className="visually-hidden">한국 서버 열림</span>
-                          </>
-                        ) : (
-                          <None />
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </section>
           )}
           <section className="raid-seasons">
