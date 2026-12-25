@@ -71,7 +71,7 @@ Gradle is not installed separately: `server\gradlew.bat` fetches it.
 | `mollu test` | Server tests and web unit tests |
 | `mollu e2e` | Builds the JAR, starts it and runs the Playwright browser tests on free ports, with a schema of their own in the test database, so several checkouts can run them at once. Runs Chromium and WebKit. Install the browsers once with `npx playwright install chromium firefox webkit` in `web` |
 | `mollu e2e-release` | The same browser tests with Firefox too (`MOLLU_E2E_FIREFOX=1`). Run it once before each `develop` → `main` release |
-| `mollu check` | Full check: server lint and tests, generated files up to date, web lint, type check, production build and unit tests. Run it before opening a pull request |
+| `mollu check` | Full check: generated files up to date, web lint and type check, then server lint and tests, web production build and unit tests. Run it before opening a pull request |
 | `mollu generate` | Regenerates `server/openapi/openapi.json` and `web/src/generated/api.d.ts`; commit both when the API types change |
 | `mollu format` | Formats server (ktlint) and web (Biome) code |
 | `mollu build` / `mollu run` | Builds the JAR with the web app inside, and runs it at http://localhost:8080 |
