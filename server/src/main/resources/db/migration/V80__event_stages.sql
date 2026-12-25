@@ -29,6 +29,12 @@ create table event_stages (
 
 create index event_stages_event_idx on event_stages (event_id);
 
+-- The ignore comments: jOOQ generates code from these files and its parser reads `level` here as
+-- its LEVEL keyword. A check adds no column, so the generated code loses nothing.
+/* [jooq ignore start] */
+alter table event_stages add constraint event_stages_level_check check (level > 0);
+/* [jooq ignore stop] */
+
 -- The takedown scope of the stage names (spec 11.1): with the row on, the import writes no names,
 -- clears the stored ones, and the API gives null.
 alter table operation_flags drop constraint operation_flags_scope_check;
