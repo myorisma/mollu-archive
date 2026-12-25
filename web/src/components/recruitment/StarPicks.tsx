@@ -8,6 +8,7 @@ import { useIcons } from '../GameIcons';
 import { useFace } from '../StudentFace';
 import { PortraitName, PortraitPicture } from '../StudentPortrait';
 import { Tag } from '../Tag';
+import { FirstMark } from './FirstMark';
 
 /** The status line before a name is typed (direction.md 94.1). */
 export const PICKUP_STATUS = '이 배너의 픽업 학생이에요. 다른 학생은 이름을 적어 찾아요.';
@@ -134,6 +135,10 @@ export function StarPicks({
         {picks.map((pick, index) => {
           const known = byId.get(pick.studentId);
           const name = nameOf(pick.studentId);
+          // 초회 (spec 11.1): the first copy of this banner's pickup.
+          const first =
+            pick.kind === 'pickup' &&
+            picks.findIndex((each) => each.studentId === pick.studentId) === index;
           return (
             <li
               // biome-ignore lint/suspicious/noArrayIndexKey: one tile per copy; copies repeat a student
@@ -146,6 +151,7 @@ export function StarPicks({
                   픽업
                 </span>
               )}
+              {first && <FirstMark silent />}
               <button
                 type="button"
                 className="rr-tile portrait portrait-list"
@@ -156,8 +162,8 @@ export function StarPicks({
               >
                 <PortraitPicture collectionUrl={known?.collectionUrl} imageUrl={known?.imageUrl} />
                 <PortraitName name={name} silent />
-                {/* One hidden block reads "{name} New, 한 명 빼기": the visible name first (WCAG 2.5.3). */}
-                <span className="visually-hidden">{`${name}${pick.isNew ? ' New' : ''}, 한 명 빼기`}</span>
+                {/* One hidden block reads "{name} New 초회, 한 명 빼기": the visible name first (WCAG 2.5.3). */}
+                <span className="visually-hidden">{`${name}${pick.isNew ? ' New' : ''}${first ? ' 초회' : ''}, 한 명 빼기`}</span>
               </button>
               {/* The keys toggle New on the tile (N), so the corner is the pointer's only. */}
               <button

@@ -519,6 +519,120 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
+  describe('the 초회 mark (spec 11.1, direction.md 103)', () => {
+    const firstCopyRecords = [
+      record({
+        banner: banner({ id: 1, recorded: true, event: EVENT }),
+        students: [copy(101, 'pickup', true), copy(7, 'other'), copy(101, 'pickup')],
+        star3Count: 3,
+      }),
+      record({
+        banner: banner({
+          id: 4,
+          recorded: true,
+          type: 'recollect',
+          stackScope: 'none',
+          pickups: [{ id: 7, name: '코토네' }],
+        }),
+        students: [copy(7, 'pickup'), copy(7, 'pickup')],
+        star3Count: 2,
+      }),
+      record({
+        banner: banner({
+          id: 6,
+          recorded: true,
+          type: 'encore',
+          stackScope: 'none',
+          pickups: [{ id: 7, name: '코토네' }],
+        }),
+        students: [copy(101, 'other'), copy(7, 'pickup')],
+        star3Count: 2,
+      }),
+    ];
+    const serveFirst = (first: string | null) =>
+      serve({
+        'GET /api/v1/me/recruitment': () =>
+          Response.json(list({ periods: [{ ...list().periods[0], records: firstCopyRecords }] })),
+        'GET /api/v1/icons': () =>
+          Response.json({
+            terrain: {},
+            type: {},
+            class: {},
+            role: {},
+            tacticRole: {},
+            card: {},
+            common: {},
+            block: {},
+            button: {},
+            spec: {},
+            startSkill: {},
+            comingSoon: {},
+            gacha: { first },
+          }),
+      });
+    const tilesOf = (id: number) => [
+      ...(document.getElementById(`record-${id}`) as HTMLElement).querySelectorAll(
+        '.rr-stars > li',
+      ),
+    ];
+    // The tile's hidden words as a reader takes them: the name, New and 초회.
+    const readOf = (tile: Element) =>
+      [...tile.querySelectorAll('.visually-hidden')].map((each) => each.textContent).join(', ');
+
+    it('marks the first copy of the pickup "{이름}, New, 초회", the later copy and others not', async () => {
+      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      await open('/me/recruitment');
+      const [first, other, second] = tilesOf(1);
+      expect(readOf(first)).toBe('학생가(수영복), New, 초회');
+      const picture = first.querySelector('.first-mark img');
+      expect(picture?.getAttribute('src')).toBe('/images/ui/gacha/first-0123456789ab.png');
+      expect(picture?.getAttribute('alt')).toBe('');
+      expect(picture?.getAttribute('aria-hidden')).toBe('true');
+      expect([picture?.getAttribute('width'), picture?.getAttribute('height')]).toEqual([
+        '22',
+        '23',
+      ]);
+      expect(first.querySelector('.first-mark')?.hasAttribute('title')).toBe(false);
+      // After New's hidden word and before Pick Up!.
+      const order = [...first.querySelectorAll('.visually-hidden, .first-mark, .rr-pu')];
+      expect(order.map((each) => each.className)).toEqual([
+        // The costume name's hidden whole name, then New's word.
+        'visually-hidden',
+        'visually-hidden',
+        'first-mark',
+        'visually-hidden',
+        'rr-pu is-text pickup-word slant',
+      ]);
+      expect(other.querySelector('.first-mark')).toBeNull();
+      expect(second.querySelector('.first-mark')).toBeNull();
+      // 리콜렉트 and 앙코르 carry it too, on the pickup's first copy only.
+      const marked = (id: number) =>
+        tilesOf(id).map((tile) => tile.querySelector('.first-mark') !== null);
+      expect(marked(4)).toEqual([true, false]);
+      expect(marked(6)).toEqual([false, true]);
+    });
+
+    it('draws our own mark when there is no picture or it fails to load', async () => {
+      serveFirst(null);
+      await open('/me/recruitment');
+      const mark = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
+      expect(mark.querySelector('img')).toBeNull();
+      expect(mark.querySelector('svg.first-mark-drawn')?.getAttribute('aria-hidden')).toBe('true');
+      expect(readOf(tilesOf(1)[0])).toBe('학생가(수영복), New, 초회');
+      cleanup();
+
+      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      await open('/me/recruitment');
+      const picture = tilesOf(1)[0].querySelector('.first-mark img') as HTMLElement;
+      await act(async () => {
+        fireEvent.error(picture);
+      });
+      const failed = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
+      expect(failed.querySelector('img')).toBeNull();
+      expect(failed.querySelector('svg.first-mark-drawn')).not.toBeNull();
+    });
+  });
+
   it('shows each ★3 copy as its own portrait in the saved order, with Pick Up! and no ×n (85.3)', async () => {
     serveCards();
     await open('/me/recruitment');
@@ -1169,7 +1283,7 @@ describe('the form', () => {
     expect(optionNames()).toEqual(['두폼가이 배너 픽업']);
     await click(screen.getByRole('option'));
     await add('두폼가');
-    const chosen = screen.getAllByRole('button', { name: '두폼가 New, 한 명 빼기' });
+    const chosen = screen.getAllByRole('button', { name: /^두폼가 New( 초회)?, 한 명 빼기$/ });
     expect(chosen.map((tile) => tile.closest('li')?.className)).toEqual([
       'rr-pick rr-spick-pickup',
       'rr-pick rr-spick-pickup',
@@ -1317,7 +1431,8 @@ describe('the form, after review', () => {
     await type('청휘석', '1');
     await add('코토네');
     const chosen = () =>
-      screen.getByRole('button', { name: /^코토네( New)?, 한 명 빼기$/ }).closest('li')?.className;
+      screen.getByRole('button', { name: /^코토네( New)?( 초회)?, 한 명 빼기$/ }).closest('li')
+        ?.className;
     expect(chosen()).toContain('rr-spick-pickup');
     await click(screen.getByRole('button', { name: '바꾸기' }));
     await click(screen.getAllByRole('radio')[2]);
@@ -1651,7 +1766,9 @@ describe('the form, live (63.6)', () => {
     });
     await open('/me/recruitment/1');
     // Only 코토네, another banner's pickup: this banner's pickup was not obtained (k = 0).
-    await click(screen.getByRole('button', { name: /^학생가\(수영복\)( New)?, 한 명 빼기$/ }));
+    await click(
+      screen.getByRole('button', { name: /^학생가\(수영복\)( New)?( 초회)?, 한 명 빼기$/ }),
+    );
     await add('코토네');
     const result = document.querySelector('.rr-result-box');
     expect(result?.textContent).toContain('픽업 못 얻음');

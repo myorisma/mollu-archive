@@ -373,6 +373,9 @@
   /* The red danger button's word (direction.md 5.2 "Four colours by role"): dark red-brown in both
      themes, as the plate is; 5.53:1 on the plate, 5.19:1 or more over the pattern. */
   --danger-ink: #4a0b03;
+  /* The drawn 초회 mark's circle (direction.md 103): one value in both themes, as it sits on the
+     portrait; the white hand is 4.60:1 on it. */
+  --first-mark: #d6336f;
   /* The edit bar (direction.md 5.8 "Edit bar buttons"): the line between 공유 설정 and 미리보기 on
      their joined plate (3.33:1 or more on the light plate, 3.71:1 on the dark one), a half's hover
      fill and pressed shade, and 저장's yellow edge, 3.15:1 on light paper. */

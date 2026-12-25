@@ -1810,6 +1810,7 @@ export interface components {
             url: string;
         };
         GachaIcons: {
+            first?: string | null;
             new?: string | null;
             pickup?: string | null;
         };
