@@ -275,3 +275,79 @@ test('both pages fit with forced colours and reduced motion', async ({ page }) =
     await expectFits(page, 1440, `${path} forced colours`);
   }
 });
+
+test("the boss page's 콘텐츠 toggles are in the system colours in forced dark", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+  await serve(page);
+  await page.goto('/raids/kaiten');
+  const toggles = main(page).getByRole('group', { name: '콘텐츠' }).getByRole('button');
+  await toggles.first().click();
+  await expect(toggles.first()).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(0, 0);
+  const seen = await toggles.evaluateAll(([pressed, other]) => {
+    const system = (name: string) => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.color = name;
+      const value = getComputedStyle(probe).color;
+      probe.remove();
+      return value;
+    };
+    const style = (element: Element | null | undefined, pseudo?: string) =>
+      getComputedStyle(element as Element, pseudo);
+    const plate = style(pressed?.parentElement, '::before');
+    return {
+      got: {
+        plate: plate.backgroundColor,
+        border: `${plate.borderTopWidth} ${plate.borderTopStyle} ${plate.borderTopColor}`,
+        pressedWord: style(pressed).color,
+        pressedFill: style(pressed, '::before').backgroundColor,
+        otherWord: style(other).color,
+        adjust: [style(pressed).forcedColorAdjust, style(other).forcedColorAdjust],
+      },
+      want: {
+        plate: system('Canvas'),
+        border: `1px solid ${system('CanvasText')}`,
+        pressedWord: system('HighlightText'),
+        pressedFill: system('Highlight'),
+        otherWord: system('CanvasText'),
+        // Not auto: that paints a backplate behind each word, over the Highlight fill.
+        adjust: ['none', 'none'],
+      },
+    };
+  });
+  expect(seen.got).toEqual(seen.want);
+});
+
+test("the boss page's 콘텐츠 toggles keep 12px beside each word at 320, on one line", async ({
+  page,
+}) => {
+  await serve(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/raids/kaiten');
+  const toggles = main(page).getByRole('group', { name: '콘텐츠' }).getByRole('button');
+  await expect(toggles).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+  const words = await toggles.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const word = range.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      return {
+        lines: range.getClientRects().length,
+        left: word.left - box.left,
+        right: box.right - word.right,
+      };
+    }),
+  );
+  for (const word of words) {
+    expect(word.lines).toBe(1);
+    expect(word.left).toBeGreaterThanOrEqual(11.9);
+    expect(word.right).toBeGreaterThanOrEqual(11.9);
+    // Natural width, not a stretched equal column.
+    expect(word.left).toBeLessThanOrEqual(13);
+    expect(word.right).toBeLessThanOrEqual(13);
+  }
+});

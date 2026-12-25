@@ -448,6 +448,14 @@
     border: 2px solid Highlight;
   }
 
+  /* The toggle's plate states its Canvas: the light --sub-plate, where it is not repainted, loses
+     the CanvasText words. */
+  .segments.is-plate::before {
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  /* none, not auto: auto paints a backplate behind each word, over the pressed Highlight. */
   .segments.is-plate > .segment {
     forced-color-adjust: none;
     color: CanvasText;
