@@ -141,7 +141,7 @@ const val CURRENCIES_SCOPE = "currencies"
 /** The [GAME_TEXT_HIDDEN] scope of the boss skill names and descriptions (V75; spec 11.1). */
 const val BOSS_SKILLS_SCOPE = "boss_skills"
 
-/** The [GAME_TEXT_HIDDEN] scope of the event stage names (V76; spec 11.1). */
+/** The [GAME_TEXT_HIDDEN] scope of the event stage names (V79; spec 11.1). */
 const val EVENT_STAGES_SCOPE = "event_stages"
 
 /** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
