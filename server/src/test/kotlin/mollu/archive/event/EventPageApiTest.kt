@@ -79,13 +79,14 @@ class EventPageApiTest {
         // (the stage is served with its known armour only).
         dsl.execute(
             "insert into event_stages (stage_id, event_id, kind, number, stage_label, area, level, terrain, " +
-                "armor_types, other_armor, updated_at) values " +
-                "(9010304, 844, 'challenge', null, 'EX', null, 23, 'outdoor', '{light}', '{}', now()), " +
-                "(9017302, 844, 'challenge', null, null, 3, 23, 'outdoor', '{light}', '{}', now()), " +
-                "(9017301, 844, 'challenge', null, null, 3, 23, 'outdoor', '{light}', '{}', now()), " +
-                "(9010205, 844, 'challenge', 5, null, null, 23, 'outdoor', '{normal,light}', '{}', now()), " +
-                "(9010206, 844, 'challenge', 6, null, null, 23, 'outdoor', '{}', '{}', now()), " +
-                "(9010207, 844, 'challenge', 7, null, null, 23, 'outdoor', '{light}', '{Paper}', now())",
+                "armor_types, other_armor, star_condition, updated_at) values " +
+                // The Ex stage has a ★ time; a field stage shows none even with one.
+                "(9010304, 844, 'challenge', null, 'EX', null, 23, 'outdoor', '{light}', '{}', '{90,1}', now()), " +
+                "(9017302, 844, 'challenge', null, null, 3, 23, 'outdoor', '{light}', '{}', null, now()), " +
+                "(9017301, 844, 'challenge', null, null, 3, 23, 'outdoor', '{light}', '{}', '{60,1}', now()), " +
+                "(9010205, 844, 'challenge', 5, null, null, 23, 'outdoor', '{normal,light}', '{}', null, now()), " +
+                "(9010206, 844, 'challenge', 6, null, null, 23, 'outdoor', '{}', '{}', null, now()), " +
+                "(9010207, 844, 'challenge', 7, null, null, 23, 'outdoor', '{light}', '{Paper}', null, now())",
         )
     }
 
@@ -126,6 +127,7 @@ class EventPageApiTest {
                     listOf(EventStageArmor.SPECIAL),
                     null,
                     null,
+                    starSeconds = 120,
                 ),
                 stageResponse(
                     9010205,
@@ -145,6 +147,7 @@ class EventPageApiTest {
                     null,
                     listOf(EventStageArmor.LIGHT),
                     mark = EventStageMark.EX,
+                    starSeconds = 90,
                 ),
                 stageResponse(
                     9017301,
@@ -185,6 +188,8 @@ class EventPageApiTest {
             jsonPath("$.stages[1].turns") { value(3) }
             jsonPath("$.stages[2].kind") { value("challenge") }
             jsonPath("$.stages[2].seconds") { doesNotExist() }
+            jsonPath("$.stages[2].starSeconds") { value(120) }
+            jsonPath("$.stages[0].starSeconds") { doesNotExist() }
             jsonPath("$.stages[0].mark") { doesNotExist() }
             jsonPath("$.stages[3].armorTypes[0]") { value("normal") }
             jsonPath("$.stages[5].armorTypes[0]") { value("light") }
@@ -192,6 +197,8 @@ class EventPageApiTest {
             jsonPath("$.stages[6].number") { value(8) }
             jsonPath("$.stages[7].mark") { value("field") }
             jsonPath("$.stages[7].number") { value(1) }
+            jsonPath("$.stages[6].starSeconds") { value(90) }
+            jsonPath("$.stages[7].starSeconds") { doesNotExist() }
         }
         mockMvc.get("/api/v1/events/846").andExpect {
             jsonPath("$.stages.length()") { value(1) }
@@ -275,7 +282,8 @@ class EventPageApiTest {
         seconds: Int? = null,
         turns: Int? = null,
         mark: EventStageMark? = null,
-    ) = EventStageResponse(stageId, kind, mark, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns)
+        starSeconds: Int? = null,
+    ) = EventStageResponse(stageId, kind, mark, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns, starSeconds)
 
     private fun stage(
         id: Int,

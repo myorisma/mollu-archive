@@ -1643,6 +1643,8 @@ export interface components {
             seconds?: number | null;
             /** Format: int32 */
             stageId: number;
+            /** Format: int32 */
+            starSeconds?: number | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
             /** Format: int32 */

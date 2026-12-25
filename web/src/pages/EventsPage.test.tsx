@@ -434,7 +434,7 @@ describe('the event page (90.2, 90.3)', () => {
     expect(region.querySelector('.ev-pickup-line')).toBeNull();
   });
 
-  it('lists 퀘스트 rows and 챌린지 cards with their facts and the 도전과제 goal (90.8)', async () => {
+  it('lists 퀘스트 rows and 챌린지 cards with their facts, the 도전과제 goal and the 챌린지 ★ (90.8)', async () => {
     openAt('/stories/events/801');
     const stage = (kind: string, number: number, name: string | null, more = {}) => ({
       stageId: (kind === 'quest' ? 100 : 200) + number,
@@ -447,6 +447,7 @@ describe('the event page (90.2, 90.3)', () => {
       armorTypes: ['light'],
       seconds: 75,
       turns: null,
+      starSeconds: null,
       ...more,
     });
     stubFetch({
@@ -462,7 +463,7 @@ describe('the event page (90.2, 90.3)', () => {
             }),
             stage('quest', 3, null),
             stage('challenge', 1, '가짜 챌린지', { seconds: null }),
-            stage('challenge', 2, null),
+            stage('challenge', 2, null, { starSeconds: 180 }),
           ],
         }),
       '/api/v1/students': () => Response.json(STUDENTS),
@@ -484,12 +485,11 @@ describe('the event page (90.2, 90.3)', () => {
     expect(rows[0].querySelector('.ev-stage-name')?.getAttribute('title')).toBe('가짜 퀘스트 하나');
     expect(rows[2].querySelector('.ev-stage-name')?.classList.contains('is-number')).toBe(true);
     expect(rows[2].querySelector('.ev-stage-name')?.hasAttribute('title')).toBe(false);
-    // Read as "도전과제: 360초, 3턴", the shown 「도전과제」 hidden from the reader; no ★ anywhere.
+    // Read as "도전과제: 360초, 3턴", the shown 「도전과제」 hidden from the reader; no ★ on a 퀘스트.
     expect(rows[1].querySelector('.ev-facts')?.textContent).toBe(
       '레벨 Lv.23지형 야외적 방어 타입 중장적 방어 타입 경장도전과제: 도전과제\u00a0360초, 3턴',
     );
-    expect(region.textContent).not.toContain('★');
-    expect(region.textContent).not.toContain('120');
+    expect(rows.some((row) => row.textContent?.includes('★'))).toBe(false);
     const cards = [...region.querySelectorAll('.ev-challenge')];
     expect(
       within(region)
@@ -499,6 +499,11 @@ describe('the event page (90.2, 90.3)', () => {
     // A challenge without a goal shows none; no guide picked yet.
     expect(cards[0].querySelector('.ev-goal')).toBeNull();
     expect(cards[0].textContent).toContain('아직 고른 공략 영상이 없어요.');
+    // The ★ time at the card head end, read as "별 조건: 180초"; none without starSeconds.
+    expect(cards[0].querySelector('.ev-head-star')).toBeNull();
+    const star = cards[1].querySelector('.ev-challenge-head > .ev-head-star');
+    expect(star?.textContent).toBe('별 조건: ★\u00a0180초');
+    expect(star?.querySelector('[aria-hidden="true"]')?.textContent).toBe('★\u00a0');
   });
 
   it('boxes 「Ex」 and 「필드」, names 일반 armour, and shows no armour for a stage with none (90.8)', async () => {
@@ -514,6 +519,7 @@ describe('the event page (90.2, 90.3)', () => {
       armorTypes: ['light'],
       seconds: null,
       turns: null,
+      starSeconds: null,
       ...more,
     });
     stubFetch({
@@ -524,7 +530,7 @@ describe('the event page (90.2, 90.3)', () => {
           stages: [
             challenge(201, { armorTypes: ['normal', 'light'], seconds: 90 }),
             challenge(202, { number: 2, armorTypes: [] }),
-            challenge(203, { mark: 'ex', number: 3, name: '가짜 엑스' }),
+            challenge(203, { mark: 'ex', number: 3, name: '가짜 엑스', starSeconds: 90 }),
             challenge(271, { mark: 'field', number: 1, name: '가짜 필드 하나' }),
             challenge(272, { mark: 'field', number: 2 }),
           ],
@@ -551,6 +557,9 @@ describe('the event page (90.2, 90.3)', () => {
     );
     expect(cards[1].querySelector('.ev-facts')?.textContent).not.toContain('방어 타입');
     for (const card of cards.slice(2)) expect(card.querySelector('.ev-goal')).toBeNull();
+    // The Ex stage keeps its ★ time; the server sends none for a 필드 stage.
+    expect(cards[2].querySelector('.ev-head-star')?.textContent).toBe('별 조건: ★\u00a090초');
+    expect(cards[3].querySelector('.ev-head-star')).toBeNull();
   });
 
   it('says so when an event has no challenge', async () => {

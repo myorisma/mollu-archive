@@ -34,6 +34,7 @@ const stage = (kind: string, number: number, name: string | null, more = {}) => 
   armorTypes: ['light'],
   seconds: 75,
   turns: null,
+  starSeconds: null,
   ...more,
 });
 
@@ -76,9 +77,14 @@ const DETAIL = {
         },
       ),
     ),
-    stage('challenge', 1, LONG_STAGE, { armorTypes: ['heavy', 'special'], seconds: 630, turns: 5 }),
+    stage('challenge', 1, LONG_STAGE, {
+      armorTypes: ['heavy', 'special'],
+      seconds: 630,
+      turns: 5,
+      starSeconds: 180,
+    }),
     stage('challenge', 2, '가짜 챌린지', { seconds: null }),
-    stage('challenge', 3, null),
+    stage('challenge', 3, null, { starSeconds: 240 }),
   ],
 };
 
@@ -147,7 +153,12 @@ for (const theme of THEMES) {
       '+10%',
     ]);
     await expect(main.locator('.ev-stage-name.is-number')).toHaveText(['퀘스트 7']);
-    await expect(main).not.toContainText('★');
+    // The ★ time only at a 챌린지 head with one (90.8), never on a 퀘스트.
+    await expect(main.locator('.ev-stage-list')).not.toContainText('★');
+    await expect(main.locator('.ev-head-star')).toHaveText([
+      '별 조건: ★ 180초',
+      '별 조건: ★ 240초',
+    ]);
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
@@ -161,7 +172,74 @@ for (const theme of THEMES) {
       expect.soft(await columns(page, '.ev-halves'), `${what}: stage halves`).toBe(wide);
       // A long stage name keeps one line with "…" and its title.
       await expect.soft(main.locator('.ev-stage-name').nth(3)).toHaveAttribute('title', LONG_STAGE);
+      // The ★ sits on the long 챌린지 name line, in one line, inside the card.
+      expect.soft(await starPlace(page), `${what}: ★ at the head end`).toEqual({
+        sameLine: true,
+        oneLine: true,
+        inside: true,
+      });
     }
+  });
+}
+
+test('the Ex card keeps its ★ at the head end with the name cut before it; a 필드 card has none', async ({
+  page,
+}) => {
+  await serve(page);
+  // Twice the long name, so it is cut even in a 1440 half.
+  const ex = stage('challenge', 4, `${LONG_STAGE} ${LONG_STAGE}`, {
+    mark: 'ex',
+    seconds: null,
+    starSeconds: 300,
+  });
+  const field = stage('challenge', 5, '가짜 필드', { mark: 'field', number: 1, seconds: null });
+  await page.route('**/api/v1/events/*', (route) =>
+    route.fulfill({ json: { ...DETAIL, stages: [...DETAIL.stages, ex, field] } }),
+  );
+  await page.goto('/stories/events/801');
+  const cards = page.locator('.ev-challenge');
+  const exCard = cards.nth(-2);
+  const fieldCard = cards.last();
+  await expect(exCard.locator('.ev-stage-no')).toHaveText('Ex');
+  await expect(exCard.locator('.ev-head-star')).toHaveText('별 조건: ★ 300초');
+  await expect(exCard.locator('.ev-head-star [aria-hidden="true"]')).toHaveText('★ ');
+  await expect(fieldCard.locator('.ev-stage-no')).toHaveText('필드');
+  await expect(fieldCard.locator('.ev-head-star')).toHaveCount(0);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const what = `Ex ★ ${width}`;
+    expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+    const head = await exCard.evaluate((card) => {
+      const star = card.querySelector('.ev-head-star') as HTMLElement;
+      const name = card.querySelector('.ev-stage-title') as HTMLElement;
+      const s = star.getBoundingClientRect();
+      const n = name.getBoundingClientRect();
+      return {
+        oneLine:
+          Math.abs(s.top - n.top) < 2 &&
+          s.height < parseFloat(getComputedStyle(star).lineHeight) * 1.5,
+        cutBeforeStar: name.scrollWidth > name.clientWidth && n.right <= s.left,
+        inside: s.right <= card.getBoundingClientRect().right,
+      };
+    });
+    expect.soft(head, what).toEqual({ oneLine: true, cutBeforeStar: true, inside: true });
+  }
+});
+
+/** Where the first 챌린지 ★ sits against its name and card. */
+function starPlace(page: Page) {
+  return page.evaluate(() => {
+    const star = document.querySelector('.ev-head-star') as HTMLElement;
+    const name = star.parentElement?.querySelector('.ev-stage-title') as HTMLElement;
+    const card = star.closest('.ev-challenge') as HTMLElement;
+    const s = star.getBoundingClientRect();
+    const n = name.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    return {
+      sameLine: Math.abs(s.top - n.top) < 2,
+      oneLine: s.height < parseFloat(getComputedStyle(star).lineHeight) * 1.5,
+      inside: s.right <= c.right,
+    };
   });
 }
 

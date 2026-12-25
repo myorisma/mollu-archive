@@ -173,7 +173,19 @@ data class EventStageResponse(
     /** The goal (`ChallengeCondition`): seconds and turns; both null when the stage has none. */
     val seconds: Int?,
     val turns: Int?,
+    /** The 챌린지 ★ time (spec 7): the stored `StarCondition` `[seconds, 1]`; null on a 퀘스트 and on any other pair. */
+    val starSeconds: Int?,
 )
+
+/** [EventStageResponse.starSeconds] from the kind and the stored `star_condition`. */
+internal fun starSecondsOf(
+    kind: EventStageKind,
+    starCondition: List<Int?>?,
+): Int? =
+    starCondition
+        ?.takeIf { kind == EventStageKind.CHALLENGE && it.size == 2 && it[1] == 1 }
+        ?.first()
+        ?.takeIf { it > 0 }
 
 @Service
 class EventService(
@@ -307,9 +319,10 @@ class EventService(
                     ex.mapIndexed { i, row -> row to (EventStageMark.EX to top + 1 + i) } +
                     field.mapIndexed { i, row -> row to (EventStageMark.FIELD to i + 1) }
             }.mapNotNull { (row, place) ->
+                val kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null
                 EventStageResponse(
                     stageId = row.stageId!!,
-                    kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null,
+                    kind = kind,
                     mark = place.first,
                     number = place.second,
                     name = row.name.takeUnless { hidden },
@@ -318,6 +331,12 @@ class EventService(
                     armorTypes = row.armorTypes!!.mapNotNull { it?.let(EventStageArmor::fromCode) },
                     seconds = row.challengeSeconds,
                     turns = row.challengeTurns,
+                    // A 필드 stage has no ★ (90.8).
+                    starSeconds =
+                        starSecondsOf(kind, row.starCondition?.toList()).takeUnless {
+                            place.first ==
+                                EventStageMark.FIELD
+                        },
                 )
                 // Numbered, then Ex, then the field stages, each by number.
             }.sortedWith(compareBy({ it.kind.ordinal }, { it.mark?.ordinal ?: -1 }, { it.number }))
