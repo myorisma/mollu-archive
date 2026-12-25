@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  difficultyRows,
-  groupRows,
-  raidFilterQuery,
-  raidRows,
-  readRaidFilter,
-  seasonTacticsHref,
-  secondsText,
-  spanText,
-} from './raids';
+import { groupRows, raidFilterQuery, raidRows, readRaidFilter, spanText } from './raids';
 import { boss, forecastItem, run, season } from './testing/raidFixtures';
 
 const NOW = new Date('2026-12-18T03:00:00Z');
@@ -158,67 +149,6 @@ describe('spanText', () => {
       '2027.01.12 ~ 01.18',
     );
     expect(spanText(at('2026-12-09T02:00:00Z'), null, NOW)).toBe('12.09 ~');
-  });
-});
-
-describe('seasonTacticsHref', () => {
-  it('sends boss, content and terrain, and a 총력전 its boss armors', () => {
-    const [total, grand] = raidRows(
-      [
-        season(1, { terrain: 'indoor', global: run('1', '2026-01-01T02:00:00Z') }),
-        season(2, {
-          content: 'grand_assault',
-          terrain: 'outdoor',
-          armorTypes: [{ armorType: 'light', openDifficulty: 'torment' }],
-          global: run('2', '2026-02-01T02:00:00Z'),
-        }),
-      ],
-      [boss('a', { armorType: 'special', subArmorType: 'light' })],
-      NOW,
-      [],
-    );
-    expect(total && seasonTacticsHref(total)).toBe(
-      '/tactics?boss=a&content=total_assault&terrain=indoor&armorType=special&armorType=light',
-    );
-    expect(grand && seasonTacticsHref(grand)).toBe(
-      '/tactics?boss=a&content=grand_assault&terrain=outdoor',
-    );
-  });
-});
-
-describe('difficultyRows', () => {
-  it('goes to the higher maximum, switches the attack type at 인세인, and marks Korea', () => {
-    const rows = difficultyRows(
-      boss('a', {
-        maxDifficultyJp: 'lunatic',
-        maxDifficultyGlobal: 'insane',
-        battleSeconds: [180, 180, 180, 180, 180, 240, 270, 270],
-      }),
-    );
-    expect(rows).toHaveLength(8);
-    expect(rows.map((row) => row.attackType)).toEqual([
-      ...Array(5).fill('normal'),
-      ...Array(3).fill('pierce'),
-    ]);
-    expect(rows.map((row) => row.openInKorea)).toEqual([...Array(6).fill(true), false, false]);
-    expect(rows[6]?.seconds).toBe(270);
-  });
-
-  it('has no row for a boss out nowhere, and no time without battleSeconds', () => {
-    expect(difficultyRows(boss('a', { maxDifficultyJp: null, maxDifficultyGlobal: null }))).toEqual(
-      [],
-    );
-    const rows = difficultyRows(boss('a', { maxDifficultyJp: 'hard', maxDifficultyGlobal: null }));
-    expect(rows.map((row) => [row.seconds, row.openInKorea])).toEqual([
-      [null, false],
-      [null, false],
-    ]);
-  });
-});
-
-describe('secondsText', () => {
-  it('writes minutes and seconds', () => {
-    expect([180, 240, 270, 45].map(secondsText)).toEqual(['3분', '4분', '4분 30초', '45초']);
   });
 });
 

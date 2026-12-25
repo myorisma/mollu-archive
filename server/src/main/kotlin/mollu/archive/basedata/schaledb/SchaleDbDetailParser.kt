@@ -231,7 +231,7 @@ internal class SchaleDbDetailParser(
      * (`<s:Key='word'>`), else the localization's `BuffName` (`Buff_`, `Debuff_`, `CC_` or `Special_`
      * and the key). A key with no word keeps its code and is told by [problems].
      */
-    private fun nameMarks(description: String): String =
+    fun nameMarks(description: String): String =
         MARK.replace(description) { match ->
             val (kind, key) = match.destructured
             val word =

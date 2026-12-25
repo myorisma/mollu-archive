@@ -680,6 +680,11 @@ test("the read screen draws step 8's timings, no arrows and form numbers", async
     await expect(bands.nth(at)).toHaveAccessibleName(name);
   }
   await expect(bands.locator('.timing-value')).toHaveText(['Auto', '즉시', '4']);
+  // The value is as wide as its text, not the editor's 7rem field.
+  const widths = await bands
+    .locator('.timing-value')
+    .evaluateAll((all) => all.map((each) => each.getBoundingClientRect().width));
+  for (const width of widths) expect(width).toBeLessThan(112);
 
   // V6's common blocks by name, as the read answer gives them.
   const shown = ['퍼즈컨', '재장전 캔슬', '오토', '그로기'];

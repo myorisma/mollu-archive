@@ -192,5 +192,5 @@ function RaidList({
       </div>
     );
   // A new filter starts the paging over.
-  return <RaidGroups key={raidFilterQuery(filter)} rows={rows} now={now} level="h2" />;
+  return <RaidGroups key={raidFilterQuery(filter)} rows={rows} now={now} />;
 }

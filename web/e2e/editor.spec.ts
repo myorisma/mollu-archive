@@ -292,7 +292,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     .getByRole('button', { name: '삭제', exact: true })
     .click();
   await expect(page).toHaveURL('/me/tactics');
-  await expect(page.getByText('택틱을 삭제했습니다.')).toBeVisible();
+  await expect(page.locator('.toast', { hasText: '택틱을 삭제했습니다.' })).toBeVisible();
   await expect(page.getByText('아직 쓴 택틱이 없습니다.')).toBeVisible();
   await page.goto(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
@@ -535,8 +535,10 @@ test('the longest party name stays on one line with its pencil and the delete', 
     // Editing: the field takes the name's room, up to the delete, on the same line.
     await pencil.click();
     const field = row.getByRole('textbox', { name: '파티 이름' });
-    const box = await oneLine(field, [remove], `${width} edit`);
-    const gap = (await boxOf(remove)).x - (box.x + box.width);
+    await oneLine(field, [remove], `${width} edit`);
+    // The field's plate (the ig-field round the input) reaches the delete.
+    const plate = await boxOf(row.locator('.ig-field.party-name'));
+    const gap = (await boxOf(remove)).x - (plate.x + plate.width);
     expect(gap, `${width} edit: the field reaches the delete`).toBeLessThanOrEqual(16);
     await field.press('Escape');
   }

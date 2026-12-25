@@ -1,0 +1,124 @@
+package mollu.archive.basedata
+
+import mollu.archive.basedata.schaledb.SchaleDbFixtures
+import mollu.archive.basedata.schaledb.SchaleDbSource
+import mollu.archive.basedata.schaledb.copy
+import mollu.archive.jooq.tables.references.BOSS_SKILLS
+import org.junit.jupiter.api.Test
+import org.postgresql.util.PSQLException
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+/**
+ * 보스 스킬 (spec 11.1 "Exception: boss skill text", V75): the import stores the made-up fixture's
+ * skills per boss, `GET /bosses/{key}/skills` gives them in order, and `game_text_hidden`
+ * `boss_skills` makes the import write none, clear the stored ones, and the API give null.
+ */
+@AutoConfigureMockMvc
+class BossSkillsTest : BaseDataDbTest() {
+    @Autowired
+    lateinit var mockMvc: MockMvc
+
+    private fun stored() =
+        dsl
+            .selectFrom(BOSS_SKILLS)
+            .orderBy(BOSS_SKILLS.BOSS_KEY, BOSS_SKILLS.POSITION)
+            .fetch()
+            .map { "${it.bossKey} ${it.position} ${it.name} / ${it.description}" }
+
+    private fun hide() {
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values ('game_text_hidden', 'boss_skills', 'test', now())",
+        )
+    }
+
+    private fun refused(
+        state: String,
+        constraint: String,
+        sql: String,
+    ) {
+        val error = assertFailsWith<RuntimeException>(sql) { dsl.execute(sql) }
+        val cause =
+            generateSequence<Throwable>(error) { it.cause }
+                .filterIsInstance<PSQLException>()
+                .firstOrNull()
+        assertEquals(state, cause?.sqlState, sql)
+        assertEquals(constraint, cause?.serverErrorMessage?.constraint, sql)
+    }
+
+    private fun skillsJson(key: String) =
+        mockMvc
+            .get("/api/v1/bosses/$key/skills")
+            .andExpect { status { isOk() } }
+            .andReturn()
+            .response.contentAsString
+
+    @Test
+    fun `the import stores each boss's skills in SchaleDB's order, and a second run keeps them`() {
+        runImport()
+        val expected =
+            listOf(
+                "alpha 0 가짜 스킬 / 가짜 설명",
+                "alpha 1 가짜 스킬 둘 / <b:가짜 능력치>이 오르는 가짜 설명!",
+            )
+        assertEquals(expected, stored())
+        runImport()
+        assertEquals(expected, stored())
+    }
+
+    @Test
+    fun `the API gives the skills in order, an empty list without any, and 404 for an unknown boss`() {
+        runImport()
+        assertEquals(
+            """{"skills":[{"name":"가짜 스킬","description":"가짜 설명"},""" +
+                """{"name":"가짜 스킬 둘","description":"<b:가짜 능력치>이 오르는 가짜 설명!"}]}""",
+            skillsJson("alpha"),
+        )
+        assertEquals("""{"skills":[]}""", skillsJson("bravo"))
+        mockMvc.get("/api/v1/bosses/nope/skills").andExpect { status { isNotFound() } }
+    }
+
+    @Test
+    fun `with the takedown flag the API gives null at once, and the import clears and writes none`() {
+        runImport()
+        hide()
+        assertEquals("""{"skills":null}""", skillsJson("alpha"))
+        assertTrue(stored().isNotEmpty(), "stored until the next import")
+
+        runImport()
+        assertEquals(emptyList(), stored())
+        assertEquals("""{"skills":null}""", skillsJson("alpha"))
+
+        dsl.execute("delete from operation_flags")
+        runImport()
+        assertEquals(2, stored().size, "reopening: the next import fills them again")
+    }
+
+    @Test
+    fun `without usable RaidSkills the import keeps the stored skills`() {
+        runImport()
+        val raids = String(SchaleDbFixtures.read("raids.min.json")).replace(""""RaidSkills": {""", """"Renamed": {""")
+        runImport(SchaleDbSource { SchaleDbFixtures.files().copy(raids = raids.toByteArray()) })
+        assertEquals(2, stored().size, "a renamed RaidSkills does not empty every boss")
+    }
+
+    @Test
+    fun `V75 lets game_text_hidden take the boss_skills scope, and boss_skills rows need a boss`() {
+        hide()
+        refused(
+            "23514",
+            "operation_flags_scope_check",
+            "insert into operation_flags (flag, scope, note, set_at) values ('game_text_hidden', 'boss_skill', 'test', now())",
+        )
+        refused(
+            "23503",
+            "boss_skills_boss_key_fkey",
+            "insert into boss_skills (boss_key, position, name, description) values ('nope', 0, 'a', 'b')",
+        )
+    }
+}
