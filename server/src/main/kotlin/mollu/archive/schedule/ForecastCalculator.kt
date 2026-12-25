@@ -457,8 +457,10 @@ class ForecastCalculator(
     ): Boolean = runs.any { id in (it.details as RecollectDetails).studentIds && it.span.overlaps(span) }
 
     /**
-     * 리콜렉트 and 앙코르 runs (plan 4.8): a whole run pairs with Japan's by order and mode. A
-     * forecast takes the event lag, not the kind's own, and keeps the Japan length.
+     * 리콜렉트 and 앙코르 runs (plan 4.8): a whole run pairs with Japan's by order and mode, the
+     * first pair within 30 days of the event lag and each later one of the last pair's, so an older
+     * Japan run never takes Korea's first. A forecast takes the event lag, not the kind's own, and
+     * keeps the Japan length.
      */
     private fun recollects() {
         val kind = ScheduleKind.RECOLLECT
@@ -481,7 +483,7 @@ class ForecastCalculator(
             (a as RecollectDetails).mode ==
                 (b as RecollectDetails).mode
         }
-        val pairing = pairKind(kind, japan, korea, sameMode, null)
+        val pairing = pairKind(kind, japan, korea, sameMode, RecordRules(null))
         val lag = borrowed ?: return
         pairing?.upcoming?.forEach { rows += Row.forecast(kind, it.span.shifted(lag), it.span.start, it.details) }
     }
