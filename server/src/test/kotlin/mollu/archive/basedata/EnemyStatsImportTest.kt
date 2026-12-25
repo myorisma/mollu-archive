@@ -1,0 +1,91 @@
+package mollu.archive.basedata
+
+import mollu.archive.basedata.schaledb.OptionalFile
+import mollu.archive.basedata.schaledb.SchaleDbFixtures
+import mollu.archive.basedata.schaledb.SchaleDbSource
+import mollu.archive.basedata.schaledb.copy
+import mollu.archive.jooq.tables.references.ENEMY_STATS
+import mollu.archive.jooq.tables.references.RAID_ENEMIES
+import mollu.archive.jooq.tables.references.RAID_ENEMY_EXTRA_STATS
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** `enemy_stats`, `raid_enemies` and `raid_enemy_extra_stats` (spec 11.2 "Enemy stats from SchaleDB"). */
+@ExtendWith(OutputCaptureExtension::class)
+class EnemyStatsImportTest : BaseDataDbTest() {
+    private fun enemies(file: OptionalFile) = SchaleDbSource { SchaleDbFixtures.files().copy(enemies = file) }
+
+    private fun run(source: SchaleDbSource? = null) = importerWith().run(ImportTrigger.COMMAND, source)
+
+    private fun stored() =
+        Triple(
+            dsl.selectFrom(ENEMY_STATS).orderBy(ENEMY_STATS.ENEMY_ID).fetch().map {
+                "${it.enemyId} ${it.rank} ${it.statLevelUpType} ${it.hpLv1}/${it.hpLv100} " +
+                    "${it.attackLv1}/${it.attackLv100} ${it.defenseLv1}/${it.defenseLv100}"
+            },
+            dsl
+                .selectFrom(RAID_ENEMIES)
+                .orderBy(RAID_ENEMIES.RAID_ID, RAID_ENEMIES.DIFFICULTY, RAID_ENEMIES.POSITION)
+                .fetch()
+                .map { "${it.raidId} ${it.difficulty} ${it.position} ${it.enemyId}" },
+            dsl
+                .selectFrom(RAID_ENEMY_EXTRA_STATS)
+                .orderBy(
+                    RAID_ENEMY_EXTRA_STATS.RAID_ID,
+                    RAID_ENEMY_EXTRA_STATS.ENEMY_ID,
+                    RAID_ENEMY_EXTRA_STATS.POSITION,
+                ).fetch()
+                .map {
+                    "${it.raidId} ${it.enemyId} ${it.position} ${it.stat} ${it.amount} " +
+                        "${it.difficultyFrom}-${it.difficultyTo} ${it.labelStacks}"
+                },
+        )
+
+    @Test
+    fun `the import stores the raid enemies' stats and links, and a second run changes nothing`() {
+        val result = run()
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode)
+        val expected =
+            Triple(
+                listOf(
+                    "1 Boss null 1000/1000 10/10 20/20",
+                    "2 Boss TimeAttack 2000/101000 15/114 25/124",
+                    "4 Summoned null 4000000000/4000000000 40/40 0/0",
+                ),
+                listOf("801 0 0 1", "801 1 0 2", "802 0 0 3", "803 0 0 4"),
+                listOf("803 4 0 MaxHP_Base 1000 1-2 null", "803 4 1 MaxHP_Coefficient 20000 null-null 3"),
+            )
+        assertEquals(expected, stored())
+
+        run()
+        assertEquals(expected, stored())
+    }
+
+    @Test
+    fun `a run follows the source, and a run without a usable file keeps the rows and leaves an ERROR line`(
+        output: CapturedOutput,
+    ) {
+        run()
+        run(
+            enemies(
+                SchaleDbFixtures.text(
+                    """{"Enemies": {"1": {"Id": 1, "Rank": "Boss", "MaxHP1": 5, "MaxHP100": 6, "AttackPower1": 7, """ +
+                        """"AttackPower100": 8, "DefensePower1": 9, "DefensePower100": 10}}}""",
+                ),
+            ),
+        )
+        val after = stored()
+        assertEquals(listOf("1 Boss null 5/6 7/8 9/10"), after.first, "enemies gone from the source are removed")
+
+        val unavailable = run(enemies(OptionalFile.Unavailable("refused")))
+
+        assertEquals(ImportResult.EXIT_ATTENTION, unavailable.exitCode)
+        assertEquals(after, stored(), "the stored rows are kept")
+        assertTrue(output.all.lines().any { " ERROR " in it && "enemies" in it && "refused" in it })
+    }
+}

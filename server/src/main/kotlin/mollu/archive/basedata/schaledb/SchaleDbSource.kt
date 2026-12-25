@@ -31,6 +31,9 @@ fun interface SchaleDbSource {
 
         /** The equipment tiers of the student detail (spec 11.2; Step 12 plan A4.2, Q1). */
         const val EQUIPMENT_FILE = "equipment.min.json"
+
+        /** The enemy stats behind the boss stats (spec 11.2 "Enemy stats from SchaleDB"). */
+        const val ENEMIES_FILE = "enemies.min.json"
     }
 }
 
@@ -38,8 +41,8 @@ fun interface SchaleDbSource {
  * Reads the files from one folder: `file:<folder>` (files saved by hand, to import without the
  * internet) or `classpath:<folder>` (tests). The folder holds `config.min.json`,
  * `students.min.json`, `raids.min.json`, `events.min.json`, `localization.min.json`,
- * `items.min.json` and `equipment.min.json` side by side; the last four may be missing (the run
- * then logs an ERROR).
+ * `items.min.json`, `equipment.min.json` and `enemies.min.json` side by side; the last five may be
+ * missing (the run then logs an ERROR).
  */
 class DirectorySchaleDbSource(
     location: String,
@@ -55,6 +58,7 @@ class DirectorySchaleDbSource(
             localization = readOptional(SchaleDbSource.LOCALIZATION_FILE),
             items = readOptional(SchaleDbSource.ITEMS_FILE),
             equipment = readOptional(SchaleDbSource.EQUIPMENT_FILE),
+            enemies = readOptional(SchaleDbSource.ENEMIES_FILE),
         )
 
     private fun read(name: String): ByteArray {

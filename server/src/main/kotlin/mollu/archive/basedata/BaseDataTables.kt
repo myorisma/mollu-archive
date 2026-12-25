@@ -1,6 +1,7 @@
 package mollu.archive.basedata
 
 import mollu.archive.basedata.schaledb.BossSkillText
+import mollu.archive.basedata.schaledb.SchaleDbEnemyStats
 import mollu.archive.basedata.schaledb.SeasonKey
 import mollu.archive.jooq.tables.records.BossesRecord
 import mollu.archive.jooq.tables.records.SeasonsRecord
@@ -9,8 +10,11 @@ import mollu.archive.jooq.tables.references.BASE_DATA_CORRECTIONS
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_SKILLS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
+import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
+import mollu.archive.jooq.tables.references.RAID_ENEMIES
+import mollu.archive.jooq.tables.references.RAID_ENEMY_EXTRA_STATS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
 import mollu.archive.jooq.tables.references.STUDENTS
@@ -389,6 +393,78 @@ internal class BaseDataTables(
                         .where(STUDENTS.ID.eq(id), STUDENTS.OFFICIAL_LINE.isDistinctFrom(line))
                 },
             ).execute()
+    }
+
+    /** Makes the three enemy tables [stats] (V76): every row is replaced. */
+    fun replaceEnemyStats(stats: SchaleDbEnemyStats) {
+        val e = ENEMY_STATS
+        val r = RAID_ENEMIES
+        val x = RAID_ENEMY_EXTRA_STATS
+        dsl.deleteFrom(e).execute()
+        dsl.deleteFrom(r).execute()
+        dsl.deleteFrom(x).execute()
+        // At most 9 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
+        for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
+            val insert =
+                dsl.insertInto(
+                    e,
+                    e.ENEMY_ID,
+                    e.RANK,
+                    e.STAT_LEVEL_UP_TYPE,
+                    e.HP_LV1,
+                    e.HP_LV100,
+                    e.ATTACK_LV1,
+                    e.ATTACK_LV100,
+                    e.DEFENSE_LV1,
+                    e.DEFENSE_LV100,
+                )
+            for (it in chunk) {
+                insert.values(
+                    it.id,
+                    it.rank,
+                    it.statLevelUpType,
+                    it.hpLv1,
+                    it.hpLv100,
+                    it.attackLv1,
+                    it.attackLv100,
+                    it.defenseLv1,
+                    it.defenseLv100,
+                )
+            }
+            insert.execute()
+        }
+        for (chunk in stats.raidEnemies.chunked(ROWS_PER_INSERT)) {
+            val insert = dsl.insertInto(r, r.RAID_ID, r.DIFFICULTY, r.POSITION, r.ENEMY_ID)
+            for (it in chunk) insert.values(it.raidId, it.difficulty.toShort(), it.position.toShort(), it.enemyId)
+            insert.execute()
+        }
+        for (chunk in stats.extraStats.chunked(ROWS_PER_INSERT)) {
+            val insert =
+                dsl.insertInto(
+                    x,
+                    x.RAID_ID,
+                    x.ENEMY_ID,
+                    x.POSITION,
+                    x.STAT,
+                    x.AMOUNT,
+                    x.DIFFICULTY_FROM,
+                    x.DIFFICULTY_TO,
+                    x.LABEL_STACKS,
+                )
+            for (it in chunk) {
+                insert.values(
+                    it.raidId,
+                    it.enemyId,
+                    it.position.toShort(),
+                    it.stat,
+                    it.amount,
+                    it.difficultyFrom?.toShort(),
+                    it.difficultyTo?.toShort(),
+                    it.labelStacks?.toShort(),
+                )
+            }
+            insert.execute()
+        }
     }
 
     /** The kinds of game text that are taken down (`game_text_hidden` rows). */
@@ -1108,3 +1184,6 @@ internal fun Instant.utc(): OffsetDateTime = atOffset(ZoneOffset.UTC)
 /** A code read back from a column. The check constraints keep unknown codes out. */
 internal inline fun <reified E> code(text: String?): E where E : Enum<E>, E : BaseDataCode =
     codeOf<E>(checkNotNull(text)) ?: error("unknown ${E::class.simpleName} code \"$text\" in the database")
+
+/** Rows per enemy-table insert ([BaseDataTables.replaceEnemyStats]). */
+private const val ROWS_PER_INSERT = 1000

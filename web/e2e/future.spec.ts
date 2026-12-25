@@ -1915,9 +1915,11 @@ for (const width of [1920, 1280, 390, 320]) {
     if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
-    // The five lanes in the user's order (2026-12-23), each name on one line in the lane column.
+    // The six lanes in the user's order (2026-12-23, 2026-12-25), each name on one line in the lane
+    // column.
     await expect(region.locator('.future-lane-name')).toHaveText([
       '이벤트',
+      '모집',
       '메인 스토리',
       '총력전·대결전',
       '종합전술시험',
@@ -3143,5 +3145,58 @@ for (const width of [390, 320]) {
     expect(measured.lastRight).toBeLessThanOrEqual(measured.secondLeft);
     expect(measured.overflows).toBe(true);
     expect(measured.moved).toBe(true);
+  });
+}
+
+// Plan 4.8 and design's 리콜렉트 sheet: a 리콜렉트·앙코르 run is its own 미래시 row (tagged 픽업,
+// titled from its mode, the candidates in the notice's order with the kind alone as band), one bar
+// in the 8주 일정's 모집 lane (user 2026-12-25 "「모집」 줄 추가"), and its own group in the home's
+// 픽업 학생.
+for (const width of [390, 1280]) {
+  test(`at ${width} a 리콜렉트 run is its own 미래시 row, a 모집 bar and a home pickup group`, async ({
+    page,
+  }) => {
+    const forecast = sampleForecast();
+    forecast.items.splice(
+      forecast.items.findIndex((each) => each.group === 'upcoming'),
+      0,
+      item({
+        kind: 'recollect',
+        startsAt: '2026-12-03T02:00:00Z',
+        endsAt: '2026-12-10T01:59:00Z',
+        group: 'ongoing',
+        recollect: { mode: 'recollect' },
+        students: [
+          student(91041, '후보학생하나', { runType: 'rerun', kind: 'limited' }),
+          student(91042, '후보학생둘', { runType: 'rerun', kind: 'fes' }),
+        ],
+      }),
+    );
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const row = page.locator('.future-row', { hasText: '후보학생하나' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveClass(/k-pickup/);
+    await expect(row.locator('.future-kind')).toContainText('픽업');
+    await expect(row.locator('.future-name')).toHaveText('리콜렉트 모집');
+    await expect(row.locator('.portrait')).toHaveCount(2);
+    await expect(row.locator('.portrait').first()).toContainText('후보학생하나');
+    await expect(row.locator('.portrait').first()).toContainText('한정');
+    // No New sticker: every candidate is a rerun.
+    await expect(row.locator('.pickup-new')).toHaveCount(0);
+    const lane = page.locator('.future-lane').nth(1);
+    await expect(lane.locator('.future-lane-name')).toHaveText('모집');
+    await expect(lane.locator('.future-bar')).toHaveCount(1);
+    await expect(lane.locator('.future-bar')).toContainText('리콜렉트');
+    await expectFits(page, width, `the 미래시 at ${width} with a 리콜렉트 run`);
+
+    await page.goto('/');
+    await expect(page.locator('.home-pickups')).toBeVisible();
+    await expect(page.locator('.home-pickups')).toContainText('리콜렉트 모집');
+    await expect(page.locator('.home-pickups')).toContainText('후보학생하나');
   });
 }

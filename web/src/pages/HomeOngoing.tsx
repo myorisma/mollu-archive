@@ -19,6 +19,7 @@ import {
   type PickupGroup,
   pickupRunLine,
   raidCard,
+  recollectTitle,
   seoulYear,
   slotFromLabel,
   slotTbd,
@@ -187,7 +188,10 @@ function HeroTags({ run }: { run: string | undefined }) {
 /** A pickup group's line (design 62.7 "Which event"): the event's name + " 픽업", then its run. */
 function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
   const run = pickupRunLine(group, now);
-  const title = group.eventName && `${group.eventName} 픽업`;
+  // A 리콜렉트·앙코르 run is titled from its mode (plan 4.8).
+  const title = group.recollect
+    ? recollectTitle(group.recollect)
+    : group.eventName && `${group.eventName} 픽업`;
   return (
     <span className="home-pickup-line">
       {title && (
@@ -298,7 +302,10 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
               {current.map((group) => (
                 <div className="home-pickup-group" key={groupKey(group)}>
                   <GroupLine group={group} now={now} />
-                  <PickupPortraits students={group.students} />
+                  <PickupPortraits
+                    students={group.students}
+                    candidates={group.recollect !== null}
+                  />
                 </div>
               ))}
             </PickupsScroll>
@@ -328,7 +335,11 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
               ))}
             </summary>
             {next.map((group) => (
-              <PickupPortraits key={groupKey(group)} students={group.students} />
+              <PickupPortraits
+                key={groupKey(group)}
+                students={group.students}
+                candidates={group.recollect !== null}
+              />
             ))}
           </details>
         )}
@@ -401,7 +412,7 @@ function Slot({
         <p className="home-slot-none">일정 없음</p>
       </li>
     );
-  const card = raidCard(item);
+  const card = raidCard(item, { home: true });
   const query = homeTacticQuery(item);
   return (
     <li className={tone}>
