@@ -24,7 +24,7 @@ import {
   type SchoolChip,
   sortBook,
 } from '../studentBook';
-import { FROM_BOOK } from '../studentDetail';
+import { fromBook } from '../studentDetail';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useScrollPlace } from '../useScrollPlace';
 import { useFilterPlace } from './MyStudentsPage';
@@ -211,12 +211,13 @@ function useAddressFilter(defaultOrder: SortOrder) {
  * reads "안나, 예정".
  */
 function BookCard({ student }: { student: Student }) {
+  const location = useLocation();
   return (
     <li className="portrait portrait-small mys-card">
       <Link
         className="mys-card-button book-card"
         to={`${BOOK_PATH}/${student.id}`}
-        state={FROM_BOOK}
+        state={fromBook(location)}
       >
         <PortraitPicture collectionUrl={student.collectionUrl} imageUrl={student.imageUrl} />
         <PortraitName name={student.name} />

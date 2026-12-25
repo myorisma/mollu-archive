@@ -3,6 +3,7 @@ import { createMemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App, routes } from '../App';
 import type { StudentDetail } from '../api';
+import { fromBook } from '../studentDetail';
 import {
   fakeServer,
   member,
@@ -79,6 +80,21 @@ const stepper = (label: string) => screen.getByRole('textbox', { name: label }) 
 const press = (name: string) => click(screen.getByRole('button', { name }));
 
 describe('header (68.6, 68.21)', () => {
+  it('sends "‹ 학생부" to the list with its filters, also after a costume', async () => {
+    serve({ 'GET /api/v1/students': () => Response.json({ students: [], anyReleasedOn: true }) });
+    const router = await open('/students/101');
+    await act(async () => {
+      await router.navigate('/students/101', {
+        state: fromBook({ key: 'k', search: '?sort=name' }),
+      });
+      await settle();
+    });
+    await click(screen.getByRole('link', { name: '가나(수영복)' }));
+    await click(within(screen.getByRole('main')).getByRole('link', { name: '학생부' }));
+    expect(router.state.location.pathname).toBe('/students');
+    expect(router.state.location.search).toBe('?sort=name');
+  });
+
   it('shows the name, the aliases, the grouped lines, the 폼 plate and the costumes', async () => {
     serve();
     await open('/students/101');

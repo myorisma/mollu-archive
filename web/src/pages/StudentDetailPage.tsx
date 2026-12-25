@@ -10,14 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useNavigationType,
-  useParams,
-  useSearchParams,
-} from 'react-router';
+import { Link, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router';
 import { useAccount } from '../account';
 import {
   ApiError,
@@ -49,6 +42,7 @@ import { schoolName } from '../studentBook';
 import {
   aliasLine,
   allTacticsHref,
+  bookEntry,
   calculatorStudent,
   clubShown,
   costumeFaces,
@@ -57,7 +51,6 @@ import {
   fullName,
   growthFromMyStudent,
   maxGrowth,
-  openedFromBook,
   type PageGrowth,
   parseStudentId,
   parseTab,
@@ -317,21 +310,16 @@ function useArrivalFocusOnData(heading: RefObject<HTMLElement | null>, drawn: bo
 // Header (68.17, 68.21) ------------------------------------------------------------------------
 
 /**
- * "‹ 학생부" (68.17): the quiet text action at the top of part 1. Opened from 학생부's grid it goes
- * back to that entry, its filters and scroll place, as the browser's Back; otherwise to 학생부.
+ * "‹ 학생부" (68.17): the quiet text action at the top of part 1. Always a link to 학생부, never a
+ * step back in history; opened from its grid, with that entry's filters and scroll place.
  */
 function BackLink() {
-  const location = useLocation();
-  const navigate = useNavigate();
+  const entry = bookEntry(useLocation().state);
   return (
     <Link
       className="text-action sd-back"
-      to={BOOK_PATH}
-      onClick={(event) => {
-        if (!openedFromBook(location.state)) return;
-        event.preventDefault();
-        navigate(-1);
-      }}
+      to={`${BOOK_PATH}${entry?.search ?? ''}`}
+      state={entry && { scrollOf: entry.key }}
     >
       <span aria-hidden="true">‹ </span>학생부
     </Link>
