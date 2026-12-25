@@ -8,7 +8,6 @@ import {
   removeTitle,
   splitPicks,
   starPress,
-  weaponOff,
   weaponPress,
   withShown,
 } from './myStudentsPicks';
@@ -80,14 +79,15 @@ describe('the compact popup stars (direction.md 84.5)', () => {
     const cleared = weaponPress(form({ star: 5, weaponStar: 1, weaponLevel: 20 }), 1);
     expect(cleared.star).toBe('5');
     expect(cleared.texts.weaponLevel).toBe('');
-    // Off under ★5.
-    expect(weaponPress(form({ star: 4 }), 2).star).toBe('4');
   });
 
-  it('keeps 전무 레벨 off without 전무 ★1, and empties it only when a press drops 전무 ★', () => {
-    expect(weaponOff(form({ star: 4 }))).toBe('5성부터 입력할 수 있습니다.');
-    expect(weaponOff(form({ star: 5 }))).toBe('전무 ★1부터 입력할 수 있습니다.');
-    expect(weaponOff(form({ star: 5, weaponStar: 1 }))).toBeNull();
+  it('takes a 전무 star under ★5 and fills 성급 to ★5; lowering 성급 again clears 전무', () => {
+    const filled = weaponPress(form({ star: 3 }), 2);
+    expect(filled.star).toBe('w2');
+    expect(starPress(filled, 4).star).toBe('4');
+  });
+
+  it('empties 전무 레벨 only when a press drops 전무 ★', () => {
     // A stored 전무 레벨 without 전무 ★ stays until a press takes 전무 ★ away (84.5 keeps values).
     expect(starPress(form({ star: 5, weaponLevel: 30 }), 5).texts.weaponLevel).toBe('30');
     expect(weaponPress(form({ star: 5, weaponLevel: 30 }), 1).texts.weaponLevel).toBe('30');

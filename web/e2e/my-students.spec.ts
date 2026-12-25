@@ -149,6 +149,35 @@ test('a member adds a student, writes its values, and the table saves a row', as
   });
 });
 
+test('a 전무 star pressed at ★3 fills 성급 and is saved', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/me/students');
+  await main(page)
+    .getByRole('button', { name: card(', 미보유, 눌러서 보유로 추가') })
+    .click();
+  const dialog = page.getByRole('dialog', { name: STUDENT });
+  const stars = dialog.getByRole('radiogroup', { name: '성급' });
+  const weapon = dialog.getByRole('radiogroup', { name: '전무' });
+  await stars.getByRole('radio', { name: '3성' }).click();
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(dialog).toBeHidden();
+
+  await main(page).getByRole('button', { name: card(', ★3') }).click();
+  await weapon.getByRole('radio', { name: '전무 2' }).click();
+  await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute('aria-checked', 'true');
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.reload();
+  await main(page).getByRole('button', { name: card(', 전무 ★2') }).click();
+  await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute('aria-checked', 'true');
+  await expect(weapon.getByRole('radio', { name: '전무 2' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+});
+
 test('the filters follow the main column at each width', async ({ page }) => {
   test.setTimeout(120_000);
   await signUp(page, MEMBER_SUBJECT, '학생회원');
@@ -1232,7 +1261,6 @@ for (const theme of ['light', 'dark'] as const)
         expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
         const stars = popup.getByRole('radiogroup', { name: '성급' });
         const weapon = popup.getByRole('radiogroup', { name: '전무' });
-        const level = popup.getByRole('textbox', { name: '레벨 전무 레벨' });
         await expect(stars.getByRole('radio', { name: '5성' })).toBeFocused();
         await weapon.getByRole('radio', { name: '전무 3' }).click();
         await expect(weapon.getByRole('radio', { name: '전무 3' })).toHaveAttribute(
@@ -1251,18 +1279,21 @@ for (const theme of ['light', 'dark'] as const)
           'aria-checked',
           'true',
         );
-        await expect(weapon).toHaveAttribute('aria-disabled', 'true');
-        await expect(level).toHaveAttribute('aria-disabled', 'true');
-        await page.keyboard.press('ArrowRight');
+        // Under ★5 전무 is cleared but still pressable: a press fills 성급 again.
+        await expect(weapon.getByRole('radio', { checked: true })).toHaveCount(0);
         await weapon.getByRole('radio', { name: '전무 1' }).click();
-        await expect(level).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute(
+          'aria-checked',
+          'true',
+        );
+        await expect(popup.getByRole('textbox', { name: /전무 레벨/ })).toHaveCount(0);
 
         const more = popup.getByRole('button', { name: /더 보기|접기/ });
         if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
         await expect(more).toHaveText(/접기/);
         await expect(popup.getByRole('textbox', { name: '모집한 날' })).toBeVisible();
         await expectFits(page, width, `compact popup ${theme}`);
-        // Nothing in a row lies over another part of it (the stars and 「레벨」 at 320).
+        // Nothing in a row lies over another part of it (the stars at 320).
         const overlaps = await popup.evaluate((root) =>
           [...root.querySelectorAll('.mys-pop-row')].flatMap((row) => {
             const parts = [...row.children]
