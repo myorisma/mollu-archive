@@ -75,7 +75,12 @@ const DETAIL = {
         },
       ),
     ),
-    stage('challenge', 1, LONG_STAGE, { armorTypes: ['heavy', 'special'], seconds: 630, turns: 5, starSeconds: 180 }),
+    stage('challenge', 1, LONG_STAGE, {
+      armorTypes: ['heavy', 'special'],
+      seconds: 630,
+      turns: 5,
+      starSeconds: 180,
+    }),
     stage('challenge', 2, '가짜 챌린지', { seconds: null }),
     stage('challenge', 3, null, { starSeconds: 240 }),
   ],
@@ -148,7 +153,10 @@ for (const theme of THEMES) {
     await expect(main.locator('.ev-stage-name.is-number')).toHaveText(['퀘스트 7']);
     // The ★ time only at a 챌린지 head with one (90.8), never on a 퀘스트.
     await expect(main.locator('.ev-stage-list')).not.toContainText('★');
-    await expect(main.locator('.ev-head-star')).toHaveText(['별 조건: ★ 180초', '별 조건: ★ 240초']);
+    await expect(main.locator('.ev-head-star')).toHaveText([
+      '별 조건: ★ 180초',
+      '별 조건: ★ 240초',
+    ]);
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
