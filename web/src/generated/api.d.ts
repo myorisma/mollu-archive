@@ -1565,7 +1565,9 @@ export interface components {
             eventId: number;
             keyArtUrl?: string | null;
             name?: string | null;
+            pickups: components["schemas"]["EventPickupResponse"][];
             runs: components["schemas"]["EventRunResponse"][];
+            stages: components["schemas"]["EventStageResponse"][];
         };
         EventEntry: {
             afterMaintenance?: boolean | null;
@@ -1604,6 +1606,13 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
         };
+        EventPickupResponse: {
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
+            studentIds: number[];
+        };
         EventRun: {
             /** Format: date-time */
             endsAt?: string | null;
@@ -1618,6 +1627,26 @@ export interface components {
             jp?: components["schemas"]["EventPeriodResponse"] | null;
             /** @enum {string} */
             runType: "first" | "rerun" | "permanent";
+        };
+        EventStageResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
+            /** @enum {string} */
+            kind: "quest" | "challenge";
+            /** Format: int32 */
+            level: number;
+            /** @enum {string|null} */
+            mark?: "ex" | "field" | null;
+            name?: string | null;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            seconds?: number | null;
+            /** Format: int32 */
+            stageId: number;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            turns?: number | null;
         };
         ExBlock: {
             /** Format: int64 */
@@ -4881,7 +4910,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One event: the list item plus its currencies' bonus students. */
+            /** @description One event: the list item plus its currencies' bonus students, its pickups and its stages. */
             200: {
                 headers: {
                     [name: string]: unknown;

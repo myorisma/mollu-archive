@@ -1,10 +1,12 @@
 package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.BaseDataCode
 import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
 import mollu.archive.schedule.DungeonType
+import mollu.archive.schedule.EventIds
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.MultiFloorRaidDetails
 import mollu.archive.schedule.SCHALEDB_NO_END
@@ -124,7 +126,87 @@ data class SchaleDbSchedule(
      * stored rows are kept.
      */
     val eventCurrencies: List<SchaleDbEventCurrency>? = null,
+    /**
+     * The 퀘스트 and 챌린지 of `events.min.json` `Stages` (spec 7 and 11.1, `event_stages`). Null when
+     * the events file or its `Stages` cannot be read, or no row reads (a [problems] entry says why);
+     * then the stored rows are kept.
+     */
+    val eventStages: SchaleDbEventStages? = null,
 )
+
+/**
+ * [stages] by stage ID; [unread] the rows whose shape did not read, by ID, with the field that did
+ * not. Unread rows are kept as stored.
+ */
+data class SchaleDbEventStages(
+    val stages: List<SchaleDbEventStage>,
+    val unread: Map<Int, String>,
+)
+
+/** One `Stages` row of `Difficulty` 1 (퀘스트) or 2 (챌린지). */
+data class SchaleDbEventStage(
+    val stageId: Int,
+    /** The base event ID ([EventIds.eventIdOf]). */
+    val eventId: Int,
+    val kind: EventStageKind,
+    /** `Stage` when it is a whole number; null for a label such as "EX" ([stageLabel]) or a field row ([area]). */
+    val number: Int?,
+    /** `Name`; null when it is not a usable text. The import writes it only while allowed (11.1). */
+    val name: String?,
+    val level: Int,
+    val terrain: Terrain,
+    val armorTypes: List<EventStageArmor>,
+    /** `StarCondition` as it is; null when it is not a list of whole numbers. Stored, not shown. */
+    val starCondition: List<Int>?,
+    /** `ChallengeCondition` `Time` and `Turns`; null when absent. */
+    val challengeSeconds: Int?,
+    val challengeTurns: Int?,
+    /** `Stage` as read when it is not a whole number: [EX_STAGE_LABEL] shows as 「Ex」, another is only stored. */
+    val stageLabel: String? = null,
+    /** `Area` of a field row (`Field`, no `Stage`). How it shows is not picked yet. */
+    val area: Int? = null,
+    /** `ArmorTypes` names we have no [EventStageArmor] for, as read. */
+    val otherArmor: List<String> = emptyList(),
+)
+
+/** `event_stages.kind`: SchaleDB `Difficulty` 1 is 퀘스트, 2 챌린지 (domain page event-bonuses). */
+enum class EventStageKind(
+    override val code: String,
+    val difficulty: Int,
+) : BaseDataCode {
+    QUEST("quest", 1),
+    CHALLENGE("challenge", 2),
+    ;
+
+    companion object {
+        fun fromCode(code: String): EventStageKind? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** SchaleDB `Stage` of the Ex stage, shown as 「Ex」 (90.8). */
+const val EX_STAGE_LABEL = "EX"
+
+/**
+ * A stage enemy's armour: the [ArmorType]s and SchaleDB `Normal` (일반, gray).
+ */
+enum class EventStageArmor(
+    override val code: String,
+    val schaleDb: String,
+) : BaseDataCode {
+    LIGHT("light", "LightArmor"),
+    HEAVY("heavy", "HeavyArmor"),
+    SPECIAL("special", "Unarmed"),
+    ELASTIC("elastic", "ElasticArmor"),
+    COMPOSITE("composite", "CompositeArmor"),
+    NORMAL("normal", "Normal"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): EventStageArmor? = entries.firstOrNull { it.code == code }
+
+        fun fromSchaleDb(value: String): EventStageArmor? = entries.firstOrNull { it.schaleDb == value }
+    }
+}
 
 /** An item with an integer `EventId` and a non-empty `EventBonus` (spec 6.2 `event_currencies`). */
 data class SchaleDbEventCurrency(
@@ -236,7 +318,172 @@ internal object SchaleDbScheduleParser {
             parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
             rules?.second.orEmpty(),
             parseEventCurrencies(items, problems),
+            parseEventStages(events, problems),
         )
+    }
+
+    /**
+     * See [SchaleDbSchedule.eventStages]. Reads `Id`, `EventId`, `Difficulty`, `Stage` (a number
+     * or a label such as "EX"), `Area` (a field row), `Name`, `Level`, `Terrain`, `ArmorTypes`,
+     * `StarCondition` and `ChallengeCondition`, nothing else (no rewards, entry cost or formations).
+     * Rows of another `Difficulty` are left out; a 퀘스트 or 챌린지 row that does not read is
+     * [SchaleDbEventStages.unread], and one problem line names each with its field. A name over
+     * [MAX_STAGE_NAME] is a problem line too. A missing events file is the events part's problem alone.
+     */
+    private fun parseEventStages(
+        file: OptionalFile,
+        problems: MutableList<ScheduleProblem>,
+    ): SchaleDbEventStages? {
+        // A file that cannot be had or read is already the events problem; without `Stages` there is
+        // nothing to read. Either way the stored stages stay.
+        if (file is OptionalFile.Unavailable) return null
+        val root = readObject(file, "events") { return null }
+        val rows = root.get("Stages") ?: return null
+        if (!rows.isObject) {
+            problems += ScheduleProblem(EVENT_STAGE, "events: Stages is not an object")
+            return null
+        }
+        val stages = mutableListOf<ReadStage>()
+        val unread = mutableMapOf<Int, String>()
+        for (row in rows.values()) {
+            val id =
+                row
+                    .get("Id")
+                    ?.takeIf(::isInt)
+                    ?.intValue()
+                    ?.takeIf { it > 0 } ?: continue
+            val kind =
+                EventStageKind.entries.firstOrNull { kind ->
+                    row.get("Difficulty")?.takeIf(::isInt)?.intValue() == kind.difficulty
+                } ?: continue
+            eventStage(id, kind, row) { field -> unread[id] = field }?.let { stages += it }
+        }
+        if (unread.isNotEmpty()) {
+            val list = unread.entries.sortedBy { it.key }.joinToString { (id, field) -> "$id ($field)" }
+            problems += ScheduleProblem(EVENT_STAGE, "events: ${unread.size} stage rows not read: $list")
+        }
+        stages.filter { it.longName }.forEach {
+            val id = it.stage.stageId
+            problems += ScheduleProblem(EVENT_STAGE, "events: stage $id has a name over $MAX_STAGE_NAME characters")
+        }
+        // The API shows a number, the Ex label or a field area; another label is stored but not shown.
+        stages
+            .map {
+                it.stage
+            }.filter { it.number == null && it.stageLabel != null && it.stageLabel != EX_STAGE_LABEL }
+            .forEach {
+                problems +=
+                    ScheduleProblem(
+                        EVENT_STAGE,
+                        "events: stage ${it.stageId} has a Stage label we do not show: ${it.stageLabel}",
+                    )
+            }
+        if (stages.isEmpty()) {
+            problems += ScheduleProblem(EVENT_STAGE, "events: no 퀘스트 or 챌린지 row could be read")
+            return null
+        }
+        return SchaleDbEventStages(stages.map { it.stage }.distinctBy { it.stageId }.sortedBy { it.stageId }, unread)
+    }
+
+    /** A read row, and whether its `Name` was over [MAX_STAGE_NAME] (then [SchaleDbEventStage.name] is null). */
+    private class ReadStage(
+        val stage: SchaleDbEventStage,
+        val longName: Boolean,
+    )
+
+    /** One 퀘스트 or 챌린지 row, or null after [unread] gets the field that does not read. */
+    private fun eventStage(
+        id: Int,
+        kind: EventStageKind,
+        row: JsonNode,
+        unread: (String) -> Unit,
+    ): ReadStage? {
+        fun miss(field: String): ReadStage? {
+            unread(field)
+            return null
+        }
+
+        fun positive(field: String) =
+            row
+                .get(field)
+                ?.takeIf(::isInt)
+                ?.intValue()
+                ?.takeIf { it > 0 }
+        val eventId = positive("EventId") ?: return miss("EventId")
+        val number = positive("Stage")
+        val stageLabel =
+            row
+                .get("Stage")
+                ?.takeIf { it.isString }
+                ?.stringValue()
+                ?.takeIf { it.isNotBlank() && it.length <= MAX_STAGE_LABEL }
+        val area = positive("Area")
+        if (number == null && stageLabel == null && area == null) return miss("Stage")
+        val level = positive("Level") ?: return miss("Level")
+        val terrain =
+            row.get("Terrain")?.takeIf { it.isString }?.let { Terrain.fromSchaleDb(it.stringValue()) }
+                ?: return miss("Terrain")
+        val armorNames =
+            row
+                .get("ArmorTypes")
+                ?.takeIf { it.isArray }
+                ?.values()
+                ?.map { node -> node.takeIf { it.isString }?.stringValue() ?: return miss("ArmorTypes") }
+                ?: return miss("ArmorTypes")
+        // `other_armor` keeps names of at most [MAX_STAGE_LABEL] characters.
+        if (armorNames.any { it.length > MAX_STAGE_LABEL }) return miss("ArmorTypes")
+        val armorTypes = armorNames.mapNotNull(EventStageArmor::fromSchaleDb)
+        val otherArmor = armorNames.filter { EventStageArmor.fromSchaleDb(it) == null }
+        val star =
+            row.get("StarCondition")?.takeIf { it.isArray }?.values()?.toList()?.takeIf { list ->
+                list.all(::isInt)
+            }
+        val goals =
+            row
+                .get("ChallengeCondition")
+                ?.takeIf { it.isArray }
+                ?.values()
+                .orEmpty()
+
+        fun goal(name: String) =
+            goals
+                .firstNotNullOfOrNull { pair ->
+                    val key =
+                        pair
+                            .takeIf { it.isArray }
+                            ?.get(0)
+                            ?.takeIf { it.isString }
+                            ?.stringValue()
+                    pair
+                        .takeIf { key == name }
+                        ?.get(1)
+                        ?.takeIf(::isInt)
+                        ?.intValue()
+                }?.takeIf { it > 0 }
+        val name =
+            row
+                .get("Name")
+                ?.takeIf { it.isString }
+                ?.stringValue()
+                ?.takeIf { it.isNotBlank() }
+        val stage =
+            SchaleDbEventStage(
+                stageId = id,
+                eventId = EventIds.eventIdOf(eventId),
+                kind = kind,
+                number = number,
+                name = name?.takeIf { it.length <= MAX_STAGE_NAME },
+                level = level,
+                terrain = terrain,
+                armorTypes = armorTypes.distinct(),
+                starCondition = star?.map { it.intValue() },
+                challengeSeconds = goal("Time"),
+                challengeTurns = goal("Turns"),
+                stageLabel = stageLabel.takeIf { number == null },
+                area = area.takeIf { number == null && stageLabel == null },
+                otherArmor = otherArmor.distinct(),
+            )
+        return ReadStage(stage, longName = name != null && name.length > MAX_STAGE_NAME)
     }
 
     /**
@@ -841,6 +1088,11 @@ internal object SchaleDbScheduleParser {
     const val WELFARE_STUDENT = "welfare_student"
     const val EVENT_CURRENCY = "event_currency"
     private const val MAX_CURRENCY_NAME = 100
+    const val EVENT_STAGE = "event_stage"
+    private const val MAX_STAGE_NAME = 100
+
+    /** `event_stages.stage_label` is varchar(16). */
+    private const val MAX_STAGE_LABEL = 16
     const val JP_ONLY_TIME_ATTACK = "time_attack/jp_only"
     const val TIME_ATTACK_RULES = "time_attack/rules"
     private const val MAX_RULE_NAME = 100

@@ -5,14 +5,24 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.basedata.BaseDataCode
+import mollu.archive.basedata.EVENT_STAGES_SCOPE
+import mollu.archive.basedata.GAME_TEXT_HIDDEN
 import mollu.archive.basedata.Region
+import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.schaledb.EX_STAGE_LABEL
+import mollu.archive.basedata.schaledb.EventStageArmor
+import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.jooq.tables.records.GameEventsRecord
 import mollu.archive.jooq.tables.references.EVENT_BONUS_STUDENTS
 import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import mollu.archive.jooq.tables.references.EVENT_STAGES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.ForecastService
 import org.jooq.DSLContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -45,7 +55,7 @@ class EventController(
     @GetMapping("/events/{eventId}")
     @ApiResponse(
         responseCode = "200",
-        description = "One event: the list item plus its currencies' bonus students.",
+        description = "One event: the list item plus its currencies' bonus students, its pickups and its stages.",
         content = [MediaContent(schema = Schema(implementation = EventDetailResponse::class))],
     )
     @ApiResponse(
@@ -122,13 +132,57 @@ data class EventDetailResponse(
     val keyArtUrl: String?,
     /** In item ID order; empty when the event has no bonus list. */
     val currencies: List<EventCurrencyResponse>,
+    /** One item per run that has pickups (spec 7), first, rerun, permanent; empty when none. */
+    val pickups: List<EventPickupResponse>,
+    /** 퀘스트 then 챌린지: numbered, Ex, then field stages (spec 7); empty when the event has no stage data. */
+    val stages: List<EventStageResponse>,
+)
+
+/** What a stage's number box reads in place of its number (spec 7, 90.8): 「Ex」 or 「필드」. */
+enum class EventStageMark(
+    override val code: String,
+) : BaseDataCode {
+    EX("ex"),
+    FIELD("field"),
+}
+
+/** One 퀘스트 or 챌린지 (spec 7, 11.1 "Exception: event stage names"). */
+data class EventStageResponse(
+    /** SchaleDB's stage Id, the row's key. */
+    val stageId: Int,
+    val kind: EventStageKind,
+    /** The Ex stage (`Stage` "EX") or a 필드 탐색 map stage (`Area`); null for a numbered stage. */
+    val mark: EventStageMark?,
+    /**
+     * The order, from 1: `Stage`; an Ex stage takes the highest `Stage` of its kind + 1, a field stage
+     * its place among the event's field stages in the file.
+     */
+    val number: Int,
+    /**
+     * Null while the names are taken down (`game_text_hidden` `event_stages`): the screen shows
+     * "퀘스트 {number}", "챌린지 Ex" or "필드 {number}".
+     */
+    val name: String?,
+    val level: Int,
+    val terrain: Terrain,
+    /**
+     * The enemies' armour types, in SchaleDB's order; empty when the stage lists none. An armour name we
+     * have no code for is left out (90.8), the stage stays.
+     */
+    val armorTypes: List<EventStageArmor>,
+    /** The goal (`ChallengeCondition`): seconds and turns; both null when the stage has none. */
+    val seconds: Int?,
+    val turns: Int?,
 )
 
 @Service
 class EventService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
+    forecasts: ForecastService,
 ) {
+    private val pickups = EventPickups(dsl, forecasts)
+
     // Several statements: one snapshot, so an import that commits in between cannot mix two runs.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(now: Instant): EventListResponse {
@@ -225,7 +279,48 @@ class EventService(
             item.enterUrl,
             item.keyArtUrl,
             currencies,
+            pickups.of(eventId, runs, now),
+            stages(eventId),
         )
+    }
+
+    /** The stored stages; no names while `game_text_hidden` `event_stages` is on, before the import clears them. */
+    private fun stages(eventId: Int): List<EventStageResponse> {
+        val s = EVENT_STAGES
+        val hidden =
+            dsl.fetchExists(
+                OPERATION_FLAGS,
+                OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(EVENT_STAGES_SCOPE)),
+            )
+        return dsl
+            .selectFrom(s)
+            .where(s.EVENT_ID.eq(eventId))
+            .fetch()
+            .groupBy { it.kind }
+            .values
+            .flatMap { rows ->
+                val (numbered, others) = rows.partition { it.number != null }
+                val top = numbered.maxOfOrNull { it.number!! } ?: 0
+                val ex = others.filter { it.stageLabel == EX_STAGE_LABEL }.sortedBy { it.stageId }
+                val field = others.filter { it.stageLabel == null && it.area != null }.sortedBy { it.stageId }
+                numbered.map { it to (null to it.number!!) } +
+                    ex.mapIndexed { i, row -> row to (EventStageMark.EX to top + 1 + i) } +
+                    field.mapIndexed { i, row -> row to (EventStageMark.FIELD to i + 1) }
+            }.mapNotNull { (row, place) ->
+                EventStageResponse(
+                    stageId = row.stageId!!,
+                    kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null,
+                    mark = place.first,
+                    number = place.second,
+                    name = row.name.takeUnless { hidden },
+                    level = row.level!!,
+                    terrain = Terrain.fromCode(row.terrain!!) ?: return@mapNotNull null,
+                    armorTypes = row.armorTypes!!.mapNotNull { it?.let(EventStageArmor::fromCode) },
+                    seconds = row.challengeSeconds,
+                    turns = row.challengeTurns,
+                )
+                // Numbered, then Ex, then the field stages, each by number.
+            }.sortedWith(compareBy({ it.kind.ordinal }, { it.mark?.ordinal ?: -1 }, { it.number }))
     }
 
     /** The rows by event, only events with a run started on some server by [now] (11.1). */

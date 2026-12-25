@@ -1607,7 +1607,7 @@
                 }
               }
             },
-            "description" : "One event: the list item plus its currencies' bonus students."
+            "description" : "One event: the list item plus its currencies' bonus students, its pickups and its stages."
           },
           "404" : {
             "content" : {
@@ -5650,14 +5650,26 @@
           "name" : {
             "type" : [ "string", "null" ]
           },
+          "pickups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventPickupResponse"
+            }
+          },
           "runs" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/EventRunResponse"
             }
+          },
+          "stages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventStageResponse"
+            }
           }
         },
-        "required" : [ "currencies", "eventId", "runs" ]
+        "required" : [ "currencies", "eventId", "pickups", "runs", "stages" ]
       },
       "EventEntry" : {
         "type" : "object",
@@ -5743,6 +5755,27 @@
         },
         "required" : [ "startsAt" ]
       },
+      "EventPickupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "runType" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun", "permanent" ]
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "confirmed", "forecast" ]
+          },
+          "studentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "runType", "state", "studentIds" ]
+      },
       "EventRun" : {
         "type" : "object",
         "properties" : {
@@ -5787,6 +5820,54 @@
           }
         },
         "required" : [ "runType" ]
+      },
+      "EventStageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite", "normal" ]
+            }
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "quest", "challenge" ]
+          },
+          "level" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mark" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ex", "field", null ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "stageId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "turns" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "armorTypes", "kind", "level", "number", "stageId", "terrain" ]
       },
       "ExBlock" : {
         "type" : "object",

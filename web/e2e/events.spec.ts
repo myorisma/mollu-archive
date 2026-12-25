@@ -81,6 +81,8 @@ const DETAIL = {
       bonusBp: 2000 - index * 250,
     })),
   })),
+  pickups: [],
+  stages: [],
 };
 
 const STUDENTS = [
@@ -221,8 +223,13 @@ for (const theme of THEMES) {
     await expect(page).toHaveURL('/stories/events/801');
     await expect(main(page).getByRole('heading', { level: 1 })).toBeFocused();
     await expect(main(page).locator('h1 + *')).toHaveText('beta');
-    // name null: the headings read 재화 1/2/3; "신규" nowhere, the rerun says 복각.
+    // One h2 per block (90.8); name null: the currency h3s read 재화 1/2/3; "신규" nowhere, the rerun
+    // says 복각.
     await expect(main(page).getByRole('heading', { level: 2 })).toHaveText([
+      '보너스 학생',
+      '스테이지',
+    ]);
+    await expect(main(page).getByRole('heading', { level: 3 })).toHaveText([
       '재화 1',
       '재화 2',
       '재화 3',
@@ -255,7 +262,7 @@ for (const theme of THEMES) {
     if (theme === 'dark') await applyDarkTheme(page);
     await page.goto('/stories/events/801');
     const region = main(page).getByRole('region', { name: LONG_CURRENCY, exact: true });
-    const heading = region.getByRole('heading', { level: 2, name: LONG_CURRENCY, exact: true });
+    const heading = region.getByRole('heading', { level: 3, name: LONG_CURRENCY, exact: true });
     await expect(heading).toHaveAttribute('title', LONG_CURRENCY);
 
     for (const width of [390, 1280]) {
@@ -269,10 +276,10 @@ for (const theme of THEMES) {
           .size;
       });
       expect.soft(tops, `${what}: one line`).toBe(1);
-      // Under 40rem the heading steps one size down (24 to 21px) before the "…" cut.
+      // An h3 since 90.8: under 40rem it steps one size down (18 to 16px) before the "…" cut.
       await expect
         .soft(heading, `${what}: size`)
-        .toHaveCSS('font-size', width === 390 ? '21px' : '24px');
+        .toHaveCSS('font-size', width === 390 ? '16px' : '18px');
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       await expectNamesOneLine(page, what);
     }
@@ -355,7 +362,8 @@ test('a member sees the owned first in colour, then the 미보유 break and the 
       const mutedRgb = getComputedStyle(probe).color;
       probe.remove();
       const owned = items[0] as HTMLElement;
-      const missing = items[3] as HTMLElement;
+      // +17.5%, the same rate step (90.8) as the owned +15%, so the plates can match.
+      const missing = items[4] as HTMLElement;
       const headStyle = getComputedStyle(head);
       return {
         heads: list.querySelectorAll('.ev-missing-head').length,

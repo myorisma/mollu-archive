@@ -1,4 +1,13 @@
-import type { EventCurrency, EventItem, EventPeriod, EventRun, ForecastItem } from './api';
+import type {
+  EventCurrency,
+  EventDetail,
+  EventItem,
+  EventPeriod,
+  EventRun,
+  ForecastItem,
+  ForecastStudent,
+  Student,
+} from './api';
 import { dayLabel, seoulYear, studentName } from './forecast';
 
 // 이벤트 스토리 (`/stories/events`, direction.md 90): the list's one card per event in 진행 중,
@@ -206,4 +215,96 @@ export function drawnCurrencies(currencies: readonly EventCurrency[]): EventCurr
   return currencies
     .filter((currency) => currency.students.length > 0)
     .sort((a, b) => a.order - b.order);
+}
+
+/**
+ * The tag step of a bonus (direction.md 90.8 "Rate tags"): 1 for 10–12%, 2 for 15%, 3 for 20–22%,
+ * 4 for 25%, 5 for 30% and up. Another rate takes the step of the nearest lower one; under 10% is 1.
+ */
+export function bonusStep(bonusBp: number): 1 | 2 | 3 | 4 | 5 {
+  if (bonusBp >= 3000) return 5;
+  if (bonusBp >= 2500) return 4;
+  if (bonusBp >= 2000) return 3;
+  if (bonusBp >= 1500) return 2;
+  return 1;
+}
+
+export type EventPickup = EventDetail['pickups'][number];
+
+/** One 픽업 학생 panel (90.8): its line over it, or none, and its students as the 미래시 draws them. */
+export type PickupPanel = {
+  key: string;
+  /** Null when every run has the same students: one panel without dates. */
+  line: { runType: EventPickup['runType']; forecast: boolean; period: EventPeriod | null } | null;
+  /** True when every pickup of the panel is a forecast (「예상」 「일본 서버 기준」 over it). */
+  forecast: boolean;
+  students: ForecastStudent[];
+};
+
+type PickupKnown = KnownStudent & { recruitKind?: Student['recruitKind'] };
+
+/**
+ * The 픽업 학생 panels (90.8): one per run when the runs' students differ, with the run's Korean
+ * dates (or 「예상」 for a forecast); one panel without them when they are the same. A student the
+ * list lacks is "학생 {ID}" without pictures; its band is the run's: 복각 on a rerun, else 신규.
+ */
+export function pickupPanels(
+  event: Pick<EventDetail, 'pickups' | 'runs'>,
+  known: readonly PickupKnown[],
+): PickupPanel[] {
+  const byId = new Map(known.map((student) => [student.id, student]));
+  const studentsOf = (pickup: EventPickup): ForecastStudent[] =>
+    pickup.studentIds.map((id) => {
+      const student = byId.get(id);
+      return {
+        id,
+        name: studentName(student ?? { id }),
+        runType: pickup.runType === 'rerun' ? 'rerun' : 'first',
+        collectionUrl: student?.collectionUrl ?? null,
+        imageUrl: student?.imageUrl ?? null,
+        kind: student?.recruitKind ?? null,
+      };
+    });
+  const pickups = event.pickups.filter((pickup) => pickup.studentIds.length > 0);
+  if (pickups.length === 0) return [];
+  const same = (a: EventPickup, b: EventPickup) =>
+    a.studentIds.length === b.studentIds.length &&
+    a.studentIds.every((id) => b.studentIds.includes(id));
+  const allForecast = pickups.every((pickup) => pickup.state === 'forecast');
+  if (pickups.every((pickup) => same(pickup, pickups[0])))
+    return [{ key: 'all', line: null, forecast: allForecast, students: studentsOf(pickups[0]) }];
+  return pickups.map((pickup) => {
+    const forecast = pickup.state === 'forecast';
+    const run = event.runs.find((each) => each.runType === pickup.runType);
+    return {
+      key: pickup.runType,
+      line: { runType: pickup.runType, forecast, period: forecast ? null : (run?.global ?? null) },
+      forecast,
+      students: studentsOf(pickup),
+    };
+  });
+}
+
+export type EventStage = EventDetail['stages'][number];
+
+/** What the number box reads (90.8), all in the digits' look: the number, 「Ex」 or 「필드」. */
+export function stageBox(stage: Pick<EventStage, 'mark' | 'number'>): string {
+  if (stage.mark === 'ex') return 'Ex';
+  if (stage.mark === 'field') return '필드';
+  return String(stage.number);
+}
+
+/** "퀘스트 3", "챌린지 Ex", "필드 2": a stage's name while the names are taken down (spec 11.1). */
+export function stageNumberName(stage: Pick<EventStage, 'kind' | 'mark' | 'number'>): string {
+  if (stage.mark === 'field') return `필드 ${stage.number}`;
+  return `${stage.kind === 'quest' ? '퀘스트' : '챌린지'} ${stageBox(stage)}`;
+}
+
+/** The goal's words after 「도전과제」 (90.8): "75초", "360초, 3턴"; null when the stage has none. */
+export function stageGoal(stage: Pick<EventStage, 'seconds' | 'turns'>): string | null {
+  const parts = [
+    stage.seconds ? `${stage.seconds}초` : null,
+    stage.turns ? `${stage.turns}턴` : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(', ') : null;
 }

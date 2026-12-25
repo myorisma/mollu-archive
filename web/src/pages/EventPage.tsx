@@ -16,7 +16,6 @@ import { tableSaved } from '../components/mystudents/tableEdits';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
 import {
-  bonusLabel,
   bonusRows,
   bonusStudents,
   currencyTitle,
@@ -29,6 +28,7 @@ import { splitEventName } from '../forecast';
 import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
+import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
 import { EventArt, EventsFailed } from './EventsPage';
 
 type Answer =
@@ -44,7 +44,7 @@ type Answer =
 
 /**
  * `/stories/events/{eventId}`, one event (direction.md 90.2, 90.3; beta): the picture, the name and
- * a line per run, then one section per currency with its bonus students. An unknown or unreadable
+ * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency, then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
  * preset links its simulator under the head. For a member, 내 학생 marks the not-owned students
@@ -166,56 +166,56 @@ export function EventPage({ eventId }: { eventId: string }) {
               </li>
             ))}
           </ul>
+          {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
+          {presetOf(event.eventId) && (
+            <p className="ev-treasure">
+              <Link {...treasureButton} to={treasurePath(event.eventId)}>
+                보물찾기 시뮬레이터
+              </Link>
+            </p>
+          )}
+          <EventPickups event={event} students={students} />
         </div>
       </div>
-      {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
-      {presetOf(event.eventId) && (
-        <p className="ev-treasure">
-          <Link {...treasureButton} to={treasurePath(event.eventId)}>
-            보물찾기 시뮬레이터
-          </Link>
-        </p>
-      )}
-      {currencies.length === 0 ? (
-        <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
-      ) : (
-        currencies.map((currency) => (
-          <section
-            key={currency.itemId}
-            className="ev-currency"
-            aria-labelledby={`ev-currency-${currency.itemId}`}
-          >
-            <h2 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
-              {currencyTitle(currency)}
-            </h2>
-            <StudentPortraits>
-              {bonusRows(bonusStudents(currency, students), owned).map((student) => (
-                <Fragment key={student.id}>
-                  {student.breakBefore && (
-                    <li className="ev-missing-head" aria-hidden="true">
-                      미보유
-                    </li>
-                  )}
-                  <StudentPortrait
-                    name={student.name}
-                    collectionUrl={student.collectionUrl}
-                    imageUrl={student.imageUrl}
-                    size="list"
-                    missing={student.missing}
-                    caption={
-                      <span className="ev-bonus">
-                        <Tag tone="info" look="soft" size="s">
-                          {bonusLabel(student.bonusBp)}
-                        </Tag>
-                      </span>
-                    }
-                  />
-                </Fragment>
-              ))}
-            </StudentPortraits>
-          </section>
-        ))
-      )}
+      {/* One h2, a currency per h3 (90.8). */}
+      <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
+        <h2 id="ev-bonus-head">보너스 학생</h2>
+        {currencies.length === 0 ? (
+          <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
+        ) : (
+          currencies.map((currency) => (
+            <section
+              key={currency.itemId}
+              className="ev-currency"
+              aria-labelledby={`ev-currency-${currency.itemId}`}
+            >
+              <h3 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
+                {currencyTitle(currency)}
+              </h3>
+              <StudentPortraits>
+                {bonusRows(bonusStudents(currency, students), owned).map((student) => (
+                  <Fragment key={student.id}>
+                    {student.breakBefore && (
+                      <li className="ev-missing-head" aria-hidden="true">
+                        미보유
+                      </li>
+                    )}
+                    <StudentPortrait
+                      name={student.name}
+                      collectionUrl={student.collectionUrl}
+                      imageUrl={student.imageUrl}
+                      size="list"
+                      missing={student.missing}
+                      caption={<BonusTag bonusBp={student.bonusBp} />}
+                    />
+                  </Fragment>
+                ))}
+              </StudentPortraits>
+            </section>
+          ))
+        )}
+      </section>
+      <EventStages stages={event.stages} />
     </div>
   );
 }
