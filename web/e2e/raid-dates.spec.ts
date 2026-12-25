@@ -74,7 +74,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('the 시즌 grid starts at 46rem and holds the widest dates in their cells, unwrapped', async ({
+test('the 시즌 grid starts after 46rem and holds the widest dates in their cells, unwrapped', async ({
   page,
 }) => {
   await serve(page);
@@ -90,12 +90,13 @@ test('the 시즌 grid starts at 46rem and holds the widest dates in their cells,
       e.style.width = w;
       e.style.maxWidth = 'none';
     }, width);
-  // Just under 46rem: still the three-line form, labels shown, no header row.
-  await sized('45.9rem');
+  // At 46rem: still the three-line form, labels shown, no header row.
+  await sized('46rem');
   await expect(seasons.locator('.raid-dated-head')).toBeHidden();
   const label = seasons.locator('li.is-forecast .raid-dated-label').first();
   expect(await label.evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(1);
-  await sized('46rem');
+  // From 46.125rem, 46rem plus the forecast row's two 1px borders: the grid.
+  await sized('46.125rem');
   await expect(seasons.locator('.raid-dated-head')).toBeVisible();
   const cells = await seasons.locator('.raid-dated-jp, .raid-dated-kr').evaluateAll((all) =>
     all.map((cell) => ({
@@ -105,6 +106,11 @@ test('the 시즌 grid starts at 46rem and holds the widest dates in their cells,
       tall: cell.getBoundingClientRect().height,
     })),
   );
+  // The dashed forecast row's 1px borders make its box 2px narrower: its grid must still fit.
+  const row = await seasons
+    .locator('li.is-forecast')
+    .evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+  expect.soft(row.scroll, 'the forecast row overflows').toBeLessThanOrEqual(row.client);
   expect(cells.length).toBeGreaterThan(2);
   for (const cell of cells) {
     expect.soft(cell.over, `${cell.text}: overflows its cell`).toBeLessThanOrEqual(0);

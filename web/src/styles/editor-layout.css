@@ -33,7 +33,7 @@
     gap: 4px;
   }
 
-  .steps-head-add {
+  .steps-head-row > .ig-sub.steps-head-add {
     padding: 0 8px;
   }
 
@@ -353,12 +353,7 @@
 .party-name-row > .party-name {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.field .party-name-input {
   max-width: none;
-  font-size: var(--size-lg);
-  font-weight: 700;
 }
 
 .party-remove {
@@ -550,7 +545,7 @@
 
 .picture-hint {
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
   font-weight: 500;
 }
 
@@ -746,6 +741,13 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Its press area is 44px high (28px drawn), out of the flow. */
+.tactic-card > .card-picture::after {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
 }
 
 .tactic-card > .card-picture:hover {

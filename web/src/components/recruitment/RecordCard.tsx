@@ -16,7 +16,7 @@ import {
 } from '../../recruitment';
 import { useIcons } from '../GameIcons';
 import { useFace } from '../StudentFace';
-import { PortraitPicture, StudentPortrait } from '../StudentPortrait';
+import { PortraitPicture, type Rim, StudentPortrait } from '../StudentPortrait';
 import { Tag, type TagTone } from '../Tag';
 import { ResultTags, StackChange, scopeClass } from './RecordParts';
 
@@ -24,7 +24,7 @@ import { ResultTags, StackChange, scopeClass } from './RecordParts';
 const LONG_NAME = 10;
 
 /** The banner kind's tag tone and rim (63.4 rework, 69): 리콜렉트 and 앙코르 are archive. */
-const KIND_TONES: Record<BannerType, 'regular' | 'limited' | 'fes' | 'archive'> = {
+const KIND_TONES: Record<BannerType, Rim> = {
   pickup: 'regular',
   special_pickup: 'limited',
   fes: 'fes',
@@ -98,11 +98,11 @@ export function RecordCard({
   const result = tags.length > 0 || manual || stackShown || record.memo;
   return (
     <article
-      className={`rr-card ${scopeClass(banner)} rr-kind-${KIND_TONES[banner.type]}`}
+      className={`rr-card ${scopeClass(banner)}`}
       id={`record-${banner.id}`}
       aria-labelledby={`record-${banner.id}-name`}
     >
-      <span className="portrait portrait-small rr-left">
+      <span className={`portrait portrait-small rr-left is-rim-${KIND_TONES[banner.type]}`}>
         <PortraitPicture
           collectionUrl={banner.pickups[0]?.collectionUrl ?? pickup?.collectionUrl}
           imageUrl={pickup?.imageUrl}
@@ -197,6 +197,7 @@ function ResultRow({
             collectionUrl={student?.collectionUrl}
             imageUrl={student?.imageUrl}
             size="list"
+            rim={tile.kind === 'pickup' ? KIND_TONES[record.banner.type] : null}
             sticker={
               <>
                 {tile.isNew &&
