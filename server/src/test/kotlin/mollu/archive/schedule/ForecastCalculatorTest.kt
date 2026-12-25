@@ -1614,11 +1614,21 @@ class ForecastCalculatorTest {
                 firstRecordDay = LocalDate.parse("2026-12-01"),
                 jpObservations =
                     listOf(
-                        observation(Region.JP, pickup(PickupRunType.RERUN, 601, 602, 603), "2026-12-30T11:00", days = 7),
+                        observation(
+                            Region.JP,
+                            pickup(PickupRunType.RERUN, 601, 602, 603),
+                            "2026-12-30T11:00",
+                            days = 7,
+                        ),
                     ),
                 globalObservations =
                     listOf(
-                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 601, 602, 603), "2027-04-09T11:00", days = 7),
+                        observation(
+                            Region.GLOBAL,
+                            pickup(PickupRunType.RERUN, 601, 602, 603),
+                            "2027-04-09T11:00",
+                            days = 7,
+                        ),
                     ),
                 entries =
                     listOf(
