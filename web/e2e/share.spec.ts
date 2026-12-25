@@ -595,7 +595,7 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   await settled(player);
   const dock = await player.boundingBox();
   if (dock === null) throw new Error('no dock');
-  expect(dock.width).toBeCloseTo(234, 0);
+  expect(dock.width).toBeCloseTo(370, 0);
   expect(dock.x + dock.width).toBeCloseTo((await pageWidth(page)) - 12, 0);
   expect(dock.y + dock.height).toBeLessThanOrEqual(844 - 11);
   for (const width of [320, 360, 390]) {
@@ -624,6 +624,95 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
 });
 
+// YouTube's smallest player is 200 by 200 (direction.md 5.10c): in the body and in the mini player.
+for (const width of [320, 360, 375, 390, 1280, 1920]) {
+  test(`the player is at least 200 by 200 at ${width}px, in the body and mini`, async ({ page }) => {
+    await watchYouTube(page);
+    await page.setViewportSize({ width, height: width < 640 ? 844 : 500 });
+    await page.goto(readPath(READ_EXAMPLE_ID));
+    await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+    const frame = page.locator('iframe[title="참고 영상"]');
+    await expect(frame).toBeFocused();
+    const player = page.locator('.read-player');
+
+    const check = async (where: string) => {
+      const size = await frame.boundingBox();
+      if (size === null) throw new Error(`no iframe ${where}`);
+      expect(size.width, `iframe width ${where}`).toBeGreaterThanOrEqual(199.99);
+      expect(size.height, `iframe height ${where}`).toBeGreaterThanOrEqual(199.99);
+      await expectBarFits(page, where);
+      const heights = await player
+        .locator('.video-bar > *')
+        .evaluateAll((all) => all.map((each) => each.getBoundingClientRect().height));
+      const sideways = await page.evaluate(() => {
+        const y = window.scrollY;
+        window.scrollTo(9999, y);
+        return window.scrollX;
+      });
+      expect(sideways, `sideways scroll ${where}`).toBe(0);
+      return { size, heights };
+    };
+
+    await check(`in the body at ${width}`);
+    await page.evaluate(() => {
+      const slot = document.querySelector('.read-player-slot');
+      if (slot) window.scrollBy(0, slot.getBoundingClientRect().bottom + 50);
+    });
+    await expect(player).toHaveClass(/is-mini/);
+    await settled(player);
+    const mini = await check(`mini at ${width}`);
+    for (const height of mini.heights) expect(height, 'a control').toBeCloseTo(44, 0);
+    if (width >= 390) {
+      expect(mini.size.width, 'mini iframe width').toBeCloseTo(356, 0);
+      expect(mini.size.height, 'mini iframe height').toBeCloseTo(200, 0);
+    }
+  });
+}
+
+test('at 390 the footer links stay clear of the taller dock, by scroll and by Tab', async ({
+  page,
+  browserName,
+}) => {
+  await watchYouTube(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(readPath(READ_EXAMPLE_ID));
+  await page.locator('.read-strip').getByRole('button', { name: '참고 영상' }).click();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const player = page.locator('.read-player');
+  await expect(player).toHaveClass('read-player is-mini is-dock');
+  await settled(player);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const dock = await player.boundingBox();
+  if (dock === null) throw new Error('no dock');
+  expect(dock.height, 'the dock').toBeCloseTo(262, 0);
+  const links = page.getByRole('contentinfo').getByRole('link');
+  for (const link of await links.all()) {
+    const box = await link.boundingBox();
+    if (box === null) throw new Error('no footer link');
+    expect(box.y + box.height, await link.innerText()).toBeLessThanOrEqual(dock.y);
+  }
+
+  // The focus one stop before a footer link, the link then put under the dock, and Tab.
+  const link = links.filter({ hasText: '개인정보처리방침' });
+  await link.evaluate((element) => {
+    const stops = [...document.querySelectorAll<HTMLElement>('a[href], button, [tabindex="0"]')]
+      .filter((each) => each.checkVisibility());
+    stops[stops.indexOf(element as HTMLElement) - 1].focus({ preventScroll: true });
+    window.scrollBy(0, element.getBoundingClientRect().bottom - window.innerHeight);
+  });
+  const under = await link.boundingBox();
+  expect((under?.y ?? 0) + (under?.height ?? 0), 'under the dock first').toBeGreaterThan(dock.y);
+  // WebKit reaches links with Alt+Tab.
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(link).toBeFocused();
+  await expect
+    .poll(async () => {
+      const box = await link.boundingBox();
+      return (box?.y ?? 0) + (box?.height ?? 0);
+    })
+    .toBeLessThanOrEqual(dock.y + 1);
+});
+
 // The side mode needs room past the whole content, cards included (33.2): at 1280 the cards take
 // the frame, so the player docks; at 2560 it stands in the margin past the cards.
 test('beside a wide page the mini player sits in the margin and covers nothing', async ({
@@ -640,8 +729,7 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
     const box = await player.boundingBox();
     const column = await cards.boundingBox();
     if (box === null || column === null) throw new Error('not on the screen');
-    expect(box.width).toBeGreaterThanOrEqual(240);
-    expect(box.width).toBeLessThanOrEqual(352);
+    expect(box.width).toBeCloseTo(370, 0);
     expect(box.x).toBeGreaterThanOrEqual(column.x + column.width + 16);
   };
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -656,11 +744,7 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(player).toHaveClass('read-player is-mini is-side');
   await clearOfCards();
-  // At its narrowest (SIDE.min in VideoPlayer.tsx) the bar still holds both.
-  await player.evaluate((element) => {
-    element.style.width = '240px';
-  });
-  await expectBarFits(page, 'the side player at 240px');
+  await expectBarFits(page, 'the side player');
   await expect(page.locator('html')).not.toHaveClass(/has-video-dock/);
 });
 
