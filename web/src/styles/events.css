@@ -467,7 +467,7 @@
 }
 
 /* A 챌린지 head (90.8): the ★ time at the right end of the name line; the facts under both. */
-.ev-challenge-head {
+.ev-challenge-head:has(.ev-head-star) {
   grid-template-columns: 2rem minmax(0, 1fr) auto;
 }
 

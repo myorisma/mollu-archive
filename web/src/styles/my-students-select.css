@@ -375,4 +375,9 @@
   .mys-pop-row {
     grid-template-columns: 4rem minmax(0, 1fr) auto;
   }
+
+  /* The 성급 and 전무 rows give up 8px of head: with the open fold scrolling, five stars need it. */
+  .mys-pop-row:has(.mys-pop-stars) {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  }
 }
