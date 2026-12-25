@@ -64,7 +64,7 @@ data class ForecastItemResponse(
     val mainStory: ForecastMainStoryResponse?,
     /** `other` only: the service's short name. */
     val label: String?,
-    /** A `pickup` row's students; empty otherwise. */
+    /** A `pickup` row's students, or a `recollect` row's candidates in the notice's order; empty otherwise. */
     val students: List<ForecastStudentResponse>,
     /** An `event` row's pickups (plan 4.6), drawn inside the row; empty otherwise. */
     val pickups: List<ForecastPickupResponse>,
@@ -88,6 +88,12 @@ data class ForecastItemResponse(
      * it, home update news plan H2); null for a forecast and a row from the import's records.
      */
     val sourceUrl: String? = null,
+    /** `recollect` only (plan 4.8): the screen names the row from its mode. */
+    val recollect: ForecastRecollectResponse? = null,
+)
+
+data class ForecastRecollectResponse(
+    val mode: RecollectMode,
 )
 
 data class ForecastTacticalChallengeResponse(

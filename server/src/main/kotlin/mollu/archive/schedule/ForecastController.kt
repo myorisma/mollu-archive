@@ -258,6 +258,7 @@ class ForecastService(
                         )
                     },
                 sourceUrl = item.sourceUrl,
+                recollect = (details as? RecollectDetails)?.let { ForecastRecollectResponse(it.mode) },
             )
         }
 

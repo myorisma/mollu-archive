@@ -165,6 +165,17 @@ sealed interface ScheduleEntryInput {
         val eventBound: Boolean?,
     ) : ScheduleEntryInput
 
+    @JsonTypeName("recollect")
+    @Schema(name = "RecollectEntry")
+    data class Recollect(
+        override val startsAt: String,
+        override val endsAt: String?,
+        override val afterMaintenance: Boolean?,
+        val mode: RecollectMode,
+        /** The candidates the notice lists, in its order: one or more, distinct. */
+        val studentIds: List<Int>,
+    ) : ScheduleEntryInput
+
     @JsonTypeName("tactical_challenge")
     @Schema(name = "TacticalChallengeEntry")
     data class TacticalChallenge(
@@ -292,6 +303,10 @@ sealed interface ScheduleEntryInput {
                     )
                 }
 
+                is RecollectDetails -> {
+                    Recollect(startsAt, endsAt, afterMaintenance, details.mode, details.studentIds)
+                }
+
                 is TacticalChallengeDetails -> {
                     TacticalChallenge(
                         startsAt,
@@ -329,6 +344,7 @@ val ScheduleEntryInput.kind: ScheduleKind
             is ScheduleEntryInput.GrandAssault -> ScheduleKind.GRAND_ASSAULT
             is ScheduleEntryInput.MultiFloorRaid -> ScheduleKind.MULTI_FLOOR_RAID
             is ScheduleEntryInput.Pickup -> ScheduleKind.PICKUP
+            is ScheduleEntryInput.Recollect -> ScheduleKind.RECOLLECT
             is ScheduleEntryInput.TacticalChallenge -> ScheduleKind.TACTICAL_CHALLENGE
             is ScheduleEntryInput.Maintenance -> ScheduleKind.MAINTENANCE
             is ScheduleEntryInput.Campaign -> ScheduleKind.CAMPAIGN

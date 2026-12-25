@@ -19,6 +19,7 @@ enum class ScheduleKind(
     GRAND_ASSAULT("grand_assault"),
     MULTI_FLOOR_RAID("multi_floor_raid"),
     PICKUP("pickup"),
+    RECOLLECT("recollect"),
     TACTICAL_CHALLENGE("tactical_challenge"),
     MAINTENANCE("maintenance"),
     CAMPAIGN("campaign"),
@@ -63,6 +64,14 @@ enum class PickupRunType(
 ) : BaseDataCode {
     FIRST("first"),
     RERUN("rerun"),
+}
+
+/** A `recollect` run's recruitment (plan 4.8): 리콜렉트 모집 or 앙코르 모집. */
+enum class RecollectMode(
+    override val code: String,
+) : BaseDataCode {
+    RECOLLECT("recollect"),
+    ENCORE("encore"),
 }
 
 /** The kind of a time attack (`raids.min.json` `TimeAttack[].DungeonType`). */

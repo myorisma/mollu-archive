@@ -4798,7 +4798,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "recollect", "tactical_challenge", "maintenance", "campaign", "other" ]
           }
         },
         "required" : [ "backfilledCount", "ignored", "kind" ]
@@ -5966,7 +5966,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
+            "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "recollect", "tactical_challenge", "maintenance", "campaign", "other" ]
           },
           "label" : {
             "type" : [ "string", "null" ]
@@ -5993,6 +5993,13 @@
             "items" : {
               "$ref" : "#/components/schemas/ForecastPickupResponse"
             }
+          },
+          "recollect" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ForecastRecollectResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "sourceUrl" : {
             "type" : [ "string", "null" ]
@@ -6152,6 +6159,16 @@
         },
         "required" : [ "afterMaintenance", "late", "startsAt", "state", "students" ]
       },
+      "ForecastRecollectResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "recollect", "encore" ]
+          }
+        },
+        "required" : [ "mode" ]
+      },
       "ForecastResponse" : {
         "type" : "object",
         "properties" : {
@@ -6163,7 +6180,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "tactical_challenge", "maintenance", "campaign", "other" ]
+              "enum" : [ "main_story", "event", "time_attack", "total_assault", "grand_assault", "multi_floor_raid", "pickup", "recollect", "tactical_challenge", "maintenance", "campaign", "other" ]
             }
           },
           "items" : {
@@ -7666,6 +7683,39 @@
           }
         }
       },
+      "RecollectEntry" : {
+        "type" : "object",
+        "properties" : {
+          "afterMaintenance" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "endsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string",
+            "const" : "recollect"
+          },
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "recollect", "encore" ]
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "example" : "2026-01-02T15:00+09:00"
+          },
+          "studentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        },
+        "required" : [ "kind", "mode", "startsAt", "studentIds" ]
+      },
       "RecruitmentBanner" : {
         "type" : "object",
         "properties" : {
@@ -8566,6 +8616,7 @@
             "multi_floor_raid" : "#/components/schemas/MultiFloorRaidEntry",
             "other" : "#/components/schemas/OtherEntry",
             "pickup" : "#/components/schemas/PickupEntry",
+            "recollect" : "#/components/schemas/RecollectEntry",
             "tactical_challenge" : "#/components/schemas/TacticalChallengeEntry",
             "time_attack" : "#/components/schemas/TimeAttackEntry",
             "total_assault" : "#/components/schemas/TotalAssaultEntry"
@@ -8588,6 +8639,8 @@
           "$ref" : "#/components/schemas/OtherEntry"
         }, {
           "$ref" : "#/components/schemas/PickupEntry"
+        }, {
+          "$ref" : "#/components/schemas/RecollectEntry"
         }, {
           "$ref" : "#/components/schemas/TacticalChallengeEntry"
         }, {

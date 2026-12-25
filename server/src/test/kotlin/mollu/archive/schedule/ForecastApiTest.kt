@@ -133,6 +133,19 @@ class ForecastApiTest {
         assertTrue(forecasts.forecast(now).items.none { it.kind == ScheduleKind.CAMPAIGN })
     }
 
+    /** Plan 4.8: a 리콜렉트 or 앙코르 run is its own row, with its mode and its candidates' portraits. */
+    @Test
+    fun `a recollect run is its own row with its mode and candidates`() {
+        entry("recollect", """{"mode": "encore", "studentIds": [10002, 10001]}""")
+
+        val run = forecasts.forecast(now).items.single { it.kind == ScheduleKind.RECOLLECT }
+        assertEquals(ForecastState.CONFIRMED, run.state)
+        assertEquals(ForecastRecollectResponse(RecollectMode.ENCORE), run.recollect)
+        assertEquals(listOf(10002, 10001), run.students.map { it.id })
+        assertEquals("/images/students/icon/10001-0123456789ab.webp", run.students[1].imageUrl)
+        assertTrue(run.pickups.isEmpty())
+    }
+
     /** Home plan H2: the home's maintenance line links the notice of its own entry. */
     @Test
     fun `a confirmed entry carries its notice address, a forecast none`() {

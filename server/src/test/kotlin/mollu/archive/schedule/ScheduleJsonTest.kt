@@ -165,6 +165,26 @@ class ScheduleJsonTest {
         }
     }
 
+    /** Plan 4.8: a run's mode and its candidates, at least one, distinct, in the notice's order. */
+    @Test
+    fun `a recollect run has a mode and distinct candidates in order`() {
+        val details = RecollectDetails(RecollectMode.ENCORE, listOf(2, 1))
+        assertEquals("""{"mode":"encore","studentIds":[2,1]}""", ScheduleJson.write(details))
+        assertEquals(details, ScheduleJson.read(ScheduleKind.RECOLLECT, ScheduleJson.write(details)))
+        val rejected =
+            listOf(
+                """{"mode": "recollect", "studentIds": []}""",
+                """{"mode": "recollect", "studentIds": [1, 1]}""",
+                """{"mode": "recollect", "studentIds": [0]}""",
+                """{"mode": "archive", "studentIds": [1]}""",
+                """{"studentIds": [1]}""",
+                """{"mode": "recollect", "studentIds": [1], "runType": "rerun"}""",
+            )
+        for (json in rejected) {
+            assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.RECOLLECT, json) }
+        }
+    }
+
     @Test
     fun `the rules of the raid kinds are checked on reading`() {
         val timeAttack =
@@ -278,6 +298,10 @@ class ScheduleJsonTest {
 
             ScheduleKind.PICKUP -> {
                 """{"studentIds": [1], "runType": "first"}"""
+            }
+
+            ScheduleKind.RECOLLECT -> {
+                """{"mode": "encore", "studentIds": [2, 1]}"""
             }
 
             ScheduleKind.TACTICAL_CHALLENGE -> {
