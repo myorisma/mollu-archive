@@ -190,7 +190,7 @@ test('the tabs keep one growth state; a 폼 swap keeps the tab, one history entr
 
 // 68.17, 68.20: part 1 at y 32 after a 400px scroll, the back link inside it; a short window
 // scrolls it with the page.
-for (const height of [927, 768]) {
+for (const height of [927, 820]) {
   test(`at 1920 × ${height} part 1 stays at 32px with the back link in it`, async ({
     page,
   }, info) => {
@@ -251,7 +251,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(
         await cutLines(
           main(page).locator(
-            '.sd-school-line, .sd-badge, .sd-quiet, .sd-terrain-tile > *, .sd-form-plate > .segment, .sd-tab, .sd-tactic-link a',
+            '.sd-school-text > b, .sd-club, .sd-badge, .sd-quiet, .sd-terrain-tile > *, .sd-form-plate > .segment, .sd-tab, .sd-tactic-link a',
           ),
         ),
       ).toEqual([]);
