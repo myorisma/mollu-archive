@@ -2021,7 +2021,7 @@ describe('EditorPage with the automatic draft', () => {
     const panel = document.querySelector('.conflict-panel');
     expect(panel?.contains(document.activeElement)).toBe(true);
     expect(document.activeElement?.textContent).toBe('다시 불러오기');
-    // What editor-bar.css keeps clear of the sticky bar (styles.test.ts).
+    // What editor-bar.css keeps clear of the sticky bar (styles/editor-bar.test.ts).
     expect(document.activeElement?.matches('.editor-panel [data-focus]')).toBe(true);
   });
 
