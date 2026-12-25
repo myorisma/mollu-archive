@@ -1517,6 +1517,8 @@
   font-weight: 500;
   line-height: 1.5;
   text-align: start;
+  /* The 스택 help picture picks wide or narrow by the bubble's own width (spec 11.1, 94.2). */
+  container-type: inline-size;
 }
 
 .inline-help-example {
@@ -1858,6 +1860,40 @@
 @container rr (inline-size >= 64rem) {
   .rr-delete {
     grid-column: 1;
+  }
+}
+
+/* The 스택 help picture (spec 11.1, 94.2): wide from 21.5rem of bubble content, narrow below, each
+   at most its natural size. The hidden one is display: none, so its lazy load never starts. It stays
+   light in dark mode: no filter. */
+.rr-stack-help {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.rr-stack-help-wide,
+.rr-stack-help-narrow {
+  width: 100%;
+  height: auto;
+}
+
+.rr-stack-help-wide {
+  display: none;
+  max-width: 425px;
+}
+
+.rr-stack-help-narrow {
+  display: block;
+  max-width: 315px;
+}
+
+@container (inline-size >= 21.5rem) {
+  .rr-stack-help-wide {
+    display: block;
+  }
+
+  .rr-stack-help-narrow {
+    display: none;
   }
 }
 
