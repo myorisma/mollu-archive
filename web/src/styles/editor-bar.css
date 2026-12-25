@@ -232,7 +232,9 @@
   color: var(--ink-muted);
 }
 
+/* A 24px button on the 28px chip; its press area is 44px high, out of the flow. */
 .lock-chip-go {
+  position: relative;
   min-height: 1.5rem;
   margin-inline-start: auto;
   padding: 0 0.5rem;
@@ -244,11 +246,20 @@
   cursor: pointer;
 }
 
+.lock-chip-go::after {
+  content: "";
+  position: absolute;
+  inset: -11px 0;
+}
+
 .lock-chip-go:hover {
   background: var(--fog);
 }
 
+/* "문제 n개": an error-coloured action, no underline (rules §2); a 44px press area round its 24px
+   line, out of the flow. */
 .editor-state .problems {
+  position: relative;
   min-height: 1.5rem;
   padding: 0;
   border: none;
@@ -256,9 +267,13 @@
   color: var(--error);
   font: inherit;
   font-weight: 700;
-  text-decoration: underline 1px;
-  text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.editor-state .problems::after {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
 }
 
 /* The edit bar's buttons (direction.md 5.8 "Edit bar buttons", variant D2): 공유 설정 and 미리보기

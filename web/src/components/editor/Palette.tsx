@@ -4,6 +4,7 @@ import { COPIER_STUDENT_ID, hasCopier } from '../../tactic/copy';
 import { addBlock, SLOTS } from '../../tactic/editor/edit';
 import { partyName } from '../../tactic/format';
 import { TACTIC_LIMITS, textLength } from '../../tactic/limits';
+import { IgField } from '../IgField';
 import { PlayerHand } from '../PlayerHand';
 import { StudentFace, useFace } from '../StudentFace';
 import { StudentName } from '../StudentName';
@@ -215,9 +216,8 @@ export function Palette({ party, card }: { party: number; card: CardStep | null 
               직접 입력 블록 내용
             </label>
             {/* Off as the chips are: it keeps the focus, says why, and takes no letters. */}
-            <input
+            <IgField
               ref={customInput}
-              className="palette-custom-input"
               id={customId}
               value={custom}
               readOnly={off}

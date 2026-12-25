@@ -8,6 +8,9 @@ import { useFace } from './StudentFace';
  */
 export type PortraitSize = 'large' | 'normal' | 'small' | 'list';
 
+/** A kind rim (63.4 "Kind rim"): the tokens `--rim-<rim>-top` / `-foot`. */
+export type Rim = 'regular' | 'limited' | 'fes' | 'archive';
+
 /** Which picture the card shows, in the fallback order of 5.15. */
 export type PortraitPicture = 'collection' | 'face' | 'shape';
 
@@ -39,6 +42,7 @@ export function StudentPortrait({
   size = 'normal',
   sticker = null,
   caption = null,
+  rim = null,
 }: {
   name: string;
   collectionUrl?: string | null;
@@ -49,9 +53,11 @@ export function StudentPortrait({
   sticker?: ReactNode;
   /** Lines under the name (the home's birthday date and D-day, direction.md 62.4). */
   caption?: ReactNode;
+  /** The 모집 유형's rim in place of the white-to-sky one (63.4 "Kind rim", 101). */
+  rim?: Rim | null;
 }) {
   return (
-    <li className={`portrait portrait-${size}`}>
+    <li className={`portrait portrait-${size}${rim ? ` is-rim-${rim}` : ''}`}>
       <PortraitPicture collectionUrl={collectionUrl} imageUrl={imageUrl} />
       <PortraitName name={name} />
       {caption}

@@ -1,117 +1,3 @@
-/* The list's My tactics cards (5.9, 2026-12-05): the My tactics list's grid. */
-.board-list {
-  margin-top: var(--space-3);
-}
-
-/* The count and the order under the panel (5.9). */
-.list-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-5);
-}
-
-/*
- * The loader (direction.md 39.2): a 3px bar under the results head, centred in the 12px gap before
- * the cards and taking no space, shown only past 150ms of pending; the results dim at once.
- */
-.list-progress {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  height: 3px;
-  margin: 4.5px 0 -7.5px;
-  border-radius: 2px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.list-page[data-pending] .list-progress {
-  animation: list-progress-in 0s linear 150ms forwards;
-}
-
-@keyframes list-progress-in {
-  to {
-    opacity: 1;
-  }
-}
-
-.list-progress::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: 100%;
-  border-radius: inherit;
-  background: var(--focus);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .list-progress {
-    background: color-mix(in srgb, var(--focus) 22%, transparent);
-  }
-
-  .list-progress::before {
-    width: 35%;
-    animation: list-progress-slide 1.2s ease-in-out infinite;
-  }
-}
-
-@keyframes list-progress-slide {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(286%);
-  }
-}
-
-.list-page[data-pending] :is(.board-list, .list-empty, .list-failed) {
-  opacity: 0.6;
-}
-
-.list-count {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.list-failed {
-  margin-top: var(--space-3);
-}
-
-/* No result, and no liked tactic yet: the 2px dotted box of my tactics' empty list (5.8, 5.9). */
-.list-empty {
-  margin-top: var(--space-3);
-  padding: var(--space-6) var(--space-4);
-  border: 2px dotted var(--line);
-  border-radius: var(--radius-m);
-  text-align: center;
-}
-
-.list-empty > * {
-  margin: 0 0 var(--space-2);
-}
-
-.list-empty > :last-child {
-  margin-bottom: 0;
-}
-
-.list-empty-title {
-  font-weight: 700;
-}
-
-.list-empty-hint {
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
 /* The panel: a raised surface (.surface, direction.md 51.1). */
 .filter {
   margin-top: var(--space-4);
@@ -201,11 +87,16 @@
   font-weight: 700;
   line-height: 1.2;
   cursor: pointer;
+}
+
+.filter-detail-bar > .filter-reset {
   margin-inline-start: auto;
 }
 
+/* --field differs from the panel surface and the 내 학생 sheet foot in both themes; --paper is the
+   light foot itself and --fog the dark surface. */
 .filter-reset:hover {
-  background: var(--paper);
+  background: var(--field);
 }
 
 .filter-reset-icon {
@@ -430,11 +321,15 @@
   align-self: flex-start;
 }
 
+/* The name on the first 44px line's middle, by layout (rules.md §5). */
 .filter-section > .filter-label {
-  padding-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 .filter-picks {
+  container: filter-picks / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -451,15 +346,35 @@
   line-height: 1.5;
 }
 
-/* A picked student: a 44px round rect around the chip's face and name, the grade box and the "×". */
+/* A picked student: a 44px round rect around the chip's face and name, the grade box and the "×".
+   The 1px edge is an inward outline: the 44px "×" fits inside it (52px with stars, 40.7), its hover
+   ground does not cover it and forced colors keep it. */
 .picked {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
   min-height: 2.75rem;
-  border: 1px solid var(--line-strong);
+  outline: 1px solid var(--line-strong);
+  outline-offset: -1px;
   border-radius: var(--radius-m);
   background: var(--paper);
+}
+
+/* A chip with stars that does not fit its row puts the stars on a second line inside it, the nine
+   in one line (5 gold, 10px, 4 blue), "×" staying at the first line's end (direction.md 40.7). */
+@container filter-picks (width < 22rem) {
+  .picked:has(.star-pick) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .picked .star-pick {
+    display: flex;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: 10px;
+    justify-self: start;
+  }
 }
 
 /* As specific as the read screen's hidden-name chip, so it comes after it. */
@@ -537,21 +452,18 @@
 }
 
 .filter-fold .filter-section > .filter-label {
-  padding-top: 0;
+  min-height: 0;
 }
 
+/* One column: every box takes the row, so 난이도 does not sit alone in a half. */
 .filter-fold .filter-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .filter-fold .dropdown-box {
   width: 100%;
   min-width: 0;
-}
-
-.filter-fold .filter-row .segment-field {
-  grid-column: 1 / -1;
 }
 
 /* The picked conditions while the panel is folded: 36px round rects with a 36px "×". */
@@ -570,7 +482,8 @@
   gap: 2px;
   min-height: 2.25rem;
   padding-inline-start: var(--space-3);
-  border: 1px solid var(--line-strong);
+  outline: 1px solid var(--line-strong);
+  outline-offset: -1px;
   border-radius: var(--radius-m);
   background: var(--paper);
   color: var(--ink);

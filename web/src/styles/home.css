@@ -317,17 +317,66 @@
   white-space: nowrap;
 }
 
-/* 현재 픽업 is one band (99): the scroller runs flush to the panel's inner edges, its groups side by
-   side with no gap between them, so their tinted zones join into one band. The zone's 16px padding
-   keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
+/* 현재 픽업 is one band (99): the scroller, in its cue box, runs flush to the panel's inner edges,
+   its groups side by side with no gap between them, so their tinted zones join into one band. The
+   zone's 16px padding keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
+.home-pickups-cue {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0 -16px;
+}
+
+/* The wide tables' scroll cue (67.2), sized for the portraits: a shade at each side with hidden
+   students, above the scroll bar where it takes room (--bar); no end line. */
+.home-pickups-cue.has-start::before,
+.home-pickups-cue.has-end::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: var(--bar, 0);
+  pointer-events: none;
+}
+
+.home-pickups-cue.has-start::before {
+  left: 0;
+  width: 1.5rem;
+  background: linear-gradient(to right, var(--scroll-cue), transparent);
+}
+
+.home-pickups-cue.has-end::after {
+  right: 0;
+  width: 2rem;
+  background: linear-gradient(to left, var(--scroll-cue), transparent);
+}
+
+/* Forced colors drop the shades: a 2px line at each shaded side stands in. */
+@media (forced-colors: active) {
+  .home-pickups-cue.has-end::after {
+    width: 0;
+    border-right: 2px solid CanvasText;
+    background: none;
+  }
+
+  .home-pickups-cue.has-start::before {
+    width: 0;
+    border-left: 2px solid CanvasText;
+    background: none;
+  }
+}
+
 .home-pickups-scroll {
   display: flex;
   min-width: 0;
-  margin: 0 -16px;
   overflow-x: auto;
   /* Never an up-and-down scroll in the band (PR 485 review). */
   overflow-y: hidden;
   container-type: inline-size;
+  /* A portrait the focus scrolls to stops clear of the shades. */
+  scroll-padding-inline: 1.5rem 2rem;
 }
 
 /* Flush to the panel's edge, the focus ring is drawn inside the scroller. */
@@ -1388,7 +1437,7 @@
     align-content: stretch;
   }
 
-  .home-pickups-scroll {
+  .home-pickups-cue {
     margin-bottom: -16px;
   }
 

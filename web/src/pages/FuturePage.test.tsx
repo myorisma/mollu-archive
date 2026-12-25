@@ -432,6 +432,19 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
         'Pick Up!신규학생신규 한정복각학생복각 한정',
       );
     });
+
+    // 101: each portrait wears the rim of the student's 모집 유형, as the band word says.
+    it("puts the student's kind rim on each pickup portrait", async () => {
+      stubFetch(json(mixedRow()));
+      render(<App />);
+      await screen.findByRole('region', { name: '진행 중' });
+
+      const students = [...zoneOf('픽업 시험 이벤트').querySelectorAll('.portrait')];
+      expect(students.map((each) => each.className)).toEqual([
+        'portrait portrait-list is-rim-limited',
+        'portrait portrait-list is-rim-limited',
+      ]);
+    });
   });
 
   // 43.5 item 1: no tactic counts anywhere, so the page asks the tactic list nothing.
