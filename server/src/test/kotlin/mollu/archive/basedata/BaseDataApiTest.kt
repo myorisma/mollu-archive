@@ -6,8 +6,10 @@ import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
 import mollu.archive.account.TestAuthClock
 import mollu.archive.account.TestAuthClockConfiguration
+import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.coupon.CouponRewardItem
+import mollu.archive.event.EventStageMark
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -931,6 +933,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     GiftGrade.entries,
                     // 이벤트 스테이지 (spec 7).
                     EventStageKind.entries,
+                    EventStageArmor.entries,
+                    EventStageMark.entries,
                 ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())

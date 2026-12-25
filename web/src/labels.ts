@@ -3,6 +3,7 @@ import type {
   BossAttackType,
   CampaignArea,
   DungeonType,
+  EventStageArmor,
   RecollectMode,
   ScheduleKind,
   Season,
@@ -126,6 +127,12 @@ export const ARMOR_TYPE_LABELS: Record<ArmorType, string> = {
   composite: '복합',
 };
 
+/** A stage enemy's 방어 타입 (90.8): the armour types, and SchaleDB `Normal` as 일반. */
+export const STAGE_ARMOR_LABELS: Record<EventStageArmor, string> = {
+  ...ARMOR_TYPE_LABELS,
+  normal: '일반',
+};
+
 /** A boss's 공격 타입 (spec 5 "공격 타입 (boss)", direction.md 64.2); SchaleDB `Normal` is 일반. */
 export const BOSS_ATTACK_LABELS: Record<BossAttackType, string> = {
   normal: '일반',
@@ -159,6 +166,12 @@ export const TYPE_COLORS: Record<
   special: 'blue',
   elastic: 'purple',
   composite: 'green',
+};
+
+/** The 방어 타입 colours of stage enemies: the armour types', and 일반 in gray (90.8). */
+export const STAGE_ARMOR_COLORS: Record<EventStageArmor, (typeof TYPE_COLORS)[ArmorType]> = {
+  ...TYPE_COLORS,
+  normal: 'gray',
 };
 
 /** A student's class (spec 5): the screen reader's words for the class lettering too. */

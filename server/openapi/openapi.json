@@ -5828,7 +5828,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "light", "heavy", "special", "elastic", "composite" ]
+              "enum" : [ "light", "heavy", "special", "elastic", "composite", "normal" ]
             }
           },
           "kind" : {
@@ -5838,6 +5838,10 @@
           "level" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "mark" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ex", "field", null ]
           },
           "name" : {
             "type" : [ "string", "null" ]
@@ -5850,6 +5854,10 @@
             "type" : [ "integer", "null" ],
             "format" : "int32"
           },
+          "stageId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]
@@ -5859,7 +5867,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "armorTypes", "kind", "level", "number", "terrain" ]
+        "required" : [ "armorTypes", "kind", "level", "number", "stageId", "terrain" ]
       },
       "ExBlock" : {
         "type" : "object",

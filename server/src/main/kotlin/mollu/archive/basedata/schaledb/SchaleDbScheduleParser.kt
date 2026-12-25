@@ -155,7 +155,7 @@ data class SchaleDbEventStage(
     val name: String?,
     val level: Int,
     val terrain: Terrain,
-    val armorTypes: List<ArmorType>,
+    val armorTypes: List<EventStageArmor>,
     /** `StarCondition` as it is; null when it is not a list of whole numbers. Stored, not shown. */
     val starCondition: List<Int>?,
     /** `ChallengeCondition` `Time` and `Turns`; null when absent. */
@@ -165,7 +165,7 @@ data class SchaleDbEventStage(
     val stageLabel: String? = null,
     /** `Area` of a field row (`Field`, no `Stage`). How it shows is not picked yet. */
     val area: Int? = null,
-    /** `ArmorTypes` names we have no [ArmorType] for, such as "Normal", as read. */
+    /** `ArmorTypes` names we have no [EventStageArmor] for, as read. */
     val otherArmor: List<String> = emptyList(),
 )
 
@@ -180,6 +180,28 @@ enum class EventStageKind(
 
     companion object {
         fun fromCode(code: String): EventStageKind? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/**
+ * A stage enemy's armour: the [ArmorType]s and SchaleDB `Normal` (일반, gray).
+ */
+enum class EventStageArmor(
+    override val code: String,
+    val schaleDb: String,
+) : BaseDataCode {
+    LIGHT("light", "LightArmor"),
+    HEAVY("heavy", "HeavyArmor"),
+    SPECIAL("special", "Unarmed"),
+    ELASTIC("elastic", "ElasticArmor"),
+    COMPOSITE("composite", "CompositeArmor"),
+    NORMAL("normal", "Normal"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): EventStageArmor? = entries.firstOrNull { it.code == code }
+
+        fun fromSchaleDb(value: String): EventStageArmor? = entries.firstOrNull { it.schaleDb == value }
     }
 }
 
@@ -393,8 +415,8 @@ internal object SchaleDbScheduleParser {
                 ?.values()
                 ?.map { node -> node.takeIf { it.isString }?.stringValue() ?: return miss("ArmorTypes") }
                 ?: return miss("ArmorTypes")
-        val armorTypes = armorNames.mapNotNull(ArmorType::fromSchaleDb)
-        val otherArmor = armorNames.filter { ArmorType.fromSchaleDb(it) == null }
+        val armorTypes = armorNames.mapNotNull(EventStageArmor::fromSchaleDb)
+        val otherArmor = armorNames.filter { EventStageArmor.fromSchaleDb(it) == null }
         val star =
             row.get("StarCondition")?.takeIf { it.isArray }?.values()?.toList()?.takeIf { list ->
                 list.all(::isInt)

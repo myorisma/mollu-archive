@@ -2,6 +2,7 @@ package mollu.archive.basedata
 
 import mollu.archive.basedata.schaledb.DrillRules
 import mollu.archive.basedata.schaledb.EventRunKey
+import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.Period
 import mollu.archive.basedata.schaledb.SchaleDbData
 import mollu.archive.basedata.schaledb.SchaleDbEventRun
@@ -279,7 +280,7 @@ internal class ScheduleImportRun(
                     name = stage.name.takeUnless { hidden }
                     level = stage.level
                     terrain = stage.terrain.code
-                    armorTypes = stage.armorTypes.map<ArmorType, String?> { it.code }.toTypedArray()
+                    armorTypes = stage.armorTypes.map<EventStageArmor, String?> { it.code }.toTypedArray()
                     starCondition = stage.starCondition?.map<Int, Int?> { it }?.toTypedArray()
                     challengeSeconds = stage.challengeSeconds
                     challengeTurns = stage.challengeTurns

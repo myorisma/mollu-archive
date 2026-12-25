@@ -415,6 +415,7 @@ describe('the event page (90.2, 90.3)', () => {
     const stage = (kind: string, number: number, name: string | null, more = {}) => ({
       stageId: (kind === 'quest' ? 100 : 200) + number,
       kind,
+      mark: null,
       number,
       name,
       level: 23,
@@ -476,6 +477,58 @@ describe('the event page (90.2, 90.3)', () => {
     expect(cards[0].textContent).toContain('아직 고른 공략 영상이 없어요.');
   });
 
+  it('boxes 「Ex」 and 「필드」, names 일반 armour, and shows no armour for a stage with none (90.8)', async () => {
+    openAt('/stories/events/801');
+    const challenge = (stageId: number, more = {}) => ({
+      stageId,
+      kind: 'challenge',
+      mark: null,
+      number: 1,
+      name: null,
+      level: 23,
+      terrain: 'outdoor',
+      armorTypes: ['light'],
+      seconds: null,
+      turns: null,
+      ...more,
+    });
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          // In the order the server sends: numbers, Ex, then the field stages in file order.
+          stages: [
+            challenge(201, { armorTypes: ['normal', 'light'], seconds: 90 }),
+            challenge(202, { number: 2, armorTypes: [] }),
+            challenge(203, { mark: 'ex', number: 3, name: '가짜 엑스' }),
+            challenge(271, { mark: 'field', number: 1, name: '가짜 필드 하나' }),
+            challenge(272, { mark: 'field', number: 2 }),
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    const cards = [...region.querySelectorAll('.ev-challenge')];
+    expect(cards.map((card) => card.querySelector('.ev-stage-no')?.textContent)).toEqual([
+      '1',
+      '2',
+      'Ex',
+      '필드',
+      '필드',
+    ]);
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 4 })
+        .map((h) => h.textContent),
+    ).toEqual(['챌린지 1', '챌린지 2', '가짜 엑스', '가짜 필드 하나', '필드 2']);
+    expect(cards[0].querySelector('.ev-facts')?.textContent).toBe(
+      '레벨 Lv.23지형 야외적 방어 타입 일반적 방어 타입 경장도전과제: 도전과제\u00a090초',
+    );
+    expect(cards[1].querySelector('.ev-facts')?.textContent).not.toContain('방어 타입');
+    for (const card of cards.slice(2)) expect(card.querySelector('.ev-goal')).toBeNull();
+  });
+
   it('says so when an event has no challenge', async () => {
     openAt('/stories/events/801');
     stubFetch({
@@ -486,6 +539,7 @@ describe('the event page (90.2, 90.3)', () => {
             {
               stageId: 101,
               kind: 'quest',
+              mark: null,
               number: 1,
               name: '가짜 퀘스트',
               level: 1,

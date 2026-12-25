@@ -38,6 +38,8 @@ export type Timing = components['schemas']['Timing'];
 export type Block = components['schemas']['Block'];
 export type Target = components['schemas']['Target'];
 export type ArmorType = TacticContent['armorType'];
+/** A stage enemy's armour: the [ArmorType]s and `normal` (일반). */
+export type EventStageArmor = components['schemas']['EventStageResponse']['armorTypes'][number];
 export type Content = TacticContent['content'];
 export type Terrain = TacticContent['terrain'];
 export type Difficulty = TacticContent['difficulty'];

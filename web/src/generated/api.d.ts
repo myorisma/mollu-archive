@@ -1629,16 +1629,20 @@ export interface components {
             runType: "first" | "rerun" | "permanent";
         };
         EventStageResponse: {
-            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite")[];
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
             /** @enum {string} */
             kind: "quest" | "challenge";
             /** Format: int32 */
             level: number;
+            /** @enum {string|null} */
+            mark?: "ex" | "field" | null;
             name?: string | null;
             /** Format: int32 */
             number: number;
             /** Format: int32 */
             seconds?: number | null;
+            /** Format: int32 */
+            stageId: number;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
             /** Format: int32 */

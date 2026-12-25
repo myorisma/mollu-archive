@@ -26,6 +26,7 @@ const STUDENTS = [
 const stage = (kind: string, number: number, name: string | null, more = {}) => ({
   stageId: (kind === 'quest' ? 100 : 200) + number,
   kind,
+  mark: null,
   number,
   name,
   level: 23 + number,
@@ -178,6 +179,48 @@ test('under a 40rem list the 도전과제 goal starts its own line, with no side
     expect.soft(await goalOwnLine(page, '.ev-stage'), `${what}: 퀘스트 goal`).toBe(true);
     expect.soft(await goalOwnLine(page, '.ev-challenge'), `${what}: 챌린지 goal`).toBe(true);
     expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+  }
+});
+
+test('a 챌린지 with four armour types fits at 320 and 390: two fact lines and the goal, no sideways scroll', async ({
+  page,
+}) => {
+  await serve(page);
+  const four = stage('challenge', 4, LONG_STAGE, {
+    armorTypes: ['light', 'heavy', 'special', 'normal'],
+    seconds: 360,
+    turns: 3,
+  });
+  await page.route('**/api/v1/events/*', (route) =>
+    route.fulfill({ json: { ...DETAIL, stages: [...DETAIL.stages, four] } }),
+  );
+  await page.goto('/stories/events/801');
+  const card = page.locator('.ev-challenge').last();
+  await expect(card).toContainText('일반');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const what = `four armour ${width}`;
+    expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+    const facts = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const items = [...element.querySelectorAll('.ev-facts > li:not(.ev-goal)')] as HTMLElement[];
+      const goal = element.querySelector('.ev-goal') as HTMLElement;
+      const rects = items.map((li) => li.getBoundingClientRect());
+      return {
+        outside: rects.filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length,
+        // A fact split inside itself has more than one line box.
+        split: items.filter((li) => {
+          const range = document.createRange();
+          range.selectNodeContents(li);
+          const bottoms = [...range.getClientRects()].map((r) => r.bottom);
+          // An icon and its word sit a pixel or two apart; a second line is a whole line lower.
+          return Math.max(...bottoms) - Math.min(...bottoms) > 8;
+        }).length,
+        lines: new Set(rects.map((r) => Math.round(r.top / 8))).size,
+        goalBelow: goal.getBoundingClientRect().top >= Math.max(...rects.map((r) => r.bottom)) - 1,
+      };
+    });
+    expect.soft(facts, what).toEqual({ outside: 0, split: 0, lines: 2, goalBelow: true });
   }
 });
 
