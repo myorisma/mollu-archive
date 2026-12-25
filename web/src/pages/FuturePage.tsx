@@ -325,16 +325,7 @@ function TacticsLink({ query }: { query: string | null }) {
  * name and "시즌 N", line 2 the terrain and the types, and a drill's rule icons under them. The
  * pictures are decoration; the words say name, season, terrain and types in that order.
  */
-export function RaidCardView({
-  card,
-  heading,
-}: {
-  card: RaidCard;
-  /** The name as the page's h1 (the 시즌·보스 정보 boss page, 88.3), focused on arrival. */
-  heading?: RefObject<HTMLHeadingElement | null>;
-}) {
-  // An h1 cannot sit in a <p>.
-  const Top = heading ? 'div' : 'p';
+export function RaidCardView({ card }: { card: RaidCard }) {
   // The square art's face point and scale, and a drill's shared ground (52.3).
   const square = card.squareArt;
   const style = {
@@ -351,24 +342,12 @@ export function RaidCardView({
         terrain={card.ground}
       />
       <div className="ig-text">
-        <Top className="ig-top">
-          {heading ? (
-            <h1 ref={heading} tabIndex={-1} className="ig-boss-name" title={card.name}>
-              {card.name}
-            </h1>
-          ) : (
-            <span className="ig-boss-name" title={card.name}>
-              {card.name}
-            </span>
-          )}
-          {heading && (
-            // A page's h1 is followed by its beta tag (beta pages, as 보물찾기).
-            <Tag tone="info" look="soft" size="s">
-              beta
-            </Tag>
-          )}
+        <p className="ig-top">
+          <span className="ig-boss-name" title={card.name}>
+            {card.name}
+          </span>
           {card.season !== null && <span className="future-season">시즌 {card.season}</span>}
-        </Top>
+        </p>
         {(card.armorTypes.length > 0 || card.terrain) && (
           <p className="ig-meta">
             <BandWhere

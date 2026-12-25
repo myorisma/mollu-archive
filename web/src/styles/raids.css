@@ -14,8 +14,17 @@
   margin-bottom: var(--space-4);
 }
 
+/* One line, cut with "…" (the boss page's h1 carries the full name in `title`, 88.6). */
 .page .raid-title > h1 {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.raid-title > :not(h1) {
+  flex: none;
 }
 
 .raid-filters {
@@ -210,7 +219,7 @@
   min-width: 0;
 }
 
-/* Under 70rem of content one column: head, facts, 보스 스킬, 난이도, 시즌 (88.3, 88.6). */
+/* Under 70rem of content one column: head, facts, the tactic link, 보스 스킬, 시즌 (88.6). */
 @container raids (inline-size < 70rem) {
   .raid-boss {
     display: flex;
@@ -222,22 +231,9 @@
     display: contents;
   }
 
-  .raid-difficulties {
-    order: 1;
-  }
-
-  .raid-skills {
-    order: 1;
-  }
-
-  .raid-seasons {
-    order: 3;
-  }
-
   /* A card is at most 50rem (rules §8). */
   .raid-side > *,
-  .raid-skills,
-  .raid-difficulties {
+  .raid-skills {
     max-width: 50rem;
   }
 }
@@ -247,7 +243,8 @@
   container: card-column / inline-size;
 }
 
-/* From 70rem (per docs PR 584): left 28rem (head, facts), sticky while it fits; right (보스 스킬) one
+/* From 70rem (per docs PR 584, 88.6): the back link and the title row span the width; below, left
+   28rem (head, facts, the tactic link), sticky while it fits; right (보스 스킬, 시즌) one
    column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 is not
    capped. */
 @container raids (inline-size >= 70rem) {
@@ -302,11 +299,6 @@
   margin: 0;
 }
 
-.page .raid-head h1.ig-boss-name {
-  margin: 0;
-  color: inherit;
-}
-
 .raid-facts {
   margin-top: var(--space-3);
 }
@@ -330,22 +322,12 @@
   white-space: nowrap;
 }
 
-.raid-max {
-  gap: 4px var(--space-4);
-  white-space: nowrap;
-}
-
-.raid-max b {
-  color: var(--ink);
-}
-
 .raid-boss-tactics {
   margin: var(--space-2) 0 0 -12px;
 }
 
 /* Border box: the 50rem cap holds the surface's padding and edge too (rules §8). */
-.raid-skills,
-.raid-difficulties {
+.raid-skills {
   box-sizing: border-box;
   margin-top: var(--space-5);
 }
@@ -531,46 +513,7 @@
   white-space: pre-line;
 }
 
-/* 난이도 table: header xs Bold muted, 12% ink hairlines, 44px rows, numbers tabular (88.3). */
-.raid-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-.raid-table :is(th, td) {
-  height: 2.75rem;
-  padding: 0 var(--space-2);
-  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  text-align: start;
-  white-space: nowrap;
-}
-
-.raid-table thead th {
-  height: auto;
-  padding-bottom: 6px;
-  border-top: 0;
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-  font-weight: 700;
-}
-
-.raid-table tbody th {
-  color: var(--ink);
-  font-size: var(--size-sm);
-  font-weight: 700;
-}
-
-.raid-table td {
-  font-size: var(--size-sm);
-}
-
-/* The facts' and the table's badges at 24px (rules §2). */
+/* The facts' badges at 24px (rules §2). */
 .raid-boss .sd-badge {
   height: 24px;
-}
-
-.raid-check {
-  display: block;
-  color: var(--ink);
 }

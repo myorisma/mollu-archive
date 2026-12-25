@@ -99,6 +99,12 @@ describe('/raids', () => {
     serve();
     await open('/raids', '시즌·보스 정보');
     expect(document.title).toBe('시즌·보스 정보 · 몰루 아카이브');
+    // The beta tag only after the h1, on no card (88.6).
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('heading', { level: 1 }).nextElementSibling?.textContent).toBe(
+      'beta',
+    );
+    expect(within(main).getAllByText('beta')).toHaveLength(1);
     expect(screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent)).toEqual([
       '진행 중',
       '예정',
@@ -107,14 +113,17 @@ describe('/raids', () => {
     const now = rowsOf('진행 중');
     expect(now).toHaveLength(1);
     expect(now[0]?.textContent).toContain('12.15 ~ 12.21');
+    // 「이 보스 택틱 보기」 by boss only (88.6).
     expect(
       within(now[0] as HTMLElement)
-        .getByRole('link', { name: '이 시즌 택틱 보기' })
+        .getByRole('link', { name: '이 보스 택틱 보기' })
         .getAttribute('href'),
-    ).toBe(
-      '/tactics?boss=drum&content=total_assault&terrain=street&armorType=special&armorType=light',
-    );
+    ).toBe('/tactics?boss=drum');
+    expect(screen.queryByRole('link', { name: '이 시즌 택틱 보기' })).toBeNull();
     const soon = rowsOf('예정')[0] as HTMLElement;
+    expect(within(soon).getByRole('link', { name: '이 보스 택틱 보기' }).getAttribute('href')).toBe(
+      '/tactics?boss=kaiten',
+    );
     expect(soon.textContent).toContain('일본 09.01 ~ 09.07');
     expect(within(soon).getByRole('list', { name: '방어 타입별 열린 난이도' }).textContent).toBe(
       '경장 토먼트중장 인세인',
@@ -167,21 +176,28 @@ describe('/raids', () => {
 });
 
 describe('/raids/{key}', () => {
-  it('shows the facts, the 난이도 table with times and Korea, the boss skills and the seasons', async () => {
+  it('shows the head card, the facts, the boss skills and the seasons', async () => {
     serve();
     await open('/raids/drum', '드럼통 게');
     expect(document.title).toBe('드럼통 게 · 몰루 아카이브');
-    const table = screen.getByRole('table');
-    const rows = within(table).getAllByRole('row');
+    // No 난이도 table and no 최고 난이도 (88.6).
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('heading', { name: '난이도' })).toBeNull();
+    expect(screen.queryByText('최고 난이도')).toBeNull();
     expect(
-      within(rows[0] as HTMLElement)
-        .getAllByRole('columnheader')
-        .map((each) => each.textContent),
-    ).toEqual(['난이도', '공격 타입', '제한 시간', '한국']);
-    expect(rows).toHaveLength(9);
-    expect(rows[1]?.textContent).toBe('노멀공격 타입 일반3분한국 서버 열림');
-    expect(rows[6]?.textContent).toBe('인세인공격 타입 관통4분한국 서버 열림');
-    expect(rows[8]?.textContent).toBe('루나틱공격 타입 관통4분 30초—없음');
+      [...document.querySelectorAll('.raid-facts dt')].map((each) => each.textContent),
+    ).toEqual(['콘텐츠', '방어 타입', '지형']);
+    // The h1 and the beta tag in a title row; the head card has neither, and keeps its one attack
+    // chip (88.6).
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.closest('.raid-title')).toBeTruthy();
+    expect(h1.nextElementSibling?.textContent).toBe('beta');
+    expect(within(screen.getByRole('main')).getAllByText('beta')).toHaveLength(1);
+    const card = document.querySelector('.raid-head .future-card') as HTMLElement;
+    expect(card.querySelector('h1')).toBeNull();
+    expect(document.querySelectorAll('.future-card.is-boss .plate-tag')).toHaveLength(0);
+    expect(card.textContent).toContain('관통');
+    expect(card.textContent).not.toContain('beta');
     // 보스 스킬 in place of 기믹 (88.6): the name as h3, the text with the mark as its word, its own
     // line break, and no number slot (no Parameters are kept).
     expect(screen.queryByRole('heading', { name: '기믹' })).toBeNull();
@@ -195,19 +211,21 @@ describe('/raids/{key}', () => {
       ['가짜 스킬 하나', '가짜 능력치이 오르는 가짜 설명\n둘째 줄'],
       ['가짜 스킬 둘', '두 번째 가짜 설명'],
     ]);
-    expect(screen.getByRole('link', { name: '이 보스 택틱 보기' }).getAttribute('href')).toBe(
-      '/tactics?boss=drum',
-    );
+    // One tactic link, the page's, under the facts: no per-season link (88.6).
+    expect(
+      screen
+        .getAllByRole('link', { name: /택틱 보기/ })
+        .map((each) => [each.textContent, each.getAttribute('href')]),
+    ).toEqual([['이 보스 택틱 보기', '/tactics?boss=drum']]);
     expect(document.querySelectorAll('.raid-seasons ol > li')).toHaveLength(20);
     expect(screen.queryByRole('link', { name: '보스 정보' })).toBeNull();
     // Both contents: only one here, so no toggle.
     expect(screen.queryByRole('group', { name: '콘텐츠' })).toBeNull();
   });
 
-  it('leaves out the time column without battleSeconds and 보스 스킬 without skills', async () => {
+  it('leaves out 보스 스킬 without skills', async () => {
     serve();
     await open('/raids/kaiten', 'KAITEN FX Mk.0');
-    expect(screen.queryByRole('columnheader', { name: '제한 시간' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '보스 스킬' })).toBeNull();
   });
 
