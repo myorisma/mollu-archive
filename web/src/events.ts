@@ -1,8 +1,9 @@
 import type { EventCurrency, EventItem, EventPeriod, EventRun, ForecastItem } from './api';
 import { dayLabel, seoulYear, studentName } from './forecast';
 
-// 이벤트 스토리 (`/stories/events`, direction.md 90): the list's cards by the Korean dates, the
-// event page's run lines and its bonus lists. Pure, so the tests check it by hand.
+// 이벤트 스토리 (`/stories/events`, direction.md 90): the list's one card per event in 진행 중,
+// 예정 or 지난 이벤트, newest first by the run that put it there, the event page's run lines and
+// its bonus lists. Pure, so the tests check it by hand.
 
 export const EVENTS_PATH = '/stories/events';
 export const eventPath = (eventId: number) => `${EVENTS_PATH}/${eventId}`;
@@ -80,10 +81,15 @@ function placeOf(
     .map((run) => comingStart(event, run, forecast))
     .filter((start) => !Number.isNaN(start));
   if (coming.length > 0) return { state: 'soon', sortsAt: Math.min(...coming) };
-  const starts = (korean.length > 0 ? korean : event.runs.flatMap((r) => r.global ?? [])).map(
-    (period) => time(period.startsAt),
-  );
-  return starts.length > 0 ? { state: 'past', sortsAt: Math.max(...starts) } : null;
+  // With no first run or rerun in Korea, the permanent opening dates the card. One not open yet is
+  // 예정, as a run not yet in Korea is (AI pick, review of code PR 521).
+  const starts = (korean.length > 0 ? korean : event.runs.flatMap((r) => r.global ?? []))
+    .map((period) => time(period.startsAt))
+    .filter((start) => !Number.isNaN(start));
+  if (starts.length === 0) return null;
+  if (korean.length === 0 && Math.min(...starts) > now)
+    return { state: 'soon', sortsAt: Math.min(...starts) };
+  return { state: 'past', sortsAt: Math.max(...starts) };
 }
 
 /**

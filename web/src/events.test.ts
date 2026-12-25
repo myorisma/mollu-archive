@@ -118,6 +118,45 @@ describe('eventCards (90.1)', () => {
     expect(cards.past.map((card) => card.tag)).toEqual([null, 'permanent']);
   });
 
+  it('tags 상시 개방 on a 진행 중 card whose permanent run is open', () => {
+    const events = [
+      event(41, [
+        { runType: 'rerun', global: span('2026-12-01T02:00:00Z', '2026-12-15T02:00:00Z') },
+        { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
+      ]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.now)).toEqual([41]);
+    expect(cards.now[0]?.tag).toBe('permanent');
+  });
+
+  it('dates a permanent-only event by its opening: past in 지난 이벤트, ahead in 예정', () => {
+    const events = [
+      event(51, [{ runType: 'permanent', global: span('2025-01-01T02:00:00Z') }]),
+      event(52, [{ runType: 'permanent', global: span('2027-01-01T02:00:00Z') }]),
+      // A Korean start that does not parse is left out.
+      event(53, [{ runType: 'permanent', global: span('not a date') }]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.past)).toEqual([51]);
+    expect(cards.past[0]?.tag).toBe('permanent');
+    expect(ids(cards.soon)).toEqual([52]);
+    expect(cards.soon[0]?.tag).toBe('soon');
+    expect(cards.now).toEqual([]);
+  });
+
+  it('puts an event in 예정 when its rerun has run only in Japan after a past Korean run', () => {
+    const events = [
+      event(61, [
+        { runType: 'first', global: span('2025-01-01T02:00:00Z', '2025-01-15T02:00:00Z') },
+        { runType: 'rerun', global: null, jp: span('2026-11-01T02:00:00Z') },
+      ]),
+    ];
+    const cards = eventCards(events, [], NOW);
+    expect(ids(cards.soon)).toEqual([61]);
+    expect(cards.past).toEqual([]);
+  });
+
   it('tags 예정 on every 예정 card, over 상시 개방, and nothing else', () => {
     const events = [
       event(31, [
