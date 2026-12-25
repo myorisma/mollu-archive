@@ -1356,16 +1356,29 @@ for (const theme of ['light', 'dark'] as const)
             .getByRole('dialog', { name: '이오리(수영복)' })
             .getByRole('button', { name: /접기/ }),
         ).toHaveAttribute('aria-expanded', 'true');
-        // The last star of both rows stays inside the body, open fold and its scrollbar included.
-        const past = await page.getByRole('dialog', { name: '이오리(수영복)' }).evaluate((root) => {
+        // The last star of both rows stays inside the body's content box;
+        // under 24rem the head word has its own line (my-students-scrollbar.spec.ts: a real scrollbar).
+        const rows = await page.getByRole('dialog', { name: '이오리(수영복)' }).evaluate((root) => {
           const body = root.querySelector('.mys-dialog-body') as HTMLElement;
-          const end = body.getBoundingClientRect().left + body.clientWidth;
-          return [...body.querySelectorAll('.mys-pop-stars')].map((row) => {
-            const last = row.querySelector('.star-pick-s:last-child') as HTMLElement;
-            return Math.max(0, Math.round(last.getBoundingClientRect().right - end));
-          });
+          const style = getComputedStyle(body);
+          const end =
+            body.getBoundingClientRect().left + body.clientWidth - parseFloat(style.paddingRight);
+          return {
+            sideways: body.scrollWidth - body.clientWidth,
+            stars: [...body.querySelectorAll('.mys-pop-stars')].map((stars) => {
+              const last = stars.querySelector('.star-pick-s:last-child') as HTMLElement;
+              const head = stars.parentElement?.querySelector('.mys-pop-head') as HTMLElement;
+              return {
+                past: Math.max(0, Math.round(last.getBoundingClientRect().right - end)),
+                stacked:
+                  head.getBoundingClientRect().bottom <= stars.getBoundingClientRect().top + 1,
+              };
+            }),
+          };
         });
-        expect(past, `stars past the body at ${width}`).toEqual([0, 0]);
+        const row = { past: 0, stacked: width < 384 };
+        expect.soft(rows.stars, `star rows at ${width}`).toEqual([row, row]);
+        expect.soft(rows.sideways, `sideways scroll at ${width}`).toBe(0);
         await page.keyboard.press('Escape');
 
         // A 보유 press asks before 빼기; a 미보유 press adds and undoes at once.
