@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { Timing } from '../../api';
 import { readCost, readTimeRemaining, timeProblem } from '../../tactic/editor/cover';
 import { COST_RANGE_TEXT } from '../../tactic/editor/fieldErrors';
+import { IgField } from '../IgField';
 import { FieldErrors } from './EditorContext';
 
 /** The four kinds one picks; picking none is "없음" (plan 4.12 detail 3, provisional). */
@@ -127,7 +128,7 @@ export function TimingInput({
   return (
     <fieldset className="timing-editor" aria-describedby={hintId}>
       <legend className="small-label">시점</legend>
-      <span className="segments" role="radiogroup" aria-label="시점 종류">
+      <span className="segments toggle-segments is-plate" role="radiogroup" aria-label="시점 종류">
         {KINDS.map((each) => (
           <label key={each.kind} className={each.kind === kind ? 'segment is-on' : 'segment'}>
             <input
@@ -156,9 +157,9 @@ export function TimingInput({
           <label htmlFor={valueId} className="visually-hidden">
             {kind === 'cost' ? '코스트 값' : '남은 시간 값'}
           </label>
-          <input
+          <IgField
             id={valueId}
-            className="timing-value-input"
+            className="timing-value-box"
             data-focus={focusKey}
             inputMode="decimal"
             value={text}
