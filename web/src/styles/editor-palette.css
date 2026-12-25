@@ -310,7 +310,7 @@ details[open] > .fold-summary::after {
 .palette-note {
   margin: 0;
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
   line-height: 1.7;
 }
 
@@ -339,19 +339,6 @@ details[open] > .fold-summary::after {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
-}
-
-.palette-custom-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0 0.5rem;
-  border: 1.5px solid var(--line-strong);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--text);
-  font-size: var(--size-xs);
 }
 
 /* The party panel. */
@@ -485,7 +472,7 @@ details[open] > .fold-summary::after {
   font-weight: 700;
 }
 
-/* Underline-only cells that read as words on the divider (Q28 가): 1.5px, 2px --sky on focus, red
+/* Underline-only cells that read as words on the divider (Q28 가): 1.5px, 2px --focus on focus, red
    with a faint fill while a required cell is empty. The numbers stand against their unit. */
 .start-hp-input {
   box-sizing: border-box;
@@ -503,9 +490,9 @@ details[open] > .fold-summary::after {
   text-align: end;
 }
 
-/* The site's focus ring stays as well: the sky line alone is under 3:1 on paper. */
+/* The focus line is the focus colour, never sky (a boundary, rules §4); the site's ring stays too. */
 .start-hp-input:focus {
-  border-bottom: 2px solid var(--sky);
+  border-bottom: 2px solid var(--focus);
 }
 
 .start-hp-input.is-wanted {

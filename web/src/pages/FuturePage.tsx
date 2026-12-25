@@ -34,6 +34,7 @@ import {
   pickupOrder,
   type RaidCard,
   raidCard,
+  rimOf,
   STATE_LABELS,
   seoulYear,
   splitEventName,
@@ -403,6 +404,7 @@ export function PickupPortraits({ students }: { students: ForecastItem['students
             collectionUrl={student.collectionUrl}
             imageUrl={student.imageUrl}
             band={pickupBand(student)}
+            rim={rimOf(student.kind)}
             size="list"
             // Silent: the band already says 신규.
             sticker={

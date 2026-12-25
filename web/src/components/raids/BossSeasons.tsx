@@ -25,9 +25,9 @@ function None() {
 /**
  * The boss page's 시즌 (direction.md 88.6 "Boss page layout"): one dated list, newest Korean start
  * first (a forecast's counting), no group heads and no tactic link. Each row: 시즌 N and its state
- * Tag, 콘텐츠, 지형, the Japan run and the Korean run, 「예상」 after a forecast's. From 44rem of the
- * section a grid under a header row (46rem: the widest dates fit); below, three lines with visible 일본 and 한국 labels. 20 rows,
- * then 더 보기 adds 20.
+ * Tag, 콘텐츠, 지형, the Japan run and the Korean run, 「예상」 after a forecast's. From 46.125rem
+ * of the section a grid under a header row (the widest dates fit, also in the bordered forecast
+ * row); below, three lines with visible 일본 and 한국 labels. 20 rows, then 더 보기 adds 20.
  */
 export function BossSeasons({ rows, now }: { rows: readonly RaidRow[]; now: Date }) {
   const [shown, setShown] = useState(PAGE_SIZE);

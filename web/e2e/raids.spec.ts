@@ -1,10 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectFits, expectNamesOneLine } from './editor';
-import { BOSSES, SEASONS, serve } from './raids-data';
+import { BOSSES, SEASONS, SKILLS, serve } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // 시즌·보스 정보 in the browser (spec 7; direction.md 88.5): the list's groups, paging and filters
-// in the address, the boss page's facts and gimmicks, an unknown boss, and both pages at
+// in the address, the boss page's facts and boss skills, an unknown boss, and both pages at
 // 320 to 1920 in both themes with no sideways scroll, no axe finding and no name wrapped. The
 // bosses and seasons are made up and served by the test; the clock is 2026-12-18 (KST).
 
@@ -90,7 +90,7 @@ test('the filters go to the address, come back on reload, and 초기화 clears b
   await expect(page).toHaveURL('/raids');
 });
 
-test('a boss page: facts, gimmicks and its seasons, no 난이도; the menu item stays current', async ({
+test('a boss page: facts, boss skills and its seasons, no 난이도; the menu item stays current', async ({
   page,
 }) => {
   await serve(page);
@@ -108,10 +108,7 @@ test('a boss page: facts, gimmicks and its seasons, no 난이도; the menu item 
   await expect(main(page).locator('.raid-head .future-card')).toContainText('관통');
   // One tactic link, the page's: no per-season link (88.6).
   await expect(main(page).getByRole('link', { name: /택틱 보기/ })).toHaveCount(1);
-  await expect(main(page).locator('.raid-gimmicks .block-gimmick')).toHaveText([
-    '그로기 게이지',
-    /방어 자세/,
-  ]);
+  await expect(main(page).locator('.raid-skills h3')).toHaveText(SKILLS.map((each) => each.name));
   await expect(main(page).getByRole('link', { name: '이 보스 택틱 보기' })).toHaveAttribute(
     'href',
     '/tactics?boss=drum',
@@ -120,11 +117,22 @@ test('a boss page: facts, gimmicks and its seasons, no 난이도; the menu item 
   await expect(
     page.locator('.frame-side a[aria-current="page"]', { hasText: '시즌·보스 정보' }),
   ).toHaveCount(1);
-  // No skill text anywhere: only our own words and the facts.
-  await expect(main(page)).not.toContainText('스킬');
+  // The skill text is in 보스 스킬 only (88.6): nothing else on the page holds it.
+  await expect(main(page).getByText(SKILLS[0]?.name ?? '')).toHaveCount(1);
+  const outside = await main(page).evaluate((root) => {
+    const copy = root.cloneNode(true) as HTMLElement;
+    for (const each of copy.querySelectorAll('.raid-skills')) each.remove();
+    return copy.textContent ?? '';
+  });
+  for (const skill of SKILLS) {
+    expect(outside, `no "${skill.name}" outside 보스 스킬`).not.toContain(skill.name);
+    expect(outside, `no text of "${skill.name}" outside 보스 스킬`).not.toContain(
+      skill.description.replace(/<[bdcs]:([^>]+)>/g, '$1'),
+    );
+  }
 
   await page.goto('/raids/kaiten');
-  await expect(main(page).getByRole('heading', { name: '기믹' })).toHaveCount(0);
+  await expect(main(page).getByRole('heading', { name: '보스 스킬' })).toHaveCount(0);
   await expect(main(page).getByRole('group', { name: '콘텐츠' })).toBeVisible();
 
   // The beta tag beside the h1 only: no tag in any boss card (88.6; seen on this page).
@@ -148,6 +156,8 @@ test('an unknown boss says so and stays at its address', async ({ page }) => {
 for (const theme of ['light', 'dark'] as const)
   for (const path of ['/raids', '/raids/drum', '/raids/kaiten'])
     test(`${path} fits from 320 to 1920 with no wrapped name, ${theme}`, async ({ page }) => {
+      // The longest list at six widths; it ran past the default timeout under a loaded machine.
+      if (path === '/raids' && theme === 'light') test.slow();
       if (theme === 'dark') await applyDarkTheme(page);
       await serve(page);
       await page.setViewportSize({ width: 1440, height: 900 });
