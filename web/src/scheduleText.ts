@@ -63,12 +63,16 @@ export function placeOf(path: string): string {
     .split('/')
     .slice(1)
     .map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
-  if (parts[0] === 'entries' && parts.length >= 2 && /^\d+$/.test(parts[1])) {
+  if (
+    (parts[0] === 'entries' || parts[0] === 'coupons') &&
+    parts.length >= 2 &&
+    /^\d+$/.test(parts[1])
+  ) {
     const rest = parts.slice(2);
     const field = rest
       .map((part, index) => (index > 0 && /^\d+$/.test(part) ? `[${part}]` : part))
       .join('');
-    const item = `항목 ${Number(parts[1]) + 1}`;
+    const item = `${parts[0] === 'coupons' ? '쿠폰' : '항목'} ${Number(parts[1]) + 1}`;
     return field ? `${item} · ${field}` : item;
   }
   return parts.join('.');
@@ -76,7 +80,9 @@ export function placeOf(path: string): string {
 
 /** One refusal as a line: "항목 3 · studentIds[1]: 없는 학생입니다." */
 export function errorLine(error: ScheduleError): string {
-  return `${placeOf(error.path)}: ${REASON_MESSAGES[error.reason]}`;
+  // `codeTaken` names the other notice that has the code (spec 8 `/admin/coupons`).
+  const other = error.sourceUrl ? ` (${error.sourceUrl})` : '';
+  return `${placeOf(error.path)}: ${REASON_MESSAGES[error.reason]}${other}`;
 }
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];

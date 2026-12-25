@@ -53,11 +53,26 @@ function draftText(sourceUrl: string, studentId: number): string {
 
 const DRAFT = draftText(SOURCE_URL, STUDENT.id);
 
+const COUPON_URL = 'https://forum.nexon.com/bluearchive/board_view?board=1039&thread=e2e';
+const COUPON_DRAFT = JSON.stringify({
+  sourceUrl: COUPON_URL,
+  noticeDate: '2026-01-01',
+  coupons: [
+    {
+      code: 'E2EADMINCOUPON',
+      startsAt: '2026-01-02T11:00+09:00',
+      endsAt: '2026-01-31T23:59+09:00',
+      rewards: [{ item: 'pyroxene', amount: 300 }],
+    },
+  ],
+});
+
 async function clearSchedule(): Promise<void> {
   await withDatabase(async (db) => {
     await db.query(`delete from ${table('schedule_entries')}`);
     await db.query(`delete from ${table('forecast_baselines')}`);
     await db.query(`delete from ${table('update_notices')}`);
+    await db.query(`delete from ${table('coupons')} where source_url = $1`, [COUPON_URL]);
   });
 }
 
@@ -78,7 +93,7 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: '확정 일정' })).toBeVisible();
   await expect(page.getByText('저장한 일정이 없습니다.')).toBeVisible();
 
-  await page.getByRole('textbox', { name: '초안(JSON)' }).fill(DRAFT);
+  await page.getByRole('textbox', { name: '초안(JSON)', exact: true }).fill(DRAFT);
   const save = page.getByRole('button', { name: '저장', exact: true });
   const previewButton = page.getByRole('button', { name: '미리보기', exact: true });
   // On before the preview (51.4): a press moves the focus to 미리보기, which says why.
@@ -119,11 +134,42 @@ test('the admin previews a draft, saves it and deletes the notice', async ({ pag
   await expect(page.getByText('저장한 일정이 없습니다.')).toBeVisible();
 });
 
+test('the admin previews a coupon draft, saves it and finds it in the saved list', async ({
+  page,
+}) => {
+  await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+  await page.goto('/admin/schedule');
+  await expect(page.getByRole('heading', { level: 2, name: '쿠폰' })).toBeVisible();
+
+  await page.getByRole('textbox', { name: '쿠폰 초안(JSON)' }).fill(COUPON_DRAFT);
+  await page.getByRole('button', { name: '쿠폰 미리보기', exact: true }).click();
+  const preview = page.getByRole('table', { name: /쿠폰 미리보기/ });
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText('E2EADMINCOUPON');
+  await expect(preview).toContainText('청휘석 ×300');
+  await expect(preview).toContainText('2026년 1월 2일 (금) 11:00 ~ 2026년 1월 31일 (토) 23:59');
+  expect(await seriousViolations(page)).toEqual([]);
+
+  await page.getByRole('button', { name: '쿠폰 저장', exact: true }).click();
+  await expect(shown(page, '저장했습니다. 새 공지의 쿠폰 1개입니다.')).toBeVisible();
+  const saved = page.getByRole('table', { name: /저장한 쿠폰/ }).filter({ hasText: COUPON_URL });
+  await expect(saved).toContainText('E2EADMINCOUPON');
+
+  // A second preview of the same address says it would replace the saved coupon.
+  await page.getByRole('textbox', { name: '쿠폰 초안(JSON)' }).fill(COUPON_DRAFT);
+  await page.getByRole('button', { name: '쿠폰 미리보기', exact: true }).click();
+  await expect(
+    page.getByText(
+      '이 공지 주소로 저장한 쿠폰 1개가 있습니다. 저장하면 모두 이 초안으로 바뀝니다.',
+    ),
+  ).toBeVisible();
+});
+
 test('the update notice list passes axe with its item counts', async ({ page }) => {
   await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
   await page.goto('/admin/schedule');
   // One Korean notice with saved items, one with none, and a Japanese one (design 71.6).
-  await page.getByRole('textbox', { name: '초안(JSON)' }).fill(DRAFT);
+  await page.getByRole('textbox', { name: '초안(JSON)', exact: true }).fill(DRAFT);
   await page.getByRole('button', { name: '미리보기', exact: true }).click();
   await expect(page.getByRole('table', { name: /미리보기/ })).toBeVisible();
   await page.getByRole('button', { name: '저장', exact: true }).click();
@@ -147,7 +193,7 @@ test('a refused draft lists where and why', async ({ page }) => {
   await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
   await page.goto('/admin/schedule');
   const draft = draftText('https://example.com/notice', 99999999);
-  await page.getByRole('textbox', { name: '초안(JSON)' }).fill(draft);
+  await page.getByRole('textbox', { name: '초안(JSON)', exact: true }).fill(draft);
   await page.getByRole('button', { name: '미리보기', exact: true }).click();
 
   const alert = page.getByRole('alert');
@@ -213,7 +259,7 @@ test('a picked other-region chapter picture keeps its long key on one line at 39
         },
       ],
     });
-    await page.getByRole('textbox', { name: '초안(JSON)' }).fill(draft);
+    await page.getByRole('textbox', { name: '초안(JSON)', exact: true }).fill(draft);
     const previewButton = page.getByRole('button', { name: '미리보기', exact: true });
     await previewButton.click();
     const group = page.getByRole('group', { name: /그림$/ });
