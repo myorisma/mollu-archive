@@ -8,7 +8,6 @@ import { RunTag, Tag } from '../components/Tag';
 import {
   bonusLabel,
   bonusStudents,
-  currencySource,
   currencyTitle,
   drawnCurrencies,
   eventTitle,
@@ -178,7 +177,6 @@ export function EventPage({ eventId }: { eventId: string }) {
                 />
               ))}
             </StudentPortraits>
-            <p className="ev-source">{currencySource(currency)}</p>
           </section>
         ))
       )}

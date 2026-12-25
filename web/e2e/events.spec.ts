@@ -3,7 +3,7 @@ import { expectNamesOneLine, seriousViolations } from './editor';
 import { applyDarkTheme } from './theme-attribute';
 
 // 이벤트 스토리 in the browser (spec 7; direction.md 90.1–90.3, checks 90.7): the list's sections,
-// grid and lone hero card, the event page's bonus lists, and an unknown event, at 320 to 1920 in
+// grid and lone card, the event page's bonus lists, and an unknown event, at 320 to 1920 in
 // both themes with no sideways scroll, no axe finding and no name wrapped. The events and students
 // are made up and served by the test; the clock is 2026-12-10 (KST).
 
@@ -28,6 +28,24 @@ const EVENTS = [
     eventId: 802,
     name: '가짜 원정',
     runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
+  },
+  // A past first run and a coming rerun: one card, in 예정.
+  {
+    eventId: 803,
+    name: '가짜 복각 예정',
+    runs: [
+      { runType: 'first', global: span('2025-08-01T02:00:00Z', '2025-08-15T02:00:00Z') },
+      { runType: 'rerun', global: span('2026-12-24T02:00:00Z', '2027-01-07T02:00:00Z') },
+    ],
+  },
+  // Permanently open: in 지난 이벤트 with 상시 개방.
+  {
+    eventId: 804,
+    name: '가짜 상설',
+    runs: [
+      { runType: 'first', global: span('2025-09-01T02:00:00Z', '2025-09-15T02:00:00Z') },
+      { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
+    ],
   },
   ...Array.from({ length: 6 }, (_, index) => ({
     eventId: 700 + index,
@@ -138,6 +156,18 @@ for (const theme of THEMES) {
       '예정',
       '지난 이벤트',
     ]);
+    // 90.1 (2026-12-25): one card per event, newest first, no dates, at most one tag.
+    const section = (name: string) => main(page).getByRole('region', { name });
+    const names = (name: string) => section(name).locator('.ev-line:not(.is-sub)');
+    await expect(names('예정')).toHaveText(['가짜 복각 예정', '가짜 원정']);
+    await expect(names('지난 이벤트').first()).toHaveText('가짜 상설');
+    await expect(main(page).getByRole('link', { name: /가짜 복각 예정/ })).toHaveCount(1);
+    for (const card of await section('예정').locator('.ev-card').all())
+      await expect(card.locator('.plate-tag')).toHaveText(['예정']);
+    await expect(section('지난 이벤트').locator('.plate-tag')).toHaveText(['상시 개방']);
+    await expect(section('진행 중').locator('.plate-tag')).toHaveCount(0);
+    for (const text of await main(page).locator('.ev-card-text').allTextContents())
+      expect.soft(text, 'no date, 복각 or 예상 on a card').not.toMatch(/\d+월|\d+일|복각|예상|일본/);
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
@@ -157,25 +187,22 @@ for (const theme of THEMES) {
         const expected = { 390: 1, 1280: 3, 1440: 3, 1920: 4 }[width];
         expect.soft(await columns(page), `${what}: columns`).toBe(expected);
       }
-      // The lone running event: the hero card side by side from 60rem of content (1280 with the
-      // sidebar), a grid card under it.
-      const hero = await page
-        .locator('.ev-grid.is-lone .ev-card-link')
-        .evaluate((link) => getComputedStyle(link).display);
-      expect.soft(hero, `${what}: hero`).toBe(width >= 1280 ? 'grid' : 'flex');
+      // The lone running event (90.1, from 2026-12-25): an ordinary card, one track, at most
+      // 40rem, at every width; no hero.
+      const lone = await page.locator('.ev-grid.is-lone').evaluate((grid) => {
+        const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ');
+        const link = grid.querySelector('.ev-card-link') as HTMLElement;
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+        return {
+          tracks: tracks.length,
+          card: link.getBoundingClientRect().width / rem,
+          display: getComputedStyle(link).display,
+        };
+      });
+      expect.soft(lone.tracks, `${what}: lone, one track`).toBe(1);
+      expect.soft(lone.card, `${what}: lone, width in rem`).toBeLessThanOrEqual(40);
+      expect.soft(lone.display, `${what}: lone, no hero`).toBe('flex');
     }
-
-    // Under 60rem (1024 with the sidebar) the lone card is one track, at most 40rem, none empty.
-    await page.setViewportSize({ width: 1024, height: 900 });
-    const lone = await page.locator('.ev-grid.is-lone').evaluate((grid) => {
-      const tracks = getComputedStyle(grid).gridTemplateColumns.split(' ');
-      const card = grid.querySelector('.ev-card')?.getBoundingClientRect().width ?? 0;
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-      return { tracks: tracks.length, card: card / rem };
-    });
-    expect.soft(lone.tracks, `list ${theme} 1024: one track`).toBe(1);
-    expect.soft(lone.card, `list ${theme} 1024: card width in rem`).toBeLessThanOrEqual(40);
-    expect.soft(lone.card, `list ${theme} 1024: card width in rem`).toBeGreaterThan(30);
   });
 
   test(`the event page fits and reads at each width (${theme})`, async ({ page }) => {
@@ -202,10 +229,8 @@ for (const theme of THEMES) {
     const first = main(page).getByRole('region', { name: '재화 1' });
     await expect(first.locator('.portrait')).toHaveCount(7);
     await expect(first.locator('.portrait').first()).toContainText('+20%');
-    await expect(first).toContainText('SchaleDB 자료, 일본 서버 목록 기준');
-    await expect(main(page).getByRole('region', { name: '재화 3' })).toContainText(
-      'SchaleDB 자료, 한국 서버 기준',
-    );
+    // No SchaleDB name on the event page (90.1).
+    await expect(main(page)).not.toContainText('SchaleDB');
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
