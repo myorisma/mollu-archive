@@ -107,6 +107,12 @@
   --k-notch: var(--tag-info-notch);
 }
 
+/* 예정 (user 2026-12-25, "A 진한 태그", no glyph): the one solid state tag, the ink turned over. */
+.plate-tag.is-soon {
+  --k: var(--tag-soon);
+  color: var(--tag-soon-word);
+}
+
 /* The recruitment results and the scope 스택 없음 (direction.md 63.4, 69): soft only here. */
 .plate-tag.is-good {
   --k: var(--tag-good);

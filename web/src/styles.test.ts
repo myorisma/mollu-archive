@@ -3132,6 +3132,27 @@ describe('the shared tag tones', () => {
     ]);
   });
 
+  // 예정 (user 2026-12-25, "A 진한 태그", no glyph): the one solid state tag, the ink turned over.
+  it('draws 예정 as the ink turned over, the word at 9.6:1 or more', () => {
+    for (const [theme, plate, word] of [
+      ['light', '#2d4664', '#ffffff'],
+      ['dark', '#e5e8f3', '#0b1a2e'],
+    ] as const) {
+      expect(tokens(theme).get('--tag-soon')).toBe(plate);
+      expect(tokens(theme).get('--tag-soon-word')).toBe(word);
+      expect(contrast(word, plate), theme).toBeGreaterThanOrEqual(9.6);
+    }
+    expect(FALLBACK.get('--tag-soon')).toBe('#2d4664');
+    expect(FALLBACK.get('--tag-soon-word')).toBe('#ffffff');
+    expect([...onlyRule('.plate-tag.is-soon')]).toEqual([
+      ['--k', 'var(--tag-soon)'],
+      ['color', 'var(--tag-soon-word)'],
+    ]);
+    // No glyph, so the plain padding and the two shared heights.
+    expect(onlyRule('.plate-tag').get('height')).toBe('22px');
+    expect(onlyRule('.plate-tag.is-s').get('height')).toBe('18px');
+  });
+
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
     expect(onlyRule('.plate-tag.is-regular').get('--k')).toBe('var(--tag-regular)');
     expect(onlyRule('.plate-tag.is-plain').get('padding')).toBe('0 11px');
