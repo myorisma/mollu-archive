@@ -197,6 +197,43 @@ describe('모집 학생 목록: the search and the chosen list (94.0, 94.1)', ()
     expect(putOf(server)?.students.map((each) => each.studentId)).toEqual([7, 7]);
   });
 
+  it('marks the pickup’s first copy 초회 under its 픽업 tag; the button says it (spec 11.1, 103)', async () => {
+    serve();
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await add('학생가');
+    await add('코토네');
+    await add('학생가');
+    expect(tiles().map((tile) => tile.querySelector('.visually-hidden')?.textContent)).toEqual([
+      '학생가(수영복) New 초회, 한 명 빼기',
+      '코토네 New, 한 명 빼기',
+      '학생가(수영복) New, 한 명 빼기',
+    ]);
+    const picks = [...chosen().querySelectorAll('.rr-pick')];
+    const mark = picks[0].querySelector('.first-mark') as HTMLElement;
+    // After the 픽업 tag, outside the button, and silent: the button carries the word.
+    expect(mark.previousElementSibling?.className).toBe('rr-spick-tag');
+    expect(mark.closest('button')).toBeNull();
+    expect(mark.querySelector('.visually-hidden')).toBeNull();
+    expect(mark.querySelector('svg.first-mark-drawn')).not.toBeNull();
+    expect(picks[1].querySelector('.first-mark')).toBeNull();
+    expect(picks[2].querySelector('.first-mark')).toBeNull();
+  });
+
+  it('marks 초회 on a 리콜렉트 banner’s pickup too (spec 11.1)', async () => {
+    serve({
+      'GET /api/v1/me/recruitment/records/3': () =>
+        Response.json(page({ banner: banner({ id: 3, type: 'recollect', stackScope: 'none' }) })),
+    });
+    await open('/me/recruitment/3');
+    type('모집', '10');
+    await add('학생가');
+    expect(chosen().querySelectorAll('.first-mark')).toHaveLength(1);
+    expect(tiles()[0].querySelector('.visually-hidden')?.textContent).toBe(
+      '학생가(수영복) New 초회, 한 명 빼기',
+    );
+  });
+
   it('shows this banner’s pickups before a name is typed, finds the others by name, ★3 only, no 내 학생 tag', async () => {
     serve({ 'GET /api/v1/me/students': () => Response.json({ students: [mine(8)] }) });
     await open('/me/recruitment/3');

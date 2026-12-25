@@ -626,6 +626,50 @@
   pointer-events: none;
 }
 
+/* 초회 (103) at the picture's top right, on the card and the form tile alike: the visible circle
+   4px from the right and 12px from the top, so the 22px box with its 5/40 glow sits at 1.25px and
+   9.25px. It takes no pointer: a press reaches the form's tile button under it. */
+.first-mark {
+  position: absolute;
+  top: 9.25px;
+  right: 1.25px;
+  z-index: 2;
+  width: 22px;
+  height: 23px;
+  pointer-events: none;
+}
+
+.first-mark > img,
+.first-mark-drawn {
+  display: block;
+  width: 22px;
+  height: 23px;
+}
+
+.first-mark-disc {
+  fill: var(--first-mark);
+  stroke: #ffffff;
+}
+
+.first-mark-hand {
+  stroke: #ffffff;
+}
+
+@media (forced-colors: active) {
+  .first-mark-drawn {
+    forced-color-adjust: none;
+  }
+
+  .first-mark-disc {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+
+  .first-mark-hand {
+    stroke: Canvas;
+  }
+}
+
 /* Without the picture: the shared .pickup-word at the picture's height, on a 3px stroke. */
 .rr-pu.is-text {
   font-size: 18px;

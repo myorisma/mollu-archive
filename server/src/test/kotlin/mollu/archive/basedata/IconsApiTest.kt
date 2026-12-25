@@ -193,13 +193,17 @@ class IconsApiTest : BaseDataDbTest() {
         }
     }
 
-    /** Design standard 55: the 미래시 pickup zone's "Pick Up!" tab and the "New" sticker, under ui/gacha/. */
+    /**
+     * Design standard 55: the 미래시 pickup zone's "Pick Up!" tab and the "New" sticker, and 103: the
+     * 초회 mark, under ui/gacha/.
+     */
     @Test
     fun `the gacha pictures have their own slots, null until filled and under a takedown`() {
         mockMvc.get("/api/v1/icons").andExpect {
             status { isOk() }
             jsonPath("$.gacha.pickup") { value("/images/ui/gacha/pickup-0123456789ab.png") }
             jsonPath("$.gacha.new") { value("/images/ui/gacha/new-0123456789ab.png") }
+            jsonPath("$.gacha.first") { value("/images/ui/gacha/first-0123456789ab.png") }
         }
 
         dsl.execute("update ui_icons set storage_key = null where kind = 'gacha' and code = 'new'")
@@ -213,6 +217,7 @@ class IconsApiTest : BaseDataDbTest() {
         )
         mockMvc.get("/api/v1/icons").andExpect {
             jsonPath("$.gacha.pickup") { value(null as Any?) }
+            jsonPath("$.gacha.first") { value(null as Any?) }
             jsonPath("$.common.heart") { value("/images/ui/sprite/heart-0123456789ab.png") }
         }
     }
