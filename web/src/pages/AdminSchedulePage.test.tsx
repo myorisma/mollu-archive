@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type {
   Baselines,
+  CouponNotice,
   ForecastItem,
   ScheduleList,
   ScheduleNotice,
@@ -96,6 +97,7 @@ function serve(routes: Record<string, Answer> = {}, list: () => ScheduleList = (
     'GET /api/v1/admin/schedule': () => Response.json(list()),
     'GET /api/v1/admin/schedule/baselines': () => Response.json(BASELINES),
     'GET /api/v1/admin/schedule/notices': () => Response.json([]),
+    'GET /api/v1/admin/coupons': () => Response.json({ notices: [] }),
     'GET /api/v1/admin/schedule/main-story-pictures': () =>
       Response.json([
         {
@@ -1071,5 +1073,135 @@ describe('the 전술 대회 anchor pick', () => {
     expect(screen.queryByRole('group', { name: '전술 대회 시즌 20 기준' })).toBeNull();
     fireEvent.click(button('미리보기'));
     await screen.findByRole('group', { name: '전술 대회 시즌 20 기준' });
+  });
+});
+
+describe('AdminSchedulePage 쿠폰', () => {
+  const COUPON_URL = 'https://forum.nexon.com/bluearchive/board_view?board=1039&thread=1';
+  const COUPON_NOTICE: CouponNotice = {
+    sourceUrl: COUPON_URL,
+    noticeDate: '2026-01-01',
+    savedAt: null,
+    coupons: [
+      {
+        code: 'FAKECODE1',
+        startsAt: '2026-01-02T11:00+09:00',
+        endsAt: '2026-01-31T23:59+09:00',
+        rewards: [
+          { item: 'pyroxene', amount: 300 },
+          { item: 'other', label: '활동 보고서', amount: 5 },
+        ],
+        pictureKey: 'coupons/picture/fake-1.webp',
+        pictureSourceUrl: 'https://example.com/fake-1.png',
+        pictureUrl: null,
+      },
+    ],
+  };
+  const COUPON_DRAFT = JSON.stringify({
+    sourceUrl: COUPON_URL,
+    noticeDate: '2026-01-01',
+    coupons: [],
+  });
+
+  const couponField = () =>
+    screen.getByRole('textbox', { name: '쿠폰 초안(JSON)' }) as HTMLTextAreaElement;
+
+  it('previews a coupon draft as a table, saves it with PUT and lists it with its address', async () => {
+    let saved = false;
+    const server = serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({
+          notices: saved ? [{ ...COUPON_NOTICE, savedAt: '2026-01-01T00:00:00Z' }] : [],
+        }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+      'PUT /api/v1/admin/coupons': () => {
+        saved = true;
+        return Response.json({ notice: COUPON_NOTICE, replaced: 0 });
+      },
+    });
+    render(<App />);
+    expect(await screen.findByText('저장한 쿠폰이 없습니다.')).toBeTruthy();
+
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    const table = await screen.findByRole('table', { name: /쿠폰 미리보기/ });
+    const cells = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent),
+      );
+    expect(cells).toEqual([
+      [
+        'FAKECODE1',
+        '청휘석 ×300, 활동 보고서 ×5',
+        '2026년 1월 2일 (금) 11:00 ~ 2026년 1월 31일 (토) 23:59',
+        'coupons/picture/fake-1.webp',
+      ],
+    ]);
+
+    fireEvent.click(button('쿠폰 저장'));
+    expect(await screen.findByText('저장했습니다. 새 공지의 쿠폰 1개입니다.')).toBeTruthy();
+    const put = server.sent.find((request) => request.method === 'PUT');
+    expect(put?.url).toContain('/api/v1/admin/coupons');
+    expect(put?.body).toEqual(JSON.parse(COUPON_DRAFT));
+    expect(put?.headers.get('X-XSRF-TOKEN')).toBe('schedule-token');
+    const list = await screen.findByRole('table', { name: /저장한 쿠폰/ });
+    expect(
+      within(list).getByRole('link', { name: new RegExp(COUPON_URL.replace(/[?]/g, '\\?')) }),
+    ).toBeTruthy();
+  });
+
+  it('says before a save that the notice address already has saved coupons', async () => {
+    serve({
+      'GET /api/v1/admin/coupons': () =>
+        Response.json({ notices: [{ ...COUPON_NOTICE, savedAt: '2026-01-01T00:00:00Z' }] }),
+      'POST /api/v1/admin/coupons/preview': () => Response.json(COUPON_NOTICE),
+    });
+    render(<App />);
+    await screen.findByRole('table', { name: /저장한 쿠폰/ });
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+    expect(
+      await screen.findByText(
+        '이 공지 주소로 저장한 쿠폰 1개가 있습니다. 저장하면 모두 이 초안으로 바뀝니다.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows a refused coupon draft with its fields, the taken code with its other notice', async () => {
+    serve({
+      'POST /api/v1/admin/coupons/preview': () =>
+        new Response(
+          JSON.stringify({
+            status: 400,
+            detail: 'The coupon draft breaks the rules.',
+            code: 'couponRejected',
+            errors: [
+              { reason: 'codeTaken', path: '/coupons/0/code', sourceUrl: URL_1 },
+              { reason: 'endRequired', path: '/coupons/1/endsAt' },
+            ],
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(couponField(), { target: { value: COUPON_DRAFT } });
+    fireEvent.click(button('쿠폰 미리보기'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('쿠폰 초안에 수정할 곳이 있습니다.');
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      `쿠폰 1 · code: 다른 공지에 이미 있는 쿠폰 코드입니다. (${URL_1})`,
+      '쿠폰 2 · endsAt: 이 종류는 종료 시각이 있어야 합니다.',
+    ]);
+    expect(screen.queryByRole('table', { name: /쿠폰 미리보기/ })).toBeNull();
   });
 });

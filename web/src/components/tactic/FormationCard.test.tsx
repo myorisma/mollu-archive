@@ -183,6 +183,7 @@ describe('the card pictures', () => {
     gacha: {},
     school: {},
     giftGrade: {},
+    stackHelp: {},
   };
 
   const ALL: Icons = {
