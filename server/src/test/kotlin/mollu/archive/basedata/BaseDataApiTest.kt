@@ -6,6 +6,7 @@ import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
 import mollu.archive.account.TestAuthClock
 import mollu.archive.account.TestAuthClockConfiguration
+import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.coupon.CouponRewardItem
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
@@ -917,6 +918,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     // 제안/문의 (spec 8, Step 11k).
                     InquiryKind.entries,
                     InquiryStatus.entries,
+                    // 이벤트 스테이지 (spec 7).
+                    EventStageKind.entries,
                 ).map { entries -> entries.map { it.code } } +
                 // 내 학생's position (my students plan 3).
                 listOf(Position.entries.map { it.code }) +
