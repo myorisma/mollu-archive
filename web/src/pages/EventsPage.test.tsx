@@ -115,8 +115,9 @@ describe('the list (90.1)', () => {
     // 지난 이벤트: 12, then 더 보기 adds the rest. No date, 복각, 예상 or 신규 on any card.
     // Permanently open: in 지난 이벤트 by its last run (2025-03), with 상시 개방.
     expect(cards('지난 이벤트')).toHaveLength(12);
-    expect(cards('지난 이벤트')[0].textContent).toBe('가짜 상설상시 개방');
-    expect(cards('지난 이벤트')[1].textContent).toBe('지난 가짜 이벤트 13');
+    const text = (card: HTMLElement) => card.querySelector('.ev-card-text')?.textContent;
+    expect(text(cards('지난 이벤트')[0])).toBe('가짜 상설상시 개방');
+    expect(text(cards('지난 이벤트')[1])).toBe('지난 가짜 이벤트 13');
     const sections = [...main.querySelectorAll('.ev-section')].map((each) => each.textContent);
     for (const word of ['복각', '예상', '신규', '월', '일본'])
       expect(sections.join('')).not.toContain(word);

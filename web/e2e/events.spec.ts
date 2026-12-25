@@ -32,7 +32,7 @@ const EVENTS = [
   // A past first run and a coming rerun: one card, in 예정.
   {
     eventId: 803,
-    name: '가짜 복각 예정',
+    name: '가짜 다시 열림',
     runs: [
       { runType: 'first', global: span('2025-08-01T02:00:00Z', '2025-08-15T02:00:00Z') },
       { runType: 'rerun', global: span('2026-12-24T02:00:00Z', '2027-01-07T02:00:00Z') },
@@ -159,15 +159,17 @@ for (const theme of THEMES) {
     // 90.1 (2026-12-25): one card per event, newest first, no dates, at most one tag.
     const section = (name: string) => main(page).getByRole('region', { name });
     const names = (name: string) => section(name).locator('.ev-line:not(.is-sub)');
-    await expect(names('예정')).toHaveText(['가짜 복각 예정', '가짜 원정']);
+    await expect(names('예정')).toHaveText(['가짜 다시 열림', '가짜 원정']);
     await expect(names('지난 이벤트').first()).toHaveText('가짜 상설');
-    await expect(main(page).getByRole('link', { name: /가짜 복각 예정/ })).toHaveCount(1);
+    await expect(main(page).getByRole('link', { name: /가짜 다시 열림/ })).toHaveCount(1);
     for (const card of await section('예정').locator('.ev-card').all())
       await expect(card.locator('.plate-tag')).toHaveText(['예정']);
     await expect(section('지난 이벤트').locator('.plate-tag')).toHaveText(['상시 개방']);
     await expect(section('진행 중').locator('.plate-tag')).toHaveCount(0);
     for (const text of await main(page).locator('.ev-card-text').allTextContents())
-      expect.soft(text, 'no date, 복각 or 예상 on a card').not.toMatch(/\d+월|\d+일|복각|예상|일본/);
+      expect
+        .soft(text, 'no date, 복각 or 예상 on a card')
+        .not.toMatch(/\d+월|\d+일|복각|예상|일본/);
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
