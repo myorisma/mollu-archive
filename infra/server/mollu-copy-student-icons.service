@@ -1,7 +1,9 @@
 # Managed by infra/server/install.sh. Copies the student face icons from SchaleDB into the asset
 # bucket (plan step 4, sections 7 and 12), then the terrain and type icons (ui/terrain/, ui/type/,
-# step 11d); the UI icons are skipped when the student copy stopped on block signals. Not enabled and no timer: a person starts it after
-# mollu-import, and "systemctl start" waits until the run ends (the private operations guide).
+# step 11d); the UI icons are skipped when the student copy stopped on block signals. Not enabled and no timer:
+# mollu-copy-students.service starts it after a successful mollu-import (spec 11.5), first of the
+# three copies, and a person can still start it by hand; "systemctl start" waits until the run ends
+# (the private operations guide).
 #
 # Installed to /usr/local/lib/systemd/system/, not /etc/systemd/system/ like the other units, so
 # that a takedown can lock it with "systemctl mask": mask puts a link to /dev/null in /etc, which

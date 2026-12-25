@@ -495,11 +495,6 @@
   clip-path: inset(2px 0);
 }
 
-/* A phone's filter puts the box over the whole row. */
-.filter-fold .filter-boss {
-  grid-column: 1 / -1;
-}
-
 @media (width < 48rem) {
   /* A phone puts the box on a row of its own: it takes that row, never more. */
   .boss-picker-anchor {

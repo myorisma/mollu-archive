@@ -377,12 +377,14 @@ units_changed=""
 import_unit_changed=""
 # mollu-import.service, mollu-import-recruitment-banners.service and mollu-fill-recruitment-events.service
 # are installed but not enabled: a person starts them (the private operations guide).
+# mollu-copy-students.service is not enabled either: a successful import starts it (spec 11.5). It
+# stays in /etc because a takedown masks the single copy units, not this one.
 # Nothing here runs them, so their change needs only the daemon-reload, not the restarts below.
 for unit in mollu.service caddy.service mollu-backup.service mollu-backup.timer mollu-import.service \
-  mollu-import-recruitment-banners.service mollu-fill-recruitment-events.service; do
+  mollu-import-recruitment-banners.service mollu-fill-recruitment-events.service mollu-copy-students.service; do
   changed="$(write_if_changed "/etc/systemd/system/$unit" 644 root:root < "$HERE/$unit")"
   case "$unit" in
-    mollu-import.service | mollu-import-recruitment-banners.service | mollu-fill-recruitment-events.service) import_unit_changed+="$changed" ;;
+    mollu-import.service | mollu-import-recruitment-banners.service | mollu-fill-recruitment-events.service | mollu-copy-students.service) import_unit_changed+="$changed" ;;
     *) units_changed+="$changed" ;;
   esac
 done

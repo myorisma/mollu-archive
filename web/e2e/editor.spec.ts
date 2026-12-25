@@ -292,7 +292,7 @@ test('a tactic is written, saved, read, edited again and deleted', async ({ page
     .getByRole('button', { name: '삭제', exact: true })
     .click();
   await expect(page).toHaveURL('/me/tactics');
-  await expect(page.getByText('택틱을 삭제했습니다.')).toBeVisible();
+  await expect(page.locator('.toast', { hasText: '택틱을 삭제했습니다.' })).toBeVisible();
   await expect(page.getByText('아직 쓴 택틱이 없습니다.')).toBeVisible();
   await page.goto(`/tactics/${publicId}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
