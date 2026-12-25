@@ -458,8 +458,11 @@ describe('the rail (direction.md 31.2)', () => {
 
     // Read from outside the flyout, and shown in it again.
     const alert = await within(foot).findByRole('alert');
-    expect(alert.textContent).toBe(
-      '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+    // The alert is there before its words are: wait for them.
+    await waitFor(() =>
+      expect(alert.textContent).toBe(
+        '로그아웃하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (HTTP 500)',
+      ),
     );
     expect(panel().contains(alert)).toBe(false);
     await waitFor(() => expect(panel().hidden).toBe(false));

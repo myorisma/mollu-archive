@@ -728,24 +728,35 @@
 }
 
 .sd-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 7.5rem;
-  height: 48px;
+  height: var(--control-hit);
   margin-bottom: -1px;
   padding: 0 14px;
   border: 0;
-  border-bottom: 3px solid transparent;
   background: none;
+  box-shadow: inset 0 -3px 0 transparent;
   color: var(--ink-muted);
   font: inherit;
-  font-size: var(--size-md);
+  font-size: var(--size-sm);
+  line-height: 1.25rem;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .sd-tab[aria-selected="true"] {
-  border-bottom-color: var(--ink);
+  box-shadow: inset 0 -3px 0 var(--ink);
   color: var(--ink-deep);
+}
+
+@media (forced-colors: active) {
+  .sd-tab[aria-selected="true"] {
+    border-bottom: 3px solid CanvasText;
+    box-shadow: none;
+  }
 }
 
 .sd-tab:focus-visible {

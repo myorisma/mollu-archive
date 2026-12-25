@@ -473,6 +473,20 @@
   /* A raised surface (direction.md 51.1). */
   --radius-surface: 14px;
 
+  /* One control height (direction.md 96): every button, field and filter part keeps a 44px press
+     box and draws its plate --control-h (36px) tall inside it, on a --control-foot drop band. */
+  --control-hit: 2.75rem;
+  --control-h: 2.25rem;
+  --control-foot: 2px;
+  /* A text action's ground under the pointer (96.1): 32px, centred in its 44px box. */
+  --control-h-s: 2rem;
+  --plate-inset: calc((var(--control-hit) - var(--control-h)) / 2);
+  /* The stack rule (96.3): two stacked press boxes stand --control-stack-gap apart, so their plates
+     show 4 + 2 x 4 = 12px between them; a label, text or container edge meeting a box gives back
+     --plate-give once per box edge, so the distance it shows stays as before. */
+  --control-stack-gap: 4px;
+  --plate-give: var(--plate-inset);
+
   /* The space at the screen's left and right edges (direction.md 4.6). */
   --gutter: 1rem;
 }

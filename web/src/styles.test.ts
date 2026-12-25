@@ -1746,10 +1746,10 @@ describe('the party notice (direction.md 29.4, 29.9)', () => {
       'auto',
       'var(--line-strong)',
     ]);
-    // The family's compact size: a 44px press box (2.75rem) with the plate 5px in, 34px.
+    // The family's compact size: a 44px press box (2.75rem), the one 36px plate (96).
     expect(
       onlyRule(':is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact').get('min-height'),
-    ).toBe('2.75rem');
+    ).toBe('var(--control-hit)');
   });
 
   it("gives 되돌리기 the lock's off look in the locked editor", () => {
@@ -1810,7 +1810,7 @@ describe('the folds and the season box (direction.md 29.2)', () => {
     expect(onlyRule('.season-picker .boss-picker-anchor').get('width')).toBe('100%');
     const box = onlyRule('.season-picker .boss-picker-box');
     expect(['min-height', 'padding', 'background'].map((name) => box.get(name))).toEqual([
-      '2.75rem',
+      'var(--control-hit)',
       '0 2.5rem 0 0.75rem',
       undefined,
     ]);
@@ -2092,7 +2092,7 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
 
   it('makes every condition box 44px at every width', () => {
     for (const selector of BOXES) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-hit)');
       const narrower = RULES.filter(
         (rule) =>
           rule.selector === selector &&
@@ -2103,10 +2103,10 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
     }
     // The shared controls are 44px in a filter and outside it (51.2c).
     for (const selector of ['.dropdown-box', '.segments.is-plate > .segment', '.ig-field']) {
-      expect(onlyRule(selector).get('min-height'), selector).toBe('2.75rem');
+      expect(onlyRule(selector).get('min-height'), selector).toBe('var(--control-hit)');
     }
     // The boss box is that tall and no taller: one name line, no block padding.
-    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('2.75rem');
+    expect(onlyRule('.filter-boss .boss-picker-box').get('height')).toBe('var(--control-hit)');
   });
 
   it('makes the boss box 240px with a small picture, its open list still 384px (40.1b)', () => {
@@ -2506,7 +2506,7 @@ describe('the page ground and the raised surfaces (direction.md 51.1)', () => {
     expect(['box-shadow', 'background', 'padding'].map((n) => inner.get(n))).toEqual([
       'none',
       'none',
-      'var(--space-4)',
+      'var(--space-4) var(--space-4) calc(var(--space-4) - var(--plate-give))',
     ]);
   });
 });
@@ -2555,7 +2555,13 @@ describe('the quiet text action (direction.md 51.3)', () => {
   });
 
   it('takes a --fog ground on hover and the focus ring on focus-visible', () => {
-    expect(onlyRule('.text-action:hover').get('background')).toBe('var(--fog)');
+    // 96.1: the ground is a ::before 32px tall (--control-h-s), centred in the 44px box, rounded.
+    const ground = onlyRule('.text-action::before');
+    expect([ground.get('inset'), ground.get('border-radius')]).toEqual([
+      'max(0px, calc(50% - var(--control-h-s) / 2)) 0',
+      'var(--radius-s)',
+    ]);
+    expect(onlyRule('.text-action:hover::before').get('background')).toBe('var(--fog)');
     // The base a:hover turns a link --ink; the action keeps its --link words.
     expect(onlyRule('.text-action:hover').get('color')).toBe('var(--link)');
     const focus = onlyRule('.text-action:focus-visible');
@@ -2567,10 +2573,13 @@ describe('the quiet text action (direction.md 51.3)', () => {
     const live = onlyRule(
       '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])',
     );
-    expect([live.get('color'), live.get('background')]).toEqual([
-      'var(--error)',
-      'color-mix(in srgb, var(--error) 8%, transparent)',
-    ]);
+    expect(live.get('color')).toBe('var(--error)');
+    // The same 32px rounded ground as every text action, in its own colour (96.1).
+    expect(
+      onlyRule(
+        '.text-action-danger:is(:hover, :focus-visible):not([aria-disabled="true"])::before',
+      ).get('background'),
+    ).toBe('color-mix(in srgb, var(--error) 8%, transparent)');
     // An ended coupon's off box: its word reads muted (rules "Disabled"). A busy check elsewhere
     // keeps its word, so the shared .check has no such rule.
     expect(onlyRule('.cp-foot .check:has(input[aria-disabled="true"]) > span').get('color')).toBe(
@@ -2658,7 +2667,7 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--sub-plate)',
       '6px',
       'skewx(-10deg)',
-      'var(--plate-edge), 0 3px 0 var(--sub-drop)',
+      'var(--plate-edge), 0 var(--control-foot) 0 var(--sub-drop)',
     ]);
     // In :where(), as the hover is: in the shell rule it would outrank the hover and hide it.
     expect(onlyRule(SHELL).has('--plate-edge')).toBe(false);
@@ -2708,10 +2717,13 @@ describe('the input family (direction.md 51.2)', () => {
       'nowrap',
     ]);
     expect(onlyRule('.segments.is-plate > .segment + .segment::after').get('inset-block')).toBe(
-      '10px',
+      'calc(var(--plate-inset) + 8px)',
     );
     const pressed = onlyRule('.segments.is-plate > .segment::before');
-    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual(['4px 3px', '4px']);
+    expect([pressed.get('inset'), pressed.get('border-radius')]).toEqual([
+      'calc(var(--plate-inset) + 3px) 3px',
+      '4px',
+    ]);
     expect(onlyRule('.segments.is-plate > .segment.is-on::before').get('background')).toBe(
       'var(--part-fill, #2d4664)',
     );
@@ -2733,7 +2745,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
         (name) => field.get(name),
       ),
     ).toEqual([
-      '2.75rem',
+      'var(--control-hit)',
       '16px 14px',
       '24rem',
       'var(--sub-plate)',
@@ -2745,7 +2757,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
     ).toEqual([
       '6px',
       'var(--ig-field-plate)',
-      'var(--ig-field-edge), 0 3px 0 var(--sub-drop)',
+      'var(--ig-field-edge), 0 var(--control-foot) 0 var(--sub-drop)',
       'skewx(-10deg)',
     ]);
     // The plate stays light in both themes, as ig-sub does.
@@ -2827,7 +2839,7 @@ describe('the in-game text field ig-field (direction.md 51.2a)', () => {
     expect(['--ig-field-slant', 'max-width', 'filter'].map((name) => multi.get(name))).toEqual([
       'polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)',
       'none',
-      'drop-shadow(0 3px 0 var(--sub-drop))',
+      'drop-shadow(0 var(--control-foot) 0 var(--sub-drop))',
     ]);
     expect(onlyRule('.ig-field.is-multi::before').get('background')).toBe('var(--ig-field-out)');
     expect(onlyRule('.ig-field.is-multi > .ig-field-ring').get('inset')).toBe('var(--ig-field-a)');
@@ -3417,7 +3429,7 @@ describe('the 내 학생 selection bar (84.4)', () => {
       onlyRule('.mys-bar-actions.is-long > button', [
         '@container mys-bar (inline-size < 20rem)',
       ]).get('font-size'),
-    ).toBe('var(--size-sm)');
+    ).toBe('var(--size-xs)');
     expect(onlyRule('.mys-bar-actions > button').get('padding-inline')).toBe('var(--space-3)');
   });
 });
@@ -3426,6 +3438,12 @@ describe('the design follow-ups of 2026-12-24', () => {
   it('paints nothing on the 직접 고치기 press area and rings only its word (after PR 461)', () => {
     const press = onlyRule('.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)');
     expect([press.get('background'), press.get('outline')]).toEqual(['none', 'none']);
+    // The text action's ground is its ::before now (96.1): cleared there too.
+    expect(
+      onlyRule('.rr-period-mileage .rr-period-fix:is(:hover, :focus-visible)::before').get(
+        'background',
+      ),
+    ).toBe('none');
     const word = onlyRule('.rr-period-mileage .rr-period-fix:focus-visible .rr-period-fix-word');
     expect([word.get('outline'), word.get('outline-offset')]).toEqual([
       '2px solid var(--focus)',
@@ -3471,6 +3489,105 @@ describe('the design follow-ups of 2026-12-24', () => {
         'display',
       ),
     ).toBe('none');
+  });
+});
+
+// One control height (direction.md 96): a 44px press box, a 36px plate drawn inside it on a 2px
+// foot; 16px words on action buttons and fields, 14px on filter parts; the stack rule's 4px.
+describe('one control height (direction.md 96)', () => {
+  const FAMILY = ':is(.ig-sub, .ig-ok, .ig-final, .ig-danger)';
+
+  it('has one press box, one plate height, the foot and the stack tokens', () => {
+    expect(
+      [
+        '--control-hit',
+        '--control-h',
+        '--control-foot',
+        '--plate-inset',
+        '--control-stack-gap',
+        '--plate-give',
+      ].map((name) => ROOT.get(name)),
+    ).toEqual([
+      '2.75rem',
+      '2.25rem',
+      '2px',
+      'calc((var(--control-hit) - var(--control-h)) / 2)',
+      '4px',
+      'var(--plate-inset)',
+    ]);
+  });
+
+  it('draws the game buttons 36px in the 44px box with 16px words, the filter ones 14px', () => {
+    const base = onlyRule('.ig-sub, .ig-ok, .ig-final, .ig-danger');
+    expect(
+      ['min-height', 'min-width', 'padding', 'font-size', '--ig-drop'].map((name) =>
+        base.get(name),
+      ),
+    ).toEqual([
+      'var(--control-hit)',
+      '8rem',
+      '0 2rem',
+      'var(--size-sm)',
+      '0 var(--control-foot) 0 var(--sub-drop)',
+    ]);
+    expect(onlyRule(`${FAMILY}::before, ${FAMILY}::after`).get('inset')).toBe(
+      'var(--plate-inset) 0',
+    );
+    const filter = onlyRule('.ig-sub.is-filter');
+    expect([filter.get('min-height'), filter.get('font-size')]).toEqual([
+      'var(--control-hit)',
+      'var(--size-xs)',
+    ]);
+    // The compact size is folded into the one 36px plate (96).
+    expect(
+      onlyRule(`${FAMILY}.is-compact::before, ${FAMILY}.is-compact::after`).get('inset-block'),
+    ).toBe('var(--plate-inset)');
+  });
+
+  it('draws the field, the popup button and the plate pickers 36px inside their 44px box', () => {
+    expect(onlyRule('.ig-field::before').get('inset')).toBe('var(--plate-inset) 0');
+    expect(onlyRule('.ig-field-input').get('height')).toBe('var(--control-hit)');
+    expect(onlyRule('.ig-field-input').get('font-size')).toBe('var(--size-sm)');
+    const popup = onlyRule('.popup-button::before');
+    expect([popup.get('inset'), popup.get('box-shadow')]).toEqual([
+      'var(--plate-inset) 0',
+      'inset 0 0 0 1px var(--popup-edge), 0 var(--control-foot) 0 var(--button-drop)',
+    ]);
+    expect(onlyRule('.edit-pair::before, .edit-pair::after').get('inset')).toBe(
+      'var(--plate-inset) 0',
+    );
+    expect(
+      onlyRule(
+        ':is(.segments.is-plate, .dropdown-box, .filter-boss .boss-picker-box, .season-picker .boss-picker-box)::before',
+      ).get('inset-block'),
+    ).toBe('var(--plate-inset)');
+    // The form's boss box keeps its own height and full plate (not decided in 96).
+    expect(onlyRule('.boss-picker-box').get('min-height')).toBe('4rem');
+    // The filter's boss picture is as tall as the plate.
+    expect(onlyRule('.filter-boss .boss-picker-box .boss-row-banner').get('height')).toBe(
+      'var(--control-h)',
+    );
+  });
+
+  it('gives back the plate inset where filter spacing meets a box (the stack rule, 96.3)', () => {
+    expect(onlyRule('.filter').get('padding-bottom')).toBe(
+      'calc(var(--space-4) - var(--plate-give))',
+    );
+    expect(onlyRule('.filter-row').get('gap')).toBe(
+      'calc(var(--space-3) - var(--plate-give)) var(--space-4)',
+    );
+    for (const selector of ['.filter-detail-bar', '.filter-detail']) {
+      expect(onlyRule(selector).get('margin-top'), selector).toBe(
+        'calc(var(--space-4) - 2 * var(--plate-give))',
+      );
+    }
+    expect(onlyRule('.filter :is(.mini-field, .segment-field)').get('gap')).toBe('0');
+    expect(onlyRule('.filter-section + .filter-section').get('margin-top')).toBe(
+      'var(--control-stack-gap)',
+    );
+    expect(onlyRule('.filter-fold .filter-detail').get('margin-top')).toBe(
+      'calc(var(--space-4) - var(--plate-give))',
+    );
   });
 });
 
@@ -3526,6 +3643,48 @@ describe('the home 현재 픽업 band’s scroll cue (the wide tables’ cue, di
         ['background', 'none'],
       ]),
     );
+  });
+});
+
+describe('the detail tabs on the one control height (direction.md 96)', () => {
+  it('draw 44px tall with 16px words and the selected line as an inset shadow', () => {
+    const tab = onlyRule('.sd-tab');
+    expect([tab.get('height'), tab.get('font-size'), tab.get('line-height')]).toEqual([
+      'var(--control-hit)',
+      'var(--size-sm)',
+      '1.25rem',
+    ]);
+    expect(tab.get('border-bottom')).toBeUndefined();
+    expect(onlyRule('.sd-tab[aria-selected="true"]').get('box-shadow')).toBe(
+      'inset 0 -3px 0 var(--ink)',
+    );
+  });
+});
+
+describe('the login popup buttons on the one control height (direction.md 96)', () => {
+  it('draw a 36px plate inside each 44px box, with 16px words', () => {
+    expect(onlyRule('.login-popup .login-methods').get('gap')).toBe('var(--control-stack-gap)');
+    const plate = onlyRule('.login-popup .login-provider:is(.is-google, .is-discord)::before');
+    expect([plate.get('inset'), plate.get('border-radius')]).toEqual([
+      'var(--plate-inset) 0',
+      '8px',
+    ]);
+    expect(onlyRule('.login-popup .login-provider.is-google::before').get('background')).toBe(
+      '#ffffff',
+    );
+    expect(onlyRule('.login-popup .login-provider.is-discord::before').get('background')).toBe(
+      '#5865f2',
+    );
+    expect(onlyRule('.login-popup .login-provider.is-passkey').get('font-size')).toBe(
+      'var(--size-sm)',
+    );
+    expect(RULES.filter((rule) => rule.selector === '.login-popup .login-or')).toEqual([]);
+  });
+});
+
+describe('text actions that draw no ground (the ground is their ::before, 96.1)', () => {
+  it('clears the ground on the hover of 몰루로그에서 가져오기', () => {
+    expect(onlyRule('.mys-import-link:hover::before').get('background')).toBe('none');
   });
 });
 
@@ -3664,6 +3823,17 @@ describe('the student screens after the design audit of 2026-12-24', () => {
         '@media (width < 40rem)',
       ]).get('padding-bottom'),
     ).toBe('calc(var(--space-6) + var(--mys-bar-h, 7rem) + var(--space-4) + 2.75rem)');
+  });
+});
+
+describe('the stepper keeps its own 36px plate beside the one control height (direction.md 96, 68.18)', () => {
+  it('fills its plate to its own box and keeps its divider and pressed fill insets', () => {
+    expect(onlyRule('.segments.is-plate.stepper::before').get('inset-block')).toBe('0');
+    expect(
+      onlyRule('.segments.is-plate.stepper > .segment + .segment::after').get('inset-block'),
+    ).toBe('10px');
+    expect(onlyRule('.segments.is-plate.stepper > .segment::before').get('inset')).toBe('4px 3px');
+    expect(onlyRule('.segments.is-plate.stepper > .segment').get('min-height')).toBe('36px');
   });
 });
 

@@ -168,3 +168,138 @@ test('another dialog with .dialog-head keeps the 5.8 head', async ({ page }) => 
   expect(other.logo).toBe(false);
   expect(other.width).not.toBe(400);
 });
+
+// The one control height in the popup (direction.md 96): three 36px plates in 44px boxes with the
+// words on one line, 12px between the plates, and 「또는」 as far from the plates as before.
+test('the login popup buttons are 36px plates in 44px boxes with their gaps kept, at 390', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/signup', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    const status = await response.json();
+    await route.fulfill({ response, json: { ...status, providers: ['google', 'discord'] } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?login=error');
+  const dialog = page.getByRole('dialog', { name: '로그인' });
+  await expect(dialog).toBeVisible();
+  const read = () =>
+    dialog.evaluate((root) => {
+      const plateOf = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element, '::before');
+        const top = box.top + Number.parseFloat(style.top);
+        return { box: box.height, top, bottom: top + Number.parseFloat(style.height) };
+      };
+      const [google, discord] = [...root.querySelectorAll('.is-google, .is-discord')].map(plateOf);
+      const passkeyBox = root.querySelector('.is-passkey')?.getBoundingClientRect();
+      const or = root.querySelector('.login-or')?.getBoundingClientRect();
+      const words = [...root.querySelectorAll('.login-provider')].map((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const lines = new Set(
+          [...range.getClientRects()]
+            .filter((rect) => rect.width > 20)
+            .map((rect) => Math.round(rect.top)),
+        );
+        return [lines.size, getComputedStyle(button).fontSize];
+      });
+      return {
+        google,
+        discord,
+        passkeyTop: (passkeyBox?.top ?? 0) + 4,
+        orTop: or?.top ?? 0,
+        orBottom: or?.bottom ?? 0,
+        words,
+        height: root.getBoundingClientRect().height,
+      };
+    });
+  const now = await read();
+  // Develop drew the boxes as the plates (44px) with an 8px gap; put its rule back to measure it.
+  await page.addStyleTag({
+    content: '.login-popup .login-methods { gap: var(--space-2) !important; }',
+  });
+  const before = await read();
+  await page.evaluate(() => document.querySelector('style:last-of-type')?.remove());
+  for (const plate of [now.google, now.discord]) {
+    expect(plate.box).toBeCloseTo(44, 1);
+    expect(plate.bottom - plate.top).toBeCloseTo(36, 1);
+  }
+  expect(now.discord.top - now.google.bottom).toBeCloseTo(12, 0);
+  // 「또는」 sits 8px from the plate above and the one below, and the popup is 16px shorter than
+  // with the 8px gap of before (measured: 447.7 then, 431.7 now).
+  expect(now.orTop - now.discord.bottom).toBeCloseTo(8, 0);
+  expect(now.passkeyTop - now.orBottom).toBeCloseTo(8, 0);
+  expect(before.height - now.height).toBeCloseTo(16, 0);
+  for (const [lines, size] of now.words) {
+    expect(lines).toBe(1);
+    expect(size).toBe('16px');
+  }
+});
+
+// The focus ring of Google and Discord goes round the 36px plate, 2px out, not round the 44px box.
+test('the login method buttons ring their plate on keyboard focus, at 390', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?login=error');
+  const dialog = page.getByRole('dialog', { name: '로그인' });
+  await expect(dialog).toBeVisible();
+  const google = dialog.locator('.login-provider.is-google');
+  await google.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(google).toBeFocused();
+  const ring = await google.evaluate((element) => {
+    const own = getComputedStyle(element);
+    const plate = getComputedStyle(element, '::before');
+    return {
+      host: own.outlineStyle,
+      style: plate.outlineStyle,
+      width: plate.outlineWidth,
+      offset: plate.outlineOffset,
+      plate: Number.parseFloat(plate.height),
+      box: element.getBoundingClientRect().height,
+    };
+  });
+  expect(ring).toEqual({
+    host: 'none',
+    style: 'solid',
+    width: '2px',
+    offset: '2px',
+    plate: 36,
+    box: 44,
+  });
+});
+
+// Words stay on one line (no name wrapping): at 320 the Google label fits inside the 36px plate.
+test('the Google label stays on one line inside its plate at 320', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/?login=error');
+  const google = page.getByRole('dialog', { name: '로그인' }).locator('.login-provider.is-google');
+  await expect(google).toBeVisible();
+  const found = await google.evaluate((element) => {
+    const plate = element.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const rects = [...range.getClientRects()].filter((rect) => rect.width > 4);
+    const edge = getComputedStyle(element, '::before');
+    // Lines are counted on the words alone: the mark sits at its own height on the same line.
+    const words = document.createRange();
+    words.selectNodeContents(element.lastChild as Node);
+    return {
+      lines: new Set([...words.getClientRects()].map((rect) => Math.round(rect.top))).size,
+      left: Math.min(...rects.map((rect) => rect.left)) - plate.left,
+      right: plate.right - Math.max(...rects.map((rect) => rect.right)),
+      top: Math.min(...rects.map((rect) => rect.top)) - plate.top - Number.parseFloat(edge.top),
+      bottom:
+        plate.bottom -
+        Number.parseFloat(edge.bottom) -
+        Math.max(...rects.map((rect) => rect.bottom)),
+    };
+  });
+  expect(found.lines).toBe(1);
+  expect(found.left).toBeGreaterThanOrEqual(0);
+  expect(found.right).toBeGreaterThanOrEqual(0);
+  expect(found.top).toBeGreaterThanOrEqual(-0.5);
+  expect(found.bottom).toBeGreaterThanOrEqual(-0.5);
+});
