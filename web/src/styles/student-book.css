@@ -21,6 +21,8 @@
 .mys-side.is-fixed-head {
   display: flex;
   flex-direction: column;
+  /* Room for the surface's 1px ring, drawn outside the panel. */
+  padding: 1px;
   overflow: hidden;
 }
 
@@ -33,15 +35,15 @@
 
 .mys-panel.is-fixed-head > .mys-panel-head {
   flex: none;
-  margin-inline: calc(-1 * var(--space-4));
-  padding: 0 var(--space-4) var(--space-2);
+  margin-inline: calc(-1 * var(--surface-pad-x));
+  padding: 0 var(--surface-pad-x) var(--space-2);
   border-bottom: 1px solid var(--line);
 }
 
 .mys-panel.is-fixed-head > .mys-groups {
   min-height: 0;
-  margin-inline: calc(-1 * var(--space-4));
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  margin-inline: calc(-1 * var(--surface-pad-x));
+  padding: var(--space-3) var(--surface-pad-x) var(--space-4);
   overflow-y: auto;
   scrollbar-width: thin;
 }

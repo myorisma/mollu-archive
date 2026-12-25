@@ -778,6 +778,35 @@ describe('내 학생 (direction.md 67)', () => {
     expect(wrong('전무 레벨')).toBe(false);
   });
 
+  it('says each wrong cell under the table in table order, and drops a sentence once fixed (98.2)', async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, 'table');
+    serve([owned(10, { spec: { star: 5 } })]);
+    await open();
+    const cell = (name: string) => screen.getByRole('textbox', { name: `아루 ${name}` });
+    const said = (name: string) =>
+      document.getElementById(cell(name).getAttribute('aria-describedby') ?? '')?.textContent;
+    const alert = () => screen.getByRole('alert');
+    fireEvent.change(cell('전무 레벨'), { target: { value: 'x' } });
+    fireEvent.change(cell('레벨'), { target: { value: '999' } });
+    vi.useFakeTimers();
+    fireEvent.focusOut(cell('레벨'), { relatedTarget: document.body });
+    await tick(ROW_SAVE_DELAY_MS);
+    const sentences = ['아루 Lv: 레벨은 90까지입니다.', '아루 전무 레벨: 숫자만 입력해 주세요.'];
+    expect([...alert().children].map((line) => line.textContent)).toEqual(sentences);
+    expect([said('레벨'), said('전무 레벨')]).toEqual(sentences);
+    expect([cell('레벨'), cell('전무 레벨')].map((e) => e.getAttribute('aria-invalid'))).toEqual([
+      'true',
+      'true',
+    ]);
+    // Not in the cell any more: the sentence is under the table only.
+    expect(document.querySelector('.mys-table .growth-error')).toBeNull();
+    expect(alert().closest('table')).toBeNull();
+    fireEvent.change(cell('레벨'), { target: { value: '90' } });
+    expect([...alert().children].map((line) => line.textContent)).toEqual([sentences[1]]);
+    expect(cell('레벨').hasAttribute('aria-describedby')).toBe(false);
+    expect(cell('레벨').hasAttribute('aria-invalid')).toBe(false);
+  });
+
   it('writes a wrong value under its field, and on a phone under its row with its name (67.3)', async () => {
     const wrong = { spec: { star: 5 as const } };
     const fill = (dialog: HTMLElement, name: string) =>

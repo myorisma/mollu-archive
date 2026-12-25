@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bosses/{key}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bossSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/coupons": {
         parameters: {
             query?: never;
@@ -1284,6 +1300,13 @@ export interface components {
             supportsGrandAssault: boolean;
             supportsTotalAssault: boolean;
             terrains: ("street" | "outdoor" | "indoor")[];
+        };
+        BossSkillListResponse: {
+            skills?: components["schemas"]["BossSkillResponse"][] | null;
+        };
+        BossSkillResponse: {
+            description: string;
+            name: string;
         };
         BossTarget: {
             /**
@@ -4730,6 +4753,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GimmickListResponse"];
+                };
+            };
+            /** @description No such boss. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    bossSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The boss's skills; null while they are taken down. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BossSkillListResponse"];
                 };
             };
             /** @description No such boss. */

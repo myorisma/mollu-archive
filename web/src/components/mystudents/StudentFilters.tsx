@@ -340,7 +340,7 @@ export function SidePanel({ state }: { state: FilterState }) {
   const titleId = useId();
   const panel = useRef<HTMLElement>(null);
   return (
-    <section ref={panel} className="mys-panel is-fixed-head" aria-labelledby={titleId}>
+    <section ref={panel} className="mys-panel surface is-fixed-head" aria-labelledby={titleId}>
       <div className="mys-panel-head">
         <h2 id={titleId} className="mys-panel-title">
           <FunnelIcon />

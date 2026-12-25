@@ -45,11 +45,12 @@ export function SelectBar({
   const final = useGameButton('final', { small: true });
   const bar = useRef<HTMLElement>(null);
 
-  // Its height for the page: on a phone the 필터 및 정렬 button and the list end stand above it.
+  // Its height for the page: on a phone the 필터 및 정렬 button, the list end and the footer stand
+  // above it. On the root, so the footer outside the page's body sees it too.
   useLayoutEffect(() => {
     const element = bar.current;
-    const page = element?.closest<HTMLElement>('.mys-body');
-    if (!element || !page || typeof ResizeObserver !== 'function') return;
+    const page = document.documentElement;
+    if (!element || typeof ResizeObserver !== 'function') return;
     const observer = new ResizeObserver(() =>
       page.style.setProperty('--mys-bar-h', `${element.offsetHeight}px`),
     );

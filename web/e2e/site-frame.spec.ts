@@ -1018,6 +1018,14 @@ for (const [width, inDrawer] of [
           iconTop: icon.top,
           neighbourIconTop: rect(tiles[2].querySelector('.frame-nav-icon') as Element).top,
           hitsIcon: tagRect ? meets(tagRect, icon) : null,
+          // The room between the tag and the icon: the widest of the gaps above, left and right.
+          iconRoom: tagRect
+            ? Math.max(
+                icon.top - tagRect.bottom,
+                icon.left - tagRect.right,
+                tagRect.left - icon.right,
+              )
+            : null,
           hitsLabel: tagRect ? meets(tagRect, label) : null,
           clipped,
           tagAboveTile: tagRect ? rect(tile).top - tagRect.top : null,
@@ -1036,9 +1044,12 @@ for (const [width, inDrawer] of [
     await expect(scope.locator('[data-group="top"] a').nth(3)).toHaveAccessibleName(
       /^쿠폰 ?, beta$/,
     );
+    // Measured in the site font: the fallback sets the tag lower (it swaps in later).
+    await page.evaluate(() => document.fonts.ready);
     const after = await measure();
     expect(after.iconTop).toBe(after.neighbourIconTop);
     expect(after.hitsIcon).toBe(false);
+    expect(after.iconRoom).toBeGreaterThanOrEqual(0.5);
     expect(after.hitsLabel).toBe(false);
     expect(after.clipped).toBe(false);
     // Where a tile stands above it (the sidebar's second row), the tag and its shadow miss it too.

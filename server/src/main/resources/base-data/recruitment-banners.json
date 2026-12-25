@@ -517,6 +517,11 @@
     {"source":"https://forum.nexon.com/bluearchive/board_view?board=1018&thread=3585676","start":"2026-11-24T11:00+09:00","end":"2026-12-08T10:59+09:00","type":"pickup","rerun":true,"event":10844,"eventChecked":true,"students":[10119]},
     {"source":"https://forum.nexon.com/bluearchive/board_view?board=1018&thread=3585676","start":"2026-11-24T11:00+09:00","end":"2026-12-08T10:59+09:00","type":"pickup","rerun":true,"event":10844,"eventChecked":true,"students":[20046]},
     {"source":"https://forum.nexon.com/bluearchive/board_view?board=1018&thread=3596238","start":"2026-12-08T11:00+09:00","end":"2026-12-22T10:59+09:00","type":"pickup","rerun":false,"event":861,"eventChecked":true,"students":[10149]},
-    {"source":"https://forum.nexon.com/bluearchive/board_view?board=1018&thread=3596238","start":"2026-12-08T11:00+09:00","end":"2026-12-22T10:59+09:00","type":"pickup","rerun":false,"event":861,"eventChecked":true,"students":[10150]}
+    {"source":"https://forum.nexon.com/bluearchive/board_view?board=1018&thread=3596238","start":"2026-12-08T11:00+09:00","end":"2026-12-22T10:59+09:00","type":"pickup","rerun":false,"event":861,"eventChecked":true,"students":[10150]},
+    {"source":"https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952","start":"2026-12-22T11:00+09:00","end":"2027-01-05T10:59+09:00","type":"pickup","rerun":false,"event":10848,"eventChecked":true,"students":[20061]},
+    {"source":"https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952","start":"2026-12-22T11:00+09:00","end":"2027-01-05T10:59+09:00","type":"pickup","rerun":true,"event":10848,"eventChecked":true,"students":[10097]},
+    {"source":"https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952","start":"2026-12-22T11:00+09:00","end":"2027-01-05T10:59+09:00","type":"pickup","rerun":true,"event":10848,"eventChecked":true,"students":[20037]},
+    {"source":"https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952","start":"2026-12-22T11:00+09:00","end":"2027-01-05T10:59+09:00","type":"special_pickup","rerun":true,"event":10848,"eventChecked":true,"students":[10123]},
+    {"source":"https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952","start":"2026-12-22T11:00+09:00","end":"2027-01-05T10:59+09:00","type":"special_pickup","rerun":true,"event":10848,"eventChecked":true,"students":[10124]}
   ]
 }

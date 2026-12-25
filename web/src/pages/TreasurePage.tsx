@@ -2,99 +2,81 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
-  type Ref,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
+import { fetchEvent } from '../api';
 import { useGameButton } from '../components/GameButton';
 import { IgField } from '../components/IgField';
 import { Tag } from '../components/Tag';
-import { type CellMark, type SolveResult, solve, type TreasureRound } from '../treasure';
+import { TogglePlate } from '../components/TogglePlate';
+import { eventTitle } from '../events';
+import { type CellMark, type SolveResult, solve } from '../treasure';
+import { groupLabel, presetRound, type TreasurePreset } from '../treasurePresets';
 import { useArrivalFocus } from '../useArrivalFocus';
 
 /**
- * 보물찾기 시뮬레이터, the manual board (direction.md 92.3): the visitor types the board and the
- * items, marks the opened cells, and sees per open cell the share of layouts that cover it.
- * Nothing is saved and nothing is fetched.
+ * `/stories/events/{eventId}/treasure`, 보물찾기 시뮬레이터 (direction.md 92.2, 92.3): the visitor
+ * picks a group of rounds of the event, whose preset sets the board and the treasures (never
+ * typed), marks the opened cells, and sees per open cell the share of layouts that cover it. A
+ * treasure may always lie turned. Nothing is saved; the one request is the event, for its name.
  */
 
-/** Board sides 1–9 (AI pick: the rounds seen are 9 × 5; 92.5 checks the fit up to 9 columns). */
+/** Marks are kept by row * MAX_SIDE + column (the boards are at most 9 wide). */
 const MAX_SIDE = 9;
-/** Four item kinds, one per tag tone with a white letter (AI pick: the rounds seen have three). */
-const MAX_ITEMS = 4;
 const LETTERS = 'ABCD';
 const MAX_STATES = 1_000_000;
 
-type ItemRow = { key: number; w: string; h: string; count: string };
-type Mark = { kind: 'empty' } | { kind: 'hit' } | { kind: 'item'; key: number };
+type Mark = { kind: 'empty' } | { kind: 'hit' } | { kind: 'item'; index: number };
 
-/** A whole number in [min, max], else null. */
-function whole(text: string, max: number, min = 1): number | null {
+/** A whole number in [0, max], else null. */
+function whole(text: string, max: number): number | null {
   if (!/^\d+$/.test(text.trim())) return null;
   const n = Number(text);
-  return n >= min && n <= max ? n : null;
+  return n <= max ? n : null;
 }
 
-/** Typed but not a number in range: the field shows its error. */
-function wrong(text: string, max: number, min = 1) {
-  return text.trim() !== '' && whole(text, max, min) === null;
-}
-
-export function TreasurePage() {
+export function TreasurePage({ preset }: { preset: TreasurePreset }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
-  const colsField = useRef<HTMLInputElement>(null);
-  const [cols, setCols] = useState('');
-  const [rows, setRows] = useState('');
-  const [items, setItems] = useState<ItemRow[]>([]);
-  const [nextKey, setNextKey] = useState(0);
-  const [rotate, setRotate] = useState(false);
+  const [groupIndex, setGroupIndex] = useState(0);
+  const [name, setName] = useState(eventTitle({ eventId: preset.eventId, name: null }));
   const [tickets, setTickets] = useState('');
   const [marks, setMarks] = useState<Map<number, Mark>>(new Map());
 
-  const C = whole(cols, MAX_SIDE);
-  const R = whole(rows, MAX_SIDE);
-  const ready = items
-    .map((it, index) => ({
-      key: it.key,
-      index,
-      letter: LETTERS[index],
-      w: whole(it.w, MAX_SIDE),
-      h: whole(it.h, MAX_SIDE),
-      count: whole(it.count, 99),
-    }))
-    .filter((it): it is Ready => Boolean(it.w && it.h && it.count));
-  const board = C && R && ready.length > 0 ? { C, R } : null;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEvent(preset.eventId, controller.signal).then(
+      (event) => setName(eventTitle(event)),
+      () => {}, // The line keeps "이벤트 {ID}".
+    );
+    return () => controller.abort();
+  }, [preset.eventId]);
 
-  const round: TreasureRound | null = board && {
-    rows: board.R,
-    cols: board.C,
-    rotate,
-    items: ready.map((it) => ({ id: String(it.key), w: it.w, h: it.h, count: it.count })),
-  };
-  // Marks outside the board or on a removed item are left out, not dropped, so they come back.
+  const groups = preset.groups;
+  const group = groups[groupIndex];
+  const round = presetRound(preset, group);
+  const ready: Ready[] = group.items.map((it, index) => ({
+    index,
+    letter: LETTERS[index],
+    ...it,
+  }));
+
   const live: CellMark[] = [];
-  if (board)
-    for (const [i, m] of marks) {
-      const r = Math.floor(i / MAX_SIDE);
-      const c = i % MAX_SIDE;
-      if (r >= board.R || c >= board.C) continue;
-      if (m.kind === 'item') {
-        if (ready.some((it) => it.key === m.key))
-          live.push({ r, c, kind: 'item', id: String(m.key) });
-      } else live.push({ r, c, kind: m.kind });
-    }
+  for (const [i, m] of marks) {
+    const r = Math.floor(i / MAX_SIDE);
+    const c = i % MAX_SIDE;
+    if (r >= round.rows || c >= round.cols) continue;
+    if (m.kind === 'item') live.push({ r, c, kind: 'item', id: String(m.index) });
+    else live.push({ r, c, kind: m.kind });
+  }
   const key = JSON.stringify([round, live]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: [key] carries round and live
-  const result = useMemo(
-    () => (round ? solve(round, live, { maxStates: MAX_STATES }) : null),
-    [key],
-  );
+  const result = useMemo(() => solve(round, live, { maxStates: MAX_STATES }), [key]);
 
   const reset = useGameButton('sub', { small: true });
-  const add = useGameButton('sub', { small: true, className: 'tr-add' });
 
   function setMark(i: number, mark: Mark | null) {
     setMarks((old) => {
@@ -105,14 +87,12 @@ export function TreasurePage() {
     });
   }
 
-  const ticketsTotal = whole(tickets, 999, 0);
-  const opened = live.length;
-  const sizeWrong = wrong(cols, MAX_SIDE) || wrong(rows, MAX_SIDE);
-  const said = board && result ? statusText(result, ready, ticketsTotal, opened) : null;
+  const ticketsTotal = whole(tickets, 999);
+  const said = statusText(result, ready, ticketsTotal, live.length);
 
   return (
     <div className="tr-page">
-      <title>보물찾기 시뮬레이터 · 몰루 아카이브</title>
+      <title>{`보물찾기 시뮬레이터 · ${name} · 몰루 아카이브`}</title>
       <div className="tr-title">
         <h1 ref={heading} tabIndex={-1}>
           보물찾기 시뮬레이터
@@ -121,132 +101,56 @@ export function TreasurePage() {
           beta
         </Tag>
       </div>
+      <p className="tr-event" title={name}>
+        {name}
+      </p>
       <p className="tr-lead">
-        판 크기와 보물을 적고 연 칸을 표시하면, 남은 칸마다 보물이 있을 확률을 보여 줍니다. 저장하지
+        회차를 고르고 연 칸을 표시하면, 남은 칸마다 보물이 있을 확률을 보여 줍니다. 저장하지
         않습니다.
       </p>
       <p className="visually-hidden" role="status">
-        {said ? [said.line, said.problem].filter(Boolean).join('. ') : ''}
+        {[said.line, said.problem].filter(Boolean).join('. ')}
       </p>
-      <div className={board ? 'tr-cols' : 'tr-cols is-empty'}>
+      <div className="tr-cols">
         <section className="surface tr-setup" aria-labelledby="tr-setup-title">
           <h2 id="tr-setup-title">판 설정</h2>
-          <div className="tr-size">
-            <NumField
-              id="tr-cols"
-              label="가로"
-              value={cols}
-              onChange={setCols}
-              placeholder="칸 수"
-              inputRef={colsField}
-              invalid={wrong(cols, MAX_SIDE)}
-              describedBy="tr-size-hint"
-            />
-            <span className="tr-times" aria-hidden="true">
-              ×
-            </span>
-            <NumField
-              id="tr-rows"
-              label="세로"
-              value={rows}
-              onChange={setRows}
-              placeholder="줄 수"
-              invalid={wrong(rows, MAX_SIDE)}
-              describedBy="tr-size-hint"
-            />
-          </div>
-          <p className={sizeWrong ? 'hint error' : 'hint'} id="tr-size-hint">
-            가로와 세로는 1에서 {MAX_SIDE}까지의 숫자로 적어 주세요.
-          </p>
+          <h3 className="tr-h3 is-first" id="tr-round-title">
+            회차
+          </h3>
+          <TogglePlate
+            role="group"
+            aria-labelledby="tr-round-title"
+            parts={groups.map((g, index) => ({ value: String(index), label: groupLabel(g) }))}
+            perRow={groups.length > 3 ? Math.ceil(groups.length / 2) : groups.length}
+            isOn={(value) => value === String(groupIndex)}
+            onPress={(value) => {
+              // Another board: the marks of the last one mean nothing on it. The group already
+              // on keeps them.
+              if (Number(value) === groupIndex) return;
+              setGroupIndex(Number(value));
+              setMarks(new Map());
+            }}
+          />
           <h3 className="tr-h3">보물</h3>
-          {items.length === 0 ? (
-            <p className="hint tr-none">아직 보물이 없습니다. 크기와 개수를 적어 추가해 주세요.</p>
-          ) : (
-            <ul className="tr-items">
-              {items.map((it, index) => {
-                const letter = LETTERS[index];
-                const bad = wrong(it.w, MAX_SIDE) || wrong(it.h, MAX_SIDE) || wrong(it.count, 99);
-                const hint = `tr-item-hint-${it.key}`;
-                const edit = (patch: Partial<ItemRow>) =>
-                  setItems((old) => old.map((x) => (x.key === it.key ? { ...x, ...patch } : x)));
-                return (
-                  <li key={it.key} className="tr-item">
-                    <div className="tr-item-head">
-                      <Swatch index={index} letter={letter} />
-                      <span className="tr-item-name">보물 {letter}</span>
-                      <button
-                        type="button"
-                        className="text-action tr-remove"
-                        aria-label={`보물 ${letter} 빼기`}
-                        onClick={() => setItems((old) => old.filter((x) => x.key !== it.key))}
-                      >
-                        빼기
-                      </button>
-                    </div>
-                    <div className="tr-size">
-                      <NumField
-                        id={`tr-w-${it.key}`}
-                        label="가로"
-                        value={it.w}
-                        onChange={(w) => edit({ w })}
-                        named={`보물 ${letter} 가로`}
-                        invalid={wrong(it.w, MAX_SIDE)}
-                        describedBy={bad ? hint : undefined}
-                      />
-                      <span className="tr-times" aria-hidden="true">
-                        ×
-                      </span>
-                      <NumField
-                        id={`tr-h-${it.key}`}
-                        label="세로"
-                        value={it.h}
-                        onChange={(h) => edit({ h })}
-                        named={`보물 ${letter} 세로`}
-                        invalid={wrong(it.h, MAX_SIDE)}
-                        describedBy={bad ? hint : undefined}
-                      />
-                      <NumField
-                        id={`tr-n-${it.key}`}
-                        label="개수"
-                        value={it.count}
-                        onChange={(count) => edit({ count })}
-                        named={`보물 ${letter} 개수`}
-                        invalid={wrong(it.count, 99)}
-                        describedBy={bad ? hint : undefined}
-                      />
-                    </div>
-                    {bad && (
-                      <p className="hint error" id={hint}>
-                        가로와 세로는 1에서 {MAX_SIDE}까지, 개수는 1에서 99까지의 숫자로 적어
-                        주세요.
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {items.length < MAX_ITEMS && (
-            <button
-              type="button"
-              {...add}
-              onClick={() => {
-                setItems((old) => [...old, { key: nextKey, w: '', h: '', count: '1' }]);
-                setNextKey((k) => k + 1);
-              }}
-            >
-              + 보물 추가
-            </button>
-          )}
-          <label className="check tr-rotate">
-            <input type="checkbox" checked={rotate} onChange={(e) => setRotate(e.target.checked)} />
-            보물을 돌려 놓을 수 있음
-          </label>
+          <ul className="tr-items">
+            {ready.map((it) => (
+              <li key={it.index} className="tr-item">
+                <Swatch index={it.index} letter={it.letter} />
+                <span className="tr-item-name">보물 {it.letter}</span>
+                <span className="tr-item-size">
+                  {it.w}×{it.h}, {it.count}개
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">
+            판은 가로 {preset.cols}칸, 세로 {preset.rows}줄입니다. 보물은 돌려 놓일 수 있습니다.
+          </p>
           <div className="field tr-tickets">
             <label htmlFor="tr-tickets">티켓 (선택)</label>
             <IgField
               id="tr-tickets"
-              className="tr-num is-wide"
+              className="tr-num"
               inputMode="numeric"
               value={tickets}
               onChange={(e) => setTickets(e.target.value)}
@@ -266,99 +170,40 @@ export function TreasurePage() {
               처음부터
             </button>
             <p className="hint" id="tr-reset-hint">
-              표시한 칸만 지웁니다. 설정은 그대로입니다.
+              표시한 칸만 지웁니다. 회차는 그대로입니다.
             </p>
           </div>
         </section>
         <section className="surface tr-board-sec" aria-labelledby="tr-board-title">
           <h2 id="tr-board-title">판</h2>
-          {board && round && result ? (
-            <>
-              {said && <Status said={said} />}
-              <Board
-                rows={board.R}
-                cols={board.C}
-                marks={marks}
-                items={ready}
-                result={result}
-                setMark={setMark}
-              />
-              <p className="hint tr-board-hint">
-                칸을 누르면 빈 칸인지, 어떤 보물인지 고를 수 있습니다.
-              </p>
-              <Legend items={ready} />
-            </>
-          ) : (
-            <div className="tr-empty">
-              <p className="tr-empty-line">판 크기와 보물을 적으면 여기에 판이 나타납니다.</p>
-              <p className="hint">가로, 세로, 보물 하나씩만 적어도 확률을 볼 수 있습니다.</p>
-              <button
-                type="button"
-                className="text-action"
-                onClick={() => colsField.current?.focus()}
-              >
-                판 크기 적기
-              </button>
-            </div>
-          )}
+          <Status said={said} />
+          <Board
+            rows={round.rows}
+            cols={round.cols}
+            marks={marks}
+            items={ready}
+            result={result}
+            setMark={setMark}
+          />
+          <p className="hint tr-board-hint">
+            칸을 누르면 빈 칸인지, 어떤 보물인지 고를 수 있습니다.
+          </p>
+          <Legend items={ready} />
           <p className="tr-assume">모든 배치가 같은 확률이라고 가정합니다.</p>
         </section>
-        {board && result && (
-          <section className="surface tr-side" aria-labelledby="tr-side-title">
-            <h2 id="tr-side-title">남은 것</h2>
-            {said && <Status said={said} />}
-            {result.status === 'ok' && (
-              <Best
-                result={result}
-                items={ready}
-                open={(r, c) => !live.some((m) => m.r === r && m.c === c)}
-              />
-            )}
-            <Legend items={ready} />
-          </section>
-        )}
+        <section className="surface tr-side" aria-labelledby="tr-side-title">
+          <h2 id="tr-side-title">남은 것</h2>
+          <Status said={said} />
+          {result.status === 'ok' && (
+            <Best
+              result={result}
+              items={ready}
+              open={(r, c) => !live.some((m) => m.r === r && m.c === c)}
+            />
+          )}
+          <Legend items={ready} />
+        </section>
       </div>
-    </div>
-  );
-}
-
-function NumField({
-  id,
-  label,
-  value,
-  onChange,
-  placeholder,
-  named,
-  inputRef,
-  invalid,
-  describedBy,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  /** The full name where the visible label is short ("보물 A 가로"). */
-  named?: string;
-  inputRef?: Ref<HTMLInputElement>;
-  invalid?: boolean;
-  describedBy?: string;
-}) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <IgField
-        ref={inputRef}
-        id={id}
-        className="tr-num"
-        inputMode="numeric"
-        value={value}
-        placeholder={placeholder}
-        aria-label={named}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onChange={(e) => onChange(e.target.value)}
-      />
     </div>
   );
 }
@@ -371,8 +216,8 @@ function Swatch({ index, letter, small }: { index: number; letter: string; small
   );
 }
 
-/** An item typed in full; [index] is its row in the setup, which picks its colour. */
-type Ready = { key: number; index: number; letter: string; w: number; h: number; count: number };
+/** An item of the round group; [index] is its place in the preset (its id and colour). */
+type Ready = { index: number; letter: string; w: number; h: number; count: number };
 type Said = { line: string; problem: string | null };
 
 function statusText(
@@ -381,7 +226,7 @@ function statusText(
   tickets: number | null,
   opened: number,
 ): Said {
-  const left = items.reduce((s, it) => s + (result.itemsLeft[String(it.key)] ?? 0), 0);
+  const left = items.reduce((s, it) => s + (result.itemsLeft[String(it.index)] ?? 0), 0);
   const parts = [`남은 보물 ${left}개`, `남은 칸 ${result.cellsLeft}개`];
   if (tickets !== null) parts.push(`남은 티켓 ${Math.max(0, tickets - opened)}장`);
   const problem =
@@ -407,7 +252,7 @@ function Legend({ items }: { items: Ready[] }) {
   return (
     <ul className="tr-legend">
       {items.map((it) => (
-        <li key={it.key}>
+        <li key={it.index}>
           <Swatch index={it.index} letter={it.letter} small />
           보물 {it.letter} {it.w}×{it.h}
         </li>
@@ -455,13 +300,13 @@ function Best({
       <h3 className="tr-h3">보물별로 가장 높은 칸</h3>
       <ul className="tr-best">
         {items.map((it) => {
-          const grid = result.chanceByItem[String(it.key)];
+          const grid = result.chanceByItem[String(it.index)];
           let b: { r: number; c: number; p: number } | null = null;
           for (const [r, row] of (grid ?? []).entries())
             for (const [c, p] of row.entries())
               if (p > 0 && open(r, c) && (!b || p > b.p)) b = { r, c, p };
           return (
-            <li key={it.key}>
+            <li key={it.index}>
               <Swatch index={it.index} letter={it.letter} small />
               <span className="tr-best-name">보물 {it.letter}</span>
               <span className="tr-best-at">{b ? place(b.r, b.c) : '—'}</span>
@@ -494,10 +339,7 @@ function Board({
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const menuRef = useRef<HTMLDivElement>(null);
   const ok = result.status === 'ok';
-  const markAt = (r: number, c: number) => {
-    const m = marks.get(r * MAX_SIDE + c);
-    return m?.kind === 'item' && !items.some((it) => it.key === m.key) ? undefined : m;
-  };
+  const markAt = (r: number, c: number) => marks.get(r * MAX_SIDE + c);
 
   // The top open cell (its % is highest; the fill scales to it).
   let top: { r: number; c: number; p: number } | null = null;
@@ -556,7 +398,6 @@ function Board({
           const m = markAt(r, c);
           const p = ok ? result.chance[r][c] : 0;
           const isTop = !m && top?.r === r && top?.c === c;
-          const index = m?.kind === 'item' ? items.findIndex((it) => it.key === m.key) : -1;
           let cls = 'tr-cell';
           let face: ReactNode = null;
           let name = place(r, c);
@@ -569,9 +410,9 @@ function Board({
             face = '?';
             name += ', 보물 (모양 모름)';
           } else if (m?.kind === 'item') {
-            cls += ` is-item is-k${items[index].index}`;
-            face = items[index].letter;
-            name += `, 보물 ${items[index].letter}`;
+            cls += ` is-item is-k${m.index}`;
+            face = items[m.index].letter;
+            name += `, 보물 ${items[m.index].letter}`;
           } else if (ok) {
             const pct = Math.round(p * 100);
             cls += isTop ? ' is-open is-top' : ' is-open';
@@ -648,7 +489,7 @@ function Board({
             보물 (모양 모름)
           </MenuItem>
           {items.map((it) => (
-            <MenuItem key={it.key} onPick={() => pick({ kind: 'item', key: it.key })}>
+            <MenuItem key={it.index} onPick={() => pick({ kind: 'item', index: it.index })}>
               <Swatch index={it.index} letter={it.letter} small />
               보물 {it.letter}
             </MenuItem>

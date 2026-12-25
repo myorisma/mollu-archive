@@ -24,13 +24,14 @@
   justify-content: start;
 }
 
-/* The 표 view's column is wider: its table with the longest name (67.2). */
+/* The 표 view's column is wider: its table with the longest name and the stars on one line (67.2,
+   98.2); under it the table scrolls inside its box. */
 .mys-body.is-side.is-table {
-  grid-template-columns: minmax(0, 68rem) 24.5rem;
+  grid-template-columns: minmax(0, 72rem) 24.5rem;
 }
 
 .mys-body.is-table > .mys-main {
-  max-width: 68rem;
+  max-width: 72rem;
 }
 
 /* The panel's column sticks 16px from the top and scrolls inside when taller than the screen: the
@@ -50,12 +51,9 @@
   }
 }
 
+/* The panel is a .surface (rules.md 3), as the tactic filter. */
 .mys-panel {
   box-sizing: border-box;
-  padding: var(--space-4);
-  border: 1px solid var(--surface-edge);
-  border-radius: var(--radius-m);
-  background: var(--surface);
 }
 
 .mys-panel-head {
@@ -188,15 +186,16 @@
   color: var(--ink-muted);
 }
 
-/* The star row on the pickup band (67.2): 11px stars, centered on the band as seen. Its slant cuts
+/* The star row on the pickup band (67.2): 11px stars, centered on the band as seen, the band 19px
+   as .portrait-badge (17 + 1 + 1, so the stars sit on its middle). Its slant cuts
    more off the right, so that middle is 2.8px left of the box's: 6px at the right. */
 .mys-stars {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1px;
-  height: 16px;
-  padding: 2px 6px 2px 0;
+  height: 17px;
+  padding: 1px 6px 1px 0;
 }
 
 .mys-star {
@@ -245,11 +244,17 @@
   gap: var(--space-2);
 }
 
+/* The count badge (67.1b; outside the tag system, rules.md 7): a 20px box of its own, its word
+   centred by layout. */
 .mys-badge {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 20px;
   padding: 0 6px;
   border-radius: var(--radius-s);
   background: var(--sky);
-  color: #0b1a2e;
+  color: var(--on-sky);
   font-variant-numeric: tabular-nums;
 }
 
@@ -280,6 +285,13 @@
   z-index: 15;
   right: var(--space-4);
   bottom: var(--space-4);
+}
+
+/* While it floats, the footer ends with room for it: its own padding, then the button's 44px and
+   its 16px from the edge, so its last line stays clear (with the selection bar up:
+   my-students-select.css). */
+:root:has(.mys-float) .site-footer {
+  padding-bottom: calc(var(--space-6) + 2.75rem + var(--space-4));
 }
 
 .dialog.mys-sheet {
@@ -863,4 +875,25 @@
 
 .mys-table-date {
   width: 7.5rem;
+}
+
+/* 98.2: the 5 성급 and 4 전무 stars on one line, 6px apart, at every width; each stays 24px. Not
+   in the phone chip's popover, which keeps two lines. */
+.mys-table td > .star-pick {
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* 「전무 레벨」 on two lines, so its column is as narrow as its cells. */
+.mys-head-line {
+  display: block;
+}
+
+/* A wrong cell's sentence under the table, one a line in table order (98.2). */
+.mys-table-errors > p {
+  margin: var(--space-2) 0 0;
+  color: var(--error);
+  font-size: var(--size-2xs);
+  font-weight: 700;
+  line-height: 1.3;
 }
