@@ -238,7 +238,8 @@
 
 /* An event's name is the row's title (43.5 item 3), on two lines (77): the main name with its run
    mark, then the subtitle; each line one line, cut with "…". */
-.future-row.k-event .future-name {
+.future-row.k-event .future-name,
+.future-row.k-pickup .future-name {
   display: grid;
   gap: 0;
   min-width: 0;

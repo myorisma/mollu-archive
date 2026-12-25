@@ -71,6 +71,7 @@ object ScheduleJson {
             ScheduleKind.GRAND_ASSAULT -> GrandAssaultDetails::class.java
             ScheduleKind.MULTI_FLOOR_RAID -> MultiFloorRaidDetails::class.java
             ScheduleKind.PICKUP -> PickupDetails::class.java
+            ScheduleKind.RECOLLECT -> RecollectDetails::class.java
             ScheduleKind.TACTICAL_CHALLENGE -> TacticalChallengeDetails::class.java
             ScheduleKind.MAINTENANCE -> MaintenanceDetails::class.java
             ScheduleKind.CAMPAIGN -> CampaignDetails::class.java
@@ -87,6 +88,7 @@ object ScheduleJson {
             is GrandAssaultDetails -> ScheduleKind.GRAND_ASSAULT
             is MultiFloorRaidDetails -> ScheduleKind.MULTI_FLOOR_RAID
             is PickupDetails -> ScheduleKind.PICKUP
+            is RecollectDetails -> ScheduleKind.RECOLLECT
             is TacticalChallengeDetails -> ScheduleKind.TACTICAL_CHALLENGE
             MaintenanceDetails -> ScheduleKind.MAINTENANCE
             is CampaignDetails -> ScheduleKind.CAMPAIGN

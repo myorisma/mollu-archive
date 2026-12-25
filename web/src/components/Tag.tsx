@@ -3,8 +3,8 @@ import type { StudentDetail } from '../api';
 import { RECRUIT_KIND_LABELS } from '../labels';
 
 // The shared tag (direction "1 판", user 2026-12-22): the site's slanted plate in small, a darker
-// notch holding the icon. `solid` for a category (한정, 페스 …), `soft` for a state (예정). The word
-// always carries the meaning; the colour and the icon only help.
+// notch holding the icon. `solid` for a category (한정, 페스 …), `soft` for a state, except 예정
+// (solid, user 2026-12-25). The word always carries the meaning; the colour and the icon only help.
 
 export type TagTone =
   | 'fes'
@@ -13,11 +13,12 @@ export type TagTone =
   | 'welfare'
   | 'archive'
   | 'info'
+  | 'soon'
   | 'good'
   | 'warn'
   | 'bad'
   | 'muted';
-type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'soon' | 'check' | 'up';
+type Glyph = 'fes' | 'limited' | 'welfare' | 'archive' | 'check' | 'up';
 
 /** Each glyph is drawn centred on (6, 6) in a 12 × 12 box. */
 const GLYPHS: Record<Glyph, ReactNode> = {
@@ -47,15 +48,6 @@ const GLYPHS: Record<Glyph, ReactNode> = {
       stroke="currentColor"
       strokeWidth="1.3"
       strokeLinejoin="round"
-    />
-  ),
-  soon: (
-    <path
-      d="M6 1a5 5 0 1 1 0 10A5 5 0 0 1 6 1zM6 3.5V6l2 1.3"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
     />
   ),
   check: (
@@ -142,10 +134,10 @@ export function RunTag({ run, size }: { run: string | null | undefined; size?: '
   return null;
 }
 
-/** "예정": a student not yet out in Korea. */
+/** "예정": still ahead for Korea. Solid, no glyph (the one solid state tag, direction.md 69). */
 export function SoonTag({ size }: { size?: 'm' | 's' }) {
   return (
-    <Tag tone="info" look="soft" glyph="soon" size={size}>
+    <Tag tone="soon" look="solid" size={size}>
       예정
     </Tag>
   );

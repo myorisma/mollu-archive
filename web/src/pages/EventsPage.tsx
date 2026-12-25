@@ -1,26 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import {
-  type EventItem,
-  type EventRun,
-  type ForecastItem,
-  fetchEvents,
-  fetchForecast,
-} from '../api';
+import { type EventItem, type ForecastItem, fetchEvents, fetchForecast } from '../api';
 import { useGameButton } from '../components/GameButton';
 import { HelpButton } from '../components/HelpButton';
 import { useFace } from '../components/StudentFace';
 import { RunTag, SoonTag, Tag } from '../components/Tag';
 import { useToggletip } from '../components/useToggletip';
-import {
-  type EventCard,
-  eventCards,
-  eventPath,
-  eventTitle,
-  periodLabel,
-  treasurePath,
-} from '../events';
-import { dayLabel, seoulYear, splitEventName } from '../forecast';
+import { type EventCard, eventCards, eventPath, eventTitle, treasurePath } from '../events';
+import { splitEventName } from '../forecast';
 import { TREASURE_PRESETS } from '../treasurePresets';
 import { useArrivalFocus } from '../useArrivalFocus';
 
@@ -34,13 +21,13 @@ type Answer =
 /** 지난 이벤트 shows 12 cards, then "더 보기" adds 12 (90.1). */
 const PAGE_SIZE = 12;
 
-const HELP =
-  '보너스 학생과 배율은 SchaleDB 자료예요. 한국 서버 목록이 없는 재화는 일본 서버 목록에서 한국에 나온 학생만 보여 줘요.';
+/** No source name on the event screens (90.1): 참고 자료 carries the credit. */
+const HELP = '한국 서버 목록이 없는 재화는 일본 서버 목록에서 한국에 나온 학생만 보여 줘요.';
 
 /**
- * `/stories/events`, 이벤트 스토리 (spec 7, direction.md 90.1; beta): one card per run in 진행 중,
- * 예정 and 지난 이벤트 by the Korean dates. The 미래시 is asked too, for a Japan-only run's predicted
- * Korean date; without it the card shows its Japan dates alone. Everyone sees it.
+ * `/stories/events`, 이벤트 스토리 (spec 7, direction.md 90.1; beta): one card per event in 진행 중,
+ * 예정 and 지난 이벤트, newest first. The 미래시 is asked too, so a Japan-only run sorts by its
+ * predicted Korean start; without it, by its Japan start. Everyone sees it.
  */
 export function EventsPage() {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -185,7 +172,6 @@ function EventSections({
         </p>
       </div>
     );
-  const year = seoulYear(now);
   return (
     <>
       {SECTIONS.map(([state, head]) => {
@@ -203,11 +189,7 @@ function EventSections({
               className={lone ? 'ev-grid is-lone' : 'ev-grid'}
             >
               {list.map((card) => (
-                <EventCardView
-                  key={`${card.event.eventId}-${card.run.runType}-${card.run.global?.startsAt ?? card.run.jp?.startsAt}`}
-                  card={card}
-                  year={year}
-                />
+                <EventCardView key={card.event.eventId} card={card} />
               ))}
             </ul>
             {list.length < all.length && (
@@ -233,58 +215,25 @@ function EventSections({
 }
 
 /**
- * One card (90.1): the picture box, the name on two lines at most, the run's tag and its period;
- * a Japan-only run says 예정, its Japan start and the predicted Korean period with 예상. The whole
- * card is the link to the event page.
+ * One card (90.1, from 2026-12-25): the picture box, the name on two lines at most and at most
+ * one tag, 「예정」 or 「상시 개방」; no dates. The whole card is the link to the event page.
  */
-function EventCardView({ card, year }: { card: EventCard; year: number }) {
-  const { event, run } = card;
+function EventCardView({ card }: { card: EventCard }) {
+  const { event, tag } = card;
   return (
     <li className="ev-card">
       <Link className="ev-card-link" to={eventPath(event.eventId)}>
         <EventArt event={event} />
         <span className="ev-card-text">
           <EventNameLines name={eventTitle(event)} />
-          <RunDates run={run} predicted={card.predicted} year={year} />
+          {tag && (
+            <span className="ev-run">
+              {tag === 'soon' ? <SoonTag size="s" /> : <RunTag run="permanent" size="s" />}
+            </span>
+          )}
         </span>
       </Link>
     </li>
-  );
-}
-
-/** The run's tag and its dates, as the list writes them (90.1). */
-function RunDates({
-  run,
-  predicted,
-  year,
-}: {
-  run: EventRun;
-  predicted: EventCard['predicted'];
-  year: number;
-}) {
-  if (run.global)
-    return (
-      <span className="ev-run">
-        <RunTag run={run.runType} size="s" />
-        <span>{periodLabel(run.global, year)}</span>
-      </span>
-    );
-  return (
-    <>
-      <span className="ev-run">
-        <SoonTag size="s" />
-        <RunTag run={run.runType} size="s" />
-        {run.jp && <span>일본 {dayLabel(run.jp.startsAt, year)} 시작</span>}
-      </span>
-      {predicted && (
-        <span className="ev-run">
-          <span>한국 {periodLabel(predicted, year)}</span>
-          <Tag tone="muted" look="soft" size="s">
-            예상
-          </Tag>
-        </span>
-      )}
-    </>
   );
 }
 

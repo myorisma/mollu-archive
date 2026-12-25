@@ -512,9 +512,6 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-original: 11px',
-      // The 링크 owner's name, 13px Bold like its links (direction.md 74.1).
-      '.home-links-name: 13px',
-      '.home-links a: 13px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -592,8 +589,7 @@ describe('the type', () => {
       // 3.75rem slot (direction.md 3.3, 32.10).
       '.picture-pending: var(--size-2xs)',
       // The home's small lines: the hero's tag, the 예상 mark, the pickup run and costume, the main
-      // story's date and link, the birthday tiles' three lines and the link countries (direction.md
-      // 62.2–62.9).
+      // story's date and link and the birthday tiles' three lines (direction.md 62.2–62.8).
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
       // The 메인 스토리 plate's part and the 공지 게시판 link (direction.md 71.4, 71.5).
@@ -610,7 +606,6 @@ describe('the type', () => {
       '.home-note-sub: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
-      '.home-links dt: var(--size-2xs)',
       // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
       '.cond: var(--size-2xs)',
@@ -3181,6 +3176,30 @@ describe('the shared tag tones', () => {
       '3px',
       'calc(5px + 2 * 1.25 * var(--size-2xs) + 3px)',
     ]);
+  });
+
+  // 예정 (user 2026-12-25, "A 진한 태그", no glyph): the one solid state tag, the ink turned over.
+  it('draws 예정 as the ink turned over, the word at 9.6:1 or more', () => {
+    for (const [theme, plate, word] of [
+      ['light', '#2d4664', '#ffffff'],
+      ['dark', '#e5e8f3', '#0b1a2e'],
+    ] as const) {
+      expect(tokens(theme).get('--tag-soon')).toBe(plate);
+      expect(tokens(theme).get('--tag-soon-word')).toBe(word);
+      expect(contrast(word, plate), theme).toBeGreaterThanOrEqual(9.6);
+    }
+    expect(FALLBACK.get('--tag-soon')).toBe('#2d4664');
+    expect(FALLBACK.get('--tag-soon-word')).toBe('#ffffff');
+    expect([...onlyRule('.plate-tag.is-soon')]).toEqual([
+      ['--k', 'var(--tag-soon)'],
+      ['color', 'var(--tag-soon-word)'],
+    ]);
+    // In forced colours the word stays CanvasText, also inside a card link (not LinkText).
+    const forced = onlyRule('.plate-tag.is-soon', ['@media (forced-colors: active)']);
+    expect([...forced]).toEqual([['color', 'canvastext']]);
+    // No glyph, so the plain padding and the two shared heights.
+    expect(onlyRule('.plate-tag').get('height')).toBe('22px');
+    expect(onlyRule('.plate-tag.is-s').get('height')).toBe('18px');
   });
 
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
