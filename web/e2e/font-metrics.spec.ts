@@ -516,6 +516,7 @@ for (const width of [390, 1440]) {
       '몰루로그',
       '아카라이브 블루 아카이브 채널',
       '나무위키',
+      'alphaorderly/blueaka_game',
     ]);
     for (const row of rows) {
       expect(row.height, `${row.name}: the box's height`).toBeGreaterThanOrEqual(44);
