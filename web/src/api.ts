@@ -131,6 +131,9 @@ export type ScheduleList = components['schemas']['ScheduleListResponse'];
 export type MainStoryPicture = components['schemas']['MainStoryPictureResponse'];
 export type Coupon = components['schemas']['CouponItem'];
 export type CouponReward = components['schemas']['CouponReward'];
+export type CouponNotice = components['schemas']['CouponNotice'];
+export type CouponSaved = components['schemas']['CouponSaveResponse'];
+export type CouponList = components['schemas']['CouponListResponse'];
 export type ScheduleError = components['schemas']['ScheduleError'];
 export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
@@ -204,6 +207,7 @@ export type ErrorCode =
   | 'updateNoticeNotFound'
   // 쿠폰's mark: no coupon open now has that code.
   | 'couponNotFound'
+  | 'couponRejected'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -943,6 +947,31 @@ export function fetchSchedule(signal?: AbortSignal): Promise<ScheduleList> {
  */
 export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
   await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
+}
+
+const ADMIN_COUPONS = '/api/v1/admin/coupons';
+
+/**
+ * Checks a pasted coupon draft and answers it as it would be stored (spec 8 `/admin/coupons`).
+ *
+ * @throws ApiError 400 `couponRejected` with its `errors`, 403.
+ */
+export function previewCoupons(draft: string): Promise<CouponNotice> {
+  return sendJson<CouponNotice>('POST', `${ADMIN_COUPONS}/preview`, new RawJson(draft));
+}
+
+/**
+ * Saves a coupon draft: every saved coupon of its notice address is replaced.
+ *
+ * @throws ApiError 400 `couponRejected` with its `errors`, 403.
+ */
+export function saveCoupons(draft: string): Promise<CouponSaved> {
+  return sendJson<CouponSaved>('PUT', ADMIN_COUPONS, new RawJson(draft));
+}
+
+/** Every saved coupon, by notice. */
+export function fetchAdminCoupons(signal?: AbortSignal): Promise<CouponList> {
+  return getJson<CouponList>(ADMIN_COUPONS, signal);
 }
 
 /** The uploaded main story chapter key art a main story entry's `pictureKey` may name (spec 8, 11.1). */

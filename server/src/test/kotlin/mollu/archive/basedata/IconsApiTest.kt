@@ -194,6 +194,31 @@ class IconsApiTest : BaseDataDbTest() {
     }
 
     /**
+     * Spec 11.1 "Exception: the 스택 help picture": four fixed keys under ui/stack-help/, with no row;
+     * a missing file is the screen's fallback. Null under a takedown flag on the prefix.
+     */
+    @Test
+    fun `the stack help pictures have fixed addresses, null under a takedown`() {
+        mockMvc.get("/api/v1/icons").andExpect {
+            status { isOk() }
+            jsonPath("$.stackHelp.normal") { value("/images/ui/stack-help/normal.png") }
+            jsonPath("$.stackHelp.limited") { value("/images/ui/stack-help/limited.png") }
+            jsonPath("$.stackHelp.normalNarrow") { value("/images/ui/stack-help/normal-narrow.png") }
+            jsonPath("$.stackHelp.limitedNarrow") { value("/images/ui/stack-help/limited-narrow.png") }
+        }
+
+        dsl.execute(
+            "insert into operation_flags (flag, scope, note, set_at) values " +
+                "('assets_taken_down', 'ui/stack-help/', 'test', now())",
+        )
+        mockMvc.get("/api/v1/icons").andExpect {
+            jsonPath("$.stackHelp.normal") { value(null as Any?) }
+            jsonPath("$.stackHelp.limitedNarrow") { value(null as Any?) }
+            jsonPath("$.common.heart") { value("/images/ui/sprite/heart-0123456789ab.png") }
+        }
+    }
+
+    /**
      * Design standard 55: the 미래시 pickup zone's "Pick Up!" tab and the "New" sticker, and 103: the
      * 초회 mark, under ui/gacha/.
      */

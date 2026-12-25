@@ -156,6 +156,9 @@ const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 /** The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too. */
 const NEWS_TAG = /[\\/]news-update-tag\.spec\.ts$/;
 
+/** 이벤트 스토리 (direction.md 90): the event page's owned and 미보유 bonus lists in WebKit too. */
+const EVENTS = /[\\/]events\.spec\.ts$/;
+
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;
 
@@ -224,6 +227,7 @@ export default defineConfig({
         TAG_COLOURS,
         NEWS_TAG,
         COUPONS,
+        EVENTS,
         BOSS_SKILLS,
         RAID_DATES,
       ],

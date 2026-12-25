@@ -785,10 +785,12 @@ describe('the student faces', () => {
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
     // user's decision (67.2), with the drawn shape that stands in for a missing picture; and a new
-    // face the Mollulog preview leaves out, as a 미보유 card (93.4). Nothing else, and no other face.
+    // face the Mollulog preview leaves out, as a 미보유 card (93.4); and a not-owned student in the
+    // event page's bonus lists, the same look (90.3, user 2026-12-24). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
+      '.portrait.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic: grayscale(1) contrast(0.85)',
     ]);
@@ -1593,9 +1595,12 @@ describe('text centring without nudges (direction.md 3.5)', () => {
       'round(1.7em, 1px)',
     );
     expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('round(up, 1.15em, 1px)');
+    // The same em rule on the phone (18px: 21px), not a 1.15 line (20.7px) again.
     expect(
-      onlyRule('.read-band .ig-boss-name', ['@media (width < 40rem)']).get('line-height'),
-    ).toBe('1.15');
+      RULES.filter((rule) => rule.selector === '.read-band .ig-boss-name').map(
+        (rule) => rule.within,
+      ),
+    ).toEqual([[]]);
     expect(onlyRule('.mine-link .ig-meta', ['@media (width < 40rem)']).get('line-height')).toBe(
       'round(down, 1.5em, 1px)',
     );
@@ -1670,7 +1675,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
 
   it('lift the bottom-heavy picture 1px inside its box on the card line 3 and the filter segments', () => {
     const lift = onlyRule(
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
   });
@@ -1684,7 +1689,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
     const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
     expect(lifted.map((rule) => rule.selector)).toEqual([
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     ]);
     expect(onlyRule('.game-icon').get('mask-position')).toBe('center');
     for (const rule of RULES.filter((each) =>
@@ -2145,6 +2150,52 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
         rule.declarations.has('margin-inline-start'),
     );
     expect(loose).toEqual([]);
+  });
+
+  // A border would add 2px to the 44px "×" and the 36px button inside (list.spec measures it).
+  // An outline, not an inset shadow: forced colors drop shadows, and a child's ground covers them.
+  it('draws the picked and condition chips’ 1px edge inside their height (C7)', () => {
+    for (const selector of ['.picked', '.cond']) {
+      const rule = onlyRule(selector);
+      expect(rule.get('outline'), selector).toBe('1px solid var(--line-strong)');
+      expect(rule.get('outline-offset'), selector).toBe('-1px');
+      expect(rule.has('box-shadow'), selector).toBe(false);
+      expect(rule.has('border'), selector).toBe(false);
+    }
+  });
+
+  // Shows on the panel surface and on the 내 학생 sheet foot (paper; mist in dark), both themes.
+  it('grounds the reset hover with --field, not the paper it can sit on', () => {
+    expect(onlyRule('.filter-reset:hover').get('background')).toBe('var(--field)');
+  });
+
+  it("puts a student row's name on the first 44px line's middle by layout, not padding (D5)", () => {
+    const label = onlyRule('.filter-section > .filter-label');
+    expect(Object.fromEntries(label)).toEqual({
+      display: 'flex',
+      'align-items': 'center',
+      'min-height': '2.75rem',
+    });
+    expect(onlyRule('.filter-fold .filter-section > .filter-label').get('min-height')).toBe('0');
+  });
+
+  it('gives every box of the phone fold the whole row, 난이도 too (F5)', () => {
+    expect(onlyRule('.filter-fold .filter-row').get('grid-template-columns')).toBe(
+      'minmax(0, 1fr)',
+    );
+  });
+
+  it("keeps the picked chip's star line in the filter's file, under its own container (G18)", () => {
+    const narrow = ['@container filter-picks (width < 22rem)'];
+    expect(onlyRule('.picked .star-pick', narrow).get('grid-row')).toBe('2');
+    expect(onlyRule('.filter-picks').get('container')).toBe('filter-picks / inline-size');
+    const late = readFileSync(join(import.meta.dirname, 'styles/late-additions.css'), 'utf8');
+    expect(late).not.toMatch(/picked|filter-picks|star-pick/);
+  });
+
+  it('pushes 초기화 to the end of the 상세 조건 row only, not in a sheet foot (E6)', () => {
+    expect(onlyRule('.filter-reset').has('margin-inline-start')).toBe(false);
+    expect(onlyRule('.filter-detail-bar > .filter-reset').get('margin-inline-start')).toBe('auto');
   });
 });
 

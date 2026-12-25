@@ -2329,3 +2329,95 @@ describe('직접 고치기 (78.2)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('the 스택 help picture (spec 11.1, 94.2)', () => {
+  const STACK_HELP = {
+    normal: '/images/ui/stack-help/normal.png',
+    limited: '/images/ui/stack-help/limited.png',
+    normalNarrow: '/images/ui/stack-help/normal-narrow.png',
+    limitedNarrow: '/images/ui/stack-help/limited-narrow.png',
+  };
+  const icons = (stackHelp: Partial<typeof STACK_HELP>) => ({
+    terrain: {},
+    type: {},
+    role: {},
+    spec: {},
+    startSkill: {},
+    tacticRole: {},
+    card: {},
+    common: {},
+    block: {},
+    button: {},
+    comingSoon: {},
+    gacha: {},
+    school: {},
+    giftGrade: {},
+    stackHelp,
+  });
+  const NAME = '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택';
+
+  async function openHelp(scope: 'regular' | 'special', stackHelp: Partial<typeof STACK_HELP>) {
+    const page = recordPage({
+      banner: banner({ id: 1, recorded: true, stackScope: scope }),
+    });
+    serve({
+      'GET /api/v1/icons': () => Response.json(icons(stackHelp)),
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(page),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '스택 도움말' }));
+    return screen.getByRole('note');
+  }
+
+  it('gives 통상 its wide and narrow pictures, lazy, at their natural sizes', async () => {
+    const bubble = await openHelp('regular', STACK_HELP);
+    const pictures = [...bubble.querySelectorAll('img')];
+    expect(pictures.map((each) => each.getAttribute('src'))).toEqual([
+      STACK_HELP.normal,
+      STACK_HELP.normalNarrow,
+    ]);
+    expect(pictures.map((each) => each.className)).toEqual([
+      'rr-stack-help-wide',
+      'rr-stack-help-narrow',
+    ]);
+    expect(
+      pictures.map((each) => [each.getAttribute('width'), each.getAttribute('height')]),
+    ).toEqual([
+      ['425', '111'],
+      ['315', '80'],
+    ]);
+    for (const each of pictures) {
+      expect(each.getAttribute('loading')).toBe('lazy');
+      expect(each.getAttribute('alt')).toBe(NAME);
+    }
+    // The drawn gauge is only the fallback.
+    expect(bubble.querySelector('.rr-stack-picture')).toBeNull();
+  });
+
+  it('gives 한정 its own pair', async () => {
+    const bubble = await openHelp('special', STACK_HELP);
+    expect([...bubble.querySelectorAll('img')].map((each) => each.getAttribute('src'))).toEqual([
+      STACK_HELP.limited,
+      STACK_HELP.limitedNarrow,
+    ]);
+  });
+
+  it('draws the gauge when a picture fails to load', async () => {
+    const bubble = await openHelp('regular', STACK_HELP);
+    await act(async () => {
+      fireEvent.error(bubble.querySelector('.rr-stack-help-narrow') as HTMLElement);
+    });
+    expect(bubble.querySelector('img')).toBeNull();
+    expect(within(bubble).getByRole('img', { name: NAME }).className).toBe(
+      'rr-stack-picture is-regular',
+    );
+  });
+
+  it('draws the gauge while the pictures have no address (taken down)', async () => {
+    const bubble = await openHelp('special', {});
+    expect(bubble.querySelector('img')).toBeNull();
+    expect(within(bubble).getByRole('img', { name: NAME }).className).toBe(
+      'rr-stack-picture is-special',
+    );
+  });
+});
