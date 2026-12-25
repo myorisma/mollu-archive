@@ -46,6 +46,7 @@ class ForecastCalculator(
         recordedRaids(ScheduleKind.TIME_ATTACK)
         recordedRaids(ScheduleKind.MULTI_FLOOR_RAID)
         pickups()
+        recollects()
         kr.filter { it.kind in CONFIRMED_ONLY }.forEach {
             rows +=
                 Row.confirmed(it)
@@ -366,9 +367,12 @@ class ForecastCalculator(
         val kind = ScheduleKind.PICKUP
         val japan = mutableListOf<JRound>()
         val jpRecords = input.jpObservations.filter { it.kind == kind }
+        val jpRuns = jp.filter { it.kind == ScheduleKind.RECOLLECT }
         for (obs in jpRecords) {
             val details = obs.details as PickupDetails
-            details.studentIds.forEach { japan += JRound(it to details.runType, obs.span, details, source = obs) }
+            details.studentIds
+                .filterNot { id -> inRun(id, obs.span, jpRuns) }
+                .forEach { japan += JRound(it to details.runType, obs.span, details, source = obs) }
         }
         for (entry in jp.filter { it.kind == kind }) {
             val details = entry.details as PickupDetails
@@ -386,6 +390,7 @@ class ForecastCalculator(
         }
 
         val entries = kr.filter { it.kind == kind }
+        val runs = kr.filter { it.kind == ScheduleKind.RECOLLECT }
         val korea = mutableListOf<KRound>()
         for (entry in entries) {
             val details = entry.details as PickupDetails
@@ -406,7 +411,8 @@ class ForecastCalculator(
             val span = obs.span
             val students =
                 details.studentIds.filterNot { id ->
-                    entries.any { id in (it.details as PickupDetails).studentIds && it.span.overlaps(span) }
+                    entries.any { id in (it.details as PickupDetails).studentIds && it.span.overlaps(span) } ||
+                        inRun(id, span, runs)
                 }
             if (students.isEmpty()) continue
             rows +=
@@ -438,6 +444,48 @@ class ForecastCalculator(
             val binding = run?.let { Binding.JapanRun(it.key) } ?: Binding.None
             rows += Row.pickup(ForecastState.FORECAST, span.shifted(lag), span.start, students, binding)
         }
+    }
+
+    /**
+     * SchaleDB lists a 리콜렉트 or 앙코르 run as a pickup of every candidate, so a run entry takes
+     * its candidates off the overlapping pickup records of its region, student by student (plan 4.8).
+     */
+    private fun inRun(
+        id: Int,
+        span: Span,
+        runs: List<StoredEntry>,
+    ): Boolean = runs.any { id in (it.details as RecollectDetails).studentIds && it.span.overlaps(span) }
+
+    /**
+     * 리콜렉트 and 앙코르 runs (plan 4.8): a whole run pairs with Japan's by order and mode, the
+     * first pair within 30 days of the event lag and each later one of the last pair's, so an older
+     * Japan run never takes Korea's first. A forecast takes the event lag, not the kind's own, and
+     * keeps the Japan length.
+     */
+    private fun recollects() {
+        val kind = ScheduleKind.RECOLLECT
+        val japan =
+            jp.filter { it.kind == kind }.map {
+                JRound(
+                    Unit,
+                    it.span,
+                    it.details,
+                    fromEntry = true,
+                    source = it,
+                )
+            }
+        val korea =
+            kr.filter { it.kind == kind }.map { entry ->
+                rows += Row.confirmed(entry)
+                KRound(Unit, entry.span.start, entry.details, null, Mode.ORDER)
+            }
+        val sameMode = { a: ScheduleDetails, b: ScheduleDetails ->
+            (a as RecollectDetails).mode ==
+                (b as RecollectDetails).mode
+        }
+        val pairing = pairKind(kind, japan, korea, sameMode, RecordRules(null))
+        val lag = borrowed ?: return
+        pairing?.upcoming?.forEach { rows += Row.forecast(kind, it.span.shifted(lag), it.span.start, it.details) }
     }
 
     /**
@@ -1004,7 +1052,7 @@ class ForecastCalculator(
                         if (details is PickupDetails) {
                             details.studentIds.map { PickupStudent(it, details.runType) }.toMutableList()
                         } else {
-                            mutableListOf()
+                            candidates(details)
                         },
                     eventKey = (details as? EventDetails)?.let { d -> d.eventId?.let { EventKey(it, d.runType) } },
                     sourceUrl = entry.sourceUrl,
@@ -1038,7 +1086,24 @@ class ForecastCalculator(
                 jpStart: Instant,
                 details: ScheduleDetails,
                 eventKey: EventKey? = null,
-            ) = Row(ForecastState.FORECAST, kind, span, false, jpStart, details, eventKey = eventKey)
+            ) = Row(
+                ForecastState.FORECAST,
+                kind,
+                span,
+                false,
+                jpStart,
+                details,
+                candidates(details),
+                eventKey = eventKey,
+            )
+
+            /** A 리콜렉트 or 앙코르 run's candidates, in the notice's order, as reruns (plan 4.8); else none. */
+            private fun candidates(details: ScheduleDetails): MutableList<PickupStudent> =
+                (details as? RecollectDetails)
+                    ?.studentIds
+                    ?.map { PickupStudent(it, PickupRunType.RERUN) }
+                    .orEmpty()
+                    .toMutableList()
 
             fun pickup(
                 state: ForecastState,
@@ -1184,6 +1249,7 @@ private val ONGOING_ORDER: List<Set<ScheduleKind>> =
     listOf(
         setOf(ScheduleKind.EVENT),
         setOf(ScheduleKind.PICKUP),
+        setOf(ScheduleKind.RECOLLECT),
         setOf(ScheduleKind.MAIN_STORY),
         setOf(ScheduleKind.TOTAL_ASSAULT, ScheduleKind.GRAND_ASSAULT),
         setOf(ScheduleKind.TIME_ATTACK),
