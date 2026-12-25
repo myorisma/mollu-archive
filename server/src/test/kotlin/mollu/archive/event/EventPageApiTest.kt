@@ -75,7 +75,8 @@ class EventPageApiTest {
         stage(9010101, 844, "quest", 1, "가짜 퀘스트 하나", "{light}", 75, null)
         stage(9010201, 844, "challenge", 1, "가짜 챌린지", "{special}", null, null)
         stage(9020101, 846, "quest", 1, "다른 이벤트", "{light}", 75, null)
-        // An Ex stage, two field stages, a Normal armour, no armour; an armour name with no code is not served.
+        // An Ex stage, two field stages, a Normal armour, no armour, and an armour name with no code
+        // (the stage is served with its known armour only).
         dsl.execute(
             "insert into event_stages (stage_id, event_id, kind, number, stage_label, area, level, terrain, " +
                 "armor_types, other_armor, updated_at) values " +
@@ -134,7 +135,8 @@ class EventPageApiTest {
                     listOf(EventStageArmor.NORMAL, EventStageArmor.LIGHT),
                 ),
                 stageResponse(9010206, EventStageKind.CHALLENGE, 6, null, emptyList()),
-                // Ex after the numbers: the highest Stage (7, its row not shown) + 1; then the field
+                stageResponse(9010207, EventStageKind.CHALLENGE, 7, null, listOf(EventStageArmor.LIGHT)),
+                // Ex after the numbers, with no gap: the highest Stage (7) + 1; then the field
                 // stages, numbered by stage ID order.
                 stageResponse(
                     9010304,
@@ -185,10 +187,11 @@ class EventPageApiTest {
             jsonPath("$.stages[2].seconds") { doesNotExist() }
             jsonPath("$.stages[0].mark") { doesNotExist() }
             jsonPath("$.stages[3].armorTypes[0]") { value("normal") }
-            jsonPath("$.stages[5].mark") { value("ex") }
-            jsonPath("$.stages[5].number") { value(8) }
-            jsonPath("$.stages[6].mark") { value("field") }
-            jsonPath("$.stages[6].number") { value(1) }
+            jsonPath("$.stages[5].armorTypes[0]") { value("light") }
+            jsonPath("$.stages[6].mark") { value("ex") }
+            jsonPath("$.stages[6].number") { value(8) }
+            jsonPath("$.stages[7].mark") { value("field") }
+            jsonPath("$.stages[7].number") { value(1) }
         }
         mockMvc.get("/api/v1/events/846").andExpect {
             jsonPath("$.stages.length()") { value(1) }

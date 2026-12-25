@@ -296,9 +296,8 @@ export function stageBox(stage: Pick<EventStage, 'mark' | 'number'>): string {
 
 /** "퀘스트 3", "챌린지 Ex", "필드 2": a stage's name while the names are taken down (spec 11.1). */
 export function stageNumberName(stage: Pick<EventStage, 'kind' | 'mark' | 'number'>): string {
-  if (stage.mark === 'ex') return '챌린지 Ex';
   if (stage.mark === 'field') return `필드 ${stage.number}`;
-  return `${stage.kind === 'quest' ? '퀘스트' : '챌린지'} ${stage.number}`;
+  return `${stage.kind === 'quest' ? '퀘스트' : '챌린지'} ${stageBox(stage)}`;
 }
 
 /** The goal's words after 「도전과제」 (90.8): "75초", "360초, 3턴"; null when the stage has none. */
