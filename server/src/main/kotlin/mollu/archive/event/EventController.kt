@@ -5,14 +5,22 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.basedata.ArmorType
+import mollu.archive.basedata.EVENT_STAGES_SCOPE
+import mollu.archive.basedata.GAME_TEXT_HIDDEN
 import mollu.archive.basedata.Region
+import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.jooq.tables.records.GameEventsRecord
 import mollu.archive.jooq.tables.references.EVENT_BONUS_STUDENTS
 import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import mollu.archive.jooq.tables.references.EVENT_STAGES
 import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.ForecastService
 import org.jooq.DSLContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -45,7 +53,7 @@ class EventController(
     @GetMapping("/events/{eventId}")
     @ApiResponse(
         responseCode = "200",
-        description = "One event: the list item plus its currencies' bonus students.",
+        description = "One event: the list item plus its currencies' bonus students, its pickups and its stages.",
         content = [MediaContent(schema = Schema(implementation = EventDetailResponse::class))],
     )
     @ApiResponse(
@@ -122,13 +130,35 @@ data class EventDetailResponse(
     val keyArtUrl: String?,
     /** In item ID order; empty when the event has no bonus list. */
     val currencies: List<EventCurrencyResponse>,
+    /** One item per run that has pickups (spec 7), first, rerun, permanent; empty when none. */
+    val pickups: List<EventPickupResponse>,
+    /** 퀘스트 then 챌린지, each by number (spec 7); empty when the event has no stage data. */
+    val stages: List<EventStageResponse>,
+)
+
+/** One 퀘스트 or 챌린지 (spec 7, 11.1 "Exception: event stage names"). */
+data class EventStageResponse(
+    val kind: EventStageKind,
+    val number: Int,
+    /** Null while the names are taken down (`game_text_hidden` `event_stages`): the screen shows "퀘스트 {number}". */
+    val name: String?,
+    val level: Int,
+    val terrain: Terrain,
+    /** The enemies' armour types, in SchaleDB's order. */
+    val armorTypes: List<ArmorType>,
+    /** The goal (`ChallengeCondition`): seconds and turns; both null when the stage has none. */
+    val seconds: Int?,
+    val turns: Int?,
 )
 
 @Service
 class EventService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
+    forecasts: ForecastService,
 ) {
+    private val pickups = EventPickups(dsl, forecasts)
+
     // Several statements: one snapshot, so an import that commits in between cannot mix two runs.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(now: Instant): EventListResponse {
@@ -225,7 +255,35 @@ class EventService(
             item.enterUrl,
             item.keyArtUrl,
             currencies,
+            pickups.of(eventId, runs, now),
+            stages(eventId),
         )
+    }
+
+    /** The stored stages; no names while `game_text_hidden` `event_stages` is on, before the import clears them. */
+    private fun stages(eventId: Int): List<EventStageResponse> {
+        val s = EVENT_STAGES
+        val hidden =
+            dsl.fetchExists(
+                OPERATION_FLAGS,
+                OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(EVENT_STAGES_SCOPE)),
+            )
+        return dsl
+            .selectFrom(s)
+            .where(s.EVENT_ID.eq(eventId))
+            .fetch()
+            .mapNotNull { row ->
+                EventStageResponse(
+                    kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null,
+                    number = row.number!!,
+                    name = row.name.takeUnless { hidden },
+                    level = row.level!!,
+                    terrain = Terrain.fromCode(row.terrain!!) ?: return@mapNotNull null,
+                    armorTypes = row.armorTypes!!.mapNotNull { it?.let(ArmorType::fromCode) },
+                    seconds = row.challengeSeconds,
+                    turns = row.challengeTurns,
+                )
+            }.sortedWith(compareBy({ it.kind.ordinal }, { it.number }))
     }
 
     /** The rows by event, only events with a run started on some server by [now] (11.1). */

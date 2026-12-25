@@ -16,7 +16,7 @@ export function ReferencesPage() {
       <h1>{REFERENCES_TITLE}</h1>
       <ul className="references">
         <li>
-          학생·보스·시즌·일정 정보와 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘:{' '}
+          학생·보스·시즌·일정·이벤트 스테이지 정보와 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘:{' '}
           <a href="https://schaledb.com/">
             <ExternalIcon />
             SchaleDB

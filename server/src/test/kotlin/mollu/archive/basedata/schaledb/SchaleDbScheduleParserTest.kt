@@ -557,4 +557,70 @@ class SchaleDbScheduleParserTest {
         assertNull(missing.eventCurrencies)
         assertTrue(missing.problems.any { it.source == SchaleDbScheduleParser.EVENT_CURRENCY })
     }
+
+    private fun stages(events: String) =
+        parse(SchaleDbFixtures.files(events = SchaleDbFixtures.text(events)))
+
+    @Test
+    fun `the fixture's Difficulty 1 and 2 stages are 퀘스트 and 챌린지, and Difficulty 0 is left out`() {
+        val read = assertNotNull(parse().eventStages)
+
+        assertEquals(
+            listOf(
+                SchaleDbEventStage(
+                    9010101, 901, EventStageKind.QUEST, 1, "가짜 퀘스트 하나", 23, Terrain.OUTDOOR,
+                    listOf(ArmorType.LIGHT), listOf(120, 1), 75, null,
+                ),
+                SchaleDbEventStage(
+                    9010102, 901, EventStageKind.QUEST, 2, "가짜 퀘스트 둘", 45, Terrain.STREET,
+                    listOf(ArmorType.HEAVY, ArmorType.LIGHT), listOf(6, 5), 360, 3,
+                ),
+                SchaleDbEventStage(
+                    9010201, 901, EventStageKind.CHALLENGE, 1, "가짜 챌린지", 50, Terrain.INDOOR,
+                    listOf(ArmorType.SPECIAL), listOf(150, 1), null, null,
+                ),
+            ),
+            read.stages,
+        )
+        assertEquals(emptySet(), read.unread)
+    }
+
+    @Test
+    fun `a stage row that does not read is unread, a rerun ID is its event's, and a bad name is none`() {
+        val read =
+            assertNotNull(
+                stages(
+                    """{"Events": [], "Stages": {""" +
+                        """"1": {"Id": 1, "EventId": 10905, "Difficulty": 2, "Stage": 3, "Name": " ", "Level": 9, """ +
+                        """"Terrain": "Street", "ArmorTypes": ["LightArmor"], "StarCondition": ["x"], """ +
+                        """"ChallengeCondition": [[1, 2], ["Turns", 4]]}, """ +
+                        """"2": {"Id": 2, "EventId": 905, "Difficulty": 1, "Stage": 1, "Level": 9, "Terrain": "Moon", """ +
+                        """"ArmorTypes": ["LightArmor"]}, """ +
+                        """"3": {"Id": 3, "EventId": 905, "Difficulty": 1, "Stage": 2, "Level": 9, "Terrain": "Street", """ +
+                        """"ArmorTypes": ["LightArmor", "Paper"]}}}""",
+                ).eventStages,
+            )
+
+        assertEquals(
+            listOf(
+                SchaleDbEventStage(
+                    1, 905, EventStageKind.CHALLENGE, 3, null, 9, Terrain.STREET, listOf(ArmorType.LIGHT), null, null, 4,
+                ),
+            ),
+            read.stages,
+        )
+        assertEquals(setOf(2, 3), read.unread)
+    }
+
+    @Test
+    fun `an events file without readable stages is an event stage problem, a missing file is not`() {
+        for (events in listOf("""{"Events": []}""", """{"Events": [], "Stages": {"1": {"Id": 1, "Difficulty": 1}}}""")) {
+            val schedule = stages(events)
+            assertNull(schedule.eventStages)
+            assertTrue(schedule.problems.any { it.source == SchaleDbScheduleParser.EVENT_STAGE }, events)
+        }
+        val missing = parse(SchaleDbFixtures.files(events = OptionalFile.Unavailable("test")))
+        assertNull(missing.eventStages)
+        assertTrue(missing.problems.none { it.source == SchaleDbScheduleParser.EVENT_STAGE })
+    }
 }

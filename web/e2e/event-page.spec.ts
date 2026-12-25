@@ -1,0 +1,145 @@
+import { expect, type Page, test } from '@playwright/test';
+import { expectNamesOneLine, seriousViolations } from './editor';
+import { applyDarkTheme } from './theme-attribute';
+
+// The 이벤트 스토리 event page's 픽업 학생, rate steps and 스테이지 (spec 7; direction.md 90.8), at
+// 390, 1280, 1440 and 1920 in both themes: no sideways scroll, no axe finding, no name wrapped, the
+// head and the stage halves two columns from 60rem of content. Everything is made up and served by
+// the test; the clock is 2026-12-10 (KST).
+
+const THEMES = ['light', 'dark'] as const;
+const WIDTHS = [390, 1280, 1440, 1920] as const;
+
+const span = (startsAt: string, endsAt: string | null = null) => ({ startsAt, endsAt });
+
+const PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#7fb8e8"/></svg>`;
+
+const STUDENTS = [
+  '쇼쿠호 미사키',
+  '미사카 미코토',
+  '스나오오카미 시로코(라이딩)',
+  '하루카(수영복)',
+  '가짜 학생',
+  '나',
+].map((name, index) => ({ id: 10 + index, name, recruitKind: index < 2 ? 'limited' : 'regular' }));
+
+const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+  kind,
+  number,
+  name,
+  level: 23 + number,
+  terrain: ['street', 'outdoor', 'indoor'][number % 3],
+  armorTypes: ['light'],
+  seconds: 75,
+  turns: null,
+  ...more,
+});
+
+/** Made-up names, the longest past a 390 row's name box. */
+const LONG_STAGE = '가짜 특별반 학생 전용 아주 길고 긴 산책로의 끝에 있는 비밀 정원';
+
+const DETAIL = {
+  eventId: 801,
+  name: '가짜 오컬트 연구회 ~학원의 불가사의~',
+  runs: [
+    { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
+    { runType: 'rerun', global: null, jp: span('2026-10-01T02:00:00Z') },
+  ],
+  keyArtUrl: '/images/events/key-art/801.svg',
+  currencies: [
+    {
+      itemId: 80101,
+      order: 1,
+      name: null,
+      region: 'global',
+      list: 'first',
+      students: [5000, 3000, 2500, 2200, 1500, 1000].map((bonusBp, index) => ({
+        studentId: 10 + index,
+        bonusBp,
+      })),
+    },
+  ],
+  pickups: [
+    { runType: 'first', state: 'confirmed', studentIds: [10, 11] },
+    { runType: 'rerun', state: 'forecast', studentIds: [12, 13, 14] },
+  ],
+  stages: [
+    ...Array.from({ length: 12 }, (_, index) =>
+      stage('quest', index + 1, index === 3 ? LONG_STAGE : index === 6 ? null : `가짜 퀘스트 ${index + 1}`, {
+        ...(index % 4 === 3 && { armorTypes: ['heavy', 'light'], seconds: 360, turns: 3 }),
+      }),
+    ),
+    stage('challenge', 1, LONG_STAGE, { armorTypes: ['heavy', 'special'], seconds: 630, turns: 5 }),
+    stage('challenge', 2, '가짜 챌린지', { seconds: null }),
+    stage('challenge', 3, null),
+  ],
+};
+
+async function serve(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-12-10T03:00:00Z'));
+  await page.route('**/api/v1/events/*', (route) => route.fulfill({ json: DETAIL }));
+  await page.route('**/api/v1/forecast', (route) =>
+    route.fulfill({ json: { items: [], hiddenKinds: [] } }),
+  );
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { anyReleasedOn: false, students: STUDENTS } }),
+  );
+  await page.route('**/images/events/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: PICTURE }),
+  );
+}
+
+async function sideways(page: Page) {
+  return page.evaluate(() => {
+    window.scrollTo(9999, window.scrollY);
+    const x = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return x;
+  });
+}
+
+const columns = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+
+for (const theme of THEMES) {
+  test(`the event page's pickups, rates and stages fit at each width (${theme})`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await serve(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/stories/events/801');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+    // Headings in order: h2 → h3 → h4.
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+      '픽업 학생',
+      '보너스 학생',
+      '스테이지',
+    ]);
+    await expect(main.getByRole('heading', { level: 4 })).toHaveText([LONG_STAGE, '가짜 챌린지', '챌린지 3']);
+    const pickups = main.getByRole('region', { name: '픽업 학생' });
+    await expect(pickups.locator('.ev-pickup-line')).toHaveText(['2024년 3월 5일 ~ 3월 19일', '예상일본 서버 기준']);
+    await expect(main.locator('.ev-bonus')).toHaveText(['+50%', '+30%', '+25%', '+22%', '+15%', '+10%']);
+    await expect(main.locator('.ev-stage-name.is-number')).toHaveText(['퀘스트 7']);
+    await expect(main).not.toContainText('★');
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const what = `event page ${theme} ${width}`;
+      expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+      expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
+      await expectNamesOneLine(page, what);
+      // Two columns from 60rem of content (1280 with the sidebar), one under it.
+      const wide = width >= 1280 ? 2 : 1;
+      expect.soft(await columns(page, '.ev-head'), `${what}: head columns`).toBe(wide);
+      expect.soft(await columns(page, '.ev-halves'), `${what}: stage halves`).toBe(wide);
+      // A long stage name keeps one line with "…" and its title.
+      await expect.soft(main.locator('.ev-stage-name').nth(3)).toHaveAttribute('title', LONG_STAGE);
+    }
+  });
+}

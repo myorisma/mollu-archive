@@ -173,6 +173,8 @@ const DETAIL: EventDetail = {
       students: [{ studentId: 3, bonusBp: 1250 }],
     },
   ],
+  pickups: [],
+  stages: [],
 };
 
 const STUDENTS = {
@@ -204,16 +206,23 @@ describe('the event page (90.2, 90.3)', () => {
     const runs = [...main.querySelectorAll('.ev-runs li')].map((li) => li.textContent);
     expect(runs).toEqual(['2024년 3월 5일 ~ 3월 19일', '복각2026년 12월 3일 ~ 12월 17일']);
 
-    // The empty currency is not drawn; the others keep their "재화 n" by order.
+    // One h2 per block (90.8): no pickups, so no 픽업 학생; 스테이지 keeps its h2 with one line.
     expect(
       within(main)
         .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(['보너스 학생', '스테이지']);
+    expect(main.textContent).toContain('이 이벤트의 스테이지 정보가 아직 없어요.');
+    // The empty currency is not drawn; the others keep their "재화 n" by order, each an h3.
+    expect(
+      within(main)
+        .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
     ).toEqual(['재화 1', '가짜 재화']);
     // Cut with "…" on a narrow page: the whole heading, the fallback too, is in its title.
     expect(
       within(main)
-        .getAllByRole('heading', { level: 2 })
+        .getAllByRole('heading', { level: 3 })
         .map((h) => h.getAttribute('title')),
     ).toEqual(['재화 1', '가짜 재화']);
     const first = screen.getByRole('region', { name: '재화 1' });
@@ -307,5 +316,177 @@ describe('the event page (90.2, 90.3)', () => {
     render(<App />);
     expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+  it('gives each rate its step tag (90.8): 1–3 soft, 4–5 solid, the number always in words', async () => {
+    openAt('/stories/events/801');
+    const rates = [1000, 1200, 1500, 2000, 2200, 2500, 3000, 5000, 1750, 800];
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          currencies: [
+            {
+              ...DETAIL.currencies[0],
+              students: rates.map((bonusBp, index) => ({ studentId: 100 + index, bonusBp })),
+            },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    const tags = [...screen.getByRole('region', { name: '재화 1' }).querySelectorAll('.ev-bonus')].map(
+      (bonus) => `${bonus.textContent} ${bonus.className.replace('ev-bonus ', '')} ${bonus.firstElementChild?.className}`,
+    );
+    expect(tags).toEqual([
+      '+50% is-step-5 plate-tag is-regular is-solid is-s is-plain',
+      '+30% is-step-5 plate-tag is-regular is-solid is-s is-plain',
+      '+25% is-step-4 plate-tag is-regular is-solid is-s is-plain',
+      '+22% is-step-3 plate-tag is-regular is-soft is-s is-plain',
+      '+20% is-step-3 plate-tag is-regular is-soft is-s is-plain',
+      // Another rate takes the nearest lower step, one under 10% step 1.
+      '+17.5% is-step-2 plate-tag is-regular is-soft is-s is-plain',
+      '+15% is-step-2 plate-tag is-regular is-soft is-s is-plain',
+      '+12% is-step-1 plate-tag is-muted is-soft is-s is-plain',
+      '+10% is-step-1 plate-tag is-muted is-soft is-s is-plain',
+      '+8% is-step-1 plate-tag is-muted is-soft is-s is-plain',
+    ]);
+  });
+
+  it('shows 픽업 학생 in the head: one panel per run when they differ, 예상 for a forecast (90.8)', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          runs: [...DETAIL.runs, { runType: 'permanent', global: null, jp: span('2027-01-01T02:00:00Z') }],
+          pickups: [
+            { runType: 'first', state: 'confirmed', studentIds: [1] },
+            { runType: 'rerun', state: 'confirmed', studentIds: [2, 9] },
+            { runType: 'permanent', state: 'forecast', studentIds: [1] },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '픽업 학생' });
+    // In the head, before 보너스 학생.
+    expect(region.closest('.ev-head')).toBeTruthy();
+    const runs = [...region.querySelectorAll('.ev-pickup-run')];
+    expect(runs.map((run) => run.querySelector('.ev-pickup-line')?.textContent)).toEqual([
+      '2024년 3월 5일 ~ 3월 19일',
+      '복각2026년 12월 3일 ~ 12월 17일',
+      '예상일본 서버 기준',
+    ]);
+    expect(runs.map((run) => run.querySelectorAll('.portrait-name').length)).toEqual([1, 2, 1]);
+    // The band says the run: 신규 on the first, 복각 on the rerun; a student the list lacks is 학생 {ID}.
+    expect(runs[0].textContent).toContain('신규');
+    expect(runs[1].textContent).toContain('복각');
+    expect(runs[1].textContent).toContain('학생 9');
+  });
+
+  it('draws one panel without dates when every run has the same students, none without pickups', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          pickups: [
+            { runType: 'first', state: 'confirmed', studentIds: [1, 2] },
+            { runType: 'rerun', state: 'confirmed', studentIds: [2, 1] },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '픽업 학생' });
+    expect(region.querySelectorAll('.ev-pickup-run').length).toBe(1);
+    expect(region.querySelector('.ev-pickup-line')).toBeNull();
+  });
+
+  it('lists 퀘스트 rows and 챌린지 cards with their facts and the 도전 goal (90.8)', async () => {
+    openAt('/stories/events/801');
+    const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+      kind,
+      number,
+      name,
+      level: 23,
+      terrain: 'outdoor',
+      armorTypes: ['light'],
+      seconds: 75,
+      turns: null,
+      ...more,
+    });
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          stages: [
+            stage('quest', 1, '가짜 퀘스트 하나'),
+            stage('quest', 2, '가짜 퀘스트 둘', { armorTypes: ['heavy', 'light'], seconds: 360, turns: 3 }),
+            stage('quest', 3, null),
+            stage('challenge', 1, '가짜 챌린지', { seconds: null }),
+            stage('challenge', 2, null),
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    expect(within(region).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      '퀘스트 3개',
+      '챌린지 2개',
+    ]);
+    const rows = [...region.querySelectorAll('.ev-stage')];
+    expect(rows.map((row) => row.querySelector('.ev-stage-name')?.textContent)).toEqual([
+      '가짜 퀘스트 하나',
+      '가짜 퀘스트 둘',
+      // Taken down: the number name, muted, with no title.
+      '퀘스트 3',
+    ]);
+    expect(rows[0].querySelector('.ev-stage-name')?.getAttribute('title')).toBe('가짜 퀘스트 하나');
+    expect(rows[2].querySelector('.ev-stage-name')?.classList.contains('is-number')).toBe(true);
+    expect(rows[2].querySelector('.ev-stage-name')?.hasAttribute('title')).toBe(false);
+    // Read as "도전 조건: 360초, 3턴", the shown 「도전」 hidden from the reader; no ★ anywhere.
+    expect(rows[1].querySelector('.ev-facts')?.textContent).toBe(
+      '레벨 Lv.23지형 야외적 방어 타입 중장적 방어 타입 경장도전 조건: 도전\u00a0360초, 3턴',
+    );
+    expect(region.textContent).not.toContain('★');
+    expect(region.textContent).not.toContain('120');
+    const cards = [...region.querySelectorAll('.ev-challenge')];
+    expect(within(region).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      '가짜 챌린지',
+      '챌린지 2',
+    ]);
+    // A challenge without a goal shows none; no guide picked yet.
+    expect(cards[0].querySelector('.ev-goal')).toBeNull();
+    expect(cards[0].textContent).toContain('아직 고른 공략 영상이 없어요.');
+  });
+
+  it('says so when an event has no challenge', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          stages: [
+            {
+              kind: 'quest',
+              number: 1,
+              name: '가짜 퀘스트',
+              level: 1,
+              terrain: 'street',
+              armorTypes: ['light'],
+              seconds: null,
+              turns: null,
+            },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    expect(region.textContent).toContain('챌린지 0개');
+    expect(region.textContent).toContain('챌린지가 없는 이벤트예요.');
   });
 });
