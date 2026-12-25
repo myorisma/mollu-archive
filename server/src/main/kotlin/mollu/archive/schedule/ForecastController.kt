@@ -269,7 +269,7 @@ class ForecastService(
         ) = ForecastTacticalChallengeResponse(
             season = details.season,
             mapKey = details.mapKey,
-            terrain = details.terrain,
+            terrain = details.seasonTerrain,
             mapUrl =
                 listOfNotNull(
                     details.mapKey?.lowercase(),

@@ -274,6 +274,69 @@ class AdminScheduleApiTest : TacticDbTest() {
     }
 
     /**
+     * Spec 4.1 "전술 대회 terrain": an optional terrain, one of the three, that agrees with the map
+     * key's prefix when both are given; stored only when given.
+     */
+    @Test
+    fun `a tactical challenge entry takes an optional terrain that agrees with its map key`() {
+        assertEquals(
+            listOf("invalidValue /entries/0/terrain"),
+            refusals(
+                save(
+                    draft(
+                        KR_URL,
+                        entries =
+                            listOf(
+                                """{"kind":"tactical_challenge","startsAt":"$START","season":3,"mapKey":null,"terrain":"sky"}""",
+                            ),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf("invalidValue /entries/0/terrain"),
+            refusals(
+                save(
+                    draft(
+                        KR_URL,
+                        entries =
+                            listOf(
+                                """{"kind":"tactical_challenge","startsAt":"$START","season":3,""" +
+                                    """"mapKey":"Street_02","terrain":"indoor"}""",
+                            ),
+                    ),
+                ),
+            ),
+        )
+        val good =
+            listOf(
+                """{"kind":"tactical_challenge","startsAt":"$START","season":3,"mapKey":null,"terrain":"outdoor"}""",
+                """{"kind":"tactical_challenge","startsAt":"$START","season":4,"mapKey":"Street_02","terrain":"street"}""",
+                """{"kind":"tactical_challenge","startsAt":"$START","season":5,"mapKey":null}""",
+            )
+        val answer = body(preview(draft(KR_URL, entries = good)).andExpect { status { isOk() } }.andReturn().response)
+        assertEquals(
+            listOf("outdoor", "street", "null"),
+            answer["notice"]["entries"].items().map { entry ->
+                entry["terrain"]?.takeUnless { it.isNull }?.asString() ?: "null"
+            },
+        )
+        save(draft(KR_URL, entries = good)).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(
+                """{"mapKey": null, "season": 3, "terrain": "outdoor"}""",
+                """{"mapKey": "Street_02", "season": 4, "terrain": "street"}""",
+                """{"mapKey": null, "season": 5}""",
+            ),
+            dsl
+                .select(SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .orderBy(SCHEDULE_ENTRIES.ID)
+                .fetch { it.value1()!!.data() },
+        )
+    }
+
+    /**
      * Plan 2026-12-22-tactical-challenge-jp-forecast 3.1, 3.3: a season may have no end; a Japanese
      * season may carry an anchor, exactly one of an event and a pickup's students; a Korean one may not.
      */

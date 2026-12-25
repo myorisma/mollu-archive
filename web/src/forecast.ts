@@ -339,7 +339,8 @@ const DRILL_FACES: Record<
 /** The 제약해제결전 boss whose picture is square art, placed as the drills' (52.3). */
 const SQUARE_ART_BOSS = 'set';
 
-export function raidCard(item: ForecastItem): RaidCard | null {
+/** [home]: the home card, where a 전술 대회 terrain with no map key drops the 「?」 map (81.2). */
+export function raidCard(item: ForecastItem, { home = false } = {}): RaidCard | null {
   if (kindOnly(item) || item.startsBy) return null;
   const season = (value: number | null | undefined) => value ?? null;
   switch (item.kind) {
@@ -407,7 +408,8 @@ export function raidCard(item: ForecastItem): RaidCard | null {
         // No map key: the band's street gradient (52.6).
         ground: arena.terrain ?? 'street',
         boss: null,
-        background: arena.mapUrl,
+        // On the home, a terrain and no map key: the terrain alone on its ground, no 「?」 map (81.2).
+        background: home && arena.mapKey === null && arena.terrain ? null : arena.mapUrl,
         rules: [],
       };
     }

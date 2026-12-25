@@ -907,6 +907,54 @@ describe('raidCard (direction.md 52)', () => {
     expect(arena(null, null)).toMatchObject({ terrain: null, ground: 'street' });
   });
 
+  // Design 81.2 "Map not known: the terrain only": three cases of the home card.
+  it('draws an entered terrain on its ground with no map, keeps the 「?」 map without one, and a map key wins', () => {
+    const arena = (mapKey: string | null, terrain: 'outdoor' | 'street' | null, mapUrl: string) =>
+      raidCard(
+        item({
+          kind: 'tactical_challenge',
+          tacticalChallenge: { season: 11, mapKey, terrain, mapUrl, endForecast: false },
+        }),
+        { home: true },
+      );
+    expect(arena(null, 'outdoor', '/obscured.png')).toMatchObject({
+      terrain: 'outdoor',
+      ground: 'outdoor',
+      background: null,
+    });
+    expect(arena(null, null, '/obscured.png')).toMatchObject({
+      terrain: null,
+      ground: 'street',
+      background: '/obscured.png',
+    });
+    expect(arena('Street_02', 'street', '/street_02.png')).toMatchObject({
+      terrain: 'street',
+      ground: 'street',
+      background: '/street_02.png',
+    });
+  });
+
+  // 81.2 is the home card only: the 미래시 card keeps its 「?」 map with a terrain and no map key.
+  it('keeps the 「?」 map off the home with a terrain and no map key', () => {
+    const card = raidCard(
+      item({
+        kind: 'tactical_challenge',
+        tacticalChallenge: {
+          season: 11,
+          mapKey: null,
+          terrain: 'outdoor',
+          mapUrl: '/obscured.png',
+          endForecast: false,
+        },
+      }),
+    );
+    expect(card).toMatchObject({
+      terrain: 'outdoor',
+      ground: 'outdoor',
+      background: '/obscured.png',
+    });
+  });
+
   it('draws no card for the other kinds, a kind tag alone, or a drill fallback line', () => {
     expect(raidCard(item({ kind: 'event' }))).toBeNull();
     expect(raidCard(item({ kind: 'total_assault' }))).toBeNull();

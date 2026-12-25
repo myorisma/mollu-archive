@@ -3318,6 +3318,8 @@ export interface components {
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
         TerrainAptitudes: {
