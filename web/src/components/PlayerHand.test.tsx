@@ -35,6 +35,7 @@ function icons(manualControl: string | null): Icons {
     gacha: {},
     school: {},
     giftGrade: {},
+    stackHelp: {},
     button: { subPattern: null },
   };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventItem, ForecastItem } from './api';
 import {
   bonusLabel,
+  bonusRows,
   bonusStudents,
   currencySource,
   currencyTitle,
@@ -158,5 +159,62 @@ describe('the bonus lists (90.3)', () => {
         (each) => each.itemId,
       ),
     ).toEqual([10, 30]);
+  });
+});
+
+describe('owned first (90.3, from 2026-12-24)', () => {
+  // Already in the page's order: bonus high to low, then by name.
+  const list = bonusStudents(
+    {
+      students: [
+        { studentId: 1, bonusBp: 2000 },
+        { studentId: 2, bonusBp: 1500 },
+        { studentId: 3, bonusBp: 1500 },
+        { studentId: 4, bonusBp: 1000 },
+      ],
+    },
+    [
+      { id: 1, name: '가람' },
+      { id: 2, name: '나래' },
+      { id: 3, name: '다솜' },
+      { id: 4, name: '라온' },
+    ],
+  );
+  const view = (rows: ReturnType<typeof bonusRows>) =>
+    rows.map((row) => `${row.breakBefore ? '| ' : ''}${row.name}${row.missing ? ' 미보유' : ''}`);
+
+  it('puts the owned first, each run by bonus then name, with the break before the first not owned', () => {
+    expect(
+      view(
+        bonusRows(
+          list,
+          new Map([
+            [4, {}],
+            [3, {}],
+          ]),
+        ),
+      ),
+    ).toEqual(['다솜', '라온', '| 가람 미보유', '나래 미보유']);
+  });
+
+  it('draws no break when every student is owned or none is', () => {
+    expect(view(bonusRows(list, new Map([1, 2, 3, 4].map((id) => [id, {}]))))).toEqual([
+      '가람',
+      '나래',
+      '다솜',
+      '라온',
+    ]);
+    expect(view(bonusRows(list, new Map([[99, {}]])))).toEqual([
+      '가람 미보유',
+      '나래 미보유',
+      '다솜 미보유',
+      '라온 미보유',
+    ]);
+  });
+
+  it('keeps everyone in colour, by bonus only, for a guest and for an empty 내 학생', () => {
+    const plain = ['가람', '나래', '다솜', '라온'];
+    expect(view(bonusRows(list, null))).toEqual(plain);
+    expect(view(bonusRows(list, new Map()))).toEqual(plain);
   });
 });
