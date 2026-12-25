@@ -22,7 +22,6 @@ create table event_stages (
   constraint event_stages_event_id_check check (event_id > 0),
   constraint event_stages_kind_check check (kind in ('quest', 'challenge')),
   constraint event_stages_number_check check (number > 0),
-  constraint event_stages_level_check check (level > 0),
   constraint event_stages_terrain_check check (terrain in ('street', 'outdoor', 'indoor')),
   constraint event_stages_seconds_check check (challenge_seconds is null or challenge_seconds > 0),
   constraint event_stages_turns_check check (challenge_turns is null or challenge_turns > 0)
