@@ -93,33 +93,33 @@ describe('the mini player', () => {
     expect(root.style.getPropertyValue('--video-dock-pad')).toBe('');
   });
 
-  it('sits beside the column when the margin leaves 240px, at most 352px wide', () => {
+  it('sits beside the column when the margin leaves 370px after the gap, 370px wide', () => {
     setUp(1280);
-    // The column ends at 888px: 1280 - 888 - 32 = 360, so 352.
+    // The column ends at 870px: 1280 - 870 - 32 = 378, so 370.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      right: 888,
+      right: 870,
     } as DOMRect);
     render(<Player />);
     fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
 
     scrolled(true);
     expect(box().className).toBe('read-player is-mini is-side');
-    expect(box().style.width).toBe('352px');
+    expect(box().style.width).toBe('370px');
     expect(root.classList.contains('has-video-dock')).toBe(false);
   });
 
-  it('shrinks beside the column down to 240px, then docks', () => {
-    setUp(1200);
+  it('docks when the margin is 1px short of 370px', () => {
+    setUp(1272);
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      right: 888,
+      right: 870,
     } as DOMRect);
     render(<Player />);
     fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
     scrolled(true);
-    expect(box().style.width).toBe('280px');
+    expect(box().className).toBe('read-player is-mini is-side');
     cleanup();
 
-    setUp(1100);
+    setUp(1271);
     render(<Player />);
     fireEvent.click(screen.getByRole('button', { name: '참고 영상' }));
     scrolled(true);
