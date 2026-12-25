@@ -770,32 +770,51 @@ function TerrainPicks({
   return (
     <div className="schedule-pictures">
       {seasons.map((season, nth) => (
-        <label
+        <TerrainPick
           // biome-ignore lint/suspicious/noArrayIndexKey: the entries are fixed per preview, and two may share a season.
           key={nth}
-          className="schedule-terrain-pick"
-        >
-          전술 대회 시즌 {season.season} 지형{' '}
-          <select
-            value={season.terrain ?? ''}
-            onChange={(event) =>
-              onPick(nth, (event.target.value || undefined) as Terrain | undefined)
-            }
-          >
-            <option value="">지형 없음</option>
-            {TERRAINS.map((terrain) => (
-              <option key={terrain} value={terrain}>
-                {TERRAIN_LABELS[terrain]}
-              </option>
-            ))}
-          </select>
-        </label>
+          season={season.season}
+          value={season.terrain ?? undefined}
+          onPick={(terrain) => onPick(nth, terrain)}
+        />
       ))}
     </div>
   );
 }
 
-const TERRAINS = Object.keys(TERRAIN_LABELS) as Terrain[];
+function TerrainPick({
+  season,
+  value,
+  onPick,
+}: {
+  season: number;
+  value: Terrain | undefined;
+  onPick: (terrain: Terrain | undefined) => void;
+}) {
+  const name = useId();
+  // Radios as [AnchorPick]: no native <select> (direction.md 40.4).
+  return (
+    <fieldset className="schedule-picture-pick">
+      <legend>전술 대회 시즌 {season} 지형</legend>
+      {TERRAIN_OPTIONS.map((terrain) => (
+        <label key={terrain ?? 'none'}>
+          <input
+            type="radio"
+            name={name}
+            checked={terrain === value}
+            onChange={() => onPick(terrain)}
+          />
+          {terrain ? TERRAIN_LABELS[terrain] : '지형 없음'}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const TERRAIN_OPTIONS: (Terrain | undefined)[] = [
+  undefined,
+  ...(Object.keys(TERRAIN_LABELS) as Terrain[]),
+];
 
 function ProblemPanel({ problem }: { problem: Problem }) {
   return (

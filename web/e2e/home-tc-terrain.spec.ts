@@ -56,7 +56,7 @@ for (const width of [390, 1280, 1920]) {
       const measured = await panel.evaluate((node) => {
         const ground = node.querySelector('.ig-bg') as HTMLElement;
         const terrain = node.querySelector('.ig-terrain') as HTMLElement;
-        const icon = terrain.querySelector('svg, img') as Element;
+        const icon = terrain.querySelector('.terrain-icon') as Element;
         const name = node.querySelector('.ig-boss-name') as HTMLElement;
         const lineOf = (element: Element) => {
           const box = element.getBoundingClientRect();

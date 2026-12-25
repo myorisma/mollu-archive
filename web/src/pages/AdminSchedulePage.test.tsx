@@ -1116,22 +1116,24 @@ describe('the 전술 대회 terrain pick', () => {
     fireEvent.change(draftField(), { target: { value: draft() } });
     fireEvent.click(button('미리보기'));
 
-    const pick = (await screen.findByRole('combobox', {
-      name: '전술 대회 시즌 11 지형',
-    })) as HTMLSelectElement;
-    expect(pick.value).toBe('');
-    expect([...pick.options].map((option) => option.text)).toEqual([
+    const pick = await screen.findByRole('group', { name: '전술 대회 시즌 11 지형' });
+    const radios = within(pick).getAllByRole('radio') as HTMLInputElement[];
+    expect(radios.map((radio) => radio.labels?.[0]?.textContent)).toEqual([
       '지형 없음',
       '시가지',
       '야외',
       '실내',
     ]);
-    fireEvent.change(pick, { target: { value: 'outdoor' } });
+    expect(radios.map((radio) => radio.checked)).toEqual([true, false, false, false]);
+    fireEvent.click(within(pick).getByRole('radio', { name: '야외' }));
     await waitFor(() =>
       expect(
-        (screen.getByRole('combobox', { name: '전술 대회 시즌 11 지형' }) as HTMLSelectElement)
-          .value,
-      ).toBe('outdoor'),
+        (
+          within(screen.getByRole('group', { name: '전술 대회 시즌 11 지형' })).getByRole('radio', {
+            name: '야외',
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
     );
     const last = server.sent.filter((request) => request.url.endsWith('/preview')).at(-1);
     expect(((last as Sent).body as { entries: { terrain?: string }[] }).entries[0].terrain).toBe(

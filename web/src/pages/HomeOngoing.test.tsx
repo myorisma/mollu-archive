@@ -5,7 +5,11 @@ import type { ForecastItem, Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 
-function stubFetch(items: ForecastItem[], campaigns: Home['campaigns'] = []) {
+function stubFetch(
+  items: ForecastItem[],
+  campaigns: Home['campaigns'] = [],
+  more: Record<string, () => Response> = {},
+) {
   const home: Home = {
     birthdays: [],
     updateNews: { kr: [], jp: [] },
@@ -17,6 +21,7 @@ function stubFetch(items: ForecastItem[], campaigns: Home['campaigns'] = []) {
     '/api/v1/me': notLoggedIn,
     '/api/v1/forecast': () => Response.json(sampleForecast({ items })),
     '/api/v1/home': () => Response.json(home),
+    ...more,
   };
   vi.stubGlobal(
     'fetch',
@@ -265,12 +270,38 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
 
     // Design 81.2 "Map not known: the terrain only" (sheet 1, A).
     it('draws the terrain alone on its ground when the map is not known', async () => {
-      stubFetch([running({ terrain: 'street', mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')]);
+      stubFetch(
+        [running({ terrain: 'street', mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')],
+        [],
+        {
+          '/api/v1/icons': () =>
+            Response.json({
+              terrain: { street: '/terrain/street.png' },
+              type: {},
+              class: {},
+              role: {},
+              tacticRole: {},
+              card: {},
+              common: {},
+              block: {},
+              button: {},
+              spec: {},
+              startSkill: {},
+              comingSoon: {},
+              gacha: {},
+            }),
+        },
+      );
       render(<App />);
       const li = await slot();
       expect(li.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-street');
       expect(li.querySelector('.ig-meta')?.textContent).toBe('시가지');
-      expect(li.querySelector('.ig-meta svg, .ig-meta img')).not.toBeNull();
+      // The icon is a CSS mask on a span (GameIcons.tsx), not an <svg> or <img>.
+      await waitFor(() =>
+        expect(li.querySelector('.ig-meta .terrain-icon')?.getAttribute('style')).toContain(
+          '/terrain/street.png',
+        ),
+      );
     });
 
     it('keeps the 「?」 map with neither a terrain nor a map', async () => {
