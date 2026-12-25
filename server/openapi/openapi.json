@@ -5858,6 +5858,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "starSeconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "terrain" : {
             "type" : "string",
             "enum" : [ "street", "outdoor", "indoor" ]

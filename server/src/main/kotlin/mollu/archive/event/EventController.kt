@@ -333,7 +333,11 @@ class EventService(
                     seconds = row.challengeSeconds,
                     turns = row.challengeTurns,
                     // A 필드 stage has no ★ (90.8).
-                    starSeconds = starSecondsOf(kind, row.starCondition?.toList()).takeUnless { place.first == EventStageMark.FIELD },
+                    starSeconds =
+                        starSecondsOf(kind, row.starCondition?.toList()).takeUnless {
+                            place.first ==
+                                EventStageMark.FIELD
+                        },
                 )
                 // Numbered, then Ex, then the field stages, each by number.
             }.sortedWith(compareBy({ it.kind.ordinal }, { it.mark?.ordinal ?: -1 }, { it.number }))
