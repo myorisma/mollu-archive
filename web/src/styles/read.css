@@ -314,7 +314,8 @@
 }
 
 /* The player under the band (5.10c "Reference video"): 16:9, the band's full width. The box is
-   border-box, so with its border it is exactly as wide as its column. */
+   border-box, so with its border it is exactly as wide as its column. The min-height keeps the
+   iframe at least 200 tall (YouTube's minimum) on a narrow phone. */
 .read-player {
   margin-top: var(--space-3);
 }
@@ -323,6 +324,7 @@
   box-sizing: border-box;
   aspect-ratio: 16 / 9;
   width: 100%;
+  min-height: 202px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-m);

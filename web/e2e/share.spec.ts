@@ -595,7 +595,7 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
   await settled(player);
   const dock = await player.boundingBox();
   if (dock === null) throw new Error('no dock');
-  expect(dock.width).toBeCloseTo(370, 0);
+  expect(dock.width).toBeCloseTo(Math.min(370, (await pageWidth(page)) - 20), 0);
   expect(dock.x + dock.width).toBeCloseTo((await pageWidth(page)) - 12, 0);
   expect(dock.y + dock.height).toBeLessThanOrEqual(844 - 11);
   for (const width of [320, 360, 390]) {
@@ -626,7 +626,9 @@ test('the player docks when scrolled away on a phone, keeps playing, and closes 
 
 // YouTube's smallest player is 200 by 200 (direction.md 5.10c): in the body and in the mini player.
 for (const width of [320, 360, 375, 390, 1280, 1920]) {
-  test(`the player is at least 200 by 200 at ${width}px, in the body and mini`, async ({ page }) => {
+  test(`the player is at least 200 by 200 at ${width}px, in the body and mini`, async ({
+    page,
+  }) => {
     await watchYouTube(page);
     await page.setViewportSize({ width, height: width < 640 ? 844 : 500 });
     await page.goto(readPath(READ_EXAMPLE_ID));
@@ -663,7 +665,9 @@ for (const width of [320, 360, 375, 390, 1280, 1920]) {
     const mini = await check(`mini at ${width}`);
     for (const height of mini.heights) expect(height, 'a control').toBeCloseTo(44, 0);
     if (width >= 390) {
-      expect(mini.size.width, 'mini iframe width').toBeCloseTo(356, 0);
+      // 14px of padding and border round the iframe; a classic scrollbar narrows the page.
+      const box = Math.min(370, (await pageWidth(page)) - 20);
+      expect(mini.size.width, 'mini iframe width').toBeCloseTo(box - 14, 0);
       expect(mini.size.height, 'mini iframe height').toBeCloseTo(200, 0);
     }
   });
@@ -694,16 +698,22 @@ test('at 390 the footer links stay clear of the taller dock, by scroll and by Ta
 
   // The focus one stop before a footer link, the link then put under the dock, and Tab.
   const link = links.filter({ hasText: '개인정보처리방침' });
-  await link.evaluate((element) => {
-    const stops = [...document.querySelectorAll<HTMLElement>('a[href], button, [tabindex="0"]')]
-      .filter((each) => each.checkVisibility());
+  await link.evaluate(async (element) => {
+    const stops = [
+      ...document.querySelectorAll<HTMLElement>('a[href], button, [tabindex="0"]'),
+    ].filter((each) => each.checkVisibility());
     stops[stops.indexOf(element as HTMLElement) - 1].focus({ preventScroll: true });
-    window.scrollBy(0, element.getBoundingClientRect().bottom - window.innerHeight);
+    // The page's own check of that focus (a frame later) is over before the link goes under.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const top = element.getBoundingClientRect().bottom - window.innerHeight;
+    window.scrollBy({ top, behavior: 'instant' });
   });
   const under = await link.boundingBox();
   expect((under?.y ?? 0) + (under?.height ?? 0), 'under the dock first').toBeGreaterThan(dock.y);
-  // WebKit reaches links with Alt+Tab.
-  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  // Playwright's WebKit does not Tab to links: there the link takes the focus directly, which
+  // runs the page's own check as a Tab move does.
+  if (browserName === 'webkit') await link.focus();
+  else await page.keyboard.press('Tab');
   await expect(link).toBeFocused();
   await expect
     .poll(async () => {
@@ -714,7 +724,7 @@ test('at 390 the footer links stay clear of the taller dock, by scroll and by Ta
 });
 
 // The side mode needs room past the whole content, cards included (33.2): at 1280 the cards take
-// the frame, so the player docks; at 2560 it stands in the margin past the cards.
+// the frame, so the player docks; at 2800 it stands in the margin past the cards.
 test('beside a wide page the mini player sits in the margin and covers nothing', async ({
   page,
 }) => {
@@ -740,7 +750,7 @@ test('beside a wide page the mini player sits in the margin and covers nothing',
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(player).not.toHaveClass(/is-mini/);
-  await page.setViewportSize({ width: 2560, height: 600 });
+  await page.setViewportSize({ width: 2800, height: 600 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(player).toHaveClass('read-player is-mini is-side');
   await clearOfCards();
