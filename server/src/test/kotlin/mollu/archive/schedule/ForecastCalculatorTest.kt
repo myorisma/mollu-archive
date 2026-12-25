@@ -1646,7 +1646,14 @@ class ForecastCalculatorTest {
                 events = borrowedLag100(),
                 firstRecordDay = LocalDate.parse("2026-12-01"),
                 jpObservations =
-                    listOf(observation(Region.JP, pickup(PickupRunType.RERUN, 601, 602, 603), "2026-12-30T11:00", days = 7)),
+                    listOf(
+                        observation(
+                            Region.JP,
+                            pickup(PickupRunType.RERUN, 601, 602, 603),
+                            "2026-12-30T11:00",
+                            days = 7,
+                        ),
+                    ),
                 entries = listOf(jpEntry(recollect(RecollectMode.RECOLLECT, 601, 602), "2026-12-30T11:00")),
             )
 
