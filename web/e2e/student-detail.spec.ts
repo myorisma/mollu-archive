@@ -807,7 +807,19 @@ for (const [width, height, wide, tall] of [
     await opener.click();
     await expect(inner).toBeFocused();
     const box = await dialog.boundingBox();
-    expect([Math.round(box?.width ?? 0), Math.round(box?.height ?? 0)]).toEqual([wide, tall]);
+    // A classic scrollbar's gutter stays reserved (33.2), and `%` leaves it out.
+    const gutter = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position: fixed; left: 0; width: 100%';
+      document.body.append(probe);
+      const lost = window.innerWidth - probe.getBoundingClientRect().width;
+      probe.remove();
+      return lost;
+    });
+    expect([Math.round(box?.width ?? 0), Math.round(box?.height ?? 0)]).toEqual([
+      wide - gutter,
+      tall,
+    ]);
     // The school's ground, the picture with 32px of room, no second opener.
     const ground = (e: Element) => getComputedStyle(e).backgroundImage;
     expect(await inner.evaluate(ground)).toBe(await frame.evaluate(ground));
@@ -861,15 +873,19 @@ test('the art window keeps its borders in forced colours', async ({ page, browse
   await page.goto('/students/96010');
   await pageFrame(page).getByRole('button', { name: '크게 보기' }).click();
   const dialog = artWindow(page);
-  for (const each of [
-    dialog,
-    dialog.getByRole('button', { name: '닫기' }),
-    dialog.getByRole('button', { name: '확대' }),
-  ]) {
-    const [style, color] = await each.evaluate((e) => [
-      getComputedStyle(e).borderTopStyle,
-      getComputedStyle(e).borderTopColor,
-    ]);
+  // The ×'s border is on its plate, the ::before.
+  for (const [each, part] of [
+    [dialog, ''],
+    [dialog.getByRole('button', { name: '닫기' }), '::before'],
+    [dialog.getByRole('button', { name: '확대' }), ''],
+  ] as const) {
+    const [style, color] = await each.evaluate(
+      (e, part) => [
+        getComputedStyle(e, part).borderTopStyle,
+        getComputedStyle(e, part).borderTopColor,
+      ],
+      part,
+    );
     expect(style).toBe('solid');
     expect(color).not.toBe('rgba(0, 0, 0, 0)');
   }
