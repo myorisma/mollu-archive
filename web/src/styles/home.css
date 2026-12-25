@@ -1280,8 +1280,10 @@
   white-space: nowrap;
 }
 
+/* Breaks only between links, where a row does not fit (a 320 window). */
 .home-links-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0 4px;
 }
