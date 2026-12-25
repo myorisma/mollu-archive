@@ -505,7 +505,7 @@
 /*
  * Browsers without light-dark() draw light. A custom property whose value they do not understand is
  * not dropped for an earlier one, it only fails where it is used, so every token above that uses
- * light-dark() is written again here with its light value (styles.test.ts checks this). The
+ * light-dark() is written again here with its light value (styles/tokens.test.ts checks this). The
  * attribute cannot make these browsers dark: their tokens could not follow.
  */
 @supports not (color: light-dark(#fff, #000)) {

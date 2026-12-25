@@ -1,5 +1,5 @@
 // Runs after `vite build` (package.json "build"): fails when the built CSS lost a line that the
-// minifier could fold or drop for the browsers of build.cssTarget. styles.test.ts checks the source;
+// minifier could fold or drop for the browsers of build.cssTarget. The CSS unit tests (styles.test.ts, styles/*.test.ts) check the source;
 // this checks what ships.
 //
 // .num's stepped round() (direction.md 3.4) needs Chromium 125, and cssTarget names Chromium 123:
