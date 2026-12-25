@@ -6414,6 +6414,9 @@
       "GachaIcons" : {
         "type" : "object",
         "properties" : {
+          "first" : {
+            "type" : [ "string", "null" ]
+          },
           "new" : {
             "type" : [ "string", "null" ]
           },

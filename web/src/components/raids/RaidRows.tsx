@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { ARMOR_TYPE_LABELS, CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labels';
+import { ARMOR_TYPE_LABELS, DIFFICULTY_LABELS } from '../../labels';
 import { RaidCardView } from '../../pages/FuturePage';
 import {
   bossPagePath,
@@ -16,6 +16,7 @@ import {
 import { bossPictures } from '../../tactic/editor/preview';
 import { useGameButton } from '../GameButton';
 import { BossArmorIcon } from '../GameIcons';
+import { KindWord } from '../KindWord';
 import { SoonTag, Tag } from '../Tag';
 
 const GROUPS = [
@@ -79,9 +80,7 @@ function RaidRowView({ row, now }: { row: RaidRow; now: Date }) {
   return (
     <li className={classes.filter(Boolean).join(' ')}>
       <p className="raid-kind">
-        <Tag tone="info" look="soft" size="s">
-          {CONTENT_LABELS[season.content]}
-        </Tag>
+        <KindWord content={season.content} />
         {row.state === 'now' && (
           <Tag tone="good" look="soft" size="s">
             진행 중

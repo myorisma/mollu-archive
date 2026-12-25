@@ -310,16 +310,20 @@ describe('EditorPage', () => {
     expect(basic.map(end)).toEqual(
       basic.map(() => [['plate-tag is-muted is-soft is-s is-plain', '기본', 'true']]),
     );
-    // The boss line's content and difficulty (direction.md 69): soft m tags, 인세인 and up bad.
+    // The boss line's difficulty (direction.md 69): a soft m tag, 인세인 and up bad. The content is
+    // a word in its kind ink with the strip piece, not a tag (direction.md 88.7).
     expect(
       [...document.querySelectorAll('.boss-line .plate-tag')].map((tag) => [
         tag.className,
         tag.textContent,
       ]),
-    ).toEqual([
-      ['plate-tag is-info is-soft is-m is-plain', '총력전'],
-      ['plate-tag is-bad is-soft is-m is-plain', '인세인'],
-    ]);
+    ).toEqual([['plate-tag is-bad is-soft is-m is-plain', '인세인']]);
+    expect(
+      [...document.querySelectorAll('.boss-line .kind-word')].map((word) => [
+        word.className,
+        word.textContent,
+      ]),
+    ).toEqual([['kind-word k-total has-piece', '총력전']]);
     const name = (chip: HTMLElement) => chip.querySelector('.student-name')?.textContent;
     expect(basic.map(name)).toEqual(ex.map(name));
     // direction.md 5.8 "Palette pieces": no 조력자 mark in the palette, seen or heard (the example

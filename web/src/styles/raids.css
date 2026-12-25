@@ -313,6 +313,11 @@
   list-style: none;
 }
 
+/* The 콘텐츠 line's kind words, each with its strip piece, 12px apart (88.7). */
+.raid-inline.raid-contents {
+  gap: 12px;
+}
+
 .raid-inline > .icon-name {
   display: inline-flex;
   align-items: center;

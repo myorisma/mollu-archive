@@ -378,7 +378,7 @@ echo   class-images-fill  Record the uploaded lettering in the dev database
 echo   ui-sprites ^<folder^> [store]  Upload the formation card and undo pictures from a local folder (^<code^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-sprites-fill  Record the uploaded formation card and undo pictures, the coming-soon clip, the pickup zone pictures, the gift-grade faces and the official X and YouTube marks in the dev database
 echo   coming-soon ^<folder^> [store]  Upload the coming-soon clip from a local folder (soon-video.mp4) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   ui-gacha ^<folder^> [store]  Upload the future page pickup zone pictures from a local folder (pickup.png, new.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
+echo   ui-gacha ^<folder^> [store]  Upload the future page pickup zone pictures from a local folder (pickup.png, new.png, first.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gift-grade ^<folder^> [store]  Upload the student detail gift-grade faces from a local folder (best.png, love.png, like.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   brand-marks ^<folder^> [store]  Upload the home official X and YouTube marks from a local folder (x-black.png, x-white.svg, youtube.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
