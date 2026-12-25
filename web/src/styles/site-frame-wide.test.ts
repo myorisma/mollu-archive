@@ -66,3 +66,11 @@ describe('the sidebar account place and the menu list cue', () => {
     ).toBe('thin');
   });
 });
+
+describe('the sidebar panel in forced colors', () => {
+  it('drops the drawn ground, light and dark, for the plain Canvas', () => {
+    const both = '.frame-side.panel, :root[data-theme="dark"] .frame-side.panel';
+    const rule = onlyRule(both, ['@media (width >= 64rem)', '@media (forced-colors: active)']);
+    expect([...rule]).toEqual([['background-image', 'none']]);
+  });
+});

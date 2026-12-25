@@ -23,3 +23,19 @@ describe('the design follow-ups of 2026-12-24', () => {
     ]);
   });
 });
+
+describe('the phone toggles', () => {
+  it('keeps 12px beside each word, at its own width, on /raids and the boss page', () => {
+    const phone = ['@media (width < 40rem)'];
+    const plate = onlyRule(
+      '.raid-filters .segments.is-plate, .raid-seasons .segments.is-plate',
+      phone,
+    );
+    expect(plate.get('display')).toBe('inline-flex');
+    const part = onlyRule(
+      '.raid-filters .segments.is-plate > .segment, .raid-seasons .segments.is-plate > .segment',
+      phone,
+    );
+    expect(part.get('padding-inline')).toBe('var(--space-3)');
+  });
+});

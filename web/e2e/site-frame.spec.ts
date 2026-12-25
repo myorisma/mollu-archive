@@ -1148,3 +1148,18 @@ for (const theme of ['light', 'dark'] as const) {
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
   });
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in forced colors the ${theme} sidebar drops its drawn ground, open and as the rail`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/');
+    await expect(sideOf(page)).toHaveCSS('background-image', 'none');
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await expect(sideOf(page)).toHaveCSS('background-image', 'none');
+  });
+}
