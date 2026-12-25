@@ -145,15 +145,20 @@ export function costumeFaces(student: StudentDetail): CostumeFace[] {
 export const RANKS = ['d', 'c', 'b', 'a', 's', 'ss'] as const;
 export type Rank = (typeof RANKS)[number];
 
-/**
- * The entry state of a detail opened from 학생부's grid: its "‹ 학생부" goes back to that entry, with
- * its filters and scroll place, as the browser's Back does (68.2).
- */
-export const FROM_BOOK = { fromBook: true } as const;
+/** The 학생부 entry a detail was opened from: its filters and its key, for the scroll place. */
+export type BookEntry = { key: string; search: string };
 
-/** Whether the entry's [state] says it was opened from 학생부. */
-export function openedFromBook(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && 'fromBook' in state;
+/**
+ * The entry state of a detail opened from 학생부's grid, handed on by the 폼 and costume links: its
+ * "‹ 학생부" opens the list with the same filters at the same scroll place (68.17).
+ */
+export function fromBook({ key, search }: BookEntry): { fromBook: BookEntry } {
+  return { fromBook: { key, search } };
+}
+
+/** The 학생부 entry in the entry's [state], or null when it was not opened from there. */
+export function bookEntry(state: unknown): BookEntry | null {
+  return (state as { fromBook?: BookEntry } | null)?.fromBook ?? null;
 }
 
 // The growth state (plan A2.2, 68.7) -----------------------------------------------------------

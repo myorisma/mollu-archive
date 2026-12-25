@@ -613,3 +613,86 @@ for (const width of [390, 1280, 1920]) {
     expect(await sideways(page)).toBe(0);
   });
 }
+
+// User report 2026-12-26: after a 다른 의상 the 「‹ 학생부」 went back one costume instead.
+test('「‹ 학생부」 after a costume opens the list with its filters and scroll place', async ({
+  page,
+}) => {
+  await serve(page);
+  const first = detailStudent(96_060, '히히', {
+    alts: [{ id: 96_061, name: '히히(수영복)', imageUrl: null }],
+  });
+  const second = detailStudent(96_061, '히히(수영복)', {
+    alts: [{ id: 96_060, name: '히히', imageUrl: null }],
+  });
+  for (const each of [first, second]) {
+    await page.route(`**/api/v1/students/${each.id}`, (route) => route.fulfill({ json: each }));
+  }
+  // Enough students before 히히 (by name) for the grid to scroll.
+  const students = [
+    first,
+    ...Array.from({ length: 60 }, (_, i) => ({ ...first, id: 96_100 + i, name: `학생${i}` })),
+  ];
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: true } }),
+  );
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto('/students?sort=name');
+  const card = main(page).getByRole('link', { name: '히히' });
+  await card.scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(0);
+  await card.click();
+  await main(page)
+    .getByRole('list', { name: '다른 의상' })
+    .getByRole('link', { name: '히히(수영복)' })
+    .click();
+  await expect(page).toHaveURL(/\/students\/96061$/);
+
+  await main(page).getByRole('link', { name: '학생부' }).click();
+  await expect(page).toHaveURL(/\/students\?sort=name$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+// User report 2026-12-26: the whole 전신 looked squeezed, head and feet against the frame (68.13).
+// The stubs stand for a tall student (10067) and a short one with much empty picture above (10017).
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+  [1920, 927],
+]) {
+  test(`the 전신 opens with room over the head and under the feet at ${width}`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height });
+    for (const [id, box] of [
+      [10067, { x: 100, y: 40, w: 300, h: 930, centerX: 250 }],
+      [10017, { x: 80, y: 420, w: 340, h: 540, centerX: 250 }],
+    ] as const) {
+      const student = detailStudent(id, '가나', {
+        portraitUrl: '/assets/e2e-made-up/full.svg',
+        portraitBox: box,
+        imageUrl: null,
+      });
+      await page.route(`**/api/v1/students/${id}`, (route) => route.fulfill({ json: student }));
+      await page.goto(`/students/${id}`);
+      const img = main(page).locator('.sd-zoom img');
+      await expect(img).toBeVisible();
+      // The gaps between the inside of the frame's border and the drawn box (500 × 1000 picture).
+      await expect
+        .poll(() =>
+          img.evaluate((e, { y, h }) => {
+            const frame = e.parentElement as HTMLElement;
+            const outer = frame.getBoundingClientRect();
+            const drawn = e.getBoundingClientRect();
+            const head = drawn.top + (y / 1000) * drawn.height;
+            const feet = drawn.top + ((y + h) / 1000) * drawn.height;
+            const top = outer.top + frame.clientTop;
+            return Math.floor(Math.min(head - top, top + frame.clientHeight - feet) + 0.5);
+          }, box),
+        )
+        .toBeGreaterThanOrEqual(24);
+    }
+  });
+}
