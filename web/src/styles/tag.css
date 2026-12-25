@@ -192,4 +192,9 @@
     border: 1px solid CanvasText;
     clip-path: none;
   }
+
+  /* Inside a card link the word would turn LinkText. */
+  .plate-tag.is-soon {
+    color: CanvasText;
+  }
 }

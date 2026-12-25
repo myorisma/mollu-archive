@@ -3199,6 +3199,9 @@ describe('the shared tag tones', () => {
       ['--k', 'var(--tag-soon)'],
       ['color', 'var(--tag-soon-word)'],
     ]);
+    // In forced colours the word stays CanvasText, also inside a card link (not LinkText).
+    const forced = onlyRule('.plate-tag.is-soon', ['@media (forced-colors: active)']);
+    expect([...forced]).toEqual([['color', 'canvastext']]);
     // No glyph, so the plain padding and the two shared heights.
     expect(onlyRule('.plate-tag').get('height')).toBe('22px');
     expect(onlyRule('.plate-tag.is-s').get('height')).toBe('18px');
