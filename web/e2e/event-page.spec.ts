@@ -196,3 +196,32 @@ function starPlace(page: Page) {
     };
   });
 }
+
+test('under a 40rem list the 도전과제 goal starts its own line, with no sideways scroll', async ({
+  page,
+}) => {
+  await serve(page);
+  await page.goto('/stories/events/801');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const what = `stages ${width}`;
+    // 퀘스트 1 has one armour type and a goal; 챌린지 1 has a goal of seconds and turns.
+    expect.soft(await goalOwnLine(page, '.ev-stage'), `${what}: 퀘스트 goal`).toBe(true);
+    expect.soft(await goalOwnLine(page, '.ev-challenge'), `${what}: 챌린지 goal`).toBe(true);
+    expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+  }
+});
+
+/** Whether the first [selector] row's goal sits below its first fact, alone at the line start. */
+function goalOwnLine(page: Page, selector: string) {
+  return page.evaluate((selector) => {
+    const row = document.querySelector(selector) as HTMLElement;
+    const first = row.querySelector('.ev-facts > li') as HTMLElement;
+    const goal = row.querySelector('.ev-goal') as HTMLElement;
+    const f = first.getBoundingClientRect();
+    const g = goal.getBoundingClientRect();
+    return g.top >= f.bottom - 1 && Math.abs(g.left - f.left) < 2;
+  }, selector);
+}

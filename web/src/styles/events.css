@@ -522,11 +522,25 @@
 }
 
 .ev-challenges {
+  container: challenges / inline-size;
   display: grid;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Under a 40rem list the 도전과제 goal always starts its own line (90.8); the other facts wrap. */
+@container stages (inline-size < 40rem) {
+  .ev-goal {
+    flex-basis: 100%;
+  }
+}
+
+@container challenges (inline-size < 40rem) {
+  .ev-goal {
+    flex-basis: 100%;
+  }
 }
 
 .ev-challenge {
