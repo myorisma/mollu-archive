@@ -8,6 +8,7 @@ import type {
   HomeBirthday,
   Terrain,
 } from './api';
+import type { Rim } from './components/StudentPortrait';
 import type { BandBoss } from './components/tactic/ArtBand';
 import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { type ChapterName, mainStoryLabel, mainStoryOriginal } from './scheduleText';
@@ -669,6 +670,14 @@ export function pickupBand(student: ForecastStudent): string {
   if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
   const run = student.runType === 'rerun' ? '복각' : '신규';
   return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
+}
+
+/**
+ * The portrait's kind rim on home and 미래시 (101): the student's 모집 유형, so the rim always
+ * agrees with the band word. 배포 and an unknown kind keep the default white-to-sky rim.
+ */
+export function rimOf(kind: ForecastStudent['kind']): Rim | null {
+  return kind && kind !== 'welfare' ? kind : null;
 }
 
 /** Whether [student] is a 신규 pickup: its band starts with "신규" (design standard 55.3). */

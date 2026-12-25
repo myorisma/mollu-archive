@@ -609,38 +609,6 @@
   }
 }
 
-/* The banner kind's rim (63.4 "Kind rim"): on the left portrait and on the obtained pickup's tile,
-   the frame 3px in. */
-.rr-kind-regular {
-  --rim-top: var(--rim-regular-top);
-  --rim-foot: var(--rim-regular-foot);
-}
-
-.rr-kind-limited {
-  --rim-top: var(--rim-limited-top);
-  --rim-foot: var(--rim-limited-foot);
-}
-
-.rr-kind-fes {
-  --rim-top: var(--rim-fes-top);
-  --rim-foot: var(--rim-fes-foot);
-}
-
-.rr-kind-archive {
-  --rim-top: var(--rim-archive-top);
-  --rim-foot: var(--rim-archive-foot);
-}
-
-.rr-left .portrait-pic,
-.rr-stars .portrait:has(.rr-pu) .portrait-pic {
-  background: linear-gradient(to bottom, var(--rim-top), var(--rim-foot));
-}
-
-.rr-left .portrait-frame,
-.rr-stars .portrait:has(.rr-pu) .portrait-frame {
-  inset: 3px;
-}
-
 /* Every ★3 (63.4 rework), under a dashed rule across the whole card. */
 .rr-stars {
   grid-column: 1 / -1;
@@ -1176,6 +1144,19 @@
   color: var(--ink);
   font: inherit;
   text-align: center;
+}
+
+.rr-stepper input:hover {
+  border-color: var(--line-strong);
+}
+
+.rr-stepper input:focus {
+  background: var(--paper);
+}
+
+.rr-stepper input[aria-invalid="true"] {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 6%, var(--paper));
 }
 
 /* The warnings (63.6): a row on --warn-ground with a round "!" in --warn. */

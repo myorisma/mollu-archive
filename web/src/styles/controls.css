@@ -135,8 +135,9 @@
 /* The input family (direction.md 51.2): a filled field, rounded more at the top, found by its
    --line-strong bottom edge (the fill alone is 1.12:1 on the page). Hover edges it all round; focus
    fills it with paper under the ring. Forced colors keep the transparent sides as a full edge.
-   Radios and checkboxes in a .field keep their own look. */
-.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select) {
+   Only the 내 정보 codes (.code-field) still take it: every other single-line field is an IgField
+   (51.2a), and a raw input in a .field no longer picks this look up by accident. */
+.code-field > input {
   box-sizing: border-box;
   width: 100%;
   max-width: 24rem;
@@ -150,16 +151,15 @@
   font: inherit;
 }
 
-.field
-  :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)::placeholder {
+.code-field > input::placeholder {
   color: var(--ink-muted);
 }
 
-.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):hover {
+.code-field > input:hover {
   border-color: var(--line-strong);
 }
 
-.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):focus {
+.code-field > input:focus {
   background: var(--paper);
 }
 
@@ -172,17 +172,13 @@
    turns rose too (.hint.error). Forced colors drop the shadow and keep the edge and the words. */
 /* Invalid: a rose edge all round on a faint rose fill, the message under it (.hint.error,
    .field-error) joined by aria-describedby. */
-.field
-  :is(
-    input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])),
-    select
-  )[aria-invalid="true"] {
+.code-field > input[aria-invalid="true"] {
   border-color: var(--error);
   background: color-mix(in srgb, var(--error) 6%, var(--paper));
 }
 
 /* While the name is being sent: read-only, not disabled, so it keeps the focus. */
-.field input:where(:not(.ig-field-input))[readonly] {
+.code-field > input[readonly] {
   background: var(--fog);
   color: var(--ink-muted);
 }

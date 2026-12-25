@@ -69,7 +69,7 @@ function serve() {
           }),
         ],
       }),
-    'GET /api/v1/bosses/a/gimmicks': () => Response.json({ gimmicks: [] }),
+    'GET /api/v1/bosses/a/skills': () => Response.json({ skills: [] }),
   });
 }
 

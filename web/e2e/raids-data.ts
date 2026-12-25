@@ -127,44 +127,26 @@ const FORECAST = {
   ],
 };
 
-const GIMMICKS = [
+/** Made-up boss skills of 드럼통 게 (spec 11.1 allows the real ones on the boss page only). */
+export const SKILLS = [
+  { name: '가짜 집게 공격', description: '<b:가짜 능력치>이 오르는 가짜 설명입니다.' },
   {
-    id: 1,
-    name: '그로기 게이지',
-    active: true,
-    arrowBefore: false,
-    displayOrder: 1,
-    playerAction: false,
-    studentTarget: false,
+    name: '아주 긴 가짜 스킬 이름',
+    description:
+      '여러 줄로 이어지는 가짜 설명입니다. 화면이 좁으면 줄이 바뀌고, 넓으면 두 칸으로 나뉘는지 봅니다.',
   },
-  {
-    id: 2,
-    name: '방어 자세',
-    active: true,
-    arrowBefore: false,
-    displayOrder: 2,
-    playerAction: true,
-    studentTarget: false,
-  },
-  {
-    id: 3,
-    name: '꺼진 기믹',
-    active: false,
-    arrowBefore: false,
-    displayOrder: 3,
-    playerAction: false,
-    studentTarget: false,
-  },
+  { name: '가짜 방어 자세', description: '짧은 가짜 설명' },
 ];
 
-export async function serve(page: Page): Promise<void> {
+/** [skills] for 드럼통 게: the made-up list, or null as when the text is taken down. */
+export async function serve(page: Page, skills: typeof SKILLS | null = SKILLS): Promise<void> {
   await page.clock.setFixedTime(new Date('2026-12-18T03:00:00Z'));
   await page.route('**/api/v1/seasons', (route) => route.fulfill({ json: { seasons: SEASONS } }));
   await page.route('**/api/v1/bosses', (route) => route.fulfill({ json: { bosses: BOSSES } }));
   await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: FORECAST }));
-  await page.route('**/api/v1/bosses/*/gimmicks', (route) => {
+  await page.route('**/api/v1/bosses/*/skills', (route) => {
     const key = new URL(route.request().url()).pathname.split('/')[4];
     if (!BOSSES.some((each) => each.key === key)) return route.fulfill({ status: 404, json: {} });
-    return route.fulfill({ json: { gimmicks: key === 'drum' ? GIMMICKS : [] } });
+    return route.fulfill({ json: { skills: key === 'drum' ? skills : [] } });
   });
 }
