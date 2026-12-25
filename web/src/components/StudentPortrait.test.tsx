@@ -38,6 +38,14 @@ describe('StudentPortrait', () => {
     expect(screen.getByRole('listitem').className).toBe('portrait portrait-normal');
   });
 
+  it('wears a kind rim only when given one (101)', () => {
+    renderOne({ name: '시험학생가', size: 'list', rim: 'fes' });
+    expect(screen.getByRole('listitem').className).toBe('portrait portrait-list is-rim-fes');
+    cleanup();
+    renderOne({ name: '시험학생가', rim: null });
+    expect(screen.getByRole('listitem').className).toBe('portrait portrait-normal');
+  });
+
   it('falls back to the face icon when the upper body is missing or fails', () => {
     const { card, picture } = renderOne({
       name: '시험학생가',

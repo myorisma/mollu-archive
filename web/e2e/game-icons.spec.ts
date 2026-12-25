@@ -36,10 +36,17 @@ test('the icons api names every picture, and a picture is served as png', async 
     block: { manualControl: null },
     button: { subPattern: null, okPattern: null, finalPattern: null, dangerPattern: null },
     comingSoon: { video: null, poster: null },
-    gacha: { pickup: null, new: null },
+    gacha: { pickup: null, new: null, first: null },
     // The run's students have no school yet, and no emblem row is filled.
     school: {},
     giftGrade: { best: null, love: null, like: null },
+    // The 스택 help picture has four fixed keys and no row (spec 11.1), so it always has an address.
+    stackHelp: {
+      normal: '/images/ui/stack-help/normal.png',
+      limited: '/images/ui/stack-help/limited.png',
+      normalNarrow: '/images/ui/stack-help/normal-narrow.png',
+      limitedNarrow: '/images/ui/stack-help/limited-narrow.png',
+    },
   });
 
   const picture = await request.get(`/images/${uiIconKey('terrain', 'street')}`);

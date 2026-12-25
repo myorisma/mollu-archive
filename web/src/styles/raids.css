@@ -14,8 +14,17 @@
   margin-bottom: var(--space-4);
 }
 
+/* One line, cut with "…" (the boss page's h1 carries the full name in `title`, 88.6). */
 .page .raid-title > h1 {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.raid-title > :not(h1) {
+  flex: none;
 }
 
 .raid-filters {
@@ -210,7 +219,7 @@
   min-width: 0;
 }
 
-/* Under 70rem of content one column: head, facts, 난이도, 기믹, 시즌 (88.3). */
+/* Under 70rem of content one column: head, facts, the tactic link, 보스 스킬, 시즌 (88.6). */
 @container raids (inline-size < 70rem) {
   .raid-boss {
     display: flex;
@@ -222,21 +231,9 @@
     display: contents;
   }
 
-  .raid-difficulties {
-    order: 1;
-  }
-
-  .raid-gimmicks {
-    order: 2;
-  }
-
-  .raid-seasons {
-    order: 3;
-  }
-
   /* A card is at most 50rem (rules §8). */
   .raid-side > *,
-  .raid-difficulties {
+  .raid-skills {
     max-width: 50rem;
   }
 }
@@ -246,9 +243,10 @@
   container: card-column / inline-size;
 }
 
-/* From 70rem (per docs PR 584): left 28rem (head, facts, 기믹), sticky while it fits; right one
-   column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 runs in
-   two columns of 24–50rem with a 24px gap. */
+/* From 70rem (per docs PR 584, 88.6): the back link and the title row span the width; below, left
+   28rem (head, facts, the tactic link), sticky while it fits; right (보스 스킬, 시즌) one
+   column at most 50rem, start-aligned, until the right part reaches 52rem; from there 시즌 is not
+   capped. */
 @container raids (inline-size >= 70rem) {
   .raid-boss {
     display: grid;
@@ -270,19 +268,28 @@
     top: var(--space-4);
   }
 
-  .raid-main > .raid-difficulties {
+  .raid-main > :first-child {
     margin-top: 0;
   }
 }
 
 @container raid-main (inline-size >= 52rem) {
-  .raid-main > .raid-seasons {
+  .raid-main > .raid-skills {
     max-width: none;
   }
 
-  .raid-seasons .raid-list {
-    grid-template-columns: repeat(2, minmax(24rem, 50rem));
-    gap: var(--space-5);
+  .raid-skills ul {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* The second column's first item has no hairline above it either (88.6). */
+  .raid-skills li:nth-child(2) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .raid-main > .raid-seasons {
+    max-width: none;
   }
 }
 
@@ -290,11 +297,6 @@
   --card-h: 10rem;
   max-width: none;
   margin: 0;
-}
-
-.page .raid-head h1.ig-boss-name {
-  margin: 0;
-  color: inherit;
 }
 
 .raid-facts {
@@ -311,6 +313,11 @@
   list-style: none;
 }
 
+/* The 콘텐츠 line's kind words, each with its strip piece, 12px apart (88.7). */
+.raid-inline.raid-contents {
+  gap: 12px;
+}
+
 .raid-inline > .icon-name {
   display: inline-flex;
   align-items: center;
@@ -320,22 +327,12 @@
   white-space: nowrap;
 }
 
-.raid-max {
-  gap: 4px var(--space-4);
-  white-space: nowrap;
-}
-
-.raid-max b {
-  color: var(--ink);
-}
-
 .raid-boss-tactics {
   margin: var(--space-2) 0 0 -12px;
 }
 
 /* Border box: the 50rem cap holds the surface's padding and edge too (rules §8). */
-.raid-gimmicks,
-.raid-difficulties {
+.raid-skills {
   box-sizing: border-box;
   margin-top: var(--space-5);
 }
@@ -351,72 +348,177 @@
 }
 
 .raid-seasons {
+  container: seasons / inline-size;
   margin-top: var(--space-6);
 }
 
-.raid-seasons .raid-group:first-of-type {
-  margin-top: var(--space-3);
-}
-
-.raid-gimmicks ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
+/* The 시즌 dated list (88.6 "Boss page layout"): three lines up to 46.125rem of the section, one grid
+   row under a header row from there. A forecast is the dashed --fog row, as the list's cards. */
+.raid-dated {
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
 
-/* The palette's gimmick block, read-only (rules §3: dotted). */
-.raid-gimmicks .block-gimmick {
+.raid-dated-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 8px 0 10px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.raid-dated-row:first-child,
+.raid-dated-row.is-forecast + .raid-dated-row:not(.is-forecast) {
+  border-top-color: transparent;
+}
+
+.raid-dated-row.is-forecast {
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.raid-dated-season {
   display: inline-flex;
-  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.raid-dated-kind {
+  display: inline-flex;
+}
+
+.raid-dated-terrain {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--ink);
   font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
 }
 
-/* 난이도 table: header xs Bold muted, 12% ink hairlines, 44px rows, numbers tabular (88.3). */
-.raid-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+/* Lines 2 and 3 up to 46.125rem: each run on its own line, its label before it. */
+.raid-dated-jp,
+.raid-dated-kr {
+  display: flex;
+  flex-basis: 100%;
+  align-items: baseline;
+  gap: 6px;
 }
 
-.raid-table :is(th, td) {
-  height: 2.75rem;
-  padding: 0 var(--space-2);
-  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  text-align: start;
-  white-space: nowrap;
-}
-
-.raid-table thead th {
-  height: auto;
-  padding-bottom: 6px;
-  border-top: 0;
+.raid-dated-label {
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 700;
 }
 
-.raid-table tbody th {
+.raid-dated-date {
   color: var(--ink);
   font-size: var(--size-sm);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.raid-table td {
+.raid-dated-head {
+  display: none;
+}
+
+@container seasons (inline-size >= 46.125rem) {
+  .raid-dated-head,
+  .raid-dated-row {
+    display: grid;
+    /* The widest dates fit at the minimums: a cross-year Japan run (188.5px) and a cross-year
+       forecast with 예상 (226.4px). Their sum with the padding is 46rem; the dashed forecast row's
+       two 1px borders make it 46.125rem. */
+    grid-template-columns: 8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr);
+    align-items: center;
+    gap: 0;
+    padding: 0 0 0 12px;
+  }
+
+  .raid-dated-head {
+    margin: var(--space-3) 0 6px;
+    color: var(--ink-muted);
+    font-size: var(--size-xs);
+    font-weight: 700;
+  }
+
+  .raid-dated {
+    margin-top: 0;
+  }
+
+  .raid-dated-row {
+    min-height: 44px;
+  }
+
+  .raid-dated-jp,
+  .raid-dated-kr {
+    flex-basis: auto;
+  }
+
+  /* The header row names the columns; the labels stay for a screen reader. */
+  .raid-dated-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* 보스 스킬 (88.6): name sm Bold on one line, then the text; 12% ink hairlines between. */
+.raid-skills ul {
+  display: grid;
+  column-gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.raid-skills li {
+  min-width: 0;
+  padding: var(--space-3) 0;
+}
+
+.raid-skills li:first-child {
+  padding-top: 0;
+}
+
+.raid-skills li + li {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.page .raid-skills h3 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
   font-size: var(--size-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* The facts' and the table's badges at 24px (rules §2). */
+.raid-skills p {
+  max-width: 40rem;
+  margin: var(--space-1) 0 0;
+  color: var(--text);
+  font-size: var(--size-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  /* SchaleDB writes the text's own line breaks. */
+  white-space: pre-line;
+}
+
+/* The facts' badges at 24px (rules §2). */
 .raid-boss .sd-badge {
   height: 24px;
-}
-
-.raid-check {
-  display: block;
-  color: var(--ink);
 }

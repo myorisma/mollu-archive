@@ -519,6 +519,120 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     ]);
   });
 
+  describe('the 초회 mark (spec 11.1, direction.md 103)', () => {
+    const firstCopyRecords = [
+      record({
+        banner: banner({ id: 1, recorded: true, event: EVENT }),
+        students: [copy(101, 'pickup', true), copy(7, 'other'), copy(101, 'pickup')],
+        star3Count: 3,
+      }),
+      record({
+        banner: banner({
+          id: 4,
+          recorded: true,
+          type: 'recollect',
+          stackScope: 'none',
+          pickups: [{ id: 7, name: '코토네' }],
+        }),
+        students: [copy(7, 'pickup'), copy(7, 'pickup')],
+        star3Count: 2,
+      }),
+      record({
+        banner: banner({
+          id: 6,
+          recorded: true,
+          type: 'encore',
+          stackScope: 'none',
+          pickups: [{ id: 7, name: '코토네' }],
+        }),
+        students: [copy(101, 'other'), copy(7, 'pickup')],
+        star3Count: 2,
+      }),
+    ];
+    const serveFirst = (first: string | null) =>
+      serve({
+        'GET /api/v1/me/recruitment': () =>
+          Response.json(list({ periods: [{ ...list().periods[0], records: firstCopyRecords }] })),
+        'GET /api/v1/icons': () =>
+          Response.json({
+            terrain: {},
+            type: {},
+            class: {},
+            role: {},
+            tacticRole: {},
+            card: {},
+            common: {},
+            block: {},
+            button: {},
+            spec: {},
+            startSkill: {},
+            comingSoon: {},
+            gacha: { first },
+          }),
+      });
+    const tilesOf = (id: number) => [
+      ...(document.getElementById(`record-${id}`) as HTMLElement).querySelectorAll(
+        '.rr-stars > li',
+      ),
+    ];
+    // The tile's hidden words as a reader takes them: the name, New and 초회.
+    const readOf = (tile: Element) =>
+      [...tile.querySelectorAll('.visually-hidden')].map((each) => each.textContent).join(', ');
+
+    it('marks the first copy of the pickup "{이름}, New, 초회", the later copy and others not', async () => {
+      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      await open('/me/recruitment');
+      const [first, other, second] = tilesOf(1);
+      expect(readOf(first)).toBe('학생가(수영복), New, 초회');
+      const picture = first.querySelector('.first-mark img');
+      expect(picture?.getAttribute('src')).toBe('/images/ui/gacha/first-0123456789ab.png');
+      expect(picture?.getAttribute('alt')).toBe('');
+      expect(picture?.getAttribute('aria-hidden')).toBe('true');
+      expect([picture?.getAttribute('width'), picture?.getAttribute('height')]).toEqual([
+        '22',
+        '23',
+      ]);
+      expect(first.querySelector('.first-mark')?.hasAttribute('title')).toBe(false);
+      // After New's hidden word and before Pick Up!.
+      const order = [...first.querySelectorAll('.visually-hidden, .first-mark, .rr-pu')];
+      expect(order.map((each) => each.className)).toEqual([
+        // The costume name's hidden whole name, then New's word.
+        'visually-hidden',
+        'visually-hidden',
+        'first-mark',
+        'visually-hidden',
+        'rr-pu is-text pickup-word slant',
+      ]);
+      expect(other.querySelector('.first-mark')).toBeNull();
+      expect(second.querySelector('.first-mark')).toBeNull();
+      // 리콜렉트 and 앙코르 carry it too, on the pickup's first copy only.
+      const marked = (id: number) =>
+        tilesOf(id).map((tile) => tile.querySelector('.first-mark') !== null);
+      expect(marked(4)).toEqual([true, false]);
+      expect(marked(6)).toEqual([false, true]);
+    });
+
+    it('draws our own mark when there is no picture or it fails to load', async () => {
+      serveFirst(null);
+      await open('/me/recruitment');
+      const mark = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
+      expect(mark.querySelector('img')).toBeNull();
+      expect(mark.querySelector('svg.first-mark-drawn')?.getAttribute('aria-hidden')).toBe('true');
+      expect(readOf(tilesOf(1)[0])).toBe('학생가(수영복), New, 초회');
+      cleanup();
+
+      serveFirst('/images/ui/gacha/first-0123456789ab.png');
+      await open('/me/recruitment');
+      const picture = tilesOf(1)[0].querySelector('.first-mark img') as HTMLElement;
+      await act(async () => {
+        fireEvent.error(picture);
+      });
+      const failed = tilesOf(1)[0].querySelector('.first-mark') as HTMLElement;
+      expect(failed.querySelector('img')).toBeNull();
+      expect(failed.querySelector('svg.first-mark-drawn')).not.toBeNull();
+    });
+  });
+
   it('shows each ★3 copy as its own portrait in the saved order, with Pick Up! and no ×n (85.3)', async () => {
     serveCards();
     await open('/me/recruitment');
@@ -542,10 +656,13 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
     expect(card.querySelector('.rr-count-badge')).toBeNull();
     // No 픽업 / 픽업 외 band any more.
     expect(card.querySelector('.portrait-badge')).toBeNull();
-    // The left portrait wears the banner kind's rim.
-    expect(card.querySelector('.rr-left')?.closest('.rr-card')?.classList).toContain(
-      'rr-kind-regular',
-    );
+    // The left portrait and the pickup's tile wear the banner kind's rim; the other copies do not.
+    expect(card.querySelector('.rr-left')?.classList).toContain('is-rim-regular');
+    expect(items.map((item) => item.className.includes('is-rim-regular'))).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
   it('draws no 픽업 word in the scope colour on a record with no scope (QA: 3.55:1)', async () => {
@@ -1166,7 +1283,7 @@ describe('the form', () => {
     expect(optionNames()).toEqual(['두폼가이 배너 픽업']);
     await click(screen.getByRole('option'));
     await add('두폼가');
-    const chosen = screen.getAllByRole('button', { name: '두폼가 New, 한 명 빼기' });
+    const chosen = screen.getAllByRole('button', { name: /^두폼가 New( 초회)?, 한 명 빼기$/ });
     expect(chosen.map((tile) => tile.closest('li')?.className)).toEqual([
       'rr-pick rr-spick-pickup',
       'rr-pick rr-spick-pickup',
@@ -1314,7 +1431,8 @@ describe('the form, after review', () => {
     await type('청휘석', '1');
     await add('코토네');
     const chosen = () =>
-      screen.getByRole('button', { name: /^코토네( New)?, 한 명 빼기$/ }).closest('li')?.className;
+      screen.getByRole('button', { name: /^코토네( New)?( 초회)?, 한 명 빼기$/ }).closest('li')
+        ?.className;
     expect(chosen()).toContain('rr-spick-pickup');
     await click(screen.getByRole('button', { name: '바꾸기' }));
     await click(screen.getAllByRole('radio')[2]);
@@ -1648,7 +1766,9 @@ describe('the form, live (63.6)', () => {
     });
     await open('/me/recruitment/1');
     // Only 코토네, another banner's pickup: this banner's pickup was not obtained (k = 0).
-    await click(screen.getByRole('button', { name: /^학생가\(수영복\)( New)?, 한 명 빼기$/ }));
+    await click(
+      screen.getByRole('button', { name: /^학생가\(수영복\)( New)?( 초회)?, 한 명 빼기$/ }),
+    );
     await add('코토네');
     const result = document.querySelector('.rr-result-box');
     expect(result?.textContent).toContain('픽업 못 얻음');
@@ -2207,5 +2327,97 @@ describe('직접 고치기 (78.2)', () => {
     release();
     await act(() => settle());
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('the 스택 help picture (spec 11.1, 94.2)', () => {
+  const STACK_HELP = {
+    normal: '/images/ui/stack-help/normal.png',
+    limited: '/images/ui/stack-help/limited.png',
+    normalNarrow: '/images/ui/stack-help/normal-narrow.png',
+    limitedNarrow: '/images/ui/stack-help/limited-narrow.png',
+  };
+  const icons = (stackHelp: Partial<typeof STACK_HELP>) => ({
+    terrain: {},
+    type: {},
+    role: {},
+    spec: {},
+    startSkill: {},
+    tacticRole: {},
+    card: {},
+    common: {},
+    block: {},
+    button: {},
+    comingSoon: {},
+    gacha: {},
+    school: {},
+    giftGrade: {},
+    stackHelp,
+  });
+  const NAME = '게임 모집 화면의 스택 막대: 말풍선 숫자가 스택';
+
+  async function openHelp(scope: 'regular' | 'special', stackHelp: Partial<typeof STACK_HELP>) {
+    const page = recordPage({
+      banner: banner({ id: 1, recorded: true, stackScope: scope }),
+    });
+    serve({
+      'GET /api/v1/icons': () => Response.json(icons(stackHelp)),
+      'GET /api/v1/me/recruitment/records/1': () => Response.json(page),
+    });
+    await open('/me/recruitment/1');
+    await click(screen.getByRole('button', { name: '스택 도움말' }));
+    return screen.getByRole('note');
+  }
+
+  it('gives 통상 its wide and narrow pictures, lazy, at their natural sizes', async () => {
+    const bubble = await openHelp('regular', STACK_HELP);
+    const pictures = [...bubble.querySelectorAll('img')];
+    expect(pictures.map((each) => each.getAttribute('src'))).toEqual([
+      STACK_HELP.normal,
+      STACK_HELP.normalNarrow,
+    ]);
+    expect(pictures.map((each) => each.className)).toEqual([
+      'rr-stack-help-wide',
+      'rr-stack-help-narrow',
+    ]);
+    expect(
+      pictures.map((each) => [each.getAttribute('width'), each.getAttribute('height')]),
+    ).toEqual([
+      ['425', '111'],
+      ['315', '80'],
+    ]);
+    for (const each of pictures) {
+      expect(each.getAttribute('loading')).toBe('lazy');
+      expect(each.getAttribute('alt')).toBe(NAME);
+    }
+    // The drawn gauge is only the fallback.
+    expect(bubble.querySelector('.rr-stack-picture')).toBeNull();
+  });
+
+  it('gives 한정 its own pair', async () => {
+    const bubble = await openHelp('special', STACK_HELP);
+    expect([...bubble.querySelectorAll('img')].map((each) => each.getAttribute('src'))).toEqual([
+      STACK_HELP.limited,
+      STACK_HELP.limitedNarrow,
+    ]);
+  });
+
+  it('draws the gauge when a picture fails to load', async () => {
+    const bubble = await openHelp('regular', STACK_HELP);
+    await act(async () => {
+      fireEvent.error(bubble.querySelector('.rr-stack-help-narrow') as HTMLElement);
+    });
+    expect(bubble.querySelector('img')).toBeNull();
+    expect(within(bubble).getByRole('img', { name: NAME }).className).toBe(
+      'rr-stack-picture is-regular',
+    );
+  });
+
+  it('draws the gauge while the pictures have no address (taken down)', async () => {
+    const bubble = await openHelp('special', {});
+    expect(bubble.querySelector('img')).toBeNull();
+    expect(within(bubble).getByRole('img', { name: NAME }).className).toBe(
+      'rr-stack-picture is-special',
+    );
   });
 });

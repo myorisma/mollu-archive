@@ -2,6 +2,7 @@ package mollu.archive.basedata
 
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
+import mollu.archive.assets.AssetPrefixes
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.DetailPictureKind
@@ -38,7 +39,11 @@ class IconsController(
     )
     fun icons(): IconsResponse {
         val school = DetailPictureKind.SCHOOL
-        val takenDown = AssetTakedown.takenDownOf(dsl, UiIconKind.entries.map { it.prefix } + school.prefix)
+        val takenDown =
+            AssetTakedown.takenDownOf(
+                dsl,
+                UiIconKind.entries.map { it.prefix } + school.prefix + AssetPrefixes.UI_STACK_HELP,
+            )
         // Every school a student has or a picture row names; null without a shown picture.
         val emblems =
             dsl
@@ -61,6 +66,15 @@ class IconsController(
                 val kind = UiIconKind.of(r.kind!!)
                 val shown = kind != null && kind.prefix !in takenDown && !r.takenDown!!
                 (r.kind!! to r.code!!) to if (shown) assets.urlOf(r.storageKey) else null
+            }
+
+        // Fixed keys with no row (spec 11.1): a file not uploaded yet answers 404, and the screen
+        // draws its own gauge.
+        fun stackHelp(name: String) =
+            if (AssetPrefixes.UI_STACK_HELP in takenDown) {
+                null
+            } else {
+                assets.urlOf("${AssetPrefixes.UI_STACK_HELP}$name.png")
             }
 
         fun url(
@@ -129,12 +143,20 @@ class IconsController(
                 GachaIcons(
                     pickup = url(UiIconKind.GACHA, "pickup"),
                     new = url(UiIconKind.GACHA, "new"),
+                    first = url(UiIconKind.GACHA, "first"),
                 ),
             giftGrade =
                 GiftGradeIcons(
                     best = url(UiIconKind.GIFT_GRADE, "best"),
                     love = url(UiIconKind.GIFT_GRADE, "love"),
                     like = url(UiIconKind.GIFT_GRADE, "like"),
+                ),
+            stackHelp =
+                StackHelpIcons(
+                    normal = stackHelp("normal"),
+                    limited = stackHelp("limited"),
+                    normalNarrow = stackHelp("normal-narrow"),
+                    limitedNarrow = stackHelp("limited-narrow"),
                 ),
         )
     }
@@ -173,6 +195,8 @@ data class IconsResponse(
     val school: Map<String, String?>,
     /** The favourite gifts' grade faces, best to like (design standard 68.8). */
     val giftGrade: GiftGradeIcons,
+    /** The 모집 기록 form's 스택 help pictures, 통상 and 한정, wide and narrow (spec 11.1, design standard 94.2). */
+    val stackHelp: StackHelpIcons,
 )
 
 data class TerrainIcons(
@@ -268,6 +292,8 @@ data class GachaIcons(
     val pickup: String?,
     /** "New", the sticker on a 신규 pickup student; the text "New" when it is null or fails. */
     val new: String?,
+    /** 초회, the mark on a pickup's first copy in 내 모집 기록; a drawn mark when it is null or fails. */
+    val first: String?,
 )
 
 /** The three gift-grade faces: each is null without a picture or under a takedown. */
@@ -275,4 +301,20 @@ data class GiftGradeIcons(
     val best: String?,
     val love: String?,
     val like: String?,
+)
+
+/**
+ * The 스택 help pictures (spec 11.1 "Exception: the 스택 help picture"): fixed keys under
+ * `ui/stack-help/`, null while the prefix is taken down. A file not uploaded yet still has its
+ * address; the screen draws its own gauge when the picture fails to load.
+ */
+data class StackHelpIcons(
+    /** 통상, for a bubble whose content is 21.5rem or wider. */
+    val normal: String?,
+    /** 한정, wide. */
+    val limited: String?,
+    /** 통상, narrow, with larger labels. */
+    val normalNarrow: String?,
+    /** 한정, narrow. */
+    val limitedNarrow: String?,
 )

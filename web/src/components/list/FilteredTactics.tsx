@@ -71,13 +71,14 @@ export function FilteredTactics({
   failedWords,
   plainEmpty,
   reloadOnShow = false,
+  focusHeading = false,
 }: {
   screen: ListScreen;
   /** The h1's words, also the document title's. */
   heading: string;
   /** At the h1's line end: the list's "작성". */
   headEnd?: ReactNode;
-  /** Under the head: My tactics' "택틱을 삭제했습니다.". */
+  /** Under the head: My tactics' suspension notice. */
   notice?: ReactNode;
   member: boolean;
   /** Holds the request (the list's liked link while the account loads). */
@@ -88,6 +89,8 @@ export function FilteredTactics({
   plainEmpty: (filter: ListFilter) => ReactNode;
   /** Asks again when the browser brings the page back as it left it (its back/forward cache). */
   reloadOnShow?: boolean;
+  /** Takes the focus to the h1 on the first draw: My tactics after a delete (direction.md 65.4). */
+  focusHeading?: boolean;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -104,6 +107,10 @@ export function FilteredTactics({
   const narrow = useMediaQuery(NARROW);
   const heading = useRef<HTMLHeadingElement>(null);
   useArrivalFocus(heading);
+  const firstFocus = useRef(focusHeading);
+  useEffect(() => {
+    if (firstFocus.current) heading.current?.focus();
+  }, []);
 
   // What the panel shows: the address's conditions, or the change just applied ahead of them.
   const [draft, setDraft] = useState(applied);
@@ -144,6 +151,9 @@ export function FilteredTactics({
   );
 
   const [data, setData] = useState<DataState>({ status: 'loading' });
+  // Counts the presses of the conditions' 다시 불러오기.
+  const [dataLoads, setDataLoads] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dataLoads asks again
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -164,7 +174,7 @@ export function FilteredTactics({
         if (!signal.aborted) setData({ status: 'failed', error });
       });
     return () => controller.abort();
-  }, []);
+  }, [dataLoads]);
 
   const ready = data.status === 'loaded';
   const filterData = ready ? data.data : NO_DATA;
@@ -262,6 +272,9 @@ export function FilteredTactics({
         ? answer.list
         : null;
   const refused = current?.status === 'failed' && hasCode(current.error, 'invalidFilter');
+  // The list's own failure that 조건 초기화 cannot answer (the conditions' button then asks both).
+  const listFailed = current?.status === 'failed' && !refused;
+  const bothFailed = listFailed && data.status === 'failed';
   const sortChange = (sort: string, move: boolean) =>
     change({ ...draft, sort }, move ? 'sort' : undefined);
   // From the change to the drawn answer (direction.md 39.2); the first load has its own words.
@@ -285,9 +298,25 @@ export function FilteredTactics({
         </p>
       )}
       {data.status === 'failed' && (
-        <p role="alert" className="error">
-          {errorMessage(data.error, '조건 목록을 불러오지 못했습니다.')}
-        </p>
+        <div className="list-failed">
+          <p role="alert" className="error">
+            {errorMessage(data.error, '조건 목록을 불러오지 못했습니다.')}
+          </p>
+          <p>
+            <ReloadButton
+              onPress={() => {
+                // Both loads failed: one button asks for both.
+                if (listFailed) {
+                  setAnswer(null);
+                  setReloads((count) => count + 1);
+                }
+                setData({ status: 'loading' });
+                setDataLoads((count) => count + 1);
+                heading.current?.focus();
+              }}
+            />
+          </p>
+        </div>
       )}
       {/* Drawn at once, its pickers off until the students and bosses come, so the cards below
           do not drop (direction.md 5.9 "While waiting"). */}
@@ -336,17 +365,28 @@ export function FilteredTactics({
           <p role="alert" className="error">
             {refused ? errorMessage(current.error) : errorMessage(current.error, failedWords)}
           </p>
-          {refused && (
+          {/* Both loads failed: the conditions' button above asks for both. */}
+          {!bothFailed && (
             <p>
-              {/* On even when the panel could read nothing of the address. */}
-              <button
-                type="button"
-                className="text-action text-action-danger"
-                onClick={() => change(clearConditions(draft))}
-              >
-                <span aria-hidden="true">×</span>
-                조건 초기화
-              </button>
+              {refused ? (
+                // On even when the panel could read nothing of the address.
+                <button
+                  type="button"
+                  className="text-action text-action-danger"
+                  onClick={() => change(clearConditions(draft))}
+                >
+                  <span aria-hidden="true">×</span>
+                  조건 초기화
+                </button>
+              ) : (
+                <ReloadButton
+                  onPress={() => {
+                    setAnswer(null);
+                    setReloads((count) => count + 1);
+                    heading.current?.focus();
+                  }}
+                />
+              )}
             </p>
           )}
         </div>
@@ -396,5 +436,14 @@ export function FilteredTactics({
           : ''}
       </p>
     </div>
+  );
+}
+
+/** A load error's way out (rules.md §12): ask again. */
+function ReloadButton({ onPress }: { onPress: () => void }) {
+  return (
+    <button type="button" className="text-action" onClick={onPress}>
+      다시 불러오기
+    </button>
   );
 }

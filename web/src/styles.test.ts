@@ -512,9 +512,6 @@ describe('the type', () => {
       '.home-pickups-title: 13px',
       '.home-chip: 13px',
       '.home-story-original: 11px',
-      // The 링크 owner's name, 13px Bold like its links (direction.md 74.1).
-      '.home-links-name: 13px',
-      '.home-links a: 13px',
       '@container home (inline-size < 60rem) .home-hero.is-scene .home-hero-run: 13px',
       // The My tactics card's display words, the game's difficulty card at size 작게 2 (direction.md
       // 5.8 "내 택틱"): the faint boss name, the boss and the difficulty, the party count's number,
@@ -583,7 +580,6 @@ describe('the type', () => {
       '.lock-chip: var(--size-2xs)',
       // The tag's name under the student's name on a palette step-tag row (direction.md 36.3).
       '.pal-ex-tag-name: var(--size-2xs)',
-      '.palette-note: var(--size-2xs)',
       // The steps header's count and the digit keys' plates (direction.md 29.8).
       '.steps-count: var(--size-2xs)',
       // The steps header's key hint caps, so the adders and the hint keep one row at 320 (57.2).
@@ -591,11 +587,9 @@ describe('the type', () => {
       '.keys-menu-list kbd, .pal-key: var(--size-2xs)',
       // The card picture slot's paste hint and its line for a picture not stored yet, inside the
       // 3.75rem slot (direction.md 3.3, 32.10).
-      '.picture-hint: var(--size-2xs)',
       '.picture-pending: var(--size-2xs)',
       // The home's small lines: the hero's tag, the 예상 mark, the pickup run and costume, the main
-      // story's date and link, the birthday tiles' three lines and the link countries (direction.md
-      // 62.2–62.9).
+      // story's date and link and the birthday tiles' three lines (direction.md 62.2–62.8).
       '.home-pickup-line small: var(--size-2xs)',
       '.home-chip small: var(--size-2xs)',
       // The 메인 스토리 plate's part and the 공지 게시판 link (direction.md 71.4, 71.5).
@@ -612,7 +606,6 @@ describe('the type', () => {
       '.home-note-sub: var(--size-2xs)',
       '.home-birthdays .portrait-name: var(--size-2xs)',
       '.birthday-date, .birthday-dday, .birthday-today: var(--size-2xs)',
-      '.home-links dt: var(--size-2xs)',
       // The list's notes under its rows and a phone's picked conditions (direction.md 5.9).
       '.filter-note: var(--size-2xs)',
       '.cond: var(--size-2xs)',
@@ -787,10 +780,12 @@ describe('the student faces', () => {
     // (direction.md 5.9 "Liked and not liked"), and the locked editor's 퍼펙트 적용 switch, which
     // holds no face (5.8 "Locked editor"); and the faces of 내 학생's 미보유 cards, grey by the
     // user's decision (67.2), with the drawn shape that stands in for a missing picture; and a new
-    // face the Mollulog preview leaves out, as a 미보유 card (93.4). Nothing else, and no other face.
+    // face the Mollulog preview leaves out, as a 미보유 card (93.4); and a not-owned student in the
+    // event page's bonus lists, the same look (90.3, user 2026-12-24). Nothing else, and no other face.
     expect(declarationsNamed('filter', (value) => value.includes('grayscale'))).toEqual([
       '.editor-lock.is-locked .growth-switch: grayscale(1)',
       '.mine-likes:not(.is-liked) .like-heart: grayscale(1) brightness(0.8)',
+      '.portrait.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-card.is-missing :is(.portrait-face, .portrait-image, .portrait-shape): grayscale(1) contrast(0.85)',
       '.mys-import-face:has(> input:not(:checked)) .mys-import-face-pic: grayscale(1) contrast(0.85)',
     ]);
@@ -922,6 +917,8 @@ describe('the formation card (direction.md 27 "편성 card at 80%")', () => {
     expect(units).toEqual([
       '.fcard-card, .fcard-over --fc-cw: 1cqw',
       '.fcard-card, .fcard-over --fc-ch: 1cqh',
+      // The editor's phone cards, a quarter of their board's own width (never zoomed; F9).
+      '.party-setup :where(.fgroup, .fcard, .fcard-empty) --fc-w: clamp(3.75rem, calc((100cqi - 38px) / 4), 5.9rem)',
       // The 명함's name, a share of its card's content box (direction.md 5.10b "Name fit").
       '.namecard-name font-size: min(var(--size-lg), (100cqi - 32px) / 17)',
       // The home's hero, shares of the home's content width (direction.md 62.2).
@@ -1036,12 +1033,12 @@ describe('the 시작 체력 fields (direction.md 27, 32.9)', () => {
     expect(field.get('font-variant-numeric')).toBe('tabular-nums');
   });
 
-  it('are underlines, sky 2px on focus, red with a faint fill while empty (Q28 가)', () => {
+  it('are underlines, 2px --focus on focus (never sky), red with a faint fill while empty (Q28 가)', () => {
     const field = onlyRule('.start-hp-input');
     expect(field.get('border')).toBe('0');
     expect(field.get('border-bottom')).toBe('1.5px solid var(--line-strong)');
     expect(field.get('background')).toBe('transparent');
-    expect(onlyRule('.start-hp-input:focus').get('border-bottom')).toBe('2px solid var(--sky)');
+    expect(onlyRule('.start-hp-input:focus').get('border-bottom')).toBe('2px solid var(--focus)');
     const empty = onlyRule('.start-hp-input.is-wanted');
     expect(empty.get('border-bottom')).toBe('2px solid var(--error)');
     expect(empty.get('background')).toContain('var(--error)');
@@ -1104,13 +1101,20 @@ describe('the framed plate (direction.md 4.2 "Frame spacing")', () => {
     expect(badge.get('left')).toBe('2px');
   });
 
-  it('keeps the plate line under the float shadow of a lifted block', () => {
-    const lifted = onlyRule(
-      '.block.is-framed.has-tools:is(:focus-within, .is-chosen):not([data-drag-source])',
-    );
-    expect(lifted.get('box-shadow')).toBe(
-      'var(--shadow-float), inset 0 0 0 1.5px var(--plate-line)',
-    );
+  it('answers a hover in colour only: no lift and no float shadow on a block with tools (G19)', () => {
+    const tools = RULES.filter((rule) => /\.block(\.[-\w]+)*\.has-tools/.test(rule.selector));
+    expect(tools.length).toBeGreaterThan(0);
+    for (const rule of tools) {
+      expect(rule.declarations.has('transform'), rule.selector).toBe(false);
+      expect(rule.declarations.get('box-shadow') ?? '', rule.selector).not.toContain(
+        '--shadow-float',
+      );
+    }
+    expect(
+      onlyRule('.block.has-tools:hover:not([data-drag-source])', ['@media (hover: hover)']).get(
+        '--plate-line',
+      ),
+    ).toBe('var(--ink)');
   });
 
   it('lets the press cover the whole plate, its right padding too', () => {
@@ -1586,9 +1590,12 @@ describe('text centring without nudges (direction.md 3.5)', () => {
       'round(1.7em, 1px)',
     );
     expect(onlyRule('.read-band .ig-boss-name').get('line-height')).toBe('round(up, 1.15em, 1px)');
+    // The same em rule on the phone (18px: 21px), not a 1.15 line (20.7px) again.
     expect(
-      onlyRule('.read-band .ig-boss-name', ['@media (width < 40rem)']).get('line-height'),
-    ).toBe('1.15');
+      RULES.filter((rule) => rule.selector === '.read-band .ig-boss-name').map(
+        (rule) => rule.within,
+      ),
+    ).toEqual([[]]);
     expect(onlyRule('.mine-link .ig-meta', ['@media (width < 40rem)']).get('line-height')).toBe(
       'round(down, 1.5em, 1px)',
     );
@@ -1663,7 +1670,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
 
   it('lift the bottom-heavy picture 1px inside its box on the card line 3 and the filter segments', () => {
     const lift = onlyRule(
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     );
     expect(Object.fromEntries(lift)).toEqual({ 'mask-position': LIFT });
   });
@@ -1677,7 +1684,7 @@ describe('the terrain pictures beside words (direction.md 3.4)', () => {
   it('lift it nowhere else: not 미래시, the pick buttons, TerrainName, the type icons or the hearts', () => {
     const lifted = RULES.filter((rule) => rule.declarations.get('mask-position') === LIFT);
     expect(lifted.map((rule) => rule.selector)).toEqual([
-      '.ig-meta .ig-terrain .game-icon.terrain-icon, .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
+      '.ig-meta .ig-terrain .game-icon.terrain-icon, .filter .segments.is-plate .game-icon.terrain-icon:not(.is-xl)',
     ]);
     expect(onlyRule('.game-icon').get('mask-position')).toBe('center');
     for (const rule of RULES.filter((each) =>
@@ -2139,6 +2146,52 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
     );
     expect(loose).toEqual([]);
   });
+
+  // A border would add 2px to the 44px "×" and the 36px button inside (list.spec measures it).
+  // An outline, not an inset shadow: forced colors drop shadows, and a child's ground covers them.
+  it('draws the picked and condition chips’ 1px edge inside their height (C7)', () => {
+    for (const selector of ['.picked', '.cond']) {
+      const rule = onlyRule(selector);
+      expect(rule.get('outline'), selector).toBe('1px solid var(--line-strong)');
+      expect(rule.get('outline-offset'), selector).toBe('-1px');
+      expect(rule.has('box-shadow'), selector).toBe(false);
+      expect(rule.has('border'), selector).toBe(false);
+    }
+  });
+
+  // Shows on the panel surface and on the 내 학생 sheet foot (paper; mist in dark), both themes.
+  it('grounds the reset hover with --field, not the paper it can sit on', () => {
+    expect(onlyRule('.filter-reset:hover').get('background')).toBe('var(--field)');
+  });
+
+  it("puts a student row's name on the first 44px line's middle by layout, not padding (D5)", () => {
+    const label = onlyRule('.filter-section > .filter-label');
+    expect(Object.fromEntries(label)).toEqual({
+      display: 'flex',
+      'align-items': 'center',
+      'min-height': '2.75rem',
+    });
+    expect(onlyRule('.filter-fold .filter-section > .filter-label').get('min-height')).toBe('0');
+  });
+
+  it('gives every box of the phone fold the whole row, 난이도 too (F5)', () => {
+    expect(onlyRule('.filter-fold .filter-row').get('grid-template-columns')).toBe(
+      'minmax(0, 1fr)',
+    );
+  });
+
+  it("keeps the picked chip's star line in the filter's file, under its own container (G18)", () => {
+    const narrow = ['@container filter-picks (width < 22rem)'];
+    expect(onlyRule('.picked .star-pick', narrow).get('grid-row')).toBe('2');
+    expect(onlyRule('.filter-picks').get('container')).toBe('filter-picks / inline-size');
+    const late = readFileSync(join(import.meta.dirname, 'styles/late-additions.css'), 'utf8');
+    expect(late).not.toMatch(/picked|filter-picks|star-pick/);
+  });
+
+  it('pushes 초기화 to the end of the 상세 조건 row only, not in a sheet foot (E6)', () => {
+    expect(onlyRule('.filter-reset').has('margin-inline-start')).toBe(false);
+    expect(onlyRule('.filter-detail-bar > .filter-reset').get('margin-inline-start')).toBe('auto');
+  });
 });
 
 describe('the editor card memo on a stacked card (direction.md 32.8 T4, Q23; 32.10)', () => {
@@ -2241,18 +2294,6 @@ describe('the footer name and links (direction.md 5.6)', () => {
       '2px',
       '2px',
     ]);
-  });
-});
-
-describe('block lift under reduced motion', () => {
-  it('keeps the lift of the chosen or hovered step block (design doc 317)', () => {
-    const flat = RULES.filter(
-      (rule) =>
-        rule.within.some((w) => w === '@media (prefers-reduced-motion: reduce)') &&
-        /\.block\.has-tools/.test(rule.selector) &&
-        rule.declarations.get('transform') === 'none',
-    );
-    expect(flat.map((rule) => rule.selector)).toEqual([]);
   });
 });
 
@@ -2569,9 +2610,7 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('draws a field 44px, 10px 10px 4px 4px round, filled, with only its bottom edge at rest', () => {
-    const field = onlyRule(
-      '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)',
-    );
+    const field = onlyRule('.code-field > input');
     expect(
       ['min-height', 'border', 'border-bottom-color', 'border-radius', 'background', 'color'].map(
         (name) => field.get(name),
@@ -2584,11 +2623,7 @@ describe('the input family (direction.md 51.2)', () => {
       'var(--field)',
       'var(--ink)',
     ]);
-    expect(
-      onlyRule(
-        '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)::placeholder',
-      ).get('color'),
-    ).toBe('var(--ink-muted)');
+    expect(onlyRule('.code-field > input::placeholder').get('color')).toBe('var(--ink-muted)');
     // The old rules that drew a paper box in a full --line-strong edge are gone.
     for (const selector of ['.field input', '.field select, .field textarea']) {
       expect(RULES.some((rule) => rule.selector === selector)).toBe(false);
@@ -2596,22 +2631,14 @@ describe('the input family (direction.md 51.2)', () => {
   });
 
   it('edges the whole field on hover, fills it with paper on focus', () => {
-    expect(
-      onlyRule(
-        '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):hover',
-      ).get('border-color'),
-    ).toBe('var(--line-strong)');
-    const focus = onlyRule(
-      '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select):focus',
-    );
+    expect(onlyRule('.code-field > input:hover').get('border-color')).toBe('var(--line-strong)');
+    const focus = onlyRule('.code-field > input:focus');
     expect(focus.get('background')).toBe('var(--paper)');
     expect(onlyRule('.field :focus-visible').get('outline-offset')).toBe('1px');
   });
 
   it('turns an invalid field rose all round, on a 6% rose fill', () => {
-    const invalid = onlyRule(
-      '.field :is(input:where(:not(.ig-field-input, [type="radio"], [type="checkbox"])), select)[aria-invalid="true"]',
-    );
+    const invalid = onlyRule('.code-field > input[aria-invalid="true"]');
     expect([invalid.get('border-color'), invalid.get('background')]).toEqual([
       'var(--error)',
       'color-mix(in srgb, var(--error) 6%, var(--paper))',
@@ -2882,16 +2909,13 @@ describe('the links (direction.md 51.2b)', () => {
     expect(onlyRule('a:hover').get('color')).toBe('var(--link-hover)');
   });
 
-  it('underline nothing but the two states: the logout being sent and the editor problems', () => {
+  it('underline nothing but the logout being sent', () => {
     const underlined = RULES.filter((rule) =>
       [...rule.declarations].some(
         ([name, value]) => name.startsWith('text-decoration') && value.includes('underline'),
       ),
     ).map((rule) => rule.selector);
-    expect(underlined).toEqual([
-      '.editor-state .problems',
-      '.frame-foot .link-button[aria-disabled="true"]',
-    ]);
+    expect(underlined).toEqual(['.frame-foot .link-button[aria-disabled="true"]']);
   });
 
   it('draw the external-link icon at the text size, 4px before the words', () => {
@@ -3135,10 +3159,47 @@ describe('the shared tag tones', () => {
     expect(tokens('light').get('--rim-fes-top')).toBe('#fff3b0');
     expect(tokens('dark').get('--rim-fes-foot')).toBe('#b38c00');
     expect(
-      onlyRule('.rr-left .portrait-frame, .rr-stars .portrait:has(.rr-pu) .portrait-frame').get(
-        'inset',
-      ),
+      onlyRule(
+        '.portrait:is(.is-rim-regular, .is-rim-limited, .is-rim-fes, .is-rim-archive) .portrait-frame',
+      ).get('inset'),
     ).toBe('3px');
+  });
+
+  // 101 B: on a rimmed portrait the band sits 3px inside the rim, so the rim shows on all four sides.
+  it('keeps the band of a rimmed portrait 3px inside its rim (101)', () => {
+    expect(onlyRule('.portrait.is-rim-limited').get('--rim-top')).toBe('var(--rim-limited-top)');
+    const band = onlyRule(
+      '.portrait:is(.is-rim-regular, .is-rim-limited, .is-rim-fes, .is-rim-archive) .portrait-badge',
+    );
+    expect([band.get('left'), band.get('right'), band.get('bottom')]).toEqual([
+      '3px',
+      '3px',
+      'calc(5px + 2 * 1.25 * var(--size-2xs) + 3px)',
+    ]);
+  });
+
+  // 예정 (user 2026-12-25, "A 진한 태그", no glyph): the one solid state tag, the ink turned over.
+  it('draws 예정 as the ink turned over, the word at 9.6:1 or more', () => {
+    for (const [theme, plate, word] of [
+      ['light', '#2d4664', '#ffffff'],
+      ['dark', '#e5e8f3', '#0b1a2e'],
+    ] as const) {
+      expect(tokens(theme).get('--tag-soon')).toBe(plate);
+      expect(tokens(theme).get('--tag-soon-word')).toBe(word);
+      expect(contrast(word, plate), theme).toBeGreaterThanOrEqual(9.6);
+    }
+    expect(FALLBACK.get('--tag-soon')).toBe('#2d4664');
+    expect(FALLBACK.get('--tag-soon-word')).toBe('#ffffff');
+    expect([...onlyRule('.plate-tag.is-soon')]).toEqual([
+      ['--k', 'var(--tag-soon)'],
+      ['color', 'var(--tag-soon-word)'],
+    ]);
+    // In forced colours the word stays CanvasText, also inside a card link (not LinkText).
+    const forced = onlyRule('.plate-tag.is-soon', ['@media (forced-colors: active)']);
+    expect([...forced]).toEqual([['color', 'canvastext']]);
+    // No glyph, so the plain padding and the two shared heights.
+    expect(onlyRule('.plate-tag').get('height')).toBe('22px');
+    expect(onlyRule('.plate-tag.is-s').get('height')).toBe('18px');
   });
 
   it('draws the regular tone and gives a tag without a glyph no notch', () => {
@@ -3387,6 +3448,16 @@ describe('the design follow-ups of 2026-12-24', () => {
     ).toBe('0');
   });
 
+  it("lays the boss page's dated list out as a grid from 46.125rem, at design's column minimums (PR 504)", () => {
+    const grid = onlyRule('.raid-dated-head, .raid-dated-row', [
+      '@container seasons (inline-size >= 46.125rem)',
+    ]);
+    expect([grid.get('display'), grid.get('grid-template-columns')]).toEqual([
+      'grid',
+      '8.5rem 4.5rem 6rem minmax(12rem, 1fr) minmax(14.25rem, 1.15fr)',
+    ]);
+  });
+
   it('never hides the 「회」 unit of a pull field (after PR 425)', () => {
     const hidden = RULES.filter(
       (rule) => rule.selector.includes('.rr-unit') && rule.declarations.get('display') === 'none',
@@ -3400,6 +3471,152 @@ describe('the design follow-ups of 2026-12-24', () => {
         'display',
       ),
     ).toBe('none');
+  });
+});
+
+describe('the home 현재 픽업 band’s scroll cue (the wide tables’ cue, direction.md 67.2)', () => {
+  it('moves the flush margins to the cue box, so its shades sit at the panel’s inner edges', () => {
+    const cue = onlyRule('.home-pickups-cue');
+    expect(cue.get('position')).toBe('relative');
+    expect(cue.get('isolation')).toBe('isolate');
+    expect(cue.get('margin')).toBe('0 -16px');
+    expect(onlyRule('.home-pickups-scroll').has('margin')).toBe(false);
+    const wide = ['@container home (inline-size >= 60rem)'];
+    expect(onlyRule('.home-pickups-cue', wide).get('margin-bottom')).toBe('-16px');
+    expect(
+      RULES.some(
+        (rule) =>
+          rule.selector === '.home-pickups-scroll' &&
+          rule.within.join('\n') === wide.join('\n') &&
+          rule.declarations.has('margin-bottom'),
+      ),
+    ).toBe(false);
+    expect(onlyRule('.home-pickups-scroll').get('scroll-padding-inline')).toBe('1.5rem 2rem');
+  });
+
+  it('shades each side with hidden portraits above the scroll bar, with no end line', () => {
+    const both = onlyRule('.home-pickups-cue.has-start::before, .home-pickups-cue.has-end::after');
+    expect(both.get('position')).toBe('absolute');
+    expect(both.get('bottom')).toBe('var(--bar, 0)');
+    expect(both.get('pointer-events')).toBe('none');
+    const start = onlyRule('.home-pickups-cue.has-start::before');
+    expect(start.get('width')).toBe('1.5rem');
+    expect(start.get('background')).toBe(
+      'linear-gradient(to right, var(--scroll-cue), transparent)',
+    );
+    const end = onlyRule('.home-pickups-cue.has-end::after');
+    expect(end.get('width')).toBe('2rem');
+    expect(end.get('background')).toBe('linear-gradient(to left, var(--scroll-cue), transparent)');
+    expect(end.has('border-right')).toBe(false);
+  });
+
+  it('draws a 2px line at each shaded side in forced colors, which drop the shades', () => {
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.home-pickups-cue.has-end::after', forced)).toEqual(
+      new Map([
+        ['width', '0'],
+        ['border-right', '2px solid canvastext'],
+        ['background', 'none'],
+      ]),
+    );
+    expect(onlyRule('.home-pickups-cue.has-start::before', forced)).toEqual(
+      new Map([
+        ['width', '0'],
+        ['border-left', '2px solid canvastext'],
+        ['background', 'none'],
+      ]),
+    );
+  });
+});
+
+describe('the editor drift fixes of 2026-12-24 (rules.md §2-§5, §9)', () => {
+  it('draws no grey rgb() shadow on the form plate or the pressed start-skill toggle (G10)', () => {
+    expect(onlyRule('.form-plate').get('box-shadow')).toBe('0 1.5px 0 var(--sub-drop)');
+    expect(onlyRule('.skill-toggle[aria-pressed="true"]').get('box-shadow')).toBe(
+      'inset 0 3px 0 var(--sub-drop)',
+    );
+  });
+
+  it('shows an off form switch dashed, never faded (G1)', () => {
+    for (const selector of [
+      '.form-switch[aria-disabled="true"]',
+      '.form-switch[aria-disabled="true"] .form-plate',
+    ]) {
+      expect(
+        RULES.filter((rule) => rule.selector === selector && rule.declarations.has('opacity')),
+      ).toEqual([]);
+    }
+    expect(onlyRule('.form-switch[aria-disabled="true"] .form-plate').get('outline')).toBe(
+      '1.5px dashed var(--line-off)',
+    );
+  });
+
+  it('gives the small editor buttons a 44px press area out of the flow (G4)', () => {
+    for (const [selector, drawn, inset] of [
+      ['.lock-chip-go', '1.5rem', '-11px 0'],
+      ['.editor-state .problems', '1.5rem', '-10px 0'],
+      ['.tactic-card > .card-picture', '1.75rem', '-9px 0'],
+    ] as const) {
+      const button = onlyRule(selector);
+      expect(button.get('min-height') ?? button.get('height')).toBe(drawn);
+      const area = onlyRule(`${selector}::after`);
+      expect(area.get('position')).toBe('absolute');
+      expect(area.get('inset')).toBe(inset);
+    }
+  });
+
+  it('keeps the 시점 value width off the read band, and puts it on the editor box only (B1, F1)', () => {
+    // The read band's value (span.timing-value) stays as wide as its text.
+    expect(
+      RULES.filter((rule) => rule.selector === '.timing-value' && rule.declarations.has('width')),
+    ).toEqual([]);
+    expect(onlyRule('.timing-editor .timing-value-box').get('width')).toBe('7rem');
+    // The steps list's clip belongs to the band's value, never to the editor's ig-field.
+    expect(onlyRule('.edit-steps .timing-value').get('overflow')).toBe('hidden');
+    expect(
+      RULES.some(
+        (rule) => rule.selector.includes('.timing-value-box') && rule.declarations.has('overflow'),
+      ),
+    ).toBe(false);
+  });
+
+  it('gives the ★3 count stepper the field hover, focus and invalid looks (F2)', () => {
+    expect(onlyRule('.rr-stepper input:hover').get('border-color')).toBe('var(--line-strong)');
+    expect(onlyRule('.rr-stepper input:focus').get('background')).toBe('var(--paper)');
+    const invalid = onlyRule('.rr-stepper input[aria-invalid="true"]');
+    expect(invalid.get('border-color')).toBe('var(--error)');
+    expect(invalid.get('background')).toBe('color-mix(in srgb, var(--error) 6%, var(--paper))');
+  });
+
+  it('keeps a dashed cue on a focused off form switch (m3)', () => {
+    const focused = onlyRule('.form-switch[aria-disabled="true"]:focus-visible .form-plate');
+    expect(focused.get('outline')).toBe('2px dashed var(--focus)');
+  });
+
+  it('sets the editor hints at 14px --ink-muted (H3)', () => {
+    for (const selector of ['.picture-hint', '.palette-note']) {
+      expect(onlyRule(selector).get('font-size')).toBe('var(--size-xs)');
+      expect(onlyRule(selector).get('color')).toBe('var(--ink-muted)');
+    }
+  });
+
+  it("sizes the editor's phone cards from the board's width, not the window's (F9)", () => {
+    const phone = ['@media (width < 48rem)'];
+    expect(onlyRule('.party-setup .fboard', phone).get('container-type')).toBe('inline-size');
+    expect(
+      onlyRule('.party-setup :where(.fgroup, .fcard, .fcard-empty)', phone).get('--fc-w'),
+    ).toBe('clamp(3.75rem, calc((100cqi - 38px) / 4), 5.9rem)');
+    // The surface itself is no container: the phone's add panel inside it is a fixed sheet.
+    expect(onlyRule('.party-setup').has('container-type')).toBe(false);
+  });
+
+  it('puts the 시점 kinds and the header adders on the shared plates (E2, E9)', () => {
+    expect(onlyRule('.timing-editor > .toggle-segments').get('--columns')).toBe('4');
+    expect(
+      onlyRule(':is(.steps-add-buttons, .steps-head-row) > .ig-sub.is-compact').get('min-width'),
+    ).toBe('0');
+    // The old flat segment look (--mist and a 3px --ink line) is gone with its last user.
+    expect(RULES.some((rule) => rule.selector === '.segment.is-on')).toBe(false);
   });
 });
 
@@ -3447,5 +3664,70 @@ describe('the student screens after the design audit of 2026-12-24', () => {
         '@media (width < 40rem)',
       ]).get('padding-bottom'),
     ).toBe('calc(var(--space-6) + var(--mys-bar-h, 7rem) + var(--space-4) + 2.75rem)');
+  });
+});
+
+// The 총력전·대결전 marker (direction.md 88.7): a word in the kind ink, not a tag.
+describe('the battle content kind word', () => {
+  /** A sRGB mix of #rrggbb [a] at [percent] over black. */
+  const overBlack = (a: string, percent: number) =>
+    `#${[1, 3, 5]
+      .map((at) => Math.round((Number.parseInt(a.slice(at, at + 2), 16) * percent) / 100))
+      .map((value) => value.toString(16).padStart(2, '0'))
+      .join('')}`;
+
+  it.each([
+    ['total', '#d9486f', '#ff8fae'],
+    ['grand', '#6a4fe0', '#b6a4ff'],
+  ])(
+    'gives %s its ink at 4.5:1 on --paper, --fog and --ground in both themes',
+    (kind, light, dark) => {
+      expect(ROOT.get(`--kind-${kind}-ink`)).toBe(
+        `light-dark(color-mix(in srgb, ${light} 82%, #000), ${dark})`,
+      );
+      expect(onlyRule(`.k-${kind}`).get('--kw')).toBe(`var(--kind-${kind}-ink)`);
+      for (const [theme, ink] of [
+        ['light', overBlack(light, 82)],
+        ['dark', dark],
+      ] as const) {
+        for (const ground of ['--paper', '--fog', '--ground']) {
+          expect(
+            contrast(ink, tokens(theme).get(ground) ?? ''),
+            `${kind} ${theme} ${ground}`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+
+  it('draws the word sm Bold in its ink on one line, with no ground', () => {
+    const word = onlyRule('.kind-word');
+    expect(word.get('color')).toBe('var(--kw)');
+    expect(word.get('font-size')).toBe('var(--size-sm)');
+    expect(word.get('font-weight')).toBe('700');
+    expect(word.get('white-space')).toBe('nowrap');
+    expect(word.has('background')).toBe(false);
+    expect(word.has('background-color')).toBe(false);
+  });
+
+  it('puts the 3×16px strip piece 6px before the word where there is no card edge', () => {
+    expect(onlyRule('.kind-word.has-piece').get('display')).toBe('inline-flex');
+    expect(onlyRule('.kind-word.has-piece').get('gap')).toBe('6px');
+    const piece = onlyRule('.kind-word.has-piece::before');
+    expect(piece.get('width')).toBe('3px');
+    expect(piece.get('height')).toBe('16px');
+    expect(piece.get('border-radius')).toBe('2px');
+    expect(piece.get('background')).toBe('var(--kc)');
+    const forced = ['@media (forced-colors: active)'];
+    expect(onlyRule('.kind-word', forced).get('color')).toBe('canvastext');
+    expect(onlyRule('.kind-word.has-piece::before', forced).get('border-left')).toBe(
+      '3px solid canvastext',
+    );
+  });
+
+  it('colours the 업데이트 소식 kind with the same ink, the other kinds as before', () => {
+    expect(onlyRule('.home-note-kind').get('color')).toBe(
+      'var(--kw, color-mix(in srgb, var(--kc) 35%, var(--ink)))',
+    );
   });
 });

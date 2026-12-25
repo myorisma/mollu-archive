@@ -1,10 +1,8 @@
-import type { ArmorType, Boss, Difficulty, ForecastItem, Season } from './api';
-import { DIFFICULTY_LABELS } from './labels';
-import { bossAttackType } from './tactic/editor/preview';
+import type { ArmorType, Boss, ForecastItem, Season } from './api';
 import { EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
 // 시즌·보스 정보 (`/raids`, direction.md 88): the season rows of `GET /seasons` as Korea sees them,
-// in three groups, and the boss page's difficulty table. Pure, so the tests check it by hand.
+// in three groups. Pure, so the tests check it by hand.
 
 export const RAIDS_PATH = '/raids';
 
@@ -140,6 +138,10 @@ export function raidRows(
   return rows;
 }
 
+/** The boss page's one dated list (88.6): newest Korean start first, a forecast's counting. */
+export const newestFirst = (rows: readonly RaidRow[]): RaidRow[] =>
+  [...rows].sort((a, b) => b.startsAt - a.startsAt || b.season.id - a.season.id);
+
 /** 진행 중 and 예정 by start, soonest first; 지난 시즌 newest first (88.2). */
 export function groupRows(rows: readonly RaidRow[]): Record<RaidState, RaidRow[]> {
   const of = (state: RaidState) => rows.filter((row) => row.state === state);
@@ -163,14 +165,45 @@ const kst = (at: number) => KST.format(new Date(at)).split('-');
 /**
  * "12.09 ~ 12.16" in Korean days; the year is written on a date not in this Korean year, and on
  * the end when it is in another year than the start ("12.29 ~ 2027.01.05"). No end: "12.09 ~".
+ * [fullYear] writes the start's year always (the boss page's dated list, 88.6).
  */
-export function spanText(startsAt: number, endsAt: number | null, now: Date): string {
+export function spanText(
+  startsAt: number,
+  endsAt: number | null,
+  now: Date,
+  fullYear = false,
+): string {
   const [thisYear] = kst(now.getTime());
   const [year, month, day] = kst(startsAt);
-  const head = year === thisYear ? `${month}.${day}` : `${year}.${month}.${day}`;
+  const head = year === thisYear && !fullYear ? `${month}.${day}` : `${year}.${month}.${day}`;
   if (endsAt === null) return `${head} ~`;
   const [endYear, endMonth, endDay] = kst(endsAt);
   return `${head} ~ ${endYear !== year ? `${endYear}.` : ''}${endMonth}.${endDay}`;
+}
+
+/** A run in epoch milliseconds; [endsAt] null for no end. */
+export type RunSpan = { startsAt: number; endsAt: number | null };
+
+/**
+ * A row's two runs (88.6): [jp] from the season list (null for a Korea-only season), [kr] the
+ * row's Korean run, `confirmed` (the season list or a schedule entry) or the 미래시's `forecast`.
+ * A row always has a Korean run: a Japan-only season with no forecast has no row (88.1).
+ */
+export type SeasonDates = {
+  jp: RunSpan | null;
+  kr: RunSpan & { kind: 'confirmed' | 'forecast' };
+};
+
+export function seasonDates(row: RaidRow): SeasonDates {
+  const { jp } = row.season;
+  return {
+    jp: jp ? { startsAt: time(jp.startsAt), endsAt: jp.endsAt ? time(jp.endsAt) : null } : null,
+    kr: {
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      kind: row.forecast ? 'forecast' : 'confirmed',
+    },
+  };
 }
 
 /** The card's armors: a 총력전's boss armor then its sub armor, a 대결전's open armors (88.2). */
@@ -180,53 +213,11 @@ export function rowArmors(row: RaidRow): ArmorType[] {
   return [row.boss.armorType, ...(row.boss.subArmorType ? [row.boss.subArmorType] : [])];
 }
 
-/** "이 시즌 택틱 보기": boss, content, terrain, and for 총력전 the armors (the home's rule, 88.2). */
-export function seasonTacticsHref(row: RaidRow): string {
-  return `/tactics?${filterQuery({
-    ...EMPTY_FILTER,
-    boss: row.boss.key,
-    content: row.season.content,
-    terrain: row.season.terrain,
-    armorTypes: row.season.content === 'total_assault' ? rowArmors(row) : [],
-  })}`;
-}
-
+/** "이 보스 택틱 보기": the tactic list by boss only (88.3, 88.6). */
 export const bossTacticsHref = (bossKey: string) =>
   `/tactics?${filterQuery({ ...EMPTY_FILTER, boss: bossKey })}`;
 
 export const bossPagePath = (bossKey: string) => `${RAIDS_PATH}/${encodeURIComponent(bossKey)}`;
-
-const DIFFICULTIES = Object.keys(DIFFICULTY_LABELS) as Difficulty[];
-
-/** "3분", "4분 30초" (88.3). */
-export function secondsText(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-  if (minutes === 0) return `${rest}초`;
-  return rest ? `${minutes}분 ${rest}초` : `${minutes}분`;
-}
-
-export type DifficultyRow = {
-  difficulty: Difficulty;
-  attackType: ReturnType<typeof bossAttackType>;
-  /** Null when `battleSeconds` has no value for it. */
-  seconds: number | null;
-  openInKorea: boolean;
-};
-
-/** One row per difficulty, 노멀 to the higher of the two servers' maxima (88.3). */
-export function difficultyRows(boss: Boss): DifficultyRow[] {
-  const index = (value: Difficulty | null | undefined) =>
-    value ? DIFFICULTIES.indexOf(value) : -1;
-  const top = Math.max(index(boss.maxDifficultyJp), index(boss.maxDifficultyGlobal));
-  const korea = index(boss.maxDifficultyGlobal);
-  return DIFFICULTIES.slice(0, top + 1).map((difficulty, at) => ({
-    difficulty,
-    attackType: bossAttackType(boss, difficulty),
-    seconds: boss.battleSeconds[at] ?? null,
-    openInKorea: at <= korea,
-  }));
-}
 
 /** The list's filter in the address (`?content=…&boss=…`, 88.2); an unknown value is none. */
 export type RaidFilter = { content: RaidContent | null; boss: string | null };

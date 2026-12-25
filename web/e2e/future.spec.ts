@@ -974,7 +974,9 @@ for (const width of [1280, 390, 320]) {
       // The band: one line across the panel's foot, off the face (the lowest fifth).
       expect(Math.round(band.height)).toBe(19);
       expect(band.y).toBeGreaterThan(pic.y + pic.height * 0.75);
-      expect(Math.round(band.y + band.height)).toBe(Math.round(pic.y + pic.height));
+      // On a kind rim (101 B: 페스, 한정, 아카이브) the band sits 3px inside it.
+      const inset = [1, 3, 4].includes(index) ? 3 : 0;
+      expect(Math.round(band.y + band.height)).toBe(Math.round(pic.y + pic.height) - inset);
       // The name and costume lines: one 12px line each, never cut, 5px under the panel.
       for (const line of await card.locator('.portrait-base, .portrait-costume').all()) {
         const size = await line.evaluate((element) => [element.scrollWidth, element.clientWidth]);
@@ -1913,9 +1915,11 @@ for (const width of [1920, 1280, 390, 320]) {
     if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
-    // The five lanes in the user's order (2026-12-23), each name on one line in the lane column.
+    // The six lanes in the user's order (2026-12-23, 2026-12-25), each name on one line in the lane
+    // column.
     await expect(region.locator('.future-lane-name')).toHaveText([
       '이벤트',
+      '모집',
       '메인 스토리',
       '총력전·대결전',
       '종합전술시험',
@@ -2308,6 +2312,60 @@ test('without the pictures, "Pick Up!" and "New" are text in the same places', a
   await expectFits(page, 390, 'the pickup zones without pictures', { axe: true });
 });
 
+// 101: a pickup portrait wears the rim of the student's 모집 유형, the record's rim (63.4), with
+// the band 3px inside it (B); 배포 keeps the default rim and its band at the panel's edges.
+for (const theme of THEMES) {
+  test(`(${theme}) a 한정 pickup wears the limited rim with its band 3px in, 배포 the default rim`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await servePickups(page, true);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+    const zone = page.locator('.future-row', { hasText: '여섯 학생 이벤트' }).locator('.portrait');
+    const drawn = async (name: string) =>
+      zone.filter({ hasText: name }).evaluate((card) => {
+        const gradient = (top: string, foot: string) => {
+          const probe = document.createElement('div');
+          probe.style.background = `linear-gradient(to bottom, var(${top}), var(${foot}))`;
+          card.append(probe);
+          const value = getComputedStyle(probe).backgroundImage;
+          probe.remove();
+          return value;
+        };
+        const pic = card.querySelector('.portrait-pic') as HTMLElement;
+        const image = getComputedStyle(pic).backgroundImage;
+        const p = pic.getBoundingClientRect();
+        const f = (card.querySelector('.portrait-frame') as HTMLElement).getBoundingClientRect();
+        const b = (card.querySelector('.portrait-badge') as HTMLElement).getBoundingClientRect();
+        return {
+          rim:
+            image === gradient('--rim-limited-top', '--rim-limited-foot')
+              ? 'limited'
+              : image === gradient('--portrait-rim-top', '--portrait-rim-foot')
+                ? 'default'
+                : image,
+          frame: Math.round(f.left - p.left),
+          band: [b.left - p.left, p.right - b.right, p.bottom - b.bottom].map(Math.round),
+          height: Math.round(b.height),
+        };
+      });
+    expect(await drawn('신규다')).toEqual({
+      rim: 'limited',
+      frame: 3,
+      band: [3, 3, 3],
+      height: 19,
+    });
+    expect(await drawn('복각나')).toEqual({
+      rim: 'default',
+      frame: 2,
+      band: [0, 0, 0],
+      height: 19,
+    });
+  });
+}
+
 /** No sideways scroll: scrolled to the far right, the page has not moved (scrollWidth hides 15px). */
 async function expectNoSidewaysScroll(page: Page, what: string): Promise<void> {
   const x = await page.evaluate(() => {
@@ -2481,6 +2539,113 @@ for (const theme of THEMES) {
     });
   }
 }
+
+/** The home's 현재 픽업 at 390 with [count] students of the six, the pictures on. */
+async function serveBand(page: Page, count: number): Promise<void> {
+  const six = pickupForecast().items.find((each) => each.event?.name === '여섯 학생 이벤트')
+    ?.pickups[0].students;
+  if (!six) throw new Error('no six');
+  await servePickups(page, true);
+  await page.route('**/api/v1/forecast', (route) => {
+    const forecast = sampleForecast();
+    const running = forecast.items.find(
+      (each) => each.kind === 'event' && each.group === 'ongoing',
+    );
+    if (!running?.pickups[0]) throw new Error('no running event pickup');
+    running.welfareStudents = [];
+    running.pickups[0].students = six.slice(0, count);
+    return route.fulfill({ json: forecast });
+  });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('.home-pickups-scroll .portrait')).toHaveCount(count);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+// The wide tables' scroll cue on the home band (67.2): a shade at each side with hidden students,
+// following the scroll; none when nothing overflows.
+for (const theme of THEMES) {
+  test(`at 390 (${theme}) the home band shades the side with hidden students`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveBand(page, 5);
+    const cue = page.locator('.home-pickups-cue');
+    const scroller = cue.locator('.home-pickups-scroll');
+    expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    // At rest: the end shade only.
+    await expect(cue).toHaveClass('home-pickups-cue has-end');
+    const shade = await cue.evaluate((el) => {
+      const after = getComputedStyle(el, '::after');
+      return { width: after.width, ground: after.backgroundImage, line: after.borderRightWidth };
+    });
+    expect(shade.width).toBe('32px');
+    expect(shade.ground).toMatch(/^linear-gradient/);
+    expect(shade.line).toBe('0px');
+    // The first portrait's tab and "New" sticker are clear of any shade.
+    const clear = await cue.evaluate((el) => {
+      const right = el.getBoundingClientRect().right - 32;
+      const parts = [el.querySelector('.pickup-tab'), el.querySelector('.pickup-new')];
+      return {
+        before: getComputedStyle(el, '::before').content,
+        clear: parts.map((part) => (part as Element).getBoundingClientRect().right <= right),
+      };
+    });
+    expect(clear).toEqual({ before: 'none', clear: [true, true] });
+    // Scrolled to the end: the start shade only.
+    await scroller.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+    await expect(cue).toHaveClass('home-pickups-cue has-start');
+    expect(await cue.evaluate((el) => getComputedStyle(el, '::before').width)).toBe('24px');
+  });
+}
+
+test('at 390 the home band with one student draws no shade', async ({ page }) => {
+  await serveBand(page, 1);
+  await expect(page.locator('.home-pickups-cue')).toHaveClass('home-pickups-cue');
+});
+
+test('at 390 the home band’s shade stops above a classic scrollbar', async ({ page }) => {
+  // Headless engines hide the scrollbar, styled or not: a 15px bottom border stands in for the
+  // room a classic one takes, as both sit under the scroller's client box (offsetHeight less
+  // clientHeight).
+  await page.addInitScript(() =>
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = '.home-pickups-scroll { border-bottom: 15px solid gray }';
+      document.head.append(style);
+    }),
+  );
+  await serveBand(page, 5);
+  const cue = page.locator('.home-pickups-cue');
+  await expect(cue).toHaveClass('home-pickups-cue has-end');
+  const m = await cue.evaluate((el) => {
+    const scroller = el.querySelector('.home-pickups-scroll') as HTMLElement;
+    const after = getComputedStyle(el, '::after');
+    return {
+      bar: scroller.offsetHeight - scroller.clientHeight,
+      bottom: after.bottom,
+      shadeFoot: el.getBoundingClientRect().top + Number.parseFloat(after.height),
+      barTop: scroller.getBoundingClientRect().top + scroller.clientHeight,
+    };
+  });
+  expect(m.bar, 'the stand-in takes room').toBeGreaterThanOrEqual(15);
+  expect(m.bottom).toBe(`${m.bar}px`);
+  expect(Math.abs(m.shadeFoot - m.barTop)).toBeLessThan(1);
+});
+
+test('at 390 in forced colors the home band draws a 2px line for each shade', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await serveBand(page, 5);
+  const cue = page.locator('.home-pickups-cue');
+  await expect(cue).toHaveClass('home-pickups-cue has-end');
+  const line = (side: '::before' | '::after') =>
+    cue.evaluate((el, pseudo) => {
+      const style = getComputedStyle(el, pseudo);
+      return [style.borderLeftWidth, style.borderRightWidth, style.backgroundImage];
+    }, side);
+  expect(await line('::after')).toEqual(['0px', '2px', 'none']);
+  await cue.locator('.home-pickups-scroll').evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect(cue).toHaveClass('home-pickups-cue has-start');
+  expect(await line('::before')).toEqual(['2px', '0px', 'none']);
+});
 
 /** The home band's room from 60rem: nothing scrolls it up and down, every name inside the panel. */
 async function expectBandFits(page: Page, what: string, reserve = 0): Promise<void> {
@@ -2980,5 +3145,58 @@ for (const width of [390, 320]) {
     expect(measured.lastRight).toBeLessThanOrEqual(measured.secondLeft);
     expect(measured.overflows).toBe(true);
     expect(measured.moved).toBe(true);
+  });
+}
+
+// Plan 4.8 and design's 리콜렉트 sheet: a 리콜렉트·앙코르 run is its own 미래시 row (tagged 픽업,
+// titled from its mode, the candidates in the notice's order with the kind alone as band), one bar
+// in the 8주 일정's 모집 lane (user 2026-12-25 "「모집」 줄 추가"), and its own group in the home's
+// 픽업 학생.
+for (const width of [390, 1280]) {
+  test(`at ${width} a 리콜렉트 run is its own 미래시 row, a 모집 bar and a home pickup group`, async ({
+    page,
+  }) => {
+    const forecast = sampleForecast();
+    forecast.items.splice(
+      forecast.items.findIndex((each) => each.group === 'upcoming'),
+      0,
+      item({
+        kind: 'recollect',
+        startsAt: '2026-12-03T02:00:00Z',
+        endsAt: '2026-12-10T01:59:00Z',
+        group: 'ongoing',
+        recollect: { mode: 'recollect' },
+        students: [
+          student(91041, '후보학생하나', { runType: 'rerun', kind: 'limited' }),
+          student(91042, '후보학생둘', { runType: 'rerun', kind: 'fes' }),
+        ],
+      }),
+    );
+    await serveForecast(page);
+    await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: forecast }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/future');
+    await waitForRows(page);
+
+    const row = page.locator('.future-row', { hasText: '후보학생하나' });
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveClass(/k-pickup/);
+    await expect(row.locator('.future-kind')).toContainText('픽업');
+    await expect(row.locator('.future-name')).toHaveText('리콜렉트 모집');
+    await expect(row.locator('.portrait')).toHaveCount(2);
+    await expect(row.locator('.portrait').first()).toContainText('후보학생하나');
+    await expect(row.locator('.portrait').first()).toContainText('한정');
+    // No New sticker: every candidate is a rerun.
+    await expect(row.locator('.pickup-new')).toHaveCount(0);
+    const lane = page.locator('.future-lane').nth(1);
+    await expect(lane.locator('.future-lane-name')).toHaveText('모집');
+    await expect(lane.locator('.future-bar')).toHaveCount(1);
+    await expect(lane.locator('.future-bar')).toContainText('리콜렉트');
+    await expectFits(page, width, `the 미래시 at ${width} with a 리콜렉트 run`);
+
+    await page.goto('/');
+    await expect(page.locator('.home-pickups')).toBeVisible();
+    await expect(page.locator('.home-pickups')).toContainText('리콜렉트 모집');
+    await expect(page.locator('.home-pickups')).toContainText('후보학생하나');
   });
 }

@@ -96,7 +96,7 @@
 
 .skill-toggle[aria-pressed="true"] {
   background: var(--ink);
-  box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 3px 0 var(--sub-drop);
   color: var(--paper);
 }
 
@@ -253,6 +253,18 @@
   .fcard-empty {
     --fc-w: clamp(3.75rem, calc((100vw - 6.5rem) / 4), 5.9rem);
     --fc-h: calc(var(--fc-w) * 0.93);
+  }
+
+  /* In the editor the four cards share the board's own width (cqi), so a classic scrollbar or the
+     12px sides under 22.5rem are counted: 38px is the room between the cards, 6.5rem less the
+     page's and the surface's sides and edges (64px + 2px). The board, not the surface, is the
+     container: a container holds position: fixed, and the add panel is a fixed sheet here. */
+  .party-setup .fboard {
+    container-type: inline-size;
+  }
+
+  .party-setup :where(.fgroup, .fcard, .fcard-empty) {
+    --fc-w: clamp(3.75rem, calc((100cqi - 38px) / 4), 5.9rem);
   }
 
   .fcard-mini {

@@ -317,17 +317,66 @@
   white-space: nowrap;
 }
 
-/* 현재 픽업 is one band (99): the scroller runs flush to the panel's inner edges, its groups side by
-   side with no gap between them, so their tinted zones join into one band. The zone's 16px padding
-   keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
+/* 현재 픽업 is one band (99): the scroller, in its cue box, runs flush to the panel's inner edges,
+   its groups side by side with no gap between them, so their tinted zones join into one band. The
+   zone's 16px padding keeps the first "New" sticker (left -6px, tilted) inside the scroller's clip. */
+.home-pickups-cue {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0 -16px;
+}
+
+/* The wide tables' scroll cue (67.2), sized for the portraits: a shade at each side with hidden
+   students, above the scroll bar where it takes room (--bar); no end line. */
+.home-pickups-cue.has-start::before,
+.home-pickups-cue.has-end::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: var(--bar, 0);
+  pointer-events: none;
+}
+
+.home-pickups-cue.has-start::before {
+  left: 0;
+  width: 1.5rem;
+  background: linear-gradient(to right, var(--scroll-cue), transparent);
+}
+
+.home-pickups-cue.has-end::after {
+  right: 0;
+  width: 2rem;
+  background: linear-gradient(to left, var(--scroll-cue), transparent);
+}
+
+/* Forced colors drop the shades: a 2px line at each shaded side stands in. */
+@media (forced-colors: active) {
+  .home-pickups-cue.has-end::after {
+    width: 0;
+    border-right: 2px solid CanvasText;
+    background: none;
+  }
+
+  .home-pickups-cue.has-start::before {
+    width: 0;
+    border-left: 2px solid CanvasText;
+    background: none;
+  }
+}
+
 .home-pickups-scroll {
   display: flex;
   min-width: 0;
-  margin: 0 -16px;
   overflow-x: auto;
   /* Never an up-and-down scroll in the band (PR 485 review). */
   overflow-y: hidden;
   container-type: inline-size;
+  /* A portrait the focus scrolls to stops clear of the shades. */
+  scroll-padding-inline: 1.5rem 2rem;
 }
 
 /* Flush to the panel's edge, the focus ring is drawn inside the scroller. */
@@ -1095,7 +1144,8 @@
 }
 
 .home-note-kind {
-  color: color-mix(in srgb, var(--kc) 35%, var(--ink));
+  /* 총력전 and 대결전 take their kind ink (88.7); the other kinds the 35% mix. */
+  color: var(--kw, color-mix(in srgb, var(--kc) 35%, var(--ink)));
   font-size: var(--size-2xs);
   font-weight: 700;
   white-space: nowrap;
@@ -1232,89 +1282,96 @@
   }
 }
 
-/* 공식 링크 (62.9): the country, then its links, one line each, wrapping between links only. */
-.home-links dl {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
+/* 공식 링크 (74.4): a table by country. Under 28rem of the panel's own width one column: the
+   country tag, then each owner's name over its links. From 28rem the country is a column of its
+   own and each owner a row of 7em (name) and its links. */
+.home-links {
+  container-type: inline-size;
 }
 
-.home-links dl > div {
+.home-links dl {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: baseline;
+  margin: 0;
 }
 
 .home-links dt {
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-  font-weight: 700;
-  line-height: 1.6;
+  padding: 12px 0 6px;
 }
 
+.home-links dl > div:first-child dt {
+  padding-top: 0;
+}
+
+/* The owners: a 2px --line rule on their left, a dotted --hair line between them. */
 .home-links dd {
   display: grid;
-  gap: 2px;
   margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
 }
 
-/* 74.1: one line per owner, its name (one line, 6.5em so the marks line up) then its links. Under
-   a 40rem window the name sits on its own line above them. */
 .home-links-owner {
   display: grid;
-  gap: 0 10px;
+  gap: 0 12px;
+  padding-block: 4px;
+}
+
+.home-links-owner + .home-links-owner {
+  border-top: 1px dotted var(--hair);
 }
 
 .home-links-name {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--size-xs);
   font-weight: 700;
-  line-height: 1.6;
   white-space: nowrap;
 }
 
+/* Breaks only between links, where a row does not fit (a 320 window). The row starts 8px left, so
+   the first link of every line, a wrapped one too, puts its mark under the name. */
 .home-links-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0 4px;
+  margin-left: -8px;
 }
 
-/* Each link a press target of 44px under a 40rem window (7.3, 74.1). */
+/* Every link, mark or text (74.4): 44px, xs Bold, the mark or icon then the word. */
 .home-links a {
   display: inline-flex;
   align-items: center;
-  min-height: 2.75rem;
-  font-size: 13px;
+  gap: 6px;
+  height: 2.75rem;
+  padding: 0 8px;
+  border-radius: var(--radius-s);
+  font-size: var(--size-xs);
   font-weight: 700;
   white-space: nowrap;
 }
 
-/* A mark (74.2): the owner's file at its own ratio, never stretched, in a box that is its clear
-   space; hover is a 10% --link ground on the box, never on the mark. */
-.home-links-mark {
-  justify-content: center;
-  min-width: 2.75rem;
-  border-radius: var(--radius-s);
-}
-
-.home-links-mark:hover {
+/* Hover is a 10% --link ground on the box, never on the mark (74.2). */
+.home-links a:hover {
   background: color-mix(in srgb, var(--link) 10%, transparent);
 }
 
+/* A mark (74.2): the owner's file at its own ratio, never stretched. */
 .home-links-mark img {
   display: block;
   width: auto;
 }
 
 .home-links-mark.is-x img {
-  height: 20px;
+  height: 18px;
 }
 
-/* YouTube's file carries its own clear space as transparent padding: 43×37 with a 20px icon. */
+/* YouTube's file carries its own clear space as transparent padding (43×37 around a 20px icon):
+   the icon 18px tall. */
 .home-links-mark.is-youtube img {
-  height: 37px;
+  height: calc(18px * 37 / 20);
 }
 
 /* The X: the black file in light, the white one in dark (74.2). */
@@ -1331,28 +1388,44 @@
   display: contents;
 }
 
-@media (width >= 40rem) {
+@container (inline-size >= 28rem) {
+  /* The country beside its owners; a 1px --hair line between the groups, across both columns. */
+  .home-links dl {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .home-links dl > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .home-links dl > div + div {
+    border-top: 1px solid var(--hair);
+  }
+
+  .home-links dt,
+  .home-links dl > div:first-child dt {
+    padding: 15px 12px 0 0;
+  }
+
   .home-links-owner {
-    grid-template-columns: minmax(6.5em, auto) minmax(0, 1fr);
+    grid-template-columns: 7em minmax(0, 1fr);
     align-items: center;
-    min-height: 2rem;
   }
 
-  .home-links-row {
-    gap: 12px;
+  .home-links-name {
+    min-height: 2.75rem;
   }
+}
 
-  /* From 40rem: text links 32px tall, a mark's target its image box (X 32×32, YouTube 43×37). */
+@media (forced-colors: active) {
   .home-links a {
-    min-height: 2rem;
+    color: LinkText;
   }
 
-  .home-links-mark {
-    min-width: 2rem;
-  }
-
-  .home-links-mark.is-youtube {
-    min-height: 37px;
+  .home-links dd {
+    border-left-color: CanvasText;
   }
 }
 
@@ -1388,7 +1461,7 @@
     align-content: stretch;
   }
 
-  .home-pickups-scroll {
+  .home-pickups-cue {
     margin-bottom: -16px;
   }
 

@@ -5,7 +5,11 @@ import type { ForecastItem, Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 
-function stubFetch(items: ForecastItem[], campaigns: Home['campaigns'] = []) {
+function stubFetch(
+  items: ForecastItem[],
+  campaigns: Home['campaigns'] = [],
+  more: Record<string, () => Response> = {},
+) {
   const home: Home = {
     birthdays: [],
     updateNews: { kr: [], jp: [] },
@@ -17,6 +21,7 @@ function stubFetch(items: ForecastItem[], campaigns: Home['campaigns'] = []) {
     '/api/v1/me': notLoggedIn,
     '/api/v1/forecast': () => Response.json(sampleForecast({ items })),
     '/api/v1/home': () => Response.json(home),
+    ...more,
   };
   vi.stubGlobal(
     'fetch',
@@ -134,10 +139,20 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
-    // The kind word is the shared tag, info soft s (direction.md 69).
-    expect(slots.map((slot) => slot.querySelector('.future-kind .plate-tag')?.className)).toEqual(
-      slots.map(() => 'plate-tag is-info is-soft is-s is-plain'),
-    );
+    // 총력전 and 대결전 are words in their kind ink (direction.md 88.7); the other kinds keep the
+    // shared tag, info soft s (direction.md 69); 예상 stays a tag.
+    const kind = (slot: HTMLElement) => slot.querySelector('.future-kind')?.firstElementChild;
+    expect(slots.map((slot) => [kind(slot)?.className, kind(slot)?.textContent])).toEqual([
+      ['kind-word k-total', '총력전'],
+      ['kind-word k-grand', '대결전'],
+      ['plate-tag is-info is-soft is-s is-plain', '종합전술시험'],
+      ['plate-tag is-info is-soft is-s is-plain', '제약해제결전'],
+    ]);
+    expect(
+      slots
+        .slice(0, 2)
+        .map((slot) => slot.querySelectorAll('.future-kind .plate-tag.is-info').length),
+    ).toEqual([0, 0]);
     const tactical = await panel('전술 대회');
     // Design 81.2: one slot, the running season only.
     expect(within(tactical).getAllByRole('listitem').map(said)).toEqual(['전술 대회 일정 없음']);
@@ -261,6 +276,63 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       const li = await slot();
       expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
       expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    // Design 81.2 "Map not known: the terrain only" (sheet 1, A).
+    it('draws the terrain alone on its ground when the map is not known', async () => {
+      stubFetch(
+        [running({ terrain: 'street', mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')],
+        [],
+        {
+          '/api/v1/icons': () =>
+            Response.json({
+              terrain: { street: '/terrain/street.png' },
+              type: {},
+              class: {},
+              role: {},
+              tacticRole: {},
+              card: {},
+              common: {},
+              block: {},
+              button: {},
+              spec: {},
+              startSkill: {},
+              comingSoon: {},
+              gacha: {},
+            }),
+        },
+      );
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-street');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('시가지');
+      // The icon is a CSS mask on a span (GameIcons.tsx), not an <svg> or <img>.
+      await waitFor(() =>
+        expect(li.querySelector('.ig-meta .terrain-icon')?.getAttribute('style')).toContain(
+          '/terrain/street.png',
+        ),
+      );
+    });
+
+    it('keeps the 「?」 map with neither a terrain nor a map', async () => {
+      stubFetch([running({ mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/obscured.png');
+      expect(li.querySelector('.ig-meta')).toBeNull();
+    });
+
+    it('draws the map when there is a map key', async () => {
+      stubFetch([
+        running(
+          { mapKey: 'Outdoor_01', terrain: 'outdoor', mapUrl: '/outdoor_01.png' },
+          '2026-12-08T15:00:00Z',
+        ),
+      ]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/outdoor_01.png');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('야외');
     });
 
     it('says 진행 중 when the start is not known', async () => {
@@ -620,6 +692,67 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     expect(scroller.getAttribute('tabindex')).toBe('0');
     client.mockRestore();
     scroll.mockRestore();
+  });
+
+  it('shades the side of the 현재 픽업 band with hidden portraits, following the scroll', async () => {
+    // jsdom lays nothing out: the scroller's widths and how far it is scrolled.
+    const size = { room: 300, content: 300, left: 0 };
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scrollerOnly = (value: () => number) =>
+      function (this: HTMLElement) {
+        return this.classList.contains('home-pickups-scroll') ? value() : 0;
+      };
+    const spies = [
+      vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.room)),
+      vi
+        .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.content)),
+      vi
+        .spyOn(Element.prototype, 'scrollLeft', 'get')
+        .mockImplementation(scrollerOnly(() => size.left)),
+    ];
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-17T02:00:00Z',
+        students: [student(3, '마바')],
+      }),
+    ]);
+    render(<App />);
+    await panel('픽업 학생');
+    const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
+    const cue = scroller.parentElement as HTMLElement;
+    // Nothing overflows: no shade.
+    expect(cue.className).toBe('home-pickups-cue');
+    // A narrower window: the portraits past the end are hidden.
+    size.room = 200;
+    act(() => {
+      for (const callback of resized) callback();
+    });
+    expect(cue.className).toBe('home-pickups-cue has-end');
+    size.left = 50;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start has-end');
+    size.left = 100;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start');
+    // jsdom draws no scroll bar, so the shades run down to the box's foot.
+    expect(cue.style.getPropertyValue('--bar')).toBe('0px');
+    for (const spy of spies) spy.mockRestore();
   });
 
   it('draws no panel with no pickup running or next', async () => {

@@ -16,15 +16,16 @@ import {
 } from '../../recruitment';
 import { useIcons } from '../GameIcons';
 import { useFace } from '../StudentFace';
-import { PortraitPicture, StudentPortrait } from '../StudentPortrait';
+import { PortraitPicture, type Rim, StudentPortrait } from '../StudentPortrait';
 import { Tag, type TagTone } from '../Tag';
+import { FirstMark } from './FirstMark';
 import { ResultTags, StackChange, scopeClass } from './RecordParts';
 
 /** Names from this many letters take one size smaller before "…" (direction.md 53). */
 const LONG_NAME = 10;
 
 /** The banner kind's tag tone and rim (63.4 rework, 69): 리콜렉트 and 앙코르 are archive. */
-const KIND_TONES: Record<BannerType, 'regular' | 'limited' | 'fes' | 'archive'> = {
+const KIND_TONES: Record<BannerType, Rim> = {
   pickup: 'regular',
   special_pickup: 'limited',
   fes: 'fes',
@@ -98,11 +99,11 @@ export function RecordCard({
   const result = tags.length > 0 || manual || stackShown || record.memo;
   return (
     <article
-      className={`rr-card ${scopeClass(banner)} rr-kind-${KIND_TONES[banner.type]}`}
+      className={`rr-card ${scopeClass(banner)}`}
       id={`record-${banner.id}`}
       aria-labelledby={`record-${banner.id}-name`}
     >
-      <span className="portrait portrait-small rr-left">
+      <span className={`portrait portrait-small rr-left is-rim-${KIND_TONES[banner.type]}`}>
         <PortraitPicture
           collectionUrl={banner.pickups[0]?.collectionUrl ?? pickup?.collectionUrl}
           imageUrl={pickup?.imageUrl}
@@ -163,8 +164,8 @@ export function RecordCard({
 /**
  * Every ★3 copy as its own 72px portrait in the saved order, wrapping at the card's width (85.3):
  * Pick Up! at its lower left and the kind rim on each copy of this banner's pickup, New at the upper
- * left of a student's first copy. No 픽업 / 픽업 외 band. "★3 없음" and "학생은 적지 않음 · ★3 n명"
- * are muted tags.
+ * left of a student's first copy, 초회 at the upper right of a pickup's first copy (103). No 픽업 /
+ * 픽업 외 band. "★3 없음" and "학생은 적지 않음 · ★3 n명" are muted tags.
  */
 function ResultRow({
   record,
@@ -197,6 +198,7 @@ function ResultRow({
             collectionUrl={student?.collectionUrl}
             imageUrl={student?.imageUrl}
             size="list"
+            rim={tile.kind === 'pickup' ? KIND_TONES[record.banner.type] : null}
             sticker={
               <>
                 {tile.isNew &&
@@ -214,6 +216,7 @@ function ResultRow({
                     </span>
                   ))}
                 {tile.isNew && <span className="visually-hidden">New</span>}
+                {tile.isFirst && <FirstMark />}
                 {tile.kind === 'pickup' &&
                   (tab.src ? (
                     <img className="rr-pu" src={tab.src} alt="Pick Up!" onError={tab.fail} />
