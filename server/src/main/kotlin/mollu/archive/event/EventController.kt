@@ -10,6 +10,7 @@ import mollu.archive.basedata.EVENT_STAGES_SCOPE
 import mollu.archive.basedata.GAME_TEXT_HIDDEN
 import mollu.archive.basedata.Region
 import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.schaledb.EX_STAGE_LABEL
 import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.jooq.tables.records.GameEventsRecord
@@ -133,7 +134,7 @@ data class EventDetailResponse(
     val currencies: List<EventCurrencyResponse>,
     /** One item per run that has pickups (spec 7), first, rerun, permanent; empty when none. */
     val pickups: List<EventPickupResponse>,
-    /** 퀘스트 then 챌린지, each by number, then Ex, then the field stages (spec 7); empty when the event has no stage data. */
+    /** 퀘스트 then 챌린지: numbered, Ex, then field stages (spec 7); empty when the event has no stage data. */
     val stages: List<EventStageResponse>,
 )
 
@@ -144,9 +145,6 @@ enum class EventStageMark(
     EX("ex"),
     FIELD("field"),
 }
-
-/** SchaleDB `Stage` of the Ex stage. */
-private const val EX_LABEL = "EX"
 
 /** One 퀘스트 or 챌린지 (spec 7, 11.1 "Exception: event stage names"). */
 data class EventStageResponse(
@@ -167,7 +165,10 @@ data class EventStageResponse(
     val name: String?,
     val level: Int,
     val terrain: Terrain,
-    /** The enemies' armour types, in SchaleDB's order; empty when the stage lists none. */
+    /**
+     * The enemies' armour types, in SchaleDB's order; empty when the stage lists none. An armour name we
+     * have no code for is left out (90.8), the stage stays.
+     */
     val armorTypes: List<EventStageArmor>,
     /** The goal (`ChallengeCondition`): seconds and turns; both null when the stage has none. */
     val seconds: Int?,
@@ -312,14 +313,12 @@ class EventService(
             .flatMap { rows ->
                 val (numbered, others) = rows.partition { it.number != null }
                 val top = numbered.maxOfOrNull { it.number!! } ?: 0
-                val ex = others.filter { it.stageLabel == EX_LABEL }.sortedBy { it.stageId }
+                val ex = others.filter { it.stageLabel == EX_STAGE_LABEL }.sortedBy { it.stageId }
                 val field = others.filter { it.stageLabel == null && it.area != null }.sortedBy { it.stageId }
                 numbered.map { it to (null to it.number!!) } +
                     ex.mapIndexed { i, row -> row to (EventStageMark.EX to top + 1 + i) } +
                     field.mapIndexed { i, row -> row to (EventStageMark.FIELD to i + 1) }
             }.mapNotNull { (row, place) ->
-                // A stage with an armour name we have no code for is stored, not shown.
-                if (row.otherArmor!!.isNotEmpty()) return@mapNotNull null
                 val kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null
                 EventStageResponse(
                     stageId = row.stageId!!,

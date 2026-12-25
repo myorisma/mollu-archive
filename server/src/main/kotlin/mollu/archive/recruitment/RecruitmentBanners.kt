@@ -77,13 +77,16 @@ class RecruitmentBanners(
      * [IllegalArgumentException] naming it, and nothing is written.
      */
     @Transactional
-    fun import(rows: List<RecruitmentBannerInput>): Pair<Int, Int> {
+    fun import(rows: List<RecruitmentBannerRow>): Pair<Int, Int> {
         records.lockBannersForChange()
         for (row in rows) {
             try {
-                validate(row)
+                validate(row.toInput())
             } catch (e: RecruitmentException) {
-                throw IllegalArgumentException("${row.sourceUrl} ${row.pickupStudentIds}: ${e.error.code}", e)
+                throw IllegalArgumentException("${row.source} ${row.students}: ${e.error.code}", e)
+            }
+            require(row.pool == null || row.pool == RecruitmentPool.of(row.type)) {
+                "${row.source} ${row.students}: pool ${row.pool?.code} does not match type ${row.type.code}"
             }
         }
         val loaded =
@@ -92,11 +95,11 @@ class RecruitmentBanners(
                     RECRUITMENT_BANNERS.SOURCE_URL,
                 ).from(RECRUITMENT_BANNERS)
                 .fetchSet { it.value1() }
-        val added = rows.filter { it.sourceUrl !in loaded }
-        require(added.distinctBy { it.sourceUrl to it.pickupStudentIds.first() }.size == added.size) {
+        val added = rows.filter { it.source !in loaded }
+        require(added.distinctBy { it.source to it.students.first() }.size == added.size) {
             "two rows of one notice have the same first pickup student"
         }
-        added.forEach { write(null, it, it.stackScope ?: defaultScope(it.type)) }
+        added.forEach { write(null, it.toInput(), it.scope ?: defaultScope(it.type)) }
         records.recalculateMembers(null, StackScope.entries)
         return added.size to rows.size - added.size
     }
@@ -143,7 +146,7 @@ class RecruitmentBanners(
         val now = clock.now().atOffset(ZoneOffset.UTC)
         val values =
             mapOf(
-                RECRUITMENT_BANNERS.PERIOD_ID to period(input),
+                RECRUITMENT_BANNERS.PERIOD_ID to period(input, RecruitmentPool.of(input.type)),
                 RECRUITMENT_BANNERS.TYPE to input.type.code,
                 RECRUITMENT_BANNERS.RERUN to input.rerun,
                 RECRUITMENT_BANNERS.EVENT_ID to input.eventId,
@@ -170,21 +173,28 @@ class RecruitmentBanners(
             .value1()!!
     }
 
-    /** The period of the input's start and end, made when new (plan 3.1). */
-    private fun period(input: RecruitmentBannerInput): Long {
+    /** The period of the input's start and end in [pool], made when new (plan 3.1). */
+    private fun period(
+        input: RecruitmentBannerInput,
+        pool: RecruitmentPool,
+    ): Long {
         val start = input.startsAt.withOffsetSameInstant(ZoneOffset.UTC)
         val end = input.endsAt.withOffsetSameInstant(ZoneOffset.UTC)
         dsl
             .insertInto(RECRUITMENT_PERIODS)
             .set(RECRUITMENT_PERIODS.STARTS_AT, start)
             .set(RECRUITMENT_PERIODS.ENDS_AT, end)
+            .set(RECRUITMENT_PERIODS.POOL, pool.code)
             .onConflictDoNothing()
             .execute()
         return dsl
             .select(RECRUITMENT_PERIODS.ID)
             .from(RECRUITMENT_PERIODS)
-            .where(RECRUITMENT_PERIODS.STARTS_AT.eq(start), RECRUITMENT_PERIODS.ENDS_AT.eq(end))
-            .fetchSingle()
+            .where(
+                RECRUITMENT_PERIODS.STARTS_AT.eq(start),
+                RECRUITMENT_PERIODS.ENDS_AT.eq(end),
+                RECRUITMENT_PERIODS.POOL.eq(pool.code),
+            ).fetchSingle()
             .value1()!!
     }
 

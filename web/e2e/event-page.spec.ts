@@ -250,6 +250,8 @@ test('under a 40rem list the 도전과제 goal starts its own line, with no side
   await page.goto('/stories/events/801');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  // The loading state has an h1 too; wait for the stages before measuring them.
+  await expect(main.locator('.ev-challenge').first()).toBeVisible();
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const what = `stages ${width}`;

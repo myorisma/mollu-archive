@@ -693,8 +693,9 @@ class SchaleDbScheduleParserTest {
     }
 
     @Test
-    fun `a stage row that does not read says why, and a name over 100 characters is a problem`() {
+    fun `an unread stage row says why, and long names or an unknown label are problems`() {
         val long = "가".repeat(101)
+        val longArmor = "A".repeat(17)
         val schedule =
             stages(
                 """{"Events": [], "Stages": {""" +
@@ -703,17 +704,25 @@ class SchaleDbScheduleParserTest {
                     """"2": {"Id": 2, "EventId": 905, "Difficulty": 1, "Stage": 2, "Terrain": "Street", """ +
                     """"ArmorTypes": []}, """ +
                     """"3": {"Id": 3, "EventId": 905, "Difficulty": 1, "Stage": 3, "Level": 9, "Name": "$long", """ +
+                    """"Terrain": "Street", "ArmorTypes": []}, """ +
+                    // An armour name over the 16 characters other_armor keeps does not read.
+                    """"4": {"Id": 4, "EventId": 905, "Difficulty": 1, "Stage": 4, "Level": 9, """ +
+                    """"Terrain": "Street", "ArmorTypes": ["$longArmor"]}, """ +
+                    // A label other than "EX" is stored, and said, as the API does not show it.
+                    """"5": {"Id": 5, "EventId": 905, "Difficulty": 2, "Stage": "SP", "Level": 9, """ +
                     """"Terrain": "Street", "ArmorTypes": []}}}""",
             )
         val read = assertNotNull(schedule.eventStages)
 
-        assertEquals(mapOf(1 to "Terrain", 2 to "Level"), read.unread)
-        assertNull(read.stages.single().name)
+        assertEquals(mapOf(1 to "Terrain", 2 to "Level", 4 to "ArmorTypes"), read.unread)
+        assertEquals(listOf(3, 5), read.stages.map { it.stageId })
+        assertNull(read.stages.first().name)
         val lines = schedule.problems.filter { it.source == SchaleDbScheduleParser.EVENT_STAGE }.map { it.message }
         assertEquals(
             listOf(
-                "events: 2 stage rows not read: 1 (Terrain), 2 (Level)",
+                "events: 3 stage rows not read: 1 (Terrain), 2 (Level), 4 (ArmorTypes)",
                 "events: stage 3 has a name over 100 characters",
+                "events: stage 5 has a Stage label we do not show: SP",
             ),
             lines,
         )

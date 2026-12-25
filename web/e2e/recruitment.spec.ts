@@ -2116,7 +2116,11 @@ async function expectFixRing(page: Page, what: string): Promise<void> {
       }
       return {
         visible: fix.matches(':focus-visible'),
-        press: [own.backgroundColor, own.outlineStyle],
+        press: [
+          own.backgroundColor,
+          own.outlineStyle,
+          getComputedStyle(fix, '::before').backgroundColor,
+        ],
         ring: [ring.outlineStyle, ring.outlineWidth, ring.outlineOffset],
         hits,
       };
@@ -2124,7 +2128,7 @@ async function expectFixRing(page: Page, what: string): Promise<void> {
   expect.soft(found.visible, `${what}: the focus shows`).toBe(true);
   expect
     .soft(found.press, `${what}: the press area paints nothing`)
-    .toEqual(['rgba(0, 0, 0, 0)', 'none']);
+    .toEqual(['rgba(0, 0, 0, 0)', 'none', 'rgba(0, 0, 0, 0)']);
   expect.soft(found.ring, `${what}: the ring on the word`).toEqual(['solid', '2px', '2px']);
   expect.soft(found.hits, `${what}: no words under the ring`).toEqual([]);
 }

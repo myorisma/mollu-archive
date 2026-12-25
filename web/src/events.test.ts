@@ -9,6 +9,7 @@ import {
   eventCards,
   eventTitle,
   fullPeriodLabel,
+  stageNumberName,
 } from './events';
 
 // 이벤트 스토리's rules (direction.md 90.1–90.3, 90.5), on made-up events.
@@ -293,5 +294,14 @@ describe('owned first (90.3, from 2026-12-24)', () => {
     const plain = ['가람', '나래', '다솜', '라온'];
     expect(view(bonusRows(list, null))).toEqual(plain);
     expect(view(bonusRows(list, new Map()))).toEqual(plain);
+  });
+});
+
+describe('stageNumberName (spec 11.1, 90.8)', () => {
+  it('uses the kind word for an Ex stage and 「필드 n」 for a field stage', () => {
+    expect(stageNumberName({ kind: 'challenge', mark: 'ex', number: 4 })).toBe('챌린지 Ex');
+    expect(stageNumberName({ kind: 'quest', mark: 'ex', number: 13 })).toBe('퀘스트 Ex');
+    expect(stageNumberName({ kind: 'challenge', mark: 'field', number: 2 })).toBe('필드 2');
+    expect(stageNumberName({ kind: 'quest', mark: null, number: 3 })).toBe('퀘스트 3');
   });
 });

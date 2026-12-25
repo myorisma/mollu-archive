@@ -161,7 +161,7 @@ data class SchaleDbEventStage(
     /** `ChallengeCondition` `Time` and `Turns`; null when absent. */
     val challengeSeconds: Int?,
     val challengeTurns: Int?,
-    /** `Stage` as read when it is not a whole number, such as "EX". How it shows is not picked yet. */
+    /** `Stage` as read when it is not a whole number: [EX_STAGE_LABEL] shows as 「Ex」, another is only stored. */
     val stageLabel: String? = null,
     /** `Area` of a field row (`Field`, no `Stage`). How it shows is not picked yet. */
     val area: Int? = null,
@@ -182,6 +182,9 @@ enum class EventStageKind(
         fun fromCode(code: String): EventStageKind? = entries.firstOrNull { it.code == code }
     }
 }
+
+/** SchaleDB `Stage` of the Ex stage, shown as 「Ex」 (90.8). */
+const val EX_STAGE_LABEL = "EX"
 
 /**
  * A stage enemy's armour: the [ArmorType]s and SchaleDB `Normal` (일반, gray).
@@ -363,6 +366,18 @@ internal object SchaleDbScheduleParser {
             val id = it.stage.stageId
             problems += ScheduleProblem(EVENT_STAGE, "events: stage $id has a name over $MAX_STAGE_NAME characters")
         }
+        // The API shows a number, the Ex label or a field area; another label is stored but not shown.
+        stages
+            .map {
+                it.stage
+            }.filter { it.number == null && it.stageLabel != null && it.stageLabel != EX_STAGE_LABEL }
+            .forEach {
+                problems +=
+                    ScheduleProblem(
+                        EVENT_STAGE,
+                        "events: stage ${it.stageId} has a Stage label we do not show: ${it.stageLabel}",
+                    )
+            }
         if (stages.isEmpty()) {
             problems += ScheduleProblem(EVENT_STAGE, "events: no 퀘스트 or 챌린지 row could be read")
             return null
@@ -415,6 +430,8 @@ internal object SchaleDbScheduleParser {
                 ?.values()
                 ?.map { node -> node.takeIf { it.isString }?.stringValue() ?: return miss("ArmorTypes") }
                 ?: return miss("ArmorTypes")
+        // `other_armor` keeps names of at most [MAX_STAGE_LABEL] characters.
+        if (armorNames.any { it.length > MAX_STAGE_LABEL }) return miss("ArmorTypes")
         val armorTypes = armorNames.mapNotNull(EventStageArmor::fromSchaleDb)
         val otherArmor = armorNames.filter { EventStageArmor.fromSchaleDb(it) == null }
         val star =
