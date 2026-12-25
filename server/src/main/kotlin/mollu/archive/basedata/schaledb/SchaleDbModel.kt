@@ -97,6 +97,8 @@ data class SchaleDbEnemyStats(
     val enemies: List<SchaleDbEnemy>,
     val raidEnemies: List<SchaleDbRaidEnemy>,
     val extraStats: List<SchaleDbEnemyExtraStat>,
+    /** Enemies a raid lists that the file lacks or whose stats could not be read; their links stay. */
+    val droppedEnemies: Int = 0,
 )
 
 /** One enemy's stats at level 1 and 100, as SchaleDB gives them. No name, no icon. */

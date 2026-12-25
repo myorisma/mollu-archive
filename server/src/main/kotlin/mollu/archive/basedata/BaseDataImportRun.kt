@@ -741,8 +741,9 @@ internal class BaseDataImportRun(
         val stats = data.enemyStats ?: return
         tables.replaceEnemyStats(stats)
         log.info(
-            "Enemy stats: {} enemies, {} raid enemy rows, {} extra stats",
+            "Enemy stats: {} enemies ({} listed but missing or unreadable), {} raid enemy rows, {} extra stats",
             stats.enemies.size,
+            stats.droppedEnemies,
             stats.raidEnemies.size,
             stats.extraStats.size,
         )

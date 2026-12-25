@@ -190,6 +190,10 @@ class HttpSchaleDbSourceTest {
         assertTrue("403" in assertIs<OptionalFile.Unavailable>(files.items).reason)
         assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_ITEMS, assertIs<OptionalFile.Unavailable>(files.equipment).reason)
         assertEquals(null, requests[EQUIPMENT], "no request after the refusal")
+        assertEquals(
+            HttpSchaleDbSource.SKIPPED_AFTER_EQUIPMENT,
+            assertIs<OptionalFile.Unavailable>(files.enemies).reason,
+        )
 
         serveJson(ITEMS, fixtures.items.bytes())
         answers[EQUIPMENT] = { respond(it, 429, "application/json", "{}".toByteArray()) }

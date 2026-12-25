@@ -76,6 +76,27 @@ class SchaleDbEnemyParserTest {
     }
 
     @Test
+    fun `an extra stats key that is not the plain enemy number, or a value past a small number, is left out`() {
+        val extra =
+            """"EnemyExtraStats": {"4": [{"Stat": "MaxHP_Base", "Amount": 1, "Difficulty": [1, 40000]}, """ +
+                """{"Stat": "MaxHP_Base", "Amount": 2, "LabelStacks": 40000}, """ +
+                """{"Stat": "MaxHP_Base", "Amount": 3}], """ +
+                """"04": [{"Stat": "MaxHP_Base", "Amount": 4}], "+4": [{"Stat": "MaxHP_Base", "Amount": 5}]}"""
+        val raids =
+            String(
+                SchaleDbFixtures.read("raids.min.json"),
+            ).replace(Regex(""""EnemyExtraStats": \{.*?]}, "RaidSkillList""""), "$extra, \"RaidSkillList\"")
+        val stats = assertNotNull(parse(SchaleDbFixtures.files().copy(raids = raids.toByteArray())).enemyStats)
+
+        assertEquals(listOf(SchaleDbEnemyExtraStat(803, 4, 2, "MaxHP_Base", 3, null, null, null)), stats.extraStats)
+    }
+
+    @Test
+    fun `a listed enemy whose stats cannot be read is counted`() {
+        assertEquals(1, assertNotNull(parse().enemyStats).droppedEnemies, "fixture enemy 3")
+    }
+
+    @Test
     fun `a raid Id listed twice gives no links or extra stats, as its bosses fail`() {
         val raids =
             String(SchaleDbFixtures.read("raids.min.json")).replace(""""Id": 802,""", """"Id": 803,""")

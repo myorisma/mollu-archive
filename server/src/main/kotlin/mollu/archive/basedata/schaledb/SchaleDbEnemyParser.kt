@@ -43,7 +43,7 @@ internal object SchaleDbEnemyParser {
         if (read.isEmpty()) {
             return null to ScheduleProblem(ENEMIES, "enemies: no enemy of any raid could be read")
         }
-        return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats)) to null
+        return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), wanted.size - read.size) to null
     }
 
     /** The file's top-level object; [onProblem] gets the reason there is none. */
@@ -103,14 +103,24 @@ internal object SchaleDbEnemyParser {
         val raidId = raid.get("Id")?.takeIf(::isInt)?.intValue() ?: return emptyList()
         val byEnemy = raid.get("EnemyExtraStats")?.takeIf { it.isObject } ?: return emptyList()
         return byEnemy.properties().flatMap { (key, list) ->
-            val enemyId = key.toIntOrNull()?.takeIf { it > 0 } ?: return@flatMap emptyList()
+            // Only the plain number: "04" or "+4" beside "4" would give the same row key twice.
+            val enemyId = key.toIntOrNull()?.takeIf { it > 0 && it.toString() == key } ?: return@flatMap emptyList()
             if (!list.isArray) return@flatMap emptyList()
             list.values().mapIndexedNotNull { position, entry ->
                 val stat = entry.text("Stat", MAX_STAT) ?: return@mapIndexedNotNull null
                 val amount =
                     entry.get("Amount")?.takeIf { it.isIntegralNumber && it.canConvertToLong() }?.longValue()
                         ?: return@mapIndexedNotNull null
-                val range = entry.get("Difficulty")?.takeIf { it.isArray && it.size() == 2 && it.values().all(::isInt) }
+                // Present but not small whole numbers (the columns are smallint): the entry is left out.
+                val range =
+                    entry.get("Difficulty")?.takeUnless { it.isNull }?.let { node ->
+                        node.takeIf { it.isArray && it.size() == 2 && it.values().all(::isSmall) }
+                            ?: return@mapIndexedNotNull null
+                    }
+                val stacks =
+                    entry.get("LabelStacks")?.takeUnless { it.isNull }?.let { node ->
+                        node.takeIf(::isSmall)?.intValue() ?: return@mapIndexedNotNull null
+                    }
                 SchaleDbEnemyExtraStat(
                     raidId = raidId,
                     enemyId = enemyId,
@@ -119,7 +129,7 @@ internal object SchaleDbEnemyParser {
                     amount = amount,
                     difficultyFrom = range?.get(0)?.intValue(),
                     difficultyTo = range?.get(1)?.intValue(),
-                    labelStacks = entry.get("LabelStacks")?.takeIf(::isInt)?.intValue(),
+                    labelStacks = stacks,
                 )
             }
         }
@@ -138,6 +148,9 @@ internal object SchaleDbEnemyParser {
         node.isIntegralNumber && node.canConvertToLong() && node.longValue() >= 0
 
     private fun isInt(node: JsonNode): Boolean = node.isIntegralNumber && node.canConvertToInt()
+
+    /** Fits a `smallint` column. */
+    private fun isSmall(node: JsonNode): Boolean = isInt(node) && node.intValue() in Short.MIN_VALUE..Short.MAX_VALUE
 
     /** In the order of [SchaleDbEnemy]'s six stats. */
     private val STATS =
