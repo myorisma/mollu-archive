@@ -503,7 +503,8 @@ test('the author deletes the tactic from the end of the read screen', async ({ p
   await remove.click();
   await dialog.getByRole('button', { name: '삭제', exact: true }).click();
   await expect(page).toHaveURL('/me/tactics');
-  await expect(page.getByText('택틱을 삭제했습니다.')).toBeFocused();
+  await expect(page.locator('.toast', { hasText: '택틱을 삭제했습니다.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '내 택틱' })).toBeFocused();
   await page.goto(readPath(publicId));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('없거나 볼 수 없는 택틱입니다');
 });

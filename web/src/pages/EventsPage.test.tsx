@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import type { EventDetail, EventItem } from '../api';
-import { notLoggedIn, openAt, problem } from '../testing/fakeServer';
+import { member, notLoggedIn, openAt, problem } from '../testing/fakeServer';
 
 // 이벤트 스토리 on screen (direction.md 90.1–90.3, 90.5), with made-up events and students.
 
@@ -111,8 +111,10 @@ describe('the list (90.1)', () => {
     expect(within(main).queryByRole('button', { name: '더 보기' })).toBeNull();
     // The button is gone: the focus goes to the first card it brought (59.1), not to the body.
     expect(document.activeElement).toBe(within(cards('지난 이벤트')[12]).getByRole('link'));
-    // No 보물찾기 link in this release (user, 2026-12-24: the preset version brings it back).
-    expect(within(main).queryByRole('link', { name: '보물찾기 시뮬레이터' })).toBeNull();
+    // The foot link is a 44px text action, to the newest preset event's simulator (92.2).
+    const treasure = within(main).getByRole('link', { name: '보물찾기 시뮬레이터' });
+    expect(treasure.classList.contains('text-action')).toBe(true);
+    expect(treasure.getAttribute('href')).toBe('/stories/events/861/treasure');
   });
 
   it('says so when there are no events, and offers 다시 불러오기 on a failure', async () => {
@@ -258,6 +260,43 @@ describe('the event page (90.2, 90.3)', () => {
     expect(await screen.findByText('이 이벤트는 보너스 학생 정보가 없습니다.')).toBeTruthy();
   });
 
+  it('links the 보물찾기 simulator only for an event with a preset (92.2), with no request more', async () => {
+    openAt('/stories/events/801');
+    const plain = stubFetch({
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    expect(screen.queryByRole('link', { name: '보물찾기 시뮬레이터' })).toBeNull();
+    const asked = (mock: typeof plain) =>
+      [...new Set(mock.mock.calls.map(([url]) => String(url)))].sort();
+    const plainAsked = asked(plain);
+    cleanup();
+
+    openAt('/stories/events/861');
+    const fetch = stubFetch({
+      '/api/v1/events/861': () => Response.json({ ...DETAIL, eventId: 861 }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    const link = screen.getByRole('link', { name: '보물찾기 시뮬레이터' });
+    expect(link.getAttribute('href')).toBe('/stories/events/861/treasure');
+    // A white game button under the head: after the run lines, before the first currency (90.2).
+    expect(link.classList.contains('ig-sub')).toBe(true);
+    expect(link.classList.contains('is-small')).toBe(true);
+    const main = screen.getByRole('main');
+    const runs = main.querySelector('.ev-runs') as Element;
+    const firstSection = main.querySelector('.ev-currency') as Element;
+    expect(runs.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // No request more than an event without a preset makes.
+    expect(asked(fetch)).toEqual(plainAsked.map((url) => url.replace('801', '861')));
+  });
+
   it('sends an unknown event home with the not-found notice', async () => {
     openAt('/stories/events/999');
     stubFetch({
@@ -268,5 +307,67 @@ describe('the event page (90.2, 90.3)', () => {
     render(<App />);
     expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+});
+
+describe('owned and not owned in the bonus lists (90.3, from 2026-12-24)', () => {
+  const mine = (...ids: number[]) => ({
+    students: ids.map((studentId) => ({
+      studentId,
+      spec: { star: 3 },
+      updatedAt: '2026-12-01T00:00:00Z',
+    })),
+  });
+  const rows = (region: HTMLElement) =>
+    [...region.querySelectorAll('.portraits > li')].map(
+      (li) =>
+        `${li.getAttribute('aria-hidden') === 'true' ? '[hidden] ' : ''}${li.className.includes('is-missing') ? '(grey) ' : ''}${li.textContent}`,
+    );
+
+  it('shows a member the owned first in colour, then a 미보유 break and the rest in grey', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/me': () => Response.json(member()),
+      '/api/v1/me/students': () => Response.json(mine(1)),
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const first = await screen.findByRole('region', { name: '재화 1' });
+    expect(rows(first)).toEqual(['하나+10%', '[hidden] 미보유', '(grey) 두리+20%, 미보유']);
+    // The screen reader hears the grey one as not owned; the break row is silent.
+    expect(
+      within(first)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['하나+10%', '두리+20%, 미보유']);
+    // A list with no owned student has no break.
+    const named = screen.getByRole('region', { name: '가짜 재화' });
+    expect(rows(named)).toEqual(['(grey) 학생 3+12.5%, 미보유']);
+  });
+
+  it('keeps a member with an empty 내 학생 in colour, by bonus only', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/me': () => Response.json(member()),
+      '/api/v1/me/students': () => Response.json(mine()),
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const first = await screen.findByRole('region', { name: '재화 1' });
+    expect(rows(first)).toEqual(['두리+20%', '하나+10%']);
+  });
+
+  it('asks a guest for no 내 학생 and shows everyone in colour', async () => {
+    openAt('/stories/events/801');
+    const fetchMock = stubFetch({
+      '/api/v1/events/801': () => Response.json(DETAIL),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const first = await screen.findByRole('region', { name: '재화 1' });
+    expect(rows(first)).toEqual(['두리+20%', '하나+10%']);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/v1/me/students');
   });
 });

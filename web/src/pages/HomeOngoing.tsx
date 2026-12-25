@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { ForecastItem, HomeCampaign } from '../api';
 import { ExternalIcon } from '../components/icons';
@@ -19,6 +19,7 @@ import {
   type PickupGroup,
   pickupRunLine,
   raidCard,
+  recollectTitle,
   seoulYear,
   slotFromLabel,
   slotTbd,
@@ -27,6 +28,7 @@ import {
   untilLabel,
 } from '../forecast';
 import { CAMPAIGN_AREA_LABELS, KIND_LABELS } from '../labels';
+import { scrollCue } from '../myStudents';
 import { splitStudentName } from '../tactic/studentName';
 import { PickupPortraits, RaidCardView } from './FuturePage';
 
@@ -186,7 +188,10 @@ function HeroTags({ run }: { run: string | undefined }) {
 /** A pickup group's line (design 62.7 "Which event"): the event's name + " 픽업", then its run. */
 function GroupLine({ group, now }: { group: PickupGroup; now: Date }) {
   const run = pickupRunLine(group, now);
-  const title = group.eventName && `${group.eventName} 픽업`;
+  // A 리콜렉트·앙코르 run is titled from its mode (plan 4.8).
+  const title = group.recollect
+    ? recollectTitle(group.recollect)
+    : group.eventName && `${group.eventName} 픽업`;
   return (
     <span className="home-pickup-line">
       {title && (
@@ -225,27 +230,54 @@ function Chip({ student }: { student: ForecastItem['students'][number] }) {
  */
 function PickupsScroll({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  const [overflows, setOverflows] = useState(false);
+  const [cue, setCue] = useState({ overflows: false, start: false, end: false, bar: 0 });
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    const measure = () => setOverflows(element.scrollWidth > element.clientWidth);
+    // The wide tables' scroll cue (67.2): a shade at each side with hidden portraits, above the
+    // scroll bar where it takes room. Only an overflowing band has a hidden side.
+    const measure = () => {
+      const next = {
+        overflows: element.scrollWidth > element.clientWidth,
+        ...scrollCue(element.scrollLeft, element.clientWidth, element.scrollWidth),
+        bar: element.offsetHeight - element.clientHeight,
+      };
+      setCue((now) =>
+        now.overflows === next.overflows &&
+        now.start === next.start &&
+        now.end === next.end &&
+        now.bar === next.bar
+          ? now
+          : next,
+      );
+    };
     measure();
+    element.addEventListener('scroll', measure, { passive: true });
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
     for (const each of [element, ...element.children]) observer?.observe(each);
-    return () => observer?.disconnect();
+    return () => {
+      element.removeEventListener('scroll', measure);
+      observer?.disconnect();
+    };
   }, []);
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a scroll box for the groups
     <div
-      ref={box}
-      className="home-pickups-scroll"
-      role="group"
-      aria-label="현재 픽업 목록"
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the groups
-      tabIndex={overflows ? 0 : undefined}
+      className={['home-pickups-cue', cue.start && 'has-start', cue.end && 'has-end']
+        .filter(Boolean)
+        .join(' ')}
+      style={{ '--bar': `${cue.bar}px` } as CSSProperties}
     >
-      {children}
+      {/* biome-ignore lint/a11y/useSemanticElements: a scroll box for the groups */}
+      <div
+        ref={box}
+        className="home-pickups-scroll"
+        role="group"
+        aria-label="현재 픽업 목록"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard's way to scroll the groups
+        tabIndex={cue.overflows ? 0 : undefined}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -270,7 +302,10 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
               {current.map((group) => (
                 <div className="home-pickup-group" key={groupKey(group)}>
                   <GroupLine group={group} now={now} />
-                  <PickupPortraits students={group.students} />
+                  <PickupPortraits
+                    students={group.students}
+                    candidates={group.recollect !== null}
+                  />
                 </div>
               ))}
             </PickupsScroll>
@@ -300,7 +335,11 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
               ))}
             </summary>
             {next.map((group) => (
-              <PickupPortraits key={groupKey(group)} students={group.students} />
+              <PickupPortraits
+                key={groupKey(group)}
+                students={group.students}
+                candidates={group.recollect !== null}
+              />
             ))}
           </details>
         )}
@@ -315,11 +354,11 @@ export function HomePickups({ items, now }: { items: ForecastItem[]; now: Date }
  */
 function SlotDate({ item, now }: { item: ForecastItem | null; now: Date }) {
   // A running 전술 대회 season always runs until the next one starts: no date, count or 예상
-  // (spec 4.1, design 81.2).
+  // (spec 4.1, design 81.2); its start is said, as one phrase.
   if (item?.group === 'ongoing' && item.kind === 'tactical_challenge')
     return (
       <p className="home-slot-date">
-        <b>{OPEN_SEASON}</b>
+        <b>{item.startsAt ? `${slotFromLabel(item.startsAt)} ${OPEN_SEASON}` : '진행 중'}</b>
       </p>
     );
   if (item?.group === 'ongoing' && item.endsAt)

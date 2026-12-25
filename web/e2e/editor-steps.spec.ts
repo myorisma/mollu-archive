@@ -163,17 +163,18 @@ test('heads the steps with 시작 체력, locked, its lock in the drag handles c
     expect(lock?.width).toBeCloseTo(handle?.width ?? -1, 0);
   }
 
-  // Underline-only cells: 2px sky on focus; red with a faint fill once a required cell is empty.
+  // Underline-only cells: 2px --focus on focus; red with a faint fill once a required cell is empty.
   const bars = scroller(page).getByRole('textbox', { name: '줄' });
   const line = (name: string) =>
     bars.evaluate((node, which) => getComputedStyle(node).getPropertyValue(which), name);
   expect(await line('border-top-width')).toBe('0px');
   await bars.focus();
   expect(await line('border-bottom-width')).toBe('2px');
-  expect(await line('border-bottom-color')).toBe('rgb(91, 187, 255)');
+  // The focus colour, not sky (rules §4: sky is never a boundary).
+  expect(await line('border-bottom-color')).toBe('rgb(11, 111, 214)');
   await bars.fill('');
   await page.keyboard.press('Tab');
-  expect(await line('border-bottom-color')).not.toBe('rgb(91, 187, 255)');
+  expect(await line('border-bottom-color')).not.toBe('rgb(11, 111, 214)');
   await expect(bars).toHaveClass(/is-wanted/);
   expect(await line('background-color')).not.toBe('rgba(0, 0, 0, 0)');
 });

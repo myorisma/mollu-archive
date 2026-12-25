@@ -241,6 +241,16 @@
   margin: calc(-1 * var(--space-2)) 0 0;
 }
 
+/* The 보물찾기 link of an event with a preset (90.2): one white button, then the first section. */
+.ev-treasure {
+  margin: 0 0 var(--space-4);
+}
+
+.ev-treasure > .ig-sub {
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
 .ev-runs {
   display: grid;
   gap: var(--space-2);
@@ -268,10 +278,28 @@
   text-overflow: ellipsis;
 }
 
+/* Under 40rem the heading steps one size down before the cut (rules 6). */
+@media (max-width: 40rem) {
+  .page .ev-currency > h2 {
+    font-size: var(--size-lg);
+  }
+}
+
 .ev-bonus {
   display: flex;
   justify-content: center;
   margin-top: var(--space-1);
+}
+
+/* The 미보유 break (90.3): a full-width row before the first not-owned card, under a rule. */
+.ev-missing-head {
+  flex-basis: 100%;
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
 }
 
 .ev-source {

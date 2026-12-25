@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useAccount } from '../account';
 import { fetchMyTactics } from '../api';
 import { VisitorGuide } from '../components/Guards';
 import { FilteredTactics } from '../components/list/FilteredTactics';
 import { SuspensionNotice } from '../components/SuspensionNotice';
+import { useToast } from '../components/Toast';
 import { errorMessage } from '../errorMessages';
 import { hasConditions, type ListFilter, MINE_SCREEN } from '../tactic/listFilter';
 
@@ -39,11 +40,9 @@ export function MyTacticsPage() {
 function MyTactics() {
   const location = useLocation();
   const navigate = useNavigate();
-  const deletedNotice = useRef<HTMLParagraphElement>(null);
+  const toast = useToast();
   // Keep the editor's hand over once and clear the state, or a reload would say it again.
-  const [deleted, setDeleted] = useState(
-    () => (location.state as MyTacticsState | null)?.deleted === true,
-  );
+  const [deleted] = useState(() => (location.state as MyTacticsState | null)?.deleted === true);
   const handedOver = location.state != null;
 
   useEffect(() => {
@@ -51,45 +50,23 @@ function MyTactics() {
       navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [handedOver, navigate, location.pathname, location.search]);
 
-  // The button that had the focus is gone with the editor: the notice takes it, and is read.
+  // The result of the delete is a toast (direction.md 65.4); the button that had the focus is gone
+  // with the editor, so the list's heading takes it.
   useEffect(() => {
-    deletedNotice.current?.focus();
-  }, []);
-
-  // Another page or other conditions, or the page brought back as it was: the notice is old.
-  const shownSearch = useRef(location.search);
-  useEffect(() => {
-    if (shownSearch.current === location.search) return;
-    shownSearch.current = location.search;
-    setDeleted(false);
-  }, [location.search]);
-  useEffect(() => {
-    const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setDeleted(false);
-    };
-    window.addEventListener('pageshow', onShow);
-    return () => window.removeEventListener('pageshow', onShow);
-  }, []);
+    if (deleted) toast('done', '택틱을 삭제했습니다.');
+  }, [deleted, toast]);
 
   return (
     <FilteredTactics
       screen={MINE_SCREEN}
       heading="내 택틱"
-      notice={
-        <>
-          <SuspensionNotice />
-          {deleted && (
-            <p ref={deletedNotice} role="status" tabIndex={-1} className="done">
-              택틱을 삭제했습니다.
-            </p>
-          )}
-        </>
-      }
+      notice={<SuspensionNotice />}
       member
       fetchList={fetchMyTactics}
       failedWords="내 택틱을 불러오지 못했습니다."
       plainEmpty={plainEmpty}
       reloadOnShow
+      focusHeading={deleted}
     />
   );
 }

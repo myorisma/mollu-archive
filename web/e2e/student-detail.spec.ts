@@ -352,21 +352,21 @@ for (const width of [1920, 1440, 640, 390, 320]) {
     const parts = await main(page)
       .locator('.sd-growth .sd-field')
       .first()
-      .locator('.sd-step > *')
+      .locator('.stepper > *')
       .evaluateAll((all) => all.map((e) => e.getBoundingClientRect()));
     expect(new Set(parts.map((box) => Math.round(box.top))).size).toBe(1);
     // 36px at every width, 30px for 능력 개방 (and the tiers); each end a 44px press area, and
     // under 40rem − and + 44px wide (68.18, 2026-12-24).
     for (const box of parts) expect(Math.round(box.height)).toBe(36);
     const small = await main(page)
-      .locator('.sd-growth-potential .sd-step > *')
+      .locator('.sd-growth-potential .stepper > *')
       .evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().height)));
     expect(small).toEqual([30, 30, 30, 30, 30, 30, 30, 30, 30]);
     const ends = await main(page)
-      .locator('.sd-step > button')
+      .locator('.stepper > button')
       .evaluateAll((all) =>
         all.map((e) => {
-          const hit = e.querySelector('.sd-step-hit')?.getBoundingClientRect();
+          const hit = e.querySelector('.stepper-hit')?.getBoundingClientRect();
           return { width: e.getBoundingClientRect().width, hit: hit?.height };
         }),
       );
@@ -376,7 +376,7 @@ for (const width of [1920, 1440, 640, 390, 320]) {
     }
     // Stacked under 40rem, the 능력 개방 rows are 44px apart or more: no press areas overlap.
     const tops = await main(page)
-      .locator('.sd-growth-potential .sd-step')
+      .locator('.sd-growth-potential .stepper')
       .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top));
     for (let i = 1; i < tops.length; i++) {
       if (tops[i] !== tops[i - 1]) expect(tops[i] - tops[i - 1]).toBeGreaterThanOrEqual(44);

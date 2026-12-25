@@ -220,11 +220,16 @@
   white-space: nowrap;
 }
 
-.rr-surface-meta,
 .rr-quiet,
 .rr-count {
   color: var(--ink-muted);
   font-size: var(--size-2xs);
+}
+
+/* A meta is secondary by colour, not by a smaller size (rules §5; design audit H3). */
+.rr-surface-meta {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
 }
 
 /* The scope label "■ 통상 스택" (63.2): the 10px square and the name in the scope colour. */
@@ -583,6 +588,9 @@
   box-shadow: var(--shadow-surface);
   /* A shorter card beside a taller one keeps its rows together at the top (design, 1920). */
   align-content: start;
+  /* A card is at most 50rem (rules §8; design audit F3), padding and border included. */
+  box-sizing: border-box;
+  max-width: 50rem;
 }
 
 @container rr (inline-size < 30rem) {
@@ -595,38 +603,6 @@
   .rr-left {
     --portrait-width: 4.5rem;
   }
-}
-
-/* The banner kind's rim (63.4 "Kind rim"): on the left portrait and on the obtained pickup's tile,
-   the frame 3px in. */
-.rr-kind-regular {
-  --rim-top: var(--rim-regular-top);
-  --rim-foot: var(--rim-regular-foot);
-}
-
-.rr-kind-limited {
-  --rim-top: var(--rim-limited-top);
-  --rim-foot: var(--rim-limited-foot);
-}
-
-.rr-kind-fes {
-  --rim-top: var(--rim-fes-top);
-  --rim-foot: var(--rim-fes-foot);
-}
-
-.rr-kind-archive {
-  --rim-top: var(--rim-archive-top);
-  --rim-foot: var(--rim-archive-foot);
-}
-
-.rr-left .portrait-pic,
-.rr-stars .portrait:has(.rr-pu) .portrait-pic {
-  background: linear-gradient(to bottom, var(--rim-top), var(--rim-foot));
-}
-
-.rr-left .portrait-frame,
-.rr-stars .portrait:has(.rr-pu) .portrait-frame {
-  inset: 3px;
 }
 
 /* Every ★3 (63.4 rework), under a dashed rule across the whole card. */
@@ -664,12 +640,13 @@
   min-width: 0;
 }
 
+/* The row reserves the 44px of 편집's press box, so the box stays inside the card (design audit D6). */
 .rr-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-top: -10px;
+  min-height: 44px;
 }
 
 .rr-card-head .text-action {
@@ -881,6 +858,7 @@
 
 /* A banner row: a radio, the face, the text, "✓ 기록함". */
 .rr-pick-row {
+  position: relative;
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
@@ -888,7 +866,7 @@
   min-height: 56px;
   padding: 6px var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   cursor: pointer;
 }
 
@@ -903,11 +881,33 @@
   background: var(--fog);
 }
 
+/* The radio is out of sight; its mark is drawn as the share dialog's (read.css .visibility-dot),
+   and its focus rings the row (design audit E11). */
 .rr-pick-row input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rr-pick-row:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rr-pick-dot {
+  box-sizing: border-box;
   width: 1.25rem;
   height: 1.25rem;
-  margin: 0;
-  accent-color: var(--link);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.rr-pick-row.is-checked .rr-pick-dot {
+  border: 6px solid var(--link);
 }
 
 .rr-pick-face {
@@ -944,7 +944,7 @@
 
 .rr-pick-meta {
   color: var(--ink-muted);
-  font-size: var(--size-2xs);
+  font-size: var(--size-xs);
 }
 
 .rr-recorded {
@@ -1077,7 +1077,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--fog);
 }
 
@@ -1142,6 +1142,19 @@
   text-align: center;
 }
 
+.rr-stepper input:hover {
+  border-color: var(--line-strong);
+}
+
+.rr-stepper input:focus {
+  background: var(--paper);
+}
+
+.rr-stepper input[aria-invalid="true"] {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 6%, var(--paper));
+}
+
 /* The warnings (63.6): a row on --warn-ground with a round "!" in --warn. */
 .rr-warnings {
   display: grid;
@@ -1155,7 +1168,7 @@
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--warn-ground);
   color: var(--ink);
   font-size: var(--size-xs);
@@ -1498,12 +1511,14 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
   background: var(--surface);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-float);
   color: var(--ink);
   font-size: var(--size-sm);
   font-weight: 500;
   line-height: 1.5;
   text-align: start;
+  /* The 스택 help picture picks wide or narrow by the bubble's own width (spec 11.1, 94.2). */
+  container-type: inline-size;
 }
 
 .inline-help-example {
@@ -1546,14 +1561,6 @@
   font-weight: 700;
 }
 
-.rr-stored {
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--fog);
-  color: var(--ink-muted);
-  font-size: var(--size-2xs);
-}
-
 /* 학생은 적지 않기: a 34 × 20 track with a 16px knob; 36px tall, 44px under a 40rem container. */
 .rr-switch {
   display: inline-flex;
@@ -1586,7 +1593,13 @@
   height: 16px;
   border-radius: 50%;
   background: var(--paper);
-  transition: transform 0.15s;
+}
+
+/* Motion only with no reduced-motion wish, at the site's 120ms (rules §2; design audit G20). */
+@media (prefers-reduced-motion: no-preference) {
+  .rr-switch input::after {
+    transition: transform 120ms;
+  }
 }
 
 .rr-switch input:checked {
@@ -1728,7 +1741,7 @@
   gap: 0 var(--space-3);
   margin-top: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: var(--fog);
   color: var(--ink);
   font-size: var(--size-sm);
@@ -1847,6 +1860,40 @@
 @container rr (inline-size >= 64rem) {
   .rr-delete {
     grid-column: 1;
+  }
+}
+
+/* The 스택 help picture (spec 11.1, 94.2): wide from 21.5rem of bubble content, narrow below, each
+   at most its natural size. The hidden one is display: none, so its lazy load never starts. It stays
+   light in dark mode: no filter. */
+.rr-stack-help {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.rr-stack-help-wide,
+.rr-stack-help-narrow {
+  width: 100%;
+  height: auto;
+}
+
+.rr-stack-help-wide {
+  display: none;
+  max-width: 425px;
+}
+
+.rr-stack-help-narrow {
+  display: block;
+  max-width: 315px;
+}
+
+@container (inline-size >= 21.5rem) {
+  .rr-stack-help-wide {
+    display: block;
+  }
+
+  .rr-stack-help-narrow {
+    display: none;
   }
 }
 

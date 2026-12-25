@@ -55,11 +55,12 @@ class SchaleDbParser(
         }
         val seasonLists = seasonLists(raidSeasons)
         val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
+        val raidSkills = raidSkills(raids)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
             students = parseStudents(students, details),
-            bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists)),
+            bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details),
             seasons = parseSeasons(seasonLists),
             schedule =
                 SchaleDbScheduleParser
@@ -78,11 +79,17 @@ class SchaleDbParser(
                                 it.source !in LOCALIZATION_PROBLEMS ||
                                     schedule.eventNames != null
                             }
-                        schedule.copy(problems = schedule.problems + extra)
+                        val skills =
+                            listOfNotNull(
+                                ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
+                                    .takeIf { raidSkills == null },
+                            )
+                        schedule.copy(problems = schedule.problems + extra + skills)
                     },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,
+            bossSkillsRead = raidSkills != null,
         )
     }
 
@@ -298,9 +305,61 @@ class SchaleDbParser(
             .distinct()
     }
 
+    /**
+     * `RaidSkills`, an object keyed by skill ID. Lenient: an entry without a usable `Name` and `Desc`
+     * is left out. Null when there is no usable skill at all (renamed or reshaped): the import then
+     * keeps the stored skills, as it keeps the gifts without a gift list.
+     */
+    private fun raidSkills(raids: JsonNode): Map<String, BossSkillText>? {
+        val node = raids.field("RaidSkills")?.takeIf { it.isObject } ?: return null
+        return node
+            .properties()
+            .mapNotNull { (id, skill) ->
+                val name = skill.skillText("Name", MAX_NAME) ?: return@mapNotNull null
+                val desc = skill.skillText("Desc", MAX_SKILL_TEXT) ?: return@mapNotNull null
+                id to BossSkillText(name, desc)
+            }.toMap()
+            .ifEmpty { null }
+    }
+
+    private fun JsonNode.skillText(
+        name: String,
+        max: Int,
+    ): String? =
+        field(name)
+            ?.takeIf { it.isString }
+            ?.stringValue()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it.length <= max }
+
+    /**
+     * `RaidSkillList`: one list of skill IDs per difficulty, Normal first. A difficulty may give a
+     * skill another ID with the same name and other numbers, so each name comes once, where it first
+     * appears, with the text of the highest difficulty that has it. The marks are named and the
+     * formatting tags (`<b>`, `<up>`) dropped. Lenient, as [searchTags]: an unknown ID is left out.
+     */
+    private fun JsonNode.bossSkills(
+        byId: Map<String, BossSkillText>,
+        details: SchaleDbDetailParser,
+    ): List<BossSkillText> {
+        val lists = field("RaidSkillList")?.takeIf { it.isArray } ?: return emptyList()
+        val byName = linkedMapOf<String, String>()
+        for (list in lists.values().filter { it.isArray }) {
+            for (id in list.values().filter { it.isString }) {
+                val skill = byId[id.stringValue()] ?: continue
+                byName[skill.name] = skill.description
+            }
+        }
+        return byName
+            .map { (name, desc) -> BossSkillText(name, details.nameMarks(desc).replace(FORMAT_TAG, "")) }
+            .filter { it.description.length <= MAX_SKILL_TEXT }
+    }
+
     private fun parseBosses(
         bossList: JsonNode,
         grandAssaultRaidIds: Set<Int>,
+        raidSkills: Map<String, BossSkillText>,
+        details: SchaleDbDetailParser,
     ): ParseResult<Int, SchaleDbBoss> {
         val entries =
             bossList.mapIndexed { index, node ->
@@ -325,6 +384,7 @@ class SchaleDbParser(
                     attackType = node.optionalCode("BulletType", BossAttackType::fromSchaleDb),
                     attackTypeInsane = node.optionalCode("BulletTypeInsane", BossAttackType::fromSchaleDb),
                     battleSeconds = node.battleSeconds(),
+                    skills = node.bossSkills(raidSkills, details),
                 )
             }
         return failDuplicates(result, "PathName") { it.pathName to it.externalId }
@@ -566,6 +626,9 @@ class SchaleDbParser(
     ) = SchaleDbFileException(message, cause)
 
     companion object {
+        /** [ScheduleProblem.source] of the boss skills (`RaidSkills`). */
+        const val BOSS_SKILLS = "raids/boss_skills"
+
         /** The detail problems that come from the localization file. */
         private val LOCALIZATION_PROBLEMS = setOf(SchaleDbDetailParser.CLUBS, SchaleDbDetailParser.SKILL_MARKS)
 
@@ -582,6 +645,12 @@ class SchaleDbParser(
         private const val MAX_SEASON_DISPLAY = 16
 
         private const val MAX_QUOTED = 40
+
+        /** A boss skill description longer than this is none (as a student skill's). */
+        private const val MAX_SKILL_TEXT = 2000
+
+        /** A boss skill text's own formatting, `<b>`, `<b class=…>`, `</b>`, `<up>`: not the marks. */
+        private val FORMAT_TAG = Regex("""</?(?:b|up)(?:\s[^>]*)?>""")
 
         /** `student_ex_tags.seed_id`. */
         private const val MAX_SEED_ID = 64

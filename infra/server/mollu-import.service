@@ -6,6 +6,11 @@
 # Exit codes: 0 done, 2 the data was written but there are failed items or warnings to look at,
 # 1 the run failed and the data is as it was. There is no SuccessExitStatus, so 2 also shows as a
 # failed unit.
+#
+# After the run, ExecStopPost starts mollu-copy-students.service (the three student picture copies)
+# without waiting, only when the import exited 0 or 2 (spec 11.5). ExecStopPost runs whatever the
+# exit code was, so the line checks the result itself; a failed import (exit 1, a timeout or a
+# kill) starts nothing.
 [Unit]
 Description=mollu-archive base data import
 After=network-online.target postgresql.service
@@ -27,6 +32,9 @@ Environment="JAVA_OPTS=-Xms64m -Xmx256m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOut
 # The prod profile's rolling log file, but apart from the server's app.log.
 Environment=LOGGING_FILE_NAME=/var/log/mollu/import.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar import-base-data
+# Exit 0 ("success exited 0") or 2 ("exit-code exited 2") applied the data, so the copies follow.
+# "+" runs it as root without the sandbox below; "$$" keeps systemd from expanding the variables.
+ExecStopPost=+/bin/sh -c 'case "$$SERVICE_RESULT $$EXIT_CODE $$EXIT_STATUS" in "success exited 0"|"exit-code exited 2") /usr/bin/systemctl start --no-block mollu-copy-students.service ;; esac'
 # A oneshot has no start timeout by default. The three downloads take at most 3 x 60 s.
 TimeoutStartSec=15min
 NoNewPrivileges=yes

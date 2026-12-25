@@ -92,9 +92,7 @@ describe('the steps box', () => {
       '다시 실행',
     ]);
     expect(buttons.slice(0, 2).map((button) => button.textContent)).toEqual(['+ 카드', '+ 구분선']);
-    expect(buttons.slice(0, 2).every((button) => button.classList.contains('text-action'))).toBe(
-      true,
-    );
+    expect(buttons.slice(0, 2).every((button) => button.classList.contains('ig-sub'))).toBe(true);
     const hintId = buttons[0].getAttribute('aria-describedby') as string;
     expect(document.getElementById(hintId)?.textContent).toBe('위 버튼은 맨 끝에 넣습니다.');
     expect(buttons[1].getAttribute('aria-describedby')).toBe(hintId);

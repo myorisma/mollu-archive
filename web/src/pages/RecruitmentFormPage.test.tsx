@@ -452,6 +452,10 @@ describe('학생은 적지 않기 (72.2; old-rule plan 6.1)', () => {
     await open('/me/recruitment/3');
     expect(tally().textContent).toBe('★3 3명');
     expect(screen.getByText('저장된 수')).toBeTruthy();
+    // The shared soft muted tag (72; design audit E4), not a label of its own.
+    expect(screen.getByText('저장된 수').closest('.plate-tag')?.className).toBe(
+      'plate-tag is-muted is-soft is-s is-plain',
+    );
     // 저장할 내용 says the same count as the head (review minor 6).
     const summary = screen.getByRole('heading', { name: '저장할 내용' }).closest('section, aside');
     expect(summary?.textContent).toContain('3명');
@@ -967,6 +971,11 @@ describe('모집 횟수 from 2026-11-10: one total and the period’s 청휘석 
       'PUT /api/v1/me/recruitment/records/5': () => Response.json(page({ banner: OLD })),
     });
     await open('/me/recruitment/new');
+    // Each banner row draws its own radio mark, hidden from the reader (design audit E11).
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio.nextElementSibling?.className).toBe('rr-pick-dot');
+      expect(radio.nextElementSibling?.getAttribute('aria-hidden')).toBe('true');
+    }
     await click(screen.getAllByRole('radio')[0]);
     type('모집', '10');
     await click(screen.getByRole('button', { name: '티켓·무료 나눠 적기' }));

@@ -16,7 +16,9 @@ import {
   placeInRows,
   placeMarks,
   raidCard,
+  rimOf,
   seoulYear,
+  shortName,
   splitEventName,
   statusLine,
   studentName,
@@ -262,6 +264,18 @@ describe('the name line', () => {
     ).toBe(false);
   });
 
+  it('names a 리콜렉트·앙코르 run by its mode, the kind alone without one (plan 4.8)', () => {
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'encore' },
+      students: [student(1, '가')],
+    });
+    expect(kindOnly(run)).toBe(false);
+    expect(shortName(run)).toBe('앙코르 모집');
+    expect(kindOnly(item({ kind: 'recollect' }))).toBe(true);
+    expect(shortName(item({ kind: 'recollect' }))).toBe('리콜렉트·앙코르');
+  });
+
   it('names a student the base data does not know by number', () => {
     expect(studentName({ id: 91004, name: null })).toBe('학생 91004');
     expect(studentName({ id: 91003, name: '시험학생다' })).toBe('시험학생다');
@@ -295,10 +309,11 @@ describe('timeline (43.5 item 5)', () => {
     expect(span).toEqual({ from: '11월 30일', to: '1월 24일' });
   });
 
-  it('lays the bars in five lanes, clipped to the weeks; a fallback line has none', () => {
+  it('lays the bars in six lanes, clipped to the weeks; a fallback line has none', () => {
     const { lanes } = timeline(sampleForecast().items, NOW);
     expect(lanes.map((lane) => [lane.label, lane.bars.map((bar) => bar.item.kind)])).toEqual([
       ['이벤트', ['event', 'event', 'event']],
+      ['모집', []],
       // The sample's main story came out on 11-24, before the span: no mark (2026-12-22).
       ['메인 스토리', []],
       ['총력전·대결전', ['total_assault', 'grand_assault']],
@@ -333,12 +348,14 @@ describe('timeline (43.5 item 5)', () => {
     );
     expect(lanes.map((lane) => lane.label)).toEqual([
       '이벤트',
+      '모집',
       '메인 스토리',
       '총력전·대결전',
       '종합전술시험',
       '제약해제결전',
     ]);
     expect(lanes.map((lane) => lane.bars.map((bar) => bar.item.kind))).toEqual([
+      [],
       [],
       [],
       [],
@@ -354,6 +371,34 @@ describe('timeline (43.5 item 5)', () => {
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.kind === 'pickup')).toBe(
       false,
     );
+  });
+
+  it('draws a 리콜렉트·앙코르 run as one bar in the 모집 lane under 이벤트 (user 2026-12-25 "「모집」 줄 추가")', () => {
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'recollect' },
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(1, '가')],
+    });
+    const pickup = item({
+      kind: 'pickup',
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(2, '나')],
+    });
+    const { lanes } = timeline([run, pickup], NOW);
+    expect(lanes.map((lane) => lane.label)).toEqual([
+      '이벤트',
+      '모집',
+      '메인 스토리',
+      '총력전·대결전',
+      '종합전술시험',
+      '제약해제결전',
+    ]);
+    expect(lanes[1].bars.map((bar) => bar.item)).toEqual([run]);
+    expect(lanes.flatMap((lane) => lane.bars)).toHaveLength(1);
+    expect(timeline([pickup], NOW).lanes[1].bars).toEqual([]);
   });
 
   it('stacks a 총력전 and a 대결전 that run at once in two sub-rows of their one lane', () => {
@@ -643,6 +688,31 @@ describe('pickupBand', () => {
     ['rerun', undefined, '복각'],
   ] as const)('%s %s → %s', (runType, kind, band) => {
     expect(pickupBand(student(1, '학생', { runType, kind }))).toBe(band);
+  });
+
+  it('gives a 리콜렉트·앙코르 candidate the kind alone, and none without a kind (plan 4.8)', () => {
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'limited' }), true)).toBe(
+      '한정',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'archive' }), true)).toBe(
+      '아카이브',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: null }), true)).toBe('');
+  });
+});
+
+// 101: the rim follows the student's 모집 유형; 배포 and unknown keep the default rim.
+describe('rimOf', () => {
+  it.each([
+    ['regular', 'regular'],
+    ['limited', 'limited'],
+    ['fes', 'fes'],
+    ['archive', 'archive'],
+    ['welfare', null],
+    [null, null],
+    [undefined, null],
+  ] as const)('%s → %s', (kind, rim) => {
+    expect(rimOf(kind)).toBe(rim);
   });
 });
 

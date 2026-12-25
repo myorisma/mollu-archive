@@ -34,6 +34,8 @@ import {
   pickupOrder,
   type RaidCard,
   raidCard,
+  recollectTitle,
+  rimOf,
   STATE_LABELS,
   seoulYear,
   splitEventName,
@@ -267,7 +269,8 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
       <div className="future-main">
         <p className="future-kind">
           <Tag tone="info" look="soft" size="s">
-            {KIND_LABELS[item.kind]}
+            {/* A run says 리콜렉트 or 앙코르 in its title (plan 4.8). */}
+            {KIND_LABELS[item.kind === 'recollect' ? 'pickup' : item.kind]}
           </Tag>
           {forecast ? (
             <span className="visually-hidden">{STATE_LABELS.forecast}</span>
@@ -297,7 +300,9 @@ function ForecastRow({ item, now, next }: { item: ForecastItem; now: Date; next:
               </p>
             );
           })}
-        {students.length > 0 && <PickupPortraits students={students} />}
+        {students.length > 0 && (
+          <PickupPortraits students={students} candidates={item.kind === 'recollect'} />
+        )}
         {rowNote(item) && <p className="future-hint">{rowNote(item)}</p>}
       </div>
     </li>
@@ -324,16 +329,7 @@ function TacticsLink({ query }: { query: string | null }) {
  * name and "시즌 N", line 2 the terrain and the types, and a drill's rule icons under them. The
  * pictures are decoration; the words say name, season, terrain and types in that order.
  */
-export function RaidCardView({
-  card,
-  heading,
-}: {
-  card: RaidCard;
-  /** The name as the page's h1 (the 시즌·보스 정보 boss page, 88.3), focused on arrival. */
-  heading?: RefObject<HTMLHeadingElement | null>;
-}) {
-  // An h1 cannot sit in a <p>.
-  const Top = heading ? 'div' : 'p';
+export function RaidCardView({ card }: { card: RaidCard }) {
   // The square art's face point and scale, and a drill's shared ground (52.3).
   const square = card.squareArt;
   const style = {
@@ -350,24 +346,12 @@ export function RaidCardView({
         terrain={card.ground}
       />
       <div className="ig-text">
-        <Top className="ig-top">
-          {heading ? (
-            <h1 ref={heading} tabIndex={-1} className="ig-boss-name" title={card.name}>
-              {card.name}
-            </h1>
-          ) : (
-            <span className="ig-boss-name" title={card.name}>
-              {card.name}
-            </span>
-          )}
-          {heading && (
-            // A page's h1 is followed by its beta tag (beta pages, as 보물찾기).
-            <Tag tone="info" look="soft" size="s">
-              beta
-            </Tag>
-          )}
+        <p className="ig-top">
+          <span className="ig-boss-name" title={card.name}>
+            {card.name}
+          </span>
           {card.season !== null && <span className="future-season">시즌 {card.season}</span>}
-        </Top>
+        </p>
         {(card.armorTypes.length > 0 || card.terrain) && (
           <p className="ig-meta">
             <BandWhere
@@ -403,8 +387,16 @@ export function RaidCardView({
 /**
  * The pickups (43.5 item 6) in their zone (design standard 55): a pink panel labelled "Pick Up!",
  * list portraits 72px wide wrapping 8px apart, each with its band, 신규 first with the "New" sticker.
+ * A 리콜렉트·앙코르 run's [candidates] keep the notice's order, each band the kind alone, with no
+ * sticker (plan 4.8).
  */
-export function PickupPortraits({ students }: { students: ForecastItem['students'] }) {
+export function PickupPortraits({
+  students,
+  candidates = false,
+}: {
+  students: ForecastItem['students'];
+  candidates?: boolean;
+}) {
   const gacha = useIcons()?.gacha;
   const tab = useFace(gacha?.pickup);
   const sticker = useFace(gacha?.new);
@@ -417,16 +409,18 @@ export function PickupPortraits({ students }: { students: ForecastItem['students
         <span className="pickup-tab is-text pickup-word slant">Pick Up!</span>
       )}
       <StudentPortraits>
-        {pickupOrder(students).map((student) => (
+        {(candidates ? students : pickupOrder(students)).map((student) => (
           <StudentPortrait
             key={student.id}
             name={studentName(student)}
             collectionUrl={student.collectionUrl}
             imageUrl={student.imageUrl}
-            band={pickupBand(student)}
+            band={pickupBand(student, candidates) || null}
+            rim={rimOf(student.kind)}
             size="list"
             // Silent: the band already says 신규.
             sticker={
+              !candidates &&
               isNewPickup(student) &&
               (sticker.src ? (
                 <img
@@ -474,6 +468,20 @@ function NameLine({ item }: { item: ForecastItem }) {
       return item.mainStory ? <FitName text={mainStoryLabel(item.mainStory)} /> : null;
     case 'other':
       return <span className="future-name">{item.label}</span>;
+    case 'recollect': {
+      if (!item.recollect) return null;
+      const title = recollectTitle(item.recollect.mode);
+      return (
+        <>
+          <span className="future-name">
+            <span className="future-line" title={title}>
+              {title}
+            </span>
+          </span>
+          <p className="future-hint">이 중 한 명을 골라 픽업합니다.</p>
+        </>
+      );
+    }
     default:
       // The raid kinds draw a card (52.1); a pickup row has its portraits.
       return null;

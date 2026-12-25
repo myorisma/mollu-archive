@@ -60,6 +60,13 @@ object AssetPrefixes {
     const val UI_GIFT_GRADE = "ui/gift-grade/"
 
     /**
+     * The 모집 기록 form's 스택 help pictures (spec 11.1 "Exception: the 스택 help picture", design
+     * standard 94.2): four PNGs at fixed keys, with no row; `GET /icons` names them and the screen
+     * draws its own gauge when one is missing or the prefix is taken down. The server only reads it.
+     */
+    const val UI_STACK_HELP = "ui/stack-help/"
+
+    /**
      * The official X and YouTube marks of the home's 공식 링크 (spec 11.1, design standard 74): the
      * owners' files (PNG, and the X logo's SVG), unmodified, uploaded and filled as the UI sprites ([ClassImageUpload] with the
      * brand kind); the server role may only read and list it. Its own prefix, so that a takedown of
@@ -197,6 +204,7 @@ object AssetPrefixes {
             UI_COMING_SOON to setOf("video/mp4"),
             UI_GACHA to setOf("image/png"),
             UI_GIFT_GRADE to setOf("image/png"),
+            UI_STACK_HELP to setOf("image/png"),
             // The X logo for the dark theme is the owner's SVG (spec 11.1); served only through <img>,
             // with the CDN's CSP that runs nothing, and checked by the upload (SvgCheck).
             BRAND to setOf("image/png", "image/svg+xml"),

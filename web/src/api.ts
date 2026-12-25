@@ -85,6 +85,8 @@ export type MyStudents = components['schemas']['MyStudentsResponse'];
 export type GimmickList = components['schemas']['GimmickListResponse'];
 /** A palette entry: a gimmick of the list, switched-off ones too (spec 8). */
 export type Gimmick = components['schemas']['GimmickResponse'];
+/** A boss skill of the boss page's 보스 스킬 (spec 11.1 "Exception: boss skill text"). */
+export type BossSkill = components['schemas']['BossSkillResponse'];
 
 // The 미래시 (spec 7, 8 `GET /forecast`; plan section 5).
 export type Forecast = components['schemas']['ForecastResponse'];
@@ -97,6 +99,7 @@ export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
+export type RecollectMode = components['schemas']['RecollectEntry']['mode'];
 
 // 이벤트 스토리 (spec 8 `GET /events`, `GET /events/{eventId}`; direction.md 90).
 export type EventItem = components['schemas']['EventItemResponse'];
@@ -129,6 +132,9 @@ export type ScheduleList = components['schemas']['ScheduleListResponse'];
 export type MainStoryPicture = components['schemas']['MainStoryPictureResponse'];
 export type Coupon = components['schemas']['CouponItem'];
 export type CouponReward = components['schemas']['CouponReward'];
+export type CouponNotice = components['schemas']['CouponNotice'];
+export type CouponSaved = components['schemas']['CouponSaveResponse'];
+export type CouponList = components['schemas']['CouponListResponse'];
 export type ScheduleError = components['schemas']['ScheduleError'];
 export type ScheduleReason = ScheduleError['reason'];
 export type Baselines = components['schemas']['BaselinesResponse'];
@@ -202,6 +208,7 @@ export type ErrorCode =
   | 'updateNoticeNotFound'
   // 쿠폰's mark: no coupon open now has that code.
   | 'couponNotFound'
+  | 'couponRejected'
   // 403 from a write of a member whose writing is suspended (spec 11.3).
   | 'writeSuspended';
 
@@ -318,6 +325,17 @@ export function fetchStudent(id: number, signal?: AbortSignal): Promise<StudentD
 
 export function fetchBosses(signal?: AbortSignal): Promise<BossList> {
   return getJson<BossList>('/api/v1/bosses', signal);
+}
+
+/** A boss's skills in order; null while they are taken down. @throws ApiError 404 for no such boss. */
+export function fetchBossSkills(
+  bossKey: string,
+  signal?: AbortSignal,
+): Promise<BossSkill[] | null> {
+  return getJson<components['schemas']['BossSkillListResponse']>(
+    `/api/v1/bosses/${encodeURIComponent(bossKey)}/skills`,
+    signal,
+  ).then((list) => list.skills ?? null);
 }
 
 export function fetchIcons(signal?: AbortSignal): Promise<Icons> {
@@ -930,6 +948,31 @@ export function fetchSchedule(signal?: AbortSignal): Promise<ScheduleList> {
  */
 export async function deleteScheduleNotice(sourceUrl: string): Promise<void> {
   await send('DELETE', `${SCHEDULE}?${new URLSearchParams({ sourceUrl })}`);
+}
+
+const ADMIN_COUPONS = '/api/v1/admin/coupons';
+
+/**
+ * Checks a pasted coupon draft and answers it as it would be stored (spec 8 `/admin/coupons`).
+ *
+ * @throws ApiError 400 `couponRejected` with its `errors`, 403.
+ */
+export function previewCoupons(draft: string): Promise<CouponNotice> {
+  return sendJson<CouponNotice>('POST', `${ADMIN_COUPONS}/preview`, new RawJson(draft));
+}
+
+/**
+ * Saves a coupon draft: every saved coupon of its notice address is replaced.
+ *
+ * @throws ApiError 400 `couponRejected` with its `errors`, 403.
+ */
+export function saveCoupons(draft: string): Promise<CouponSaved> {
+  return sendJson<CouponSaved>('PUT', ADMIN_COUPONS, new RawJson(draft));
+}
+
+/** Every saved coupon, by notice. */
+export function fetchAdminCoupons(signal?: AbortSignal): Promise<CouponList> {
+  return getJson<CouponList>(ADMIN_COUPONS, signal);
 }
 
 /** The uploaded main story chapter key art a main story entry's `pictureKey` may name (spec 8, 11.1). */

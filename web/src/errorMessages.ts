@@ -66,6 +66,8 @@ const MESSAGES: Record<ErrorCode, string> = {
   updateNoticeNotFound: '이미 삭제한 업데이트 소식입니다.',
   // 쿠폰's mark (spec 8): only a coupon open now may be marked.
   couponNotFound: '기간이 끝난 쿠폰입니다.',
+  // The coupon entry on the admin schedule screen (spec 8 `/admin/coupons`), with its fields.
+  couponRejected: '쿠폰 초안에 수정할 곳이 있습니다.',
   // A write the admin's suspension refuses (spec 11.3); the presses of 59.5 say theirs with
   // [suspendedText].
   writeSuspended: '글쓰기가 정지된 계정입니다.',

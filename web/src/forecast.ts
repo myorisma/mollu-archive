@@ -6,10 +6,12 @@ import type {
   ForecastPickup,
   ForecastStudent,
   HomeBirthday,
+  RecollectMode,
   Terrain,
 } from './api';
+import type { Rim } from './components/StudentPortrait';
 import type { BandBoss } from './components/tactic/ArtBand';
-import { DRILL_NAMES, KIND_LABELS, RECRUIT_KIND_LABELS } from './labels';
+import { DRILL_NAMES, KIND_LABELS, RECOLLECT_MODE_LABELS, RECRUIT_KIND_LABELS } from './labels';
 import { type ChapterName, mainStoryLabel, mainStoryOriginal } from './scheduleText';
 import { armorTypesOf, EMPTY_FILTER, filterQuery } from './tactic/listFilter';
 
@@ -259,6 +261,8 @@ export function kindOnly(item: ForecastItem): boolean {
       return false;
     case 'pickup':
       return item.students.length === 0;
+    case 'recollect':
+      return !item.recollect;
   }
 }
 
@@ -422,6 +426,7 @@ export function kindTone(kind: ForecastItem['kind']): string {
     case 'grand_assault':
       return 'grand';
     case 'pickup':
+    case 'recollect':
       return 'pickup';
     default:
       return 'other';
@@ -429,8 +434,8 @@ export function kindTone(kind: ForecastItem['kind']): string {
 }
 
 /**
- * The five lanes of the 8-week timeline (direction.md 43.5 item 5), in the user's order, with the
- * kinds each draws as bars (user requests 2026-12-22 and 2026-12-23): 총력전 and 대결전 share a lane,
+ * The six lanes of the 8-week timeline (direction.md 43.5 item 5), in the user's order, with the
+ * kinds each draws as bars (user requests 2026-12-22, 2026-12-23 and 2026-12-25): 총력전 and 대결전 share a lane,
  * each bar keeping its own colour; the main story lane has only release marks (it has no end). No
  * 기타 lane: a kind with no lane (a pickup, a 기타 row) draws no bar and stays in the list.
  */
@@ -440,6 +445,8 @@ export const LANES: readonly {
   kinds: readonly ForecastItem['kind'][];
 }[] = [
   { key: 'event', label: '이벤트', kinds: ['event'] },
+  // 리콜렉트·앙코르 runs only; a pickup still has no bar (user 2026-12-25 "「모집」 줄 추가").
+  { key: 'recruit', label: '모집', kinds: ['recollect'] },
   { key: 'story', label: KIND_LABELS.main_story, kinds: [] },
   { key: 'raid', label: '총력전·대결전', kinds: ['total_assault', 'grand_assault'] },
   { key: 'drill', label: KIND_LABELS.time_attack, kinds: ['time_attack'] },
@@ -625,6 +632,8 @@ export function shortName(item: ForecastItem): string {
       return item.students.length > 0
         ? item.students.map(studentName).join(' · ')
         : KIND_LABELS.pickup;
+    case 'recollect':
+      return item.recollect ? recollectTitle(item.recollect.mode) : KIND_LABELS.recollect;
     case 'time_attack':
       return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
@@ -635,6 +644,11 @@ export function shortName(item: ForecastItem): string {
     case 'campaign':
       return KIND_LABELS[item.kind];
   }
+}
+
+/** A 리콜렉트·앙코르 run's title, from its mode (plan 4.8): 「리콜렉트 모집」, 「앙코르 모집」. */
+export function recollectTitle(mode: RecollectMode): string {
+  return `${RECOLLECT_MODE_LABELS[mode]} 모집`;
 }
 
 /** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
@@ -663,12 +677,23 @@ export function tacticQuery(item: ForecastItem): string | null {
 
 /**
  * The pickup band of a student (direction.md 43.5 item 6): the run, then the kind ("신규 한정",
- * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각").
+ * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각"). A
+ * 리콜렉트·앙코르 run's [candidate] has the kind alone ("한정"), every one being a rerun, and none
+ * when the kind is not known (plan 4.8).
  */
-export function pickupBand(student: ForecastStudent): string {
+export function pickupBand(student: ForecastStudent, candidate = false): string {
+  if (candidate) return student.kind ? RECRUIT_KIND_LABELS[student.kind] : '';
   if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
   const run = student.runType === 'rerun' ? '복각' : '신규';
   return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
+}
+
+/**
+ * The portrait's kind rim on home and 미래시 (101): the student's 모집 유형, so the rim always
+ * agrees with the band word. 배포 and an unknown kind keep the default white-to-sky rim.
+ */
+export function rimOf(kind: ForecastStudent['kind']): Rim | null {
+  return kind && kind !== 'welfare' ? kind : null;
 }
 
 /** Whether [student] is a 신규 pickup: its band starts with "신규" (design standard 55.3). */
@@ -787,6 +812,8 @@ export type PickupGroup = {
   eventName: string | null;
   /** The event's run, for its tag (direction.md 77); null for a standalone pickup. */
   eventRun: EventRun | null;
+  /** A 리콜렉트·앙코르 run's mode (plan 4.8): the group is the run, titled from it; else null. */
+  recollect: RecollectMode | null;
   startsAt: string | null;
   endsAt: string | null;
   state: ForecastItem['state'];
@@ -797,11 +824,12 @@ export type PickupGroup = {
 
 function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
   return items.flatMap((item): PickupGroup[] => {
-    if (item.kind === 'pickup')
+    if (item.kind === 'pickup' || item.kind === 'recollect')
       return [
         {
           eventName: null,
           eventRun: null,
+          recollect: item.recollect?.mode ?? null,
           startsAt: item.startsAt ?? null,
           endsAt: item.endsAt ?? null,
           state: item.state,
@@ -814,6 +842,7 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
     return item.pickups.map((pickup) => ({
       eventName: name,
       eventRun: item.event?.runType ?? null,
+      recollect: null,
       startsAt: pickup.startsAt,
       endsAt: pickup.endsAt ?? null,
       state: pickup.state,

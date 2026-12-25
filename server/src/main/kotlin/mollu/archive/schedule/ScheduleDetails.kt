@@ -43,6 +43,22 @@ data class PickupDetails(
     }
 }
 
+/**
+ * `recollect` (리콜렉트·앙코르 모집, plan 4.8): one run of its own, never inside an event. Only
+ * from notices: SchaleDB lists a run as a pickup.
+ */
+data class RecollectDetails(
+    val mode: RecollectMode,
+    /** The candidates: at least one, distinct, in the notice's order. */
+    val studentIds: List<Int>,
+) : ScheduleDetails {
+    init {
+        require(studentIds.isNotEmpty()) { "studentIds is empty" }
+        require(studentIds.all { it > 0 }) { "studentIds has an ID that is not positive" }
+        require(studentIds.toSet().size == studentIds.size) { "studentIds repeats an ID" }
+    }
+}
+
 /** `time_attack` (종합전술시험). */
 data class TimeAttackDetails(
     /** SchaleDB `TimeAttack[].Id`; null when it cannot be told. */

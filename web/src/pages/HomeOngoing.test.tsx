@@ -204,7 +204,7 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
         .getAllByRole('listitem')
         .map(said);
       expect(slots).toHaveLength(1);
-      expect(slots[0]).toMatch(/^다음 시즌까지 전술 대회 /);
+      expect(slots[0]).toMatch(/^9월 8일부터 다음 시즌까지 전술 대회 /);
       expect(slots[0]).toContain('시즌 11');
       expect(slots[0]).not.toMatch(/남음|오늘|늦어지고|예상|12월/);
       cleanup();
@@ -222,6 +222,53 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       screen.getByRole('region', { name: '전술 대회' }).querySelector('.home-panel-note')
         ?.textContent,
     ).toBe('진행 중인 시즌');
+  });
+
+  // Design 81.2: a running season says its start; the no-map card stays as it was.
+  describe('a running season with no map or no end', () => {
+    const running = (
+      arena: Partial<NonNullable<ForecastItem['tacticalChallenge']>>,
+      startsAt: string | null,
+    ) =>
+      item({
+        kind: 'tactical_challenge',
+        group: 'ongoing',
+        endsAt: null,
+        startsAt,
+        tacticalChallenge: {
+          season: 11,
+          terrain: null,
+          mapKey: null,
+          mapUrl: null,
+          endForecast: false,
+          ...arena,
+        },
+      });
+    const slot = async () =>
+      within(await panel('전술 대회')).getAllByRole('listitem')[0] as HTMLElement;
+
+    it('says the start in one phrase with no map and no end', async () => {
+      stubFetch([running({}, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    it('says the start with a map and no end', async () => {
+      stubFetch([running({ mapKey: 'm1', mapUrl: '/map.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
+      expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    it('says 진행 중 when the start is not known', async () => {
+      stubFetch([running({}, null)]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.home-slot-date b')?.textContent).toBe('진행 중');
+    });
   });
 });
 
@@ -573,6 +620,67 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     expect(scroller.getAttribute('tabindex')).toBe('0');
     client.mockRestore();
     scroll.mockRestore();
+  });
+
+  it('shades the side of the 현재 픽업 band with hidden portraits, following the scroll', async () => {
+    // jsdom lays nothing out: the scroller's widths and how far it is scrolled.
+    const size = { room: 300, content: 300, left: 0 };
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scrollerOnly = (value: () => number) =>
+      function (this: HTMLElement) {
+        return this.classList.contains('home-pickups-scroll') ? value() : 0;
+      };
+    const spies = [
+      vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.room)),
+      vi
+        .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.content)),
+      vi
+        .spyOn(Element.prototype, 'scrollLeft', 'get')
+        .mockImplementation(scrollerOnly(() => size.left)),
+    ];
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-17T02:00:00Z',
+        students: [student(3, '마바')],
+      }),
+    ]);
+    render(<App />);
+    await panel('픽업 학생');
+    const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
+    const cue = scroller.parentElement as HTMLElement;
+    // Nothing overflows: no shade.
+    expect(cue.className).toBe('home-pickups-cue');
+    // A narrower window: the portraits past the end are hidden.
+    size.room = 200;
+    act(() => {
+      for (const callback of resized) callback();
+    });
+    expect(cue.className).toBe('home-pickups-cue has-end');
+    size.left = 50;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start has-end');
+    size.left = 100;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start');
+    // jsdom draws no scroll bar, so the shades run down to the box's foot.
+    expect(cue.style.getPropertyValue('--bar')).toBe('0px');
+    for (const spy of spies) spy.mockRestore();
   });
 
   it('draws no panel with no pickup running or next', async () => {

@@ -466,6 +466,71 @@ class AdminScheduleApiTest : TacticDbTest() {
         assertEquals(0, dsl.fetchCount(SCHEDULE_ENTRIES))
     }
 
+    /** Plan 4.8: a 리콜렉트 or 앙코르 run, from a Korean or a Japanese notice, with its candidates. */
+    @Test
+    fun `a recollect run is saved from Korean and Japanese notices with its candidates in order`() {
+        fun run(
+            mode: String,
+            students: String,
+            end: String? = "\"$END\"",
+        ) = """{"kind":"recollect","startsAt":"$START","endsAt":$end,"mode":"$mode","studentIds":[$students]}"""
+
+        val answer =
+            body(
+                preview(draft(KR_URL, entries = listOf(run("recollect", "20001,10001"))))
+                    .andExpect { status { isOk() } }
+                    .andReturn()
+                    .response,
+            )
+        val entry = answer["notice"]["entries"][0]
+        assertEquals("recollect", entry["mode"].asString())
+        assertEquals(listOf(20001, 10001), entry["studentIds"].items().map { it.asInt() })
+        assertEquals(
+            setOf("학생10001", "학생20001"),
+            answer["names"]["students"].items().map { it["name"].asString() }.toSet(),
+        )
+
+        save(draft(KR_URL, entries = listOf(run("recollect", "20001,10001")))).andExpect { status { isOk() } }
+        save(draft(JP_URL, region = "\"jp\"", entries = listOf(run("encore", "10001")))).andExpect { status { isOk() } }
+        assertEquals(
+            listOf(
+                Triple("kr", "recollect", """{"mode": "recollect", "studentIds": [20001, 10001]}"""),
+                Triple("jp", "recollect", """{"mode": "encore", "studentIds": [10001]}"""),
+            ),
+            dsl
+                .select(SCHEDULE_ENTRIES.REGION, SCHEDULE_ENTRIES.KIND, SCHEDULE_ENTRIES.DETAILS)
+                .from(SCHEDULE_ENTRIES)
+                .orderBy(SCHEDULE_ENTRIES.REGION.desc())
+                .fetch { Triple(it.value1()!!, it.value2()!!, it.value3()!!.data()) },
+        )
+
+        assertEquals(
+            listOf(
+                "endRequired /entries/0/endsAt",
+                "invalidValue /entries/1/studentIds",
+                "duplicateId /entries/2/studentIds/1",
+                "unknownStudent /entries/2/studentIds/2",
+            ),
+            refusals(
+                preview(
+                    draft(
+                        KR_URL,
+                        entries =
+                            listOf(
+                                run("recollect", "10001", end = "null"),
+                                run("encore", ""),
+                                run("encore", "10001,10001,999"),
+                            ),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf("invalidValue /entries/0/mode"),
+            refusals(preview(draft(KR_URL, entries = listOf(run("archive", "10001"))))),
+        )
+    }
+
     @Test
     fun `an event ID is SchaleDB's, or a rerun's own ID that only a rerun may carry`() {
         insertEvent(844, "테스트 이벤트")
