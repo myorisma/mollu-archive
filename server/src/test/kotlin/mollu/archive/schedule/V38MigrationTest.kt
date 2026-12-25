@@ -1,8 +1,7 @@
 package mollu.archive.schedule
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -15,12 +14,7 @@ class V38MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val schema = "${TestDatabase.schema}_v38_volume"
-
-    @AfterEach
-    fun dropSchema() {
-        dataSource.connection.use { it.createStatement().execute("drop schema if exists $schema cascade") }
-    }
+    private lateinit var schema: String
 
     private fun migrate(target: String) {
         Flyway
@@ -35,7 +29,7 @@ class V38MigrationTest {
 
     @Test
     fun `V38 writes a number volume as Vol and its number, and leaves the rest as it is`() {
-        migrate("37")
+        schema = MigrationSchemas.base(dataSource, "37")
         dataSource.connection.use { c ->
             val insert =
                 c.prepareStatement(
@@ -71,5 +65,6 @@ class V38MigrationTest {
             ),
             rows,
         )
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 }

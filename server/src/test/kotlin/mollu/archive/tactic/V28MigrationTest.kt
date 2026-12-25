@@ -1,8 +1,7 @@
 package mollu.archive.tactic
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -21,20 +20,9 @@ class V28MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val made = mutableListOf<String>()
-
-    @AfterEach
-    fun dropSchemas() {
-        dataSource.connection.use { c ->
-            made.forEach { c.createStatement().execute("drop schema if exists $it cascade") }
-        }
-    }
-
     @Test
     fun `V28 copies every bookmark into the likes once and drops the bookmarks`() {
-        val schema = "${TestDatabase.schema}_v28"
-        made += schema
-        migrate(schema, "27")
+        val schema = MigrationSchemas.base(dataSource, "27")
 
         sql(schema) { c ->
             c.createStatement().execute(
@@ -97,6 +85,7 @@ class V28MigrationTest {
                 }
             assertFalse("tactic_bookmarks" in tables, "$tables")
         }
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     // ---- helpers ----

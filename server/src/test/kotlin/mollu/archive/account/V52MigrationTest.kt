@@ -1,9 +1,8 @@
 package mollu.archive.account
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import mollu.archive.security.AuthProperties
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -22,12 +21,7 @@ class V52MigrationTest {
     @Autowired
     lateinit var properties: AuthProperties
 
-    private val schema = "${TestDatabase.schema}_v52_terms"
-
-    @AfterEach
-    fun dropSchema() {
-        dataSource.connection.use { it.createStatement().execute("drop schema if exists $schema cascade") }
-    }
+    private lateinit var schema: String
 
     private fun migrate(target: String) {
         Flyway
@@ -42,7 +36,7 @@ class V52MigrationTest {
 
     @Test
     fun `a member on an earlier text is below the published version, so is asked to agree again`() {
-        migrate("48")
+        schema = MigrationSchemas.base(dataSource, "48")
         dataSource.connection.use { c ->
             for (version in listOf(1, 2)) {
                 c.createStatement().executeUpdate(
@@ -59,5 +53,6 @@ class V52MigrationTest {
                 buildList { while (result.next()) add(result.getInt(1)) }
             }
         assertTrue(versions.size == 2 && versions.all { it < properties.termsVersion }, "$versions")
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 }

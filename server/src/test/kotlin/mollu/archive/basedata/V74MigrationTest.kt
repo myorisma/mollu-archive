@@ -1,12 +1,13 @@
 package mollu.archive.basedata
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
-import org.flywaydb.core.Flyway
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.MethodOrderer
+import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestMethodOrder
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.jdbc.datasource.SingleConnectionDataSource
@@ -16,32 +17,20 @@ import kotlin.test.assertEquals
 
 /**
  * V74 (spec 11.1 "Exception: event currency names"): the names are on. A schema migrated from
- * empty has no `game_text_hidden` `currencies` row, so its first import stores the names.
+ * empty has no `game_text_hidden` `currencies` row, so its first import stores the names. The
+ * import's rows are not undone, so that test goes last and keeps its schema (MigrationSchemas).
  */
+@TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class V74MigrationTest : BaseDataDbTest() {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val migrated = "${TestDatabase.schema}_v74_currencies"
-
-    private fun migrate() {
-        Flyway
-            .configure()
-            .dataSource(dataSource)
-            .schemas(migrated)
-            .defaultSchema(migrated)
-            .load()
-            .migrate()
-    }
-
-    @AfterEach
-    fun dropSchema() {
-        dataSource.connection.use { it.createStatement().execute("drop schema if exists $migrated cascade") }
-    }
+    private lateinit var migrated: String
 
     @Test
+    @Order(1)
     fun `after the migrations no currencies flag is left`() {
-        migrate()
+        migrated = MigrationSchemas.migrated(dataSource)
 
         val scopes =
             dataSource.connection.use { c ->
@@ -53,11 +42,13 @@ class V74MigrationTest : BaseDataDbTest() {
                 buildList { while (result.next()) add(result.getString(1)) }
             }
         assertEquals(emptyList(), scopes)
+        MigrationSchemas.giveBack(dataSource, migrated)
     }
 
     @Test
+    @Order(2)
     fun `the first import after the migrations stores the currency names`() {
-        migrate()
+        migrated = MigrationSchemas.migrated(dataSource)
 
         // One connection on the migrated schema: the generated tables carry no schema name.
         val connection = dataSource.connection.apply { setSchema(migrated) }

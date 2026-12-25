@@ -1,8 +1,7 @@
 package mollu.archive.recruitment
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -20,12 +19,7 @@ class V69MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val schema = "${TestDatabase.schema}_v69_splits"
-
-    @AfterEach
-    fun dropSchema() {
-        dataSource.connection.use { it.createStatement().execute("drop schema if exists $schema cascade") }
-    }
+    private lateinit var schema: String
 
     private fun migrate(target: String) {
         Flyway
@@ -107,7 +101,7 @@ class V69MigrationTest {
 
     @Test
     fun `ticket pulls fold into the rest, an override keeps a differing split, and earlier records stay`() {
-        migrate("64")
+        schema = MigrationSchemas.base(dataSource, "64")
         run(
             "insert into $schema.students (id, origin, name, role, attack_type, defense_type, released_jp, " +
                 "released_global, created_at, updated_at) values " +
@@ -177,11 +171,12 @@ class V69MigrationTest {
         )
         // No member's 청휘석 per period changes.
         assertEquals(before, gemPulls(after = true))
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     @Test
     fun `an old split above the override's 99999 is kept at 99999`() {
-        migrate("64")
+        schema = MigrationSchemas.base(dataSource, "64")
         run(
             "insert into $schema.students (id, origin, name, role, attack_type, defense_type, released_jp, " +
                 "released_global, created_at, updated_at) values " +
@@ -209,5 +204,6 @@ class V69MigrationTest {
                 "select user_id, period_id, gem_pulls, ticket_pulls, free_pulls from $schema.recruitment_period_splits",
             ),
         )
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 }

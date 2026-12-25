@@ -1,10 +1,9 @@
 package mollu.archive.tactic
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -25,22 +24,11 @@ class V17MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val made = mutableListOf<String>()
-
     private val mapper = TacticJson.mapper
-
-    @AfterEach
-    fun dropSchemas() {
-        dataSource.connection.use { c ->
-            made.forEach { c.createStatement().execute("drop schema if exists $it cascade") }
-        }
-    }
 
     @Test
     fun `V17 moves the starting HP of documents and drafts, and a second run changes nothing`() {
-        val schema = "${TestDatabase.schema}_v17_doc"
-        made += schema
-        migrate(schema, "16")
+        val schema = MigrationSchemas.base(dataSource, "16")
 
         // Every shape a party's startHp may take; the document column held only the first three
         // before (the strict mapper read it), but the rule is the same one for both columns.
@@ -147,13 +135,12 @@ class V17MigrationTest {
                 first to rows(c)
             }
         assertEquals(again.first, again.second)
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     @Test
     fun `V17 drops 원작자 and keeps the score and the clear time as text`() {
-        val schema = "${TestDatabase.schema}_v17_info"
-        made += schema
-        migrate(schema, "16")
+        val schema = MigrationSchemas.base(dataSource, "16")
         sql(schema) { c ->
             seed(c)
             insert(c, "v17-numbers", """{"schemaVersion":1,"parties":[]}""", null, revision = 0)
@@ -195,6 +182,7 @@ class V17MigrationTest {
                 "update tactics set score = '4006+', clear_time = '약 3분' where public_id = 'v17-empty'",
             )
         }
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     // ---- helpers ----

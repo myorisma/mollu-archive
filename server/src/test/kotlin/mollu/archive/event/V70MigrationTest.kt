@@ -1,8 +1,6 @@
 package mollu.archive.event
 
-import mollu.archive.TestDatabase
-import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
+import mollu.archive.MigrationSchemas
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -15,23 +13,11 @@ class V70MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val schema = "${TestDatabase.schema}_v70_currencies"
-
-    @AfterEach
-    fun dropSchema() {
-        dataSource.connection.use { it.createStatement().execute("drop schema if exists $schema cascade") }
-    }
+    private lateinit var schema: String
 
     @Test
     fun `V70 inserts the game_text_hidden currencies flag`() {
-        Flyway
-            .configure()
-            .dataSource(dataSource)
-            .schemas(schema)
-            .defaultSchema(schema)
-            .target("70")
-            .load()
-            .migrate()
+        schema = MigrationSchemas.migrated(dataSource, "70")
 
         val scopes =
             dataSource.connection.use { c ->
@@ -42,5 +28,6 @@ class V70MigrationTest {
                 buildList { while (result.next()) add(result.getString(1)) }
             }
         assertEquals(listOf("currencies"), scopes)
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 }

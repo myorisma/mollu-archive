@@ -1,8 +1,7 @@
 package mollu.archive.recruitment
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -20,12 +19,7 @@ class V62MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val schema = "${TestDatabase.schema}_v62_exchanges"
-
-    @AfterEach
-    fun dropSchema() {
-        dataSource.connection.use { it.createStatement().execute("drop schema if exists $schema cascade") }
-    }
+    private lateinit var schema: String
 
     private fun migrate(target: String) {
         Flyway
@@ -77,7 +71,7 @@ class V62MigrationTest {
 
     @Test
     fun `a lone 천장 becomes the exchange, any other is cleared and marked, and new-rule records stay`() {
-        migrate("58")
+        schema = MigrationSchemas.base(dataSource, "58")
         val students =
             listOf(101, 102, 103, 104).joinToString { id ->
                 "($id, 'schaledb', '학생$id', 'striker', 'explosion', 'light', true, true, now(), now())"
@@ -152,11 +146,12 @@ class V62MigrationTest {
                     "from $schema.recruitment_records order by id",
             ),
         )
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     @Test
     fun `a one-sided link, a lone 천장 no pickup, stacks, unnamed and straddling records`() {
-        migrate("58")
+        schema = MigrationSchemas.base(dataSource, "58")
         val students =
             listOf(101, 102, 103, 105).joinToString { id ->
                 "($id, 'schaledb', '학생$id', 'striker', 'explosion', 'light', true, true, now(), now())"
@@ -224,5 +219,6 @@ class V62MigrationTest {
                     "from $schema.recruitment_records order by id",
             ),
         )
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 }

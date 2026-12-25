@@ -1,10 +1,9 @@
 package mollu.archive.tactic
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -23,20 +22,9 @@ class V7MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val made = mutableListOf<String>()
-
-    @AfterEach
-    fun dropSchemas() {
-        dataSource.connection.use { c ->
-            made.forEach { c.createStatement().execute("drop schema if exists $it cascade") }
-        }
-    }
-
     @Test
     fun `V7 removes the old stats from every member and keeps everything else`() {
-        val schema = "${TestDatabase.schema}_v7_stats"
-        made += schema
-        migrate(schema, "6")
+        val schema = MigrationSchemas.base(dataSource, "6")
 
         val withStats =
             """
@@ -107,6 +95,7 @@ class V7MigrationTest {
         assertEquals(mapper.readTree(draft), mapper.readTree(after.getValue("v7-with-stats").draft))
         // What V7 leaves reads with the strict mapper, which refuses an unknown item.
         after.values.forEach { mapper.readValue(it.document, TacticDocument::class.java) }
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     // ---- helpers ----

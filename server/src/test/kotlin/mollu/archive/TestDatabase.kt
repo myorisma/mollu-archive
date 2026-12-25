@@ -116,6 +116,8 @@ object TestDatabase {
         // Closing the connection releases the lock, after the schema is gone.
         val remaining =
             (lockConnection ?: connect()).use { connection ->
+                // The migration tests' schemas (MigrationSchemas) are named after this one.
+                testSchemas(connection).filter { it.startsWith("${schema}_") }.forEach { dropSchema(connection, it) }
                 dropSchema(connection, schema)
                 testSchemas(connection)
             }

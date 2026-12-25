@@ -1,11 +1,13 @@
 package mollu.archive.tactic
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import mollu.archive.basedata.GimmickFile
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.FlywayException
-import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.MethodOrderer
+import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestMethodOrder
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.sql.Connection
@@ -14,27 +16,20 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /**
- * V30 (the common block '퇴각') in schemas of its own, as V6MigrationTest does: the run's schema
- * is shared, and the tactic tests empty its gimmicks before every test.
+ * V30 (the common block '퇴각') in the migration tests' schemas, as V6MigrationTest does: the run's
+ * schema is shared, and the tactic tests empty its gimmicks before every test. Ordered so that the
+ * failing test leaves V29 to the one that checks what V30 makes.
  */
 @SpringBootTest
+@TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class V30MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val made = mutableListOf<String>()
-
-    @AfterEach
-    fun dropSchemas() {
-        dataSource.connection.use { c ->
-            made.forEach { c.createStatement().execute("drop schema if exists $it cascade") }
-        }
-    }
-
     @Test
+    @Order(2)
     fun `V30 puts 퇴각 in as the eighth common block and moves the identity past it`() {
-        val schema = schema("fresh")
-        migrate(schema, target = "30")
+        val schema = MigrationSchemas.migrated(dataSource, "30")
         sql(schema) { c ->
             assertEquals(
                 "8 퇴각 t t 8 t",
@@ -47,12 +42,13 @@ class V30MigrationTest {
             assertEquals(8, count(c, "select count(*) from gimmicks where boss_key is null and active"))
             assertEquals(9L, insertWithoutId(c))
         }
+        giveBack(schema)
     }
 
     @Test
+    @Order(3)
     fun `V30 leaves an identity the import moved past the boss gimmicks where it was`() {
-        val schema = schema("imported")
-        migrate(schema, target = "29")
+        val schema = MigrationSchemas.base(dataSource, "29")
         // As BaseDataTables.moveGimmickSequencePast(GimmickFile.MAX_ID) does.
         sql(schema) { c ->
             c.createStatement().execute(
@@ -62,12 +58,13 @@ class V30MigrationTest {
         }
         migrate(schema, target = "30")
         sql(schema) { c -> assertEquals(GimmickFile.MAX_ID + 1, insertWithoutId(c)) }
+        giveBack(schema)
     }
 
     @Test
+    @Order(1)
     fun `a row that already holds ID 8 stops V30 and stays as it was`() {
-        val schema = schema("clash")
-        migrate(schema, target = "29")
+        val schema = MigrationSchemas.base(dataSource, "29")
         sql(schema) { c ->
             c.createStatement().execute(
                 "insert into gimmicks (id, boss_key, name, player_action, display_order, active, created_at, " +
@@ -79,12 +76,22 @@ class V30MigrationTest {
         sql(schema) { c ->
             assertEquals("먼저 넣은 행", string(c, "select name from gimmicks where id = 8"))
             assertEquals("29", string(c, "select max(version::int)::text from flyway_schema_history where success"))
+            c.createStatement().execute("delete from gimmicks where id = 8")
         }
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     // ---- helpers ----
 
-    private fun schema(name: String): String = "${TestDatabase.schema}_v30_$name".also { made += it }
+    /** Back to the common blocks up to V30 and their identity, then back to the shared schemas. */
+    private fun giveBack(schema: String) {
+        sql(schema) { c ->
+            c.createStatement().execute(
+                "delete from gimmicks where id > 8; select setval(pg_get_serial_sequence('gimmicks', 'id'), 8)",
+            )
+        }
+        MigrationSchemas.giveBack(dataSource, schema)
+    }
 
     private fun migrate(
         schema: String,

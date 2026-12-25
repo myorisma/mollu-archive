@@ -1,11 +1,10 @@
 package mollu.archive.tactic
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import mollu.archive.tactic.document.Slot
 import mollu.archive.tactic.document.TacticDocument
 import mollu.archive.tactic.document.TacticJson
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -24,20 +23,9 @@ class V9MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val made = mutableListOf<String>()
-
-    @AfterEach
-    fun dropSchemas() {
-        dataSource.connection.use { c ->
-            made.forEach { c.createStatement().execute("drop schema if exists $it cascade") }
-        }
-    }
-
     @Test
     fun `V9 fills the grade of the stored members as a save does`() {
-        val schema = "${TestDatabase.schema}_v9_grade"
-        made += schema
-        migrate(schema, "8")
+        val schema = MigrationSchemas.base(dataSource, "8")
 
         // Six slots a party, an empty party between the first and the rest: party_no is the
         // party's place in the document, not the count of parties with students.
@@ -127,6 +115,7 @@ class V9MigrationTest {
             }
         assertEquals(expected.toMap(), stored)
         assertEquals(bySave.toMap(), stored)
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     private fun migrate(

@@ -1,8 +1,7 @@
 package mollu.archive.schedule
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import org.flywaydb.core.Flyway
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -15,12 +14,7 @@ class V50MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val schema = "${TestDatabase.schema}_v50_part"
-
-    @AfterEach
-    fun dropSchema() {
-        dataSource.connection.use { it.createStatement().execute("drop schema if exists $schema cascade") }
-    }
+    private lateinit var schema: String
 
     private fun migrate(target: String) {
         Flyway
@@ -35,7 +29,7 @@ class V50MigrationTest {
 
     @Test
     fun `V50 gives a main story without a part part 1 and the mapped volume its picture, and leaves the rest`() {
-        migrate("48")
+        schema = MigrationSchemas.base(dataSource, "48")
         dataSource.connection.use { c ->
             val insert =
                 c.prepareStatement(
@@ -77,5 +71,6 @@ class V50MigrationTest {
         )
         // An old row reads with the new optional fields empty (the home and the 미래시 draw it).
         assertEquals(MainStoryDetails(1, "Vol.9 가짜 편", 2), ScheduleJson.read(ScheduleKind.MAIN_STORY, rows[0]))
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 }

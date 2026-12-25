@@ -1,10 +1,12 @@
 package mollu.archive.tactic
 
-import mollu.archive.TestDatabase
+import mollu.archive.MigrationSchemas
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.FlywayException
-import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.MethodOrderer
+import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestMethodOrder
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import java.sql.Connection
@@ -15,29 +17,22 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * V6 (plan step 8, section 3.6) in schemas of its own, migrated by Flyway here: the run's schema is
- * shared, and the tactic tests empty its gimmicks before every test, so the initial rows can only
- * be seen in a schema no other test touches. Each schema starts with the run's name, so a run that
- * is killed leaves nothing the next run does not remove (TestDatabase).
+ * V6 (plan step 8, section 3.6) in the migration tests' schemas (MigrationSchemas), migrated by
+ * Flyway here: the run's schema is shared, and the tactic tests empty its gimmicks before every
+ * test, so the initial rows can only be seen in a schema no other test touches. Ordered so that
+ * the two tests filling V5 share one schema, after the one that fails.
  */
 @SpringBootTest
+@TestMethodOrder(MethodOrderer.OrderAnnotation::class)
 class V6MigrationTest {
     @Autowired
     lateinit var dataSource: DataSource
 
-    private val made = mutableListOf<String>()
-
-    @AfterEach
-    fun dropSchemas() {
-        dataSource.connection.use { c ->
-            made.forEach { c.createStatement().execute("drop schema if exists $it cascade") }
-        }
-    }
-
     @Test
+    @Order(1)
     fun `V6 puts in the seven common blocks with their order and arrows and moves the identity past them`() {
         // Up to V6 only: later migrations add common blocks of their own (V30).
-        val schema = migrated("fresh", target = "6")
+        val schema = MigrationSchemas.migrated(dataSource, "6")
         assertEquals(
             listOf(
                 Row(1, "퍼즈컨", playerAction = true, arrowBefore = true, displayOrder = 1),
@@ -58,12 +53,14 @@ class V6MigrationTest {
             )
             assertEquals(8L, insertWithoutId(c))
         }
+        giveBack(schema)
     }
 
     @Test
+    @Order(3)
     fun `rows put in by hand before V6 stay, keep no arrow and the identity goes past them`() {
         // Step 7's development procedure (plan step 7, section 9): 31 and 32 with the identity at 32.
-        val schema = migrated("by_hand", target = "5")
+        val schema = MigrationSchemas.base(dataSource, "5")
         sql(schema) { c ->
             c.createStatement().execute(
                 """
@@ -80,11 +77,13 @@ class V6MigrationTest {
         assertEquals(listOf<Long>(1, 2, 3, 4, 5, 6, 7, 31, 32), rows(schema).map { it.id })
         assertEquals(listOf(false, false), rows(schema).filter { it.id > 7 }.map { it.arrowBefore })
         sql(schema) { c -> assertEquals(33L, insertWithoutId(c)) }
+        giveBack(schema)
     }
 
     @Test
+    @Order(2)
     fun `a row that already holds one of the IDs stops V6 and nothing of it stays`() {
-        val schema = migrated("clash", target = "5")
+        val schema = MigrationSchemas.base(dataSource, "5")
         sql(schema) { c ->
             c.createStatement().execute(
                 "insert into gimmicks (id, boss_key, name, player_action, display_order, active, created_at, " +
@@ -108,12 +107,16 @@ class V6MigrationTest {
                 "5",
                 string(c, "select max(version) from flyway_schema_history where success"),
             )
+            // V5 has no gimmicks of its own.
+            c.createStatement().execute("delete from gimmicks")
         }
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     @Test
+    @Order(4)
     fun `a form number is 1, 2 or nothing`() {
-        val schema = migrated("form_no")
+        val schema = MigrationSchemas.migrated(dataSource)
         sql(schema) { c ->
             fun insert(
                 id: Int,
@@ -131,6 +134,7 @@ class V6MigrationTest {
                 assertTrue("students_form_no_check" in error.message.orEmpty(), error.message)
             }
         }
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     // ---- helpers ----
@@ -143,27 +147,26 @@ class V6MigrationTest {
         val displayOrder: Int,
     )
 
-    /** A new schema of this run, migrated up to [target] (the latest without one). */
-    private fun migrated(
-        name: String,
-        target: String? = null,
-    ): String {
-        val schema = "${TestDatabase.schema}_v6_$name"
-        made += schema
-        migrate(schema, target)
-        return schema
+    /** Back to V6's seven common blocks and its identity, then back to the shared schemas. */
+    private fun giveBack(schema: String) {
+        sql(schema) { c ->
+            c.createStatement().execute(
+                "delete from gimmicks where id > 7; select setval(pg_get_serial_sequence('gimmicks', 'id'), 7)",
+            )
+        }
+        MigrationSchemas.giveBack(dataSource, schema)
     }
 
     private fun migrate(
         schema: String,
-        target: String?,
+        target: String,
     ) {
         Flyway
             .configure()
             .dataSource(dataSource)
             .schemas(schema)
             .defaultSchema(schema)
-            .apply { if (target != null) target(target) }
+            .target(target)
             .load()
             .migrate()
     }
