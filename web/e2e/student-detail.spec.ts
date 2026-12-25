@@ -613,3 +613,43 @@ for (const width of [390, 1280, 1920]) {
     expect(await sideways(page)).toBe(0);
   });
 }
+
+// User report 2026-12-26: after a 다른 의상 the 「‹ 학생부」 went back one costume instead.
+test('「‹ 학생부」 after a costume opens the list with its filters and scroll place', async ({
+  page,
+}) => {
+  await serve(page);
+  const first = detailStudent(96_060, '히히', {
+    alts: [{ id: 96_061, name: '히히(수영복)', imageUrl: null }],
+  });
+  const second = detailStudent(96_061, '히히(수영복)', {
+    alts: [{ id: 96_060, name: '히히', imageUrl: null }],
+  });
+  for (const each of [first, second]) {
+    await page.route(`**/api/v1/students/${each.id}`, (route) => route.fulfill({ json: each }));
+  }
+  // Enough students before 히히 (by name) for the grid to scroll.
+  const students = [
+    first,
+    ...Array.from({ length: 60 }, (_, i) => ({ ...first, id: 96_100 + i, name: `학생${i}` })),
+  ];
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: true } }),
+  );
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto('/students?sort=name');
+  const card = main(page).getByRole('link', { name: '히히' });
+  await card.scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(0);
+  await card.click();
+  await main(page)
+    .getByRole('list', { name: '다른 의상' })
+    .getByRole('link', { name: '히히(수영복)' })
+    .click();
+  await expect(page).toHaveURL(/\/students\/96061$/);
+
+  await main(page).getByRole('link', { name: '학생부' }).click();
+  await expect(page).toHaveURL(/\/students\?sort=name$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
