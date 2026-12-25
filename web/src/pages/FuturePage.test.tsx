@@ -687,7 +687,7 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect([...band.querySelectorAll('.future-lane-name')].map((name) => name.textContent)).toEqual(
       ['이벤트', '모집', '메인 스토리', '총력전·대결전', '종합전술시험', '제약해제결전'],
     );
-    // No run in the 8 weeks: the 모집 lane still shows, empty (design standard 80.6).
+    // No run in the 8 weeks: the 모집 lane still shows, empty (design's sheet, option 2).
     expect(band.querySelectorAll('.future-lane')[1].querySelector('.future-bar')).toBeNull();
     expect(band.querySelector('.future-bar.k-pickup')).toBeNull();
     expect(band.textContent).not.toContain('시험학생라');
@@ -695,10 +695,10 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     expect(list.querySelector('.future-row.k-pickup')?.textContent).toContain('시험학생라');
   });
 
-  // Plan 4.8: a 리콜렉트·앙코르 run is its own plain row: the kind, the period and the candidates in
-  // the notice's order with no band word; and one bar in the 8주 일정's 모집 lane (user 2026-12-25
-  // "「모집」 줄 추가"; the row's own look waits for design standard 80.6).
-  it('draws a 리콜렉트 run as its own row with its candidates unbanded, and one 모집 bar', async () => {
+  // Plan 4.8 and design's 리콜렉트 sheet: a run is its own row titled from its mode, tagged 픽업,
+  // with the note and its candidates in the notice's order, each band the kind alone; and one bar
+  // in the 8주 일정's 모집 lane (user 2026-12-25 "「모집」 줄 추가").
+  it('draws a 리콜렉트 run as its own row and one bar in the 모집 lane', async () => {
     const forecast = sampleForecast();
     forecast.items = [
       item({
@@ -717,24 +717,29 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     const { container } = render(<App />);
 
     const band = await screen.findByRole('region', { name: '8주 일정' });
-    const row = rows('2026년 12월').find((each) => each.includes('후보학생나')) as string;
-    expect(row).toContain('리콜렉트·앙코르');
-    expect(row.indexOf('후보학생나')).toBeLessThan(row.indexOf('후보학생가'));
-    expect(row).not.toContain('복각');
-    expect(row).not.toContain('한정');
-    const portraits = [...container.querySelectorAll('.future-row.k-other .portrait')].filter(
-      (each) => each.textContent?.includes('후보학생'),
-    );
-    expect(portraits).toHaveLength(2);
-    expect(portraits.every((each) => each.querySelector('.portrait-badge') === null)).toBe(true);
-    expect(band.textContent).not.toContain('후보학생');
+    const row = container.querySelector('.future-rows .future-row.k-pickup') as HTMLElement;
+    expect(row.querySelector('.future-kind')?.textContent).toContain('픽업');
+    expect(row.querySelector('.future-name')?.textContent).toBe('리콜렉트 모집');
+    expect(row.textContent).toContain('이 중 한 명을 골라 픽업합니다.');
+    const portraits = [...row.querySelectorAll('.portrait')];
+    expect(portraits.map((each) => each.textContent)).toEqual([
+      expect.stringContaining('후보학생나'),
+      expect.stringContaining('후보학생가'),
+    ]);
+    expect(portraits[0].textContent).toContain('한정');
+    expect(portraits[1].textContent).toContain('페스');
+    expect(row.textContent).not.toContain('복각');
     const lanes = band.querySelectorAll('.future-lane');
     const bars = lanes[1].querySelectorAll('.future-bar');
     expect(bars).toHaveLength(1);
     expect(bars[0].classList.contains('k-pickup')).toBe(true);
     expect(bars[0].classList.contains('is-forecast')).toBe(true);
     expect(bars[0].textContent).toContain('리콜렉트 모집');
-    expect(band.querySelectorAll('.future-bar')).toHaveLength(1);
+    expect(
+      [...lanes]
+        .filter((lane) => lane !== lanes[1])
+        .some((lane) => lane.querySelector('.future-bar')),
+    ).toBe(false);
   });
 
   it('draws a main story as a mark read as its name and release day (2026-12-22)', async () => {

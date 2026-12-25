@@ -2983,11 +2983,12 @@ for (const width of [390, 320]) {
   });
 }
 
-// Plan 4.8: a 리콜렉트·앙코르 run is its own plain row on the 미래시 (the kind, the period, the
-// candidates with no band word), one bar in the 8주 일정's 모집 lane (user 2026-12-25 "「모집」 줄
-// 추가"), and not in the home's 픽업 학생. Its row and home look wait for design standard 80.6.
+// Plan 4.8 and design's 리콜렉트 sheet: a 리콜렉트·앙코르 run is its own 미래시 row (tagged 픽업,
+// titled from its mode, the candidates in the notice's order with the kind alone as band), one bar
+// in the 8주 일정's 모집 lane (user 2026-12-25 "「모집」 줄 추가"), and its own group in the home's
+// 픽업 학생.
 for (const width of [390, 1280]) {
-  test(`at ${width} a 리콜렉트 run is its own 미래시 row and a 모집 bar, not in the home's pickups`, async ({
+  test(`at ${width} a 리콜렉트 run is its own 미래시 row, a 모집 bar and a home pickup group`, async ({
     page,
   }) => {
     const forecast = sampleForecast();
@@ -3014,11 +3015,13 @@ for (const width of [390, 1280]) {
 
     const row = page.locator('.future-row', { hasText: '후보학생하나' });
     await expect(row).toHaveCount(1);
-    await expect(row.locator('.future-kind')).toContainText('리콜렉트·앙코르');
+    await expect(row).toHaveClass(/k-pickup/);
+    await expect(row.locator('.future-kind')).toContainText('픽업');
+    await expect(row.locator('.future-name')).toHaveText('리콜렉트 모집');
     await expect(row.locator('.portrait')).toHaveCount(2);
-    await expect(row.locator('.portrait-badge')).toHaveCount(0);
     await expect(row.locator('.portrait').first()).toContainText('후보학생하나');
-    await expect(page.locator('.future-htl')).not.toContainText('후보학생');
+    await expect(row.locator('.portrait').first()).toContainText('한정');
+    await expect(row.locator('.portrait-badge')).toHaveCount(0);
     const lane = page.locator('.future-lane').nth(1);
     await expect(lane.locator('.future-lane-name')).toHaveText('모집');
     await expect(lane.locator('.future-bar')).toHaveCount(1);
@@ -3027,6 +3030,7 @@ for (const width of [390, 1280]) {
 
     await page.goto('/');
     await expect(page.locator('.home-pickups')).toBeVisible();
-    await expect(page.locator('.home-pickups')).not.toContainText('후보학생');
+    await expect(page.locator('.home-pickups')).toContainText('리콜렉트 모집');
+    await expect(page.locator('.home-pickups')).toContainText('후보학생하나');
   });
 }

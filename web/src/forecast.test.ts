@@ -688,6 +688,16 @@ describe('pickupBand', () => {
   ] as const)('%s %s → %s', (runType, kind, band) => {
     expect(pickupBand(student(1, '학생', { runType, kind }))).toBe(band);
   });
+
+  it('gives a 리콜렉트·앙코르 candidate the kind alone, and none without a kind (plan 4.8)', () => {
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'limited' }), true)).toBe(
+      '한정',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'archive' }), true)).toBe(
+      '아카이브',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: null }), true)).toBe('');
+  });
 });
 
 // Design standard 55.4: 신규 students first in the zone, the others after them in their order.

@@ -425,6 +425,7 @@ export function kindTone(kind: ForecastItem['kind']): string {
     case 'grand_assault':
       return 'grand';
     case 'pickup':
+    case 'recollect':
       return 'pickup';
     default:
       return 'other';
@@ -675,9 +676,12 @@ export function tacticQuery(item: ForecastItem): string | null {
 
 /**
  * The pickup band of a student (direction.md 43.5 item 6): the run, then the kind ("신규 한정",
- * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각").
+ * "복각 배포"); "아카이브" alone; the run alone when the kind is not known ("신규", "복각"). A
+ * 리콜렉트·앙코르 run's [candidate] has the kind alone ("한정"), every one being a rerun, and none
+ * when the kind is not known (plan 4.8).
  */
-export function pickupBand(student: ForecastStudent): string {
+export function pickupBand(student: ForecastStudent, candidate = false): string {
+  if (candidate) return student.kind ? RECRUIT_KIND_LABELS[student.kind] : '';
   if (student.kind === 'archive') return RECRUIT_KIND_LABELS.archive;
   const run = student.runType === 'rerun' ? '복각' : '신규';
   return student.kind ? `${run} ${RECRUIT_KIND_LABELS[student.kind]}` : run;
@@ -799,6 +803,8 @@ export type PickupGroup = {
   eventName: string | null;
   /** The event's run, for its tag (direction.md 77); null for a standalone pickup. */
   eventRun: EventRun | null;
+  /** A 리콜렉트·앙코르 run's mode (plan 4.8): the group is the run, titled from it; else null. */
+  recollect: RecollectMode | null;
   startsAt: string | null;
   endsAt: string | null;
   state: ForecastItem['state'];
@@ -809,11 +815,12 @@ export type PickupGroup = {
 
 function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
   return items.flatMap((item): PickupGroup[] => {
-    if (item.kind === 'pickup')
+    if (item.kind === 'pickup' || item.kind === 'recollect')
       return [
         {
           eventName: null,
           eventRun: null,
+          recollect: item.recollect?.mode ?? null,
           startsAt: item.startsAt ?? null,
           endsAt: item.endsAt ?? null,
           state: item.state,
@@ -826,6 +833,7 @@ function pickupGroups(items: readonly ForecastItem[]): PickupGroup[] {
     return item.pickups.map((pickup) => ({
       eventName: name,
       eventRun: item.event?.runType ?? null,
+      recollect: null,
       startsAt: pickup.startsAt,
       endsAt: pickup.endsAt ?? null,
       state: pickup.state,
