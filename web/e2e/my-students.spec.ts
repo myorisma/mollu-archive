@@ -163,14 +163,27 @@ test('a 전무 star pressed at ★3 fills 성급 and is saved', async ({ page })
   await dialog.getByRole('button', { name: '저장' }).click();
   await expect(dialog).toBeHidden();
 
-  await main(page).getByRole('button', { name: card(', ★3') }).click();
+  await main(page)
+    .getByRole('button', { name: card(', ★3') })
+    .click();
+  // Under ★5 the blue stars are not off, and without the 전무 레벨 box the popup is shorter (84.5).
+  await expect(weapon).toBeVisible();
+  await expect(
+    dialog.locator('.mys-pop-weapon[aria-disabled], .mys-pop-weapon [aria-disabled]'),
+  ).toHaveCount(0);
+  const height = async () => Math.round((await dialog.boundingBox())?.height ?? 0);
+  await expect.poll(height, { message: 'sheet height at 390' }).toBe(373);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(height, { message: 'popup height at 1280' }).toBe(321);
   await weapon.getByRole('radio', { name: '전무 2' }).click();
   await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute('aria-checked', 'true');
   await dialog.getByRole('button', { name: '저장' }).click();
   await expect(dialog).toBeHidden();
 
   await page.reload();
-  await main(page).getByRole('button', { name: card(', 전무 ★2') }).click();
+  await main(page)
+    .getByRole('button', { name: card(', 전무 ★2') })
+    .click();
   await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute('aria-checked', 'true');
   await expect(weapon.getByRole('radio', { name: '전무 2' })).toHaveAttribute(
     'aria-checked',
