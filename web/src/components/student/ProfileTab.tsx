@@ -113,13 +113,11 @@ function GradeFace({ url }: { url: string | null | undefined }) {
   return <img className="sd-gift-face" src={face.src} alt="" onError={face.fail} />;
 }
 
-/** The emblem, 56 × 51 in the school's colour; nothing when missing (the name alone, 68.19). */
-function SchoolEmblem({ url }: { url: string | null | undefined }) {
+/** The school's emblem in its colour (the row's --school); nothing when missing (68.19, 68.21). */
+export function SchoolEmblem({ url }: { url: string | null | undefined }) {
   const shown = usePicture(url);
   if (!shown) return null;
-  return (
-    <span className="game-icon sd-school-emblem" style={maskStyle(shown)} aria-hidden="true" />
-  );
+  return <span className="school-emblem" style={maskStyle(shown)} aria-hidden="true" />;
 }
 
 /**

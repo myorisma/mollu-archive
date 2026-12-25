@@ -23,7 +23,7 @@ import { maskStyle, RoleName, TerrainIcon, useIcons } from '../components/GameIc
 import { GoHome } from '../components/Guards';
 import { EnglishWords, POSITIONS, RoleIcon } from '../components/mystudents/StudentFilters';
 import { useFace, usePicture } from '../components/StudentFace';
-import { ProfileTab } from '../components/student/ProfileTab';
+import { ProfileTab, SchoolEmblem } from '../components/student/ProfileTab';
 import { SkillTab, WeaponTab } from '../components/student/SkillTab';
 import { StatTab } from '../components/student/StatTab';
 import { ZoomFrame } from '../components/student/ZoomFrame';
@@ -519,27 +519,28 @@ function Aliases({ aliases }: { aliases: readonly string[] }) {
   );
 }
 
-/** The school line (68.21): the emblem in ink, the school Bold, then the club muted ("없음": none). */
+/** The school row (68.21): the emblem, then the school over the club ("없음": no club). */
 function SchoolLine({ student }: { student: StudentDetail }) {
   const school = schoolName(student.school) ?? student.school ?? null;
   const club = clubShown(student.clubName);
-  const emblem = usePicture(student.schoolEmblemUrl);
   if (!school) return null;
   return (
-    <p className="sd-school-line">
-      {emblem && (
-        <span className="game-icon sd-emblem" style={maskStyle(emblem)} aria-hidden="true" />
-      )}
-      <b>{school}</b>
-      {club && (
-        <>
-          <span aria-hidden="true"> · </span>
-          <span className="visually-hidden">, </span>
-          <span className="sd-club" title={club}>
-            {club}
-          </span>
-        </>
-      )}
+    <p
+      className="sd-school-line"
+      style={{ '--school': schoolColour(student.school) } as CSSProperties}
+    >
+      <SchoolEmblem url={student.schoolEmblemUrl} />
+      <span className="sd-school-text">
+        <b>{school}</b>
+        {club && (
+          <>
+            <span className="visually-hidden">, </span>
+            <span className="sd-club" title={club}>
+              {club}
+            </span>
+          </>
+        )}
+      </span>
     </p>
   );
 }
