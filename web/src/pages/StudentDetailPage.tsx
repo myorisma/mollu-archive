@@ -19,6 +19,7 @@ import {
   type MemberSpec,
   type StudentDetail,
 } from '../api';
+import { Dialog } from '../components/Dialog';
 import { maskStyle, RoleName, TerrainIcon, useIcons } from '../components/GameIcons';
 import { GoHome } from '../components/Guards';
 import { EnglishWords, POSITIONS, RoleIcon } from '../components/mystudents/StudentFilters';
@@ -386,23 +387,50 @@ function Header({
 function FullPicture({ student }: { student: StudentDetail }) {
   const full = useFace(student.portraitUrl);
   const face = useFace(student.imageUrl);
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const art = full.src && {
+    src: full.src,
+    box: student.portraitBox ?? undefined,
+    onError: full.fail,
+  };
   return (
     <div
       className="sd-pictures"
       style={{ '--school': schoolColour(student.school) } as CSSProperties}
     >
-      {full.src ? (
+      {art ? (
         <ZoomFrame
-          key={full.src}
-          src={full.src}
-          box={student.portraitBox ?? undefined}
-          onError={full.fail}
+          key={art.src}
+          {...art}
+          onOpen={(from) => {
+            opener.current = from;
+            setOpen(true);
+          }}
         />
       ) : (
         <div className="sd-zoom is-empty">
           {face.src && <img src={face.src} alt="" width={96} height={96} onError={face.fail} />}
           <p>전신 그림이 아직 없습니다</p>
         </div>
+      )}
+      {/* The large window (68.22), inside .sd-pictures for the school's ground. */}
+      {open && art && (
+        <Dialog
+          className="sd-art"
+          title={
+            <>
+              {student.name}
+              <span className="visually-hidden"> 전신 그림</span>
+            </>
+          }
+          closeButton
+          initialFocus=".sd-zoom"
+          returnFocus={opener}
+          onClose={() => setOpen(false)}
+        >
+          <ZoomFrame {...art} />
+        </Dialog>
       )}
     </div>
   );
