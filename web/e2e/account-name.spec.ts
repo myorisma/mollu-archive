@@ -73,7 +73,10 @@ async function checkOpenFoot(page: Page, where: string) {
 
 test('the longest nicknames stay on one line in the sidebar foot, drawer and rail', async ({
   page,
+  browserName,
 }) => {
+  // Every name through several screens: close to the 30 s default on WebKit.
+  test.slow(browserName === 'webkit', 'several names and widths, slow on WebKit');
   await setSignupOpen(true);
   try {
     for (const { label, name } of NAMES) {
@@ -135,7 +138,10 @@ function cardName(page: Page) {
 // may wrap anywhere, never cut.
 test('the longest nicknames stay on one line on the 명함, and a longer old one wraps uncut', async ({
   page,
+  browserName,
 }) => {
+  // Every name through several screens: close to the 30 s default on WebKit.
+  test.slow(browserName === 'webkit', 'several names and widths, slow on WebKit');
   await setSignupOpen(true);
   try {
     for (const { label, name } of NAMES) {
