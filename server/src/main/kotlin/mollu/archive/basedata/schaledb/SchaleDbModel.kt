@@ -82,6 +82,8 @@ data class SchaleDbData(
     val giftsRead: Boolean = true,
     /** `localization.min.json` gave the club names, so the import writes them; else the stored ones stay. */
     val clubsRead: Boolean = true,
+    /** `raids.min.json` gave usable `RaidSkills`, so the import writes the boss skills; else the stored ones stay. */
+    val bossSkillsRead: Boolean = true,
 )
 
 /**
@@ -187,6 +189,14 @@ data class SchaleDbBoss(
     val attackTypeInsane: BossAttackType? = null,
     /** `BattleDuration`: seconds per difficulty, index 0 = Normal; empty when none or unreadable. */
     val battleSeconds: List<Int> = emptyList(),
+    /** `RaidSkillList` → `RaidSkills`, in SchaleDB's order (spec 11.1 "Exception: boss skill text"). */
+    val skills: List<BossSkillText> = emptyList(),
+)
+
+/** A boss skill's `Name` and `Desc` (marks named, as a student skill's); game text, spec 11.1. */
+data class BossSkillText(
+    val name: String,
+    val description: String,
 )
 
 /** `region/content/external_id`, which is also the season key of a correction. */

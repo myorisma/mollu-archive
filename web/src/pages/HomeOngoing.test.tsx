@@ -632,6 +632,67 @@ describe('the home 픽업 학생 (direction.md 62.7)', () => {
     scroll.mockRestore();
   });
 
+  it('shades the side of the 현재 픽업 band with hidden portraits, following the scroll', async () => {
+    // jsdom lays nothing out: the scroller's widths and how far it is scrolled.
+    const size = { room: 300, content: 300, left: 0 };
+    const resized: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scrollerOnly = (value: () => number) =>
+      function (this: HTMLElement) {
+        return this.classList.contains('home-pickups-scroll') ? value() : 0;
+      };
+    const spies = [
+      vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.room)),
+      vi
+        .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+        .mockImplementation(scrollerOnly(() => size.content)),
+      vi
+        .spyOn(Element.prototype, 'scrollLeft', 'get')
+        .mockImplementation(scrollerOnly(() => size.left)),
+    ];
+    stubFetch([
+      item({
+        group: 'ongoing',
+        kind: 'pickup',
+        startsAt: '2026-12-15T02:00:00Z',
+        endsAt: '2026-12-17T02:00:00Z',
+        students: [student(3, '마바')],
+      }),
+    ]);
+    render(<App />);
+    await panel('픽업 학생');
+    const scroller = screen.getByRole('group', { name: '현재 픽업 목록' });
+    const cue = scroller.parentElement as HTMLElement;
+    // Nothing overflows: no shade.
+    expect(cue.className).toBe('home-pickups-cue');
+    // A narrower window: the portraits past the end are hidden.
+    size.room = 200;
+    act(() => {
+      for (const callback of resized) callback();
+    });
+    expect(cue.className).toBe('home-pickups-cue has-end');
+    size.left = 50;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start has-end');
+    size.left = 100;
+    fireEvent.scroll(scroller);
+    expect(cue.className).toBe('home-pickups-cue has-start');
+    // jsdom draws no scroll bar, so the shades run down to the box's foot.
+    expect(cue.style.getPropertyValue('--bar')).toBe('0px');
+    for (const spy of spies) spy.mockRestore();
+  });
+
   it('draws no panel with no pickup running or next', async () => {
     stubFetch([]);
     render(<App />);

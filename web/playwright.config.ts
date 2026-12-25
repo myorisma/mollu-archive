@@ -159,6 +159,9 @@ const COUPONS = /[\\/]coupons\.spec\.ts$/;
 /** The 총력전·대결전 kind word (direction.md 88.7): one line in its ink, in WebKit too. */
 const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;
 
+/** 보스 스킬 (direction.md 88.6): a description wraps by the engine's own line breaking. */
+const BOSS_SKILLS = /[\\/]raid-skills\.spec\.ts$/;
+
 /** 시즌·보스 정보's season dates (direction.md 88.6): the date lines at 390, where Safari is the phone. */
 const RAID_DATES = /[\\/]raid-dates\.spec\.ts$/;
 
@@ -222,6 +225,7 @@ export default defineConfig({
         NEWS_TAG,
         COUPONS,
         KIND_WORD,
+        BOSS_SKILLS,
         RAID_DATES,
       ],
     },

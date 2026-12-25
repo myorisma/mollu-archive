@@ -362,7 +362,8 @@ export function StepsEditor({
           </h3>
           <button
             type="button"
-            className="text-action steps-head-add"
+            className={`${adderLook.className} steps-head-add`}
+            style={adderLook.style}
             aria-label="카드 추가"
             aria-describedby={hintId}
             onClick={() => add('card', 'chosen')}
@@ -371,7 +372,8 @@ export function StepsEditor({
           </button>
           <button
             type="button"
-            className="text-action steps-head-add"
+            className={`${adderLook.className} steps-head-add`}
+            style={adderLook.style}
             aria-label="구분선 추가"
             aria-describedby={hintId}
             onClick={() => add('divider', 'chosen')}

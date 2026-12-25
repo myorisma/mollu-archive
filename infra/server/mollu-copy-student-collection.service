@@ -2,7 +2,8 @@
 # SchaleDB into the asset bucket, under students/collection/ (plan step 4b, sections 4 and 5). They
 # are served: the API sends them for the shared student portrait (the future schedule pickups,
 # spec 11.1) and students/collection/ is a served prefix of the CDN (assets.tf). Not enabled
-# and no timer: a person starts it after mollu-import, and "systemctl start" waits until the run
+# and no timer: mollu-copy-students.service starts it after a successful mollu-import (spec 11.5),
+# after the icons, and a person can still start it by hand; "systemctl start" waits until the run
 # ends (the private operations guide).
 #
 # One unit per kind, because an asset takedown locks units by kind. Apart from the kind, the
