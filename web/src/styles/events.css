@@ -1,5 +1,5 @@
-/* 이벤트 스토리 (direction.md 90.1–90.3): the list's card grid, the lone running event's hero card,
-   the event page's head and its bonus sections. The page is the container the grid asks. */
+/* 이벤트 스토리 (direction.md 90.1–90.3): the list's card grid, the event page's head and its
+   bonus sections. The page is the container the grid asks. */
 .events {
   container: events / inline-size;
   /* The whole content box, as the 미래시 and 시즌·보스 정보, not the 40rem text column. */
@@ -43,8 +43,8 @@
   min-width: 0;
 }
 
-/* A lone running event under 60rem: one card at most 40rem wide, no empty track beside it (rules
-   §8); full width on a phone. From 60rem it is the hero below. */
+/* A lone running event: an ordinary card at most 40rem wide at every width, no empty track beside
+   it; full width on a phone (90.1, from 2026-12-25: with no dates a hero's right half is empty). */
 .ev-grid.is-lone {
   grid-template-columns: minmax(0, 40rem);
 }
@@ -185,31 +185,6 @@
   font-weight: 700;
 }
 
-/* A lone running event: the hero card of rules §8, at most 80rem, the picture at the left (at most
-   40rem), the facts at the right in one column (rows at most 28rem). From 60rem of content (90.1
-   says 64rem; 60rem is the home hero's threshold), so a 1280 window with the sidebar, about 62rem
-   of content, gets it too. */
-@container events (inline-size >= 60rem) {
-  .ev-grid.is-lone {
-    grid-template-columns: minmax(0, 80rem);
-  }
-
-  .ev-grid.is-lone .ev-card-link {
-    display: grid;
-    grid-template-columns: minmax(0, 40rem) minmax(0, 1fr);
-    align-items: center;
-  }
-
-  .ev-grid.is-lone .ev-card-text {
-    max-width: 28rem;
-    padding: var(--space-5) var(--space-6);
-  }
-
-  .ev-grid.is-lone .ev-line:not(.is-sub) {
-    font-size: var(--size-xl);
-  }
-}
-
 /* The event page (90.2): the picture at most 40rem, the h1 and one line per run under it. */
 .ev-head {
   display: grid;
@@ -287,8 +262,7 @@
   margin: 0 0 var(--space-2);
 }
 
-/* One section per currency (90.3, 90.8): the h3, the portraits with their "+20%" under each name,
-   and the source line. */
+/* One section per currency (90.3, 90.8): the h3 and the portraits with their "+20%" under each name. */
 .ev-currency + .ev-currency {
   margin-top: var(--space-6);
 }
@@ -556,12 +530,6 @@
   margin: var(--space-3) 0 0;
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-.ev-source {
-  margin: var(--space-2) 0 0;
   color: var(--ink-muted);
   font-size: var(--size-xs);
 }

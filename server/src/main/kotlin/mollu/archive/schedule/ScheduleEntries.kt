@@ -165,6 +165,7 @@ class ScheduleEntries(
         val studentIds =
             (
                 details.filterIsInstance<PickupDetails>().flatMap { it.studentIds } +
+                    details.filterIsInstance<RecollectDetails>().flatMap { it.studentIds } +
                     anchors.flatMap { it.pickupStudents.orEmpty() }
             ).toSet()
         val bossKeys =

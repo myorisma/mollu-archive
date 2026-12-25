@@ -1,7 +1,7 @@
 package mollu.archive.event
 
-import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastState
@@ -75,6 +75,18 @@ class EventPageApiTest {
         stage(9010101, 844, "quest", 1, "가짜 퀘스트 하나", "{light}", 75, null)
         stage(9010201, 844, "challenge", 1, "가짜 챌린지", "{special}", null, null)
         stage(9020101, 846, "quest", 1, "다른 이벤트", "{light}", 75, null)
+        // An Ex stage, two field stages, a Normal armour, no armour; an armour name with no code is not served.
+        dsl.execute(
+            "insert into event_stages (stage_id, event_id, kind, number, stage_label, area, level, terrain, " +
+                "armor_types, other_armor, star_condition, updated_at) values " +
+                // The Ex stage has a ★ time; a field stage shows none even with one.
+                "(9010304, 844, 'challenge', null, 'EX', null, 23, 'outdoor', '{light}', '{}', '{90,1}', now()), " +
+                "(9017302, 844, 'challenge', null, null, 3, 23, 'outdoor', '{light}', '{}', null, now()), " +
+                "(9017301, 844, 'challenge', null, null, 3, 23, 'outdoor', '{light}', '{}', '{60,1}', now()), " +
+                "(9010205, 844, 'challenge', 5, null, null, 23, 'outdoor', '{normal,light}', '{}', null, now()), " +
+                "(9010206, 844, 'challenge', 6, null, null, 23, 'outdoor', '{}', '{}', null, now()), " +
+                "(9010207, 844, 'challenge', 7, null, null, 23, 'outdoor', '{light}', '{Paper}', null, now())",
+        )
     }
 
     @Test
@@ -96,9 +108,61 @@ class EventPageApiTest {
     fun `stages are 퀘스트 then 챌린지 by number, and the event_stages flag hides the names at once`() {
         val stages =
             listOf(
-                stageResponse(EventStageKind.QUEST, 1, "가짜 퀘스트 하나", listOf(ArmorType.LIGHT), 75, null),
-                stageResponse(EventStageKind.QUEST, 2, "가짜 퀘스트 둘", listOf(ArmorType.HEAVY, ArmorType.LIGHT), 360, 3),
-                stageResponse(EventStageKind.CHALLENGE, 1, "가짜 챌린지", listOf(ArmorType.SPECIAL), null, null, 120),
+                stageResponse(9010101, EventStageKind.QUEST, 1, "가짜 퀘스트 하나", listOf(EventStageArmor.LIGHT), 75, null),
+                stageResponse(
+                    9010102,
+                    EventStageKind.QUEST,
+                    2,
+                    "가짜 퀘스트 둘",
+                    listOf(EventStageArmor.HEAVY, EventStageArmor.LIGHT),
+                    360,
+                    3,
+                ),
+                stageResponse(
+                    9010201,
+                    EventStageKind.CHALLENGE,
+                    1,
+                    "가짜 챌린지",
+                    listOf(EventStageArmor.SPECIAL),
+                    null,
+                    null,
+                    starSeconds = 120,
+                ),
+                stageResponse(
+                    9010205,
+                    EventStageKind.CHALLENGE,
+                    5,
+                    null,
+                    listOf(EventStageArmor.NORMAL, EventStageArmor.LIGHT),
+                ),
+                stageResponse(9010206, EventStageKind.CHALLENGE, 6, null, emptyList()),
+                // Ex after the numbers: the highest Stage (7, its row not shown) + 1; then the field
+                // stages, numbered by stage ID order.
+                stageResponse(
+                    9010304,
+                    EventStageKind.CHALLENGE,
+                    8,
+                    null,
+                    listOf(EventStageArmor.LIGHT),
+                    mark = EventStageMark.EX,
+                    starSeconds = 90,
+                ),
+                stageResponse(
+                    9017301,
+                    EventStageKind.CHALLENGE,
+                    1,
+                    null,
+                    listOf(EventStageArmor.LIGHT),
+                    mark = EventStageMark.FIELD,
+                ),
+                stageResponse(
+                    9017302,
+                    EventStageKind.CHALLENGE,
+                    2,
+                    null,
+                    listOf(EventStageArmor.LIGHT),
+                    mark = EventStageMark.FIELD,
+                ),
             )
         assertEquals(stages, events.detail(844, now).stages)
 
@@ -124,6 +188,14 @@ class EventPageApiTest {
             jsonPath("$.stages[2].seconds") { doesNotExist() }
             jsonPath("$.stages[2].starSeconds") { value(120) }
             jsonPath("$.stages[0].starSeconds") { doesNotExist() }
+            jsonPath("$.stages[0].mark") { doesNotExist() }
+            jsonPath("$.stages[3].armorTypes[0]") { value("normal") }
+            jsonPath("$.stages[5].mark") { value("ex") }
+            jsonPath("$.stages[5].number") { value(8) }
+            jsonPath("$.stages[6].mark") { value("field") }
+            jsonPath("$.stages[6].number") { value(1) }
+            jsonPath("$.stages[5].starSeconds") { value(90) }
+            jsonPath("$.stages[6].starSeconds") { doesNotExist() }
         }
         mockMvc.get("/api/v1/events/846").andExpect {
             jsonPath("$.stages.length()") { value(1) }
@@ -199,14 +271,16 @@ class EventPageApiTest {
 
     /** The response of a [stage] row: level 23, outdoor. */
     private fun stageResponse(
+        stageId: Int,
         kind: EventStageKind,
         number: Int,
-        name: String,
-        armor: List<ArmorType>,
-        seconds: Int?,
-        turns: Int?,
+        name: String?,
+        armor: List<EventStageArmor>,
+        seconds: Int? = null,
+        turns: Int? = null,
+        mark: EventStageMark? = null,
         starSeconds: Int? = null,
-    ) = EventStageResponse(kind, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns, starSeconds)
+    ) = EventStageResponse(stageId, kind, mark, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns, starSeconds)
 
     private fun stage(
         id: Int,
@@ -220,8 +294,8 @@ class EventPageApiTest {
     ) {
         dsl.execute(
             "insert into event_stages (stage_id, event_id, kind, number, name, level, terrain, armor_types, " +
-                "star_condition, challenge_seconds, challenge_turns, updated_at) " +
-                "values (?, ?, ?, ?, ?, 23, 'outdoor', cast(? as varchar(16)[]), '{120,1}', ?, ?, now())",
+                "star_condition, challenge_seconds, challenge_turns, other_armor, updated_at) " +
+                "values (?, ?, ?, ?, ?, 23, 'outdoor', cast(? as varchar(16)[]), '{120,1}', ?, ?, '{}', now())",
             id,
             eventId,
             kind,

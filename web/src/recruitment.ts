@@ -241,13 +241,23 @@ export function eventGroups(records: readonly RecruitmentRecord[]): EventGroup[]
   return [...groups.values()];
 }
 
-/** A record's ★3, one tile per copy in the saved order; New on a student's first copy only (85.3). */
-export function resultTiles(record: RecruitmentRecord): Omit<PickTile, 'count'>[] {
+/**
+ * A record's ★3, one tile per copy in the saved order; New on a student's first copy only (85.3),
+ * 초회 on the first copy of this banner's pickup, on every banner kind (spec 11.1).
+ */
+export function resultTiles(
+  record: RecruitmentRecord,
+): (Omit<PickTile, 'count'> & { isFirst: boolean })[] {
   const seen = new Set<number>();
   return record.students.map(({ studentId, kind, isNew }) => {
     const first = !seen.has(studentId);
     seen.add(studentId);
-    return { studentId, kind, isNew: isNew && first };
+    return {
+      studentId,
+      kind,
+      isNew: isNew && first,
+      isFirst: first && kind === 'pickup',
+    };
   });
 }
 

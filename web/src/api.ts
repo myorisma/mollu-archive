@@ -38,6 +38,8 @@ export type Timing = components['schemas']['Timing'];
 export type Block = components['schemas']['Block'];
 export type Target = components['schemas']['Target'];
 export type ArmorType = TacticContent['armorType'];
+/** A stage enemy's armour: the [ArmorType]s and `normal` (일반). */
+export type EventStageArmor = components['schemas']['EventStageResponse']['armorTypes'][number];
 export type Content = TacticContent['content'];
 export type Terrain = TacticContent['terrain'];
 export type Difficulty = TacticContent['difficulty'];
@@ -99,6 +101,7 @@ export type HomeBirthday = components['schemas']['HomeBirthday'];
 export type HomeCampaign = components['schemas']['HomeCampaign'];
 export type DungeonType = components['schemas']['ForecastTimeAttackResponse']['dungeonType'];
 export type CampaignArea = components['schemas']['CampaignEntry']['areas'][number];
+export type RecollectMode = components['schemas']['RecollectEntry']['mode'];
 
 // 이벤트 스토리 (spec 8 `GET /events`, `GET /events/{eventId}`; direction.md 90).
 export type EventItem = components['schemas']['EventItemResponse'];

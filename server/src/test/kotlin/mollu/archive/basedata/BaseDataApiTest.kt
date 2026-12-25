@@ -6,8 +6,10 @@ import mollu.archive.account.PendingReason
 import mollu.archive.account.Provider
 import mollu.archive.account.TestAuthClock
 import mollu.archive.account.TestAuthClockConfiguration
+import mollu.archive.basedata.schaledb.EventStageArmor
 import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.coupon.CouponRewardItem
+import mollu.archive.event.EventStageMark
 import mollu.archive.inquiry.InquiryKind
 import mollu.archive.inquiry.InquiryStatus
 import mollu.archive.jooq.tables.references.BOSSES
@@ -34,6 +36,7 @@ import mollu.archive.schedule.ForecastGroup
 import mollu.archive.schedule.ForecastState
 import mollu.archive.schedule.MainStoryHalf
 import mollu.archive.schedule.PickupRunType
+import mollu.archive.schedule.RecollectMode
 import mollu.archive.schedule.ScheduleKind
 import mollu.archive.schedule.ScheduleReason
 import mollu.archive.schedule.ScheduleRegion
@@ -888,6 +891,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     ScheduleRegion.entries,
                     EventRunType.entries,
                     PickupRunType.entries,
+                    // A 리콜렉트·앙코르 run's mode (plan 4.8).
+                    RecollectMode.entries,
                     DungeonType.entries,
                     // The pickup band's kind (design standard 43.5 item 6).
                     RecruitKind.entries,
@@ -928,6 +933,8 @@ class BaseDataApiTest : BaseDataDbTest() {
                     GiftGrade.entries,
                     // 이벤트 스테이지 (spec 7).
                     EventStageKind.entries,
+                    EventStageArmor.entries,
+                    EventStageMark.entries,
                 ).map { entries -> entries.map { it.code } }
         val enums = enums(document)
         assertTrue(enums.isNotEmpty())

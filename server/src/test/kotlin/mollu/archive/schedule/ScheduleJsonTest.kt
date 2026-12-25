@@ -104,14 +104,32 @@ class ScheduleJsonTest {
         for (details in listOf(TacticalChallengeDetails(3, "Street_02"), TacticalChallengeDetails(1, null))) {
             assertEquals(details, ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, ScheduleJson.write(details)))
         }
-        assertEquals(Terrain.STREET, TacticalChallengeDetails(3, "Street_02").terrain)
-        assertEquals(Terrain.INDOOR, TacticalChallengeDetails(3, "Indoor_04").terrain)
-        assertEquals(null, TacticalChallengeDetails(3, null).terrain)
+        assertEquals(Terrain.STREET, TacticalChallengeDetails(3, "Street_02").seasonTerrain)
+        assertEquals(Terrain.INDOOR, TacticalChallengeDetails(3, "Indoor_04").seasonTerrain)
+        assertEquals(null, TacticalChallengeDetails(3, null).seasonTerrain)
         for (json in listOf(
             """{"season": 0, "mapKey": null}""",
             """{"season": 3, "mapKey": "Street_05"}""",
             """{"season": 3, "mapKey": "street_01"}""",
             """{"season": 3, "mapKey": "Obscured"}""",
+        )) {
+            assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, json) }
+        }
+    }
+
+    /** Spec 4.1 "전술 대회 terrain": an entered terrain, written only when given, that agrees with the map. */
+    @Test
+    fun `a tactical challenge terrain is written only when given and agrees with the map key`() {
+        val entered = TacticalChallengeDetails(11, null, terrain = Terrain.OUTDOOR)
+        assertEquals("""{"season":11,"mapKey":null,"terrain":"outdoor"}""", ScheduleJson.write(entered))
+        assertEquals(entered, ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, ScheduleJson.write(entered)))
+        assertEquals(Terrain.OUTDOOR, entered.seasonTerrain)
+        assertEquals(Terrain.STREET, TacticalChallengeDetails(4, "Street_02", terrain = Terrain.STREET).seasonTerrain)
+        val old = """{"season": 3, "mapKey": null}"""
+        assertNull((ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, old) as TacticalChallengeDetails).terrain)
+        for (json in listOf(
+            """{"season": 3, "mapKey": null, "terrain": "sky"}""",
+            """{"season": 3, "mapKey": "Street_02", "terrain": "indoor"}""",
         )) {
             assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.TACTICAL_CHALLENGE, json) }
         }
@@ -162,6 +180,26 @@ class ScheduleJsonTest {
             )
         for (json in rejected) {
             assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.CAMPAIGN, json) }
+        }
+    }
+
+    /** Plan 4.8: a run's mode and its candidates, at least one, distinct, in the notice's order. */
+    @Test
+    fun `a recollect run has a mode and distinct candidates in order`() {
+        val details = RecollectDetails(RecollectMode.ENCORE, listOf(2, 1))
+        assertEquals("""{"mode":"encore","studentIds":[2,1]}""", ScheduleJson.write(details))
+        assertEquals(details, ScheduleJson.read(ScheduleKind.RECOLLECT, ScheduleJson.write(details)))
+        val rejected =
+            listOf(
+                """{"mode": "recollect", "studentIds": []}""",
+                """{"mode": "recollect", "studentIds": [1, 1]}""",
+                """{"mode": "recollect", "studentIds": [0]}""",
+                """{"mode": "archive", "studentIds": [1]}""",
+                """{"studentIds": [1]}""",
+                """{"mode": "recollect", "studentIds": [1], "runType": "rerun"}""",
+            )
+        for (json in rejected) {
+            assertThrows<UnreadableDetailsException>(json) { ScheduleJson.read(ScheduleKind.RECOLLECT, json) }
         }
     }
 
@@ -278,6 +316,10 @@ class ScheduleJsonTest {
 
             ScheduleKind.PICKUP -> {
                 """{"studentIds": [1], "runType": "first"}"""
+            }
+
+            ScheduleKind.RECOLLECT -> {
+                """{"mode": "encore", "studentIds": [2, 1]}"""
             }
 
             ScheduleKind.TACTICAL_CHALLENGE -> {

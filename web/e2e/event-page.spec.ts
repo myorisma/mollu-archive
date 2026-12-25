@@ -24,7 +24,9 @@ const STUDENTS = [
 ].map((name, index) => ({ id: 10 + index, name, recruitKind: index < 2 ? 'limited' : 'regular' }));
 
 const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+  stageId: (kind === 'quest' ? 100 : 200) + number,
   kind,
+  mark: null,
   number,
   name,
   level: 23 + number,
@@ -180,6 +182,50 @@ for (const theme of THEMES) {
   });
 }
 
+test('the Ex card keeps its ★ at the head end with the name cut before it; a 필드 card has none', async ({
+  page,
+}) => {
+  await serve(page);
+  // Twice the long name, so it is cut even in a 1440 half.
+  const ex = stage('challenge', 4, `${LONG_STAGE} ${LONG_STAGE}`, {
+    mark: 'ex',
+    seconds: null,
+    starSeconds: 300,
+  });
+  const field = stage('challenge', 5, '가짜 필드', { mark: 'field', number: 1, seconds: null });
+  await page.route('**/api/v1/events/*', (route) =>
+    route.fulfill({ json: { ...DETAIL, stages: [...DETAIL.stages, ex, field] } }),
+  );
+  await page.goto('/stories/events/801');
+  const cards = page.locator('.ev-challenge');
+  const exCard = cards.nth(-2);
+  const fieldCard = cards.last();
+  await expect(exCard.locator('.ev-stage-no')).toHaveText('Ex');
+  await expect(exCard.locator('.ev-head-star')).toHaveText('별 조건: ★ 300초');
+  await expect(exCard.locator('.ev-head-star [aria-hidden="true"]')).toHaveText('★ ');
+  await expect(fieldCard.locator('.ev-stage-no')).toHaveText('필드');
+  await expect(fieldCard.locator('.ev-head-star')).toHaveCount(0);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const what = `Ex ★ ${width}`;
+    expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+    const head = await exCard.evaluate((card) => {
+      const star = card.querySelector('.ev-head-star') as HTMLElement;
+      const name = card.querySelector('.ev-stage-title') as HTMLElement;
+      const s = star.getBoundingClientRect();
+      const n = name.getBoundingClientRect();
+      return {
+        oneLine:
+          Math.abs(s.top - n.top) < 2 &&
+          s.height < parseFloat(getComputedStyle(star).lineHeight) * 1.5,
+        cutBeforeStar: name.scrollWidth > name.clientWidth && n.right <= s.left,
+        inside: s.right <= card.getBoundingClientRect().right,
+      };
+    });
+    expect.soft(head, what).toEqual({ oneLine: true, cutBeforeStar: true, inside: true });
+  }
+});
+
 /** Where the first 챌린지 ★ sits against its name and card. */
 function starPlace(page: Page) {
   return page.evaluate(() => {
@@ -211,6 +257,42 @@ test('under a 40rem list the 도전과제 goal starts its own line, with no side
     expect.soft(await goalOwnLine(page, '.ev-stage'), `${what}: 퀘스트 goal`).toBe(true);
     expect.soft(await goalOwnLine(page, '.ev-challenge'), `${what}: 챌린지 goal`).toBe(true);
     expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+  }
+});
+
+test('a 챌린지 with four armour types fits at 320 and 390: two fact lines and the goal, no sideways scroll', async ({
+  page,
+}) => {
+  await serve(page);
+  const four = stage('challenge', 4, LONG_STAGE, {
+    armorTypes: ['light', 'heavy', 'special', 'normal'],
+    seconds: 360,
+    turns: 3,
+  });
+  await page.route('**/api/v1/events/*', (route) =>
+    route.fulfill({ json: { ...DETAIL, stages: [...DETAIL.stages, four] } }),
+  );
+  await page.goto('/stories/events/801');
+  const card = page.locator('.ev-challenge').last();
+  await expect(card).toContainText('일반');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const what = `four armour ${width}`;
+    expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
+    const facts = await card.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const items = [...element.querySelectorAll('.ev-facts > li:not(.ev-goal)')] as HTMLElement[];
+      const goal = element.querySelector('.ev-goal') as HTMLElement;
+      const rects = items.map((li) => li.getBoundingClientRect());
+      return {
+        outside: rects.filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5).length,
+        // A fact split inside itself is taller than the one-word 레벨 fact.
+        split: items.filter((li) => li.getBoundingClientRect().height > rects[0].height + 4).length,
+        lines: new Set(rects.map((r) => Math.round(r.top / 8))).size,
+        goalBelow: goal.getBoundingClientRect().top >= Math.max(...rects.map((r) => r.bottom)) - 1,
+      };
+    });
+    expect.soft(facts, what).toEqual({ outside: 0, split: 0, lines: 2, goalBelow: true });
   }
 });
 

@@ -18,6 +18,7 @@ import { useIcons } from '../GameIcons';
 import { useFace } from '../StudentFace';
 import { PortraitPicture, type Rim, StudentPortrait } from '../StudentPortrait';
 import { Tag, type TagTone } from '../Tag';
+import { FirstMark } from './FirstMark';
 import { ResultTags, StackChange, scopeClass } from './RecordParts';
 
 /** Names from this many letters take one size smaller before "…" (direction.md 53). */
@@ -163,8 +164,8 @@ export function RecordCard({
 /**
  * Every ★3 copy as its own 72px portrait in the saved order, wrapping at the card's width (85.3):
  * Pick Up! at its lower left and the kind rim on each copy of this banner's pickup, New at the upper
- * left of a student's first copy. No 픽업 / 픽업 외 band. "★3 없음" and "학생은 적지 않음 · ★3 n명"
- * are muted tags.
+ * left of a student's first copy, 초회 at the upper right of a pickup's first copy (103). No 픽업 /
+ * 픽업 외 band. "★3 없음" and "학생은 적지 않음 · ★3 n명" are muted tags.
  */
 function ResultRow({
   record,
@@ -215,6 +216,7 @@ function ResultRow({
                     </span>
                   ))}
                 {tile.isNew && <span className="visually-hidden">New</span>}
+                {tile.isFirst && <FirstMark />}
                 {tile.kind === 'pickup' &&
                   (tab.src ? (
                     <img className="rr-pu" src={tab.src} alt="Pick Up!" onError={tab.fail} />

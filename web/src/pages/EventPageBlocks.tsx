@@ -1,5 +1,5 @@
 import type { EventDetail, Student } from '../api';
-import { BossArmorIcon, TerrainIcon } from '../components/GameIcons';
+import { StageArmorIcon, TerrainIcon } from '../components/GameIcons';
 import { RunTag, Tag } from '../components/Tag';
 import {
   bonusLabel,
@@ -7,10 +7,11 @@ import {
   type EventStage,
   fullPeriodLabel,
   pickupPanels,
+  stageBox,
   stageGoal,
   stageNumberName,
 } from '../events';
-import { ARMOR_TYPE_LABELS, TERRAIN_LABELS } from '../labels';
+import { STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
 import { PickupPortraits } from './FuturePage';
 
 // The event page's blocks of direction.md 90.8: the rate tags, 픽업 학생 and 스테이지.
@@ -87,9 +88,9 @@ function StageFacts({ stage }: { stage: EventStage }) {
       </li>
       {stage.armorTypes.map((armor) => (
         <li key={armor}>
-          <BossArmorIcon armorType={armor} />
+          <StageArmorIcon armor={armor} />
           <span className="visually-hidden">적 방어 타입 </span>
-          {ARMOR_TYPE_LABELS[armor]}
+          {STAGE_ARMOR_LABELS[armor]}
         </li>
       ))}
       {goal && (
@@ -138,9 +139,9 @@ export function EventStages({ stages }: { stages: readonly EventStage[] }) {
             ) : (
               <ol className="ev-stage-list">
                 {quests.map((stage) => (
-                  <li key={stage.number} className="ev-stage">
+                  <li key={stage.stageId} className="ev-stage">
                     <span className="ev-stage-no" aria-hidden="true">
-                      {stage.number}
+                      {stageBox(stage)}
                     </span>
                     <p {...nameProps(stage, 'ev-stage-name')}>
                       {stage.name ?? stageNumberName(stage)}
@@ -160,10 +161,10 @@ export function EventStages({ stages }: { stages: readonly EventStage[] }) {
             ) : (
               <ol className="ev-challenges">
                 {challenges.map((stage) => (
-                  <li key={stage.number} className="ev-challenge">
+                  <li key={stage.stageId} className="ev-challenge">
                     <div className="ev-challenge-head">
                       <span className="ev-stage-no" aria-hidden="true">
-                        {stage.number}
+                        {stageBox(stage)}
                       </span>
                       <h4 {...nameProps(stage, 'ev-stage-title')}>
                         {stage.name ?? stageNumberName(stage)}

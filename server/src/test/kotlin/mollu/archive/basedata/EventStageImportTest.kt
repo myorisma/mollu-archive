@@ -111,10 +111,31 @@ class EventStageImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `an EX label, a field row's area, Normal armour and an armour name with no code are stored`() {
+        importerWith().run(
+            ImportTrigger.COMMAND,
+            events(
+                """{"9010304": {"Id": 9010304, "EventId": 901, "Difficulty": 2, "Stage": "EX", "Level": 90, """ +
+                    """"Terrain": "Indoor", "ArmorTypes": ["Normal", "LightArmor", "Paper"]}, """ +
+                    """"9017301": {"Id": 9017301, "Field": true, "EventId": 901, "Difficulty": 2, "Area": 3, """ +
+                    """"Level": 50, "Terrain": "Indoor", "ArmorTypes": []}}""",
+            ),
+        )
+
+        assertEquals(
+            listOf("9010304 null EX null normal+light Paper", "9017301 null null 3  "),
+            dsl.selectFrom(EVENT_STAGES).orderBy(EVENT_STAGES.STAGE_ID).fetch().map {
+                "${it.stageId} ${it.number} ${it.stageLabel} ${it.area} " +
+                    "${it.armorTypes!!.joinToString("+")} ${it.otherArmor!!.joinToString("+")}"
+            },
+        )
+    }
+
+    @Test
     fun `V79 refuses a stage of level 0`() {
         val sql =
-            "insert into event_stages (stage_id, event_id, kind, number, level, terrain, armor_types, updated_at) " +
-                "values (1, 1, 'quest', 1, 0, 'street', '{}', now())"
+            "insert into event_stages (stage_id, event_id, kind, number, level, terrain, armor_types, other_armor, " +
+                "updated_at) values (1, 1, 'quest', 1, 0, 'street', '{}', '{}', now())"
         val error = assertFailsWith<RuntimeException> { dsl.execute(sql) }
         val cause =
             generateSequence<Throwable>(error) { it.cause }

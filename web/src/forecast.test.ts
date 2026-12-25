@@ -18,6 +18,7 @@ import {
   raidCard,
   rimOf,
   seoulYear,
+  shortName,
   splitEventName,
   statusLine,
   studentName,
@@ -263,6 +264,18 @@ describe('the name line', () => {
     ).toBe(false);
   });
 
+  it('names a 리콜렉트·앙코르 run by its mode, the kind alone without one (plan 4.8)', () => {
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'encore' },
+      students: [student(1, '가')],
+    });
+    expect(kindOnly(run)).toBe(false);
+    expect(shortName(run)).toBe('앙코르 모집');
+    expect(kindOnly(item({ kind: 'recollect' }))).toBe(true);
+    expect(shortName(item({ kind: 'recollect' }))).toBe('리콜렉트·앙코르');
+  });
+
   it('names a student the base data does not know by number', () => {
     expect(studentName({ id: 91004, name: null })).toBe('학생 91004');
     expect(studentName({ id: 91003, name: '시험학생다' })).toBe('시험학생다');
@@ -296,10 +309,11 @@ describe('timeline (43.5 item 5)', () => {
     expect(span).toEqual({ from: '11월 30일', to: '1월 24일' });
   });
 
-  it('lays the bars in five lanes, clipped to the weeks; a fallback line has none', () => {
+  it('lays the bars in six lanes, clipped to the weeks; a fallback line has none', () => {
     const { lanes } = timeline(sampleForecast().items, NOW);
     expect(lanes.map((lane) => [lane.label, lane.bars.map((bar) => bar.item.kind)])).toEqual([
       ['이벤트', ['event', 'event', 'event']],
+      ['모집', []],
       // The sample's main story came out on 11-24, before the span: no mark (2026-12-22).
       ['메인 스토리', []],
       ['총력전·대결전', ['total_assault', 'grand_assault']],
@@ -334,12 +348,14 @@ describe('timeline (43.5 item 5)', () => {
     );
     expect(lanes.map((lane) => lane.label)).toEqual([
       '이벤트',
+      '모집',
       '메인 스토리',
       '총력전·대결전',
       '종합전술시험',
       '제약해제결전',
     ]);
     expect(lanes.map((lane) => lane.bars.map((bar) => bar.item.kind))).toEqual([
+      [],
       [],
       [],
       [],
@@ -355,6 +371,34 @@ describe('timeline (43.5 item 5)', () => {
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.kind === 'pickup')).toBe(
       false,
     );
+  });
+
+  it('draws a 리콜렉트·앙코르 run as one bar in the 모집 lane under 이벤트 (user 2026-12-25 "「모집」 줄 추가")', () => {
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'recollect' },
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(1, '가')],
+    });
+    const pickup = item({
+      kind: 'pickup',
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(2, '나')],
+    });
+    const { lanes } = timeline([run, pickup], NOW);
+    expect(lanes.map((lane) => lane.label)).toEqual([
+      '이벤트',
+      '모집',
+      '메인 스토리',
+      '총력전·대결전',
+      '종합전술시험',
+      '제약해제결전',
+    ]);
+    expect(lanes[1].bars.map((bar) => bar.item)).toEqual([run]);
+    expect(lanes.flatMap((lane) => lane.bars)).toHaveLength(1);
+    expect(timeline([pickup], NOW).lanes[1].bars).toEqual([]);
   });
 
   it('stacks a 총력전 and a 대결전 that run at once in two sub-rows of their one lane', () => {
@@ -645,6 +689,16 @@ describe('pickupBand', () => {
   ] as const)('%s %s → %s', (runType, kind, band) => {
     expect(pickupBand(student(1, '학생', { runType, kind }))).toBe(band);
   });
+
+  it('gives a 리콜렉트·앙코르 candidate the kind alone, and none without a kind (plan 4.8)', () => {
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'limited' }), true)).toBe(
+      '한정',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: 'archive' }), true)).toBe(
+      '아카이브',
+    );
+    expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: null }), true)).toBe('');
+  });
 });
 
 // 101: the rim follows the student's 모집 유형; 배포 and unknown keep the default rim.
@@ -851,6 +905,54 @@ describe('raidCard (direction.md 52)', () => {
       rules: [],
     });
     expect(arena(null, null)).toMatchObject({ terrain: null, ground: 'street' });
+  });
+
+  // Design 81.2 "Map not known: the terrain only": three cases of the home card.
+  it('draws an entered terrain on its ground with no map, keeps the 「?」 map without one, and a map key wins', () => {
+    const arena = (mapKey: string | null, terrain: 'outdoor' | 'street' | null, mapUrl: string) =>
+      raidCard(
+        item({
+          kind: 'tactical_challenge',
+          tacticalChallenge: { season: 11, mapKey, terrain, mapUrl, endForecast: false },
+        }),
+        { home: true },
+      );
+    expect(arena(null, 'outdoor', '/obscured.png')).toMatchObject({
+      terrain: 'outdoor',
+      ground: 'outdoor',
+      background: null,
+    });
+    expect(arena(null, null, '/obscured.png')).toMatchObject({
+      terrain: null,
+      ground: 'street',
+      background: '/obscured.png',
+    });
+    expect(arena('Street_02', 'street', '/street_02.png')).toMatchObject({
+      terrain: 'street',
+      ground: 'street',
+      background: '/street_02.png',
+    });
+  });
+
+  // 81.2 is the home card only: the 미래시 card keeps its 「?」 map with a terrain and no map key.
+  it('keeps the 「?」 map off the home with a terrain and no map key', () => {
+    const card = raidCard(
+      item({
+        kind: 'tactical_challenge',
+        tacticalChallenge: {
+          season: 11,
+          mapKey: null,
+          terrain: 'outdoor',
+          mapUrl: '/obscured.png',
+          endForecast: false,
+        },
+      }),
+    );
+    expect(card).toMatchObject({
+      terrain: 'outdoor',
+      ground: 'outdoor',
+      background: '/obscured.png',
+    });
   });
 
   it('draws no card for the other kinds, a kind tag alone, or a drill fallback line', () => {
