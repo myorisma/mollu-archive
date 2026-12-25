@@ -190,7 +190,7 @@ test('the tabs keep one growth state; a 폼 swap keeps the tab, one history entr
 
 // 68.17, 68.20: part 1 at y 32 after a 400px scroll, the back link inside it; a short window
 // scrolls it with the page.
-for (const height of [927, 768]) {
+for (const height of [927, 820]) {
   test(`at 1920 × ${height} part 1 stays at 32px with the back link in it`, async ({
     page,
   }, info) => {
@@ -251,7 +251,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(
         await cutLines(
           main(page).locator(
-            '.sd-school-line, .sd-badge, .sd-quiet, .sd-terrain-tile > *, .sd-form-plate > .segment, .sd-tab, .sd-tactic-link a',
+            '.sd-school-text > b, .sd-club, .sd-badge, .sd-quiet, .sd-terrain-tile > *, .sd-form-plate > .segment, .sd-tab, .sd-tactic-link a',
           ),
         ),
       ).toEqual([]);
@@ -696,3 +696,89 @@ for (const [width, height] of [
     }
   });
 }
+
+// User pick 2026-12-26 (68.21 "The school row"): a bigger emblem, the school over the club.
+// A made-up 150 × 90 emblem file with wide empty margins, as the real ones.
+const EMBLEM =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="150" height="90"><path d="M29 84L76 8l48 76z"/></svg>';
+const RIDING = detailStudent(96_070, '시로코(라이딩)', {
+  familyName: '스나오오카미',
+  school: 'Hyakkiyako',
+  clubName: '가짜 동아리',
+  schoolEmblemUrl: '/assets/e2e-made-up/emblem.svg',
+});
+
+async function serveEmblem(page: Page): Promise<void> {
+  await serve(page);
+  await page.route('**/api/v1/students/96070', (route) => route.fulfill({ json: RIDING }));
+  await page.route('**/assets/e2e-made-up/emblem.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: EMBLEM }),
+  );
+}
+
+/** The emblem's box height and width, and how its mask is scaled. */
+const emblemBox = (emblem: Locator) =>
+  emblem.evaluate((e) => {
+    const box = e.getBoundingClientRect();
+    return [Math.round(box.height), Math.round(box.width), getComputedStyle(e).maskSize];
+  });
+
+for (const [width, height, head, profile] of [
+  [390, 844, 44, 56],
+  [1280, 800, 52, 64],
+  [1920, 927, 52, 56],
+]) {
+  test(`the school emblem at ${width}: ${head}px in the head, ${profile}px in 프로필`, async ({
+    page,
+  }, info) => {
+    await serveEmblem(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/students/96070?tab=profile');
+    const row = main(page).locator('.sd-school-line');
+    const size = (h: number) => [h, Math.round(h * 1.68), 'auto 114%'];
+    await expect.poll(() => emblemBox(row.locator('.school-emblem'))).toEqual(size(head));
+    await expect
+      .poll(() => emblemBox(main(page).locator('.sd-school .school-emblem')))
+      .toEqual(size(profile));
+    // The school over the club, beside the emblem.
+    const mark = await row.locator('.school-emblem').boundingBox();
+    const school = await row.locator('b').boundingBox();
+    const club = await row.locator('.sd-club').boundingBox();
+    if (!mark || !school || !club) throw new Error('no row');
+    expect(school.x - (mark.x + mark.width)).toBeCloseTo(12, 0);
+    expect(club.y).toBeGreaterThanOrEqual(school.y + school.height);
+    const name = main(page).locator('.sd-name');
+    await expect(name).not.toHaveAttribute('data-fit', 'cut');
+    expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(await sideways(page)).toBe(0);
+    await shot(page, info, `emblem-${width}`);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the school emblem shows in forced colours, ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveEmblem(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/students/96070');
+    const emblem = main(page).locator('.sd-school-line .school-emblem');
+    await expect(emblem).toBeVisible();
+    const text = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'CanvasText';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    await expect(emblem).toHaveCSS('background-color', text);
+  });
+}
+
+test('a school with no emblem shows its names only', async ({ page }) => {
+  await serve(page);
+  await page.goto('/students/96010');
+  const row = main(page).locator('.sd-school-line');
+  await expect(row.locator('b')).toBeVisible();
+  await expect(main(page).locator('.school-emblem')).toHaveCount(0);
+});

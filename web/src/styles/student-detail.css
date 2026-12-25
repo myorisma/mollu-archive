@@ -431,21 +431,61 @@
   white-space: nowrap;
 }
 
-/* The school line (68.21): the emblem in ink, the school Bold, the club muted. */
+/* The school row (68.21): the emblem, then the school md Bold over the club, one line each. */
 .sd-school-line {
+  --emblem-h: 52px;
+
   display: flex;
-  gap: 6px;
-  white-space: nowrap;
+  gap: 12px;
   align-items: center;
-  margin: -4px 0 0;
-  font-size: var(--size-sm);
+  max-width: 100%;
+  margin: 2px 0;
+  white-space: nowrap;
 }
 
-.sd-school-line .sd-emblem {
-  margin: 0;
-  width: 24px;
-  height: 22px;
-  background-color: var(--ink);
+/* Where the whole detail is narrow; part 1 is no container, so it keeps 52px. */
+@container sd (inline-size < 40rem) {
+  .sd-school-line {
+    --emblem-h: 44px;
+  }
+}
+
+.sd-school-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--size-md);
+}
+
+/* The school's emblem, here and in 프로필: the files carry wide empty margins, so the mask is
+   scaled for the drawing to fill the box's height; 168:100 keeps the widest one whole. */
+.school-emblem {
+  flex: none;
+  height: var(--emblem-h);
+  aspect-ratio: 168 / 100;
+  background-color: color-mix(in srgb, var(--school, var(--school-etc)) 75%, var(--ink));
+  mask-image: var(--icon);
+  mask-position: 50% 50%;
+  mask-repeat: no-repeat;
+  mask-size: auto 114%;
+}
+
+:root[data-theme="dark"] .school-emblem {
+  background-color: color-mix(
+    in srgb,
+    var(--school, var(--school-etc)) 55%,
+    var(--school-emblem-lift)
+  );
+}
+
+/* The dark rule above would otherwise win, and forced colours would paint it as the page. */
+@media (forced-colors: active) {
+  .school-emblem,
+  :root[data-theme="dark"] .school-emblem {
+    background-color: CanvasText;
+  }
 }
 
 /* A long club ends in "…" with its name in title, so the line stays one. */
@@ -453,6 +493,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--ink-muted);
+  font-size: var(--size-xs);
   font-weight: 500;
   text-overflow: ellipsis;
 }
@@ -1334,9 +1375,10 @@
   font-weight: 700;
 }
 
-/* The school row heading the facts (68.19): the emblem 56 × 51 in the school's colour (mixed
-   toward white in dark), the school md Bold, the club under it. */
+/* The school row heading the facts (68.19): the emblem, the school md Bold, the club under it. */
 .sd-school {
+  --emblem-h: 64px;
+
   display: flex;
   gap: 14px;
   align-items: center;
@@ -1344,19 +1386,10 @@
   border-bottom: 1px solid var(--line);
 }
 
-.sd-school .sd-school-emblem {
-  margin: 0;
-  width: 56px;
-  height: 51px;
-  background-color: var(--school, var(--school-etc));
-}
-
-:root[data-theme="dark"] .sd-school .sd-school-emblem {
-  background-color: color-mix(
-    in srgb,
-    var(--school, var(--school-etc)) 55%,
-    var(--school-emblem-lift)
-  );
+@container sd (inline-size < 40rem) {
+  .sd-school {
+    --emblem-h: 56px;
+  }
 }
 
 .sd-school-name {
