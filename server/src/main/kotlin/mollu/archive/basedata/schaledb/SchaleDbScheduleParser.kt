@@ -299,15 +299,13 @@ internal object SchaleDbScheduleParser {
         file: OptionalFile,
         problems: MutableList<ScheduleProblem>,
     ): SchaleDbEventStages? {
+        // A file that cannot be had or read is already the events problem; without `Stages` there is
+        // nothing to read. Either way the stored stages stay.
         if (file is OptionalFile.Unavailable) return null
-        val root =
-            readObject(file, "events") {
-                problems += ScheduleProblem(EVENT_STAGE, it)
-                return null
-            }
-        val rows = root.get("Stages")?.takeIf { it.isObject }
-        if (rows == null) {
-            problems += ScheduleProblem(EVENT_STAGE, "events: Stages is missing or not an object")
+        val root = readObject(file, "events") { return null }
+        val rows = root.get("Stages") ?: return null
+        if (!rows.isObject) {
+            problems += ScheduleProblem(EVENT_STAGE, "events: Stages is not an object")
             return null
         }
         val stages = mutableListOf<SchaleDbEventStage>()

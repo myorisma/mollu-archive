@@ -111,7 +111,7 @@ class EventStageImportTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `V80 refuses a stage of level 0`() {
+    fun `V79 refuses a stage of level 0`() {
         val sql =
             "insert into event_stages (stage_id, event_id, kind, number, level, terrain, armor_types, updated_at) " +
                 "values (1, 1, 'quest', 1, 0, 'street', '{}', now())"

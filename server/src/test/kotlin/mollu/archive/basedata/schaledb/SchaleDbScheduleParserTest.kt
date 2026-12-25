@@ -651,13 +651,20 @@ class SchaleDbScheduleParserTest {
     }
 
     @Test
-    fun `an events file without readable stages is an event stage problem, a missing file is not`() {
-        val files = listOf("""{"Events": []}""", """{"Events": [], "Stages": {"1": {"Id": 1, "Difficulty": 1}}}""")
+    fun `stages that do not read are an event stage problem; no file or no Stages key is none`() {
+        val files =
+            listOf(
+                """{"Events": [], "Stages": []}""",
+                """{"Events": [], "Stages": {"1": {"Id": 1, "Difficulty": 1}}}""",
+            )
         for (events in files) {
             val schedule = stages(events)
             assertNull(schedule.eventStages)
             assertTrue(schedule.problems.any { it.source == SchaleDbScheduleParser.EVENT_STAGE }, events)
         }
+        val noKey = stages("""{"Events": []}""")
+        assertNull(noKey.eventStages)
+        assertTrue(noKey.problems.none { it.source == SchaleDbScheduleParser.EVENT_STAGE })
         val missing = parse(SchaleDbFixtures.files(events = OptionalFile.Unavailable("test")))
         assertNull(missing.eventStages)
         assertTrue(missing.problems.none { it.source == SchaleDbScheduleParser.EVENT_STAGE })
