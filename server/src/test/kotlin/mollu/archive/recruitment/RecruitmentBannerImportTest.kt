@@ -204,10 +204,9 @@ class RecruitmentBannerImportTest : TacticDbTest() {
 
     @Test
     fun `the shipped banner file loads with one period per start and end, as before the pool key`() {
-        val file =
-            RecruitmentBannerImport.parse(
-                DefaultResourceLoader().getResource(RecruitmentBannerImport.LOCATION).inputStream.use { it.readBytes() },
-            )
+        val resource = DefaultResourceLoader().getResource(RecruitmentBannerImport.LOCATION)
+        val bytes = resource.inputStream.use { it.readBytes() }
+        val file = RecruitmentBannerImport.parse(bytes)
         // Placeholder rows for the file's students the test data does not have (no grade: the check passes).
         dsl.execute(
             """
