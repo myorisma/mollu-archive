@@ -19,7 +19,6 @@ import {
   bonusLabel,
   bonusRows,
   bonusStudents,
-  currencySource,
   currencyTitle,
   drawnCurrencies,
   eventTitle,
@@ -214,7 +213,6 @@ export function EventPage({ eventId }: { eventId: string }) {
                 </Fragment>
               ))}
             </StudentPortraits>
-            <p className="ev-source">{currencySource(currency)}</p>
           </section>
         ))
       )}
