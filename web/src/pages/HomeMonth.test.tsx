@@ -559,7 +559,11 @@ describe('the home 공식 링크 by owner, with the official marks (direction.md
     const owners = [...links.querySelectorAll('.home-links-owner')].map((owner) =>
       within(owner as HTMLElement)
         .getAllByRole('link')
-        .map((link) => [link.getAttribute('aria-label'), link.textContent, link.getAttribute('href')]),
+        .map((link) => [
+          link.getAttribute('aria-label'),
+          link.textContent,
+          link.getAttribute('href'),
+        ]),
     );
     expect(owners).toEqual([
       [
@@ -569,7 +573,11 @@ describe('the home 공식 링크 by owner, with the official marks (direction.md
           '유튜브',
           'https://www.youtube.com/channel/UCj0iColXMAjPA92rH-AXVGQ',
         ],
-        ['블루 아카이브 넥슨 커뮤니티 (새 탭)', '넥슨 커뮤니티', 'https://forum.nexon.com/bluearchive/'],
+        [
+          '블루 아카이브 넥슨 커뮤니티 (새 탭)',
+          '넥슨 커뮤니티',
+          'https://forum.nexon.com/bluearchive/',
+        ],
       ],
       [
         ['카페 메모리얼 X (새 탭)', 'X', 'https://x.com/CAFE_MEMORIAL'],

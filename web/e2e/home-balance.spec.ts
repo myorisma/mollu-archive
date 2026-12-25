@@ -555,7 +555,9 @@ function measureLinks(page: Page) {
     };
     const style = getComputedStyle(root);
     const content =
-      root.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+      root.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
     const box = (element: Element | null) => element?.getBoundingClientRect();
     const group = root.querySelector('dl > div');
     const dt = box(group?.querySelector('dt') ?? null);
@@ -617,9 +619,9 @@ for (const theme of THEMES) {
         'src',
         theme === 'dark' ? (MARKS.xWhiteUrl ?? '') : (MARKS.xBlackUrl ?? ''),
       );
-      await expect(panel.getByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' }).first()).toHaveText(
-        '유튜브',
-      );
+      await expect(
+        panel.getByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' }).first(),
+      ).toHaveText('유튜브');
       const measured = await measureLinks(page);
       // Three X marks and two YouTube marks, each at its own ratio and size.
       expect(measured.marks).toHaveLength(5);
