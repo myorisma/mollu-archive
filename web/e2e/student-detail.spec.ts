@@ -653,3 +653,46 @@ test('「‹ 학생부」 after a costume opens the list with its filters and sc
   await expect(page).toHaveURL(/\/students\?sort=name$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
 });
+
+// User report 2026-12-26: the whole 전신 looked squeezed, head and feet against the frame (68.13).
+// The stubs stand for a tall student (10067) and a short one with much empty picture above (10017).
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+  [1920, 927],
+]) {
+  test(`the 전신 opens with room over the head and under the feet at ${width}`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height });
+    for (const [id, box] of [
+      [10067, { x: 100, y: 40, w: 300, h: 930, centerX: 250 }],
+      [10017, { x: 80, y: 420, w: 340, h: 540, centerX: 250 }],
+    ] as const) {
+      const student = detailStudent(id, '가나', {
+        portraitUrl: '/assets/e2e-made-up/full.svg',
+        portraitBox: box,
+        imageUrl: null,
+      });
+      await page.route(`**/api/v1/students/${id}`, (route) => route.fulfill({ json: student }));
+      await page.goto(`/students/${id}`);
+      const img = main(page).locator('.sd-zoom img');
+      await expect(img).toBeVisible();
+      // The gaps between the inside of the frame's border and the drawn box (500 × 1000 picture).
+      await expect
+        .poll(() =>
+          img.evaluate((e, { y, h }) => {
+            const frame = e.parentElement as HTMLElement;
+            const outer = frame.getBoundingClientRect();
+            const drawn = e.getBoundingClientRect();
+            const head = drawn.top + (y / 1000) * drawn.height;
+            const feet = drawn.top + ((y + h) / 1000) * drawn.height;
+            const top = outer.top + frame.clientTop;
+            return Math.floor(Math.min(head - top, top + frame.clientHeight - feet) + 0.5);
+          }, box),
+        )
+        .toBeGreaterThanOrEqual(24);
+    }
+  });
+}
