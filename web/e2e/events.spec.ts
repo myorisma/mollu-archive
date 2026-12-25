@@ -195,7 +195,10 @@ for (const theme of THEMES) {
     await expect(main(page).locator('h1 + *')).toHaveText('beta');
     // One h2 per block (90.8); name null: the currency h3s read 재화 1/2/3; "신규" nowhere, the rerun
     // says 복각.
-    await expect(main(page).getByRole('heading', { level: 2 })).toHaveText(['보너스 학생', '스테이지']);
+    await expect(main(page).getByRole('heading', { level: 2 })).toHaveText([
+      '보너스 학생',
+      '스테이지',
+    ]);
     await expect(main(page).getByRole('heading', { level: 3 })).toHaveText([
       '재화 1',
       '재화 2',

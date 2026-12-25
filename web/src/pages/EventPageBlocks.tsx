@@ -55,7 +55,9 @@ export function EventPickups({ event, students }: { event: EventDetail; students
                 ) : (
                   panel.line?.period && (
                     <>
-                      {panel.line.runType !== 'first' && <RunTag run={panel.line.runType} size="s" />}
+                      {panel.line.runType !== 'first' && (
+                        <RunTag run={panel.line.runType} size="s" />
+                      )}
                       <span>{fullPeriodLabel(panel.line.period)}</span>
                     </>
                   )
@@ -140,7 +142,9 @@ export function EventStages({ stages }: { stages: readonly EventStage[] }) {
                     <span className="ev-stage-no" aria-hidden="true">
                       {stage.number}
                     </span>
-                    <p {...nameProps(stage, 'ev-stage-name')}>{stage.name ?? stageNumberName(stage)}</p>
+                    <p {...nameProps(stage, 'ev-stage-name')}>
+                      {stage.name ?? stageNumberName(stage)}
+                    </p>
                     <StageFacts stage={stage} />
                   </li>
                 ))}
@@ -161,7 +165,9 @@ export function EventStages({ stages }: { stages: readonly EventStage[] }) {
                       <span className="ev-stage-no" aria-hidden="true">
                         {stage.number}
                       </span>
-                      <h4 {...nameProps(stage, 'ev-stage-title')}>{stage.name ?? stageNumberName(stage)}</h4>
+                      <h4 {...nameProps(stage, 'ev-stage-title')}>
+                        {stage.name ?? stageNumberName(stage)}
+                      </h4>
                       <StageFacts stage={stage} />
                     </div>
                     <p className="ev-guides-none">아직 고른 공략 영상이 없어요.</p>

@@ -65,9 +65,14 @@ const DETAIL = {
   ],
   stages: [
     ...Array.from({ length: 12 }, (_, index) =>
-      stage('quest', index + 1, index === 3 ? LONG_STAGE : index === 6 ? null : `가짜 퀘스트 ${index + 1}`, {
-        ...(index % 4 === 3 && { armorTypes: ['heavy', 'light'], seconds: 360, turns: 3 }),
-      }),
+      stage(
+        'quest',
+        index + 1,
+        index === 3 ? LONG_STAGE : index === 6 ? null : `가짜 퀘스트 ${index + 1}`,
+        {
+          ...(index % 4 === 3 && { armorTypes: ['heavy', 'light'], seconds: 360, turns: 3 }),
+        },
+      ),
     ),
     stage('challenge', 1, LONG_STAGE, { armorTypes: ['heavy', 'special'], seconds: 630, turns: 5 }),
     stage('challenge', 2, '가짜 챌린지', { seconds: null }),
@@ -121,10 +126,24 @@ for (const theme of THEMES) {
       '보너스 학생',
       '스테이지',
     ]);
-    await expect(main.getByRole('heading', { level: 4 })).toHaveText([LONG_STAGE, '가짜 챌린지', '챌린지 3']);
+    await expect(main.getByRole('heading', { level: 4 })).toHaveText([
+      LONG_STAGE,
+      '가짜 챌린지',
+      '챌린지 3',
+    ]);
     const pickups = main.getByRole('region', { name: '픽업 학생' });
-    await expect(pickups.locator('.ev-pickup-line')).toHaveText(['2024년 3월 5일 ~ 3월 19일', '예상일본 서버 기준']);
-    await expect(main.locator('.ev-bonus')).toHaveText(['+50%', '+30%', '+25%', '+22%', '+15%', '+10%']);
+    await expect(pickups.locator('.ev-pickup-line')).toHaveText([
+      '2024년 3월 5일 ~ 3월 19일',
+      '예상일본 서버 기준',
+    ]);
+    await expect(main.locator('.ev-bonus')).toHaveText([
+      '+50%',
+      '+30%',
+      '+25%',
+      '+22%',
+      '+15%',
+      '+10%',
+    ]);
     await expect(main.locator('.ev-stage-name.is-number')).toHaveText(['퀘스트 7']);
     await expect(main).not.toContainText('★');
 

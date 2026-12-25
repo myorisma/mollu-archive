@@ -421,19 +421,6 @@
   font-weight: 700;
 }
 
-.ev-half > .ev-none,
-.ev-none.is-lone {
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-.ev-none.is-lone {
-  border-top: 0;
-  padding-top: 0;
-}
-
 .ev-stage-list {
   container: stages / inline-size;
   margin: 0;
@@ -552,4 +539,17 @@
 
 .ev-none {
   margin: 0;
+}
+
+.ev-half > .ev-none,
+.ev-none.is-lone {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ev-none.is-lone {
+  border-top: 0;
+  padding-top: 0;
 }

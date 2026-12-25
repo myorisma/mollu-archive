@@ -263,9 +263,7 @@ export function pickupPanels(
     a.studentIds.every((id) => b.studentIds.includes(id));
   const allForecast = pickups.every((pickup) => pickup.state === 'forecast');
   if (pickups.every((pickup) => same(pickup, pickups[0])))
-    return [
-      { key: 'all', line: null, forecast: allForecast, students: studentsOf(pickups[0]) },
-    ];
+    return [{ key: 'all', line: null, forecast: allForecast, students: studentsOf(pickups[0]) }];
   return pickups.map((pickup) => {
     const forecast = pickup.state === 'forecast';
     const run = event.runs.find((each) => each.runType === pickup.runType);
