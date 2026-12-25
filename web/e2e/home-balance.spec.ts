@@ -584,6 +584,14 @@ function measureLinks(page: Page) {
       ruleWidth: getComputedStyle(root.querySelector('dd') as Element).borderLeftWidth,
       marks,
       sideways: root.scrollWidth > root.clientWidth + 0.5,
+      // Links that run past the panel's content box (a row too long for it and not wrapping).
+      past: [...root.querySelectorAll('a')]
+        .filter(
+          (a) =>
+            a.getBoundingClientRect().right >
+            root.getBoundingClientRect().right - Number.parseFloat(style.paddingRight) + 0.5,
+        )
+        .map((a) => a.getAttribute('aria-label')),
     };
   });
 }
@@ -599,7 +607,7 @@ async function pageSideways(page: Page): Promise<number> {
 }
 
 for (const theme of THEMES) {
-  for (const width of [390, 1280, 1440, 1920]) {
+  for (const width of [320, 390, 1280, 1440, 1920]) {
     test(`74.4 at ${width} in ${theme}: one line each, 44px links, the columns at 28rem`, async ({
       page,
     }) => {
@@ -634,8 +642,9 @@ for (const theme of THEMES) {
       expect(measured.heights.every((height) => height >= 44)).toBe(true);
       expect(measured.ruleWidth).toBe('2px');
       expect(measured.sideways).toBe(false);
+      expect(measured.past).toEqual([]);
       expect(await pageSideways(page)).toBe(0);
-      // 390 and the right column at 1280 and 1440 are narrow, 1920's is wide.
+      // 320, 390 and the right column at 1280 and 1440 are narrow, 1920's is wide.
       const wide = measured.content >= WIDE_FROM;
       expect(wide, `content ${measured.content}`).toBe(width === 1920);
       expect(measured.countryBeside).toBe(wide);
