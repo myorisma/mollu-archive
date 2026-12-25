@@ -247,6 +247,26 @@ describe('/raids/{key}', () => {
     expect(screen.queryByRole('group', { name: '콘텐츠' })).toBeNull();
   });
 
+  // direction.md 88.7: the 콘텐츠 line and the dated rows show the kind word with its strip piece.
+  it('names the contents and each dated row with the kind word and its piece, not a tag', async () => {
+    serve();
+    await open('/raids/drum', '드럼통 게');
+    const contents = document.querySelector('.raid-facts dd') as HTMLElement;
+    expect(
+      [...contents.querySelectorAll('.kind-word')].map((each) => [
+        each.className,
+        each.textContent,
+      ]),
+    ).toEqual([['kind-word k-total has-piece', '총력전']]);
+    expect(contents.querySelector('.plate-tag')).toBeNull();
+    const kinds = [...document.querySelectorAll('.raid-dated-kind')];
+    expect(kinds).toHaveLength(20);
+    for (const kind of kinds) {
+      expect(kind.querySelector('.plate-tag')).toBeNull();
+      expect(kind.querySelector('.kind-word')?.className).toBe('kind-word k-total has-piece');
+    }
+  });
+
   it('leaves out 보스 스킬 without skills', async () => {
     serve();
     await open('/raids/kaiten', 'KAITEN FX Mk.0');

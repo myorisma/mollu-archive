@@ -7,8 +7,8 @@ import { serve as serveRaids } from './raids-data';
 import { applyDarkTheme } from './theme-attribute';
 
 // The 총력전·대결전 marker (direction.md 88.7; user 2026-12-24 "c"): a plain word in the kind ink,
-// not a tag, on /raids, the 미래시, the home 전투 콘텐츠 slots and the editor's boss line (with its
-// 3×16px strip piece), at 390 and 1280, light and dark, in Chromium and WebKit: one line, the
+// not a tag, on /raids, the 미래시, the home 전투 콘텐츠 slots, and the boss page and the editor's
+// boss line (with its 3×16px strip piece), at 390 and 1280, light and dark, in Chromium and WebKit: one line, the
 // kind's own ink, no contrast problem, and in forced colours the word (and the piece) still shows.
 
 const WIDTHS = [390, 1280];
@@ -77,6 +77,15 @@ async function check(
   await page.emulateMedia({ forcedColors: 'active' });
   const word = page.locator(`${scope} .kind-word`).first();
   await expect(word, `${what}: the word in forced colours`).toBeVisible();
+  const [drawn, canvasText] = await word.evaluate((element) => {
+    const probe = document.createElement('i');
+    probe.style.color = 'CanvasText';
+    document.body.append(probe);
+    const system = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(element).color, system];
+  });
+  expect(drawn, `${what}: the word in CanvasText`).toBe(canvasText);
   if (piece)
     expect(
       await word.evaluate((element) => getComputedStyle(element, '::before').borderLeftWidth),
@@ -110,6 +119,19 @@ for (const theme of ['light', 'dark'] as const) {
         await check(page, '.future-row .future-kind', '/future', false);
         await page.goto('/');
         await check(page, '.home-slot .future-kind', 'home', false);
+      });
+
+      test('on the boss page, with the strip piece, 12px apart on the 콘텐츠 line', async ({
+        page,
+      }) => {
+        await serveRaids(page);
+        await page.goto('/raids/kaiten');
+        await check(page, '.raid-boss dd.raid-inline', 'the 콘텐츠 line', true);
+        const [first, second] = await page
+          .locator('.raid-boss dd.raid-inline .kind-word')
+          .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect()));
+        expect(Math.round(second.left - first.right), 'the 콘텐츠 words 12px apart').toBe(12);
+        await check(page, '.raid-dated-kind', 'the dated rows', true, ['대결전']);
       });
 
       test("on the editor's boss line, with the strip piece", async ({ page, context }) => {
