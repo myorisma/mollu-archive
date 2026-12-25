@@ -331,7 +331,8 @@ test('a member sees the owned first in colour, then the 미보유 break and the 
       // The source line is --ink-muted.
       const mutedRgb = style(section.querySelector('.ev-source'))?.color;
       const owned = items[0] as HTMLElement;
-      const missing = items[3] as HTMLElement;
+      // +17.5%, the same rate step (90.8) as the owned +15%, so the plates can match.
+      const missing = items[4] as HTMLElement;
       const headStyle = getComputedStyle(head);
       return {
         heads: list.querySelectorAll('.ev-missing-head').length,
