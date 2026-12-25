@@ -203,7 +203,33 @@ class RecruitmentBannerImportTest : TacticDbTest() {
     }
 
     @Test
-    fun `the shipped banner file loads with one period per start and end, as before the pool key`() {
+    fun `the pool follows the type, and a row whose pool disagrees with its type loads nothing`() {
+        // No pool field: a 리콜렉트 row still gets its own period.
+        assertEquals(
+            0,
+            run(
+                true,
+                oldRow(STRIKER_9001, "pickup", "https://example.com/notice/1"),
+                oldRow(SPECIAL_20001, "recollect", "https://example.com/notice/2"),
+            ),
+        )
+        val recollect = periodOf(SPECIAL_20001)
+        assertEquals("recollect", dsl.fetchValue(RECRUITMENT_PERIODS.POOL, RECRUITMENT_PERIODS.ID.eq(recollect)))
+        val mismatched =
+            listOf(
+                oldRow(SPECIAL_20002, "pickup", "https://example.com/notice/3", "encore"),
+                oldRow(SPECIAL_20002, "recollect", "https://example.com/notice/3", "main"),
+                oldRow(SPECIAL_20002, "encore", "https://example.com/notice/3", "recollect"),
+            )
+        for (bad in mismatched) assertEquals(ImportResult.EXIT_FAILED, run(true, bad))
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_BANNERS))
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_PERIODS))
+    }
+
+    @Test
+    fun `the shipped banner file loads with one period per start and end, while it has no 리콜렉트 or 앙코르 rows`() {
+        // Holds only while the file has no recollect, encore or pool rows: the first such rows add
+        // periods of their own, and this count must change with them on purpose.
         val resource = DefaultResourceLoader().getResource(RecruitmentBannerImport.LOCATION)
         val bytes = resource.inputStream.use { it.readBytes() }
         val file = RecruitmentBannerImport.parse(bytes)
