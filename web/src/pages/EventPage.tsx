@@ -1,11 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError, type EventDetail, fetchEvent, fetchStudents, type Student } from '../api';
+import { useAccount } from '../account';
+import {
+  ApiError,
+  type EventDetail,
+  fetchEvent,
+  fetchMyStudents,
+  fetchStudents,
+  type MyStudent,
+  type Student,
+} from '../api';
 import { useGameButton } from '../components/GameButton';
 import { GoHome } from '../components/Guards';
+import { tableSaved } from '../components/mystudents/tableEdits';
 import { StudentPortrait, StudentPortraits } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
 import {
+  bonusRows,
   bonusStudents,
   currencySource,
   currencyTitle,
@@ -15,13 +26,20 @@ import {
   treasurePath,
 } from '../events';
 import { splitEventName } from '../forecast';
+import { ownedMap } from '../myStudents';
 import { presetOf } from '../treasurePresets';
 import { useArrivalFocusOnData } from '../useArrivalFocus';
 import { BonusTag, EventPickups, EventStages } from './EventPageBlocks';
 import { EventArt, EventsFailed } from './EventsPage';
 
 type Answer =
-  | { status: 'loaded'; event: EventDetail; students: Student[] }
+  | {
+      status: 'loaded';
+      event: EventDetail;
+      students: Student[];
+      /** The member's 내 학생, or null for a guest or a failed read (no one marked, 90.3). */
+      owned: ReadonlyMap<number, MyStudent> | null;
+    }
   | { status: 'missing' }
   | { status: 'failed' };
 
@@ -30,7 +48,8 @@ type Answer =
  * a line per run, 픽업 학생 (90.8), then 보너스 학생 with one section per currency, then 스테이지. An unknown or unreadable
  * ID is the site's not-found answer (home with its notice). The student list gives the names and
  * pictures; without it each student is "학생 {ID}" with the drawn shape. An event with a 보물찾기
- * preset links its simulator under the head.
+ * preset links its simulator under the head. For a member, 내 학생 marks the not-owned students
+ * (90.3); the page waits for the account to know whether to ask for it.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const id = /^\d{1,9}$/.test(eventId) ? Number(eventId) : null;
@@ -39,6 +58,8 @@ export function EventPage({ eventId }: { eventId: string }) {
   useArrivalFocusOnData(heading, answer?.status === 'loaded');
   const [reloads, setReloads] = useState(0);
   const treasureButton = useGameButton('sub', { small: true });
+  const { account } = useAccount();
+  const member = account.status === 'loading' ? null : account.status === 'member';
   // After 다시 불러오기 the focus waits on the h1 and moves to the event's own h1 once it is drawn.
   const retried = useRef(false);
   useEffect(() => {
@@ -50,7 +71,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
-    if (id === null) return;
+    if (id === null || member === null) return;
     const controller = new AbortController();
     Promise.all([
       fetchEvent(id, controller.signal),
@@ -58,9 +79,17 @@ export function EventPage({ eventId }: { eventId: string }) {
         (list) => list.students,
         () => [],
       ),
+      member
+        ? tableSaved()
+            .then(() => fetchMyStudents(controller.signal))
+            .then(
+              (mine) => ownedMap(mine.students),
+              () => null,
+            )
+        : null,
     ])
-      .then(([event, students]) => {
-        if (!controller.signal.aborted) setAnswer({ status: 'loaded', event, students });
+      .then(([event, students, owned]) => {
+        if (!controller.signal.aborted) setAnswer({ status: 'loaded', event, students, owned });
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -69,7 +98,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         });
       });
     return () => controller.abort();
-  }, [id, reloads]);
+  }, [id, reloads, member]);
 
   if (id === null || answer?.status === 'missing') return <GoHome notice="missing" />;
   if (answer?.status !== 'loaded')
@@ -99,7 +128,7 @@ export function EventPage({ eventId }: { eventId: string }) {
       </div>
     );
 
-  const { event, students } = answer;
+  const { event, students, owned } = answer;
   const name = eventTitle(event);
   const { main, subtitle } = splitEventName(name);
   const currencies = drawnCurrencies(event.currencies);
@@ -165,15 +194,22 @@ export function EventPage({ eventId }: { eventId: string }) {
               {currencyTitle(currency)}
             </h3>
             <StudentPortraits>
-              {bonusStudents(currency, students).map((student) => (
-                <StudentPortrait
-                  key={student.id}
-                  name={student.name}
-                  collectionUrl={student.collectionUrl}
-                  imageUrl={student.imageUrl}
-                  size="list"
-                  caption={<BonusTag bonusBp={student.bonusBp} />}
-                />
+              {bonusRows(bonusStudents(currency, students), owned).map((student) => (
+                <Fragment key={student.id}>
+                  {student.breakBefore && (
+                    <li className="ev-missing-head" aria-hidden="true">
+                      미보유
+                    </li>
+                  )}
+                  <StudentPortrait
+                    name={student.name}
+                    collectionUrl={student.collectionUrl}
+                    imageUrl={student.imageUrl}
+                    size="list"
+                    missing={student.missing}
+                    caption={<BonusTag bonusBp={student.bonusBp} />}
+                  />
+                </Fragment>
               ))}
             </StudentPortraits>
             <p className="ev-source">{currencySource(currency)}</p>

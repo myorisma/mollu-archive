@@ -226,3 +226,13 @@
     background: CanvasText;
   }
 }
+
+/* Not in 내 학생 (the event page, 90.3): /me/students' 미보유 look, the picture (or its drawn shape)
+   in greyscale and the name muted; the caption (the +n% plate) untouched. */
+.portrait.is-missing :is(.portrait-face, .portrait-image, .portrait-shape) {
+  filter: grayscale(1) contrast(0.85);
+}
+
+.portrait.is-missing .portrait-name {
+  color: var(--ink-muted);
+}
