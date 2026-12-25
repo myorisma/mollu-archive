@@ -352,9 +352,11 @@ internal object SchaleDbScheduleParser {
         val goals = row.get("ChallengeCondition")?.takeIf { it.isArray }?.values().orEmpty()
 
         fun goal(name: String) =
-            goals.firstNotNullOfOrNull { pair ->
-                pair.takeIf { it.isArray && it.get(0)?.takeIf { n -> n.isString }?.stringValue() == name }?.get(1)?.takeIf(::isInt)?.intValue()
-            }?.takeIf { it > 0 }
+            goals
+                .firstNotNullOfOrNull { pair ->
+                    val key = pair.takeIf { it.isArray }?.get(0)?.takeIf { it.isString }?.stringValue()
+                    pair.takeIf { key == name }?.get(1)?.takeIf(::isInt)?.intValue()
+                }?.takeIf { it > 0 }
         return SchaleDbEventStage(
             stageId = id,
             eventId = EventIds.eventIdOf(eventId),

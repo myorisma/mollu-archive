@@ -604,7 +604,17 @@ class SchaleDbScheduleParserTest {
         assertEquals(
             listOf(
                 SchaleDbEventStage(
-                    1, 905, EventStageKind.CHALLENGE, 3, null, 9, Terrain.STREET, listOf(ArmorType.LIGHT), null, null, 4,
+                    stageId = 1,
+                    eventId = 905,
+                    kind = EventStageKind.CHALLENGE,
+                    number = 3,
+                    name = null,
+                    level = 9,
+                    terrain = Terrain.STREET,
+                    armorTypes = listOf(ArmorType.LIGHT),
+                    starCondition = null,
+                    challengeSeconds = null,
+                    challengeTurns = 4,
                 ),
             ),
             read.stages,
@@ -614,7 +624,8 @@ class SchaleDbScheduleParserTest {
 
     @Test
     fun `an events file without readable stages is an event stage problem, a missing file is not`() {
-        for (events in listOf("""{"Events": []}""", """{"Events": [], "Stages": {"1": {"Id": 1, "Difficulty": 1}}}""")) {
+        val files = listOf("""{"Events": []}""", """{"Events": [], "Stages": {"1": {"Id": 1, "Difficulty": 1}}}""")
+        for (events in files) {
             val schedule = stages(events)
             assertNull(schedule.eventStages)
             assertTrue(schedule.problems.any { it.source == SchaleDbScheduleParser.EVENT_STAGE }, events)

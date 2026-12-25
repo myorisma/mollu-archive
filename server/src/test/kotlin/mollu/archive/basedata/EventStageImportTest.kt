@@ -14,9 +14,8 @@ class EventStageImportTest : BaseDataDbTest() {
     private fun events(stages: String) =
         SchaleDbSource {
             val events = String((SchaleDbFixtures.files().events as OptionalFile.Read).bytes)
-            SchaleDbFixtures.files(
-                events = SchaleDbFixtures.text(events.replace(Regex("\"Stages\": \\{.*?\\n  \\},", RegexOption.DOT_MATCHES_ALL), "\"Stages\": $stages,")),
-            )
+            val old = Regex("\"Stages\": \\{.*?\\n  \\},", RegexOption.DOT_MATCHES_ALL)
+            SchaleDbFixtures.files(events = SchaleDbFixtures.text(events.replace(old, "\"Stages\": $stages,")))
         }
 
     private fun stored() =

@@ -96,18 +96,9 @@ class EventPageApiTest {
     fun `stages are 퀘스트 then 챌린지 by number, and the event_stages flag hides the names at once`() {
         val stages =
             listOf(
-                EventStageResponse(EventStageKind.QUEST, 1, "가짜 퀘스트 하나", 23, Terrain.OUTDOOR, listOf(ArmorType.LIGHT), 75, null),
-                EventStageResponse(
-                    EventStageKind.QUEST,
-                    2,
-                    "가짜 퀘스트 둘",
-                    23,
-                    Terrain.OUTDOOR,
-                    listOf(ArmorType.HEAVY, ArmorType.LIGHT),
-                    360,
-                    3,
-                ),
-                EventStageResponse(EventStageKind.CHALLENGE, 1, "가짜 챌린지", 23, Terrain.OUTDOOR, listOf(ArmorType.SPECIAL), null, null),
+                stageResponse(EventStageKind.QUEST, 1, "가짜 퀘스트 하나", listOf(ArmorType.LIGHT), 75, null),
+                stageResponse(EventStageKind.QUEST, 2, "가짜 퀘스트 둘", listOf(ArmorType.HEAVY, ArmorType.LIGHT), 360, 3),
+                stageResponse(EventStageKind.CHALLENGE, 1, "가짜 챌린지", listOf(ArmorType.SPECIAL), null, null),
             )
         assertEquals(stages, events.detail(844, now).stages)
 
@@ -203,6 +194,16 @@ class EventPageApiTest {
             details,
         )
     }
+
+    /** The response of a [stage] row: level 23, outdoor. */
+    private fun stageResponse(
+        kind: EventStageKind,
+        number: Int,
+        name: String,
+        armor: List<ArmorType>,
+        seconds: Int?,
+        turns: Int?,
+    ) = EventStageResponse(kind, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns)
 
     private fun stage(
         id: Int,
