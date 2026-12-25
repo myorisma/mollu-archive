@@ -1,9 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError, type Boss, fetchBossGimmicks, type Gimmick } from '../api';
+import { ApiError, type Boss, type BossSkill, fetchBossSkills } from '../api';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
 import { Toggles } from '../components/list/FilterPanel';
-import { PlayerHand } from '../components/PlayerHand';
 import { BossSeasons } from '../components/raids/BossSeasons';
 import { Tag } from '../components/Tag';
 import {
@@ -23,6 +22,7 @@ import {
   raidRows,
   secondsText,
 } from '../raids';
+import { describeSkill } from '../studentDetail';
 import { bossPictures } from '../tactic/editor/preview';
 import { useArrivalFocus } from '../useArrivalFocus';
 import { useFitsWindow } from '../useFitsWindow';
@@ -42,27 +42,28 @@ function None() {
 
 /**
  * `/raids/{bossKey}`, one boss of 시즌·보스 정보 (spec 7, direction.md 88.3; beta): the head card,
- * the facts, the 난이도 table, the active gimmicks and the boss's seasons. No skill text, profile or
- * rules text (spec 11.1). An unknown key stays at its address with "없는 보스입니다.".
+ * the facts, the 난이도 table, the boss skills (88.6; spec 11.1 "Exception: boss skill text") and
+ * the boss's seasons. No profile or rules text (spec 11.1). An unknown key stays at its address with "없는 보스입니다.".
  */
 export function RaidBossPage({ bossKey }: { bossKey: string }) {
   const [reloads, setReloads] = useState(0);
   const answer = useRaidData(reloads);
-  const [gimmicks, setGimmicks] = useState<Gimmick[] | 'failed' | null>(null);
+  const [skills, setSkills] = useState<BossSkill[] | 'failed' | null>(null);
 
   // [reloads] is in the list to ask again after a failure.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     const controller = new AbortController();
-    setGimmicks(null);
-    fetchBossGimmicks(bossKey, controller.signal)
+    setSkills(null);
+    fetchBossSkills(bossKey, controller.signal)
       .then((list) => {
-        if (!controller.signal.aborted) setGimmicks(list.gimmicks);
+        // Taken down (null) draws as none: the section is left out (88.6).
+        if (!controller.signal.aborted) setSkills(list ?? []);
       })
       .catch((error) => {
         // An unknown boss is a 404: the page says so from the boss list.
         if (!controller.signal.aborted)
-          setGimmicks(error instanceof ApiError && error.status === 404 ? [] : 'failed');
+          setSkills(error instanceof ApiError && error.status === 404 ? [] : 'failed');
       });
     return () => controller.abort();
   }, [bossKey, reloads]);
@@ -75,14 +76,14 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
       </Link>
     </p>
   );
-  if (answer === null || (answer.status === 'loaded' && gimmicks === null))
+  if (answer === null || (answer.status === 'loaded' && skills === null))
     return (
       <div className="raids">
         {back}
         <p role="status">불러오는 중입니다.</p>
       </div>
     );
-  if (answer.status === 'failed' || gimmicks === 'failed' || gimmicks === null)
+  if (answer.status === 'failed' || skills === 'failed' || skills === null)
     return (
       <div className="raids">
         {back}
@@ -91,14 +92,7 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
     );
   const boss = answer.data.bosses.find((each) => each.key === bossKey);
   if (!boss) return <MissingBoss back={back} />;
-  return (
-    <BossView
-      boss={boss}
-      data={answer.data}
-      gimmicks={gimmicks.filter((each) => each.active)}
-      back={back}
-    />
-  );
+  return <BossView boss={boss} data={answer.data} skills={skills} back={back} />;
 }
 
 function MissingBoss({ back }: { back: ReactNode }) {
@@ -123,12 +117,12 @@ function MissingBoss({ back }: { back: ReactNode }) {
 function BossView({
   boss,
   data,
-  gimmicks,
+  skills,
   back,
 }: {
   boss: Boss;
   data: RaidData;
-  gimmicks: Gimmick[];
+  skills: BossSkill[];
   back: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -244,26 +238,28 @@ function BossView({
               이 보스 택틱 보기
             </Link>
           </p>
-          {gimmicks.length > 0 && (
-            <section className="surface raid-gimmicks">
-              <h2>기믹</h2>
+        </div>
+        <div className="raid-main">
+          {skills.length > 0 && (
+            <section className="surface raid-skills">
+              <h2>보스 스킬</h2>
               <ul>
-                {gimmicks.map((gimmick) => (
-                  <li key={gimmick.id} className="block block-gimmick">
-                    {gimmick.playerAction && (
-                      <>
-                        <span className="visually-hidden">플레이어 조작, </span>
-                        <PlayerHand />
-                      </>
-                    )}
-                    <span className="block-name">{gimmick.name}</span>
+                {skills.map((skill) => (
+                  // Two skills may share a name, never a name and a text (the import drops twins).
+                  <li key={`${skill.name}\n${skill.description}`}>
+                    <h3 title={skill.name}>{skill.name}</h3>
+                    {/* A mark as its word. A `<?n>` number slot is dropped: no Parameters are kept (spec
+                        11.1); SchaleDB's boss texts have none today. */}
+                    <p>
+                      {describeSkill(skill.description, null, 1)
+                        .map((part) => part.text)
+                        .join('')}
+                    </p>
                   </li>
                 ))}
               </ul>
             </section>
           )}
-        </div>
-        <div className="raid-main">
           {rows.length > 0 && (
             <section className="surface raid-difficulties">
               <h2>난이도</h2>
