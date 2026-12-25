@@ -134,7 +134,7 @@ export function RunTag({ run, size }: { run: string | null | undefined; size?: '
   return null;
 }
 
-/** "예정": a student not yet out in Korea. */
+/** "예정": still ahead for Korea. Solid, no glyph (the one solid state tag, direction.md 69). */
 export function SoonTag({ size }: { size?: 'm' | 's' }) {
   return (
     <Tag tone="soon" look="solid" size={size}>

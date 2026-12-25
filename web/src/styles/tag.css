@@ -1,6 +1,6 @@
 /* The shared tag (direction "1 판", user 2026-12-22; components/Tag.tsx): the site's slanted plate
    in small (direction.md 69), a darker notch holding the glyph, a lit band across the top. Solid
-   for a category, soft for a state. */
+   for a category, soft for a state except 예정. */
 .plate-tag {
   --k-soft: color-mix(in srgb, var(--k) 16%, var(--surface));
   --shine: rgb(255 255 255 / 0.24);
