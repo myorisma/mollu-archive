@@ -84,3 +84,117 @@
 .list-head {
   margin-bottom: var(--space-5);
 }
+
+/* The list's My tactics cards (5.9, 2026-12-05): the My tactics list's grid. */
+.board-list {
+  margin-top: var(--space-3);
+}
+
+/* The count and the order under the panel (5.9). */
+.list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-5);
+}
+
+/*
+ * The loader (direction.md 39.2): a 3px bar under the results head, centred in the 12px gap before
+ * the cards and taking no space, shown only past 150ms of pending; the results dim at once.
+ */
+.list-progress {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 3px;
+  margin: 4.5px 0 -7.5px;
+  border-radius: 2px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.list-page[data-pending] .list-progress {
+  animation: list-progress-in 0s linear 150ms forwards;
+}
+
+@keyframes list-progress-in {
+  to {
+    opacity: 1;
+  }
+}
+
+.list-progress::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--focus);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .list-progress {
+    background: color-mix(in srgb, var(--focus) 22%, transparent);
+  }
+
+  .list-progress::before {
+    width: 35%;
+    animation: list-progress-slide 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes list-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(286%);
+  }
+}
+
+.list-page[data-pending] :is(.board-list, .list-empty, .list-failed) {
+  opacity: 0.6;
+}
+
+.list-count {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-failed {
+  margin-top: var(--space-3);
+}
+
+/* No result, and no liked tactic yet: the 2px dotted box of my tactics' empty list (5.8, 5.9). */
+.list-empty {
+  margin-top: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: 2px dotted var(--line);
+  border-radius: var(--radius-m);
+  text-align: center;
+}
+
+.list-empty > * {
+  margin: 0 0 var(--space-2);
+}
+
+.list-empty > :last-child {
+  margin-bottom: 0;
+}
+
+.list-empty-title {
+  font-weight: 700;
+}
+
+.list-empty-hint {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}

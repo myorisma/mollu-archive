@@ -16,6 +16,7 @@ import { objectOf, towards } from '../../tactic/particles';
 import { shownSpec } from '../../tactic/spec';
 import { useGameButton } from '../GameButton';
 import { RoleName, UndoIcon } from '../GameIcons';
+import { IgField } from '../IgField';
 import { PencilIcon } from '../icons';
 import { FormationCard, FormPlate, pickText } from '../tactic/FormationCard';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
@@ -569,26 +570,23 @@ function PartyNameRow({
           </button>
         </>
       ) : (
-        // .field: the site's input look.
-        <div className="field party-name">
-          <input
-            ref={field}
-            className="party-name-input"
-            aria-label="파티 이름"
-            value={draft}
-            placeholder={defaultPartyName(index)}
-            maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key !== 'Enter' && event.key !== 'Escape') return;
-              event.preventDefault();
-              event.stopPropagation();
-              finish(event.key === 'Enter', true);
-            }}
-            onBlur={() => finish(true, false)}
-          />
-        </div>
+        <IgField
+          ref={field}
+          className="party-name"
+          aria-label="파티 이름"
+          value={draft}
+          placeholder={defaultPartyName(index)}
+          maxLength={TACTIC_LIMITS.PARTY_NAME * 2}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key !== 'Enter' && event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            finish(event.key === 'Enter', true);
+          }}
+          onBlur={() => finish(true, false)}
+        />
       )}
       {onRemove && (
         <button type="button" className="tool-button danger party-remove" onClick={onRemove}>

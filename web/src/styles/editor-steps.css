@@ -559,8 +559,9 @@ li[data-dnd-dragging] > .drag-handle {
   gap: var(--space-2);
 }
 
-/* The slot's adders are the white game plates, compact, as wide as their words (57.2). */
-.steps-add-buttons > .ig-sub.is-compact {
+/* The adders, in the slot and in the header, are the white game plates, compact, as wide as their
+   words (57.2): one look for one action. */
+:is(.steps-add-buttons, .steps-head-row) > .ig-sub.is-compact {
   min-width: 0;
   padding: 0 1rem;
 }

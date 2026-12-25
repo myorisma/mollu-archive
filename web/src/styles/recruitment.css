@@ -605,38 +605,6 @@
   }
 }
 
-/* The banner kind's rim (63.4 "Kind rim"): on the left portrait and on the obtained pickup's tile,
-   the frame 3px in. */
-.rr-kind-regular {
-  --rim-top: var(--rim-regular-top);
-  --rim-foot: var(--rim-regular-foot);
-}
-
-.rr-kind-limited {
-  --rim-top: var(--rim-limited-top);
-  --rim-foot: var(--rim-limited-foot);
-}
-
-.rr-kind-fes {
-  --rim-top: var(--rim-fes-top);
-  --rim-foot: var(--rim-fes-foot);
-}
-
-.rr-kind-archive {
-  --rim-top: var(--rim-archive-top);
-  --rim-foot: var(--rim-archive-foot);
-}
-
-.rr-left .portrait-pic,
-.rr-stars .portrait:has(.rr-pu) .portrait-pic {
-  background: linear-gradient(to bottom, var(--rim-top), var(--rim-foot));
-}
-
-.rr-left .portrait-frame,
-.rr-stars .portrait:has(.rr-pu) .portrait-frame {
-  inset: 3px;
-}
-
 /* Every ★3 (63.4 rework), under a dashed rule across the whole card. */
 .rr-stars {
   grid-column: 1 / -1;
@@ -1174,6 +1142,19 @@
   text-align: center;
 }
 
+.rr-stepper input:hover {
+  border-color: var(--line-strong);
+}
+
+.rr-stepper input:focus {
+  background: var(--paper);
+}
+
+.rr-stepper input[aria-invalid="true"] {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 6%, var(--paper));
+}
+
 /* The warnings (63.6): a row on --warn-ground with a round "!" in --warn. */
 .rr-warnings {
   display: grid;
@@ -1536,6 +1517,8 @@
   font-weight: 500;
   line-height: 1.5;
   text-align: start;
+  /* The 스택 help picture picks wide or narrow by the bubble's own width (spec 11.1, 94.2). */
+  container-type: inline-size;
 }
 
 .inline-help-example {
@@ -1877,6 +1860,40 @@
 @container rr (inline-size >= 64rem) {
   .rr-delete {
     grid-column: 1;
+  }
+}
+
+/* The 스택 help picture (spec 11.1, 94.2): wide from 21.5rem of bubble content, narrow below, each
+   at most its natural size. The hidden one is display: none, so its lazy load never starts. It stays
+   light in dark mode: no filter. */
+.rr-stack-help {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.rr-stack-help-wide,
+.rr-stack-help-narrow {
+  width: 100%;
+  height: auto;
+}
+
+.rr-stack-help-wide {
+  display: none;
+  max-width: 425px;
+}
+
+.rr-stack-help-narrow {
+  display: block;
+  max-width: 315px;
+}
+
+@container (inline-size >= 21.5rem) {
+  .rr-stack-help-wide {
+    display: block;
+  }
+
+  .rr-stack-help-narrow {
+    display: none;
   }
 }
 

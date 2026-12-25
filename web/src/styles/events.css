@@ -291,6 +291,17 @@
   margin-top: var(--space-1);
 }
 
+/* The 미보유 break (90.3): a full-width row before the first not-owned card, under a rule. */
+.ev-missing-head {
+  flex-basis: 100%;
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
 .ev-source {
   margin: var(--space-2) 0 0;
   color: var(--ink-muted);

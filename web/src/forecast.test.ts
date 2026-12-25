@@ -16,6 +16,7 @@ import {
   placeInRows,
   placeMarks,
   raidCard,
+  rimOf,
   seoulYear,
   shortName,
   splitEventName,
@@ -697,6 +698,21 @@ describe('pickupBand', () => {
       '아카이브',
     );
     expect(pickupBand(student(1, '학생', { runType: 'rerun', kind: null }), true)).toBe('');
+  });
+});
+
+// 101: the rim follows the student's 모집 유형; 배포 and unknown keep the default rim.
+describe('rimOf', () => {
+  it.each([
+    ['regular', 'regular'],
+    ['limited', 'limited'],
+    ['fes', 'fes'],
+    ['archive', 'archive'],
+    ['welfare', null],
+    [null, null],
+    [undefined, null],
+  ] as const)('%s → %s', (kind, rim) => {
+    expect(rimOf(kind)).toBe(rim);
   });
 });
 
