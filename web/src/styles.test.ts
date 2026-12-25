@@ -2132,10 +2132,13 @@ describe('the list filter: one 44px box height, icons centred by their ink (dire
   });
 
   // A border would add 2px to the 44px "×" and the 36px button inside (list.spec measures it).
+  // An outline, not an inset shadow: forced colors drop shadows, and a child's ground covers them.
   it('draws the picked and condition chips’ 1px edge inside their height (C7)', () => {
     for (const selector of ['.picked', '.cond']) {
       const rule = onlyRule(selector);
-      expect(rule.get('box-shadow'), selector).toBe('inset 0 0 0 1px var(--line-strong)');
+      expect(rule.get('outline'), selector).toBe('1px solid var(--line-strong)');
+      expect(rule.get('outline-offset'), selector).toBe('-1px');
+      expect(rule.has('box-shadow'), selector).toBe(false);
       expect(rule.has('border'), selector).toBe(false);
     }
   });
