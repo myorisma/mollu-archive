@@ -138,7 +138,7 @@ export function EventStages({ stages }: { stages: readonly EventStage[] }) {
             ) : (
               <ol className="ev-stage-list">
                 {quests.map((stage) => (
-                  <li key={stage.number} className="ev-stage">
+                  <li key={stage.stageId} className="ev-stage">
                     <span className="ev-stage-no" aria-hidden="true">
                       {stage.number}
                     </span>
@@ -160,7 +160,7 @@ export function EventStages({ stages }: { stages: readonly EventStage[] }) {
             ) : (
               <ol className="ev-challenges">
                 {challenges.map((stage) => (
-                  <li key={stage.number} className="ev-challenge">
+                  <li key={stage.stageId} className="ev-challenge">
                     <div className="ev-challenge-head">
                       <span className="ev-stage-no" aria-hidden="true">
                         {stage.number}

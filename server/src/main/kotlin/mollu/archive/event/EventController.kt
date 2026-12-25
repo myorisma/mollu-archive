@@ -22,6 +22,7 @@ import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
 import mollu.archive.schedule.ForecastService
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.stereotype.Service
@@ -138,6 +139,8 @@ data class EventDetailResponse(
 
 /** One 퀘스트 or 챌린지 (spec 7, 11.1 "Exception: event stage names"). */
 data class EventStageResponse(
+    /** SchaleDB's stage Id, the row's key. */
+    val stageId: Int,
     val kind: EventStageKind,
     val number: Int,
     /** Null while the names are taken down (`game_text_hidden` `event_stages`): the screen shows "퀘스트 {number}". */
@@ -271,9 +274,15 @@ class EventService(
         return dsl
             .selectFrom(s)
             .where(s.EVENT_ID.eq(eventId))
+            // Only the shape the screen draws so far; an "EX" label, a field row's area and an armour
+            // we have no code for are stored but not shown until their look is picked.
+            .and(s.NUMBER.isNotNull)
+            .and(DSL.cardinality(s.OTHER_ARMOR).eq(0))
+            .and(DSL.cardinality(s.ARMOR_TYPES).gt(0))
             .fetch()
             .mapNotNull { row ->
                 EventStageResponse(
+                    stageId = row.stageId!!,
                     kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null,
                     number = row.number!!,
                     name = row.name.takeUnless { hidden },

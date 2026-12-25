@@ -413,6 +413,7 @@ describe('the event page (90.2, 90.3)', () => {
   it('lists 퀘스트 rows and 챌린지 cards with their facts and the 도전과제 goal (90.8)', async () => {
     openAt('/stories/events/801');
     const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+      stageId: (kind === 'quest' ? 100 : 200) + number,
       kind,
       number,
       name,
@@ -483,6 +484,7 @@ describe('the event page (90.2, 90.3)', () => {
           ...DETAIL,
           stages: [
             {
+              stageId: 101,
               kind: 'quest',
               number: 1,
               name: '가짜 퀘스트',

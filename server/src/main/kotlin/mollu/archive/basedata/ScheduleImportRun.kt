@@ -283,6 +283,9 @@ internal class ScheduleImportRun(
                     starCondition = stage.starCondition?.map<Int, Int?> { it }?.toTypedArray()
                     challengeSeconds = stage.challengeSeconds
                     challengeTurns = stage.challengeTurns
+                    stageLabel = stage.stageLabel
+                    area = stage.area
+                    otherArmor = stage.otherArmor.map<String, String?> { it }.toTypedArray()
                 }
             val row = stored[stage.stageId]
             counts =
@@ -304,7 +307,7 @@ internal class ScheduleImportRun(
                     }
                 }
         }
-        val gone = stored.keys - read.stages.map { it.stageId }.toSet() - read.unread
+        val gone = stored.keys - read.stages.map { it.stageId }.toSet() - read.unread.keys
         if (gone.isNotEmpty()) dsl.deleteFrom(s).where(s.STAGE_ID.`in`(gone)).execute()
         return counts.copy(failed = read.unread.size, removed = gone.size)
     }
@@ -322,6 +325,9 @@ internal class ScheduleImportRun(
             starCondition?.toList(),
             challengeSeconds,
             challengeTurns,
+            stageLabel,
+            area,
+            otherArmor?.toList(),
         )
 
     /**

@@ -75,6 +75,16 @@ class EventPageApiTest {
         stage(9010101, 844, "quest", 1, "가짜 퀘스트 하나", "{light}", 75, null)
         stage(9010201, 844, "challenge", 1, "가짜 챌린지", "{special}", null, null)
         stage(9020101, 846, "quest", 1, "다른 이벤트", "{light}", 75, null)
+        // Stored but not served until their look is picked: an EX label, a field row, an armour we have
+        // no code for, and a stage without armour.
+        dsl.execute(
+            "insert into event_stages (stage_id, event_id, kind, number, stage_label, area, level, terrain, " +
+                "armor_types, other_armor, updated_at) values " +
+                "(9010304, 844, 'challenge', null, 'EX', null, 90, 'indoor', '{light}', '{}', now()), " +
+                "(9017301, 844, 'challenge', null, null, 3, 50, 'indoor', '{light}', '{}', now()), " +
+                "(9010205, 844, 'challenge', 5, null, null, 70, 'street', '{light}', '{Normal}', now()), " +
+                "(9010206, 844, 'challenge', 6, null, null, 60, 'outdoor', '{}', '{}', now())",
+        )
     }
 
     @Test
@@ -96,9 +106,9 @@ class EventPageApiTest {
     fun `stages are 퀘스트 then 챌린지 by number, and the event_stages flag hides the names at once`() {
         val stages =
             listOf(
-                stageResponse(EventStageKind.QUEST, 1, "가짜 퀘스트 하나", listOf(ArmorType.LIGHT), 75, null),
-                stageResponse(EventStageKind.QUEST, 2, "가짜 퀘스트 둘", listOf(ArmorType.HEAVY, ArmorType.LIGHT), 360, 3),
-                stageResponse(EventStageKind.CHALLENGE, 1, "가짜 챌린지", listOf(ArmorType.SPECIAL), null, null),
+                stageResponse(9010101, EventStageKind.QUEST, 1, "가짜 퀘스트 하나", listOf(ArmorType.LIGHT), 75, null),
+                stageResponse(9010102, EventStageKind.QUEST, 2, "가짜 퀘스트 둘", listOf(ArmorType.HEAVY, ArmorType.LIGHT), 360, 3),
+                stageResponse(9010201, EventStageKind.CHALLENGE, 1, "가짜 챌린지", listOf(ArmorType.SPECIAL), null, null),
             )
         assertEquals(stages, events.detail(844, now).stages)
 
@@ -197,13 +207,14 @@ class EventPageApiTest {
 
     /** The response of a [stage] row: level 23, outdoor. */
     private fun stageResponse(
+        stageId: Int,
         kind: EventStageKind,
         number: Int,
         name: String,
         armor: List<ArmorType>,
         seconds: Int?,
         turns: Int?,
-    ) = EventStageResponse(kind, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns)
+    ) = EventStageResponse(stageId, kind, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns)
 
     private fun stage(
         id: Int,
@@ -217,8 +228,8 @@ class EventPageApiTest {
     ) {
         dsl.execute(
             "insert into event_stages (stage_id, event_id, kind, number, name, level, terrain, armor_types, " +
-                "star_condition, challenge_seconds, challenge_turns, updated_at) " +
-                "values (?, ?, ?, ?, ?, 23, 'outdoor', cast(? as varchar(16)[]), '{120,1}', ?, ?, now())",
+                "star_condition, challenge_seconds, challenge_turns, other_armor, updated_at) " +
+                "values (?, ?, ?, ?, ?, 23, 'outdoor', cast(? as varchar(16)[]), '{120,1}', ?, ?, '{}', now())",
             id,
             eventId,
             kind,

@@ -24,6 +24,7 @@ const STUDENTS = [
 ].map((name, index) => ({ id: 10 + index, name, recruitKind: index < 2 ? 'limited' : 'regular' }));
 
 const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+  stageId: (kind === 'quest' ? 100 : 200) + number,
   kind,
   number,
   name,
