@@ -151,6 +151,8 @@
   box-sizing: border-box;
   width: 18rem;
   height: 24rem;
+  /* Room over the head and under the feet (68.13); the zoom measures the content box. */
+  padding-block: var(--space-5);
   overflow: hidden;
   border: 2px solid var(--line-strong);
   border-radius: var(--radius-m);
