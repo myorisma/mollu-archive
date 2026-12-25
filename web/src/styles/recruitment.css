@@ -683,6 +683,8 @@
 
 .rr-card-text {
   display: grid;
+  /* Without this the column takes the name's whole width and "…" never draws. */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 6px;
   min-width: 0;
