@@ -313,7 +313,12 @@ internal object SchaleDbScheduleParser {
         val stages = mutableListOf<SchaleDbEventStage>()
         val unread = mutableSetOf<Int>()
         for (row in rows.values()) {
-            val id = row.get("Id")?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 } ?: continue
+            val id =
+                row
+                    .get("Id")
+                    ?.takeIf(::isInt)
+                    ?.intValue()
+                    ?.takeIf { it > 0 } ?: continue
             val kind =
                 EventStageKind.entries.firstOrNull { kind ->
                     row.get("Difficulty")?.takeIf(::isInt)?.intValue() == kind.difficulty
@@ -334,12 +339,22 @@ internal object SchaleDbScheduleParser {
         kind: EventStageKind,
         row: JsonNode,
     ): SchaleDbEventStage? {
-        fun positive(field: String) = row.get(field)?.takeIf(::isInt)?.intValue()?.takeIf { it > 0 }
+        fun positive(field: String) =
+            row
+                .get(field)
+                ?.takeIf(::isInt)
+                ?.intValue()
+                ?.takeIf { it > 0 }
         val eventId = positive("EventId") ?: return null
         val number = positive("Stage") ?: return null
         val level = positive("Level") ?: return null
         val terrain = row.get("Terrain")?.takeIf { it.isString }?.let { Terrain.fromSchaleDb(it.stringValue()) }
-        val armorNodes = row.get("ArmorTypes")?.takeIf { it.isArray && !it.isEmpty }?.values()?.toList()
+        val armorNodes =
+            row
+                .get("ArmorTypes")
+                ?.takeIf { it.isArray && !it.isEmpty }
+                ?.values()
+                ?.toList()
         val armorTypes =
             armorNodes?.mapNotNull { node ->
                 node.takeIf { it.isString }?.let { ArmorType.fromSchaleDb(it.stringValue()) }
@@ -349,13 +364,27 @@ internal object SchaleDbScheduleParser {
             row.get("StarCondition")?.takeIf { it.isArray }?.values()?.toList()?.takeIf { list ->
                 list.all(::isInt)
             }
-        val goals = row.get("ChallengeCondition")?.takeIf { it.isArray }?.values().orEmpty()
+        val goals =
+            row
+                .get("ChallengeCondition")
+                ?.takeIf { it.isArray }
+                ?.values()
+                .orEmpty()
 
         fun goal(name: String) =
             goals
                 .firstNotNullOfOrNull { pair ->
-                    val key = pair.takeIf { it.isArray }?.get(0)?.takeIf { it.isString }?.stringValue()
-                    pair.takeIf { key == name }?.get(1)?.takeIf(::isInt)?.intValue()
+                    val key =
+                        pair
+                            .takeIf { it.isArray }
+                            ?.get(0)
+                            ?.takeIf { it.isString }
+                            ?.stringValue()
+                    pair
+                        .takeIf { key == name }
+                        ?.get(1)
+                        ?.takeIf(::isInt)
+                        ?.intValue()
                 }?.takeIf { it > 0 }
         return SchaleDbEventStage(
             stageId = id,

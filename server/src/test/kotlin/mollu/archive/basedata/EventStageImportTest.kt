@@ -69,10 +69,12 @@ class EventStageImportTest : BaseDataDbTest() {
             importerWith().run(
                 ImportTrigger.COMMAND,
                 events(
-                    """{"9010101": {"Id": 9010101, "EventId": 901, "Difficulty": 1, "Stage": 1, "Name": "가짜 퀘스트 새 이름", """ +
-                        """"Level": 25, "Terrain": "Outdoor", "ArmorTypes": ["LightArmor"], "StarCondition": [120, 1], """ +
+                    """{"9010101": {"Id": 9010101, "EventId": 901, "Difficulty": 1, "Stage": 1, """ +
+                        """"Name": "가짜 퀘스트 새 이름", "Level": 25, "Terrain": "Outdoor", """ +
+                        """"ArmorTypes": ["LightArmor"], "StarCondition": [120, 1], """ +
                         """"ChallengeCondition": [["Time", 80]]}, """ +
-                        """"9010201": {"Id": 9010201, "EventId": 901, "Difficulty": 2, "Stage": 1, "Terrain": "Moon"}}""",
+                        """"9010201": {"Id": 9010201, "EventId": 901, "Difficulty": 2, "Stage": 1, """ +
+                        """"Terrain": "Moon"}}""",
                 ),
             )
 

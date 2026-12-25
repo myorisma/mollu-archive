@@ -320,9 +320,6 @@
    (dark: bright) solid. The number stays the meaning; every word is at least 4.5:1. */
 .ev-page {
   --bonus-3-soft: color-mix(in srgb, #1a72c9 34%, var(--surface));
-  --bonus-3-word: light-dark(color-mix(in srgb, #1a72c9 60%, #000), #fff);
-  --bonus-5: light-dark(#0b3f7a, #8dd0ff);
-  --bonus-5-word: light-dark(#fff, #0b1a2e);
 }
 
 .ev-bonus.is-step-3 .plate-tag.is-soft {
@@ -419,19 +416,6 @@
   color: var(--ink-muted);
   font-size: var(--size-xs);
   font-weight: 700;
-}
-
-.ev-half > .ev-none,
-.ev-none.is-lone {
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-muted);
-  font-size: var(--size-xs);
-}
-
-.ev-none.is-lone {
-  border-top: 0;
-  padding-top: 0;
 }
 
 .ev-stage-list {
@@ -570,4 +554,17 @@
 
 .ev-none {
   margin: 0;
+}
+
+.ev-half > .ev-none,
+.ev-none.is-lone {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+.ev-none.is-lone {
+  border-top: 0;
+  padding-top: 0;
 }

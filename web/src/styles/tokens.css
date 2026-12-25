@@ -406,6 +406,10 @@
   --tile-drop: light-dark(#c4d8ee, #0a1626);
   --tile-icon: light-dark(#2a72b8, #8fd0ff);
   --tile-hover: light-dark(#eef6ff, #1c3a5e);
+  /* The 보너스 rate steps 3 and 5 (direction.md 90.8). */
+  --bonus-3-word: light-dark(color-mix(in srgb, #1a72c9 60%, #000), #fff);
+  --bonus-5: light-dark(#0b3f7a, #8dd0ff);
+  --bonus-5-word: light-dark(#fff, #0b1a2e);
   --tile-current-edge: #3aa9dc;
   --tile-current-drop: #2f8fc4;
   /* The panel's triangle fields (direction.md 31.4): sky triangles drawn by us as SVG, made by
@@ -625,5 +629,8 @@
     --tile-drop: #c4d8ee;
     --tile-icon: #2a72b8;
     --tile-hover: #eef6ff;
+    --bonus-3-word: color-mix(in srgb, #1a72c9 60%, #000);
+    --bonus-5: #0b3f7a;
+    --bonus-5-word: #fff;
   }
 }

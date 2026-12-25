@@ -180,42 +180,42 @@ export function EventPage({ eventId }: { eventId: string }) {
       </div>
       {/* One h2, a currency per h3 (90.8). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
-      <h2 id="ev-bonus-head">보너스 학생</h2>
-      {currencies.length === 0 ? (
-        <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
-      ) : (
-        currencies.map((currency) => (
-          <section
-            key={currency.itemId}
-            className="ev-currency"
-            aria-labelledby={`ev-currency-${currency.itemId}`}
-          >
-            <h3 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
-              {currencyTitle(currency)}
-            </h3>
-            <StudentPortraits>
-              {bonusRows(bonusStudents(currency, students), owned).map((student) => (
-                <Fragment key={student.id}>
-                  {student.breakBefore && (
-                    <li className="ev-missing-head" aria-hidden="true">
-                      미보유
-                    </li>
-                  )}
-                  <StudentPortrait
-                    name={student.name}
-                    collectionUrl={student.collectionUrl}
-                    imageUrl={student.imageUrl}
-                    size="list"
-                    missing={student.missing}
-                    caption={<BonusTag bonusBp={student.bonusBp} />}
-                  />
-                </Fragment>
-              ))}
-            </StudentPortraits>
-            <p className="ev-source">{currencySource(currency)}</p>
-          </section>
-        ))
-      )}
+        <h2 id="ev-bonus-head">보너스 학생</h2>
+        {currencies.length === 0 ? (
+          <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
+        ) : (
+          currencies.map((currency) => (
+            <section
+              key={currency.itemId}
+              className="ev-currency"
+              aria-labelledby={`ev-currency-${currency.itemId}`}
+            >
+              <h3 id={`ev-currency-${currency.itemId}`} title={currencyTitle(currency)}>
+                {currencyTitle(currency)}
+              </h3>
+              <StudentPortraits>
+                {bonusRows(bonusStudents(currency, students), owned).map((student) => (
+                  <Fragment key={student.id}>
+                    {student.breakBefore && (
+                      <li className="ev-missing-head" aria-hidden="true">
+                        미보유
+                      </li>
+                    )}
+                    <StudentPortrait
+                      name={student.name}
+                      collectionUrl={student.collectionUrl}
+                      imageUrl={student.imageUrl}
+                      size="list"
+                      missing={student.missing}
+                      caption={<BonusTag bonusBp={student.bonusBp} />}
+                    />
+                  </Fragment>
+                ))}
+              </StudentPortraits>
+              <p className="ev-source">{currencySource(currency)}</p>
+            </section>
+          ))
+        )}
       </section>
       <EventStages stages={event.stages} />
     </div>

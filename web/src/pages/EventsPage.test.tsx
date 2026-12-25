@@ -335,8 +335,11 @@ describe('the event page (90.2, 90.3)', () => {
     });
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
-    const tags = [...screen.getByRole('region', { name: '재화 1' }).querySelectorAll('.ev-bonus')].map(
-      (bonus) => `${bonus.textContent} ${bonus.className.replace('ev-bonus ', '')} ${bonus.firstElementChild?.className}`,
+    const tags = [
+      ...screen.getByRole('region', { name: '재화 1' }).querySelectorAll('.ev-bonus'),
+    ].map(
+      (bonus) =>
+        `${bonus.textContent} ${bonus.className.replace('ev-bonus ', '')} ${bonus.firstElementChild?.className}`,
     );
     expect(tags).toEqual([
       '+50% is-step-5 plate-tag is-regular is-solid is-s is-plain',
@@ -359,7 +362,10 @@ describe('the event page (90.2, 90.3)', () => {
       '/api/v1/events/801': () =>
         Response.json({
           ...DETAIL,
-          runs: [...DETAIL.runs, { runType: 'permanent', global: null, jp: span('2027-01-01T02:00:00Z') }],
+          runs: [
+            ...DETAIL.runs,
+            { runType: 'permanent', global: null, jp: span('2027-01-01T02:00:00Z') },
+          ],
           pickups: [
             { runType: 'first', state: 'confirmed', studentIds: [1] },
             { runType: 'rerun', state: 'confirmed', studentIds: [2, 9] },
@@ -424,7 +430,11 @@ describe('the event page (90.2, 90.3)', () => {
           ...DETAIL,
           stages: [
             stage('quest', 1, '가짜 퀘스트 하나'),
-            stage('quest', 2, '가짜 퀘스트 둘', { armorTypes: ['heavy', 'light'], seconds: 360, turns: 3 }),
+            stage('quest', 2, '가짜 퀘스트 둘', {
+              armorTypes: ['heavy', 'light'],
+              seconds: 360,
+              turns: 3,
+            }),
             stage('quest', 3, null),
             stage('challenge', 1, '가짜 챌린지', { seconds: null }),
             stage('challenge', 2, null, { starSeconds: 180 }),
@@ -434,10 +444,11 @@ describe('the event page (90.2, 90.3)', () => {
     });
     render(<App />);
     const region = await screen.findByRole('region', { name: '스테이지' });
-    expect(within(region).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-      '퀘스트 3개',
-      '챌린지 2개',
-    ]);
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['퀘스트 3개', '챌린지 2개']);
     const rows = [...region.querySelectorAll('.ev-stage')];
     expect(rows.map((row) => row.querySelector('.ev-stage-name')?.textContent)).toEqual([
       '가짜 퀘스트 하나',
@@ -454,10 +465,11 @@ describe('the event page (90.2, 90.3)', () => {
     );
     expect(rows.some((row) => row.textContent?.includes('★'))).toBe(false);
     const cards = [...region.querySelectorAll('.ev-challenge')];
-    expect(within(region).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
-      '가짜 챌린지',
-      '챌린지 2',
-    ]);
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 4 })
+        .map((h) => h.textContent),
+    ).toEqual(['가짜 챌린지', '챌린지 2']);
     // A challenge without a goal shows none; no guide picked yet.
     expect(cards[0].querySelector('.ev-goal')).toBeNull();
     expect(cards[0].textContent).toContain('아직 고른 공략 영상이 없어요.');

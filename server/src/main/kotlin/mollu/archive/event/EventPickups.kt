@@ -82,6 +82,7 @@ internal class EventPickups(
                     e.KIND.`in`(ScheduleKind.EVENT.code, ScheduleKind.PICKUP.code),
                 ).orderBy(e.STARTS_AT, e.ID)
                 .fetch()
+
         fun details(row: ScheduleEntriesRecord) =
             try {
                 ScheduleJson.read(ScheduleKind.fromCode(row.kind!!)!!, row.details!!.data())
