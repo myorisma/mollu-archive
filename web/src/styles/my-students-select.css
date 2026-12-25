@@ -375,4 +375,17 @@
   .mys-pop-row {
     grid-template-columns: 4rem minmax(0, 1fr) auto;
   }
+
+  /* From 24rem to 40rem the 성급 and 전무 rows keep a narrower head beside five stars. */
+  .mys-pop-row:has(.mys-pop-stars) {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  }
+}
+
+/* Under 24rem five 44px stars and a head word do not fit beside a scrollbar: the word goes above. */
+@media (width < 24rem) {
+  .mys-pop-row:has(.mys-pop-stars) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-1);
+  }
 }

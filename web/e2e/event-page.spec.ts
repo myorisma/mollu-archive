@@ -223,6 +223,15 @@ test('the Ex card keeps its ★ at the head end with the name cut before it; a �
       };
     });
     expect.soft(head, what).toEqual({ oneLine: true, cutBeforeStar: true, inside: true });
+    // A card with no ★ has no third column: the name runs to the end of the head.
+    const spare = await fieldCard.locator('.ev-challenge-head').evaluate((element) => {
+      const name = element.querySelector('.ev-stage-title') as HTMLElement;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const gap = parseFloat(getComputedStyle(element).columnGap);
+      const room = element.getBoundingClientRect().width - 2 * rem - gap;
+      return Math.round(room - name.getBoundingClientRect().width);
+    });
+    expect.soft(spare, `${what}: the name without a star`).toBe(0);
   }
 });
 
