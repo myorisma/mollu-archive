@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectNamesOneLine, seriousViolations } from './editor';
+import { expectSoonTag, expectSoonTagForced } from './soon-tag';
 import { applyDarkTheme } from './theme-attribute';
 
 // 이벤트 스토리 in the browser (spec 7; direction.md 90.1–90.3, checks 90.7): the list's sections,
@@ -376,3 +377,20 @@ test('an unknown event goes home with the not-found notice', async ({ page }) =>
   await expect(page).toHaveURL('/');
   await expect(page.getByText('없는 주소라 홈으로 왔어요')).toBeVisible();
 });
+
+for (const theme of THEMES) {
+  test(`the 예정 tag is the solid ink plate on the list (${theme})`, async ({
+    page,
+    browserName,
+  }) => {
+    await serve(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.goto('/stories/events');
+    const tag = main(page).getByRole('region', { name: '예정' }).locator('.plate-tag.is-soon');
+    for (const width of [390, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expectSoonTag(tag, theme, `events ${theme} ${width}`);
+    }
+    if (browserName === 'chromium') await expectSoonTagForced(page, tag);
+  });
+}

@@ -1,6 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { expectFits } from './editor';
 import { serve } from './raids-data';
+import { expectSoonTag, expectSoonTagForced } from './soon-tag';
+import { applyDarkTheme } from './theme-attribute';
 
 // Each season row's Japan and Korean dates on both 시즌·보스 정보 pages (direction.md 88.6): the
 // Korean run first, the 예정 tag when it is a confirmed run ahead, 「예상」 after a forecast date,
@@ -118,3 +120,24 @@ test('the 시즌 grid starts after 46rem and holds the widest dates in their cel
     expect.soft(cell.tall, `${cell.text}: more than one line`).toBeLessThan(30);
   }
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the 예정 tag is the solid ink plate on both 시즌·보스 정보 pages (${theme})`, async ({
+    page,
+    browserName,
+  }) => {
+    await serve(page);
+    if (theme === 'dark') await applyDarkTheme(page);
+    for (const [path, tags] of [
+      ['/raids', main(page).locator('.raid-kind .plate-tag.is-soon')],
+      ['/raids/kaiten', main(page).locator('.raid-dated-season .plate-tag.is-soon')],
+    ] as const) {
+      await page.goto(path);
+      for (const width of [390, 1280, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectSoonTag(tags.first(), theme, `${path} ${theme} ${width}`);
+      }
+      if (browserName === 'chromium') await expectSoonTagForced(page, tags.first());
+    }
+  });
+}

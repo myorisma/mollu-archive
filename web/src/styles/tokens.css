@@ -139,8 +139,10 @@
   --tag-welfare: #127a5f;
   --tag-archive: #8a4fb0;
   --tag-info: light-dark(#2d4664, #7f9fc6);
-  /* A soft tag (direction.md 69): its word, its notch and its lit band per theme; only 예정 (info)
-     is soft so far. */
+  /* 예정: the ink turned over (--ink's values the plate, --paper's the word). */
+  --tag-soon: light-dark(#2d4664, #e5e8f3);
+  --tag-soon-word: light-dark(#ffffff, #0b1a2e);
+  /* A soft tag (direction.md 69): its word, its notch and its lit band per theme. */
   --tag-info-word: light-dark(
     color-mix(in srgb, #2d4664 82%, #000),
     color-mix(in srgb, #7f9fc6 40%, #fff)
@@ -525,6 +527,8 @@
     --tag-fes-soft-edge: #e0c040;
     --tag-fes-soft-word: #662d16;
     --tag-info: #2d4664;
+    --tag-soon: #2d4664;
+    --tag-soon-word: #ffffff;
     --tag-info-word: color-mix(in srgb, #2d4664 82%, #000);
     --tag-info-notch: #2d4664;
     --tag-limited-word: color-mix(in srgb, #c8346f 82%, #000);
