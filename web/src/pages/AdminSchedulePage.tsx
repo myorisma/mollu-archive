@@ -34,6 +34,7 @@ import {
   type ScheduleNames,
   type ScheduleNotice,
   type SchedulePreview,
+  type ScheduleReason,
   saveBaselines,
   saveCoupons,
   saveSchedule,
@@ -53,6 +54,7 @@ import { errorMessage } from '../errorMessages';
 import { eventName, shortDay, studentName } from '../forecast';
 import { KIND_LABELS } from '../labels';
 import {
+  COUPON_REASON_MESSAGES,
   entryText,
   errorLine,
   periodText,
@@ -718,14 +720,20 @@ function AnchorPick({
   );
 }
 
-function ProblemPanel({ problem }: { problem: Problem }) {
+function ProblemPanel({
+  problem,
+  reasons,
+}: {
+  problem: Problem;
+  reasons?: Record<ScheduleReason, string>;
+}) {
   return (
     <div role="alert" className="error schedule-problem">
       <p>{problem.message}</p>
       {problem.errors.length > 0 && (
         <ul>
           {problem.errors.map((error) => (
-            <li key={`${error.path} ${error.reason}`}>{errorLine(error)}</li>
+            <li key={`${error.path} ${error.reason}`}>{errorLine(error, reasons)}</li>
           ))}
         </ul>
       )}
@@ -933,7 +941,7 @@ function CouponSection() {
           눌러 주세요.
         </p>
       </form>
-      {problem && <ProblemPanel problem={problem} />}
+      {problem && <ProblemPanel problem={problem} reasons={COUPON_REASON_MESSAGES} />}
       {done && <p className="done">{done}</p>}
       {preview && stored && (
         <p className="hint error">

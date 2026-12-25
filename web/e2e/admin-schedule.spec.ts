@@ -72,7 +72,7 @@ async function clearSchedule(): Promise<void> {
     await db.query(`delete from ${table('schedule_entries')}`);
     await db.query(`delete from ${table('forecast_baselines')}`);
     await db.query(`delete from ${table('update_notices')}`);
-    await db.query(`delete from ${table('coupons')} where source_url = $1`, [COUPON_URL]);
+    await db.query(`delete from ${table('coupons')} where source_url like $1`, [`${COUPON_URL}%`]);
   });
 }
 
@@ -163,6 +163,63 @@ test('the admin previews a coupon draft, saves it and finds it in the saved list
       '이 공지 주소로 저장한 쿠폰 1개가 있습니다. 저장하면 모두 이 초안으로 바뀝니다.',
     ),
   ).toBeVisible();
+});
+
+/** How far the page scrolls sideways (0: none); scrollWidth would hide up to 15px in Chromium. */
+const sideways = (page: Page) =>
+  page.evaluate(() => {
+    window.scrollTo(9999, window.scrollY);
+    const x = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return x;
+  });
+
+test('the coupon section does not scroll the page sideways at 390', async ({ page }) => {
+  await signUp(page, E2E_ADMIN_SUBJECT, '시험운영');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/admin/schedule');
+  const field = page.getByRole('textbox', { name: '쿠폰 초안(JSON)' });
+  const previewButton = page.getByRole('button', { name: '쿠폰 미리보기', exact: true });
+
+  // Long made-up data: a 32-character code, three rewards, a long picture key, a row with none.
+  const long = JSON.stringify({
+    sourceUrl: COUPON_URL,
+    noticeDate: '2026-01-01',
+    coupons: [
+      {
+        code: 'E2ELONGCOUPONCODE0123456789ABCDE',
+        startsAt: '2026-01-02T11:00+09:00',
+        endsAt: '2026-01-31T23:59+09:00',
+        rewards: [
+          { item: 'pyroxene', amount: 1200 },
+          { item: 'credit', amount: 1000000 },
+          { item: 'other', label: '가짜 보상 상자 이십자 이름입니다', amount: 10 },
+        ],
+        pictureKey: 'coupons/picture/e2e-a-very-long-made-up-coupon-picture-name-2026.webp',
+        pictureSourceUrl: 'https://example.com/e2e-a-very-long-made-up-coupon-picture-name.png',
+      },
+      {
+        code: 'E2ESHORT',
+        startsAt: '2026-01-02T11:00+09:00',
+        endsAt: '2026-01-31T23:59+09:00',
+        rewards: [{ item: 'pyroxene', amount: 300 }],
+      },
+    ],
+  });
+  await field.fill(long);
+  await previewButton.click();
+  await expect(page.getByRole('table', { name: /쿠폰 미리보기/ })).toBeVisible();
+  expect(await sideways(page)).toBe(0);
+
+  // A code saved under another notice: the refusal names that notice's address.
+  await page.getByRole('button', { name: '쿠폰 저장', exact: true }).click();
+  await expect(shown(page, '저장했습니다. 새 공지의 쿠폰 2개입니다.')).toBeVisible();
+  await field.fill(
+    COUPON_DRAFT.replace(COUPON_URL, `${COUPON_URL}-other`).replace('E2EADMINCOUPON', 'E2ESHORT'),
+  );
+  await previewButton.click();
+  await expect(page.getByRole('alert')).toContainText('다른 공지에 이미 있는 쿠폰 코드입니다.');
+  expect(await sideways(page)).toBe(0);
 });
 
 test('the update notice list passes axe with its item counts', async ({ page }) => {

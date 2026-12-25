@@ -173,6 +173,11 @@
   margin: 0;
 }
 
+/* A refusal may name a notice address, one long token: it breaks rather than widen the page. */
+.schedule-problem {
+  overflow-wrap: anywhere;
+}
+
 .schedule-problem ul {
   margin: var(--space-2) 0 0;
   padding-inline-start: 1.25rem;
@@ -180,6 +185,7 @@
 
 /* Only the table scrolls sideways where the column is too narrow for it. */
 .schedule-table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 
