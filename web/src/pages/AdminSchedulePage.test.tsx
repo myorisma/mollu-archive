@@ -1143,4 +1143,50 @@ describe('the 전술 대회 terrain pick', () => {
       '시즌 11 · 맵 없음 · 야외',
     );
   });
+
+  // schedule-entry.md: the terrain is entered whenever the notice states it, map key or not.
+  it('shows the stored terrain on a season with a map key and sends a pick that matches it', async () => {
+    const mapped = (terrain?: string) => ({ ...season(terrain), mapKey: 'Street_02' });
+    const server = serve({
+      'POST /api/v1/admin/schedule/preview': (request) => {
+        const terrain = (request.body as { entries: { terrain?: string }[] }).entries[0].terrain;
+        return Response.json({
+          notice: {
+            sourceUrl: KR_URL,
+            noticeDate: '2026-09-08',
+            region: 'kr',
+            savedAt: null,
+            entries: [{ ...mapped(terrain), endsAt: null, afterMaintenance: false }],
+          },
+          names: NAMES,
+        });
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '확정 일정' });
+    fireEvent.change(draftField(), {
+      target: {
+        value: JSON.stringify({
+          sourceUrl: KR_URL,
+          noticeDate: '2026-09-08',
+          entries: [mapped()],
+        }),
+      },
+    });
+    fireEvent.click(button('미리보기'));
+
+    const pick = await screen.findByRole('group', { name: '전술 대회 시즌 11 지형' });
+    fireEvent.click(within(pick).getByRole('radio', { name: '시가지' }));
+    await waitFor(() => {
+      const radios = within(
+        screen.getByRole('group', { name: '전술 대회 시즌 11 지형' }),
+      ).getAllByRole('radio') as HTMLInputElement[];
+      expect(radios.map((radio) => radio.checked)).toEqual([false, true, false, false]);
+    });
+    const last = server.sent.filter((request) => request.url.endsWith('/preview')).at(-1);
+    expect(((last as Sent).body as { entries: { terrain?: string }[] }).entries[0]).toMatchObject({
+      mapKey: 'Street_02',
+      terrain: 'street',
+    });
+  });
 });

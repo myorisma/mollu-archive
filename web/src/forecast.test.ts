@@ -845,6 +845,7 @@ describe('raidCard (direction.md 52)', () => {
           kind: 'tactical_challenge',
           tacticalChallenge: { season: 11, mapKey, terrain, mapUrl, endForecast: false },
         }),
+        { home: true },
       );
     expect(arena(null, 'outdoor', '/obscured.png')).toMatchObject({
       terrain: 'outdoor',
@@ -860,6 +861,27 @@ describe('raidCard (direction.md 52)', () => {
       terrain: 'street',
       ground: 'street',
       background: '/street_02.png',
+    });
+  });
+
+  // 81.2 is the home card only: the 미래시 card keeps its 「?」 map with a terrain and no map key.
+  it('keeps the 「?」 map off the home with a terrain and no map key', () => {
+    const card = raidCard(
+      item({
+        kind: 'tactical_challenge',
+        tacticalChallenge: {
+          season: 11,
+          mapKey: null,
+          terrain: 'outdoor',
+          mapUrl: '/obscured.png',
+          endForecast: false,
+        },
+      }),
+    );
+    expect(card).toMatchObject({
+      terrain: 'outdoor',
+      ground: 'outdoor',
+      background: '/obscured.png',
     });
   });
 

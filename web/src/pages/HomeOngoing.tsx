@@ -373,7 +373,7 @@ function Slot({
         <p className="home-slot-none">일정 없음</p>
       </li>
     );
-  const card = raidCard(item);
+  const card = raidCard(item, { home: true });
   const query = homeTacticQuery(item);
   return (
     <li className={tone}>
