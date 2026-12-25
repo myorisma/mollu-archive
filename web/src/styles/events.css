@@ -435,24 +435,6 @@
   align-items: center;
 }
 
-/* A 챌린지 head (90.8): the ★ time at the right end of the name line; the facts under both. */
-.ev-challenge-head {
-  grid-template-columns: 2rem minmax(0, 1fr) auto;
-}
-
-.ev-challenge-head > .ev-facts {
-  grid-column: 2 / -1;
-}
-
-.ev-head-star {
-  margin: 0;
-  color: var(--ink);
-  font-size: var(--size-sm);
-  font-weight: 700;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
 .ev-stage {
   padding: var(--space-2) 0;
   border-top: 1px solid var(--line);
@@ -507,6 +489,24 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  white-space: nowrap;
+}
+
+/* A 챌린지 head (90.8): the ★ time at the right end of the name line; the facts under both. */
+.ev-challenge-head {
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+}
+
+.ev-challenge-head > .ev-facts {
+  grid-column: 2 / -1;
+}
+
+.ev-head-star {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  line-height: 1.5;
   white-space: nowrap;
 }
 
