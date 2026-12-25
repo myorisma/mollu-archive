@@ -1913,9 +1913,11 @@ for (const width of [1920, 1280, 390, 320]) {
     if (client >= 49 * 16) expect(scroll).toBeLessThanOrEqual(client + 1);
     else expect(scroll).toBeGreaterThan(client);
     await expect(region.locator('.future-week-heads > span')).toHaveCount(8);
-    // The five lanes in the user's order (2026-12-23), each name on one line in the lane column.
+    // The six lanes in the user's order (2026-12-23, 2026-12-25), each name on one line in the lane
+    // column.
     await expect(region.locator('.future-lane-name')).toHaveText([
       '이벤트',
+      '모집',
       '메인 스토리',
       '총력전·대결전',
       '종합전술시험',
@@ -3021,7 +3023,8 @@ for (const width of [390, 1280]) {
     await expect(row.locator('.portrait')).toHaveCount(2);
     await expect(row.locator('.portrait').first()).toContainText('후보학생하나');
     await expect(row.locator('.portrait').first()).toContainText('한정');
-    await expect(row.locator('.portrait-badge')).toHaveCount(0);
+    // No New sticker: every candidate is a rerun.
+    await expect(row.locator('.pickup-new')).toHaveCount(0);
     const lane = page.locator('.future-lane').nth(1);
     await expect(lane.locator('.future-lane-name')).toHaveText('모집');
     await expect(lane.locator('.future-bar')).toHaveCount(1);
