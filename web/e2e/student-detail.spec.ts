@@ -782,3 +782,104 @@ test('a school with no emblem shows its names only', async ({ page }) => {
   await expect(row.locator('b')).toBeVisible();
   await expect(main(page).locator('.school-emblem')).toHaveCount(0);
 });
+
+// User 2026-12-26: "팝업 띄워서 화면 전체로 볼 수 있는 기능 필요" (68.22, "B 학교 색 바탕").
+const pageFrame = (page: Page) => page.locator('.sd-pictures > .sd-zoom');
+const artWindow = (page: Page) => page.getByRole('dialog', { name: '가나(크리스마스) 전신 그림' });
+
+for (const [width, height, wide, tall] of [
+  [390, 844, 358, 812],
+  [1440, 900, 1392, 852],
+  [1920, 1080, 1872, 1032],
+]) {
+  test(`크게 보기 at ${width}: ${wide} × ${tall}, by the button, a press and Enter`, async ({
+    page,
+  }, info) => {
+    await serve(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/students/96010');
+    const frame = pageFrame(page);
+    await expect(frame.locator('img')).toBeVisible();
+    const opener = frame.getByRole('button', { name: '크게 보기' });
+    const dialog = artWindow(page);
+    const inner = dialog.locator('.sd-zoom');
+
+    await opener.click();
+    await expect(inner).toBeFocused();
+    const box = await dialog.boundingBox();
+    expect([Math.round(box?.width ?? 0), Math.round(box?.height ?? 0)]).toEqual([wide, tall]);
+    // The school's ground, the picture with 32px of room, no second opener.
+    const ground = (e: Element) => getComputedStyle(e).backgroundImage;
+    expect(await inner.evaluate(ground)).toBe(await frame.evaluate(ground));
+    await expect(inner.locator('img')).toBeVisible();
+    await expect
+      .poll(() =>
+        inner.locator('img').evaluate((e) => {
+          const outer = (e.parentElement as HTMLElement).getBoundingClientRect();
+          const drawn = e.getBoundingClientRect();
+          return Math.round(Math.min(drawn.top - outer.top, outer.bottom - drawn.bottom));
+        }),
+      )
+      .toBeGreaterThanOrEqual(32);
+    await expect(dialog.getByRole('button', { name: '크게 보기' })).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await inner.click({ position: { x: 40, y: 40 } });
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    expect(await sideways(page)).toBe(0);
+    expect(await seriousViolations(page)).toEqual([]);
+    await shot(page, info, `art-window-${width}`);
+    await dialog.getByRole('button', { name: '닫기' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await frame.click({ position: { x: 60, y: 60 } });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(frame).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(dialog).toHaveCount(0);
+    await expect(frame).toBeFocused();
+
+    const at = await frame.boundingBox();
+    if (!at) throw new Error('no frame');
+    await page.mouse.move(at.x + 60, at.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 90, at.y + 90, { steps: 3 });
+    await page.mouse.up();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
+
+test('the art window keeps its borders in forced colours', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Chromium is what emulates forced colours in full');
+  await serve(page);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/students/96010');
+  await pageFrame(page).getByRole('button', { name: '크게 보기' }).click();
+  const dialog = artWindow(page);
+  for (const each of [
+    dialog,
+    dialog.getByRole('button', { name: '닫기' }),
+    dialog.getByRole('button', { name: '확대' }),
+  ]) {
+    const [style, color] = await each.evaluate((e) => [
+      getComputedStyle(e).borderTopStyle,
+      getComputedStyle(e).borderTopColor,
+    ]);
+    expect(style).toBe('solid');
+    expect(color).not.toBe('rgba(0, 0, 0, 0)');
+  }
+});
+
+test('a student with no full-body picture has no 크게 보기', async ({ page }) => {
+  await serve(page);
+  await page.goto('/students/96001');
+  await expect(pageFrame(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: '크게 보기' })).toHaveCount(0);
+  await pageFrame(page).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
