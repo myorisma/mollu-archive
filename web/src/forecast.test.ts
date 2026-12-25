@@ -264,9 +264,13 @@ describe('the name line', () => {
   });
 
   it('names a 리콜렉트·앙코르 run by its mode, the kind alone without one (plan 4.8)', () => {
-    const run = item({ kind: 'recollect', recollect: { mode: 'encore' }, students: [student(1, '가')] });
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'encore' },
+      students: [student(1, '가')],
+    });
     expect(kindOnly(run)).toBe(false);
-    expect(shortName(run)).toBe('앙코르');
+    expect(shortName(run)).toBe('앙코르 모집');
     expect(kindOnly(item({ kind: 'recollect' }))).toBe(true);
     expect(shortName(item({ kind: 'recollect' }))).toBe('리콜렉트·앙코르');
   });
@@ -304,10 +308,11 @@ describe('timeline (43.5 item 5)', () => {
     expect(span).toEqual({ from: '11월 30일', to: '1월 24일' });
   });
 
-  it('lays the bars in five lanes, clipped to the weeks; a fallback line has none', () => {
+  it('lays the bars in six lanes, clipped to the weeks; a fallback line has none', () => {
     const { lanes } = timeline(sampleForecast().items, NOW);
     expect(lanes.map((lane) => [lane.label, lane.bars.map((bar) => bar.item.kind)])).toEqual([
       ['이벤트', ['event', 'event', 'event']],
+      ['모집', []],
       // The sample's main story came out on 11-24, before the span: no mark (2026-12-22).
       ['메인 스토리', []],
       ['총력전·대결전', ['total_assault', 'grand_assault']],
@@ -342,12 +347,14 @@ describe('timeline (43.5 item 5)', () => {
     );
     expect(lanes.map((lane) => lane.label)).toEqual([
       '이벤트',
+      '모집',
       '메인 스토리',
       '총력전·대결전',
       '종합전술시험',
       '제약해제결전',
     ]);
     expect(lanes.map((lane) => lane.bars.map((bar) => bar.item.kind))).toEqual([
+      [],
       [],
       [],
       [],
@@ -363,6 +370,34 @@ describe('timeline (43.5 item 5)', () => {
     expect(lanes.flatMap((lane) => lane.bars).some((bar) => bar.item.kind === 'pickup')).toBe(
       false,
     );
+  });
+
+  it('draws a 리콜렉트·앙코르 run as one bar in the 모집 lane under 이벤트 (user 2026-12-25 "「모집」 줄 추가")', () => {
+    const run = item({
+      kind: 'recollect',
+      recollect: { mode: 'recollect' },
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(1, '가')],
+    });
+    const pickup = item({
+      kind: 'pickup',
+      startsAt: '2026-12-08T02:00:00Z',
+      endsAt: '2026-12-15T01:59:00Z',
+      students: [student(2, '나')],
+    });
+    const { lanes } = timeline([run, pickup], NOW);
+    expect(lanes.map((lane) => lane.label)).toEqual([
+      '이벤트',
+      '모집',
+      '메인 스토리',
+      '총력전·대결전',
+      '종합전술시험',
+      '제약해제결전',
+    ]);
+    expect(lanes[1].bars.map((bar) => bar.item)).toEqual([run]);
+    expect(lanes.flatMap((lane) => lane.bars)).toHaveLength(1);
+    expect(timeline([pickup], NOW).lanes[1].bars).toEqual([]);
   });
 
   it('stacks a 총력전 and a 대결전 that run at once in two sub-rows of their one lane', () => {

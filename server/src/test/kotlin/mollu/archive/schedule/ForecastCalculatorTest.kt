@@ -1547,9 +1547,19 @@ class ForecastCalculatorTest {
         val runs = result.items.filter { it.kind == ScheduleKind.RECOLLECT }
         assertEquals(
             listOf(
-                listOf(ForecastGroup.ONGOING, ForecastState.CONFIRMED, kst("2026-12-20T11:00"), RecollectMode.RECOLLECT),
+                listOf(
+                    ForecastGroup.ONGOING,
+                    ForecastState.CONFIRMED,
+                    kst("2026-12-20T11:00"),
+                    RecollectMode.RECOLLECT,
+                ),
                 listOf(ForecastGroup.UPCOMING, ForecastState.FORECAST, kst("2027-01-09T11:00"), RecollectMode.ENCORE),
-                listOf(ForecastGroup.UPCOMING, ForecastState.FORECAST, kst("2027-02-09T11:00"), RecollectMode.RECOLLECT),
+                listOf(
+                    ForecastGroup.UPCOMING,
+                    ForecastState.FORECAST,
+                    kst("2027-02-09T11:00"),
+                    RecollectMode.RECOLLECT,
+                ),
             ),
             runs.map { listOf(it.group, it.state, it.span!!.start, (it.details as RecollectDetails).mode) },
         )
@@ -1607,8 +1617,9 @@ class ForecastCalculatorTest {
                     ),
                 globalObservations =
                     listOf(
-                        // 12-05 → 03-15: 100 days.
-                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 601), "2027-03-15T11:00", days = 14),
+                        // 12-05 → 03-15: 100 days. It ends before the run (not shown, as ended), so
+                        // the run, which drops only the records it overlaps, keeps it as 601's pair.
+                        observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 601), "2027-03-15T11:00", days = 7),
                         // SchaleDB's view of the run below: a pickup of every candidate. As a pickup,
                         // 601 would pair with Japan's 01-20 (64 days, 36 off) and lose its forecast.
                         observation(Region.GLOBAL, pickup(PickupRunType.RERUN, 601, 602), "2027-03-25T11:00", days = 7),
@@ -1619,10 +1630,31 @@ class ForecastCalculatorTest {
 
         assertEquals(
             listOf(
-                listOf(ScheduleKind.PICKUP, ForecastState.CONFIRMED, kst("2027-03-15T11:00"), listOf(601)),
                 listOf(ScheduleKind.RECOLLECT, ForecastState.CONFIRMED, kst("2027-03-25T11:00"), listOf(601, 602)),
                 // 601's next Japan pickup: 01-20 + 100 days = 04-30.
                 listOf(ScheduleKind.PICKUP, ForecastState.FORECAST, kst("2027-04-30T11:00"), listOf(601)),
+            ),
+            result.items.map { listOf(it.kind, it.state, it.span!!.start, it.students.map { s -> s.studentId }) },
+        )
+    }
+
+    @Test
+    fun `a Japan 리콜렉트 entry takes its candidates off the Japan pickup record, and the other students stay`() {
+        val result =
+            calculate(
+                now = kst("2027-01-02T12:00"),
+                events = borrowedLag100(),
+                firstRecordDay = LocalDate.parse("2026-12-01"),
+                jpObservations =
+                    listOf(observation(Region.JP, pickup(PickupRunType.RERUN, 601, 602, 603), "2026-12-30T11:00", days = 7)),
+                entries = listOf(jpEntry(recollect(RecollectMode.RECOLLECT, 601, 602), "2026-12-30T11:00")),
+            )
+
+        // 12-30 + 100 days = 04-09, for both.
+        assertEquals(
+            listOf(
+                listOf(ScheduleKind.PICKUP, ForecastState.FORECAST, kst("2027-04-09T11:00"), listOf(603)),
+                listOf(ScheduleKind.RECOLLECT, ForecastState.FORECAST, kst("2027-04-09T11:00"), listOf(601, 602)),
             ),
             result.items.map { listOf(it.kind, it.state, it.span!!.start, it.students.map { s -> s.studentId }) },
         )
@@ -1719,7 +1751,11 @@ class ForecastCalculatorTest {
     ) = entry(
         details,
         start,
-        LocalDateTime.parse(start).plusDays(7).minusMinutes(1).toString(),
+        LocalDateTime
+            .parse(start)
+            .plusDays(7)
+            .minusMinutes(1)
+            .toString(),
         region = EntryRegion.JP,
         url = JP_NOTICE,
     )

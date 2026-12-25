@@ -137,7 +137,10 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
         students: [student(7, '후보')],
       });
     expect(
-      homePickups([run('ongoing', '2026-12-15T02:00:00Z'), run('upcoming', '2026-12-20T02:00:00Z')], now),
+      homePickups(
+        [run('ongoing', '2026-12-15T02:00:00Z'), run('upcoming', '2026-12-20T02:00:00Z')],
+        now,
+      ),
     ).toEqual({ current: [], next: [] });
   });
 

@@ -7,8 +7,11 @@ import { barLabel, kindTone, markLabel, shortName, timeline } from '../forecast'
 
 type Props = { items: ForecastItem[]; now: Date };
 
+/** A bar's colour: its kind's, a 리콜렉트·앙코르 run in the pickup amber (design standard 80.6). */
+const barTone = (kind: ForecastItem['kind']) => (kind === 'recollect' ? 'pickup' : kindTone(kind));
+
 /**
- * "8주 일정" with its span on the right, in a --paper box: five lanes (이벤트, 메인 스토리, 총력전·대결전, 종합전술시험, 제약해제결전; names in a sticky column),
+ * "8주 일정" with its span on the right, in a --paper box: six lanes (이벤트, 모집 (리콜렉트·앙코르 only), 메인 스토리, 총력전·대결전, 종합전술시험, 제약해제결전; names in a sticky column),
  * the weeks as columns headed by their Monday (the month at a month's first week), the bars with
  * the item's name (and its kind and dates for a screen reader; one that began before the span is
  * drawn from the first day with a "‹"; each label stays right of the lane names while it scrolls).
@@ -85,7 +88,7 @@ export function FutureTimeline({ items, now }: Props) {
                     <span
                       // biome-ignore lint/suspicious/noArrayIndexKey: the bars never move while the screen is open
                       key={index}
-                      className={`future-bar k-${kindTone(each.item.kind)}${each.item.state === 'forecast' ? ' is-forecast' : ''}${each.before ? ' is-before' : ''}${each.after ? ' is-after' : ''}`}
+                      className={`future-bar k-${barTone(each.item.kind)}${each.item.state === 'forecast' ? ' is-forecast' : ''}${each.before ? ' is-before' : ''}${each.after ? ' is-after' : ''}`}
                       style={
                         {
                           left: `${each.from * 100}%`,

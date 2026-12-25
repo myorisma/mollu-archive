@@ -2984,10 +2984,10 @@ for (const width of [390, 320]) {
 }
 
 // Plan 4.8: a 리콜렉트·앙코르 run is its own plain row on the 미래시 (the kind, the period, the
-// candidates with no band word), never a bar of the 8주 일정 and never in the home's 픽업 학생.
-// Its look is design's proposal, later.
+// candidates with no band word), one bar in the 8주 일정's 모집 lane (user 2026-12-25 "「모집」 줄
+// 추가"), and not in the home's 픽업 학생. Its row and home look wait for design standard 80.6.
 for (const width of [390, 1280]) {
-  test(`at ${width} a 리콜렉트 run is its own 미래시 row, with no bar and not in the home's pickups`, async ({
+  test(`at ${width} a 리콜렉트 run is its own 미래시 row and a 모집 bar, not in the home's pickups`, async ({
     page,
   }) => {
     const forecast = sampleForecast();
@@ -3019,7 +3019,10 @@ for (const width of [390, 1280]) {
     await expect(row.locator('.portrait-badge')).toHaveCount(0);
     await expect(row.locator('.portrait').first()).toContainText('후보학생하나');
     await expect(page.locator('.future-htl')).not.toContainText('후보학생');
-    await expect(page.locator('.future-htl')).not.toContainText('리콜렉트');
+    const lane = page.locator('.future-lane').nth(1);
+    await expect(lane.locator('.future-lane-name')).toHaveText('모집');
+    await expect(lane.locator('.future-bar')).toHaveCount(1);
+    await expect(lane.locator('.future-bar')).toContainText('리콜렉트');
     await expectFits(page, width, `the 미래시 at ${width} with a 리콜렉트 run`);
 
     await page.goto('/');

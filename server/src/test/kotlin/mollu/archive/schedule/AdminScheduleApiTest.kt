@@ -485,7 +485,10 @@ class AdminScheduleApiTest : TacticDbTest() {
         val entry = answer["notice"]["entries"][0]
         assertEquals("recollect", entry["mode"].asString())
         assertEquals(listOf(20001, 10001), entry["studentIds"].items().map { it.asInt() })
-        assertEquals(setOf("학생10001", "학생20001"), answer["names"]["students"].items().map { it["name"].asString() }.toSet())
+        assertEquals(
+            setOf("학생10001", "학생20001"),
+            answer["names"]["students"].items().map { it["name"].asString() }.toSet(),
+        )
 
         save(draft(KR_URL, entries = listOf(run("recollect", "20001,10001")))).andExpect { status { isOk() } }
         save(draft(JP_URL, region = "\"jp\"", entries = listOf(run("encore", "10001")))).andExpect { status { isOk() } }
@@ -513,7 +516,11 @@ class AdminScheduleApiTest : TacticDbTest() {
                     draft(
                         KR_URL,
                         entries =
-                            listOf(run("recollect", "10001", end = "null"), run("encore", ""), run("encore", "10001,10001,999")),
+                            listOf(
+                                run("recollect", "10001", end = "null"),
+                                run("encore", ""),
+                                run("encore", "10001,10001,999"),
+                            ),
                     ),
                 ),
             ),

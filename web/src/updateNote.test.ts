@@ -80,13 +80,24 @@ describe('noteBody (direction.md 71.6)', () => {
     const start = '2026-12-30T11:00+09:00';
     const body = noteBody(
       notice([
-        { kind: 'recollect', startsAt: start, endsAt: '2027-01-06T10:59+09:00', mode: 'recollect', studentIds: [2, 1] },
+        {
+          kind: 'recollect',
+          startsAt: start,
+          endsAt: '2027-01-06T10:59+09:00',
+          mode: 'recollect',
+          studentIds: [2, 1],
+        },
         { kind: 'pickup', startsAt: start, studentIds: [1], runType: 'rerun' },
       ]),
       NOW,
     );
     expect(
-      body.groups[0].rows.map((row) => [row.word, row.run, row.name, row.students.map((each) => each.name)]),
+      body.groups[0].rows.map((row) => [
+        row.word,
+        row.run,
+        row.name,
+        row.students.map((each) => each.name),
+      ]),
     ).toEqual([
       ['픽업', '복각', null, ['가짜학생']],
       ['리콜렉트·앙코르', null, '리콜렉트', ['학생 2', '가짜학생']],

@@ -156,7 +156,11 @@ function row(entry: ScheduleEntry, item: UpdateNewsItem, index: number, year: nu
         students: students(entry.studentIds),
       };
     case 'recollect':
-      return { ...base, name: RECOLLECT_MODE_LABELS[entry.mode], students: students(entry.studentIds) };
+      return {
+        ...base,
+        name: RECOLLECT_MODE_LABELS[entry.mode],
+        students: students(entry.studentIds),
+      };
     case 'tactical_challenge':
       return { ...base, name: `시즌 ${entry.season}` };
     case 'other':

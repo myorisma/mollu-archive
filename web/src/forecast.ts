@@ -6,6 +6,7 @@ import type {
   ForecastPickup,
   ForecastStudent,
   HomeBirthday,
+  RecollectMode,
   Terrain,
 } from './api';
 import type { BandBoss } from './components/tactic/ArtBand';
@@ -431,8 +432,8 @@ export function kindTone(kind: ForecastItem['kind']): string {
 }
 
 /**
- * The five lanes of the 8-week timeline (direction.md 43.5 item 5), in the user's order, with the
- * kinds each draws as bars (user requests 2026-12-22 and 2026-12-23): 총력전 and 대결전 share a lane,
+ * The six lanes of the 8-week timeline (direction.md 43.5 item 5), in the user's order, with the
+ * kinds each draws as bars (user requests 2026-12-22, 2026-12-23 and 2026-12-25): 총력전 and 대결전 share a lane,
  * each bar keeping its own colour; the main story lane has only release marks (it has no end). No
  * 기타 lane: a kind with no lane (a pickup, a 기타 row) draws no bar and stays in the list.
  */
@@ -442,6 +443,8 @@ export const LANES: readonly {
   kinds: readonly ForecastItem['kind'][];
 }[] = [
   { key: 'event', label: '이벤트', kinds: ['event'] },
+  // 리콜렉트·앙코르 runs only; a pickup still has no bar (user 2026-12-25 "「모집」 줄 추가").
+  { key: 'recruit', label: '모집', kinds: ['recollect'] },
   { key: 'story', label: KIND_LABELS.main_story, kinds: [] },
   { key: 'raid', label: '총력전·대결전', kinds: ['total_assault', 'grand_assault'] },
   { key: 'drill', label: KIND_LABELS.time_attack, kinds: ['time_attack'] },
@@ -628,7 +631,7 @@ export function shortName(item: ForecastItem): string {
         ? item.students.map(studentName).join(' · ')
         : KIND_LABELS.pickup;
     case 'recollect':
-      return item.recollect ? RECOLLECT_MODE_LABELS[item.recollect.mode] : KIND_LABELS.recollect;
+      return item.recollect ? recollectTitle(item.recollect.mode) : KIND_LABELS.recollect;
     case 'time_attack':
       return item.timeAttack ? DRILL_NAMES[item.timeAttack.dungeonType] : KIND_LABELS.time_attack;
     case 'other':
@@ -639,6 +642,11 @@ export function shortName(item: ForecastItem): string {
     case 'campaign':
       return KIND_LABELS[item.kind];
   }
+}
+
+/** A 리콜렉트·앙코르 run's title, from its mode (plan 4.8): 「리콜렉트 모집」, 「앙코르 모집」. */
+export function recollectTitle(mode: RecollectMode): string {
+  return `${RECOLLECT_MODE_LABELS[mode]} 모집`;
 }
 
 /** What a bar says to a screen reader besides its name: the kind and the dates (colour is not the only carrier). */
