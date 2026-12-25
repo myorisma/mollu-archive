@@ -653,6 +653,39 @@ for (const theme of THEMES) {
   }
 }
 
+// 74.4: at 320 a long row breaks between links, and the first link of every line, the wrapped
+// ones too, puts its mark under the owner's name.
+test('74.4 at 320: the first mark of every line lines up with the name', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 1000 });
+  await page.route('**/images/brand/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: route.request().url().includes('youtube') ? MARK_YT : MARK_X,
+    }),
+  );
+  await open(page, { ...home(8, 'none'), officialMarks: MARKS }, tactical(true));
+  const panel = page.getByRole('region', { name: '공식 링크' });
+  await expect(panel.locator('img:visible')).toHaveCount(5);
+  const owners = await panel.locator('.home-links-owner').evaluateAll((elements) =>
+    elements.map((owner) => {
+      const name = owner.querySelector('.home-links-name')?.getBoundingClientRect().left ?? NaN;
+      const lines = new Map<number, number>();
+      for (const link of owner.querySelectorAll('a')) {
+        const mark = [...link.querySelectorAll('img, svg')].find(
+          (each) => each.getBoundingClientRect().width > 0,
+        );
+        const top = Math.round(link.getBoundingClientRect().top);
+        if (mark && !lines.has(top)) lines.set(top, mark.getBoundingClientRect().left);
+      }
+      return { name, lines: [...lines.values()] };
+    }),
+  );
+  // The 한국 블루 아카이브 row (X, 유튜브, 넥슨 커뮤니티) does not fit on one line at 320.
+  expect(owners[0]?.lines.length ?? 0).toBeGreaterThan(1);
+  for (const owner of owners)
+    for (const left of owner.lines) expect(Math.abs(left - owner.name)).toBeLessThanOrEqual(1);
+});
+
 // 74.4: the switch is the panel's own width at 28rem, not the window's.
 test('74.4: the panel turns two columns at 28rem of its own width', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 });
