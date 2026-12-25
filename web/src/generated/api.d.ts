@@ -1954,6 +1954,7 @@ export interface components {
                 [key: string]: string | null;
             };
             spec: components["schemas"]["SpecIcons"];
+            stackHelp: components["schemas"]["StackHelpIcons"];
             startSkill: components["schemas"]["StartSkillIcons"];
             tacticRole: components["schemas"]["TacticRoleIcons"];
             terrain: components["schemas"]["TerrainIcons"];
@@ -2794,6 +2795,12 @@ export interface components {
         SpecIcons: {
             star?: string | null;
             weaponStar?: string | null;
+        };
+        StackHelpIcons: {
+            limited?: string | null;
+            limitedNarrow?: string | null;
+            normal?: string | null;
+            normalNarrow?: string | null;
         };
         StackPrefill: {
             /** Format: int64 */
