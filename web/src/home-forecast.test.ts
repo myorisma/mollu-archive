@@ -125,6 +125,29 @@ describe('the home panels (direction.md 62, home plan 2)', () => {
     expect(current.map((group) => group.students[0].id)).toEqual([4, 1, 3, 2]);
   });
 
+  // Plan 4.8 and design's 리콜렉트 sheet: a run is its own pickup group, titled from its mode.
+  it('makes a 리콜렉트 run its own pickup group, running or next', () => {
+    const run = (group: 'ongoing' | 'upcoming', startsAt: string) =>
+      item({
+        group,
+        kind: 'recollect',
+        startsAt,
+        endsAt: '2026-12-30T02:00:00Z',
+        recollect: { mode: 'encore' },
+        students: [student(7, '후보')],
+      });
+    const { current, next } = homePickups(
+      [run('ongoing', '2026-12-15T02:00:00Z'), run('upcoming', '2026-12-20T02:00:00Z')],
+      now,
+    );
+    expect(
+      current.map((group) => [group.recollect, group.eventName, group.students[0].id]),
+    ).toEqual([['encore', null, 7]]);
+    expect(next.map((group) => [group.recollect, group.startsAt])).toEqual([
+      ['encore', '2026-12-20T02:00:00Z'],
+    ]);
+  });
+
   it('keeps a late forecast pickup out of 현재 픽업: next, with the late line and no count', () => {
     // The server keeps a forecast whose predicted start has passed as upcoming and late.
     const late = item({

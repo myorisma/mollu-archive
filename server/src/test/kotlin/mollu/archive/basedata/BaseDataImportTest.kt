@@ -444,6 +444,7 @@ class BaseDataImportTest : BaseDataDbTest() {
                     files.localization,
                     files.items,
                     files.equipment,
+                    files.enemies,
                 )
             }
 

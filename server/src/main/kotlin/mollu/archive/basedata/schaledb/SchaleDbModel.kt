@@ -33,6 +33,8 @@ class SchaleDbFiles(
     val items: OptionalFile,
     /** `equipment.min.json`: the equipment tiers of the student detail (Step 12 plan A4.2). */
     val equipment: OptionalFile,
+    /** `enemies.min.json`: the enemy stats behind the boss stats (spec 11.2 "Enemy stats from SchaleDB"). */
+    val enemies: OptionalFile,
 )
 
 /** A file the run can do without. */
@@ -84,6 +86,56 @@ data class SchaleDbData(
     val clubsRead: Boolean = true,
     /** `raids.min.json` gave usable `RaidSkills`, so the import writes the boss skills; else the stored ones stay. */
     val bossSkillsRead: Boolean = true,
+    /**
+     * The raid enemies' stats ([SchaleDbEnemyParser]); null when `enemies.min.json` could not be
+     * used, and the stored ones stay ([schedule] carries it as a problem, an ERROR line).
+     */
+    val enemyStats: SchaleDbEnemyStats? = null,
+)
+
+/** What the boss stats are computed from (spec 11.2 "Enemy stats from SchaleDB"). */
+data class SchaleDbEnemyStats(
+    /** Only the enemies some `Raid[].EnemyList` names, by ID. */
+    val enemies: List<SchaleDbEnemy>,
+    val raidEnemies: List<SchaleDbRaidEnemy>,
+    val extraStats: List<SchaleDbEnemyExtraStat>,
+    /** Enemies a raid lists that the file lacks or whose stats could not be read; their links stay. */
+    val droppedEnemies: Int = 0,
+)
+
+/** One enemy's stats at level 1 and 100, as SchaleDB gives them. No name, no icon. */
+data class SchaleDbEnemy(
+    val id: Int,
+    /** `Rank`: `Boss`, `Summoned`, …; null when absent. */
+    val rank: String?,
+    /** `StatLevelUpType`; null when absent (the standard growth). */
+    val statLevelUpType: String?,
+    val hpLv1: Long,
+    val hpLv100: Long,
+    val attackLv1: Long,
+    val attackLv100: Long,
+    val defenseLv1: Long,
+    val defenseLv100: Long,
+)
+
+/** `Raid[].EnemyList[difficulty][position]`; [raidId] is `Raid.Id`, difficulty 0 Normal. */
+data class SchaleDbRaidEnemy(
+    val raidId: Int,
+    val difficulty: Int,
+    val position: Int,
+    val enemyId: Int,
+)
+
+/** `Raid[].EnemyExtraStats[enemyId][position]`, as given: not applied to the stats. */
+data class SchaleDbEnemyExtraStat(
+    val raidId: Int,
+    val enemyId: Int,
+    val position: Int,
+    val stat: String,
+    val amount: Long,
+    val difficultyFrom: Int?,
+    val difficultyTo: Int?,
+    val labelStacks: Int?,
 )
 
 /**

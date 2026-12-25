@@ -3,6 +3,7 @@ import type {
   BossAttackType,
   CampaignArea,
   DungeonType,
+  RecollectMode,
   ScheduleKind,
   Season,
   Student,
@@ -56,10 +57,17 @@ export const KIND_LABELS: Record<ScheduleKind, string> = {
   grand_assault: '대결전',
   multi_floor_raid: '제약해제결전',
   pickup: '픽업',
+  recollect: '리콜렉트·앙코르',
   tactical_challenge: '전술 대회',
   maintenance: '점검',
   campaign: '캠페인',
   other: '기타',
+};
+
+/** A 리콜렉트·앙코르 run's recruitment (plan 4.8; the domain's screen names). */
+export const RECOLLECT_MODE_LABELS: Record<RecollectMode, string> = {
+  recollect: '리콜렉트',
+  encore: '앙코르',
 };
 
 /** A campaign's area, as the campaign notices name it (spec 4.1 v1.283). */

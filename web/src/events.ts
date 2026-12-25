@@ -1,8 +1,9 @@
 import type { EventCurrency, EventItem, EventPeriod, EventRun, ForecastItem } from './api';
 import { dayLabel, seoulYear, studentName } from './forecast';
 
-// 이벤트 스토리 (`/stories/events`, direction.md 90): the list's cards by the Korean dates, the
-// event page's run lines and its bonus lists. Pure, so the tests check it by hand.
+// 이벤트 스토리 (`/stories/events`, direction.md 90): the list's one card per event in 진행 중,
+// 예정 or 지난 이벤트, newest first by the run that put it there, the event page's run lines and
+// its bonus lists. Pure, so the tests check it by hand.
 
 export const EVENTS_PATH = '/stories/events';
 export const eventPath = (eventId: number) => `${EVENTS_PATH}/${eventId}`;
@@ -18,22 +19,20 @@ export function eventTitle(event: Pick<EventItem, 'eventId' | 'name'>): string {
 export type CardState = 'now' | 'soon' | 'past';
 
 /**
- * One card of the list (90.1 "One card per run"): the run, its section by the Korean dates, and
- * for a Japan-only run the 미래시's predicted Korean period, if it has one.
+ * One card of the list (90.1, from 2026-12-25): one per event, its section, the time it sorts by
+ * and its one tag, 「예정」 or 「상시 개방」.
  */
 export type EventCard = {
   event: EventItem;
-  run: EventRun;
   state: CardState;
-  predicted: EventPeriod | null;
+  tag: 'soon' | 'permanent' | null;
+  sortsAt: number;
 };
 
 const time = (value: string) => Date.parse(value);
 
-function stateOf(period: EventPeriod, now: number): CardState {
-  if (time(period.startsAt) > now) return 'soon';
-  return !period.endsAt || now < time(period.endsAt) ? 'now' : 'past';
-}
+const isOpen = (period: EventPeriod, now: number) =>
+  time(period.startsAt) <= now && (!period.endsAt || now < time(period.endsAt));
 
 /**
  * The 미래시's predicted Korean period of a Japan-only run: its event item in the forecast state,
@@ -58,18 +57,44 @@ function predictedRun(
   return item?.startsAt ? { startsAt: item.startsAt, endsAt: item.endsAt ?? null } : null;
 }
 
-/** The time a 예정 card sorts by: the Korean start, else the predicted one, else the Japan one. */
-function soonKey(card: EventCard): number {
-  const start = card.run.global?.startsAt ?? card.predicted?.startsAt ?? card.run.jp?.startsAt;
-  return start ? time(start) : Number.POSITIVE_INFINITY;
+/** A coming run's start: the Korean one, else the 미래시's predicted one, else the Japan one. */
+function comingStart(event: EventItem, run: EventRun, forecast: readonly ForecastItem[]): number {
+  const start = run.global?.startsAt ?? predictedRun(event, run, forecast)?.startsAt;
+  return time(start ?? run.jp?.startsAt ?? '');
 }
 
-const koreanStart = (card: EventCard) =>
-  card.run.global ? time(card.run.global.startsAt) : Number.NEGATIVE_INFINITY;
+/** The section and sort time of an event, the first that fits (90.1), or null with no dates. */
+function placeOf(
+  event: EventItem,
+  forecast: readonly ForecastItem[],
+  now: number,
+): Pick<EventCard, 'state' | 'sortsAt'> | null {
+  // 상시 개방 never decides the section or the order: only a first run or a rerun does.
+  const runs = event.runs.filter((run) => run.runType !== 'permanent');
+  const korean = runs.flatMap((run) => (run.global ? [run.global] : []));
+  const running = korean.filter((period) => isOpen(period, now));
+  if (running.length > 0)
+    return { state: 'now', sortsAt: Math.max(...running.map((p) => time(p.startsAt))) };
+  // Coming: a Korean start ahead, or a run seen only in Japan; the next of them sorts the card.
+  const coming = runs
+    .filter((run) => (run.global ? time(run.global.startsAt) > now : run.jp))
+    .map((run) => comingStart(event, run, forecast))
+    .filter((start) => !Number.isNaN(start));
+  if (coming.length > 0) return { state: 'soon', sortsAt: Math.min(...coming) };
+  // With no first run or rerun in Korea, the permanent opening dates the card. One not open yet is
+  // 예정, as a run not yet in Korea is (AI pick, review of code PR 521).
+  const starts = (korean.length > 0 ? korean : event.runs.flatMap((r) => r.global ?? []))
+    .map((period) => time(period.startsAt))
+    .filter((start) => !Number.isNaN(start));
+  if (starts.length === 0) return null;
+  if (korean.length === 0 && Math.min(...starts) > now)
+    return { state: 'soon', sortsAt: Math.min(...starts) };
+  return { state: 'past', sortsAt: Math.max(...starts) };
+}
 
 /**
- * The list's three sections (90.1): 진행 중 and 지난 이벤트 newest Korean start first, 예정 soonest
- * first. A run not yet in Korea is 예정 with its Japan dates; a run with neither period is left out.
+ * The list's three sections (90.1, from 2026-12-25): one card per event in the first section that
+ * fits, 진행 중, 예정, then 지난 이벤트, each newest first. An event with no dates is left out.
  */
 export function eventCards(
   events: readonly EventItem[],
@@ -79,26 +104,17 @@ export function eventCards(
   const today = now.getTime();
   const cards: EventCard[] = [];
   for (const event of events) {
-    for (const run of event.runs) {
-      if (run.global)
-        cards.push({ event, run, state: stateOf(run.global, today), predicted: null });
-      else if (run.jp)
-        cards.push({ event, run, state: 'soon', predicted: predictedRun(event, run, forecast) });
-    }
+    const place = placeOf(event, forecast, today);
+    if (!place) continue;
+    const permanent = event.runs.some(
+      (run) => run.runType === 'permanent' && run.global && isOpen(run.global, today),
+    );
+    const tag = place.state === 'soon' ? 'soon' : permanent ? 'permanent' : null;
+    cards.push({ event, ...place, tag });
   }
-  const newest = (a: EventCard, b: EventCard) => koreanStart(b) - koreanStart(a);
-  return {
-    now: cards.filter((card) => card.state === 'now').sort(newest),
-    soon: cards.filter((card) => card.state === 'soon').sort((a, b) => soonKey(a) - soonKey(b)),
-    past: cards.filter((card) => card.state === 'past').sort(newest),
-  };
-}
-
-/** "12월 9일 ~ 12월 23일" (90.1): the year only off [year]; the end's year only off the start's. */
-export function periodLabel(period: EventPeriod, year: number): string {
-  const start = dayLabel(period.startsAt, year);
-  if (!period.endsAt) return `${start}부터`;
-  return `${start} ~ ${dayLabel(period.endsAt, seoulYear(new Date(period.startsAt)))}`;
+  const newest = (a: EventCard, b: EventCard) => b.sortsAt - a.sortsAt;
+  const section = (state: CardState) => cards.filter((card) => card.state === state).sort(newest);
+  return { now: section('now'), soon: section('soon'), past: section('past') };
 }
 
 /** "2024년 3월 5일 ~ 3월 19일" (90.2): the start always with its year. */
@@ -118,13 +134,6 @@ export function bonusLabel(bonusBp: number): string {
 /** The currency's heading (90.5): its name, or "재화 {n}" in item ID order. */
 export function currencyTitle(currency: Pick<EventCurrency, 'name' | 'order'>): string {
   return currency.name?.trim() ? currency.name : `재화 ${currency.order}`;
-}
-
-/** The source line under a currency (90.3). */
-export function currencySource(currency: Pick<EventCurrency, 'region'>): string {
-  return currency.region === 'global'
-    ? 'SchaleDB 자료, 한국 서버 기준'
-    : 'SchaleDB 자료, 일본 서버 목록 기준';
 }
 
 export type BonusStudent = {
