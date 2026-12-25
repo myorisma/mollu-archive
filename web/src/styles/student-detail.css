@@ -1508,3 +1508,62 @@
     border-bottom-color: Highlight;
   }
 }
+
+/* 「크게 보기」 (68.22): at the frame's bottom left, level with the lowest zoom button. */
+.sd-zoom .sd-zoom-open {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 1;
+  gap: 6px;
+  min-width: 0;
+  padding-inline: var(--space-3);
+}
+
+.sd-zoom-open svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The large window: the screen less a margin, the head, then the frame on the rest. */
+.dialog.sd-art {
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 2 * var(--space-4));
+  max-width: none;
+  height: calc(100dvh - 2 * var(--space-4));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+
+@media (width >= 40rem) {
+  .dialog.sd-art {
+    width: calc(100% - 2 * var(--space-5));
+    height: calc(100dvh - 2 * var(--space-5));
+  }
+}
+
+.sd-art .dialog-head {
+  flex: none;
+}
+
+.dialog.sd-art .sd-zoom {
+  flex: 1;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding-block: var(--space-6);
+  border: 0;
+  border-radius: 0;
+}
+
+/* Inside, or the window's edge would cut the ring off. */
+.dialog.sd-art .sd-zoom:focus-visible {
+  outline-offset: -4px;
+}
