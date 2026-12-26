@@ -8,10 +8,7 @@ package mollu.archive.assets
  * in the repository.
  */
 object EventPictureHashes {
-    /**
-     * The in-game event banners. For an event with numbered banner variants, the first one.
-     * 811, 858, 863 and 866 have none: an official notice picture stands in, not 612×288.
-     */
+    /** The in-game event banners. For an event with numbered banner variants, the first one. */
     val BANNERS: Map<Int, String> =
         mapOf(
             701 to "2309e683b20d1f9520168c740cf48fac0c981ada1161c164e5db375a3de8ce3a",
@@ -25,7 +22,6 @@ object EventPictureHashes {
             808 to "22cae6169c0f9f1d1f4bc6b07402e60df3eef85ff2335d59174cef1dd26c21e0",
             809 to "6f163e1eedec6a1849e9fbc567338235c42096c7e6dfd236ab3d80405764a72b",
             810 to "f8e4058474ded48ea7d6e692aa2d16fc62b25c9aac1ce4350278a43c2eb6a87f",
-            811 to "26855635494ab241e1397130c877399370fb896b31d183936450f7e3ee8436da",
             812 to "057abddf23c0199764c2b31a1531c33bb5bfde3f9593219132a2a4cde5eb55af",
             813 to "71abdb541d7d5702b882d925f3778a7c909cca3dbf5bc0cb89deca6eff892680",
             814 to "e7ff1abd1f95949759f1c461c6d24d526f9b277ecf5dc7b26200ab33a3975685",
@@ -72,15 +68,12 @@ object EventPictureHashes {
             855 to "462bff1ca928fe563ab6008170cb6cf8267e31ec69ef4f517a51bb4228a1ced6",
             856 to "b84d073bcd0925a43dc01b603d484324f8ecdec7860aeb813d7fc6359682e509",
             857 to "ea61bc0fbd297ea0bc26e5b82ad640a79d396b1d76fa7b756326fee53cd14504",
-            858 to "e6fd7895237806e219b3053b3d1118e0cd3792c608a3163c064677940f685653",
             859 to "91d1ef029b411c19ea16ea102b518c2c36ce72dea4eac5662fbe6c8c2cd0b168",
             860 to "ff232e55cd3e8285839ca1c0c8ab841ca821922cefab8a9f171751828c1b425c",
             861 to "f4c99e1ce64d2f94f44f4a5443633ec8db5ab468ce82a768f033b7c01f59161d",
             862 to "52fba60125031ea76ffd609909fd7ce1351490a8a3a1ee667cfa992bb432d7b5",
-            863 to "fb4d6f43dc35eb8525d78d54dfed915e22a67f7e0680284dd310ecaf6a491feb",
             864 to "bb17a698ddb22a070782ef576ddf8ac8fb3f6b13d1fac7cd0c40784cffded6f7",
             865 to "4414e2a25fbf83d83c40f0d6902286e1503dc7bc7f12a869b7fa9b596988e441",
-            866 to "35d78ec118001f331d5ef66cee0477457157a8c7ee1ac0ccb9e7e7976ed92e3a",
         )
 
     /** The round event pictures. */
@@ -228,16 +221,36 @@ object EventPictureHashes {
 
     /**
      * The home's event key art (spec 11.1 v1.207), by the SHA-256 of the WebP the upload makes
-     * ([EventMainPicture]), each with the address of the official Korean notice it was taken from (the
-     * row's source). Each file is fetched only after the user's OK; an event without one shows its main
-     * picture.
+     * ([EventMainPicture]), each with the address of the official notice it was taken from (the row's
+     * source): Korean, or Japan for an event not yet in Korea (spec 11.1 "Key art"). Each file is
+     * fetched only after the user's OK; an event without one shows its main picture.
      */
     val KEY_ART: Map<Int, KeyArtPin> =
         mapOf(
+            811 to
+                KeyArtPin(
+                    sha256 = "9f582e6b3aeb71a91b6f3695132854a58cabd666d69571bf006db8ae07cd6ce5",
+                    noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1053&thread=1862616",
+                ),
             848 to
                 KeyArtPin(
                     sha256 = "943ed73bda5c97c6088b486b05d6d3656300072339e2f2bf99828b89a09397fe",
                     noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952",
+                ),
+            858 to
+                KeyArtPin(
+                    sha256 = "ddc61b43564403c2f8f670d06447ab91d7c828f62d40f3a68df6ac6fe4f44f5e",
+                    noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3536012",
+                ),
+            863 to
+                KeyArtPin(
+                    sha256 = "2bd7ac7992aeb9eefd70eba8aed8100fe530cceabac7907d0b1241d4c22a533c",
+                    noticeUrl = "https://bluearchive.jp/news/newsJump/702",
+                ),
+            866 to
+                KeyArtPin(
+                    sha256 = "6f08826e8292262164524904aae8ef256d4336e4fc93b71b01df650fb136d464",
+                    noticeUrl = "https://bluearchive.jp/news/newsJump/725",
                 ),
         )
 }
