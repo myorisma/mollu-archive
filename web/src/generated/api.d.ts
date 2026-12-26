@@ -2516,8 +2516,20 @@ export interface components {
             keyArtUrl?: string | null;
             name?: string | null;
         };
+        RecruitmentExchange: {
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            isNew: boolean;
+            name: string;
+        };
+        RecruitmentExchangeRequest: {
+            isNew?: boolean | null;
+            /** Format: int32 */
+            studentId: number;
+        };
         RecruitmentExchangesRequest: {
-            studentIds: number[];
+            students: components["schemas"]["RecruitmentExchangeRequest"][];
         };
         RecruitmentNewStudents: {
             added: components["schemas"]["MyStudent"][];
@@ -2526,12 +2538,13 @@ export interface components {
         RecruitmentPeriodExchanges: {
             canExchange: boolean;
             checkNeeded: boolean;
+            newStudents?: components["schemas"]["RecruitmentNewStudents"] | null;
             pickups: components["schemas"]["RecruitmentPickup"][];
             /** Format: int32 */
             points: number;
             /** Format: int32 */
             pointsLeft: number;
-            students: components["schemas"]["RecruitmentPickup"][];
+            students: components["schemas"]["RecruitmentExchange"][];
             warnings: components["schemas"]["RecruitmentWarning"][];
         };
         RecruitmentPeriodGems: {

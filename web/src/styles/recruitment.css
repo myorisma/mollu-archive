@@ -2085,14 +2085,6 @@
   gap: var(--space-2);
 }
 
-.rr-exchange-chip {
-  padding: 4px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  font-size: var(--size-sm);
-  font-weight: 700;
-}
-
 .rr-old-rule .rr-quiet {
   font-size: var(--size-2xs);
 }
@@ -2104,8 +2096,11 @@
   font-size: var(--size-xs);
 }
 
+/* One width in the form and the list (rule 21). */
 .rr-ask {
   display: grid;
+  box-sizing: border-box;
+  max-width: 40rem;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--line-strong);
@@ -2137,17 +2132,18 @@
   white-space: nowrap;
 }
 
+/* 추가 then 건너뛰기 on one row; the box and its note on their own rows below (design, 2026-12-26). */
 .rr-ask-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
   gap: var(--space-3);
 }
 
-.rr-ask-add {
+.rr-ask-auto {
   display: grid;
   justify-items: start;
   gap: var(--space-1);
+  margin-top: var(--space-1);
 }
 
 .rr-ask-note {

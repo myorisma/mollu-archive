@@ -275,7 +275,7 @@ export function StarPicks({
 }
 
 /** The pickup "New" sticker (55.3), or its words on the slanted plate when the picture is missing. */
-function NewSticker() {
+export function NewSticker() {
   const sticker = useFace(useIcons()?.gacha?.new);
   return sticker.src ? (
     <img className="pickup-new" src={sticker.src} alt="" onError={sticker.fail} />

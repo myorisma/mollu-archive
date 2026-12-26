@@ -137,43 +137,45 @@ export function EventPage({ eventId }: { eventId: string }) {
       <div className="ev-head">
         <EventArt event={event} />
         <div className="ev-head-text">
-          <div className="ev-title">
-            {/* The main name; the subtitle is the line under the row (77: two lines, each one). */}
-            <h1 ref={heading} tabIndex={-1} className="ev-line" title={name}>
-              {main}
-            </h1>
-            <Tag tone="info" look="soft" size="s">
-              beta
-            </Tag>
+          <div className="ev-head-words">
+            <div className="ev-title">
+              {/* The main name; the subtitle is the line under the row (77: two lines, each one). */}
+              <h1 ref={heading} tabIndex={-1} className="ev-line" title={name}>
+                {main}
+              </h1>
+              <Tag tone="info" look="soft" size="s">
+                beta
+              </Tag>
+            </div>
+            {subtitle && (
+              <p className="ev-line is-sub" title={name}>
+                {subtitle}
+              </p>
+            )}
+            <ul className="ev-runs">
+              {event.runs.map((run) => (
+                <li
+                  key={`${run.runType}-${run.global?.startsAt ?? run.jp?.startsAt}`}
+                  className="ev-run"
+                >
+                  <RunTag run={run.runType} size="m" />
+                  {run.global ? (
+                    <span>{fullPeriodLabel(run.global)}</span>
+                  ) : (
+                    run.jp && <span>일본 {fullPeriodLabel(run.jp)}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
+            {presetOf(event.eventId) && (
+              <p className="ev-treasure">
+                <Link {...treasureButton} to={treasurePath(event.eventId)}>
+                  보물찾기 시뮬레이터
+                </Link>
+              </p>
+            )}
           </div>
-          {subtitle && (
-            <p className="ev-line is-sub" title={name}>
-              {subtitle}
-            </p>
-          )}
-          <ul className="ev-runs">
-            {event.runs.map((run) => (
-              <li
-                key={`${run.runType}-${run.global?.startsAt ?? run.jp?.startsAt}`}
-                className="ev-run"
-              >
-                <RunTag run={run.runType} size="m" />
-                {run.global ? (
-                  <span>{fullPeriodLabel(run.global)}</span>
-                ) : (
-                  run.jp && <span>일본 {fullPeriodLabel(run.jp)}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-          {/* Only for an event with a 보물찾기 preset (direction.md 90.2, 92.2). */}
-          {presetOf(event.eventId) && (
-            <p className="ev-treasure">
-              <Link {...treasureButton} to={treasurePath(event.eventId)}>
-                보물찾기 시뮬레이터
-              </Link>
-            </p>
-          )}
           <EventPickups event={event} students={students} />
         </div>
       </div>

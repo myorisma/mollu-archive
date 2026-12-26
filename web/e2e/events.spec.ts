@@ -21,6 +21,7 @@ const RUNNING = {
   name: '가짜 오컬트 연구회의 아주 긴 이름 ~학원의 불가사의와 고대 주문의 비밀~',
   runs: [{ runType: 'rerun', global: span('2026-12-03T02:00:00Z', '2026-12-17T02:00:00Z') }],
   keyArtUrl: '/images/events/key-art/801.svg',
+  bannerUrl: '/images/events/banner/801.svg',
 };
 
 const EVENTS = [
@@ -169,6 +170,11 @@ for (const theme of THEMES) {
       await expect(card.locator('.plate-tag')).toHaveText(['예정']);
     await expect(section('지난 이벤트').locator('.plate-tag')).toHaveText(['상시 개방']);
     await expect(section('진행 중').locator('.plate-tag')).toHaveCount(0);
+    // The card shows the banner, though the event has key art too (90.1, 2026-12-26).
+    await expect(section('진행 중').locator('.ev-art > img')).toHaveAttribute(
+      'src',
+      RUNNING.bannerUrl,
+    );
     for (const text of await main(page).locator('.ev-card-text').allTextContents())
       expect
         .soft(text, 'no date, 복각 or 예상 on a card')
@@ -180,11 +186,16 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
-      // Every picture box is 16:9.
+      // Every card's picture box has the banner's shape, 612:288, all the same height.
       for (const box of await page.locator('.ev-art').all()) {
         const size = await box.boundingBox();
-        if (size) expect.soft(Math.abs(size.width / size.height - 16 / 9), what).toBeLessThan(0.02);
+        if (size)
+          expect.soft(Math.abs(size.width / size.height - 612 / 288), what).toBeLessThan(0.02);
       }
+      const heights = await page
+        .locator('.ev-grid:not(.is-lone) .ev-art')
+        .evaluateAll((boxes) => boxes.map((box) => Math.round(box.getBoundingClientRect().height)));
+      expect.soft(new Set(heights).size, `${what}: equal picture boxes`).toBe(1);
       if (width !== 320) {
         // 19rem (304px) tracks with 16px gaps: 3 need 944px, under the 1280 list box with the
         // sidebar and the 15px gutter; 1440 cannot hold 4 (1264); the 1600px frame at 1920 would
@@ -241,6 +252,11 @@ for (const theme of THEMES) {
     await expect(first.locator('.portrait').first()).toContainText('+20%');
     // No SchaleDB name on the event page (90.1).
     await expect(main(page)).not.toContainText('SchaleDB');
+    // The page head keeps the key art first.
+    await expect(main(page).locator('.ev-head > .ev-art > img')).toHaveAttribute(
+      'src',
+      RUNNING.keyArtUrl,
+    );
 
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
@@ -248,6 +264,60 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
+      // Key art whole in a 780:440 box, at most 780px, centred on a band the head's width.
+      const art = await main(page)
+        .locator('.ev-head > .ev-art > img')
+        .evaluate((img) => {
+          const box = img.getBoundingClientRect();
+          const band = (img.parentElement as HTMLElement).getBoundingClientRect();
+          const head = (img.closest('.ev-head') as HTMLElement).getBoundingClientRect();
+          return {
+            width: box.width,
+            ratio: box.width / box.height,
+            offCentre: Math.abs(box.left - band.left - (band.right - box.right)),
+            short: head.width - band.width,
+          };
+        });
+      expect.soft(art.width, `${what}: key art width`).toBeLessThanOrEqual(780);
+      expect.soft(Math.abs(art.ratio - 780 / 440), `${what}: key art box`).toBeLessThan(0.02);
+      expect.soft(art.offCentre, `${what}: key art centred`).toBeLessThan(1);
+      expect.soft(art.short, `${what}: band full width`).toBeLessThan(1);
+    }
+    // Never enlarged or cropped (spec 11.1).
+    await expect(main(page).locator('.ev-head > .ev-art > img')).toHaveCSS(
+      'object-fit',
+      'scale-down',
+    );
+  });
+
+  test(`without key art the head keeps one shape: banner or name card, the words under (${theme})`, async ({
+    page,
+  }) => {
+    const { keyArtUrl: _keyArt, bannerUrl, ...bare } = DETAIL;
+    if (theme === 'dark') await applyDarkTheme(page);
+    for (const [detail, picture] of [
+      [{ ...bare, bannerUrl }, '.ev-art > img'],
+      [bare, '.ev-fallback'],
+    ] as const) {
+      await serve(page, detail);
+      await page.goto('/stories/events/801');
+      const head = main(page).locator('.ev-head');
+      await expect(head.locator(picture)).toBeVisible();
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const what = `head ${picture} ${theme} ${width}`;
+        const box = await head.locator(picture).boundingBox();
+        const band = await head.locator('.ev-art').boundingBox();
+        const words = await head.locator('.ev-head-text').boundingBox();
+        const size = await head.boundingBox();
+        if (!box || !band || !words || !size) throw new Error(what);
+        expect.soft(box.width, `${what}: at most 612`).toBeLessThanOrEqual(612);
+        expect
+          .soft(Math.abs(box.width / box.height - 612 / 288), `${what}: shape`)
+          .toBeLessThan(0.02);
+        expect.soft(size.width - band.width, `${what}: band full width`).toBeLessThan(1);
+        expect.soft(words.y, `${what}: words under`).toBeGreaterThanOrEqual(band.y + band.height);
+      }
     }
   });
 

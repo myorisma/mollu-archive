@@ -168,7 +168,7 @@ for (const theme of THEMES) {
       await expectNamesOneLine(page, what);
       // Two columns from 60rem of content (1280 with the sidebar), one under it.
       const wide = width >= 1280 ? 2 : 1;
-      expect.soft(await columns(page, '.ev-head'), `${what}: head columns`).toBe(wide);
+      expect.soft(await columns(page, '.ev-head-text'), `${what}: head columns`).toBe(wide);
       expect.soft(await columns(page, '.ev-halves'), `${what}: stage halves`).toBe(wide);
       // A long stage name keeps one line with "…" and its title.
       await expect.soft(main.locator('.ev-stage-name').nth(3)).toHaveAttribute('title', LONG_STAGE);
