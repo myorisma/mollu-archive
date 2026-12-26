@@ -292,9 +292,63 @@ data class BossDifficultyStats(
 
 /** One boss enemy's numbers at the difficulty's level. */
 data class BossEnemyStats(
+    /**
+     * The enemy's Korean name, game text (spec 11.1 "Exception: enemy names"): only where the boss has
+     * several enemies on some difficulty; null otherwise, after a takedown, or before the next import.
+     */
+    val name: String?,
+    /** Only where the difficulty's enemies are alternatives by terrain (페로로지라 INSANE); else null. */
+    val terrain: Terrain?,
     val hp: Long,
     val attack: Long,
     val defense: Long,
+    /** 체력 줄 수 (boss info plan 5); null where none is known. */
+    val hpBars: BossHpBars?,
+    /** 상세 능력치 and 그로기 (boss info plan 4); null until the import has them. */
+    val details: BossEnemyDetails?,
+)
+
+/** A count of HP bars and where it comes from. */
+data class BossHpBars(
+    val count: Long,
+    val source: HpBarSource,
+)
+
+/**
+ * The other stats as SchaleDB gives them, at the difficulty's level where they grow with it. The
+ * rates and [damagedRatio] are per 10,000 (10,000 is 100%), [groggyTime] is in milliseconds.
+ */
+data class BossEnemyDetails(
+    /** 치유력 */
+    val healPower: Long,
+    /** 방어 관통 */
+    val defensePenetration: Long,
+    /** 명중 수치 */
+    val accuracy: Long,
+    /** 회피 수치 */
+    val dodge: Long,
+    /** 치명 수치 */
+    val critical: Long,
+    /** 치명 저항력 */
+    val criticalResist: Long,
+    /** 치명 대미지 */
+    val criticalDamageRate: Long,
+    /** 치명 대미지 저항률 */
+    val criticalDamageResistRate: Long,
+    /** 안정 수치 */
+    val stability: Long,
+    /** 일반공격 사거리 */
+    val range: Long,
+    /** 받는 대미지량 */
+    val damagedRatio: Long,
+    /** 군중 제어 강화력 */
+    val oppressionPower: Long,
+    /** 군중 제어 저항력 */
+    val oppressionResist: Long,
+    /** 그로기 게이지 */
+    val groggyGauge: Long,
+    /** 그로기 지속시간 */
+    val groggyTime: Long,
 )
 
 data class BossLobbyBackground(

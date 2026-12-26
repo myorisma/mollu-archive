@@ -3,6 +3,7 @@ package mollu.archive.basedata.schaledb
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.BossSkillKind
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Position
@@ -319,7 +320,8 @@ class SchaleDbParser(
             .mapNotNull { (id, skill) ->
                 val name = skill.skillText("Name", MAX_NAME) ?: return@mapNotNull null
                 val desc = skill.skillText("Desc", MAX_SKILL_TEXT) ?: return@mapNotNull null
-                id to BossSkillText(name, desc)
+                val kind = skill.skillText("SkillType", MAX_NAME)?.let(BossSkillKind::fromSchaleDb)
+                id to BossSkillText(name, desc, kind)
             }.toMap()
             .ifEmpty { null }
     }
@@ -337,24 +339,35 @@ class SchaleDbParser(
     /**
      * `RaidSkillList`: one list of skill IDs per difficulty, Normal first. A difficulty may give a
      * skill another ID with the same name and other numbers, so each name comes once, where it first
-     * appears, with the text of the highest difficulty that has it. The marks are named and the
-     * formatting tags (`<b>`, `<up>`) dropped. Lenient, as [searchTags]: an unknown ID is left out.
+     * appears, with the kind and text of the highest difficulty that has it, and its text on each
+     * difficulty that has it. The marks are named and the formatting tags (`<b>`, `<up>`) dropped.
+     * Lenient, as [searchTags]: an unknown ID is left out.
      */
     private fun JsonNode.bossSkills(
         byId: Map<String, BossSkillText>,
         details: SchaleDbDetailParser,
     ): List<BossSkillText> {
         val lists = field("RaidSkillList")?.takeIf { it.isArray } ?: return emptyList()
-        val byName = linkedMapOf<String, String>()
-        for (list in lists.values().filter { it.isArray }) {
+        // By name, then difficulty: the skill as that difficulty gives it.
+        val byName = linkedMapOf<String, MutableMap<Int, BossSkillText>>()
+        lists.values().forEachIndexed { difficulty, list ->
+            if (!list.isArray) return@forEachIndexed
             for (id in list.values().filter { it.isString }) {
                 val skill = byId[id.stringValue()] ?: continue
-                byName[skill.name] = skill.description
+                byName.getOrPut(skill.name) { sortedMapOf() }[difficulty] = skill
             }
         }
-        return byName
-            .map { (name, desc) -> BossSkillText(name, details.nameMarks(desc).replace(FORMAT_TAG, "")) }
-            .filter { it.description.length <= MAX_SKILL_TEXT }
+        return byName.mapNotNull { (name, versions) ->
+            val texts = versions.mapValues { (_, it) -> details.nameMarks(it.description).replace(FORMAT_TAG, "") }
+            val highest = texts.getValue(versions.keys.last())
+            if (highest.length > MAX_SKILL_TEXT) return@mapNotNull null
+            BossSkillText(
+                name,
+                highest,
+                versions.getValue(versions.keys.last()).kind,
+                texts.filterValues { it.length <= MAX_SKILL_TEXT },
+            )
+        }
     }
 
     private fun parseBosses(

@@ -1275,13 +1275,56 @@ export interface components {
             /** Format: int32 */
             level: number;
         };
+        BossEnemyDetails: {
+            /** Format: int64 */
+            accuracy: number;
+            /** Format: int64 */
+            critical: number;
+            /** Format: int64 */
+            criticalDamageRate: number;
+            /** Format: int64 */
+            criticalDamageResistRate: number;
+            /** Format: int64 */
+            criticalResist: number;
+            /** Format: int64 */
+            damagedRatio: number;
+            /** Format: int64 */
+            defensePenetration: number;
+            /** Format: int64 */
+            dodge: number;
+            /** Format: int64 */
+            groggyGauge: number;
+            /** Format: int64 */
+            groggyTime: number;
+            /** Format: int64 */
+            healPower: number;
+            /** Format: int64 */
+            oppressionPower: number;
+            /** Format: int64 */
+            oppressionResist: number;
+            /** Format: int64 */
+            range: number;
+            /** Format: int64 */
+            stability: number;
+        };
         BossEnemyStats: {
             /** Format: int64 */
             attack: number;
             /** Format: int64 */
             defense: number;
+            details?: components["schemas"]["BossEnemyDetails"] | null;
             /** Format: int64 */
             hp: number;
+            hpBars?: components["schemas"]["BossHpBars"] | null;
+            name?: string | null;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
+        };
+        BossHpBars: {
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            source: "typed" | "computed";
         };
         BossListResponse: {
             bosses: components["schemas"]["BossResponse"][];
@@ -1317,11 +1360,19 @@ export interface components {
             supportsTotalAssault: boolean;
             terrains: ("street" | "outdoor" | "indoor")[];
         };
+        BossSkillDifficultyText: {
+            description: string;
+            /** @enum {string} */
+            difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+        };
         BossSkillListResponse: {
             skills?: components["schemas"]["BossSkillResponse"][] | null;
         };
         BossSkillResponse: {
             description: string;
+            descriptions: components["schemas"]["BossSkillDifficultyText"][];
+            /** @enum {string|null} */
+            kind?: "ex" | "passive" | null;
             name: string;
         };
         BossTarget: {

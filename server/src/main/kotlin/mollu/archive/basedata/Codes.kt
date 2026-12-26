@@ -226,6 +226,30 @@ enum class Content(
     }
 }
 
+/** A boss skill's kind, SchaleDB `RaidSkills[].SkillType` (boss info plan 6: EX or 강화). */
+enum class BossSkillKind(
+    override val code: String,
+    val schaleDb: String,
+) : BaseDataCode {
+    EX("ex", "Ex"),
+    PASSIVE("passive", "Passive"),
+    ;
+
+    companion object {
+        fun fromCode(code: String): BossSkillKind? = codeOf<BossSkillKind>(code)
+
+        fun fromSchaleDb(value: String): BossSkillKind? = entries.firstOrNull { it.schaleDb == value }
+    }
+}
+
+/** Where a [BossHpBars] count comes from (boss info plan 5): typed in from a clear video, or worked out. */
+enum class HpBarSource(
+    override val code: String,
+) : BaseDataCode {
+    TYPED("typed"),
+    COMPUTED("computed"),
+}
+
 /** Difficulty. SchaleDB writes it as the index 0..7, which is the declaration order here. */
 enum class Difficulty(
     override val code: String,

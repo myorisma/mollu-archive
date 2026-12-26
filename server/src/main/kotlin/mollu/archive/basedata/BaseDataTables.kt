@@ -1,6 +1,7 @@
 package mollu.archive.basedata
 
 import mollu.archive.basedata.schaledb.BossSkillText
+import mollu.archive.basedata.schaledb.SchaleDbEnemy
 import mollu.archive.basedata.schaledb.SchaleDbEnemyStats
 import mollu.archive.basedata.schaledb.SeasonKey
 import mollu.archive.jooq.tables.records.BossesRecord
@@ -9,6 +10,7 @@ import mollu.archive.jooq.tables.records.StudentsRecord
 import mollu.archive.jooq.tables.references.BASE_DATA_CORRECTIONS
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_SKILLS
+import mollu.archive.jooq.tables.references.BOSS_SKILL_DESCRIPTIONS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
 import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.GIMMICKS
@@ -147,6 +149,9 @@ const val BOSS_SKILLS_SCOPE = "boss_skills"
 
 /** The [GAME_TEXT_HIDDEN] scope of the event stage names (V79; spec 11.1). */
 const val EVENT_STAGES_SCOPE = "event_stages"
+
+/** The [GAME_TEXT_HIDDEN] scope of the enemy names (V81; spec 11.1 "Exception: enemy names"). */
+const val ENEMY_NAMES_SCOPE = "enemy_names"
 
 /** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
 internal data class StudentDetailRow(
@@ -395,47 +400,58 @@ internal class BaseDataTables(
             ).execute()
     }
 
-    /** Makes the three enemy tables [stats] (V76): every row is replaced. */
-    fun replaceEnemyStats(stats: SchaleDbEnemyStats) {
+    /** Makes the three enemy tables [stats] (V76, V81): every row is replaced, names only [withNames]. */
+    fun replaceEnemyStats(
+        stats: SchaleDbEnemyStats,
+        withNames: Boolean,
+    ) {
         val e = ENEMY_STATS
         val r = RAID_ENEMIES
         val x = RAID_ENEMY_EXTRA_STATS
         dsl.deleteFrom(e).execute()
         dsl.deleteFrom(r).execute()
         dsl.deleteFrom(x).execute()
-        // At most 9 binds a row: chunks keep each statement far under PostgreSQL's 32,767 binds.
+        // At most 27 binds a row: chunks keep each statement under PostgreSQL's 32,767 binds.
+        val columns =
+            listOf<Pair<Field<*>, (SchaleDbEnemy) -> Any?>>(
+                e.ENEMY_ID to { it.id },
+                e.RANK to { it.rank },
+                e.STAT_LEVEL_UP_TYPE to { it.statLevelUpType },
+                e.HP_LV1 to { it.hpLv1 },
+                e.HP_LV100 to { it.hpLv100 },
+                e.ATTACK_LV1 to { it.attackLv1 },
+                e.ATTACK_LV100 to { it.attackLv100 },
+                e.DEFENSE_LV1 to { it.defenseLv1 },
+                e.DEFENSE_LV100 to { it.defenseLv100 },
+                e.NAME to { if (withNames) it.name else null },
+                e.HEAL_POWER_LV1 to { it.details?.healPowerLv1 },
+                e.HEAL_POWER_LV100 to { it.details?.healPowerLv100 },
+                e.DEFENSE_PENETRATION_LV1 to { it.details?.defensePenetrationLv1 },
+                e.DEFENSE_PENETRATION_LV100 to { it.details?.defensePenetrationLv100 },
+                e.ACCURACY to { it.details?.accuracy },
+                e.DODGE to { it.details?.dodge },
+                e.CRITICAL to { it.details?.critical },
+                e.CRITICAL_RESIST to { it.details?.criticalResist },
+                e.CRITICAL_DAMAGE_RATE to { it.details?.criticalDamageRate },
+                e.CRITICAL_DAMAGE_RESIST_RATE to { it.details?.criticalDamageResistRate },
+                e.STABILITY to { it.details?.stability },
+                e.ATTACK_RANGE to { it.details?.range },
+                e.DAMAGED_RATIO to { it.details?.damagedRatio },
+                e.OPPRESSION_POWER to { it.details?.oppressionPower },
+                e.OPPRESSION_RESIST to { it.details?.oppressionResist },
+                e.GROGGY_GAUGE to { it.details?.groggyGauge },
+                e.GROGGY_TIME to { it.details?.groggyTime },
+            )
         for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
-            val insert =
-                dsl.insertInto(
-                    e,
-                    e.ENEMY_ID,
-                    e.RANK,
-                    e.STAT_LEVEL_UP_TYPE,
-                    e.HP_LV1,
-                    e.HP_LV100,
-                    e.ATTACK_LV1,
-                    e.ATTACK_LV100,
-                    e.DEFENSE_LV1,
-                    e.DEFENSE_LV100,
-                )
-            for (it in chunk) {
-                insert.values(
-                    it.id,
-                    it.rank,
-                    it.statLevelUpType,
-                    it.hpLv1,
-                    it.hpLv100,
-                    it.attackLv1,
-                    it.attackLv100,
-                    it.defenseLv1,
-                    it.defenseLv100,
-                )
-            }
+            val insert = dsl.insertInto(e, columns.map { it.first })
+            for (enemy in chunk) insert.values(columns.map { (_, value) -> value(enemy) })
             insert.execute()
         }
         for (chunk in stats.raidEnemies.chunked(ROWS_PER_INSERT)) {
-            val insert = dsl.insertInto(r, r.RAID_ID, r.DIFFICULTY, r.POSITION, r.ENEMY_ID)
-            for (it in chunk) insert.values(it.raidId, it.difficulty.toShort(), it.position.toShort(), it.enemyId)
+            val insert = dsl.insertInto(r, r.RAID_ID, r.DIFFICULTY, r.POSITION, r.ENEMY_ID, r.TERRAIN)
+            for (it in chunk) {
+                insert.values(it.raidId, it.difficulty.toShort(), it.position.toShort(), it.enemyId, it.terrain?.code)
+            }
             insert.execute()
         }
         for (chunk in stats.extraStats.chunked(ROWS_PER_INSERT)) {
@@ -584,6 +600,13 @@ internal class BaseDataTables(
         }
     }
 
+    /** Whether `game_text_hidden` [ENEMY_NAMES_SCOPE] is on (V81; spec 11.1 "Exception: enemy names"). */
+    fun enemyNamesHidden(): Boolean =
+        dsl.fetchExists(
+            OPERATION_FLAGS,
+            OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(ENEMY_NAMES_SCOPE)),
+        )
+
     /** Whether `game_text_hidden` [BOSS_SKILLS_SCOPE] is on (V75; spec 11.1 "Exception: boss skill text"). */
     fun bossSkillsHidden(): Boolean =
         dsl.fetchExists(
@@ -591,12 +614,16 @@ internal class BaseDataTables(
             OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(BOSS_SKILLS_SCOPE)),
         )
 
-    /** Replaces the skills of each listed boss with its list; a boss not listed keeps its own. */
+    /**
+     * Replaces the skills of each listed boss with its list, with their texts per difficulty (V81);
+     * a boss not listed keeps its own. The texts go with their skill (on delete cascade).
+     */
     fun replaceBossSkills(skills: Map<String, List<BossSkillText>>) {
         if (skills.isEmpty()) return
         dsl.deleteFrom(BOSS_SKILLS).where(BOSS_SKILLS.BOSS_KEY.`in`(skills.keys)).execute()
         val rows = skills.flatMap { (key, list) -> list.mapIndexed { at, skill -> Triple(key, at, skill) } }
         if (rows.isEmpty()) return
+        val d = BOSS_SKILL_DESCRIPTIONS
         dsl
             .batch(
                 rows.map { (key, at, skill) ->
@@ -606,13 +633,33 @@ internal class BaseDataTables(
                         .set(BOSS_SKILLS.POSITION, at)
                         .set(BOSS_SKILLS.NAME, skill.name)
                         .set(BOSS_SKILLS.DESCRIPTION, skill.description)
-                },
+                        .set(BOSS_SKILLS.KIND, skill.kind?.code)
+                } +
+                    rows.flatMap { (key, at, skill) ->
+                        skill.descriptions.map { (difficulty, text) ->
+                            dsl
+                                .insertInto(d)
+                                .set(d.BOSS_KEY, key)
+                                .set(d.POSITION, at)
+                                .set(d.DIFFICULTY, difficulty.toShort())
+                                .set(d.DESCRIPTION, text)
+                        }
+                    },
             ).execute()
     }
 
     /** Clears every boss's skills, as the operations doc's SQL does. */
     fun clearBossSkills() {
         dsl.deleteFrom(BOSS_SKILLS).execute()
+    }
+
+    /** Clears every enemy name (V81), as the takedown asks. */
+    fun clearEnemyNames() {
+        dsl
+            .update(ENEMY_STATS)
+            .set(ENEMY_STATS.NAME, null as String?)
+            .where(ENEMY_STATS.NAME.isNotNull)
+            .execute()
     }
 
     /** Sets each listed student's birthday, none for null; a student not listed keeps its own. */
