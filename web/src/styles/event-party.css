@@ -1,0 +1,119 @@
+/*
+ * The event page's party (direction.md 90.4): the notice above the first currency and the
+ * 균형 파티 after the currencies, inside 보너스 학생. Its own file to keep events.css under 600 lines.
+ */
+
+/* Above the first currency (90.4): a guest's login notice, a member's empty box or load error. */
+.ev-party-notice {
+  margin: var(--space-4) 0 0;
+}
+
+/* 균형 파티 (90.4): the totals line, md Bold, the rates --link; a long currency name ends in "…"
+   (whole in the title), and the line breaks only between currencies. */
+.ev-party-total {
+  margin: var(--space-2) 0 0;
+  font-size: var(--size-md);
+  font-weight: 700;
+}
+
+.ev-party-total > .plate-tag {
+  margin-inline-end: var(--space-2);
+}
+
+.ev-party-rate {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.ev-party-rate-value {
+  color: var(--link);
+}
+
+/* Six slots on 7rem tracks: 4 + 2, the specials under the strikers; from 52rem of content one row.
+   One grid (subgrid), so the special slots are the strikers' size at every width. */
+.ev-party-slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 7rem));
+  gap: var(--space-3) var(--space-2);
+  margin-top: var(--space-3);
+}
+
+@container events (inline-size >= 52rem) {
+  .ev-party-slots {
+    grid-template-columns: repeat(6, minmax(0, 7rem));
+  }
+}
+
+.ev-party-group,
+.ev-slots {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.ev-party-group {
+  row-gap: var(--space-1);
+}
+
+.ev-party-group.is-striker {
+  grid-column: span 4;
+}
+
+.ev-party-group.is-special {
+  grid-column: span 2;
+}
+
+.ev-party-role,
+.ev-slots {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.ev-party-role {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+.ev-slots {
+  padding: 0;
+  list-style: none;
+}
+
+/* A slot: a --fog panel with the 40px face and the name on one line; an empty one dashed (5.8). */
+.ev-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 5rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--fog);
+}
+
+.ev-slot.is-empty {
+  border: 2px dashed var(--line);
+  background: none;
+}
+
+.ev-slot .student-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--size-2xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ev-party-note {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
