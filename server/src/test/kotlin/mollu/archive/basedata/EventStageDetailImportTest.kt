@@ -294,6 +294,25 @@ class EventStageDetailImportTest : BaseDataDbTest() {
     }
 
     @Test
+    fun `a Recursive that is null or not true or false is not recursive, and the import goes on`() {
+        val item = """{"Type": "Item", "Id": 7004, "Chance": 0.5, "AmountMin": 1, "AmountMax": 1}"""
+        val result =
+            importerWith().run(
+                ImportTrigger.COMMAND,
+                source(
+                    groups =
+                        SchaleDbFixtures.text(
+                            """{"900": {"Recursive": null, "Items": [$item]}, """ +
+                                """"902": {"Recursive": "yes", "Items": [$item]}}""",
+                        ),
+                ),
+            )
+
+        assertEquals(ImportResult.EXIT_OK, result.exitCode)
+        assertEquals(listOf("900 0 item 7004 5000 1-1", "902 0 item 7004 5000 1-1"), groups())
+    }
+
+    @Test
     fun `without the items file the entry cost goes by its ID and stays`() {
         importerWith().run(ImportTrigger.COMMAND, source())
         val before = stageRows() to reruns()

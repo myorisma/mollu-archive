@@ -152,7 +152,7 @@ internal object SchaleDbStageDetails {
                 val list =
                     (group.get("ItemsGlobal") ?: group.get("Items"))?.takeIf { it.isArray } ?: return@mapNotNull null
                 // SchaleDB gives a Recursive group's chances as 0: not known.
-                val recursive = group.get("Recursive")?.booleanValue() == true
+                val recursive = group.get("Recursive")?.takeIf { it.isBoolean }?.booleanValue() == true
                 val items = list.values().mapIndexedNotNull { position, node -> groupItem(position, node, recursive) }
                 items.takeIf { it.isNotEmpty() }?.let { id to it }
             }

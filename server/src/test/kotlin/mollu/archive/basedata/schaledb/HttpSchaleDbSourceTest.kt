@@ -232,21 +232,42 @@ class HttpSchaleDbSourceTest {
     }
 
     @Test
-    fun `no groups request after a refused enemies file, and a refused groups file is unavailable`() {
-        answers[ENEMIES] = { respond(it, 403, "application/json", "{}".toByteArray()) }
+    fun `from the equipment file on, a 403 or 429 on one file stops every request after it`() {
+        val chain = listOf(EQUIPMENT, ENEMIES, CURRENCY, FURNITURE, GROUPS)
+        val served = chain.associateWith { answers.getValue(it) }
+        for ((index, refused) in chain.withIndex()) {
+            for (status in listOf(403, 429)) {
+                requests.clear()
+                answers.putAll(served)
+                answers[refused] = { respond(it, status, "application/json", "{}".toByteArray()) }
+
+                source().fetch()
+
+                assertEquals(1, requests.getValue(refused).get(), "$refused $status")
+                chain.drop(index + 1).forEach { assertEquals(null, requests[it], "$it after $refused $status") }
+            }
+        }
+    }
+
+    @Test
+    fun `no groups request after a refused furniture file, and a refused groups file is unavailable`() {
+        answers[FURNITURE] = { respond(it, 403, "application/json", "{}".toByteArray()) }
 
         val files = source().fetch()
 
-        assertEquals(HttpSchaleDbSource.SKIPPED_AFTER_ENEMIES, assertIs<OptionalFile.Unavailable>(files.groups).reason)
+        assertEquals(
+            HttpSchaleDbSource.SKIPPED_AFTER_FURNITURE,
+            assertIs<OptionalFile.Unavailable>(files.groups).reason,
+        )
         assertEquals(null, requests[GROUPS], "no request after the refusal")
 
-        serveJson(ENEMIES, fixtures.enemies.bytes())
+        serveJson(FURNITURE, fixtures.furniture.bytes())
         answers[GROUPS] = { respond(it, 429, "application/json", "{}".toByteArray()) }
         val again = source().fetch()
 
         assertTrue("429" in assertIs<OptionalFile.Unavailable>(again.groups).reason)
         assertEquals(1, requests.getValue(GROUPS).get(), "no retry")
-        assertContentEquals(fixtures.enemies.bytes(), again.enemies.bytes())
+        assertContentEquals(fixtures.furniture.bytes(), again.furniture.bytes())
     }
 
     @Test

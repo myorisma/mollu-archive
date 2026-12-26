@@ -52,6 +52,10 @@ internal object SchaleDbEnemyParser {
         }
         val bosses = read.filter { it.rank == BOSS_RANK }.map { it.id }.toSet()
         val readIds = read.map { it.id }.toSet()
+        // No raid enemy read (a changed raids or enemies format): the stored rows stay, with an ERROR.
+        if (listed.none { it.enemyId in readIds }) {
+            return null to ScheduleProblem(ENEMIES, "enemies: no enemy of any raid could be read")
+        }
         val raidEnemies = raidList.flatMap { raid -> withTerrains(raid, listed, bosses, readIds) }
         val dropped = listed.map { it.enemyId }.toSet() - readIds
         return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), dropped.size) to null

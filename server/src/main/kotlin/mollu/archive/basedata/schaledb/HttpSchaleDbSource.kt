@@ -82,12 +82,6 @@ class HttpSchaleDbSource(
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.ENEMIES_FILE}")
                 is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EQUIPMENT)
             }
-        // Only after the enemies file came, by the same rule; not under `kr/` (spec 11.2).
-        val groups =
-            when (enemies) {
-                is OptionalFile.Read -> getOptional("$baseUrl/data/${SchaleDbSource.GROUPS_FILE}")
-                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_ENEMIES)
-            }
         // Then the reward names, each only after the one before came, by the same rule.
         val currency =
             when (enemies) {
@@ -98,6 +92,13 @@ class HttpSchaleDbSource(
             when (currency) {
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.FURNITURE_FILE}")
                 is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_CURRENCY)
+            }
+        // Last, only after the furniture file came, by the same rule, so that a failed groups file
+        // costs no reward names; not under `kr/` (spec 11.2).
+        val groups =
+            when (furniture) {
+                is OptionalFile.Read -> getOptional("$baseUrl/data/${SchaleDbSource.GROUPS_FILE}")
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_FURNITURE)
             }
         return SchaleDbFiles(
             config,
@@ -192,11 +193,14 @@ class HttpSchaleDbSource(
         /** Why the enemies file was not asked for. */
         const val SKIPPED_AFTER_EQUIPMENT = "not fetched: the equipment file could not be had"
 
-        /** Why the groups and currency files were not asked for. */
+        /** Why the currency file was not asked for. */
         const val SKIPPED_AFTER_ENEMIES = "not fetched: the enemies file could not be had"
 
         /** Why the furniture file was not asked for. */
         const val SKIPPED_AFTER_CURRENCY = "not fetched: the currency file could not be had"
+
+        /** Why the groups file was not asked for. */
+        const val SKIPPED_AFTER_FURNITURE = "not fetched: the furniture file could not be had"
 
         /**
          * `mollu-archive-importer/<app version> (+https://mollu-archive.app)`: the site's public
