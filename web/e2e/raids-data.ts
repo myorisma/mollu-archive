@@ -119,17 +119,18 @@ export const BOSSES = [
       'torment',
     ),
   }),
+  // Made-up enemy names as long as the real ones, to measure the tables (review r1, PR 557).
   boss('hovercraft', '호버크래프트', {
     stats: statsOf([
       { name: '호버크래프트', share: 0.45 },
-      { name: '가짜 와카모 (호버크래프트)', share: 0.55 },
+      { name: '가짜모 (호버크래프트)', share: 0.55 },
     ]),
   }),
   boss('yesod', '예소드', {
     stats: statsOf([
       { name: '예소드', share: 0.6 },
-      { name: '가짜 예소드의 왼손 (첫번째)', share: 0.2 },
-      { name: '가짜 예소드의 오른손 (첫번째)', share: 0.2 },
+      { name: '예소드의 가짜 손 (첫번째)', share: 0.2 },
+      { name: '예소드의 가짜 손 (두번째)', share: 0.2 },
     ]),
   }),
   // INSANE has one enemy per terrain, alike: one row and no 보스 column (88.11).

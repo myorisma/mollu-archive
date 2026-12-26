@@ -38,15 +38,22 @@ function Unknown({ word }: { word: string }) {
 }
 
 /**
- * Whether [element] is at least [rem] wide, followed as it changes (the 56rem split of 88.11 and
- * 88.12). False until measured, and where there is no ResizeObserver.
+ * Whether [element]'s content box is at least [rem] wide, followed as it changes. False until
+ * measured, and where there is no ResizeObserver.
  */
 function useWiderThan(element: HTMLElement | null, rem: number): boolean {
   const [wide, setWide] = useState(false);
   useLayoutEffect(() => {
     if (!element || typeof ResizeObserver !== 'function') return;
     const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const measure = () => setWide(element.clientWidth >= rem * root);
+    const measure = () => {
+      const style = getComputedStyle(element);
+      const content =
+        element.clientWidth -
+        Number.parseFloat(style.paddingInlineStart) -
+        Number.parseFloat(style.paddingInlineEnd);
+      setWide(content >= rem * root);
+    };
     // Before the first paint, so a wide screen never draws the one table first.
     measure();
     const observer = new ResizeObserver(measure);
@@ -55,6 +62,12 @@ function useWiderThan(element: HTMLElement | null, rem: number): boolean {
   }, [element, rem]);
   return wide;
 }
+
+/**
+ * Two tables go across only when each gets 28rem, with the 24px gap between (design on PR 557):
+ * 2 × 28rem + 1.5rem of content. Below it, the one table.
+ */
+const TWO_ACROSS = 57.5;
 
 /** The two halves of a list, the first `ceil(n / 2)` long (88.11). */
 const halves = <T,>(list: readonly T[]): T[][] => {
@@ -66,9 +79,9 @@ type Part = { stats: DifficultyStats; rows: StatRow[] };
 
 /**
  * 능력치 (direction.md 88.11, 88.12): a row per difficulty (a row per enemy where it has several,
- * under a 보스 column), [picked]'s marked, then that difficulty's 상세 능력치. From 56rem of the
- * section the tables go side by side, at most two across (a third wraps to its own row, design on
- * PR 557): halves for one boss, one per enemy for several. A boss whose enemies differ only by
+ * under a 보스 column), [picked]'s marked, then that difficulty's 상세 능력치. Where two 28rem
+ * tables fit across ([TWO_ACROSS]) the tables go side by side, at most two across (a third wraps
+ * to its own row; design on PR 557): halves for one boss, one per enemy for several. A boss whose enemies differ only by
  * terrain (페로로지라) is one boss: halves, each keeping its 보스 column. Not drawn without stats.
  */
 export function BossStats({
@@ -79,7 +92,7 @@ export function BossStats({
   picked: Difficulty | null;
 }) {
   const [section, setSection] = useState<HTMLElement | null>(null);
-  const wide = useWiderThan(section, 56);
+  const wide = useWiderThan(section, TWO_ACROSS);
   if (stats.length === 0) return null;
   const parts: Part[] = stats.map((each) => ({ stats: each, rows: statRows(each) }));
   const several = hasBossColumn(stats);
@@ -193,8 +206,8 @@ function StatTable({
       ))}
     </table>
   );
-  // Each table in its own scroll box, side by side too: a half of a 56rem section can be narrower
-  // than a long name or number (review r2, PR 557).
+  // Each table in its own scroll box, side by side too, as a safety net for a name or number
+  // longer than a 28rem half (review r2, PR 557).
   return (
     <TableScroll className="raid-stat-scroll" label={label} sticky="thead th">
       {table}
@@ -204,7 +217,8 @@ function StatTable({
 
 /**
  * 「{WORD} 상세 능력치」 (88.12): one boss as a grid of cells, several as a table with a column
- * each (two halves side by side when [wide]). Not drawn while the details are missing.
+ * each: two halves side by side when [wide] and there are one or two columns, else one table (design
+ * on PR 557). Not drawn while the details are missing.
  */
 function StatDetails({ stats, wide }: { stats: DifficultyStats; wide: boolean }) {
   const columns = detailColumns(stats);
@@ -262,7 +276,8 @@ function StatDetails({ stats, wide }: { stats: DifficultyStats; wide: boolean })
   return (
     <div className="raid-details">
       {title}
-      {wide ? (
+      {/* Halves only for one or two enemies: three or more columns need the whole width. */}
+      {wide && columns.length <= 2 ? (
         <div className="raid-stat-pair">
           {halves(rows).map((half, at) => (
             <TableScroll

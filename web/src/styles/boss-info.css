@@ -236,15 +236,18 @@
     color: var(--on-sun);
   }
 
+  .raid-stat-table thead th {
+    font-size: var(--size-2xs);
+  }
+
   .raid-stat-table th[scope] .stat-word {
     font-size: var(--size-xs);
   }
 }
 
-/* From 56rem of the section: at most two tables across, a 1px rule only between two side by side;
-   a third wraps to its own row at the left, a half wide and ending where the first does, after a
-   24px gap with no rule (88.11;
-   design on PR 557). */
+/* Where two 28rem tables fit (BossStats.tsx TWO_ACROSS): at most two across, 24px apart with a 1px
+   rule only between two side by side; a third wraps to its own row at the left, a half wide and
+   ending where the first does, after a 24px gap with no rule (88.11; design on PR 557). */
 .raid-stat-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -256,11 +259,11 @@
 }
 
 .raid-stat-pair > :nth-child(odd) {
-  padding-inline-end: 16px;
+  padding-inline-end: 12px;
 }
 
 .raid-stat-pair > :nth-child(even) {
-  padding-inline-start: 16px;
+  padding-inline-start: 12px;
   border-inline-start: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
