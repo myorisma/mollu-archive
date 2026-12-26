@@ -7950,18 +7950,49 @@
         },
         "required" : [ "id" ]
       },
+      "RecruitmentExchange" : {
+        "type" : "object",
+        "properties" : {
+          "collectionUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "isNew" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "isNew", "name" ]
+      },
+      "RecruitmentExchangeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "isNew" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "studentId" ]
+      },
       "RecruitmentExchangesRequest" : {
         "type" : "object",
         "properties" : {
-          "studentIds" : {
+          "students" : {
             "type" : "array",
             "items" : {
-              "type" : "integer",
-              "format" : "int32"
+              "$ref" : "#/components/schemas/RecruitmentExchangeRequest"
             }
           }
         },
-        "required" : [ "studentIds" ]
+        "required" : [ "students" ]
       },
       "RecruitmentNewStudents" : {
         "type" : "object",
@@ -7991,6 +8022,13 @@
           "checkNeeded" : {
             "type" : "boolean"
           },
+          "newStudents" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/RecruitmentNewStudents"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "pickups" : {
             "type" : "array",
             "items" : {
@@ -8008,7 +8046,7 @@
           "students" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/RecruitmentPickup"
+              "$ref" : "#/components/schemas/RecruitmentExchange"
             }
           },
           "warnings" : {

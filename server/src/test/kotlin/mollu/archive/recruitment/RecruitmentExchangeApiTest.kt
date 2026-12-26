@@ -29,7 +29,7 @@ import kotlin.test.assertEquals
 /**
  * The old rule before 2026-11-10 11:00 KST (old-rule plan 3): 1 모집 포인트 per pull, one pool per
  * period over the banners open together, 200 points per exchange of one pickup student of the
- * period, no cap. Made-up banners and students only.
+ * period, at most floor(points / 200). Made-up banners and students only.
  */
 class RecruitmentExchangeApiTest : TacticDbTest() {
     private lateinit var member: Cookie
@@ -100,12 +100,26 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
     private fun exchange(
         periodId: Long,
         vararg students: Int,
+    ) = exchangeBody(periodId, """{"students": [${students.joinToString { """{"studentId": $it}""" }}]}""")
+
+    private fun exchangeBody(
+        periodId: Long,
+        body: String,
     ) = mockMvc.put("/api/v1/me/recruitment/periods/$periodId/exchanges") {
         cookie(member)
         with(mockMvc.withCsrf())
         contentType = MediaType.APPLICATION_JSON
-        content = """{"studentIds": [${students.joinToString()}]}"""
+        content = body
     }
+
+    private fun own(vararg studentIds: Int) =
+        mockMvc
+            .put("/api/v1/me/students") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"students": [${studentIds.joinToString { """{"studentId": $it, "spec": {}}""" }}]}"""
+            }.andExpect { status { isOk() } }
 
     private fun pulls(n: Int) = """{"gemPulls": $n}"""
 
@@ -115,18 +129,18 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             .put("/api/v1/me/recruitment/periods/$oldPeriod/exchanges") {
                 with(mockMvc.withCsrf())
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"studentIds": []}"""
+                content = """{"students": []}"""
             }.andExpect { problem(401, SecurityProblems.UNAUTHENTICATED) }
         mockMvc
             .put("/api/v1/me/recruitment/periods/$oldPeriod/exchanges") {
                 cookie(member)
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"studentIds": []}"""
+                content = """{"students": []}"""
             }.andExpect { problem(403, SecurityProblems.CSRF) }
     }
 
     @Test
-    fun `the banners of a period share one pool - 400 points allow two exchanges, a third warns`() {
+    fun `the banners of a period share one pool - 400 points allow two exchanges, a third is refused`() {
         save(oldPickup, pulls(250)).andExpect { status { isOk() } }
         save(oldFes, pulls(150)).andExpect { status { isOk() } }
         // Either banner's pickup, the same one twice too.
@@ -140,14 +154,9 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.canExchange") { value(false) }
             jsonPath("$.warnings.length()") { value(0) }
         }
-        // No cap, but a third at 400 is beyond floor(400 / 200): a warning, saved all the same.
-        exchange(oldPeriod, SPECIAL_20001, STRIKER_9001, STRIKER_9001).andExpect {
-            status { isOk() }
-            jsonPath("$.students.length()") { value(3) }
-            jsonPath("$.warnings[0].code") { value("exchangesBeyondPoints") }
-            jsonPath("$.warnings[0].value") { value(2) }
-            jsonPath("$.pointsLeft") { value(0) }
-        }
+        // The cap (plan 12.1): a third at 400 is beyond floor(400 / 200), refused and nothing changes.
+        exchange(oldPeriod, SPECIAL_20001, STRIKER_9001, STRIKER_9001).andExpect { problem(400, "tooManyExchanges") }
+        assertEquals(2, dsl.fetchCount(RECRUITMENT_EXCHANGES))
     }
 
     @Test
@@ -161,26 +170,147 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             jsonPath("$.canExchange") { value(false) }
             jsonPath("$.warnings.length()") { value(0) }
         }
-        exchange(oldPeriod, STRIKER_9001, STRIKER_9001).andExpect {
-            jsonPath("$.warnings[0].code") { value("exchangesBeyondPoints") }
-            jsonPath("$.warnings[0].value") { value(1) }
-            jsonPath("$.pointsLeft") { value(0) }
+        exchange(oldPeriod, STRIKER_9001, STRIKER_9001).andExpect { problem(400, "tooManyExchanges") }
+    }
+
+    @Test
+    fun `199 points allow no exchange, and 200 exactly allows one`() {
+        save(oldPickup, pulls(199)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect { problem(400, "tooManyExchanges") }
+        assertEquals(0, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+    }
+
+    /** Plan 12.1: exchanges left over the cap after a record change stay, can be removed, none added. */
+    @Test
+    fun `exchanges over the cap after a record change stay, can be removed or re-saved, and none can be added`() {
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect { status { isOk() } }
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.students.length()") { value(2) }
+            jsonPath("$.periods[0].exchanges.canExchange") { value(false) }
+        }
+        // As long as the stored ones: a New change goes through; one more does not.
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001, STRIKER_9001).andExpect { problem(400, "tooManyExchanges") }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect { problem(400, "tooManyExchanges") }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+    }
+
+    @Test
+    fun `a hidden exchange does not let a save go one over the cap`() {
+        save(oldPickup, pulls(400)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect { status { isOk() } }
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        // The fes pickup corrected: two stored, one shown, cap 1.
+        dsl
+            .update(RECRUITMENT_BANNERS)
+            .set(RECRUITMENT_BANNERS.PICKUP_STUDENT_ID, SPECIAL_20002)
+            .where(RECRUITMENT_BANNERS.ID.eq(oldFes))
+            .execute()
+        exchange(oldPeriod, STRIKER_9001, STRIKER_9001).andExpect { problem(400, "tooManyExchanges") }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `the old body with studentIds alone gets a 400 and the exchanges stay`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
+        exchangeBody(oldPeriod, """{"studentIds": []}""").andExpect { status { isBadRequest() } }
+        assertEquals(1, dsl.fetchCount(RECRUITMENT_EXCHANGES))
+    }
+
+    /** Plan 12.1: New on an exchanged student, as on a recruited one (7.3), once per student and period. */
+    @Test
+    fun `an exchange is New when not owned, once per student, and the member's mark is kept`() {
+        own(SPECIAL_20001)
+        save(oldPickup, pulls(600)).andExpect { status { isOk() } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001, STRIKER_9001).andExpect {
+            status { isOk() }
+            jsonPath("$.students[0].isNew") { value(true) }
+            jsonPath("$.students[1].isNew") { value(false) }
+            jsonPath("$.students[2].isNew") { value(false) }
+            jsonPath("$.newStudents.offered.length()") { value(1) }
+            jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+            jsonPath("$.newStudents.added.length()") { value(0) }
+        }
+        // Turned off, it stays off when nothing is sent; offered once only.
+        exchangeBody(
+            oldPeriod,
+            """{"students": [{"studentId": $STRIKER_9001, "isNew": false}, {"studentId": $SPECIAL_20001}]}""",
+        ).andExpect {
+            jsonPath("$.students[0].isNew") { value(false) }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001, STRIKER_9001).andExpect {
+            jsonPath("$.students[0].isNew") { value(false) }
+        }
+        // Set on an owned student: kept, not offered.
+        exchangeBody(oldPeriod, """{"students": [{"studentId": $SPECIAL_20001, "isNew": true}]}""").andExpect {
+            jsonPath("$.students[0].isNew") { value(true) }
+            jsonPath("$.newStudents.offered.length()") { value(0) }
+        }
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.students[0].isNew") { value(true) }
+            jsonPath("$.periods[0].exchanges.newStudents") { value(null) }
         }
     }
 
     @Test
-    fun `the first exchange with fewer than 200 points warns, and 200 exactly does not`() {
-        save(oldPickup, pulls(199)).andExpect { status { isOk() } }
-        exchange(oldPeriod, STRIKER_9001).andExpect {
-            status { isOk() }
-            jsonPath("$.warnings[0].code") { value("exchangesBeyondPoints") }
-            jsonPath("$.warnings[0].value") { value(0) }
+    fun `New is once per student and period across a record and an exchange`() {
+        save(oldPickup, """{"gemPulls": 400, "students": [{"studentId": $STRIKER_9001}]}""")
+            .andExpect { jsonPath("$.record.students[0].isNew") { value(true) } }
+        exchange(oldPeriod, STRIKER_9001, SPECIAL_20001).andExpect {
+            jsonPath("$.students[0].isNew") { value(false) }
+            jsonPath("$.students[1].isNew") { value(true) }
         }
+        // The other way round: a record's student the exchange marks gets no New by itself.
+        save(oldFes, """{"gemPulls": 10, "students": [{"studentId": $SPECIAL_20001}]}""")
+            .andExpect { jsonPath("$.record.students[0].isNew") { value(false) } }
+    }
+
+    @Test
+    fun `with auto an exchange save adds the New student on the period's Korean start`() {
+        mockMvc
+            .put("/api/v1/me/recruitment/settings") {
+                cookie(member)
+                with(mockMvc.withCsrf())
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"addNewStudents": "auto"}"""
+            }.andExpect { status { isOk() } }
         save(oldPickup, pulls(200)).andExpect { status { isOk() } }
-        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
-            jsonPath("$.periods[0].exchanges.points") { value(200) }
-            jsonPath("$.periods[0].exchanges.warnings.length()") { value(0) }
+        exchange(oldPeriod, STRIKER_9001).andExpect {
+            jsonPath("$.newStudents.offered[0]") { value(STRIKER_9001) }
+            jsonPath("$.newStudents.added[0].studentId") { value(STRIKER_9001) }
+            jsonPath("$.newStudents.added[0].spec.star") { value(3) }
+            jsonPath("$.newStudents.added[0].recruitedOn") { value("2026-10-27") }
         }
+    }
+
+    @Test
+    fun `an exchange saved before the migration shows with no New`() {
+        save(oldPickup, pulls(200)).andExpect { status { isOk() } }
+        insertExchange(STRIKER_9001)
+        mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
+            jsonPath("$.periods[0].exchanges.students[0].isNew") { value(false) }
+        }
+    }
+
+    /** A row as stored before V80: the new columns take their defaults. */
+    private fun insertExchange(student: Int) {
+        dsl
+            .insertInto(
+                RECRUITMENT_EXCHANGES,
+                RECRUITMENT_EXCHANGES.USER_ID,
+                RECRUITMENT_EXCHANGES.PERIOD_ID,
+                RECRUITMENT_EXCHANGES.POSITION,
+                RECRUITMENT_EXCHANGES.STUDENT_ID,
+                RECRUITMENT_EXCHANGES.CREATED_AT,
+            ).values(memberId, oldPeriod, 0.toShort(), student, OffsetDateTime.parse("2026-10-30T00:00:00Z"))
+            .execute()
     }
 
     @Test
@@ -284,6 +414,8 @@ class RecruitmentExchangeApiTest : TacticDbTest() {
             .set(RECRUITMENT_EXCHANGE_CHECKS.USER_ID, memberId)
             .set(RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID, oldPeriod)
             .execute()
+        // Left from a record since deleted: a save of the same list goes through.
+        insertExchange(STRIKER_9001)
         exchange(oldPeriod, STRIKER_9001).andExpect { status { isOk() } }
         mockMvc.get("/api/v1/me/recruitment") { cookie(member) }.andExpect {
             jsonPath("$.periods.length()") { value(1) }

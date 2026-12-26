@@ -202,6 +202,7 @@ class RecruitmentService(
         val formOf = oneForm(banners)
         val stored = loadRecords(memberId, banners, formOf)
         val exchanges = loadExchanges(memberId, formOf)
+        val news = exchangeNews(memberId, formOf)
         val checks = exchangeChecks(memberId)
         val book = RecruitmentBook(banners.values.map { it.facts }, stored.map { it.facts }, pityAuto)
         val view = View(banners, stored.associateBy { it.facts.bannerId }, exchanges.values.flatten().toSet())
@@ -222,7 +223,14 @@ class RecruitmentService(
                         pulls = pulls,
                         mileageTickets = book.mileageTickets(period.periodStartsAt, pulls),
                         exchanges =
-                            exchangeBlock(view, period, pulls, exchanges[periodId].orEmpty(), periodId in checks),
+                            exchangeBlock(
+                                view,
+                                period,
+                                pulls,
+                                exchanges[periodId].orEmpty(),
+                                news[periodId].orEmpty(),
+                                periodId in checks,
+                            ),
                         gems = gems[periodId],
                         records =
                             list
@@ -524,6 +532,7 @@ class RecruitmentService(
                 banner.facts.pickupIds,
                 formOf,
                 newFor = memberId,
+                markedElsewhere = exchangeNews(memberId, formOf)[banner.facts.periodId].orEmpty(),
                 ownNew =
                     students
                         .filter { it.isNew != null }
@@ -531,25 +540,39 @@ class RecruitmentService(
                         .mapValues { (_, copies) -> copies.first().isNew!! },
             )
         recalculate(memberId, banners, pityAuto)
+        val newStudents = offer(memberId, offered, banner.periodStartsAt, now)
+        return page(memberId, bannerId, banners, pityAuto).copy(newStudents = newStudents)
+    }
+
+    /**
+     * The New students a save offers (old-rule plan 7.3): with 바로 추가 added at once as the
+     * confirmation's 추가 would, ★3 on the period's Korean start, not after today.
+     */
+    private fun offer(
+        memberId: Long,
+        offered: List<Int>,
+        periodStartsAt: Instant,
+        now: Instant,
+    ): RecruitmentNewStudents {
+        if (offered.isEmpty() || addNewStudents(memberId) != AddNewStudents.AUTO) {
+            return RecruitmentNewStudents(offered, emptyList())
+        }
+        val recruitedOn = minOf(periodStartsAt.atOffset(KST).toLocalDate(), now.atOffset(KST).toLocalDate())
         val added =
-            if (offered.isNotEmpty() && addNewStudents(memberId) == AddNewStudents.AUTO) {
-                // As the confirmation's 추가 (old-rule plan 7.3): ★3, the banner's Korean start, not after today.
-                val today = now.atOffset(KST).toLocalDate()
-                val recruitedOn = minOf(banner.periodStartsAt.atOffset(KST).toLocalDate(), today)
-                myStudents
-                    .add(memberId, MyStudentsAddRequest(offered, STAR3.toInt(), recruitedOn))
-                    .students
-                    .filter { it.studentId in offered }
-            } else {
-                emptyList()
-            }
-        return page(memberId, bannerId, banners, pityAuto).copy(newStudents = RecruitmentNewStudents(offered, added))
+            myStudents
+                .add(memberId, MyStudentsAddRequest(offered, STAR3.toInt(), recruitedOn))
+                .students
+                .filter { it.studentId in offered }
+        return RecruitmentNewStudents(offered, added)
     }
 
     /**
      * `PUT /me/recruitment/periods/{periodId}/exchanges` (old-rule plan 3.2): replaces the member's
-     * exchanges of a period before the rule change. Each must be a pickup of the period's banners;
-     * more than the points allow is a warning. Clears the period's "check" mark.
+     * exchanges of a period before the rule change. Each must be a pickup of the period's banners, and
+     * the list at most floor(points / 200) long, or as long as the exchanges stored and shown (plan
+     * 12.1: those left over the cap can still be removed or have their New changed). New and "offered"
+     * are one per student, on its first row, carried by student (as [writeStudents]). Clears the
+     * period's "check" mark.
      */
     @Transactional
     fun exchanges(
@@ -564,30 +587,86 @@ class RecruitmentService(
         val period = periodBanners.firstOrNull() ?: throw RecruitmentException(RecruitmentError.PERIOD_NOT_FOUND)
         check(RecruitmentPity.oldRule(period.periodEndsAt), RecruitmentError.NO_EXCHANGE)
         val formOf = oneForm(banners)
-        val students = body.studentIds.map(formOf)
+        val students = body.students.map { formOf(it.studentId) }
         val pickups = periodBanners.flatMap { it.facts.pickupIds }.toSet()
         check(students.size <= EXCHANGES_MAX && students.all { it in pickups }, RecruitmentError.INVALID_EXCHANGE)
+        val records =
+            loadRecords(memberId, banners, formOf).filter {
+                banners.getValue(it.facts.bannerId).facts.periodId == periodId
+            }
+        val pulls = records.sumOf { it.facts.pulls }
 
         val t = RECRUITMENT_EXCHANGES
+        val stored =
+            dsl
+                .select(t.STUDENT_ID, t.IS_NEW, t.ADD_OFFERED)
+                .from(t)
+                .where(t.USER_ID.eq(memberId), t.PERIOD_ID.eq(periodId))
+                .fetch()
+                .map { Triple(formOf(it.value1()!!), it.value2()!!, it.value3()!!) }
+        // Hidden ones (no pickup any more, plan 3.2) count neither in the cap nor in what is stored.
+        val shownStored = stored.count { it.first in pickups }
+        check(
+            students.size <= maxOf(pulls / RecruitmentPity.EXCHANGE_POINTS, shownStored),
+            RecruitmentError.TOO_MANY_EXCHANGES,
+        )
+        val carried =
+            stored.groupBy({ it.first }, { it.second to it.third }).mapValues { (_, rows) ->
+                rows.any { it.first } to rows.any { it.second }
+            }
+        val ids = students.distinct()
+        val owned = ownedOf(memberId, ids)
+        // Once per student and period (plan 12.1): a record of the period that marks it New keeps it.
+        val markedInRecords =
+            if (records.isEmpty()) emptySet() else recordNews(memberId, records.map { it.facts.bannerId }, formOf)
+        val ownNew =
+            body.students
+                .filter { it.isNew != null }
+                .groupBy { formOf(it.studentId) }
+                .mapValues { (_, copies) -> copies.first().isNew!! }
+        val isNew =
+            ids.associateWith { id ->
+                ownNew[id] ?: carried[id]?.first ?: (id !in owned && id !in markedInRecords)
+            }
+        val offered = ids.filter { isNew.getValue(it) && it !in owned && carried[it]?.second != true }
+
         dsl.deleteFrom(t).where(t.USER_ID.eq(memberId), t.PERIOD_ID.eq(periodId)).execute()
         if (students.isNotEmpty()) {
             val at = now.atOffset(ZoneOffset.UTC)
+            val firsts = mutableSetOf<Int>()
             students
                 .foldIndexed(
-                    dsl.insertInto(t, t.USER_ID, t.PERIOD_ID, t.POSITION, t.STUDENT_ID, t.CREATED_AT),
+                    dsl.insertInto(
+                        t,
+                        t.USER_ID,
+                        t.PERIOD_ID,
+                        t.POSITION,
+                        t.STUDENT_ID,
+                        t.CREATED_AT,
+                        t.IS_NEW,
+                        t.ADD_OFFERED,
+                    ),
                 ) { i, insert, id ->
-                    insert.values(memberId, periodId, i.toShort(), id, at)
+                    val first = firsts.add(id)
+                    insert.values(
+                        memberId,
+                        periodId,
+                        i.toShort(),
+                        id,
+                        at,
+                        first && isNew.getValue(id),
+                        first && (carried[id]?.second == true || id in offered),
+                    )
                 }.execute()
         }
         dsl
             .deleteFrom(RECRUITMENT_EXCHANGE_CHECKS)
             .where(RECRUITMENT_EXCHANGE_CHECKS.USER_ID.eq(memberId), RECRUITMENT_EXCHANGE_CHECKS.PERIOD_ID.eq(periodId))
             .execute()
-        val pulls =
-            loadRecords(memberId, banners, formOf)
-                .filter { banners.getValue(it.facts.bannerId).facts.periodId == periodId }
-                .sumOf { it.facts.pulls }
-        return exchangeBlock(View(banners, emptyMap(), students.toSet()), period, pulls, students, false)!!
+        val newStudents = offer(memberId, offered, period.periodStartsAt, now)
+        val news = ids.filter { isNew.getValue(it) }.toSet()
+        return exchangeBlock(View(banners, emptyMap(), students.toSet()), period, pulls, students, news, false)!!
+            .copy(newStudents = newStudents)
     }
 
     /**
@@ -668,6 +747,7 @@ class RecruitmentService(
         period: Banner,
         pulls: Int,
         students: List<Int>,
+        news: Set<Int>,
         checkNeeded: Boolean,
     ): RecruitmentPeriodExchanges? {
         if (!RecruitmentPity.oldRule(period.periodEndsAt)) return null
@@ -678,7 +758,13 @@ class RecruitmentService(
         val result = RecruitmentPity.exchanges(pulls, shown.size)
         return RecruitmentPeriodExchanges(
             points = pulls,
-            students = shown.map(view::pickup),
+            students =
+                shown.mapIndexed { i, id ->
+                    val pickup = view.pickup(id)
+                    // New on the student's first exchange only.
+                    val first = shown.indexOf(id) == i
+                    RecruitmentExchange(pickup.id, pickup.name, pickup.collectionUrl, first && id in news)
+                },
             pointsLeft = result.pointsLeft,
             canExchange = result.canExchange,
             warnings = listOfNotNull(result.warning),
@@ -704,6 +790,51 @@ class RecruitmentService(
             .orderBy(RECRUITMENT_EXCHANGES.PERIOD_ID, RECRUITMENT_EXCHANGES.POSITION)
             .fetch()
             .groupBy({ it.value1()!! }, { formOf(it.value2()!!) })
+
+    /** The students the member's exchanges mark New, by period. */
+    private fun exchangeNews(
+        memberId: Long,
+        formOf: (Int) -> Int,
+    ): Map<Long, Set<Int>> =
+        dsl
+            .select(RECRUITMENT_EXCHANGES.PERIOD_ID, RECRUITMENT_EXCHANGES.STUDENT_ID)
+            .from(RECRUITMENT_EXCHANGES)
+            .where(RECRUITMENT_EXCHANGES.USER_ID.eq(memberId), RECRUITMENT_EXCHANGES.IS_NEW.isTrue)
+            .fetch()
+            .groupBy({ it.value1()!! }, { formOf(it.value2()!!) })
+            .mapValues { (_, ids) -> ids.toSet() }
+
+    /** The students the member's records on [bannerIds] mark New. */
+    private fun recordNews(
+        memberId: Long,
+        bannerIds: List<Long>,
+        formOf: (Int) -> Int,
+    ): Set<Int> =
+        dsl
+            .selectDistinct(RECRUITMENT_RECORD_STUDENTS.STUDENT_ID)
+            .from(RECRUITMENT_RECORD_STUDENTS)
+            .join(RECRUITMENT_RECORDS)
+            .on(RECRUITMENT_RECORDS.ID.eq(RECRUITMENT_RECORD_STUDENTS.RECORD_ID))
+            .where(
+                RECRUITMENT_RECORDS.USER_ID.eq(memberId),
+                RECRUITMENT_RECORDS.BANNER_ID.`in`(bannerIds),
+                RECRUITMENT_RECORD_STUDENTS.IS_NEW.isTrue,
+            ).fetchSet { formOf(it.value1()!!) }
+
+    /** Which of [ids] are in the member's 내 학생. */
+    private fun ownedOf(
+        memberId: Long,
+        ids: List<Int>,
+    ): Set<Int> =
+        if (ids.isEmpty()) {
+            emptySet()
+        } else {
+            dsl
+                .select(MEMBER_STUDENTS.STUDENT_ID)
+                .from(MEMBER_STUDENTS)
+                .where(MEMBER_STUDENTS.USER_ID.eq(memberId), MEMBER_STUDENTS.STUDENT_ID.`in`(ids))
+                .fetchSet { it.value1()!! }
+        }
 
     private fun exchangeChecks(memberId: Long): Set<Long> =
         dsl
@@ -852,7 +983,8 @@ class RecruitmentService(
      * Replaces the record's ★3 rows. NEW and "offered" are one per student, on its first row, carried by
      * student ID (my students plan 6; old-rule plan 7.3). Only a save, [newFor] the member, changes them:
      * [ownNew] is the member's mark; a student new to the record without one is New when not in their 내
-     * 학생. Returns, on a save, the New students not in 내 학생 and not offered before, now marked offered.
+     * 학생 and not marked New by an exchange of the period ([markedElsewhere], plan 12.1). Returns, on a
+     * save, the New students not in 내 학생 and not offered before, now marked offered.
      */
     private fun writeStudents(
         recordId: Long,
@@ -860,6 +992,7 @@ class RecruitmentService(
         pickupIds: List<Int>,
         formOf: (Int) -> Int,
         newFor: Long? = null,
+        markedElsewhere: Set<Int> = emptySet(),
         ownNew: Map<Int, Boolean> = emptyMap(),
     ): List<Int> {
         val t = RECRUITMENT_RECORD_STUDENTS
@@ -873,19 +1006,10 @@ class RecruitmentService(
                 .groupBy({ formOf(it.value1()!!) }, { it.value2()!! to it.value3()!! })
                 .mapValues { (_, rows) -> rows.any { it.first } to rows.any { it.second } }
         val ids = entries.map { it.studentId }.distinct()
-        val owned =
-            if (newFor == null || ids.isEmpty()) {
-                emptySet()
-            } else {
-                dsl
-                    .select(MEMBER_STUDENTS.STUDENT_ID)
-                    .from(MEMBER_STUDENTS)
-                    .where(MEMBER_STUDENTS.USER_ID.eq(newFor), MEMBER_STUDENTS.STUDENT_ID.`in`(ids))
-                    .fetchSet { it.value1()!! }
-            }
+        val owned = if (newFor == null) emptySet() else ownedOf(newFor, ids)
         val isNew =
             ids.associateWith { id ->
-                ownNew[id] ?: carried[id]?.first ?: (newFor != null && id !in owned)
+                ownNew[id] ?: carried[id]?.first ?: (newFor != null && id !in owned && id !in markedElsewhere)
             }
         val offered =
             if (newFor == null) {
