@@ -284,7 +284,7 @@ export function useReadActions({
 export function LikeMark({ liked, count }: { liked: boolean; count: number }) {
   return (
     <span className={liked ? 'mine-likes read-like-mark is-liked' : 'mine-likes read-like-mark'}>
-      <LikeHeart />
+      <LikeHeart drawnToo />
       {/* Read as "좋아요 128"; the picture says nothing. */}
       <span className="visually-hidden">좋아요</span> <span className="react-count">{count}</span>
       {liked && <span className="visually-hidden">, 내가 누름</span>}
