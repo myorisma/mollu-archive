@@ -68,13 +68,13 @@
   font-weight: 700;
 }
 
-/* A row: a --paper card with the 4px kind strip on its left edge; the date cell (7.5rem), then the
+/* A row: a --paper card with the 4px kind strip on its left edge; the date cell (9.5rem, 102), then the
    content, stacked (43.5 item 3). A forecast: dashed, on --fog, the strip at 55%. */
 .future-row {
   --kc: var(--ink-muted);
   position: relative;
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
+  grid-template-columns: 9.5rem minmax(0, 1fr);
   gap: var(--space-3);
   align-items: start;
   padding: 10px var(--space-3) 10px var(--space-4);

@@ -874,7 +874,7 @@ for (const theme of THEMES) {
   });
 }
 
-test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the kind, the banner and the name stacked', async ({
+test('at 1280 a row is a card: the kind strip, the 9.5rem date cell, then the kind, the banner and the name stacked', async ({
   page,
 }) => {
   await serveForecast(page);
@@ -902,7 +902,7 @@ test('at 1280 a row is a card: the kind strip, the 7.5rem date cell, then the ki
   const name = await first.locator('.future-name').boundingBox();
   const main = await first.locator('.future-main').boundingBox();
   if (!date || !kind || !banner || !name || !main) throw new Error('the row is not drawn');
-  expect(Math.round(date.width)).toBe(120);
+  expect(Math.round(date.width)).toBe(152);
   expect(main.x).toBeGreaterThan(date.x + date.width);
   // The banner: the content's width up to 22rem, whole at 612:288, between the kind and the name.
   expect(banner.x).toBeCloseTo(main.x, 0);
