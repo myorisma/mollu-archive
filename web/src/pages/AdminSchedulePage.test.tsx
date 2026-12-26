@@ -879,6 +879,35 @@ describe('AdminSchedulePage update notices', () => {
     ).toEqual([null, 'true']);
   });
 
+  it('keeps 저장하는 중 on the button until the list is back after an edit', async () => {
+    let lists = 0;
+    let listBack: (response: Response) => void = () => {};
+    serve({
+      'GET /api/v1/admin/schedule/notices': () => {
+        lists++;
+        if (lists === 1) return Response.json([STORED]);
+        return new Promise<Response>((resolve) => {
+          listBack = resolve;
+        });
+      },
+      'PUT /api/v1/admin/schedule/notices/7': () => Response.json({ ...STORED, title: '고친 제목' }),
+    });
+    render(<App />);
+    await within(await screen.findByRole('region', { name: '업데이트 소식' })).findByText(
+      STORED.title,
+    );
+    fireEvent.click(within(section()).getByRole('button', { name: '수정' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: '제목' }), {
+      target: { value: '고친 제목' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: '수정 저장' }));
+    await waitFor(() => expect(lists).toBe(2));
+    expect(within(section()).getByRole('button', { name: '저장하는 중' })).toBeTruthy();
+    listBack(Response.json([{ ...STORED, title: '고친 제목' }]));
+    expect(await within(section()).findByText('수정했습니다.')).toBeTruthy();
+    expect(within(section()).getByRole('button', { name: '추가' })).toBeTruthy();
+  });
+
   it('takes a title of 1 to 200 characters, and stops 0 and 201 on the screen', async () => {
     const sent: unknown[] = [];
     const server = serve({
