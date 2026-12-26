@@ -167,7 +167,52 @@ data class SchaleDbEventStage(
     val area: Int? = null,
     /** `ArmorTypes` names we have no [EventStageArmor] for, as read. */
     val otherArmor: List<String> = emptyList(),
+    /** `EntryCost`'s pair; null when the stage lists none or it does not read. */
+    val entryCost: StageEntryCost? = null,
+    /** `Rewards` (`ServerData.Global.Rewards` in its place when present); one that does not read is left out. */
+    val rewards: List<StageReward> = emptyList(),
+    /** Every `Formations[].EnemyList` place; a formation or place that does not read is left out. */
+    val enemies: List<StageEnemyPlace> = emptyList(),
+    /** The rerun's values with `VersionData.Rerun` applied; null when it has none (the rerun is the same). */
+    val rerun: SchaleDbEventStage? = null,
 )
+
+/** `EntryCost` `[id, amount]`; [kind] `item` when the ID is an item of `items.min.json`, else `currency`. */
+data class StageEntryCost(
+    val kind: String,
+    val id: Int,
+    val amount: Int,
+)
+
+/** One `Rewards` entry (`event_stage_rewards`). */
+data class StageReward(
+    /** `Type` in lower case; `group` for `GachaGroup`. */
+    val kind: String,
+    val id: Int,
+    val amount: Int,
+    val amountMin: Int?,
+    val amountMax: Int?,
+    /** `Chance` per 10,000; null for a sure reward. */
+    val chanceBp: Int?,
+    /** `default`, `first_clear` or `three_star`. */
+    val rewardType: String,
+)
+
+/** One `Formations[formation].EnemyList[position]`, with the formation's `Level{Rank}` values by rank. */
+data class StageEnemyPlace(
+    val formation: Int,
+    val position: Int,
+    val enemyId: Int,
+    /** `LevelMinion` as `Minion` and so on. */
+    val levels: Map<String, Int>,
+) {
+    /** The level for the enemy's [rank]; `LevelMinion` when the formation has none for it. */
+    fun levelFor(rank: String?): Int? = levels[rank] ?: levels[MINION]
+
+    private companion object {
+        const val MINION = "Minion"
+    }
+}
 
 /** `event_stages.kind`: SchaleDB `Difficulty` 1 is 퀘스트, 2 챌린지 (domain page event-bonuses). */
 enum class EventStageKind(
@@ -318,20 +363,22 @@ internal object SchaleDbScheduleParser {
             parseWelfareEvents(items, welfareStudents, parsedEvents, problems),
             rules?.second.orEmpty(),
             parseEventCurrencies(items, problems),
-            parseEventStages(events, problems),
+            parseEventStages(events, items, problems),
         )
     }
 
     /**
      * See [SchaleDbSchedule.eventStages]. Reads `Id`, `EventId`, `Difficulty`, `Stage` (a number
      * or a label such as "EX"), `Area` (a field row), `Name`, `Level`, `Terrain`, `ArmorTypes`,
-     * `StarCondition` and `ChallengeCondition`, nothing else (no rewards, entry cost or formations).
+     * `StarCondition` and `ChallengeCondition`, and the details of [SchaleDbStageDetails]: `EntryCost`
+     * (its kind from the item IDs of [items]), `Rewards`, `Formations` and `VersionData.Rerun`.
      * Rows of another `Difficulty` are left out; a 퀘스트 or 챌린지 row that does not read is
      * [SchaleDbEventStages.unread], and one problem line names each with its field. A name over
      * [MAX_STAGE_NAME] is a problem line too. A missing events file is the events part's problem alone.
      */
     private fun parseEventStages(
         file: OptionalFile,
+        items: OptionalFile,
         problems: MutableList<ScheduleProblem>,
     ): SchaleDbEventStages? {
         // A file that cannot be had or read is already the events problem; without `Stages` there is
@@ -343,6 +390,11 @@ internal object SchaleDbScheduleParser {
             problems += ScheduleProblem(EVENT_STAGE, "events: Stages is not an object")
             return null
         }
+        // Without the items file an entry cost's kind cannot be told: the stages then have none.
+        val itemIds =
+            (items as? OptionalFile.Read)?.let { file ->
+                readObject(file, "items") { return@let null }.propertyNames().mapNotNull { it.toIntOrNull() }.toSet()
+            }
         val stages = mutableListOf<ReadStage>()
         val unread = mutableMapOf<Int, String>()
         for (row in rows.values()) {
@@ -356,7 +408,7 @@ internal object SchaleDbScheduleParser {
                 EventStageKind.entries.firstOrNull { kind ->
                     row.get("Difficulty")?.takeIf(::isInt)?.intValue() == kind.difficulty
                 } ?: continue
-            eventStage(id, kind, row) { field -> unread[id] = field }?.let { stages += it }
+            eventStage(id, kind, row, itemIds) { field -> unread[id] = field }?.let { stages += it }
         }
         if (unread.isNotEmpty()) {
             val list = unread.entries.sortedBy { it.key }.joinToString { (id, field) -> "$id ($field)" }
@@ -396,6 +448,7 @@ internal object SchaleDbScheduleParser {
         id: Int,
         kind: EventStageKind,
         row: JsonNode,
+        itemIds: Set<Int>?,
         unread: (String) -> Unit,
     ): ReadStage? {
         fun miss(field: String): ReadStage? {
@@ -482,8 +535,16 @@ internal object SchaleDbScheduleParser {
                 stageLabel = stageLabel.takeIf { number == null },
                 area = area.takeIf { number == null && stageLabel == null },
                 otherArmor = otherArmor.distinct(),
+                entryCost = SchaleDbStageDetails.entryCost(row, itemIds),
+                rewards = SchaleDbStageDetails.rewards(row),
+                enemies = SchaleDbStageDetails.enemies(row),
             )
-        return ReadStage(stage, longName = name != null && name.length > MAX_STAGE_NAME)
+        val rerun =
+            SchaleDbStageDetails.rerunRow(row)?.let { rerunRow ->
+                eventStage(id, kind, rerunRow, itemIds) { field -> unread("VersionData.Rerun.$field") }?.stage
+                    ?: return null
+            }
+        return ReadStage(stage.copy(rerun = rerun), longName = name != null && name.length > MAX_STAGE_NAME)
     }
 
     /**

@@ -1,12 +1,14 @@
 package mollu.archive.basedata.schaledb
 
+import mollu.archive.basedata.BossAttackType
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 
 /**
  * Reads what the boss stats need (spec 11.2 "Enemy stats from SchaleDB"): from `enemies.min.json`
  * each raid enemy's `Rank`, `StatLevelUpType` and level 1 and 100 HP, attack and defense, and
- * from `raids.min.json` `Raid[].EnemyList` and `Raid[].EnemyExtraStats`. Nothing else: no `Name`,
+ * from `raids.min.json` `Raid[].EnemyList` and `Raid[].EnemyExtraStats`; also each enemy's `BulletType`,
+ * `ArmorType` and `Size`, and the enemies the event stages list. Nothing else: no `Name`,
  * no `Icon`. Lenient per entry: an enemy whose six stats are not all whole numbers from 0, a list
  * item or an extra stat of another shape is left out.
  */
@@ -18,6 +20,8 @@ internal object SchaleDbEnemyParser {
     fun parse(
         file: OptionalFile,
         raids: JsonNode,
+        /** The enemies the event stages list (spec 7 "Stage details"), read beside the raids' ones. */
+        stageEnemies: Set<Int> = emptySet(),
     ): Pair<SchaleDbEnemyStats?, ScheduleProblem?> {
         val root = readRoot(file) { return null to ScheduleProblem(ENEMIES, it) }
         val enemies =
@@ -35,7 +39,7 @@ internal object SchaleDbEnemyParser {
                 .values
                 .flatten()
         val raidEnemies = raidList.flatMap(::raidEnemies)
-        val wanted = raidEnemies.map { it.enemyId }.toSet()
+        val wanted = raidEnemies.map { it.enemyId }.toSet() + stageEnemies
         val read =
             wanted.sorted().mapNotNull { id ->
                 enemies.get(id.toString())?.takeIf { it.isObject }?.let { enemy(id, it) }
@@ -80,6 +84,9 @@ internal object SchaleDbEnemyParser {
             attackLv100 = stats[3],
             defenseLv1 = stats[4],
             defenseLv100 = stats[5],
+            attackType = node.text("BulletType", MAX_RANK)?.let(BossAttackType::fromSchaleDb)?.code,
+            armorType = node.text("ArmorType", MAX_RANK)?.let(EventStageArmor::fromSchaleDb)?.code,
+            size = node.text("Size", MAX_RANK)?.lowercase()?.takeIf { it in SIZES },
         )
     }
 
@@ -160,4 +167,7 @@ internal object SchaleDbEnemyParser {
     private const val MAX_RANK = 16
     private const val MAX_LEVEL_UP_TYPE = 32
     private const val MAX_STAT = 40
+
+    /** `enemy_stats.size`: SchaleDB `Size` in lower case. */
+    private val SIZES = setOf("small", "medium", "large")
 }

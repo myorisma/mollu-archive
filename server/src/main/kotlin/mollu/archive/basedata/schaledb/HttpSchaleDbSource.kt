@@ -82,7 +82,13 @@ class HttpSchaleDbSource(
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.ENEMIES_FILE}")
                 is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EQUIPMENT)
             }
-        return SchaleDbFiles(config, students, raids, events, localization, items, equipment, enemies)
+        // Last, and only after the enemies file came, by the same rule; not under `kr/` (spec 11.2).
+        val groups =
+            when (enemies) {
+                is OptionalFile.Read -> getOptional("$baseUrl/data/${SchaleDbSource.GROUPS_FILE}")
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_ENEMIES)
+            }
+        return SchaleDbFiles(config, students, raids, events, localization, items, equipment, enemies, groups)
     }
 
     /** The same checks as [get]; a failure is kept as [OptionalFile.Unavailable] and the run goes on. */
@@ -162,6 +168,9 @@ class HttpSchaleDbSource(
 
         /** Why the enemies file was not asked for. */
         const val SKIPPED_AFTER_EQUIPMENT = "not fetched: the equipment file could not be had"
+
+        /** Why the groups file was not asked for. */
+        const val SKIPPED_AFTER_ENEMIES = "not fetched: the enemies file could not be had"
 
         /**
          * `mollu-archive-importer/<app version> (+https://mollu-archive.app)`: the site's public

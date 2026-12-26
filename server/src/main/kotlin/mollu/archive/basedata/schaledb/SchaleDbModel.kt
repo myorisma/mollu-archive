@@ -35,6 +35,8 @@ class SchaleDbFiles(
     val equipment: OptionalFile,
     /** `enemies.min.json`: the enemy stats behind the boss stats (spec 11.2 "Enemy stats from SchaleDB"). */
     val enemies: OptionalFile,
+    /** `groups.min.json`: the items of the event stages' random rewards (spec 11.2 "Random reward groups"). */
+    val groups: OptionalFile,
 )
 
 /** A file the run can do without. */
@@ -91,11 +93,16 @@ data class SchaleDbData(
      * used, and the stored ones stay ([schedule] carries it as a problem, an ERROR line).
      */
     val enemyStats: SchaleDbEnemyStats? = null,
+    /**
+     * The items of the groups the event stages list, by group ID ([SchaleDbStageDetails.groups]); null when
+     * `groups.min.json` could not be used, and the stored ones stay ([schedule] carries it as a problem).
+     */
+    val rewardGroups: Map<Int, List<RewardGroupItem>>? = null,
 )
 
 /** What the boss stats are computed from (spec 11.2 "Enemy stats from SchaleDB"). */
 data class SchaleDbEnemyStats(
-    /** Only the enemies some `Raid[].EnemyList` names, by ID. */
+    /** Only the enemies some `Raid[].EnemyList` or event stage (`Formations`) names, by ID. */
     val enemies: List<SchaleDbEnemy>,
     val raidEnemies: List<SchaleDbRaidEnemy>,
     val extraStats: List<SchaleDbEnemyExtraStat>,
@@ -116,6 +123,12 @@ data class SchaleDbEnemy(
     val attackLv100: Long,
     val defenseLv1: Long,
     val defenseLv100: Long,
+    /** `BulletType` as a [mollu.archive.basedata.BossAttackType] code; null when absent or unknown. */
+    val attackType: String? = null,
+    /** `ArmorType` as an [EventStageArmor] code; null when absent or unknown. */
+    val armorType: String? = null,
+    /** `Size` in lower case (small, medium, large); null when absent or another. */
+    val size: String? = null,
 )
 
 /** `Raid[].EnemyList[difficulty][position]`; [raidId] is `Raid.Id`, difficulty 0 Normal. */

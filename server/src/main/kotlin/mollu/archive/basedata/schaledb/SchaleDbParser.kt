@@ -55,8 +55,34 @@ class SchaleDbParser(
         }
         val seasonLists = seasonLists(raidSeasons)
         val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
-        val (enemyStats, enemyProblem) = SchaleDbEnemyParser.parse(files.enemies, raids)
         val raidSkills = raidSkills(raids)
+        val schedule =
+            SchaleDbScheduleParser.parse(
+                config,
+                raids,
+                files.events,
+                files.localization,
+                files.items,
+                welfareStudents(students),
+            )
+        val stages =
+            schedule.eventStages
+                ?.stages
+                .orEmpty()
+                .flatMap { listOfNotNull(it, it.rerun) }
+        val (enemyStats, enemyProblem) =
+            SchaleDbEnemyParser.parse(files.enemies, raids, stages.flatMap { it.enemies }.map { it.enemyId }.toSet())
+        // Without stages there is nothing to want, and the stored groups stay.
+        val (rewardGroups, groupProblem) =
+            schedule.eventStages?.let {
+                val wanted =
+                    stages
+                        .flatMap { it.rewards }
+                        .filter { it.kind == GROUP_KIND }
+                        .map { it.id }
+                        .toSet()
+                SchaleDbStageDetails.groups(files.groups, wanted)
+            } ?: (null to null)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
@@ -64,34 +90,29 @@ class SchaleDbParser(
             bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details),
             seasons = parseSeasons(seasonLists),
             schedule =
-                SchaleDbScheduleParser
-                    .parse(
-                        config,
-                        raids,
-                        files.events,
-                        files.localization,
-                        files.items,
-                        welfareStudents(students),
-                    ).let { schedule ->
-                        // One ERROR per unreadable file: no clubs or skill marks problem when the
-                        // names already failed.
-                        val extra =
-                            details.problems().filter {
-                                it.source !in LOCALIZATION_PROBLEMS ||
-                                    schedule.eventNames != null
-                            }
-                        val skills =
-                            listOfNotNull(
-                                ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
-                                    .takeIf { raidSkills == null },
-                            )
-                        schedule.copy(problems = schedule.problems + extra + skills + listOfNotNull(enemyProblem))
-                    },
+                run {
+                    // One ERROR per unreadable file: no clubs or skill marks problem when the
+                    // names already failed.
+                    val extra =
+                        details.problems().filter {
+                            it.source !in LOCALIZATION_PROBLEMS ||
+                                schedule.eventNames != null
+                        }
+                    val skills =
+                        listOfNotNull(
+                            ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
+                                .takeIf { raidSkills == null },
+                        )
+                    schedule.copy(
+                        problems = schedule.problems + extra + skills + listOfNotNull(enemyProblem, groupProblem),
+                    )
+                },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,
             bossSkillsRead = raidSkills != null,
             enemyStats = enemyStats,
+            rewardGroups = rewardGroups,
         )
     }
 
@@ -633,6 +654,9 @@ class SchaleDbParser(
 
         /** The detail problems that come from the localization file. */
         private val LOCALIZATION_PROBLEMS = setOf(SchaleDbDetailParser.CLUBS, SchaleDbDetailParser.SKILL_MARKS)
+
+        /** `event_stage_rewards.kind` of a random reward group. */
+        private const val GROUP_KIND = "group"
 
         /** `import_runs.source_version`. */
         private const val MAX_SOURCE_VERSION = 32
