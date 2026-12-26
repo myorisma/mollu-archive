@@ -63,6 +63,12 @@ describe('dateCell (43.1)', () => {
     expect(cellText(story)).toBe('2026.11.24부터');
   });
 
+  it('writes one day for a row that starts and ends on the same Korean day (102)', () => {
+    const row = item({ startsAt: '2026-12-22T02:00:00Z', endsAt: '2026-12-22T14:00:00Z' });
+    expect(dateCell(row, NOW).main.map((part) => part.text)).toEqual(['12.22']);
+    expect(cellText({ ...row, group: 'ongoing' })).toBe('2026.12.22|18일 남음');
+  });
+
   it('a confirmed start: the period, D-N in Korean days, 점검 후', () => {
     const row = item({
       startsAt: '2026-12-08T02:00:00Z',
@@ -143,6 +149,19 @@ describe('pickupHeadLine', () => {
       ),
     ).toBe('12.10 ~ 2027.01.02');
     // An end in the next year says its year under a December head.
+    // Both days differ and the pickup starts in the next year: the start writes its year.
+    const late = item({
+      kind: 'event',
+      startsAt: '2026-12-29T02:00:00Z',
+      endsAt: '2027-01-12T02:00:00Z',
+    });
+    expect(
+      pickupHeadLine(
+        late,
+        pickup({ startsAt: '2027-01-05T02:00:00Z', endsAt: '2027-01-19T02:00:00Z' }),
+        false,
+      ),
+    ).toBe('2027.01.05 ~ 01.19');
     expect(pickupHeadLine(event, pickup({ endsAt: '2027-01-05T02:00:00Z' }), false)).toBe(
       '~2027.01.05',
     );

@@ -380,6 +380,14 @@ describe('the home 캠페인 (direction.md 81.3)', () => {
     expect(within(rows[0]).queryByRole('link')).toBeNull();
   });
 
+  it('writes one date for a campaign of one Korean day (102)', async () => {
+    // 12월 22일 04:00 to 23:59 in Korea.
+    stubFetch([], [campaign(['bounty'], 2, '2026-12-21T19:00:00Z', '2026-12-22T14:59:00Z')]);
+    render(<App />);
+    const row = within(await panel('캠페인')).getByRole('listitem');
+    expect(row.querySelector('.home-camp-run')?.textContent).toBe('2026.12.22');
+  });
+
   it('keeps the order of GET /home, at most 3 rows, "D-n" for the next and hours on the last day', async () => {
     stubFetch(
       [],

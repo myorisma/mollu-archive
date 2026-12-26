@@ -111,7 +111,7 @@ export type DatePart = {
 
 /**
  * A row's date cell (direction.md 43.1 "Date cell"): the first line, sm Bold, its parts joined
- * with " ~ " ("12/15 ~ 12/22"); then the 2xs lines: "D-4" before the start, "11일 남음" while open,
+ * with " ~ " ("12.15 ~ 12.22", one date for one day; 102); then the 2xs lines: "D-4" before the start, "11일 남음" while open,
  * the late line, "점검 후", and a forecast's Japan start.
  */
 export type DateCell = { main: DatePart[]; lines: DatePart[] };
@@ -122,7 +122,7 @@ export function seoulDay(time: string | Date): number {
   return Date.UTC(day.year, day.month - 1, day.day) / 86_400_000;
 }
 
-/** "12/15": the Korean month and day (43.1); the month heads say the year. */
+/** "12/15": the Korean month and day, for the admin schedule's pickup lines. */
 export function shortDay(time: string): string {
   const day = seoul(time);
   return `${day.month}/${day.day}`;
@@ -158,9 +158,10 @@ export function dateCell(item: ForecastItem, now: Date): DateCell {
   if (!item.startsAt) return { main: [], lines: [] };
   const start = item.startsAt;
   const main: DatePart[] = [{ text: dateText(start, withYear), time: start }];
-  if (item.endsAt)
+  // One Korean day is one date (102).
+  if (item.endsAt && !sameDay(start, item.endsAt))
     main.push({ text: dateText(item.endsAt, otherYear(start, item.endsAt)), time: item.endsAt });
-  else main[0].after = '부터';
+  else if (!item.endsAt) main[0].after = '부터';
   const lines: DatePart[] = [];
   if (item.group === 'ongoing') {
     if (item.endsAt) lines.push({ text: daysLeft(item.endsAt, now), now: true });
@@ -214,7 +215,11 @@ export function pickupHeadLine(
   if (!startDiffers && !endDiffers) text = WITH_EVENT;
   else if (startDiffers && endDiffers)
     text = pickup.endsAt
-      ? dateRangeText(pickup.startsAt, pickup.endsAt, withYear)
+      ? dateRangeText(
+          pickup.startsAt,
+          pickup.endsAt,
+          withYear || otherYear(event.startsAt ?? pickup.startsAt, pickup.startsAt),
+        )
       : `${day(pickup.startsAt)}부터`;
   else if (startDiffers || !pickup.endsAt) text = `${day(pickup.startsAt)}부터`;
   else text = `~${day(pickup.endsAt)}`;
@@ -958,7 +963,8 @@ export function maintenanceLine(items: readonly ForecastItem[], now: Date): Main
     if (!during && seoulDay(item.startsAt) - seoulDay(now) > MAINTENANCE_AHEAD_DAYS) continue;
     const end = sameDay(item.startsAt, item.endsAt)
       ? clock(item.endsAt)
-      : `${dateText(item.endsAt, otherYear(item.startsAt, item.endsAt))} ${clock(item.endsAt)}`;
+      : // During it no start is shown to carry the year (102).
+        `${dateText(item.endsAt, during || otherYear(item.startsAt, item.endsAt))} ${clock(item.endsAt)}`;
     const sourceUrl = item.sourceUrl ?? null;
     return during
       ? { head: '점검 중', when: `${end}까지`, during, sourceUrl }
@@ -1033,7 +1039,7 @@ export type MainStoryLine = {
 
 /**
  * The home's 메인 스토리 lines (design 62.8): 한국 then 일본, each the name as the 미래시 writes it,
- * the chapter title, the Japanese original, "12월 11일 업데이트" and "7일 전" ("오늘" on the day);
+ * the chapter title, the Japanese original, "2026.12.11 업데이트" and "7일 전" ("오늘" on the day);
  * one "한국 · 일본" line with the Korean entry when both are the same chapter (part, volume, chapter
  * and half, spec 6.2); a region with none has no line.
  */

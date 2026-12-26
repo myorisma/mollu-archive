@@ -439,6 +439,10 @@ describe('the maintenance line (direction.md 50.2)', () => {
     expect(maintenanceLine([long], new Date('2026-12-16T00:00:00Z'))?.when).toBe(
       '2026.12.18 03:00 ~ 12.19 03:00',
     );
+    // During it no start is shown, so an end on another day writes its year (102).
+    expect(maintenanceLine([long], new Date('2026-12-18T00:00:00Z'))?.when).toBe(
+      '2026.12.19 03:00까지',
+    );
     expect(
       maintenanceLine([{ ...window, state: 'forecast' }], new Date('2026-12-17T00:00:00Z')),
     ).toBeNull();

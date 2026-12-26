@@ -488,13 +488,12 @@ export function HomeTactical({ items, now }: { items: ForecastItem[]; now: Date 
   );
 }
 
-/** A campaign's run as two whole days, "2026.12.22 ~" and "12.29" (design 81.3, 102). */
-function campaignDays(row: HomeCampaign): [string, string] {
-  // One day gives one date: its end is that day again, "2026.12.22 ~ 12.22".
-  const [from, to = dateText(row.endsAt, false)] = dateRangeText(row.startsAt, row.endsAt).split(
-    ' ~ ',
-  );
-  return [from, to];
+/**
+ * A campaign's run as whole days, "2026.12.22 ~" and "12.29" (design 81.3, 102); one day is one
+ * date, "2026.12.22".
+ */
+function campaignDays(row: HomeCampaign): string[] {
+  return dateRangeText(row.startsAt, row.endsAt).split(' ~ ');
 }
 
 /**
@@ -527,8 +526,14 @@ export function HomeCampaigns({ campaigns, now }: { campaigns: HomeCampaign[] | 
                   </b>
                   {/* Each day whole; a narrow row breaks after "~" (design review, 320). */}
                   <small className="home-camp-run">
-                    <span className="home-camp-day">{from} ~</span>{' '}
-                    <span className="home-camp-day">{to}</span>
+                    {to ? (
+                      <>
+                        <span className="home-camp-day">{from} ~</span>{' '}
+                        <span className="home-camp-day">{to}</span>
+                      </>
+                    ) : (
+                      <span className="home-camp-day">{from}</span>
+                    )}
                   </small>
                 </span>
                 <small className="home-camp-left">
