@@ -2191,7 +2191,8 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
       each.getBoundingClientRect(),
     );
     return {
-      width: outer.width <= 40 * rem + 0.5,
+      // max-width caps the content box (no border-box here).
+      width: Number.parseFloat(getComputedStyle(box).width) <= 40 * rem + 0.5,
       inside: buttons.length === 2 && buttons.every((each) => each.right <= outer.right + 0.5),
     };
   });
