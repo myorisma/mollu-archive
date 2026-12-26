@@ -64,7 +64,9 @@ internal class BaseDataImportRun(
         rewards.trophies?.let { trophies ->
             val keys = tables.bossKeysByExternalId()
             tables.replaceBossTrophies(
-                data.bosses.items.mapNotNull { keys[it.externalId] }.toSet(),
+                data.bosses.items
+                    .mapNotNull { keys[it.externalId] }
+                    .toSet(),
                 trophies.mapNotNull { t ->
                     keys[t.raidId]?.let { StoredTrophy(it, t.terrain, t.grade, t.furnitureId) }
                 },

@@ -40,15 +40,30 @@ class SchaleDbRewardParserTest {
         assertEquals(
             listOf(SchaleDbScoreTier(1_000_000, listOf(SchaleDbReward(RewardKind.CURRENCY, 1, 200_000)))),
             tiers[SeasonKey(Region.JP, Content.TOTAL_ASSAULT, 3)],
-            "an unknown kind and a tier of another shape are left out",
+            "a tier of another shape is left out",
         )
         assertEquals(
             listOf(SchaleDbScoreTier(500_000, listOf(SchaleDbReward(RewardKind.FURNITURE, 500, 1)))),
             tiers[SeasonKey(Region.GLOBAL, Content.GRAND_ASSAULT, 1)],
             "대결전 from EliminateRewardSets",
         )
+        assertEquals(emptyList(), data.rewardProblems())
+    }
+
+    @Test
+    fun `a reward of an unknown kind is left out with one problem line counting each season's`() {
+        val raids =
+            String(SchaleDbFixtures.read("raids.min.json"))
+                .replace("""["Currency", 1, 200000]""", """["Currency", 1, 200000], ["Bogus", 1, 1], ["Bogus", 2, 1]""")
+                .toByteArray()
+        val data = parse(SchaleDbFixtures.files().copy(raids = raids))
+
         assertEquals(
-            listOf("raids: 1 score rewards of an unknown kind left out (Bogus)"),
+            listOf(SchaleDbScoreTier(1_000_000, listOf(SchaleDbReward(RewardKind.CURRENCY, 1, 200_000)))),
+            data.rewards.scoreTiers?.get(SeasonKey(Region.JP, Content.TOTAL_ASSAULT, 3)),
+        )
+        assertEquals(
+            listOf("raids: 6 score rewards of an unknown kind left out (Bogus)"),
             data.rewardProblems().map { it.message },
         )
     }
