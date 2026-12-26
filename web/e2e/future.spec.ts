@@ -1429,6 +1429,43 @@ for (const [path, width] of [
   });
 }
 
+// Forced colours repaint a card's words CanvasText and drop the navy fade: on the home and the
+// 미래시 they stand on a Canvas plate, as on 보스 정보.
+for (const [scheme, canvas] of [
+  ['light', 'rgb(255, 255, 255)'],
+  ['dark', 'rgb(0, 0, 0)'],
+] as const)
+  for (const [place, path] of [
+    ['home', '/'],
+    ['future', '/future'],
+  ] as const)
+    test(`the ${place} cards' words are on a Canvas plate in forced ${scheme}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+      await serveForecast(page);
+      await serveRaidPictures(page);
+      await page.route('**/api/v1/forecast', (route) => route.fulfill({ json: raidForecast() }));
+      await page.goto(path);
+      const cards = page.locator('.future-card');
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(cards.first()).toBeVisible();
+        for (const [index, card] of (await cards.all()).entries()) {
+          const folder = process.env.BOSS_SHOTS;
+          if (folder)
+            await card.screenshot({
+              path: `${folder}/cards-${place}-${width}-forced-${scheme}-${index + 1}.png`,
+            });
+          await expect
+            .soft(card.locator('.ig-text'), `card ${index + 1} at ${width}`)
+            .toHaveCSS('background-color', canvas);
+        }
+      }
+    });
+
 // 43.5 item 1, 52.1: the kind line and the next badge above the card, the tactics link under it.
 for (const width of [1920, 1280, 390, 320]) {
   test(`at ${width} a boss row has the badge above its card and the tactics link under it`, async ({

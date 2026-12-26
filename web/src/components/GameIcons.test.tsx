@@ -200,7 +200,7 @@ describe('LikeHeart (direction.md 5.9 "Like heart")', () => {
 
     const picture = container.querySelector<HTMLElement>('.like-heart');
     expect(picture?.getAttribute('aria-hidden')).toBe('true');
-    expect(picture?.style.getPropertyValue('--icon')).toBe(`url("${HEART}")`);
+    expect(picture?.style.backgroundImage).toBe(`url("${HEART}")`);
     expect(container.querySelector('svg')).toBeNull();
     expect(container.textContent).toBe('좋아요');
   });

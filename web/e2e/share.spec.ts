@@ -536,46 +536,55 @@ test('below 40rem the video button sits right after the like', async ({ page }) 
   }
 });
 
-// Forced colours: the popup's heart is CanvasText like its count, drawn or the game's picture.
+// Forced colours: liked and not liked stay apart in the popup's mark. The drawn heart is CanvasText,
+// filled or an outline; the game's picture keeps its pink or gray.
 for (const [kind, picture] of [
   ['drawn', null],
   // The run uploads no game heart; the test serves a made-up one.
   ['game', '/images/ui/sprite/test-heart.png'],
 ] as const)
-  test(`in forced colours the popup's ${kind} heart is CanvasText`, async ({
-    page,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
-    await page.route('**/api/v1/icons', async (route) => {
-      const icons = await (await route.fetch()).json();
-      await route.fulfill({ json: { ...icons, common: { undo: null, heart: picture } } });
+  for (const liked of [true, false])
+    test(`in forced colours the popup's ${kind} heart, liked ${liked}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium paints forced colours');
+      await page.route('**/api/v1/icons', async (route) => {
+        const icons = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...icons, common: { undo: null, heart: picture } } });
+      });
+      await page.route('**/images/ui/sprite/test-heart.png', (route) =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M16 29 3 14a7 7 0 0 1 13-7 7 7 0 0 1 13 7z" fill="#e2457a"/></svg>',
+        }),
+      );
+      await page.route(`**/api/v1/tactics/${READ_EXAMPLE_ID}`, async (route) => {
+        const tactic = await (await route.fetch()).json();
+        await route.fulfill({ json: { ...tactic, liked, likeCount: liked ? 1 : 0 } });
+      });
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
+      await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
+      const mark = page.locator('.read-strip .read-like-mark');
+      const heart = mark.locator(picture ? '.like-heart' : '.react-icon');
+      await expect(heart).toBeVisible();
+      // The band alone: a full-page shot paints without the forced colours.
+      const folder = process.env.SR_SHOTS;
+      const state = liked ? 'liked' : 'not-liked';
+      if (folder)
+        await page
+          .locator('.read-band')
+          .screenshot({ path: join(folder, `popup-${kind}-${state}-heart-forced.png`) });
+      // CanvasText of the light scheme.
+      const ink = 'rgb(0, 0, 0)';
+      if (picture) {
+        await expect(heart).toHaveCSS('background-image', new RegExp(picture));
+        await expect(heart).toHaveCSS('filter', liked ? 'none' : /grayscale/);
+      } else {
+        await expect(heart).toHaveCSS('color', ink);
+        await expect(heart.locator('path')).toHaveCSS('fill', liked ? ink : 'none');
+      }
     });
-    await page.route('**/images/ui/sprite/test-heart.png', (route) =>
-      route.fulfill({
-        contentType: 'image/svg+xml',
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M16 29 3 14a7 7 0 0 1 13-7 7 7 0 0 1 13 7z" fill="#e2457a"/></svg>',
-      }),
-    );
-    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
-    await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
-    const mark = page.locator('.read-strip .read-like-mark');
-    const heart = mark.locator(picture ? '.like-heart' : '.react-icon');
-    await expect(heart).toBeVisible();
-    // The band alone: a full-page shot paints without the forced colours.
-    const folder = process.env.SR_SHOTS;
-    if (folder)
-      await page
-        .locator('.read-band')
-        .screenshot({ path: join(folder, `popup-${kind}-heart-forced.png`) });
-    // CanvasText of the light scheme.
-    const ink = 'rgb(0, 0, 0)';
-    if (picture) {
-      await expect(heart).toHaveCSS('background-color', ink);
-      await expect(heart).toHaveCSS('background-image', 'none');
-      await expect(heart).toHaveCSS('mask-image', new RegExp(picture));
-    } else await expect(heart).toHaveCSS('color', ink);
-  });
 
 /** The player's link and 영상 닫기 on one line, neither past the bar (direction.md 5.10c). */
 async function expectBarFits(page: Page, where: string) {

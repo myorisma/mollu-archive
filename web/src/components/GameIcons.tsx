@@ -247,5 +247,11 @@ export function UndoIcon({ redo = false, drawn = false }: { redo?: boolean; draw
 export function LikeHeart() {
   const url = usePicture(useIcons()?.common?.heart);
   if (!url) return <HeartIcon on />;
-  return <span className="like-heart" style={maskStyle(url)} aria-hidden="true" />;
+  return (
+    <span
+      className="like-heart"
+      style={{ backgroundImage: `url(${JSON.stringify(url)})` }}
+      aria-hidden="true"
+    />
+  );
 }

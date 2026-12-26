@@ -111,7 +111,7 @@ describe('the read screen’s button row', () => {
     await openRead({ likeCount: 3, liked: true }, { 'GET /api/v1/icons': heartIcons });
 
     const on = likeButton().querySelector<HTMLElement>('.like-heart');
-    expect(on?.style.getPropertyValue('--icon')).toBe(`url("${HEART}")`);
+    expect(on?.style.backgroundImage).toBe(`url("${HEART}")`);
     expect(on?.getAttribute('aria-hidden')).toBe('true');
     expect(likeButton().querySelector('svg')).toBeNull();
     expect(likeButton().getAttribute('aria-label')).toBe('좋아요, 3 개');
@@ -731,6 +731,19 @@ describe('the popup window', () => {
     // A window with the tactic only: no footer (user request 2026-12-15).
     expect(screen.queryByRole('contentinfo')).toBeNull();
     expect(document.title).toBe('시험 택틱 · 몰루 아카이브');
+  });
+
+  it('says in the like mark that the viewer liked it', async () => {
+    fakeServer({
+      [TACTIC]: () =>
+        Response.json(tacticResponse({ likeCount: 3, liked: true, ...withVideoTactic() })),
+    });
+    openAt(`/tactics/${ID}/popup`);
+
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.querySelector('.read-strip .read-like-mark')?.textContent).toBe(
+      '좋아요 3, 내가 누름',
+    );
   });
 
   it('says when the tactic is not there', async () => {
