@@ -4,7 +4,7 @@ import type { EventDetail, EventStageArmor, Student } from '../api';
 import { StageArmorIcon, TerrainIcon } from '../components/GameIcons';
 import { useLoginPopup } from '../components/LoginPopup';
 import { StudentFace, useFace } from '../components/StudentFace';
-import { StudentName } from '../components/StudentName';
+import { PortraitName } from '../components/StudentPortrait';
 import { RunTag, Tag } from '../components/Tag';
 import { TogglePlate } from '../components/TogglePlate';
 import { partySlots } from '../eventBonus';
@@ -22,6 +22,7 @@ import {
 } from '../events';
 import { studentName } from '../forecast';
 import { ROLE_LABELS, STAGE_ARMOR_LABELS, TERRAIN_LABELS } from '../labels';
+import { detailHref } from '../studentDetail';
 import {
   type StageBonus,
   type StageDetailState,
@@ -51,10 +52,18 @@ export function BonusTag({ bonusBp }: { bonusBp: number }) {
 
 /**
  * Above the first currency (90.4): a guest's login notice; a member's load error with 다시
- * 불러오기; or, for a member with no party, one empty box (no 내 학생, or none of the bonus
- * students). Nothing while 내 학생 loads or once there is a party.
+ * 불러오기 ([onRetry]); or, for a member with no party, one empty box (no 내 학생, or none of the
+ * bonus students). Nothing while 내 학생 loads or once there is a party.
  */
-export function PartyNotice({ bonus, ownsAny }: { bonus: StageBonus; ownsAny: boolean }) {
+export function PartyNotice({
+  bonus,
+  ownsAny,
+  onRetry,
+}: {
+  bonus: StageBonus;
+  ownsAny: boolean;
+  onRetry: () => void;
+}) {
   const openLogin = useLoginPopup();
   const login = useRef<HTMLButtonElement>(null);
   if (bonus.guest)
@@ -79,7 +88,7 @@ export function PartyNotice({ bonus, ownsAny }: { bonus: StageBonus; ownsAny: bo
           내 학생을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.
         </p>
         <p>
-          <button type="button" className="text-action" onClick={bonus.retry}>
+          <button type="button" className="text-action" onClick={onRetry}>
             다시 불러오기
           </button>
         </p>
@@ -170,13 +179,15 @@ function PartySlots({ kind, members }: { kind: Student['role']; members: (Studen
   );
 }
 
+/** A filled slot: a link to the student (rules 2), the face, then the base name and the costume. */
 function PartySlot({ student }: { student: Student }) {
   const face = useFace(student.imageUrl);
-  const name = studentName(student);
   return (
-    <li className="ev-slot" title={name}>
-      <StudentFace face={face} size={40} className="student-face" />
-      <StudentName name={name} fallback={face.src === null} />
+    <li className="ev-slot">
+      <Link className="ev-slot-link" to={detailHref(student.id, 'stat')}>
+        <StudentFace face={face} size={40} className="student-face" />
+        <PortraitName name={studentName(student)} />
+      </Link>
     </li>
   );
 }

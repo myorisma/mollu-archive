@@ -233,7 +233,17 @@ export function EventPage({ eventId }: { eventId: string }) {
       {/* One h2, a currency per h3 (90.8), then the 균형 파티 (90.4). */}
       <section className="ev-block is-first" aria-labelledby="ev-bonus-head">
         <h2 id="ev-bonus-head">보너스 학생</h2>
-        {bonus && <PartyNotice bonus={bonus} ownsAny={(owned?.size ?? 0) > 0} />}
+        {bonus && (
+          <PartyNotice
+            bonus={bonus}
+            ownsAny={(owned?.size ?? 0) > 0}
+            // The pressed 다시 불러오기 goes away while 내 학생 loads: the h1 keeps the focus (90.7).
+            onRetry={() => {
+              heading.current?.focus();
+              bonus.retry();
+            }}
+          />
+        )}
         {currencies.length === 0 ? (
           <p className="ev-none">이 이벤트는 보너스 학생 정보가 없습니다.</p>
         ) : (

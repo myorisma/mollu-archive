@@ -776,16 +776,25 @@ for (const theme of THEMES) {
     await expect(party.locator('.ev-party-total')).toHaveText(`${LONG_CURRENCY} +120%`);
     await check.click();
     await expect(details.locator('.ev-rates')).toHaveText(`균형 파티 기준${LONG_CURRENCY} +120%`);
-    await expect(party.getByRole('list', { name: '스트라이커' }).getByRole('listitem')).toHaveText([
-      '쇼쿠호 미사키',
-      '미사카 미코토',
-      '스나오오카미 시로코(라이딩)',
-      '빈 자리',
-    ]);
-    await expect(party.getByRole('list', { name: '스페셜' }).getByRole('listitem')).toHaveText([
-      '가짜 학생',
-      '빈 자리',
-    ]);
+    // Each filled slot links to its student, named by the whole name; empty ones are no links.
+    const strikers = party.getByRole('list', { name: '스트라이커' });
+    const links = party.getByRole('link');
+    await expect(links).toHaveCount(4);
+    await expect(
+      strikers.getByRole('link', { name: '스나오오카미 시로코(라이딩)', exact: true }),
+    ).toHaveAttribute('href', '/students/12');
+    await expect(strikers.getByText('빈 자리')).toHaveCount(1);
+    await expect(party.getByRole('list', { name: '스페셜' }).getByText('빈 자리')).toHaveCount(1);
+    // By keyboard: Tab from one slot to the next shows the focus ring.
+    await links.first().focus();
+    await page.keyboard.press('Tab');
+    await expect(links.nth(1)).toBeFocused();
+    expect(
+      await links.nth(1).evaluate((link) => {
+        const style = getComputedStyle(link);
+        return [style.outlineStyle, style.outlineWidth];
+      }),
+    ).toEqual(['solid', '2px']);
 
     for (const width of [320, 390, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 });
@@ -793,6 +802,13 @@ for (const theme of THEMES) {
       expect.soft(await sideways(page), `${what}: no sideways scroll`).toBe(0);
       expect.soft(await seriousViolations(page), `${what}: axe`).toEqual([]);
       await expectNamesOneLine(page, what);
+      // Two lines, base then costume, neither cut except at 320 (90.4).
+      const cut = await party.evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>('.portrait-base, .portrait-costume')]
+          .filter((line) => line.scrollWidth > line.clientWidth + 1)
+          .map((line) => line.textContent),
+      );
+      if (width !== 320) expect.soft(cut, `${what}: no slot name cut`).toEqual([]);
       // 4 + 2 at every width, all six the same size; one row from 52rem of content.
       const layout = await party.evaluate((root) => {
         const boxes = (role: string) =>

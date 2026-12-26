@@ -83,33 +83,49 @@
   list-style: none;
 }
 
-/* A slot: a --fog panel with the 40px face and the name on one line; an empty one dashed (5.8). */
+/* A slot: a --fog panel with the 40px face, then the name on the portrait's two lines (base, then
+   costume); a filled one links to the student, its edge --link on hover (rules 2); an empty one is
+   dashed (5.8). All the same height. */
 .ev-slot {
+  display: flex;
+  min-width: 0;
+}
+
+.ev-slot-link,
+.ev-slot.is-empty {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: 5.75rem;
+  border-radius: var(--radius-m);
+}
+
+.ev-slot-link {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 5rem;
-  padding: var(--space-2);
-  border-radius: var(--radius-m);
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid transparent;
   background: var(--fog);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 120ms;
+}
+
+.ev-slot-link:hover {
+  border-color: var(--link);
 }
 
 .ev-slot.is-empty {
   border: 2px dashed var(--line);
-  background: none;
 }
 
-.ev-slot .student-name {
-  display: block;
+.ev-slot-link .portrait-name {
   max-width: 100%;
-  overflow: hidden;
-  font-size: var(--size-2xs);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  height: calc(2 * 1.25 * var(--size-2xs));
+  padding: 0;
 }
 
 .ev-party-note {

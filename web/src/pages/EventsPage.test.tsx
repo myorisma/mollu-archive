@@ -1243,12 +1243,22 @@ describe('the stage details (90.9)', () => {
       const slots = (party: HTMLElement, name: string) =>
         within(within(party).getByRole('list', { name }))
           .getAllByRole('listitem')
-          .map((li) => li.textContent);
+          // A costume name is drawn on two lines and read once, whole, from hidden text.
+          .map((li) => li.querySelector('.visually-hidden')?.textContent ?? li.textContent);
       const rates = (root: Element, selector: string) =>
         [...root.querySelectorAll(selector)].map((each) => each.textContent);
 
       it('shows a member the party after the currencies, its totals the check’s rates', async () => {
-        const details = await openStage(asMember(mine(2, 3)));
+        const costumed = {
+          ...students,
+          students: students.students.map((each) =>
+            each.id === 2 ? { ...each, name: '두리(수영복)' } : each,
+          ),
+        };
+        const details = await openStage({
+          ...asMember(mine(2, 3)),
+          '/api/v1/students': () => Response.json(costumed),
+        });
         const bonus = screen.getByRole('region', { name: '보너스 학생' });
         const party = within(bonus).getByRole('region', { name: '균형 파티' });
         expect(
@@ -1260,7 +1270,21 @@ describe('the stage details (90.9)', () => {
           '가짜 재화 A +35%, 가짜 재화 B +10%',
         );
         // Face and name only; empty slots read 빈 자리.
-        expect(slots(party, '스트라이커')).toEqual(['두리', '빈 자리', '빈 자리', '빈 자리']);
+        expect(slots(party, '스트라이커')).toEqual([
+          '두리(수영복)',
+          '빈 자리',
+          '빈 자리',
+          '빈 자리',
+        ]);
+        // A filled slot links to the student, named by the whole name; the costume on line 2.
+        const link = within(party).getByRole('link', { name: '두리(수영복)' });
+        expect(link.getAttribute('href')).toBe('/students/2');
+        expect(link.querySelector('.portrait-base')?.textContent).toBe('두리');
+        expect(link.querySelector('.portrait-costume')?.textContent).toBe('수영복');
+        expect(within(party).getByRole('link', { name: '세리' }).getAttribute('href')).toBe(
+          '/students/3',
+        );
+        expect(within(party).getAllByRole('link')).toHaveLength(2);
         expect(slots(party, '스페셜')).toEqual(['세리', '빈 자리']);
         expect(party.textContent).toContain('내 학생에 기록된 학생만 씁니다.');
         expect(party.textContent).not.toContain('SchaleDB');
@@ -1340,6 +1364,8 @@ describe('the stage details (90.9)', () => {
         await act(async () => {
           fireEvent.click(within(bonus).getByRole('button', { name: '다시 불러오기' }));
         });
+        // The pressed button goes away: the focus waits on the page's h1 (90.7).
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
         expect(await within(bonus).findByRole('region', { name: '균형 파티' })).toBeTruthy();
         expect(within(bonus).queryByRole('alert')).toBeNull();
       });
