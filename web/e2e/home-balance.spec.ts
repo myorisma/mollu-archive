@@ -429,7 +429,7 @@ for (const [width, side] of [
 }
 
 // 71.4 and 71.5 at every measured width: the form the panel's content width picks, the names whole,
-// no sideways scroll, each update line 44px tall, a long title cut on one line with the whole
+// no sideways scroll, each update line 44px tall, a long title on at most two lines with the whole
 // title in its title and its link's name.
 for (const [width, form] of [
   [1920, 'tiles'],
@@ -442,7 +442,7 @@ for (const [width, form] of [
   [390, 'tile'],
   [320, 'tile'],
 ] as const) {
-  test(`71.4 and 71.5 at ${width}: ${form}, a plate per server, update lines one line each`, async ({
+  test(`71.4 and 71.5 at ${width}: ${form}, a plate per server, update lines 44px each`, async ({
     page,
     browserName,
   }) => {
@@ -468,15 +468,14 @@ for (const [width, form] of [
       each.map((line) => {
         const title = line.querySelector('.home-updates-title') as HTMLElement;
         return {
-          // The line box without its top rule; one 44px line, not two.
+          // The line box without its top rule; 44px, its title two 20px lines at most.
           height: line.clientHeight,
-          oneLine:
-            title.getClientRects().length === 1 && title.getBoundingClientRect().height <= 44,
+          atMostTwo: title.getBoundingClientRect().height <= 40,
         };
       }),
     );
     expect(lines).toHaveLength(6);
-    expect(lines.every((line) => line.height === 44 && line.oneLine)).toBe(true);
+    expect(lines.every((line) => line.height === 44 && line.atMostTwo)).toBe(true);
     const long = KR_NEWS[2].title;
     const link = page.getByRole('link', { name: `${long} (새 탭)` });
     await expect(link).toHaveAttribute('title', long);
@@ -486,6 +485,39 @@ for (const [width, form] of [
     expect(measured.sideways).toEqual([]);
   });
 }
+
+// Design 2026-12-27 (rules §6): an update title is a sentence, so two lines, then "…"; the line
+// stays 44px.
+test('at 390 a long update title takes two lines then "…"', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const two = '12/22(화) 가짜 업데이트 점검 안내 (11시)';
+  const over = '가짜 업데이트 정기점검 예정 안내 '.repeat(6).trim();
+  const data = home(8, 'none');
+  data.updateNews.kr = [{ ...KR_NEWS[0], title: two }, NOTICE('kr', 2, over), NOTICE('kr', 1, two)];
+  await open(page, data, tactical(true));
+  // The notice with items, the clamped one, the plain one.
+  const titles = await page
+    .locator('.home-updates-server')
+    .first()
+    .locator('.home-updates-title')
+    .evaluateAll((each) =>
+      each.map((title) => ({
+        lines: Math.round(
+          title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight),
+        ),
+        clamped: title.scrollHeight > title.clientHeight,
+        sideways: title.scrollWidth > title.clientWidth,
+        row: (title.closest('.home-note-head') ?? title.closest('li'))?.clientHeight,
+      })),
+    );
+  const line = { lines: 2, sideways: false, row: 44 };
+  expect(titles).toEqual([
+    { ...line, clamped: false },
+    { ...line, clamped: true },
+    { ...line, clamped: false },
+  ]);
+  await expect(page.getByRole('link', { name: `${over} (새 탭)` })).toHaveAttribute('title', over);
+});
 
 // 7.3 and 71.5: the head link "전체 보기 ›" is a press target of 44px under a 40rem window and 28px
 // from there, as the 공지 게시판 links, with its text as it was; the 공식 링크 links are 44px (74.4).
