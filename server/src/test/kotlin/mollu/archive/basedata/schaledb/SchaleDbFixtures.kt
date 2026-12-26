@@ -18,6 +18,7 @@ object SchaleDbFixtures {
         items: OptionalFile? = null,
         equipment: OptionalFile? = null,
         enemies: OptionalFile? = null,
+        groups: OptionalFile? = null,
         currency: OptionalFile? = null,
         furniture: OptionalFile? = null,
     ): SchaleDbFiles =
@@ -30,6 +31,7 @@ object SchaleDbFixtures {
             items = items ?: optional("items.min.json"),
             equipment = equipment ?: optional("equipment.min.json"),
             enemies = enemies ?: optional("enemies.min.json"),
+            groups = groups ?: optional("groups.min.json"),
             currency = currency ?: optional("currency.min.json"),
             furniture = furniture ?: optional("furniture.min.json"),
         )
@@ -56,7 +58,8 @@ fun SchaleDbFiles.copy(
     items: OptionalFile = this.items,
     equipment: OptionalFile = this.equipment,
     enemies: OptionalFile = this.enemies,
+    groups: OptionalFile = this.groups,
     currency: OptionalFile = this.currency,
     furniture: OptionalFile = this.furniture,
 ): SchaleDbFiles =
-    SchaleDbFiles(config, students, raids, events, localization, items, equipment, enemies, currency, furniture)
+    SchaleDbFiles(config, students, raids, events, localization, items, equipment, enemies, groups, currency, furniture)

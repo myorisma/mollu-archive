@@ -1,5 +1,6 @@
 package mollu.archive.basedata.schaledb
 
+import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Terrain
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
@@ -9,9 +10,11 @@ import tools.jackson.databind.JsonNode
  * each raid enemy's `Rank`, `StatLevelUpType`, level 1 and 100 HP, attack and defense, the other
  * stats and 그로기 of [DETAILS] and its `ServerData.Global` override, and from `raids.min.json`
  * `Raid[].EnemyList`, `Raid[].Terrain` and `Raid[].EnemyExtraStats`, and the enemy's `Name` (spec
- * 11.1 "Exception: enemy names"). Nothing else: no `Icon`. Lenient per entry: an enemy whose six
- * stats are not all whole numbers from 0, a list item or an extra stat of another shape is left out;
- * an enemy with an other stat of another shape has no details.
+ * 11.1 "Exception: enemy names"); also each enemy's `BulletType`, `ArmorType`, `Size` and
+ * `Transcendence`, and every other enemy of the file, as the event stages list them (spec 7 "Stage
+ * details"). Nothing else: no `Icon`. Lenient per entry: an enemy whose six stats are not all whole
+ * numbers from 0, a list item or an extra stat of another shape is left out; an enemy with an other
+ * stat of another shape has no details.
  */
 internal object SchaleDbEnemyParser {
     /** The [ScheduleProblem.source] of an unusable enemies file. */
@@ -38,18 +41,24 @@ internal object SchaleDbEnemyParser {
                 .values
                 .flatten()
         val listed = raidList.flatMap(::raidEnemies)
-        val wanted = listed.map { it.enemyId }.toSet()
+        // Every enemy: the event stages list far more than the raids. Only plain-number keys.
+        val ids = enemies.propertyNames().mapNotNull { key -> key.toIntOrNull()?.takeIf { it > 0 && "$it" == key } }
         val read =
-            wanted.sorted().mapNotNull { id ->
+            ids.sorted().mapNotNull { id ->
                 enemies.get(id.toString())?.takeIf { it.isObject }?.let { enemy(id, it) }
             }
         if (read.isEmpty()) {
-            return null to ScheduleProblem(ENEMIES, "enemies: no enemy of any raid could be read")
+            return null to ScheduleProblem(ENEMIES, "enemies: no enemy could be read")
         }
         val bosses = read.filter { it.rank == BOSS_RANK }.map { it.id }.toSet()
         val readIds = read.map { it.id }.toSet()
+        // No raid enemy read (a changed raids or enemies format): the stored rows stay, with an ERROR.
+        if (listed.none { it.enemyId in readIds }) {
+            return null to ScheduleProblem(ENEMIES, "enemies: no enemy of any raid could be read")
+        }
         val raidEnemies = raidList.flatMap { raid -> withTerrains(raid, listed, bosses, readIds) }
-        return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), wanted.size - read.size) to null
+        val dropped = listed.map { it.enemyId }.toSet() - readIds
+        return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), dropped.size) to null
     }
 
     /** The file's top-level object; [onProblem] gets the reason there is none. */
@@ -126,6 +135,11 @@ internal object SchaleDbEnemyParser {
             attackLv100 = stats[3],
             defenseLv1 = stats[4],
             defenseLv100 = stats[5],
+            attackType = node.text("BulletType", MAX_RANK)?.let(BossAttackType::fromSchaleDb)?.code,
+            armorType = node.text("ArmorType", MAX_RANK)?.let(EventStageArmor::fromSchaleDb)?.code,
+            size = node.text("Size", MAX_RANK)?.lowercase()?.takeIf { it in SIZES },
+            attackGradeBp = gradeRates(node, ATTACK_ROW),
+            hpGradeBp = gradeRates(node, HP_ROW),
             details = details(value),
             name = node.text("Name", MAX_NAME),
         )
@@ -157,6 +171,18 @@ internal object SchaleDbEnemyParser {
             groggyTime = v[16],
         )
     }
+
+    /** `Transcendence[row]`: the per-10,000 rise each ★ adds, from ★1; null without five whole numbers. */
+    private fun gradeRates(
+        node: JsonNode,
+        row: Int,
+    ): List<Int>? =
+        node
+            .get("Transcendence")
+            ?.get(row)
+            ?.takeIf { it.isArray && it.size() == GRADES }
+            ?.values()
+            ?.map { v -> v.takeIf { isInt(it) && it.intValue() >= 0 }?.intValue() ?: return null }
 
     private fun raidEnemies(raid: JsonNode): List<SchaleDbRaidEnemy> {
         val raidId = raid.get("Id")?.takeIf(::isInt)?.intValue() ?: return emptyList()
@@ -266,8 +292,16 @@ internal object SchaleDbEnemyParser {
     /** `enemy_stats.name` (V81). */
     private const val MAX_NAME = 100
 
-    /** `enemy_stats.rank`, `stat_level_up_type`; `raid_enemy_extra_stats.stat`. */
-    private const val MAX_RANK = 16
+    /** `enemy_stats.rank` (V83: DestructibleProjectile is 22), `stat_level_up_type`; `raid_enemy_extra_stats.stat`. */
+    private const val MAX_RANK = 32
     private const val MAX_LEVEL_UP_TYPE = 32
     private const val MAX_STAT = 40
+
+    /** `Transcendence` rows: attack, then HP (the third, healing, is not shown); five ★ each. */
+    private const val ATTACK_ROW = 0
+    private const val HP_ROW = 1
+    private const val GRADES = 5
+
+    /** `enemy_stats.size`: SchaleDB `Size` in lower case. */
+    private val SIZES = setOf("small", "medium", "large")
 }

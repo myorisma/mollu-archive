@@ -108,6 +108,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*/partners", permitAll)
                 // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
+                // One stage's details (spec 7 "Stage details"): public, like the event.
+                authorize(HttpMethod.GET, "/api/v1/events/*/stages/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/me", hasRole(MEMBER))
                 // The member's own tactics (plan step 8, section 3.2).
                 authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))

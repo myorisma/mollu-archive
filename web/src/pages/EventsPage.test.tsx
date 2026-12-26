@@ -219,6 +219,7 @@ const DETAIL: EventDetail = {
   ],
   pickups: [],
   stages: [],
+  rerunDiffers: false,
 };
 
 const STUDENTS = {

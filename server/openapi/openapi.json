@@ -1659,6 +1659,51 @@
         "tags" : [ "event-controller" ]
       }
     },
+    "/api/v1/events/{eventId}/stages/{stageId}" : {
+      "get" : {
+        "operationId" : "stage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "path",
+          "name" : "stageId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EventStageDetailResponse"
+                }
+              }
+            },
+            "description" : "One stage's details: per run, its entry cost, rewards and enemies (spec 7 \"Stage details\")."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "`code`: `eventStageNotFound`."
+          }
+        },
+        "tags" : [ "event-controller" ]
+      }
+    },
     "/api/v1/forecast" : {
       "get" : {
         "operationId" : "forecast",
@@ -5884,6 +5929,9 @@
               "$ref" : "#/components/schemas/EventPickupResponse"
             }
           },
+          "rerunDiffers" : {
+            "type" : "boolean"
+          },
           "runs" : {
             "type" : "array",
             "items" : {
@@ -5897,7 +5945,7 @@
             }
           }
         },
-        "required" : [ "currencies", "eventId", "pickups", "runs", "stages" ]
+        "required" : [ "currencies", "eventId", "pickups", "rerunDiffers", "runs", "stages" ]
       },
       "EventEntry" : {
         "type" : "object",
@@ -6049,6 +6097,22 @@
         },
         "required" : [ "runType" ]
       },
+      "EventStageDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StageRunResponse"
+            }
+          },
+          "stageId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "runs", "stageId" ]
+      },
       "EventStageResponse" : {
         "type" : "object",
         "properties" : {
@@ -6078,6 +6142,13 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "first", "rerun", "permanent" ]
+            }
+          },
           "seconds" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -6099,7 +6170,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "armorTypes", "kind", "level", "number", "stageId", "terrain" ]
+        "required" : [ "armorTypes", "kind", "level", "number", "runs", "stageId", "terrain" ]
       },
       "ExBlock" : {
         "type" : "object",
@@ -8871,6 +8942,32 @@
         },
         "required" : [ "removed" ]
       },
+      "RewardGroupItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amountMax" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "amountMin" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "chanceBp" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          }
+        },
+        "required" : [ "amountMax", "amountMin", "itemId", "kind" ]
+      },
       "RewardItemResponse" : {
         "type" : "object",
         "properties" : {
@@ -9466,6 +9563,166 @@
             "format" : "int32"
           }
         }
+      },
+      "StageEnemyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "light", "heavy", "special", "elastic", "composite", "normal", null ]
+          },
+          "attack" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "attackType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "normal", "explosion", "pierce", "mystic", "sonic", "chemical", null ]
+          },
+          "defense" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "enemyId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "formation" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "grade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hp" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "level" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "small", "medium", "large", null ]
+          }
+        },
+        "required" : [ "enemyId", "formation", "grade", "level" ]
+      },
+      "StageEntryCostResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          }
+        },
+        "required" : [ "amount", "itemId", "kind" ]
+      },
+      "StageRewardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "amountMax" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "amountMin" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "chanceBp" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "groupItems" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/RewardGroupItemResponse"
+            }
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "item", "equipment", "currency", "furniture", "character", "group" ]
+          },
+          "rewardType" : {
+            "type" : "string",
+            "enum" : [ "default", "first_clear", "three_star" ]
+          }
+        },
+        "required" : [ "amount", "itemId", "kind", "rewardType" ]
+      },
+      "StageRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "armorTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "light", "heavy", "special", "elastic", "composite", "normal" ]
+            }
+          },
+          "enemies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StageEnemyResponse"
+            }
+          },
+          "entryCost" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StageEntryCostResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "level" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rewards" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StageRewardResponse"
+            }
+          },
+          "runType" : {
+            "type" : "string",
+            "enum" : [ "first", "rerun", "permanent" ]
+          },
+          "seconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "starSeconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "terrain" : {
+            "type" : "string",
+            "enum" : [ "street", "outdoor", "indoor" ]
+          },
+          "turns" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "armorTypes", "enemies", "level", "rewards", "runType", "terrain" ]
       },
       "StartHp" : {
         "type" : "object",

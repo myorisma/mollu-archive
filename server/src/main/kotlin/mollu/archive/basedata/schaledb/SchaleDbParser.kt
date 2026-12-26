@@ -56,8 +56,18 @@ class SchaleDbParser(
         }
         val seasonLists = seasonLists(raidSeasons)
         val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
-        val (enemyStats, enemyProblem) = SchaleDbEnemyParser.parse(files.enemies, raids)
         val raidSkills = raidSkills(raids)
+        val schedule =
+            SchaleDbScheduleParser.parse(
+                config,
+                raids,
+                files.events,
+                files.localization,
+                files.items,
+                welfareStudents(students),
+            )
+        val (enemyStats, enemyProblem) = SchaleDbEnemyParser.parse(files.enemies, raids)
+        val (rewardGroups, groupProblem) = SchaleDbStageDetails.groups(files.groups)
         val bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details)
         val (rewards, rewardProblems) = SchaleDbRewardParser.parse(raidSeasons, files, bosses.items)
 
@@ -67,40 +77,31 @@ class SchaleDbParser(
             bosses = bosses,
             seasons = parseSeasons(seasonLists),
             schedule =
-                SchaleDbScheduleParser
-                    .parse(
-                        config,
-                        raids,
-                        files.events,
-                        files.localization,
-                        files.items,
-                        welfareStudents(students),
-                    ).let { schedule ->
-                        // One ERROR per unreadable file: no clubs or skill marks problem when the
-                        // names already failed.
-                        val extra =
-                            details.problems().filter {
-                                it.source !in LOCALIZATION_PROBLEMS ||
-                                    schedule.eventNames != null
-                            }
-                        val skills =
-                            listOfNotNull(
-                                ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
-                                    .takeIf { raidSkills == null },
-                            )
-                        schedule.copy(
-                            problems =
-                                schedule.problems + extra + skills +
-                                    listOfNotNull(
-                                        enemyProblem,
-                                    ) + rewardProblems,
+                run {
+                    // One ERROR per unreadable file: no clubs or skill marks problem when the
+                    // names already failed.
+                    val extra =
+                        details.problems().filter {
+                            it.source !in LOCALIZATION_PROBLEMS ||
+                                schedule.eventNames != null
+                        }
+                    val skills =
+                        listOfNotNull(
+                            ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
+                                .takeIf { raidSkills == null },
                         )
-                    },
+                    schedule.copy(
+                        problems =
+                            schedule.problems + extra + skills +
+                                listOfNotNull(enemyProblem, groupProblem) + rewardProblems,
+                    )
+                },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,
             bossSkillsRead = raidSkills != null,
             enemyStats = enemyStats,
+            rewardGroups = rewardGroups,
             rewards = rewards,
         )
     }

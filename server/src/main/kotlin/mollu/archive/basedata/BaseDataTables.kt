@@ -415,7 +415,7 @@ internal class BaseDataTables(
             ).execute()
     }
 
-    /** Makes the three enemy tables [stats] (V76, V81): every row is replaced, names only [withNames]. */
+    /** Makes the three enemy tables [stats] (V76, V81, types V83): every row is replaced, names only [withNames]. */
     fun replaceEnemyStats(
         stats: SchaleDbEnemyStats,
         withNames: Boolean,
@@ -426,7 +426,7 @@ internal class BaseDataTables(
         dsl.deleteFrom(e).execute()
         dsl.deleteFrom(r).execute()
         dsl.deleteFrom(x).execute()
-        // At most 27 binds a row: chunks keep each statement under PostgreSQL's 32,767 binds.
+        // At most 32 binds a row: chunks keep each statement under PostgreSQL's 32,767 binds.
         val columns =
             listOf<Pair<Field<*>, (SchaleDbEnemy) -> Any?>>(
                 e.ENEMY_ID to { it.id },
@@ -456,6 +456,11 @@ internal class BaseDataTables(
                 e.OPPRESSION_RESIST to { it.details?.oppressionResist },
                 e.GROGGY_GAUGE to { it.details?.groggyGauge },
                 e.GROGGY_TIME to { it.details?.groggyTime },
+                e.ATTACK_TYPE to { it.attackType },
+                e.ARMOR_TYPE to { it.armorType },
+                e.SIZE to { it.size },
+                e.ATTACK_GRADE_BP to { it.attackGradeBp?.map<Int, Int?> { bp -> bp }?.toTypedArray() },
+                e.HP_GRADE_BP to { it.hpGradeBp?.map<Int, Int?> { bp -> bp }?.toTypedArray() },
             )
         for (chunk in stats.enemies.chunked(ROWS_PER_INSERT)) {
             val insert = dsl.insertInto(e, columns.map { it.first })

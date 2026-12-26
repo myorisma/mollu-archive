@@ -436,6 +436,7 @@ class SchaleDbParserTest {
                         items = SchaleDbFixtures.optional("items.min.json"),
                         equipment = SchaleDbFixtures.optional("equipment.min.json"),
                         enemies = SchaleDbFixtures.optional("enemies.min.json"),
+                        groups = SchaleDbFixtures.optional("groups.min.json"),
                         currency = SchaleDbFixtures.optional("currency.min.json"),
                         furniture = SchaleDbFixtures.optional("furniture.min.json"),
                     ),

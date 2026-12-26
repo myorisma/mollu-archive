@@ -66,6 +66,7 @@ class HttpSchaleDbSourceTest {
         serveJson(ITEMS, fixtures.items.bytes())
         serveJson(EQUIPMENT, fixtures.equipment.bytes())
         serveJson(ENEMIES, fixtures.enemies.bytes())
+        serveJson(GROUPS, fixtures.groups.bytes())
         serveJson(CURRENCY, fixtures.currency.bytes())
         serveJson(FURNITURE, fixtures.furniture.bytes())
     }
@@ -111,7 +112,7 @@ class HttpSchaleDbSourceTest {
     }
 
     @Test
-    fun `fetches the ten files with the importer's User-Agent`() {
+    fun `fetches the eleven files with the importer's User-Agent`() {
         serveJson(STUDENTS, fixtures.students, "application/json; charset=utf-8")
 
         val files = source(url = "$baseUrl/").fetch()
@@ -124,9 +125,10 @@ class HttpSchaleDbSourceTest {
         assertContentEquals(fixtures.items.bytes(), files.items.bytes())
         assertContentEquals(fixtures.equipment.bytes(), files.equipment.bytes())
         assertContentEquals(fixtures.enemies.bytes(), files.enemies.bytes())
+        assertContentEquals(fixtures.groups.bytes(), files.groups.bytes())
         assertContentEquals(fixtures.currency.bytes(), files.currency.bytes())
         assertContentEquals(fixtures.furniture.bytes(), files.furniture.bytes())
-        assertEquals(10, userAgents.size)
+        assertEquals(11, userAgents.size)
         userAgents.forEach {
             assertTrue(
                 Regex("""mollu-archive-importer/\S+ \(\+https://mollu-archive\.app\)""").matches(it),
@@ -227,6 +229,45 @@ class HttpSchaleDbSourceTest {
         assertTrue("429" in assertIs<OptionalFile.Unavailable>(again.enemies).reason)
         assertEquals(1, requests.getValue(ENEMIES).get(), "no retry")
         assertContentEquals(fixtures.equipment.bytes(), again.equipment.bytes())
+    }
+
+    @Test
+    fun `from the equipment file on, a 403 or 429 on one file stops every request after it`() {
+        val chain = listOf(EQUIPMENT, ENEMIES, CURRENCY, FURNITURE, GROUPS)
+        val served = chain.associateWith { answers.getValue(it) }
+        for ((index, refused) in chain.withIndex()) {
+            for (status in listOf(403, 429)) {
+                requests.clear()
+                answers.putAll(served)
+                answers[refused] = { respond(it, status, "application/json", "{}".toByteArray()) }
+
+                source().fetch()
+
+                assertEquals(1, requests.getValue(refused).get(), "$refused $status")
+                chain.drop(index + 1).forEach { assertEquals(null, requests[it], "$it after $refused $status") }
+            }
+        }
+    }
+
+    @Test
+    fun `no groups request after a refused furniture file, and a refused groups file is unavailable`() {
+        answers[FURNITURE] = { respond(it, 403, "application/json", "{}".toByteArray()) }
+
+        val files = source().fetch()
+
+        assertEquals(
+            HttpSchaleDbSource.SKIPPED_AFTER_FURNITURE,
+            assertIs<OptionalFile.Unavailable>(files.groups).reason,
+        )
+        assertEquals(null, requests[GROUPS], "no request after the refusal")
+
+        serveJson(FURNITURE, fixtures.furniture.bytes())
+        answers[GROUPS] = { respond(it, 429, "application/json", "{}".toByteArray()) }
+        val again = source().fetch()
+
+        assertTrue("429" in assertIs<OptionalFile.Unavailable>(again.groups).reason)
+        assertEquals(1, requests.getValue(GROUPS).get(), "no retry")
+        assertContentEquals(fixtures.furniture.bytes(), again.furniture.bytes())
     }
 
     @Test
@@ -423,6 +464,9 @@ class HttpSchaleDbSourceTest {
         private const val ENEMIES = "/data/kr/enemies.min.json"
         private const val CURRENCY = "/data/kr/currency.min.json"
         private const val FURNITURE = "/data/kr/furniture.min.json"
+
+        /** Not under kr/ (spec 11.2). */
+        private const val GROUPS = "/data/groups.min.json"
 
         private fun OptionalFile.bytes(): ByteArray = assertIs<OptionalFile.Read>(this).bytes
 
