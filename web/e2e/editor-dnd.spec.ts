@@ -342,13 +342,11 @@ test('the block copy stays under the pointer beside the open sidebar or the rail
 
 test('the mouse drags a block in its card and to another card', async ({ page, context }) => {
   // The cards below sit in the bottom fifth of a 2400px window, where the library scrolls the page
-  // under a still pointer: a slow release then landed past d (QA 343). This window has no scroll.
+  // under a still pointer: a slow release then landed past d (QA 343). Each drop stays above it.
   await page.setViewportSize({ width: 1280, height: 3200 });
+  const clearOfEdge = (point: { y: number }) => expect(point.y).toBeLessThan(3200 * 0.8);
   const drafts = await open(page, context);
   await chooseFirstCard(page);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(
-    true,
-  );
 
   // A press that hardly moves chooses the block.
   const a = await center(blockButton(page, 'a'));
@@ -375,7 +373,9 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
   // Before the block of the card below, which is not the chosen one.
   const d = await page.locator('#card-s2 li.block').boundingBox();
   if (!d) throw new Error('not drawn');
-  await carry(page, blockButton(page, 'b'), { x: d.x + 4, y: d.y + d.height / 2 });
+  const beforeD = { x: d.x + 4, y: d.y + d.height / 2 };
+  clearOfEdge(beforeD);
+  await carry(page, blockButton(page, 'b'), beforeD);
   await expect(
     page.locator('#card-s2.is-drop-card .block-list > li.block-slot:first-child'),
   ).toHaveCount(1);
@@ -388,6 +388,7 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
 
   // Into the empty card.
   const empty = await center(card(page, 's4'));
+  clearOfEdge(empty);
   await carry(page, blockButton(page, 'b'), empty);
   await expect(page.locator('#card-s4.is-drop-card')).toHaveCount(1);
   await page.mouse.up();
