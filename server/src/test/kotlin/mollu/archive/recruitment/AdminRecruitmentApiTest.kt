@@ -256,7 +256,11 @@ class AdminRecruitmentApiTest : TacticDbTest() {
         assertEquals(
             listOf(Triple(STRIKER_10001, false, false), Triple(STRIKER_9001, true, true)),
             dsl
-                .select(RECRUITMENT_EXCHANGES.STUDENT_ID, RECRUITMENT_EXCHANGES.IS_NEW, RECRUITMENT_EXCHANGES.ADD_OFFERED)
+                .select(
+                    RECRUITMENT_EXCHANGES.STUDENT_ID,
+                    RECRUITMENT_EXCHANGES.IS_NEW,
+                    RECRUITMENT_EXCHANGES.ADD_OFFERED,
+                )
                 .from(RECRUITMENT_EXCHANGES)
                 .where(RECRUITMENT_EXCHANGES.PERIOD_ID.eq(newPeriod))
                 .orderBy(RECRUITMENT_EXCHANGES.POSITION)
