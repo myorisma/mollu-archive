@@ -74,3 +74,33 @@ describe('the sidebar panel in forced colors', () => {
     expect([...rule]).toEqual([['background-image', 'none']]);
   });
 });
+
+describe("the sidebar's current mark and edge in forced colors", () => {
+  const forced = ['@media (width >= 64rem)', '@media (forced-colors: active)'];
+  const item = '.frame-side.panel .frame-nav a[aria-current="page"]';
+  const head = '.frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head';
+
+  it("is the pressed toggle's Highlight plate, on the item and on the rail's group icon", () => {
+    expect([...onlyRule(`${item}, ${head}`, forced)]).toEqual([
+      ['forced-color-adjust', 'none'],
+      ['color', 'highlighttext'],
+    ]);
+    expect(onlyRule(`${item}::before, ${head}::before`, forced).get('background')).toBe(
+      'highlight',
+    );
+  });
+
+  it('keeps the beta tag and the badge CanvasText on Canvas', () => {
+    const rule = onlyRule(`${item} :is(.plate-tag, .nav-badge)`, forced);
+    expect([rule.get('background'), rule.get('color')]).toEqual(['canvas', 'canvastext']);
+  });
+
+  it('draws the edge the lost shadow drew, inside the width of the sidebar', () => {
+    expect([...onlyRule('.frame-side.panel', forced)]).toEqual([
+      ['border-inline-end', '1px solid canvastext'],
+    ]);
+    expect(onlyRule('.site-frame > .frame-side', [forced[0] ?? '']).get('box-sizing')).toBe(
+      'border-box',
+    );
+  });
+});
