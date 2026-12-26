@@ -1,0 +1,327 @@
+/* 순위 보상 and 점수 보상 on the boss page (88.8 to 88.10). After boss-info.css, whose container
+   raid-main these use. */
+
+/* One surface after 시즌, at most 50rem like the other cards until the right part reaches 52rem. */
+.raid-rewards {
+  --reward-hair: color-mix(in srgb, var(--ink) 12%, transparent);
+
+  box-sizing: border-box;
+  max-width: 50rem;
+  margin-top: var(--space-6);
+}
+
+@container raid-main (inline-size >= 52rem) {
+  .raid-main > .raid-rewards {
+    max-width: none;
+  }
+}
+
+.page .raid-rewards h2 {
+  margin-bottom: var(--space-3);
+  font-size: var(--size-md);
+}
+
+.page .raid-rewards h2:has(+ .raid-rewards-note) {
+  margin-bottom: var(--space-2);
+}
+
+.raid-rewards-note {
+  margin: 0 0 var(--space-3);
+}
+
+.page .raid-rank-part > h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--size-sm);
+}
+
+.raid-rank-part + .raid-rank-part {
+  margin-top: var(--space-5);
+}
+
+.raid-fold-row {
+  margin: 0;
+}
+
+.raid-fold-row + .raid-rank-box:not([hidden]) {
+  margin-top: var(--space-3);
+}
+
+.raid-rank-jp {
+  margin: -4px 0 var(--space-2);
+}
+
+/* A reward: picture, name and amount, one unit that never wraps inside (88.9). */
+.raid-rewards-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-4);
+}
+
+.raid-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: var(--size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Never a wrap (rules §6): one size smaller in a narrow box (320), then "…" on the name, whose full
+   text is its title. */
+.raid-reward {
+  max-width: 100%;
+}
+
+.raid-reward-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container raid-rank (inline-size < 20rem) {
+  .raid-reward {
+    font-size: var(--size-xs);
+  }
+}
+
+@container raid-score (inline-size < 20rem) {
+  .raid-reward {
+    font-size: var(--size-xs);
+  }
+}
+
+.raid-reward b {
+  color: var(--ink-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.raid-reward-expires {
+  margin-inline-start: 2px;
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+  font-weight: 700;
+}
+
+/* 24px whole; with none (or a failed load) the same box as a --fog square (88.9). */
+.raid-reward-picture {
+  box-sizing: border-box;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--reward-hair);
+  border-radius: var(--radius-s);
+  background: var(--fog);
+}
+
+.raid-reward-picture.has-picture {
+  border: 0;
+  border-radius: 0;
+  background: var(--reward-picture) center / contain no-repeat;
+}
+
+/* 순위 보상: a grade's word with its picture (about 26 × 24), its bands, then its rewards. */
+.raid-rank-box {
+  container: raid-rank / inline-size;
+}
+
+.raid-rank-head {
+  display: none;
+}
+
+.raid-rank {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.raid-rank > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--reward-hair);
+}
+
+.raid-rank > li:first-child {
+  border-top: 0;
+}
+
+.raid-rank-grade {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.raid-grade-picture {
+  flex: none;
+  width: 26px;
+  height: 24px;
+  background: var(--grade-picture) center / contain no-repeat;
+}
+
+.raid-rank-bands {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.raid-rank-band {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink-deep);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.raid-rank-server {
+  color: var(--ink-muted);
+  font-size: var(--size-xs);
+}
+
+@container raid-rank (inline-size >= 30rem) {
+  .raid-rank-head {
+    display: grid;
+    grid-template-columns: 6rem minmax(13rem, 1fr);
+    gap: var(--space-4);
+    padding-bottom: 6px;
+    color: var(--ink-muted);
+    font-size: var(--size-xs);
+    font-weight: 700;
+  }
+
+  .raid-rank-head > :last-child {
+    display: none;
+  }
+
+  .raid-rank > li {
+    grid-template-columns: 6rem minmax(13rem, 1fr);
+    grid-template-areas: "grade bands" "items items";
+    gap: var(--space-2) var(--space-4);
+    align-items: start;
+  }
+
+  .raid-rank-grade {
+    grid-area: grade;
+  }
+
+  .raid-rank-bands {
+    grid-area: bands;
+  }
+
+  .raid-rank > li > .raid-rewards-items {
+    grid-area: items;
+  }
+}
+
+@container raid-rank (inline-size >= 56rem) {
+  .raid-rank-head,
+  .raid-rank > li {
+    grid-template-columns: 6rem 13rem minmax(0, 1fr);
+  }
+
+  .raid-rank-head > :last-child {
+    display: inline;
+  }
+
+  .raid-rank > li {
+    grid-template-areas: "grade bands items";
+  }
+}
+
+/* 점수 보상: 32px under 순위 보상, the season picker, then the tiers (88.8). */
+.page .raid-rewards .raid-score-title:not(:first-child) {
+  margin-top: var(--space-6);
+}
+
+.raid-score-picker {
+  width: min(100%, 26rem);
+  margin-bottom: var(--space-4);
+}
+
+.raid-score-box {
+  container: raid-score / inline-size;
+}
+
+.raid-score-head {
+  display: none;
+}
+
+.raid-scores {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.raid-scores > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--reward-hair);
+  break-inside: avoid;
+}
+
+.raid-scores > li:first-child {
+  border-top: 0;
+}
+
+.raid-score {
+  color: var(--ink-deep);
+  font-size: var(--size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@container raid-score (inline-size >= 30rem) {
+  .raid-score-head {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+    padding-bottom: 6px;
+    color: var(--ink-muted);
+    font-size: var(--size-xs);
+    font-weight: 700;
+  }
+
+  .raid-score-head > :nth-child(n + 3) {
+    display: none;
+  }
+
+  .raid-scores > li {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: center;
+  }
+
+  .raid-score {
+    text-align: end;
+  }
+}
+
+/* Two columns with a hairline rule, the header once per column: its third column starts where the
+   list's second does (half the box plus half the 32px gap). */
+@container raid-score (inline-size >= 60rem) {
+  .raid-score-head {
+    grid-template-columns: 8.5rem calc(50% - 8.5rem - var(--space-4)) 8.5rem minmax(0, 1fr);
+  }
+
+  .raid-score-head > :nth-child(n + 3) {
+    display: block;
+  }
+
+  .raid-scores {
+    columns: 2;
+    column-gap: var(--space-6);
+    column-rule: 1px solid var(--reward-hair);
+  }
+}
