@@ -242,8 +242,8 @@
 }
 
 /* Under 30rem of page: no 레벨 column, 「레벨 N」 under the word, no bar counts (88.11, 88.12); 8px
-   between the number columns and no extra gap after the fixed column, so 시로&쿠로 fits 390 with
-   the table ends' 8px (review r1, PR 557). */
+   between the number columns and, in 능력치, no extra gap after the fixed column, so 시로&쿠로 fits
+   390 with the table ends' 8px (review r1, PR 557). 상세 능력치's labels keep their 8px. */
 @container raids (inline-size < 30rem) {
   .raid-stat-table .stat-level,
   .raid-stat-table .stat-bars {
@@ -254,7 +254,7 @@
     padding-inline-start: 8px;
   }
 
-  .raid-stat-scroll tbody th[scope] {
+  .raid-stat-scroll .raid-stat-table:not(.raid-detail-table) tbody th[scope] {
     padding-inline-end: 0;
   }
 

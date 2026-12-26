@@ -493,6 +493,34 @@ test('several enemies get a 보스 column; alike terrains stay one row', async (
   await expect(main(page).getByRole('columnheader', { name: '보스' })).toHaveCount(0);
 });
 
+// The frozen label column of 상세 능력치 keeps 8px before its divider at every width; the difficulty
+// column of 능력치 keeps none under 30rem, so 시로&쿠로 fits 390 (88.12; design, 2026-12-27).
+for (const width of [390, 1280])
+  test(`at ${width} the 상세 능력치 labels end 8px before their column does`, async ({ page }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/raids/yesod');
+    const labels = main(page).locator('.raid-detail-table tr > :first-child');
+    await expect(labels.first()).toBeVisible();
+    const ends = await labels.evaluateAll((cells) =>
+      cells.map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return {
+          padding: getComputedStyle(cell).paddingInlineEnd,
+          gap: cell.getBoundingClientRect().right - range.getBoundingClientRect().right,
+        };
+      }),
+    );
+    expect(new Set(ends.map((end) => end.padding))).toEqual(new Set(['8px']));
+    // Less half a pixel for fractional column widths.
+    expect(Math.min(...ends.map((end) => end.gap))).toBeGreaterThanOrEqual(7.5);
+    if (width === 390)
+      await expect(
+        main(page).locator('.raid-stat-table:not(.raid-detail-table) tbody th').first(),
+      ).toHaveCSS('padding-inline-end', '0px');
+  });
+
 test('at 320 the 능력치 table scrolls in its own box with the difficulty column fixed', async ({
   page,
 }) => {
