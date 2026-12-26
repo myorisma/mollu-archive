@@ -1676,6 +1676,7 @@ export interface components {
             name?: string | null;
             /** Format: int32 */
             number: number;
+            runs: ("first" | "rerun" | "permanent")[];
             /** Format: int32 */
             seconds?: number | null;
             /** Format: int32 */
@@ -2925,6 +2926,8 @@ export interface components {
             enemyId: number;
             /** Format: int32 */
             formation: number;
+            /** Format: int32 */
+            grade: number;
             /** Format: int64 */
             hp?: number | null;
             /** Format: int32 */

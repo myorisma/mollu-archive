@@ -283,7 +283,21 @@ class EventPageApiTest {
         turns: Int? = null,
         mark: EventStageMark? = null,
         starSeconds: Int? = null,
-    ) = EventStageResponse(stageId, kind, mark, number, name, 23, Terrain.OUTDOOR, armor, seconds, turns, starSeconds)
+    ) = EventStageResponse(
+        stageId,
+        kind,
+        mark,
+        number,
+        name,
+        23,
+        Terrain.OUTDOOR,
+        armor,
+        seconds,
+        turns,
+        starSeconds,
+        // No Versions stored: the first run only.
+        listOf(EventRunType.FIRST),
+    )
 
     private fun stage(
         id: Int,

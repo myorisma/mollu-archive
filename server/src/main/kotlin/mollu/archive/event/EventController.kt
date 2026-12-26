@@ -197,15 +197,26 @@ data class EventStageResponse(
     val turns: Int?,
     /** The 챌린지 ★ time (spec 7): the stored `StarCondition` `[seconds, 1]`; null on a 퀘스트 and on any other pair. */
     val starSeconds: Int?,
+    /** The runs the stage is in (SchaleDB `Versions`): `first`, `rerun` or both, in that order. */
+    val runs: List<EventRunType>,
 )
 
 /** [EventStageResponse.starSeconds] from the kind and the stored `star_condition`. */
 internal fun starSecondsOf(
     kind: EventStageKind,
     starCondition: List<Int?>?,
-): Int? =
+): Int? = starCondition?.takeIf { kind == EventStageKind.CHALLENGE }?.let(::starPairSeconds)
+
+/** [EventStageResponse.runs] from `event_stages.in_first` and `in_rerun`. */
+internal fun runsOf(
+    inFirst: Boolean,
+    inRerun: Boolean,
+): List<EventRunType> = listOfNotNull(EventRunType.FIRST.takeIf { inFirst }, EventRunType.RERUN.takeIf { inRerun })
+
+/** The seconds of a stored `star_condition` `[seconds, 1]`; null for any other pair. */
+internal fun starPairSeconds(starCondition: List<Int?>?): Int? =
     starCondition
-        ?.takeIf { kind == EventStageKind.CHALLENGE && it.size == 2 && it[1] == 1 }
+        ?.takeIf { it.size == 2 && it[1] == 1 }
         ?.first()
         ?.takeIf { it > 0 }
 
@@ -359,6 +370,7 @@ class EventService(
                             place.first ==
                                 EventStageMark.FIELD
                         },
+                    runs = runsOf(row.inFirst!!, row.inRerun!!),
                 )
                 // Numbered, then Ex, then the field stages, each by number.
             }.sortedWith(compareBy({ it.kind.ordinal }, { it.mark?.ordinal ?: -1 }, { it.number }))

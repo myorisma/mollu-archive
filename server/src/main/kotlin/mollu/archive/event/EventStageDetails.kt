@@ -114,7 +114,12 @@ data class StageEnemyResponse(
     val attackType: BossAttackType?,
     val armorType: EventStageArmor?,
     val size: EnemySize?,
-    /** At [level] ([statAt]); null without stats or with a growth other than the standard one. */
+    /** ★, from 1: the formation's for the enemy's rank. */
+    val grade: Int,
+    /**
+     * At [level] ([statAt]), HP and attack with the [grade]'s rise ([withGrade]); null without stats or
+     * with a growth other than the standard one.
+     */
     val hp: Long?,
     val attack: Long?,
     val defense: Long?,
@@ -140,7 +145,10 @@ data class StageRunResponse(
 
 data class EventStageDetailResponse(
     val stageId: Int,
-    /** `first`, then `rerun` only when the rerun differs (the 원본 / 복각 switch). */
+    /**
+     * The runs the stage is in, `first` then `rerun` (the 원본 / 복각 switch): as
+     * [EventStageResponse.runs]. A rerun without its own values has the first run's.
+     */
     val runs: List<StageRunResponse>,
 )
 
@@ -163,7 +171,7 @@ class EventStageService(
                 .fetchOne()
                 ?.takeIf { opened(eventId, now) }
                 ?: throw notFound()
-        val kind = EventStageKind.fromCode(stage.kind!!) ?: throw notFound()
+        EventStageKind.fromCode(stage.kind!!) ?: throw notFound()
         val field = stage.number == null && stage.stageLabel == null && stage.area != null
         val rerun = dsl.selectFrom(EVENT_STAGE_RERUNS).where(EVENT_STAGE_RERUNS.STAGE_ID.eq(stageId)).fetchOne()
         val rewards = rewards(stageId)
@@ -185,16 +193,18 @@ class EventStageService(
             armorTypes = armor.mapNotNull { it?.let(EventStageArmor::fromCode) },
             seconds = seconds,
             turns = turns,
-            // A 필드 stage has no ★ (90.8).
-            starSeconds = starSecondsOf(kind, star?.toList()).takeUnless { field },
+            // A 필드 stage has no ★ (90.8); a 퀘스트 has one too here.
+            starSeconds = starPairSeconds(star?.toList()).takeUnless { field },
             entryCost =
                 cost.first?.let(RewardKind::fromCode)?.let { StageEntryCostResponse(it, cost.second!!, cost.third!!) },
             rewards = rewards[runType.code].orEmpty(),
             enemies = enemies[runType.code].orEmpty(),
         )
-        val first =
+
+        // The stage's own values: its first run, or a rerun without values of its own.
+        fun own(runType: EventRunType) =
             run(
-                EventRunType.FIRST,
+                runType,
                 stage.level!!,
                 stage.terrain!!,
                 stage.armorTypes!!,
@@ -203,18 +213,29 @@ class EventStageService(
                 stage.challengeTurns,
                 Triple(stage.entryCostKind, stage.entryCostId, stage.entryCostAmount),
             )
+        val first = if (stage.inFirst!!) own(EventRunType.FIRST) else null
         val second =
-            rerun?.let {
-                run(
-                    EventRunType.RERUN,
-                    it.level!!,
-                    it.terrain!!,
-                    it.armorTypes!!,
-                    it.starCondition,
-                    it.challengeSeconds,
-                    it.challengeTurns,
-                    Triple(it.entryCostKind, it.entryCostId, it.entryCostAmount),
-                )
+            when {
+                !stage.inRerun!! -> {
+                    null
+                }
+
+                rerun == null -> {
+                    own(EventRunType.RERUN)
+                }
+
+                else -> {
+                    run(
+                        EventRunType.RERUN,
+                        rerun.level!!,
+                        rerun.terrain!!,
+                        rerun.armorTypes!!,
+                        rerun.starCondition,
+                        rerun.challengeSeconds,
+                        rerun.challengeTurns,
+                        Triple(rerun.entryCostKind, rerun.entryCostId, rerun.entryCostAmount),
+                    )
+                }
             }
         return EventStageDetailResponse(stageId, listOfNotNull(first, second))
     }
@@ -270,6 +291,7 @@ class EventStageService(
                 p.FORMATION,
                 p.ENEMY_ID,
                 p.LEVEL,
+                p.GRADE,
                 e.ENEMY_ID,
                 e.STAT_LEVEL_UP_TYPE,
                 e.HP_LV1,
@@ -281,6 +303,8 @@ class EventStageService(
                 e.ATTACK_TYPE,
                 e.ARMOR_TYPE,
                 e.SIZE,
+                e.ATTACK_GRADE_BP,
+                e.HP_GRADE_BP,
             ).from(p)
             .leftJoin(e)
             .on(e.ENEMY_ID.eq(p.ENEMY_ID))
@@ -289,13 +313,19 @@ class EventStageService(
             .fetch()
             .groupBy({ it[p.RUN_TYPE]!! }) { row ->
                 val level = row[p.LEVEL]!!
+                val grade = row[p.GRADE]!!.toInt()
                 // Only the standard growth is worked out; another (a drill's) is not.
                 val stats = row[e.ENEMY_ID] != null && row[e.STAT_LEVEL_UP_TYPE] == null
 
                 fun at(
                     lv1: Field<Long?>,
                     lv100: Field<Long?>,
-                ) = if (stats) statAt(row[lv1]!!, row[lv100]!!, level) else null
+                    rates: Field<Array<Int?>?>? = null,
+                ) = if (stats) {
+                    statAt(row[lv1]!!, row[lv100]!!, level).let { withGrade(it, rates?.let(row::get), grade) }
+                } else {
+                    null
+                }
                 StageEnemyResponse(
                     enemyId = row[p.ENEMY_ID]!!,
                     formation = row[p.FORMATION]!!.toInt(),
@@ -303,8 +333,9 @@ class EventStageService(
                     attackType = row[e.ATTACK_TYPE]?.let(BossAttackType::fromCode),
                     armorType = row[e.ARMOR_TYPE]?.let(EventStageArmor::fromCode),
                     size = row[e.SIZE]?.let(EnemySize::fromCode),
-                    hp = at(e.HP_LV1, e.HP_LV100),
-                    attack = at(e.ATTACK_LV1, e.ATTACK_LV100),
+                    grade = grade,
+                    hp = at(e.HP_LV1, e.HP_LV100, e.HP_GRADE_BP),
+                    attack = at(e.ATTACK_LV1, e.ATTACK_LV100, e.ATTACK_GRADE_BP),
                     defense = at(e.DEFENSE_LV1, e.DEFENSE_LV100),
                 )
             }
@@ -348,5 +379,19 @@ internal fun statAt(
     return lv1 + BigDecimal(lv100 - lv1).multiply(share).setScale(0, RoundingMode.HALF_UP).toLong()
 }
 
+/**
+ * [value] at ★[grade]: raised by the sum of the first [grade] [rates] (per 10,000), rounded up. SchaleDB
+ * gives 419,665 HP for 83,933 with a ★2 rise of 40,000, and 9,752 attack for 7,501 with 3,000.
+ */
+internal fun withGrade(
+    value: Long,
+    rates: Array<Int?>?,
+    grade: Int,
+): Long {
+    val rise = rates?.take(grade)?.sumOf { it ?: 0 } ?: 0
+    return Math.ceilDiv(value * (BP + rise), BP)
+}
+
+private const val BP = 10_000L
 private const val LEVEL_SPAN = 99
 private const val SHARE_PLACES = 4

@@ -5955,6 +5955,13 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "first", "rerun", "permanent" ]
+            }
+          },
           "seconds" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
@@ -5976,7 +5983,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "armorTypes", "kind", "level", "number", "stageId", "terrain" ]
+        "required" : [ "armorTypes", "kind", "level", "number", "runs", "stageId", "terrain" ]
       },
       "ExBlock" : {
         "type" : "object",
@@ -9242,6 +9249,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "grade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "hp" : {
             "type" : [ "integer", "null" ],
             "format" : "int64"
@@ -9255,7 +9266,7 @@
             "enum" : [ "small", "medium", "large", null ]
           }
         },
-        "required" : [ "enemyId", "formation", "level" ]
+        "required" : [ "enemyId", "formation", "grade", "level" ]
       },
       "StageEntryCostResponse" : {
         "type" : "object",

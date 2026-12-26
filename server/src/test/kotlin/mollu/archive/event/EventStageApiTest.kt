@@ -44,13 +44,17 @@ class EventStageApiTest {
         dsl.execute(
             "insert into event_stages (stage_id, event_id, kind, number, area, level, terrain, armor_types, " +
                 "other_armor, star_condition, challenge_seconds, entry_cost_kind, entry_cost_id, entry_cost_amount, " +
-                "updated_at) values " +
+                "in_first, in_rerun, updated_at) values " +
                 "(9010201, 844, 'challenge', 1, null, 50, 'indoor', '{special}', '{}', '{150,1}', 75, " +
-                "'currency', 5, 20, now()), " +
+                "'currency', 5, 20, true, true, now()), " +
+                "(9010202, 844, 'challenge', 2, null, 55, 'outdoor', '{}', '{}', '{90,1}', null, " +
+                "'currency', 5, 15, false, true, now()), " +
+                "(9010101, 844, 'quest', 1, null, 55, 'street', '{}', '{}', '{120,1}', null, " +
+                "null, null, null, true, false, now()), " +
                 "(9017301, 844, 'challenge', null, 3, 23, 'outdoor', '{light}', '{}', '{60,1}', null, " +
-                "null, null, null, now()), " +
+                "null, null, null, true, false, now()), " +
                 "(9050101, 845, 'quest', 1, null, 10, 'street', '{light}', '{}', null, null, " +
-                "null, null, null, now())",
+                "null, null, null, true, false, now())",
         )
         dsl.execute(
             "insert into event_stage_reruns (stage_id, level, terrain, armor_types, other_armor, star_condition, " +
@@ -64,7 +68,8 @@ class EventStageApiTest {
                 "(9010201, 'first', 0, 'currency', 1, 1, 400, 1600, null, 'default'), " +
                 "(9010201, 'first', 2, 'group', 903, 1, null, null, null, 'default'), " +
                 "(9010201, 'first', 3, 'item', 80001, 50, null, null, 5000, 'first_clear'), " +
-                "(9010201, 'rerun', 0, 'item', 80002, 2, null, null, null, 'three_star')",
+                "(9010201, 'rerun', 0, 'item', 80002, 2, null, null, null, 'three_star'), " +
+                "(9010202, 'rerun', 0, 'item', 80003, 4, null, null, null, 'default')",
         )
         dsl.execute(
             "insert into reward_group_items (group_id, position, kind, item_id, chance_bp, amount_min, amount_max) " +
@@ -72,18 +77,23 @@ class EventStageApiTest {
                 "(900, 1, 'equipment', 7002, null, 1, 1), (900, 0, 'item', 7001, 7500, 1, 2)",
         )
         dsl.execute(
-            "insert into event_stage_enemies (stage_id, run_type, formation, position, enemy_id, level) values " +
-                "(9010201, 'first', 0, 1, 2, 6), (9010201, 'first', 0, 0, 1, 1), " +
-                "(9010201, 'first', 1, 0, 3, 100), (9010201, 'first', 1, 1, 4, 9), (9010201, 'rerun', 0, 0, 1, 7)",
+            "insert into event_stage_enemies (stage_id, run_type, formation, position, enemy_id, level, grade) " +
+                "values " +
+                "(9010201, 'first', 0, 1, 2, 6, 1), (9010201, 'first', 0, 0, 1, 1, 1), " +
+                "(9010201, 'first', 1, 0, 3, 100, 1), (9010201, 'first', 1, 1, 4, 9, 1), " +
+                "(9010201, 'rerun', 0, 0, 1, 7, 1), (9010101, 'first', 0, 0, 5, 55, 2)",
         )
         // 2 grows from 0 to 990,000: at level 6, 0.0505 of the way, 49,995 (not 50,000).
         dsl.execute(
             "insert into enemy_stats (enemy_id, rank, stat_level_up_type, hp_lv1, hp_lv100, attack_lv1, " +
                 "attack_lv100, " +
-                "defense_lv1, defense_lv100, attack_type, armor_type, size) values " +
-                "(1, 'Minion', null, 100, 100, 10, 10, 1, 1, 'explosion', 'light', 'small'), " +
-                "(2, 'Champion', null, 0, 990000, 1000, 1000, 0, 99, 'mystic', 'special', 'medium'), " +
-                "(3, 'Elite', 'TimeAttack', 5, 5, 5, 5, 5, 5, null, null, null)",
+                "defense_lv1, defense_lv100, attack_type, armor_type, size, attack_grade_bp, hp_grade_bp) values " +
+                "(1, 'Minion', null, 100, 100, 10, 10, 1, 1, 'explosion', 'light', 'small', null, null), " +
+                "(2, 'Champion', null, 0, 990000, 1000, 1000, 0, 99, 'mystic', 'special', 'medium', null, null), " +
+                "(3, 'Elite', 'TimeAttack', 5, 5, 5, 5, 5, 5, null, null, null, null, null), " +
+                // ★2 adds 30% attack and 400% HP: 83,933 HP and 7,501 attack at level 55 become 419,665 and 9,752.
+                "(5, 'Champion', null, 4050, 150490, 1269, 12694, 60, 360, null, null, null, " +
+                "'{0,3000,0,0,0}', '{0,40000,0,0,0}')",
         )
     }
 
@@ -93,6 +103,7 @@ class EventStageApiTest {
         level: Int,
         types: Triple<BossAttackType?, EventStageArmor?, EnemySize?>,
         stats: Triple<Long, Long, Long>?,
+        grade: Int = 1,
     ) = StageEnemyResponse(
         id,
         formation,
@@ -100,6 +111,7 @@ class EventStageApiTest {
         types.first,
         types.second,
         types.third,
+        grade,
         stats?.first,
         stats?.second,
         stats?.third,
@@ -225,6 +237,44 @@ class EventStageApiTest {
                 status { isNotFound() }
                 jsonPath("$.code") { value("eventStageNotFound") }
             }
+        }
+    }
+
+    @Test
+    fun `a rerun-only stage gives only its rerun, with the stage's own values`() {
+        val detail = stages.detail(844, 9010202, now)
+
+        assertEquals(listOf(EventRunType.RERUN), detail.runs.map { it.runType })
+        val run = detail.runs.single()
+        assertEquals(55, run.level)
+        assertEquals(90, run.starSeconds)
+        assertEquals(StageEntryCostResponse(RewardKind.CURRENCY, 5, 15), run.entryCost)
+        assertEquals(listOf(80003), run.rewards.map { it.itemId })
+    }
+
+    @Test
+    fun `a 퀘스트 gives its star time, and an enemy's grade raises its HP and attack`() {
+        val run = stages.detail(844, 9010101, now).runs.single()
+
+        assertEquals(120, run.starSeconds)
+        assertEquals(
+            listOf(enemy(5, 0, 55, Triple(null, null, null), Triple(419_665, 9_752, 224), grade = 2)),
+            run.enemies,
+        )
+    }
+
+    @Test
+    fun `the event's stage list tells the runs each stage is in`() {
+        mockMvc.get("/api/v1/events/844").andExpect {
+            status { isOk() }
+            jsonPath("$.stages[0].stageId") { value(9010101) }
+            jsonPath("$.stages[0].runs.length()") { value(1) }
+            jsonPath("$.stages[0].runs[0]") { value("first") }
+            jsonPath("$.stages[1].runs.length()") { value(2) }
+            jsonPath("$.stages[1].runs[1]") { value("rerun") }
+            jsonPath("$.stages[2].stageId") { value(9010202) }
+            jsonPath("$.stages[2].runs.length()") { value(1) }
+            jsonPath("$.stages[2].runs[0]") { value("rerun") }
         }
     }
 }
