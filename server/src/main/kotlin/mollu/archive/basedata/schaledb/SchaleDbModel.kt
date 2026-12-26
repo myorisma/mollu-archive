@@ -6,8 +6,10 @@ import mollu.archive.basedata.BossAttackType
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Position
+import mollu.archive.basedata.RaidGrade
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
+import mollu.archive.basedata.RewardKind
 import mollu.archive.basedata.Role
 import mollu.archive.basedata.StudentDetail
 import mollu.archive.basedata.TacticRole
@@ -35,6 +37,10 @@ class SchaleDbFiles(
     val equipment: OptionalFile,
     /** `enemies.min.json`: the enemy stats behind the boss stats (spec 11.2 "Enemy stats from SchaleDB"). */
     val enemies: OptionalFile,
+    /** `currency.min.json`: the currency names of the rewards (spec 11.2 "Currency names from SchaleDB"). */
+    val currency: OptionalFile,
+    /** `furniture.min.json`: the trophies' ids (spec 11.2 "Trophy names from SchaleDB"). */
+    val furniture: OptionalFile,
 )
 
 /** A file the run can do without. */
@@ -91,6 +97,41 @@ data class SchaleDbData(
      * used, and the stored ones stay ([schedule] carries it as a problem, an ERROR line).
      */
     val enemyStats: SchaleDbEnemyStats? = null,
+    /** The boss page's score rewards, reward item names and trophies ([SchaleDbRewardParser]). */
+    val rewards: SchaleDbRewards = SchaleDbRewards(null, emptyMap(), null),
+)
+
+/**
+ * What the boss page's rewards are made of (spec 4.1 "점수 보상", "Reward pictures and 순위 보상"). A
+ * part is null (or a kind absent from [names]) when its file or list could not be used; the import
+ * then keeps what it stored.
+ */
+data class SchaleDbRewards(
+    /** Each season's score tiers, lowest score first; a season without a reward set has none. */
+    val scoreTiers: Map<SeasonKey, List<SchaleDbScoreTier>>?,
+    /** The Korean name of each item, equipment and currency, by kind and id. Never furniture. */
+    val names: Map<RewardKind, Map<Int, String>>,
+    val trophies: List<SchaleDbTrophy>?,
+)
+
+/** One score tier: the score, then its rewards in SchaleDB's order. */
+data class SchaleDbScoreTier(
+    val score: Long,
+    val rewards: List<SchaleDbReward>,
+)
+
+data class SchaleDbReward(
+    val kind: RewardKind,
+    val id: Int,
+    val amount: Int,
+)
+
+/** The furniture id of one boss's trophy of one terrain and grade. [raidId] is `Raid.Id`. */
+data class SchaleDbTrophy(
+    val raidId: Int,
+    val terrain: Terrain,
+    val grade: RaidGrade,
+    val furnitureId: Int,
 )
 
 /** What the boss stats are computed from (spec 11.2 "Enemy stats from SchaleDB"). */

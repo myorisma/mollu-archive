@@ -57,6 +57,11 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.EQUIPMENT to "Hat_T10",
             DetailPictureKind.GEAR to "91001",
             DetailPictureKind.GIFT to "99001",
+            DetailPictureKind.REWARD_ITEM to "99002",
+            DetailPictureKind.REWARD_EQUIPMENT to "99003",
+            DetailPictureKind.REWARD_CURRENCY to "99004",
+            DetailPictureKind.REWARD_FURNITURE to "99005",
+            DetailPictureKind.RAID_GRADE to "gold",
         )
 
     @BeforeEach
@@ -291,12 +296,19 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 "items/equipment/",
                 "items/gear/",
                 "items/gift/",
+                "items/reward/item/",
+                "items/reward/equipment/",
+                "items/reward/currency/",
+                "items/reward/furniture/",
+                "ui/raid-grade/",
             ),
             DetailPictureKind.entries.map { it.prefix },
         )
         for (kind in DetailPictureKind.entries) {
-            assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[kind.prefix], kind.value)
-            assertEquals(kind.prefix, AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png"))
+            // The reward kinds share the items/reward/ prefix, one folder each.
+            val prefix = AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png")
+            assertTrue(prefix != null && kind.prefix.startsWith(prefix), kind.value)
+            assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[prefix], kind.value)
             assertThrows<AssetStoreException>(kind.value) {
                 AssetPrefixes.checkContentType("${kind.prefix}x-000000000000.webp", "image/webp")
             }
@@ -344,5 +356,16 @@ class DetailPictureFillTest : BaseDataDbTest() {
             assertEquals(pictures.size, pictures.map { it.code.lowercase() }.toSet().size, kind.value)
             assertTrue(pictures.all { Regex("[0-9a-f]{64}").matches(it.sha256) }, kind.value)
         }
+        // The approved reward list (spec 11.1 "Upload list approved"): 191 files.
+        assertEquals(
+            listOf(93, 4, 2, 88, 4),
+            listOf(
+                DetailPictureKind.REWARD_ITEM,
+                DetailPictureKind.REWARD_EQUIPMENT,
+                DetailPictureKind.REWARD_CURRENCY,
+                DetailPictureKind.REWARD_FURNITURE,
+                DetailPictureKind.RAID_GRADE,
+            ).map { it.pictures.size },
+        )
     }
 }

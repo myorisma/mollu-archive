@@ -577,7 +577,8 @@ tasks.register<BootRun>("fillRaidPictures") {
 }
 
 // `mollu detail-pictures <kind> <folder> [store]`: uploads the student detail pictures of one kind
-// (school, weapon, skill, equipment, gear, gift) from a local folder (Step 12 plan A8) into the asset
+// (school, weapon, skill, equipment, gear, gift; and the boss reward kinds, spec 11.1) from a local
+// folder (Step 12 plan A8) into the asset
 // store, storage/assets/ by default or s3://<bucket>/. No Spring context and no database.
 tasks.register<JavaExec>("uploadDetailPictures") {
     description =

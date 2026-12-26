@@ -172,6 +172,15 @@ object AssetPrefixes {
     const val ITEM_GIFT = "items/gift/"
 
     /**
+     * The reward item pictures (spec 11.1 "Exception: reward item pictures"), one folder per SchaleDB
+     * reward kind (`items/reward/<kind>/`), and the rank grade pictures of the 순위 보상 block. PNG.
+     * Uploaded and filled as the detail pictures ([DetailPictureUpload]); the server role may only read
+     * and list them.
+     */
+    const val ITEM_REWARD = "items/reward/"
+    const val UI_RAID_GRADE = "ui/raid-grade/"
+
+    /**
      * Pictures members put on tactic cards (Step 14b, card pictures plan 3.3): the large picture and,
      * under `thumb/`, its thumbnail. Unlike every other prefix the keys are random, not content
      * hashes, and still never rewritten. WebP; JPEG only on a host where the WebP encoder cannot load.
@@ -229,6 +238,8 @@ object AssetPrefixes {
             ITEM_EQUIPMENT to setOf("image/png"),
             ITEM_GEAR to setOf("image/png"),
             ITEM_GIFT to setOf("image/png"),
+            ITEM_REWARD to setOf("image/png"),
+            UI_RAID_GRADE to setOf("image/png"),
             USER_CARD_PICTURES to setOf("image/webp", "image/jpeg"),
             COUPON_PICTURE to setOf("image/webp"),
         )

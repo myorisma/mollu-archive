@@ -2,6 +2,7 @@ package mollu.archive.basedata
 
 import mollu.archive.basedata.schaledb.BossSkillText
 import mollu.archive.basedata.schaledb.SchaleDbEnemyStats
+import mollu.archive.basedata.schaledb.SchaleDbScoreTier
 import mollu.archive.basedata.schaledb.SeasonKey
 import mollu.archive.jooq.tables.records.BossesRecord
 import mollu.archive.jooq.tables.records.SeasonsRecord
@@ -10,13 +11,16 @@ import mollu.archive.jooq.tables.references.BASE_DATA_CORRECTIONS
 import mollu.archive.jooq.tables.references.BOSSES
 import mollu.archive.jooq.tables.references.BOSS_SKILLS
 import mollu.archive.jooq.tables.references.BOSS_TERRAINS
+import mollu.archive.jooq.tables.references.BOSS_TROPHIES
 import mollu.archive.jooq.tables.references.ENEMY_STATS
 import mollu.archive.jooq.tables.references.GIMMICKS
 import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.RAID_ENEMIES
 import mollu.archive.jooq.tables.references.RAID_ENEMY_EXTRA_STATS
+import mollu.archive.jooq.tables.references.REWARD_ITEMS
 import mollu.archive.jooq.tables.references.SEASONS
 import mollu.archive.jooq.tables.references.SEASON_ARMOR_TYPES
+import mollu.archive.jooq.tables.references.SEASON_SCORE_REWARDS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.jooq.tables.references.STUDENT_ALIASES
 import mollu.archive.jooq.tables.references.STUDENT_EX_TAGS
@@ -147,6 +151,17 @@ const val BOSS_SKILLS_SCOPE = "boss_skills"
 
 /** The [GAME_TEXT_HIDDEN] scope of the event stage names (V79; spec 11.1). */
 const val EVENT_STAGES_SCOPE = "event_stages"
+
+/** The [GAME_TEXT_HIDDEN] scope of the reward item names (V82; spec 11.1 "Exception: 점수 보상 item names"). */
+const val REWARDS_SCOPE = "rewards"
+
+/** One `boss_trophies` row (V82). */
+internal data class StoredTrophy(
+    val bossKey: String,
+    val terrain: Terrain,
+    val grade: RaidGrade,
+    val furnitureId: Int,
+)
 
 /** The student detail's typed columns and `detail` of one student (V57; Step 12 plan A4.3). */
 internal data class StudentDetailRow(
@@ -466,6 +481,78 @@ internal class BaseDataTables(
             insert.execute()
         }
     }
+
+    /** Whether `game_text_hidden` [REWARDS_SCOPE] is on (V82; spec 11.1 "Exception: 점수 보상 item names"). */
+    fun rewardsHidden(): Boolean =
+        dsl.fetchExists(
+            OPERATION_FLAGS,
+            OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(REWARDS_SCOPE)),
+        )
+
+    /** Replaces the names of each kind in [names]; a kind not in it keeps its rows. Null: deletes every row. */
+    fun replaceRewardItems(names: Map<RewardKind, Map<Int, String>>?) {
+        val t = REWARD_ITEMS
+        if (names == null) {
+            dsl.deleteFrom(t).execute()
+            return
+        }
+        for ((kind, byId) in names) {
+            dsl.deleteFrom(t).where(t.KIND.eq(kind.code)).execute()
+            for (chunk in byId.entries.chunked(ROWS_PER_INSERT)) {
+                val insert = dsl.insertInto(t, t.KIND, t.ITEM_ID, t.NAME)
+                for ((id, name) in chunk) insert.values(kind.code, id, name)
+                insert.execute()
+            }
+        }
+    }
+
+    /** Makes `season_score_rewards` [tiers], by season row id: every row is replaced. */
+    fun replaceScoreRewards(tiers: Map<Long, List<SchaleDbScoreTier>>) {
+        val t = SEASON_SCORE_REWARDS
+        dsl.deleteFrom(t).execute()
+        val rows =
+            tiers.flatMap { (seasonId, list) ->
+                list.flatMapIndexed { tier, it ->
+                    it.rewards.mapIndexed { position, reward -> Triple(seasonId, tier to position, it.score to reward) }
+                }
+            }
+        for (chunk in rows.chunked(ROWS_PER_INSERT)) {
+            val insert = dsl.insertInto(t, t.SEASON_ID, t.TIER, t.POSITION, t.SCORE, t.KIND, t.ITEM_ID, t.AMOUNT)
+            for ((seasonId, place, scored) in chunk) {
+                val (score, reward) = scored
+                insert.values(
+                    seasonId,
+                    place.first.toShort(),
+                    place.second.toShort(),
+                    score,
+                    reward.kind.code,
+                    reward.id,
+                    reward.amount,
+                )
+            }
+            insert.execute()
+        }
+    }
+
+    /** Makes `boss_trophies` [trophies] (boss key, terrain, grade, furniture id): every row is replaced. */
+    fun replaceBossTrophies(trophies: List<StoredTrophy>) {
+        val t = BOSS_TROPHIES
+        dsl.deleteFrom(t).execute()
+        for (chunk in trophies.chunked(ROWS_PER_INSERT)) {
+            val insert = dsl.insertInto(t, t.BOSS_KEY, t.TERRAIN, t.GRADE, t.FURNITURE_ID)
+            for (it in chunk) insert.values(it.bossKey, it.terrain.code, it.grade.code, it.furnitureId)
+            insert.execute()
+        }
+    }
+
+    /** The row id of each SchaleDB season, by its key. */
+    fun seasonIdsByKey(): Map<SeasonKey, Long> =
+        dsl
+            .select(SEASONS.REGION, SEASONS.CONTENT, SEASONS.EXTERNAL_ID, SEASONS.ID)
+            .from(SEASONS)
+            .where(SEASONS.EXTERNAL_ID.isNotNull)
+            .fetch()
+            .associate { SeasonKey(code(it.value1()), code(it.value2()), it.value3()!!) to it.value4()!! }
 
     /** The kinds of game text that are taken down (`game_text_hidden` rows). */
     fun gameTextHidden(): Set<GameTextKind> =
