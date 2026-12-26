@@ -754,7 +754,11 @@ describe('the stage details (90.9)', () => {
     ...more,
   });
 
-  function serveStages(event = {}, detail: Answer = () => Response.json({})) {
+  function serveStages(
+    event = {},
+    detail: Answer = () => Response.json({}),
+    more: Record<string, Answer> = {},
+  ) {
     openAt('/stories/events/801');
     return stubFetch({
       '/api/v1/events/801': () =>
@@ -765,6 +769,7 @@ describe('the stage details (90.9)', () => {
         }),
       '/api/v1/students': () => Response.json(STUDENTS),
       '/api/v1/events/801/stages/101': detail,
+      ...more,
     });
   }
 
@@ -990,5 +995,27 @@ describe('the stage details (90.9)', () => {
     expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
     // The press removed itself: the focus waits on the details' h4.
     expect(document.activeElement).toBe(within(under(region)).getByRole('heading', { level: 4 }));
+  });
+
+  it('keeps the focus on the h4 through a retry that fails again, and never moves it on a later choice', async () => {
+    serveStages({}, () => problem(500, 'internal'), {
+      '/api/v1/events/801/stages/201': () => Response.json({ stageId: 201, runs: [run('first')] }),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    await within(under(region)).findByRole('alert');
+    fireEvent.click(within(under(region)).getByRole('button', { name: '다시 불러오기' }));
+    const head = () => within(under(region)).getByRole('heading', { level: 4 });
+    expect(document.activeElement).toBe(head());
+    // It fails again: the focus stays on the h4, not the page.
+    await within(under(region)).findByRole('alert');
+    expect(document.activeElement).toBe(head());
+    // Another stage chosen by keyboard keeps the focus on its press.
+    const other = within(region).getByRole('button', { name: '챌린지 1' });
+    other.focus();
+    fireEvent.click(other);
+    expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
+    expect(document.activeElement).toBe(other);
   });
 });

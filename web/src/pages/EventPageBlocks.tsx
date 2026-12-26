@@ -169,9 +169,8 @@ export function EventStages({
   const answer = useStageDetail(event.eventId, chosen, reloads);
   const body = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
-  // A press that removes itself hands the focus on (59.1): 다시 불러오기 to the h4, 더 보기 to
-  // the first enemy it brought.
-  const focusNext = useRef<'head' | 'more' | null>(null);
+  // 더 보기 removes itself: the focus goes to the first enemy it brought (59.1).
+  const focusMore = useRef(false);
   // The pressed row and where it was on the screen, so the details closing above it cannot move it.
   const kept = useRef<{ row: HTMLElement; top: number } | null>(null);
   const stages = event.rerunDiffers
@@ -211,19 +210,15 @@ export function EventStages({
     return () => window.removeEventListener('resize', measure);
   });
 
-  // [answer] and [allEnemies] are in the list to run once the press has drawn what it brought.
+  // [allEnemies] is in the list to run once 더 보기 has drawn the enemies it brought.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
-    const next = focusNext.current;
-    const place = shownPlace(body.current);
-    if (next === 'head' && answer?.status === 'loaded') {
-      focusNext.current = null;
-      place?.querySelector<HTMLElement>('.ev-detail-head')?.focus();
-    } else if (next === 'more') {
-      focusNext.current = null;
-      place?.querySelector<HTMLElement>('.is-enemies > li:nth-child(13) button')?.focus();
-    }
-  }, [answer, allEnemies]);
+    if (!focusMore.current) return;
+    focusMore.current = false;
+    shownPlace(body.current)
+      ?.querySelector<HTMLElement>('.is-enemies > li:nth-child(13) button')
+      ?.focus();
+  }, [allEnemies]);
 
   const choose = (stageId: number | null, pressed?: HTMLElement) => {
     const li = pressed?.closest('li');
@@ -237,7 +232,7 @@ export function EventStages({
     setOpen,
     allEnemies,
     showAllEnemies: () => {
-      focusNext.current = 'more';
+      focusMore.current = true;
       setAllEnemies(true);
     },
   };
@@ -250,7 +245,8 @@ export function EventStages({
           run={run}
           state={state}
           onRetry={() => {
-            focusNext.current = 'head';
+            // 다시 불러오기 removes itself; the h4 stays through loading and a second failure.
+            shownPlace(body.current)?.querySelector<HTMLElement>('.ev-detail-head')?.focus();
             setReloads((count) => count + 1);
           }}
         />
@@ -357,7 +353,8 @@ export function EventStages({
               chosenStage && {
                 role: 'region',
                 tabIndex: 0,
-                'aria-label': chosenStage.name ?? stageNumberName(chosenStage),
+                // The details inside are named by the stage; the scrolling box by what it holds.
+                'aria-label': '스테이지 상세',
               })}
           >
             {details('side') ?? (

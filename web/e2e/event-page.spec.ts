@@ -583,7 +583,9 @@ test('from 60rem a panel taller than the window scrolls inside, by wheel and key
   // Overflowing: a named region in the tab order.
   await expect(panel).toHaveAttribute('role', 'region');
   await expect(panel).toHaveAttribute('tabindex', '0');
-  await expect(panel).toHaveAttribute('aria-label', '가짜 퀘스트 1');
+  await expect(panel).toHaveAttribute('aria-label', '스테이지 상세');
+  // The details section inside keeps the stage's name.
+  await expect(panel.getByRole('region', { name: '퀘스트 1 가짜 퀘스트 1' })).toBeVisible();
   const box = await panel.evaluate((element) => ({
     scroll: element.scrollHeight,
     client: element.clientHeight,
