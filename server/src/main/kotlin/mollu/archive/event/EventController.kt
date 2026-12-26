@@ -5,14 +5,25 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import mollu.archive.assets.AssetTakedown
 import mollu.archive.assets.AssetsProperties
 import mollu.archive.assets.EventPictureKind
+import mollu.archive.basedata.BaseDataCode
+import mollu.archive.basedata.EVENT_STAGES_SCOPE
+import mollu.archive.basedata.GAME_TEXT_HIDDEN
 import mollu.archive.basedata.Region
+import mollu.archive.basedata.Terrain
+import mollu.archive.basedata.schaledb.EX_STAGE_LABEL
+import mollu.archive.basedata.schaledb.EventStageArmor
+import mollu.archive.basedata.schaledb.EventStageKind
 import mollu.archive.jooq.tables.records.GameEventsRecord
 import mollu.archive.jooq.tables.references.EVENT_BONUS_STUDENTS
 import mollu.archive.jooq.tables.references.EVENT_CURRENCIES
 import mollu.archive.jooq.tables.references.EVENT_PICTURES
+import mollu.archive.jooq.tables.references.EVENT_STAGES
+import mollu.archive.jooq.tables.references.EVENT_STAGE_RERUNS
 import mollu.archive.jooq.tables.references.GAME_EVENTS
+import mollu.archive.jooq.tables.references.OPERATION_FLAGS
 import mollu.archive.jooq.tables.references.STUDENTS
 import mollu.archive.schedule.EventRunType
+import mollu.archive.schedule.ForecastService
 import org.jooq.DSLContext
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -33,6 +44,7 @@ import io.swagger.v3.oas.annotations.media.Content as MediaContent
 @RequestMapping("/api/v1")
 class EventController(
     private val events: EventService,
+    private val stages: EventStageService,
 ) {
     @GetMapping("/events")
     @ApiResponse(
@@ -45,7 +57,7 @@ class EventController(
     @GetMapping("/events/{eventId}")
     @ApiResponse(
         responseCode = "200",
-        description = "One event: the list item plus its currencies' bonus students.",
+        description = "One event: the list item plus its currencies' bonus students, its pickups and its stages.",
         content = [MediaContent(schema = Schema(implementation = EventDetailResponse::class))],
     )
     @ApiResponse(
@@ -61,6 +73,27 @@ class EventController(
     fun detail(
         @PathVariable eventId: Int,
     ): EventDetailResponse = events.detail(eventId, Instant.now())
+
+    @GetMapping("/events/{eventId}/stages/{stageId}")
+    @ApiResponse(
+        responseCode = "200",
+        description = "One stage's details: per run, its entry cost, rewards and enemies (spec 7 \"Stage details\").",
+        content = [MediaContent(schema = Schema(implementation = EventStageDetailResponse::class))],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "`code`: `eventStageNotFound`.",
+        content = [
+            MediaContent(
+                mediaType = "application/problem+json",
+                schema = Schema(implementation = ProblemDetail::class),
+            ),
+        ],
+    )
+    fun stage(
+        @PathVariable eventId: Int,
+        @PathVariable stageId: Int,
+    ): EventStageDetailResponse = stages.detail(eventId, stageId, Instant.now())
 }
 
 data class EventPeriodResponse(
@@ -122,13 +155,100 @@ data class EventDetailResponse(
     val keyArtUrl: String?,
     /** In item ID order; empty when the event has no bonus list. */
     val currencies: List<EventCurrencyResponse>,
+    /** One item per run that has pickups (spec 7), first, rerun, permanent; empty when none. */
+    val pickups: List<EventPickupResponse>,
+    /** 퀘스트 then 챌린지: numbered, Ex, then field stages (spec 7); empty when the event has no stage data. */
+    val stages: List<EventStageResponse>,
+    /**
+     * The rerun's stages differ from the first run's (the 원본 / 복각 switch, design 90.9): some stage is
+     * in only one run, or has its own rerun values. False when no stage is in a rerun.
+     */
+    val rerunDiffers: Boolean,
 )
+
+/** What a stage's number box reads in place of its number (spec 7, 90.8): 「Ex」 or 「필드」. */
+enum class EventStageMark(
+    override val code: String,
+) : BaseDataCode {
+    EX("ex"),
+    FIELD("field"),
+}
+
+/** One 퀘스트 or 챌린지 (spec 7, 11.1 "Exception: event stage names"). */
+data class EventStageResponse(
+    /** SchaleDB's stage Id, the row's key. */
+    val stageId: Int,
+    val kind: EventStageKind,
+    /** The Ex stage (`Stage` "EX") or a 필드 탐색 map stage (`Area`); null for a numbered stage. */
+    val mark: EventStageMark?,
+    /**
+     * The order, from 1: `Stage`; an Ex stage takes the highest `Stage` of its kind + 1, a field stage
+     * its place among the event's field stages in the file.
+     */
+    val number: Int,
+    /**
+     * Null while the names are taken down (`game_text_hidden` `event_stages`): the screen shows
+     * "퀘스트 {number}", "챌린지 Ex" or "필드 {number}".
+     */
+    val name: String?,
+    val level: Int,
+    val terrain: Terrain,
+    /**
+     * The enemies' armour types, in SchaleDB's order; empty when the stage lists none. An armour name we
+     * have no code for is left out (90.8), the stage stays.
+     */
+    val armorTypes: List<EventStageArmor>,
+    /** The goal (`ChallengeCondition`): seconds and turns; both null when the stage has none. */
+    val seconds: Int?,
+    val turns: Int?,
+    /** The 챌린지 ★ time (spec 7): the stored `StarCondition` `[seconds, 1]`; null on a 퀘스트 and on any other pair. */
+    val starSeconds: Int?,
+    /** The runs the stage is in (SchaleDB `Versions`): `first`, `rerun` or both, in that order. */
+    val runs: List<EventRunType>,
+    /**
+     * The rerun's own row values (spec 7 "Stage details"; the rows on 복각, design 90.9); null when the stage is
+     * in one run only or its rerun differs in none of them.
+     */
+    val rerun: EventStageRerunResponse?,
+)
+
+/** A stage's row values in its rerun, under the same rules as [EventStageResponse]. */
+data class EventStageRerunResponse(
+    val level: Int,
+    val terrain: Terrain,
+    val armorTypes: List<EventStageArmor>,
+    val seconds: Int?,
+    val turns: Int?,
+    val starSeconds: Int?,
+)
+
+/** [EventStageResponse.starSeconds] from the kind and the stored `star_condition`. */
+internal fun starSecondsOf(
+    kind: EventStageKind,
+    starCondition: List<Int?>?,
+): Int? = starCondition?.takeIf { kind == EventStageKind.CHALLENGE }?.let(::starPairSeconds)
+
+/** [EventStageResponse.runs] from `event_stages.in_first` and `in_rerun`. */
+internal fun runsOf(
+    inFirst: Boolean,
+    inRerun: Boolean,
+): List<EventRunType> = listOfNotNull(EventRunType.FIRST.takeIf { inFirst }, EventRunType.RERUN.takeIf { inRerun })
+
+/** The seconds of a stored `star_condition` `[seconds, 1]`; null for any other pair. */
+internal fun starPairSeconds(starCondition: List<Int?>?): Int? =
+    starCondition
+        ?.takeIf { it.size == 2 && it[1] == 1 }
+        ?.first()
+        ?.takeIf { it > 0 }
 
 @Service
 class EventService(
     private val dsl: DSLContext,
     private val assets: AssetsProperties,
+    forecasts: ForecastService,
 ) {
+    private val pickups = EventPickups(dsl, forecasts)
+
     // Several statements: one snapshot, so an import that commits in between cannot mix two runs.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(now: Instant): EventListResponse {
@@ -225,7 +345,117 @@ class EventService(
             item.enterUrl,
             item.keyArtUrl,
             currencies,
+            pickups.of(eventId, runs, now),
+            stages(eventId),
+            rerunDiffers(eventId),
         )
+    }
+
+    /** [EventDetailResponse.rerunDiffers]. */
+    private fun rerunDiffers(eventId: Int): Boolean {
+        val s = EVENT_STAGES
+        val rows =
+            dsl
+                .select(s.STAGE_ID, s.IN_FIRST, s.IN_RERUN)
+                .from(s)
+                .where(s.EVENT_ID.eq(eventId))
+                .fetch()
+        if (rows.none { it[s.IN_RERUN]!! }) return false
+        return rows.any { it[s.IN_FIRST] != it[s.IN_RERUN] } ||
+            dsl.fetchExists(EVENT_STAGE_RERUNS, EVENT_STAGE_RERUNS.STAGE_ID.`in`(rows.map { it[s.STAGE_ID] }))
+    }
+
+    /** The stored stages; no names while `game_text_hidden` `event_stages` is on, before the import clears them. */
+    private fun stages(eventId: Int): List<EventStageResponse> {
+        val s = EVENT_STAGES
+        val hidden =
+            dsl.fetchExists(
+                OPERATION_FLAGS,
+                OPERATION_FLAGS.FLAG.eq(GAME_TEXT_HIDDEN).and(OPERATION_FLAGS.SCOPE.eq(EVENT_STAGES_SCOPE)),
+            )
+        val reruns =
+            dsl
+                .select(EVENT_STAGE_RERUNS.asterisk())
+                .from(EVENT_STAGE_RERUNS)
+                .join(s)
+                .on(s.STAGE_ID.eq(EVENT_STAGE_RERUNS.STAGE_ID))
+                .where(s.EVENT_ID.eq(eventId))
+                .fetchInto(EVENT_STAGE_RERUNS)
+                .associateBy { it.stageId!! }
+        return dsl
+            .selectFrom(s)
+            .where(s.EVENT_ID.eq(eventId))
+            .fetch()
+            .groupBy { it.kind }
+            .values
+            .flatMap { rows ->
+                val (numbered, others) = rows.partition { it.number != null }
+                val top = numbered.maxOfOrNull { it.number!! } ?: 0
+                val ex = others.filter { it.stageLabel == EX_STAGE_LABEL }.sortedBy { it.stageId }
+                val field = others.filter { it.stageLabel == null && it.area != null }.sortedBy { it.stageId }
+                numbered.map { it to (null to it.number!!) } +
+                    ex.mapIndexed { i, row -> row to (EventStageMark.EX to top + 1 + i) } +
+                    field.mapIndexed { i, row -> row to (EventStageMark.FIELD to i + 1) }
+            }.mapNotNull { (row, place) ->
+                val kind = EventStageKind.fromCode(row.kind!!) ?: return@mapNotNull null
+                val field = place.first == EventStageMark.FIELD
+
+                fun values(
+                    level: Int,
+                    terrain: String,
+                    armor: Array<String?>,
+                    seconds: Int?,
+                    turns: Int?,
+                    star: Array<Int?>?,
+                ): EventStageRerunResponse? =
+                    EventStageRerunResponse(
+                        level = level,
+                        terrain = Terrain.fromCode(terrain) ?: return null,
+                        armorTypes = armor.mapNotNull { it?.let(EventStageArmor::fromCode) },
+                        seconds = seconds,
+                        turns = turns,
+                        // A 필드 stage has no ★ (90.8).
+                        starSeconds = starSecondsOf(kind, star?.toList()).takeUnless { field },
+                    )
+                val own =
+                    values(
+                        row.level!!,
+                        row.terrain!!,
+                        row.armorTypes!!,
+                        row.challengeSeconds,
+                        row.challengeTurns,
+                        row.starCondition,
+                    ) ?: return@mapNotNull null
+                val rerun =
+                    reruns[row.stageId]
+                        ?.takeIf { row.inFirst!! && row.inRerun!! }
+                        ?.let {
+                            values(
+                                it.level!!,
+                                it.terrain!!,
+                                it.armorTypes!!,
+                                it.challengeSeconds,
+                                it.challengeTurns,
+                                it.starCondition,
+                            )
+                        }?.takeUnless { it == own }
+                EventStageResponse(
+                    stageId = row.stageId!!,
+                    kind = kind,
+                    mark = place.first,
+                    number = place.second,
+                    name = row.name.takeUnless { hidden },
+                    level = own.level,
+                    terrain = own.terrain,
+                    armorTypes = own.armorTypes,
+                    seconds = own.seconds,
+                    turns = own.turns,
+                    starSeconds = own.starSeconds,
+                    runs = runsOf(row.inFirst!!, row.inRerun!!),
+                    rerun = rerun,
+                )
+                // Numbered, then Ex, then the field stages, each by number.
+            }.sortedWith(compareBy({ it.kind.ordinal }, { it.mark?.ordinal ?: -1 }, { it.number }))
     }
 
     /** The rows by event, only events with a run started on some server by [now] (11.1). */

@@ -57,6 +57,12 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.EQUIPMENT to "Hat_T10",
             DetailPictureKind.GEAR to "91001",
             DetailPictureKind.GIFT to "99001",
+            DetailPictureKind.REWARD_ITEM to "99002",
+            DetailPictureKind.REWARD_EQUIPMENT to "99003",
+            DetailPictureKind.REWARD_CURRENCY to "99004",
+            DetailPictureKind.REWARD_FURNITURE to "99005",
+            DetailPictureKind.RAID_GRADE to "gold",
+            DetailPictureKind.BOSS_SKILL to "fake_boss_skill_01",
         )
 
     @BeforeEach
@@ -252,7 +258,9 @@ class DetailPictureFillTest : BaseDataDbTest() {
         val result = filler.run(store) { known.getValue(it) }
 
         assertEquals(1, result.exitCode, result.toString())
-        val items = setOf(DetailPictureKind.EQUIPMENT, DetailPictureKind.GEAR, DetailPictureKind.GIFT)
+        val items =
+            DetailPictureKind.entries.filter { it.prefix.startsWith("items/") }.toSet()
+        assertEquals(7, items.size)
         for (kind in DetailPictureKind.entries) {
             if (kind in items) {
                 assertTrue("taken down" in result.error(kind)!!, kind.value)
@@ -291,12 +299,20 @@ class DetailPictureFillTest : BaseDataDbTest() {
                 "items/equipment/",
                 "items/gear/",
                 "items/gift/",
+                "items/reward/item/",
+                "items/reward/equipment/",
+                "items/reward/currency/",
+                "items/reward/furniture/",
+                "ui/raid-grade/",
+                "bosses/skill-icon/",
             ),
             DetailPictureKind.entries.map { it.prefix },
         )
         for (kind in DetailPictureKind.entries) {
-            assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[kind.prefix], kind.value)
-            assertEquals(kind.prefix, AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png"))
+            // The reward kinds share the items/reward/ prefix, one folder each.
+            val prefix = AssetPrefixes.prefixOf("${kind.prefix}x-000000000000.png")
+            assertTrue(prefix != null && kind.prefix.startsWith(prefix), kind.value)
+            assertEquals(setOf("image/png"), AssetPrefixes.contentTypes[prefix], kind.value)
             assertThrows<AssetStoreException>(kind.value) {
                 AssetPrefixes.checkContentType("${kind.prefix}x-000000000000.webp", "image/webp")
             }
@@ -329,6 +345,7 @@ class DetailPictureFillTest : BaseDataDbTest() {
             DetailPictureKind.GIFT to "Fake",
             DetailPictureKind.SCHOOL to "Fake_School",
             DetailPictureKind.SKILL to "fake-icon",
+            DetailPictureKind.BOSS_SKILL to "Fake_Boss_Skill",
         )) {
             assertThrows<IllegalArgumentException>("$kind $bad") { DetailPicture(kind, bad, "0".repeat(64)) }
         }
@@ -344,5 +361,22 @@ class DetailPictureFillTest : BaseDataDbTest() {
             assertEquals(pictures.size, pictures.map { it.code.lowercase() }.toSet().size, kind.value)
             assertTrue(pictures.all { Regex("[0-9a-f]{64}").matches(it.sha256) }, kind.value)
         }
+        // The approved reward list (spec 11.1 "Upload list approved"): 191 files.
+        assertEquals(
+            listOf(93, 4, 2, 88, 4),
+            listOf(
+                DetailPictureKind.REWARD_ITEM,
+                DetailPictureKind.REWARD_EQUIPMENT,
+                DetailPictureKind.REWARD_CURRENCY,
+                DetailPictureKind.REWARD_FURNITURE,
+                DetailPictureKind.RAID_GRADE,
+            ).map { it.pictures.size },
+        )
+        // The approved boss skill icon list (spec 11.1 "Boss skill pictures"): 109 files. The 9 of 악몽
+        // 열차 are not in it, and two 드럼통 게 skills share one file.
+        val bossSkills = DetailPictureKind.BOSS_SKILL.pictures.associate { it.code to it.sha256 }
+        assertEquals(109, bossSkills.size)
+        assertTrue(bossSkills.keys.none { it.startsWith("skillicon_en0023") })
+        assertEquals(bossSkills["skillicon_en0022_1p_exskill03"], bossSkills["skillicon_en0022_2p_exskill01"])
     }
 }

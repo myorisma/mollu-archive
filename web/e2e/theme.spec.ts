@@ -145,7 +145,7 @@ test('the built style sheet keeps light-dark() and the fallback for browsers wit
   expect(css).not.toContain('--lightningcss-');
 
   // The fallback arrives whole, as the browser has read it: every light-dark() token of :root is
-  // in it again, and it keeps the page light. styles.test.ts checks the values in the source.
+  // in it again, and it keeps the page light. styles/tokens.test.ts checks the values in the source.
   const parsed = await page.evaluate(() => {
     const topLevel = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]);
     const styleRules = (rules: CSSRule[]) =>
@@ -413,9 +413,10 @@ function ringOf(target: Locator): Promise<{ style: string; color: string }> {
 const TOP_ITEMS = [
   '홈',
   '미래시',
-  // In beta (시즌·보스 정보, 이벤트 스토리, 쿠폰): read with its tag (direction.md 86.3); Chromium reads a
+  // In beta (시즌 정보, 보스 정보, 이벤트 스토리, 쿠폰): read with its tag (direction.md 86.3); Chromium reads a
   // space before the comma.
-  /^시즌·보스 정보 ?, beta$/,
+  /^시즌 정보 ?, beta$/,
+  /^보스 정보 ?, beta$/,
   '택틱',
   '학생부',
   '메인 스토리',
@@ -1131,15 +1132,20 @@ test('in forced colors the secondary button keeps its border and the focus its r
     .getByRole('dialog', { name: '로그인' })
     .getByRole('link', { name: 'Google 계정으로 계속하기' });
   await expect(google).toBeFocused();
-  await expect(google).not.toHaveCSS('border-top-style', 'none');
-  expect(
-    await google.evaluate((element) => Number.parseFloat(getComputedStyle(element).borderTopWidth)),
-    'the border of the Google box',
-  ).toBeGreaterThan(0);
-  expect(
-    await google.evaluate((element) => getComputedStyle(element).outlineStyle),
-    'the focus ring on Google',
-  ).not.toBe('none');
+  // The plate (the ::before, direction.md 96) draws the border; the ring goes round the plate.
+  const plate = await google.evaluate((element) => {
+    const style = getComputedStyle(element, '::before');
+    return {
+      borderStyle: style.borderTopStyle,
+      borderWidth: Number.parseFloat(style.borderTopWidth),
+      outline: [getComputedStyle(element).outlineStyle, style.outlineStyle].find(
+        (each) => each !== 'none',
+      ),
+    };
+  });
+  expect(plate.borderStyle, 'the border of the Google plate').not.toBe('none');
+  expect(plate.borderWidth, 'the border of the Google plate').toBeGreaterThan(0);
+  expect(plate.outline, 'the focus ring on Google').toBeTruthy();
 });
 
 /** The pressed card's and the tabs' edges as getComputedStyle reports them. */

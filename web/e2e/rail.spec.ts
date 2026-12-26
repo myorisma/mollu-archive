@@ -236,7 +236,8 @@ test('a flyout closes when the rail scrolls, and its keys work inside it', async
   await raids.click();
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
   // The focus goes through its items without moving the rail.
-  await focusNextLink(page, sideOf(page).getByRole('link', { name: '시즌·보스 정보' }));
+  await focusNextLink(page, sideOf(page).getByRole('link', { name: '시즌 정보' }));
+  await focusNextLink(page, sideOf(page).getByRole('link', { name: '보스 정보' }));
   await focusNextLink(page, sideOf(page).getByRole('link', { name: '택틱' }));
   await expect(raids).toHaveAttribute('aria-expanded', 'true');
 

@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bosses/{key}/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["bossRewards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bosses/{key}/skills": {
         parameters: {
             query?: never;
@@ -476,6 +492,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/events/{eventId}/stages/{stageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1268,6 +1300,64 @@ export interface components {
         BlockIcons: {
             manualControl?: string | null;
         };
+        BossDifficultyStats: {
+            /** @enum {string} */
+            difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+            enemies: components["schemas"]["BossEnemyStats"][];
+            /** Format: int32 */
+            level: number;
+        };
+        BossEnemyDetails: {
+            /** Format: int64 */
+            accuracy: number;
+            /** Format: int64 */
+            critical: number;
+            /** Format: int64 */
+            criticalDamageRate: number;
+            /** Format: int64 */
+            criticalDamageResistRate: number;
+            /** Format: int64 */
+            criticalResist: number;
+            /** Format: int64 */
+            damagedRatio: number;
+            /** Format: int64 */
+            defensePenetration: number;
+            /** Format: int64 */
+            dodge: number;
+            /** Format: int64 */
+            groggyGauge: number;
+            /** Format: int64 */
+            groggyTime: number;
+            /** Format: int64 */
+            healPower: number;
+            /** Format: int64 */
+            oppressionPower: number;
+            /** Format: int64 */
+            oppressionResist: number;
+            /** Format: int64 */
+            range: number;
+            /** Format: int64 */
+            stability: number;
+        };
+        BossEnemyStats: {
+            /** Format: int64 */
+            attack: number;
+            /** Format: int64 */
+            defense: number;
+            details?: components["schemas"]["BossEnemyDetails"] | null;
+            /** Format: int64 */
+            hp: number;
+            hpBars?: components["schemas"]["BossHpBars"] | null;
+            name?: string | null;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
+        };
+        BossHpBars: {
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            source: "typed" | "computed";
+        };
         BossListResponse: {
             bosses: components["schemas"]["BossResponse"][];
         };
@@ -1295,17 +1385,32 @@ export interface components {
             /** @enum {string|null} */
             maxDifficultyJp?: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic" | null;
             name: string;
+            stats: components["schemas"]["BossDifficultyStats"][];
             /** @enum {string|null} */
             subArmorType?: "light" | "heavy" | "special" | "elastic" | "composite" | null;
             supportsGrandAssault: boolean;
             supportsTotalAssault: boolean;
             terrains: ("street" | "outdoor" | "indoor")[];
         };
+        BossRewardsResponse: {
+            rankRewards: components["schemas"]["RankRewardTableResponse"][];
+            scoreRewards: components["schemas"]["SeasonScoreRewardsResponse"][];
+            trophies: components["schemas"]["TrophyResponse"][];
+        };
+        BossSkillDifficultyText: {
+            description: string;
+            /** @enum {string} */
+            difficulty: "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
+        };
         BossSkillListResponse: {
             skills?: components["schemas"]["BossSkillResponse"][] | null;
         };
         BossSkillResponse: {
             description: string;
+            descriptions: components["schemas"]["BossSkillDifficultyText"][];
+            iconUrl?: string | null;
+            /** @enum {string|null} */
+            kind?: "ex" | "passive" | null;
             name: string;
         };
         BossTarget: {
@@ -1565,7 +1670,10 @@ export interface components {
             eventId: number;
             keyArtUrl?: string | null;
             name?: string | null;
+            pickups: components["schemas"]["EventPickupResponse"][];
+            rerunDiffers: boolean;
             runs: components["schemas"]["EventRunResponse"][];
+            stages: components["schemas"]["EventStageResponse"][];
         };
         EventEntry: {
             afterMaintenance?: boolean | null;
@@ -1604,6 +1712,13 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
         };
+        EventPickupResponse: {
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+            /** @enum {string} */
+            state: "confirmed" | "forecast";
+            studentIds: number[];
+        };
         EventRun: {
             /** Format: date-time */
             endsAt?: string | null;
@@ -1618,6 +1733,48 @@ export interface components {
             jp?: components["schemas"]["EventPeriodResponse"] | null;
             /** @enum {string} */
             runType: "first" | "rerun" | "permanent";
+        };
+        EventStageDetailResponse: {
+            runs: components["schemas"]["StageRunResponse"][];
+            /** Format: int32 */
+            stageId: number;
+        };
+        EventStageRerunResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
+            /** Format: int32 */
+            level: number;
+            /** Format: int32 */
+            seconds?: number | null;
+            /** Format: int32 */
+            starSeconds?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            turns?: number | null;
+        };
+        EventStageResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
+            /** @enum {string} */
+            kind: "quest" | "challenge";
+            /** Format: int32 */
+            level: number;
+            /** @enum {string|null} */
+            mark?: "ex" | "field" | null;
+            name?: string | null;
+            /** Format: int32 */
+            number: number;
+            rerun?: components["schemas"]["EventStageRerunResponse"] | null;
+            runs: ("first" | "rerun" | "permanent")[];
+            /** Format: int32 */
+            seconds?: number | null;
+            /** Format: int32 */
+            stageId: number;
+            /** Format: int32 */
+            starSeconds?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            turns?: number | null;
         };
         ExBlock: {
             /** Format: int64 */
@@ -1810,6 +1967,7 @@ export interface components {
             url: string;
         };
         GachaIcons: {
+            first?: string | null;
             new?: string | null;
             pickup?: string | null;
         };
@@ -2346,6 +2504,24 @@ export interface components {
             /** Format: uri */
             type?: string;
         };
+        RankRewardGradeResponse: {
+            /** Format: int32 */
+            fromRank?: number | null;
+            /** @enum {string} */
+            grade: "platinum" | "gold" | "silver" | "bronze";
+            imageUrl?: string | null;
+            rewards: components["schemas"]["RewardItemResponse"][];
+            /** Format: int32 */
+            toRank?: number | null;
+            trophies: ("platinum" | "gold" | "silver" | "bronze")[];
+        };
+        RankRewardTableResponse: {
+            /** @enum {string} */
+            content: "total_assault" | "grand_assault";
+            grades: components["schemas"]["RankRewardGradeResponse"][];
+            /** @enum {string} */
+            server: "kr" | "jp";
+        };
         RecollectEntry: {
             afterMaintenance?: boolean | null;
             /** Format: date-time */
@@ -2417,8 +2593,20 @@ export interface components {
             keyArtUrl?: string | null;
             name?: string | null;
         };
+        RecruitmentExchange: {
+            collectionUrl?: string | null;
+            /** Format: int32 */
+            id: number;
+            isNew: boolean;
+            name: string;
+        };
+        RecruitmentExchangeRequest: {
+            isNew?: boolean | null;
+            /** Format: int32 */
+            studentId: number;
+        };
         RecruitmentExchangesRequest: {
-            studentIds: number[];
+            students: components["schemas"]["RecruitmentExchangeRequest"][];
         };
         RecruitmentNewStudents: {
             added: components["schemas"]["MyStudent"][];
@@ -2427,12 +2615,13 @@ export interface components {
         RecruitmentPeriodExchanges: {
             canExchange: boolean;
             checkNeeded: boolean;
+            newStudents?: components["schemas"]["RecruitmentNewStudents"] | null;
             pickups: components["schemas"]["RecruitmentPickup"][];
             /** Format: int32 */
             points: number;
             /** Format: int32 */
             pointsLeft: number;
-            students: components["schemas"]["RecruitmentPickup"][];
+            students: components["schemas"]["RecruitmentExchange"][];
             warnings: components["schemas"]["RecruitmentWarning"][];
         };
         RecruitmentPeriodGems: {
@@ -2659,6 +2848,29 @@ export interface components {
             /** Format: int32 */
             removed: number;
         };
+        RewardGroupItemResponse: {
+            /** Format: int32 */
+            amountMax: number;
+            /** Format: int32 */
+            amountMin: number;
+            /** Format: int32 */
+            chanceBp?: number | null;
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+        };
+        RewardItemResponse: {
+            /** Format: int32 */
+            amount: number;
+            expires: boolean;
+            /** Format: int32 */
+            id: number;
+            imageUrl?: string | null;
+            /** @enum {string} */
+            kind: "item" | "equipment" | "currency" | "furniture";
+            name?: string | null;
+        };
         RoleIcons: {
             special?: string | null;
             striker?: string | null;
@@ -2764,6 +2976,11 @@ export interface components {
             id: number;
             name: string;
         };
+        ScoreTierResponse: {
+            rewards: components["schemas"]["RewardItemResponse"][];
+            /** Format: int64 */
+            score: number;
+        };
         SeasonArmorTypeResponse: {
             /** @enum {string} */
             armorType: "light" | "heavy" | "special" | "elastic" | "composite";
@@ -2791,6 +3008,13 @@ export interface components {
             endsAt?: string | null;
             /** Format: date-time */
             startsAt: string;
+        };
+        SeasonScoreRewardsResponse: {
+            /** @enum {string} */
+            region: "jp" | "global";
+            /** Format: int64 */
+            seasonId: number;
+            tiers: components["schemas"]["ScoreTierResponse"][];
         };
         SignUpRequest: {
             ageConfirmed?: boolean | null;
@@ -2830,6 +3054,71 @@ export interface components {
             fromBannerId?: number | null;
             /** Format: int32 */
             value?: number | null;
+        };
+        StageEnemyResponse: {
+            /** @enum {string|null} */
+            armorType?: "light" | "heavy" | "special" | "elastic" | "composite" | "normal" | null;
+            /** Format: int64 */
+            attack?: number | null;
+            /** @enum {string|null} */
+            attackType?: "normal" | "explosion" | "pierce" | "mystic" | "sonic" | "chemical" | null;
+            /** Format: int64 */
+            defense?: number | null;
+            /** Format: int32 */
+            enemyId: number;
+            /** Format: int32 */
+            formation: number;
+            /** Format: int32 */
+            grade: number;
+            /** Format: int64 */
+            hp?: number | null;
+            /** Format: int32 */
+            level: number;
+            /** @enum {string|null} */
+            size?: "small" | "medium" | "large" | null;
+        };
+        StageEntryCostResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+        };
+        StageRewardResponse: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: int32 */
+            amountMax?: number | null;
+            /** Format: int32 */
+            amountMin?: number | null;
+            /** Format: int32 */
+            chanceBp?: number | null;
+            groupItems?: components["schemas"]["RewardGroupItemResponse"][] | null;
+            /** Format: int32 */
+            itemId: number;
+            /** @enum {string} */
+            kind: "item" | "equipment" | "currency" | "furniture" | "character" | "group";
+            /** @enum {string} */
+            rewardType: "default" | "first_clear" | "three_star";
+        };
+        StageRunResponse: {
+            armorTypes: ("light" | "heavy" | "special" | "elastic" | "composite" | "normal")[];
+            enemies: components["schemas"]["StageEnemyResponse"][];
+            entryCost?: components["schemas"]["StageEntryCostResponse"] | null;
+            /** Format: int32 */
+            level: number;
+            rewards: components["schemas"]["StageRewardResponse"][];
+            /** @enum {string} */
+            runType: "first" | "rerun" | "permanent";
+            /** Format: int32 */
+            seconds?: number | null;
+            /** Format: int32 */
+            starSeconds?: number | null;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+            /** Format: int32 */
+            turns?: number | null;
         };
         StartHp: {
             bars?: number | null;
@@ -3318,6 +3607,8 @@ export interface components {
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
+            /** @enum {string|null} */
+            terrain?: "street" | "outdoor" | "indoor" | null;
         };
         Target: components["schemas"]["BossTarget"] | components["schemas"]["CustomTarget"] | components["schemas"]["GimmickTarget"] | components["schemas"]["StudentTarget"];
         TerrainAptitudes: {
@@ -3379,6 +3670,13 @@ export interface components {
              * @example 2026-01-02T15:00+09:00
              */
             startsAt: string;
+            /** @enum {string} */
+            terrain: "street" | "outdoor" | "indoor";
+        };
+        TrophyResponse: {
+            /** @enum {string} */
+            grade: "platinum" | "gold" | "silver" | "bronze";
+            imageUrl?: string | null;
             /** @enum {string} */
             terrain: "street" | "outdoor" | "indoor";
         };
@@ -4796,6 +5094,37 @@ export interface operations {
             };
         };
     };
+    bossRewards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The boss's rank and score rewards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BossRewardsResponse"];
+                };
+            };
+            /** @description No such boss. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     bossSkills: {
         parameters: {
             query?: never;
@@ -4878,7 +5207,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One event: the list item plus its currencies' bonus students. */
+            /** @description One event: the list item plus its currencies' bonus students, its pickups and its stages. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -4888,6 +5217,38 @@ export interface operations {
                 };
             };
             /** @description `code`: `eventNotFound`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    stage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: number;
+                stageId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One stage's details: per run, its entry cost, rewards and enemies (spec 7 "Stage details"). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStageDetailResponse"];
+                };
+            };
+            /** @description `code`: `eventStageNotFound`. */
             404: {
                 headers: {
                     [name: string]: unknown;

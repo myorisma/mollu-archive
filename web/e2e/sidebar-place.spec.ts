@@ -199,7 +199,8 @@ test('the list says at each edge that rows are hidden, in forced colours too', a
   await page.emulateMedia({ forcedColors: 'active' });
   // Where the engine can emulate them.
   if (await page.evaluate(() => matchMedia('(forced-colors: active)').matches)) {
-    const line = { ...cue, shade: false };
+    // The panel's 1px forced-colours edge takes the last pixel.
+    const line = { ...cue, width: '239px', shade: false };
     await expect.poll(cues).toEqual({ above: line, below: line });
   }
   await page.emulateMedia({ forcedColors: 'none' });

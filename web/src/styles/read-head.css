@@ -545,7 +545,14 @@
 .read-player.is-dock {
   right: 0.75rem;
   bottom: max(0.75rem, env(safe-area-inset-bottom));
-  width: min(60vw, 240px);
+  width: min(370px, 100% - 20px);
+}
+
+/* YouTube's smallest player is 200 by 200: no border round the mini video, so 356 by 200 fits the
+   370px box, and at least 200 tall where 16:9 is shorter. */
+.read-player.is-mini .video-box {
+  border: 0;
+  min-height: 200px;
 }
 
 /* While docked, the footer's own bottom padding (the dock's height and its gap) leaves room for the

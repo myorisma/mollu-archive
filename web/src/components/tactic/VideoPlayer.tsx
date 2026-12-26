@@ -119,7 +119,7 @@ export function VideoControl({
 type Mini = { mode: 'side'; width: number } | { mode: 'dock' };
 
 /** The side mode's widest box, its narrowest, and the gap it keeps from the column (5.10c). */
-const SIDE = { max: 352, min: 240, gap: 32 };
+const SIDE = { max: 370, min: 370, gap: 32 };
 
 /** The class and the custom property the page gets while the player is docked. */
 const DOCKED = 'has-video-dock';
@@ -131,7 +131,7 @@ const DOCK_GAP = 12;
 
 /**
  * Side mode when the viewport is at least 40rem wide and the margin right of the content column
- * leaves at least 240px after a 32px gap; else the dock.
+ * leaves at least 370px after a 32px gap; else the dock.
  */
 function miniPlace(columnRight: number): Mini {
   const wide =

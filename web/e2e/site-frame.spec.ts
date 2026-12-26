@@ -10,6 +10,7 @@ import {
   pageWidth,
   titleBox,
 } from './editor';
+import { READ_EXAMPLE_ID, readPath } from './tactics';
 import { applyDarkTheme } from './theme-attribute';
 
 // The site frame, 3안 (docs/design/direction.md 31). From 64rem: no header, a 15rem sidebar the
@@ -133,7 +134,7 @@ test("a guest's foot has 로그인 and the mode button; no hint, no 나의 집�
   await expect(foot.getByRole('button', { name: '로그인' })).toBeVisible();
   await expect(foot.getByText(/로그인하면/)).toHaveCount(0);
   await expect(side.getByText('나의 집무실')).toHaveCount(0);
-  await expect(side.getByRole('link', { name: '시즌·보스 정보' })).toBeVisible();
+  await expect(side.getByRole('link', { name: '시즌 정보' })).toBeVisible();
 
   // 로그인 opens the login popup over the page.
   await foot.getByRole('button', { name: '로그인' }).click();
@@ -292,7 +293,7 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
     .locator('[data-group="top"] a')
     .evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().y)));
   expect(new Set(tiles).size).toBe(1);
-  for (const name of ['시즌·보스 정보', '메인 스토리']) {
+  for (const name of ['시즌 정보', '메인 스토리']) {
     await expect(drawer.getByRole('link', { name })).toBeVisible();
   }
   // Every row fills its line as the group heads do: the item rows start and end where they do.
@@ -302,7 +303,7 @@ test('the drawer opens over the page with the menu and the foot, and holds the f
       return { left, right };
     });
   const head = await edges(drawer.getByRole('button', { name: '스토리', exact: true }));
-  for (const name of ['시즌·보스 정보', '메인 스토리']) {
+  for (const name of ['시즌 정보', '메인 스토리']) {
     expect(await edges(drawer.getByRole('link', { name })), name).toEqual(head);
   }
   for (const name of ['로그인', '다크 모드']) {
@@ -349,7 +350,7 @@ test('the drawer closes by ×, Esc, the scrim, an item, and on a wide screen', a
   await closed();
 
   await menuButton(page).click();
-  await drawer.getByRole('link', { name: '시즌·보스 정보' }).click();
+  await drawer.getByRole('link', { name: '시즌 정보' }).click();
   await expect(page).toHaveURL('/raids');
   await expect(drawer).toBeHidden();
 
@@ -1063,7 +1064,7 @@ for (const [width, inDrawer] of [
 // The beta tag on a real item (direction.md 86.3): the menu rows built in beta, and 메인 스토리,
 // still 준비 중, without one. The narrow menu at 390 and the sidebar at 1440, light and dark. 쿠폰
 // is a top tile, not a row: the tile check above ("a beta tag on a tile …") covers its shape.
-const BETA_ROWS = ['시즌·보스 정보', '이벤트 스토리'];
+const BETA_ROWS = ['시즌 정보', '보스 정보', '이벤트 스토리'];
 for (const theme of ['light', 'dark'] as const) {
   for (const [width, inDrawer] of [
     [390, true],
@@ -1146,5 +1147,315 @@ for (const theme of ['light', 'dark'] as const) {
       });
     });
     for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(3);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in forced colors the ${theme} sidebar drops its drawn ground, open and as the rail`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/');
+    await expect(sideOf(page)).toHaveCSS('background-image', 'none');
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await expect(sideOf(page)).toHaveCSS('background-image', 'none');
+  });
+}
+
+/** A system color as forced colors paint it. */
+const systemColor = (page: Page, name: string) =>
+  page.evaluate((color) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.cssText = `forced-color-adjust: none; color: ${color}`;
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, name);
+
+/** The color of [locator]'s plate, after the hover's transition: at its start the old one shows. */
+const plate = (locator: Locator) =>
+  locator.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map((each) => each.finished));
+    return getComputedStyle(element, '::before').backgroundColor;
+  });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in forced colors the ${theme} sidebar marks the current item, open and as the rail`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/raids');
+    const system = (name: string) => systemColor(page, name);
+    const highlight = await system('Highlight');
+    const highlightText = await system('HighlightText');
+    const current = sideOf(page).locator('a[aria-current="page"]');
+
+    await expect.poll(() => plate(current)).toBe(highlight);
+    await expect(current).toHaveCSS('color', highlightText);
+    const tag = current.locator('.plate-tag');
+    await expect(tag).toHaveCSS('color', await system('CanvasText'));
+    await expect(tag).toHaveCSS('background-color', await system('Canvas'));
+
+    // A tile: the four top items are drawn apart from the rows.
+    await page.goto('/');
+    await expect.poll(() => plate(current)).toBe(highlight);
+    await expect(current).toHaveCSS('color', highlightText);
+
+    // The rail shows a named group's current page on the group's icon.
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await expect.poll(() => plate(current)).toBe(highlight);
+    // Hovered, as right after a press: the rail's hover grounds must not take the plate.
+    await current.hover();
+    await expect.poll(() => plate(current)).toBe(highlight);
+    const label = current.locator('.frame-word');
+    await expect(label).toHaveCSS('position', 'fixed');
+    await expect(label).toHaveCSS('color', await system('CanvasText'));
+    await expect(label).toHaveCSS('background-color', await system('Canvas'));
+    await page.goto('/raids');
+    const head = sideOf(page).locator('.frame-nav-group[data-current] > .frame-nav-head');
+    await expect.poll(() => plate(head)).toBe(highlight);
+    await expect(head.locator('.frame-nav-icon')).toHaveCSS('color', highlightText);
+    await head.hover();
+    await expect.poll(() => plate(head)).toBe(highlight);
+    await expect(head.locator('.frame-word')).toHaveCSS('color', await system('CanvasText'));
+    await expect(head.locator('.frame-word')).toHaveCSS('background-color', await system('Canvas'));
+    // The current row in the group's flyout.
+    await head.click();
+    await current.hover();
+    await expect.poll(() => plate(current)).toBe(highlight);
+    await expect(current).toHaveCSS('color', highlightText);
+  });
+}
+
+test('in forced colors the sidebar has an edge that takes no width from the page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/raids');
+  const column = () => boxOf(page, '.site-frame > .page').then(({ x, width }) => ({ x, width }));
+  for (const rail of [false, true]) {
+    if (rail) {
+      await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+      await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    }
+    await page.emulateMedia({ forcedColors: 'none' });
+    await expect(sideOf(page)).toHaveCSS('border-right-width', '0px');
+    const plain = await column();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(sideOf(page)).toHaveCSS('border-right-width', '1px');
+    expect(await column()).toEqual(plain);
+  }
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in forced colors the ${theme} drawer marks the current item, its tag and ring kept`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+    await page.setViewportSize({ width: 390, height: 800 });
+    const system = (name: string) => systemColor(page, name);
+    const highlight = await system('Highlight');
+    const current = drawerOf(page).locator('a[aria-current="page"]');
+
+    // A tile, a row with the beta tag, and 제안/문의 under the list.
+    for (const path of ['/', '/raids', '/inquiry']) {
+      await page.goto(path);
+      await menuButton(page).click();
+      await expect.poll(() => plate(current), path).toBe(highlight);
+      await current.hover();
+      await expect.poll(() => plate(current), path).toBe(highlight);
+      await expect(current).toHaveCSS('color', await system('HighlightText'));
+      // A group's row has no icon; the tiles and 제안/문의 do.
+      const icon = current.locator('.frame-nav-icon');
+      await expect(icon).toHaveCount(path === '/raids' ? 0 : 1);
+      if (path !== '/raids') await expect(icon).toHaveCSS('color', await system('HighlightText'));
+      if (path === '/raids') {
+        const tag = current.locator('.plate-tag');
+        await expect(tag).toHaveCSS('color', await system('CanvasText'));
+        await expect(tag).toHaveCSS('background-color', await system('Canvas'));
+      }
+      // A key press first, so that the focus() shows the ring. A tile's ring is on its plate.
+      await page.keyboard.press('Tab');
+      await current.focus();
+      const ring = await current.evaluate((element, tile) => {
+        const style = getComputedStyle(element, tile ? '::before' : null);
+        return [style.outlineStyle, style.outlineColor];
+      }, path === '/');
+      expect(ring, path).toEqual(['solid', await system('CanvasText')]);
+    }
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`in ${theme} the current item keeps its sky plate under the pointer, rail and open`, async ({
+    page,
+  }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    const current = sideOf(page).locator('a[aria-current="page"]');
+    // The rail marks a group's current page on the group's icon.
+    const head = sideOf(page).locator('.frame-nav-group[data-current] > .frame-nav-head');
+    const look = (item = current) =>
+      item.evaluate(async (element) => {
+        await Promise.all(element.getAnimations({ subtree: true }).map((each) => each.finished));
+        const icon = element.querySelector('.frame-nav-icon');
+        return {
+          plate: getComputedStyle(element, '::before').backgroundColor,
+          word: getComputedStyle(element).color,
+          icon: icon && getComputedStyle(icon).color,
+        };
+      });
+    const contrast = (a: string, b: string) => {
+      const [light, dark] = [a, b]
+        .map((color) => {
+          const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((part) => {
+            const c = Number(part) / 255;
+            return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        })
+        .sort((x, y) => y - x);
+      return (light + 0.05) / (dark + 0.05);
+    };
+
+    // A tile ('/') and a group's row ('/raids'), which in the rail is in the group's flyout.
+    for (const rail of [false, true]) {
+      for (const path of ['/', '/raids']) {
+        const at = `${path} ${rail ? 'rail' : 'open'}`;
+        await page.goto(path);
+        const collapsed = (await sideOf(page).getAttribute('data-collapsed')) !== null;
+        if (collapsed !== rail) {
+          await sideOf(page)
+            .getByRole('button', { name: /사이드 메뉴 (접기|펼치기)/ })
+            .click();
+        }
+        await expect(sideOf(page).and(page.locator('[data-collapsed]'))).toHaveCount(rail ? 1 : 0);
+        if (rail && path === '/raids') {
+          await page.mouse.move(WIDTH - 1, HEIGHT - 1);
+          const marked = await look(head);
+          await head.hover();
+          expect(await look(head), `${at} head`).toEqual(marked);
+          const ratio = contrast(marked.icon as string, marked.plate);
+          console.log(`${theme} ${at} head: icon ${ratio.toFixed(2)}`);
+          expect(ratio, `${at} head`).toBeGreaterThanOrEqual(3);
+          await head.click();
+        }
+        await page.mouse.move(WIDTH - 1, HEIGHT - 1);
+        const rest = await look();
+        expect(rest.plate, at).toBe(await systemColor(page, 'var(--sky)'));
+        await current.hover();
+        expect(await look(), at).toEqual(rest);
+        const words = contrast(rest.word, rest.plate);
+        const icon = rest.icon === null ? null : contrast(rest.icon, rest.plate);
+        console.log(
+          `${theme} ${at}: words ${words.toFixed(2)}, icon ${icon?.toFixed(2) ?? 'none'}`,
+        );
+        expect(words, at).toBeGreaterThanOrEqual(4.5);
+        if (icon !== null) expect(icon, at).toBeGreaterThanOrEqual(3);
+        expect(icon === null, at).toBe(path === '/raids');
+      }
+    }
+  });
+}
+
+test('in forced colors every shown rail name label is outlined', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+  await page.goto('/raids');
+  await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+  await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+  const canvas = await systemColor(page, 'Canvas');
+  const text = await systemColor(page, 'CanvasText');
+  const named = sideOf(page)
+    .locator(':is(a, button):has(> :is(.frame-word, .rail-tip, .theme-toggle-label))')
+    .filter({ visible: true });
+  // A guest's: the four tiles, the two group icons, 제안/문의 and the foot's three (로그인 too).
+  await expect(named).toHaveCount(10);
+  for (let index = 0; index < 10; index++) {
+    const icon = named.nth(index);
+    await icon.hover();
+    const label = icon.locator('> :is(.frame-word, .rail-tip, .theme-toggle-label)');
+    await expect(label).toHaveCSS('position', 'fixed');
+    await expect(label).toHaveCSS('border-top', `1px solid ${text}`);
+    await expect(label).toHaveCSS('background-color', canvas);
+    await expect(label).toHaveCSS('color', text);
+  }
+});
+
+// The site's dark theme under a light or dark contrast theme: the drawings follow the system's
+// colors and the logo is the light one, with no navy plate.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`in ${scheme} forced colors on the dark site the icons paint as their words and the logo is the light one`, async ({
+    page,
+  }) => {
+    await applyDarkTheme(page);
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.goto('/');
+    expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+
+    /** Every shown drawing in [root] has the color of the link or button it is in. */
+    const paint = async (root: Locator, count: number) => {
+      const icons = root
+        .locator('.frame-nav-icon, .frame-nav-chevron, .theme-toggle-icon, .menu-toggle-icon')
+        .filter({ visible: true });
+      await expect(icons).toHaveCount(count);
+      for (const icon of await icons.all()) {
+        const [own, word] = await icon.evaluate((element) => [
+          getComputedStyle(element).color,
+          getComputedStyle(element.closest('a, button') as Element).color,
+        ]);
+        expect(own, await icon.evaluate((element) => element.parentElement?.textContent)).toBe(
+          word,
+        );
+      }
+    };
+    /** No navy plate: the light logo on its white, the link's own ground clear. */
+    const logo = async (link: Locator) => {
+      // Clear: a contrast theme keeps its own channels under alpha 0.
+      await expect(link).toHaveCSS('background-color', /, 0\)$/);
+      const paper = link.locator('.site-logo-paper');
+      await expect(paper).toBeVisible();
+      await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(link.locator('.site-logo-night')).toBeHidden();
+    };
+
+    // Open: 4 tiles, 2 group icons and their 2 chevrons, 제안/문의, the mode and collapse buttons.
+    await logo(sideOf(page).locator('.site-name'));
+    await paint(sideOf(page), 11);
+    // The login popup's logo, on the popup's head.
+    await footOf(page).getByRole('button', { name: '로그인' }).click();
+    const popup = page.getByRole('dialog').locator('.dialog-head-logo');
+    await expect(popup.locator('.dialog-logo-paper')).toBeVisible();
+    await expect(popup.locator('.dialog-logo-night')).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    // The rail: no chevrons, 로그인 an icon, and the favicon mark for the logo.
+    await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
+    await expect(sideOf(page)).toHaveAttribute('data-collapsed');
+    await paint(sideOf(page), 10);
+    await expect(sideOf(page).locator('.frame-mark-light')).toBeVisible();
+
+    // The top bar and the drawer.
+    await page.setViewportSize({ width: 390, height: 800 });
+    await logo(barOf(page).locator('.site-name'));
+    await paint(barOf(page), 1);
+    await menuButton(page).click();
+    await logo(drawerOf(page).locator('.site-name'));
+    await paint(drawerOf(page), 10);
+
+    // The tactic popup window has the logo of its own.
+    await page.goto(`${readPath(READ_EXAMPLE_ID)}/popup`);
+    const small = page.locator('.popup-logo-paper');
+    await expect(small).toBeVisible();
+    await expect(small).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(page.locator('.popup-logo-night')).toBeHidden();
   });
 }

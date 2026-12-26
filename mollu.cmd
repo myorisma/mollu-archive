@@ -288,7 +288,8 @@ call "%GRADLE%" -p "%ROOT%server" --console=plain fillRaidPictures
 exit /b %ERRORLEVEL%
 
 :gradle_detailPictures
-rem The kind (school, weapon, skill, equipment, gear or gift) and the folder (<code>.png each) are
+rem The kind (school, weapon, skill, equipment, gear, gift, reward_item, reward_equipment,
+rem reward_currency, reward_furniture, raid_grade or boss_skill) and the folder (<code>.png each) are
 rem required. Without a store it uploads to storage\assets and records the pictures in the dev database;
 rem with s3://<bucket>/ it only uploads.
 if "%~2"=="" goto usage
@@ -378,7 +379,7 @@ echo   class-images-fill  Record the uploaded lettering in the dev database
 echo   ui-sprites ^<folder^> [store]  Upload the formation card and undo pictures from a local folder (^<code^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-sprites-fill  Record the uploaded formation card and undo pictures, the coming-soon clip, the pickup zone pictures, the gift-grade faces and the official X and YouTube marks in the dev database
 echo   coming-soon ^<folder^> [store]  Upload the coming-soon clip from a local folder (soon-video.mp4) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   ui-gacha ^<folder^> [store]  Upload the future page pickup zone pictures from a local folder (pickup.png, new.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
+echo   ui-gacha ^<folder^> [store]  Upload the future page pickup zone pictures from a local folder (pickup.png, new.png, first.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   ui-gift-grade ^<folder^> [store]  Upload the student detail gift-grade faces from a local folder (best.png, love.png, like.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   brand-marks ^<folder^> [store]  Upload the home official X and YouTube marks from a local folder (x-black.png, x-white.svg, youtube.png) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
 echo   boss-banners ^<folder^> [store]  Upload the boss banners from a local folder (^<boss key^>.png each) (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
@@ -391,7 +392,7 @@ echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   story-pictures main_chapter ^<folder^> [store]  Upload the home's main story chapter key art from a local folder (^<name^>.png or ^<name^>.jpg each, scaled to a 1600px WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   coupon-picture ^<file^> [store]  Upload one coupon picture (.png or .jpg, scaled to a WebP at most 1600px wide) and print its key for the coupon draft (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^> ^<folder^> [store]  Upload the student detail pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^|reward_item^|reward_equipment^|reward_currency^|reward_furniture^|raid_grade^|boss_skill^> ^<folder^> [store]  Upload the student detail, boss reward or boss skill pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database
 echo   portrait-boxes [store]  Record the opaque box of each stored full-body picture that has none in the dev database (store: file:^<folder^>, default storage\assets)
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)

@@ -74,6 +74,8 @@ async function checkOpenFoot(page: Page, where: string) {
 test('the longest nicknames stay on one line in the sidebar foot, drawer and rail', async ({
   page,
 }) => {
+  // Every name through several screens: it has failed under load at the 30 s default.
+  test.slow();
   await setSignupOpen(true);
   try {
     for (const { label, name } of NAMES) {
@@ -136,6 +138,8 @@ function cardName(page: Page) {
 test('the longest nicknames stay on one line on the 명함, and a longer old one wraps uncut', async ({
   page,
 }) => {
+  // Every name through several screens: it has failed under load at the 30 s default.
+  test.slow();
   await setSignupOpen(true);
   try {
     for (const { label, name } of NAMES) {

@@ -18,6 +18,7 @@ import { useIcons } from '../GameIcons';
 import { useFace } from '../StudentFace';
 import { PortraitPicture, type Rim, StudentPortrait } from '../StudentPortrait';
 import { Tag, type TagTone } from '../Tag';
+import { FirstMark } from './FirstMark';
 import { ResultTags, StackChange, scopeClass } from './RecordParts';
 
 /** Names from this many letters take one size smaller before "…" (direction.md 53). */
@@ -36,7 +37,7 @@ const KIND_TONES: Record<BannerType, Rim> = {
 const SCOPE_TONES: Record<Scope, TagTone> = { regular: 'info', special: 'limited' };
 
 /**
- * An event's records under one head (63.4 rework): the key art and the event's name on one line,
+ * An event's records under one head (63.4 rework): the event's banner and name on one line,
  * "…" when narrow with the whole name in `title`; "이벤트 없는 모집" for the records with no event.
  */
 export function EventRecords({
@@ -53,7 +54,7 @@ export function EventRecords({
         <h3 className="rr-event-head is-none">이벤트 없는 모집</h3>
       ) : (
         <h3 className="rr-event-head" title={name}>
-          <EventArt url={group.event?.keyArtUrl} />
+          <EventArt url={group.event?.bannerUrl} />
           <span className="rr-event-name">{name}</span>
         </h3>
       )}
@@ -66,7 +67,7 @@ export function EventRecords({
   );
 }
 
-/** The event's key art (the home hero's, 63.0), gone when missing or failed. alt="": the name follows. */
+/** The event's banner (63.0), gone when missing or failed. alt="": the name follows. */
 function EventArt({ url }: { url: string | null | undefined }) {
   const art = useFace(url);
   if (art.src === null) return null;
@@ -163,8 +164,8 @@ export function RecordCard({
 /**
  * Every ★3 copy as its own 72px portrait in the saved order, wrapping at the card's width (85.3):
  * Pick Up! at its lower left and the kind rim on each copy of this banner's pickup, New at the upper
- * left of a student's first copy. No 픽업 / 픽업 외 band. "★3 없음" and "학생은 적지 않음 · ★3 n명"
- * are muted tags.
+ * left of a student's first copy, 초회 at the upper right of a pickup's first copy (103). No 픽업 /
+ * 픽업 외 band. "★3 없음" and "학생은 적지 않음 · ★3 n명" are muted tags.
  */
 function ResultRow({
   record,
@@ -215,6 +216,7 @@ function ResultRow({
                     </span>
                   ))}
                 {tile.isNew && <span className="visually-hidden">New</span>}
+                {tile.isFirst && <FirstMark />}
                 {tile.kind === 'pickup' &&
                   (tab.src ? (
                     <img className="rr-pu" src={tab.src} alt="Pick Up!" onError={tab.fail} />

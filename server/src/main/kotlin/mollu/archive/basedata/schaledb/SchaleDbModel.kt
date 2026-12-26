@@ -3,11 +3,14 @@ package mollu.archive.basedata.schaledb
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.BossSkillKind
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Position
+import mollu.archive.basedata.RaidGrade
 import mollu.archive.basedata.RecruitKind
 import mollu.archive.basedata.Region
+import mollu.archive.basedata.RewardKind
 import mollu.archive.basedata.Role
 import mollu.archive.basedata.StudentDetail
 import mollu.archive.basedata.TacticRole
@@ -33,6 +36,14 @@ class SchaleDbFiles(
     val items: OptionalFile,
     /** `equipment.min.json`: the equipment tiers of the student detail (Step 12 plan A4.2). */
     val equipment: OptionalFile,
+    /** `enemies.min.json`: the enemy stats behind the boss stats (spec 11.2 "Enemy stats from SchaleDB"). */
+    val enemies: OptionalFile,
+    /** `groups.min.json`: the items of the event stages' random rewards (spec 11.2 "Random reward groups"). */
+    val groups: OptionalFile,
+    /** `currency.min.json`: the currency names of the rewards (spec 11.2 "Currency names from SchaleDB"). */
+    val currency: OptionalFile,
+    /** `furniture.min.json`: the trophies' ids (spec 11.2 "Trophy names from SchaleDB"). */
+    val furniture: OptionalFile,
 )
 
 /** A file the run can do without. */
@@ -84,6 +95,136 @@ data class SchaleDbData(
     val clubsRead: Boolean = true,
     /** `raids.min.json` gave usable `RaidSkills`, so the import writes the boss skills; else the stored ones stay. */
     val bossSkillsRead: Boolean = true,
+    /**
+     * The raid enemies' stats ([SchaleDbEnemyParser]); null when `enemies.min.json` could not be
+     * used, and the stored ones stay ([schedule] carries it as a problem, an ERROR line).
+     */
+    val enemyStats: SchaleDbEnemyStats? = null,
+    /**
+     * The items of the groups the event stages list, by group ID ([SchaleDbStageDetails.groups]); null when
+     * `groups.min.json` could not be used, and the stored ones stay ([schedule] carries it as a problem).
+     */
+    val rewardGroups: Map<Int, List<RewardGroupItem>>? = null,
+    /** The boss page's score rewards, reward item names and trophies ([SchaleDbRewardParser]). */
+    val rewards: SchaleDbRewards = SchaleDbRewards(null, emptyMap(), null),
+)
+
+/**
+ * What the boss page's rewards are made of (spec 4.1 "점수 보상", "Reward pictures and 순위 보상"). A
+ * part is null (or a kind absent from [names]) when its file or list could not be used; the import
+ * then keeps what it stored.
+ */
+data class SchaleDbRewards(
+    /** Each season's score tiers, lowest score first; a season without a reward set has none. */
+    val scoreTiers: Map<SeasonKey, List<SchaleDbScoreTier>>?,
+    /** The Korean name of each item, equipment and currency, by kind and id. Never furniture. */
+    val names: Map<RewardKind, Map<Int, String>>,
+    val trophies: List<SchaleDbTrophy>?,
+)
+
+/** One score tier: the score, then its rewards in SchaleDB's order. */
+data class SchaleDbScoreTier(
+    val score: Long,
+    val rewards: List<SchaleDbReward>,
+)
+
+data class SchaleDbReward(
+    val kind: RewardKind,
+    val id: Int,
+    val amount: Int,
+)
+
+/** The furniture id of one boss's trophy of one terrain and grade. [raidId] is `Raid.Id`. */
+data class SchaleDbTrophy(
+    val raidId: Int,
+    val terrain: Terrain,
+    val grade: RaidGrade,
+    val furnitureId: Int,
+)
+
+/** What the boss stats are computed from (spec 11.2 "Enemy stats from SchaleDB"). */
+data class SchaleDbEnemyStats(
+    /** Every enemy of the file whose stats read, by ID. */
+    val enemies: List<SchaleDbEnemy>,
+    val raidEnemies: List<SchaleDbRaidEnemy>,
+    val extraStats: List<SchaleDbEnemyExtraStat>,
+    /** Enemies a raid lists that the file lacks or whose stats could not be read; their links stay. */
+    val droppedEnemies: Int = 0,
+)
+
+/** One enemy's stats at level 1 and 100, as SchaleDB gives them, and its name. No icon. */
+data class SchaleDbEnemy(
+    val id: Int,
+    /** `Rank`: `Boss`, `Summoned`, …; null when absent. */
+    val rank: String?,
+    /** `StatLevelUpType`; null when absent (the standard growth). */
+    val statLevelUpType: String?,
+    val hpLv1: Long,
+    val hpLv100: Long,
+    val attackLv1: Long,
+    val attackLv100: Long,
+    val defenseLv1: Long,
+    val defenseLv100: Long,
+    /** The other stats and 그로기 ([SchaleDbEnemyDetails]); null when one of them cannot be read. */
+    val details: SchaleDbEnemyDetails? = null,
+    /** `Name`, game text (spec 11.1 "Exception: enemy names"); null when absent. */
+    val name: String? = null,
+    /** `BulletType` as a [mollu.archive.basedata.BossAttackType] code; null when absent or unknown. */
+    val attackType: String? = null,
+    /** `ArmorType` as an [EventStageArmor] code; null when absent or unknown. */
+    val armorType: String? = null,
+    /** `Size` in lower case (small, medium, large); null when absent or another. */
+    val size: String? = null,
+    /** `Transcendence`'s attack row: per ★ from ★1, the per-10,000 rise it adds; null when absent. */
+    val attackGradeBp: List<Int>? = null,
+    /** The HP row, as [attackGradeBp]. */
+    val hpGradeBp: List<Int>? = null,
+)
+
+/**
+ * An enemy's other stats (boss info plan 4), the Global override applied and a missing key given
+ * [SchaleDbEnemyParser]'s default. Rates and the damage taken per 10,000, [groggyTime] in ms.
+ */
+data class SchaleDbEnemyDetails(
+    val healPowerLv1: Long,
+    val healPowerLv100: Long,
+    val defensePenetrationLv1: Long,
+    val defensePenetrationLv100: Long,
+    val accuracy: Long,
+    val dodge: Long,
+    val critical: Long,
+    val criticalResist: Long,
+    val criticalDamageRate: Long,
+    val criticalDamageResistRate: Long,
+    val stability: Long,
+    val range: Long,
+    val damagedRatio: Long,
+    val oppressionPower: Long,
+    val oppressionResist: Long,
+    val groggyGauge: Long,
+    val groggyTime: Long,
+)
+
+/** `Raid[].EnemyList[difficulty][position]`; [raidId] is `Raid.Id`, difficulty 0 Normal. */
+data class SchaleDbRaidEnemy(
+    val raidId: Int,
+    val difficulty: Int,
+    val position: Int,
+    val enemyId: Int,
+    /** Only for one Boss enemy per terrain of the raid on this difficulty ([SchaleDbEnemyParser]). */
+    val terrain: Terrain? = null,
+)
+
+/** `Raid[].EnemyExtraStats[enemyId][position]`, as given: not applied to the stats. */
+data class SchaleDbEnemyExtraStat(
+    val raidId: Int,
+    val enemyId: Int,
+    val position: Int,
+    val stat: String,
+    val amount: Long,
+    val difficultyFrom: Int?,
+    val difficultyTo: Int?,
+    val labelStacks: Int?,
 )
 
 /**
@@ -196,7 +337,14 @@ data class SchaleDbBoss(
 /** A boss skill's `Name` and `Desc` (marks named, as a student skill's); game text, spec 11.1. */
 data class BossSkillText(
     val name: String,
+    /** The highest difficulty's text. */
     val description: String,
+    /** `SkillType`; null when absent or unknown. */
+    val kind: BossSkillKind? = null,
+    /** The text on each difficulty that has the skill, by difficulty index (0 = Normal). */
+    val descriptions: Map<Int, String> = emptyMap(),
+    /** `Icon` in lower case, the code of its `detail_pictures` row (V84); null when absent or unusable. */
+    val icon: String? = null,
 )
 
 /** `region/content/external_id`, which is also the season key of a correction. */

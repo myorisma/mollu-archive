@@ -14,6 +14,26 @@ enum class BannerType(
     ENCORE("encore"),
 }
 
+/** `recruitment_periods.pool` (plan 3.1): a 리콜렉트 or 앙코르 run is its own period, apart from the usual one. */
+enum class RecruitmentPool(
+    override val code: String,
+) : CodeValue {
+    MAIN("main"),
+    RECOLLECT("recollect"),
+    ENCORE("encore"),
+    ;
+
+    companion object {
+        /** A 리콜렉트 or 앙코르 banner's own pool; every other type the usual one. */
+        fun of(type: BannerType): RecruitmentPool =
+            when (type) {
+                BannerType.RECOLLECT -> RECOLLECT
+                BannerType.ENCORE -> ENCORE
+                else -> MAIN
+            }
+    }
+}
+
 /** `recruitment_banners.stack_scope`: 통상 스택, 한정 스택 or none (glossary). */
 enum class StackScope(
     override val code: String,

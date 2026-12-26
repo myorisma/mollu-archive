@@ -41,7 +41,7 @@ object ClassImageUpload {
     /** The 준비 중 files pinned in the code ([UiIconKind.COMING_SOON]): the clip, for now. */
     val COMING_SOON: List<Picture> = spritesUnder(AssetPrefixes.UI_COMING_SOON)
 
-    /** The 미래시 pickup zone's "Pick Up!" and "New" ([UiIconKind.GACHA]). */
+    /** The 미래시 pickup zone's "Pick Up!" and "New", and 내 모집 기록's 초회 ([UiIconKind.GACHA]). */
     val GACHA: List<Picture> = spritesUnder(AssetPrefixes.UI_GACHA)
 
     /** The three gift-grade faces ([UiIconKind.GIFT_GRADE]). */

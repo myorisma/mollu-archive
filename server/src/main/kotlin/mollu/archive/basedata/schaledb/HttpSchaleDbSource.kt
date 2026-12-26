@@ -64,10 +64,11 @@ class HttpSchaleDbSource(
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.LOCALIZATION_FILE}")
                 is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EVENTS)
             }
+        // The items file only after the names came: a refused names file may be a block signal too.
         val items =
-            when (events) {
+            when (localization) {
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.ITEMS_FILE}")
-                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EVENTS)
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_LOCALIZATION)
             }
         // Last, and only after the items file came: one more request per run (spec 11.2), and a
         // failure before it may be a block signal.
@@ -76,7 +77,43 @@ class HttpSchaleDbSource(
                 is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.EQUIPMENT_FILE}")
                 is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_ITEMS)
             }
-        return SchaleDbFiles(config, students, raids, events, localization, items, equipment)
+        // After it, and only after the equipment file came, by the same rule.
+        val enemies =
+            when (equipment) {
+                is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.ENEMIES_FILE}")
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_EQUIPMENT)
+            }
+        // Then the reward names, each only after the one before came, by the same rule.
+        val currency =
+            when (enemies) {
+                is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.CURRENCY_FILE}")
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_ENEMIES)
+            }
+        val furniture =
+            when (currency) {
+                is OptionalFile.Read -> getOptional("$baseUrl/data/kr/${SchaleDbSource.FURNITURE_FILE}")
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_CURRENCY)
+            }
+        // Last, only after the furniture file came, by the same rule, so that a failed groups file
+        // costs no reward names; not under `kr/` (spec 11.2).
+        val groups =
+            when (furniture) {
+                is OptionalFile.Read -> getOptional("$baseUrl/data/${SchaleDbSource.GROUPS_FILE}")
+                is OptionalFile.Unavailable -> OptionalFile.Unavailable(SKIPPED_AFTER_FURNITURE)
+            }
+        return SchaleDbFiles(
+            config,
+            students,
+            raids,
+            events,
+            localization,
+            items,
+            equipment,
+            enemies,
+            groups,
+            currency,
+            furniture,
+        )
     }
 
     /** The same checks as [get]; a failure is kept as [OptionalFile.Unavailable] and the run goes on. */
@@ -151,8 +188,23 @@ class HttpSchaleDbSource(
         /** Why the names were not asked for. */
         const val SKIPPED_AFTER_EVENTS = "not fetched: the events file could not be had"
 
+        /** Why the items file was not asked for. */
+        const val SKIPPED_AFTER_LOCALIZATION = "not fetched: the localization file could not be had"
+
         /** Why the equipment file was not asked for. */
         const val SKIPPED_AFTER_ITEMS = "not fetched: the items file could not be had"
+
+        /** Why the enemies file was not asked for. */
+        const val SKIPPED_AFTER_EQUIPMENT = "not fetched: the equipment file could not be had"
+
+        /** Why the currency file was not asked for. */
+        const val SKIPPED_AFTER_ENEMIES = "not fetched: the enemies file could not be had"
+
+        /** Why the furniture file was not asked for. */
+        const val SKIPPED_AFTER_CURRENCY = "not fetched: the currency file could not be had"
+
+        /** Why the groups file was not asked for. */
+        const val SKIPPED_AFTER_FURNITURE = "not fetched: the furniture file could not be had"
 
         /**
          * `mollu-archive-importer/<app version> (+https://mollu-archive.app)`: the site's public

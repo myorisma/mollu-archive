@@ -199,6 +199,10 @@ class ScheduleDraftCheck(
                 if (entry.season <= 0) refuse(ScheduleReason.INVALID_VALUE, "$at/season")
                 if (entry.mapKey != null && entry.mapKey !in TacticalChallengeDetails.MAP_KEYS) {
                     refuse(ScheduleReason.INVALID_VALUE, "$at/mapKey")
+                } else if (entry.mapKey != null && entry.terrain != null &&
+                    entry.terrain != TacticalChallengeDetails.terrainOf(entry.mapKey)
+                ) {
+                    refuse(ScheduleReason.INVALID_VALUE, "$at/terrain")
                 }
                 val anchor = entry.anchor
                 when {
@@ -385,7 +389,7 @@ class ScheduleDraftCheck(
             }
 
             is ScheduleEntryInput.TacticalChallenge -> {
-                TacticalChallengeDetails(entry.season, entry.mapKey, entry.anchor)
+                TacticalChallengeDetails(entry.season, entry.mapKey, entry.anchor, entry.terrain)
             }
 
             is ScheduleEntryInput.Maintenance -> {

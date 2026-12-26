@@ -84,7 +84,7 @@ describe('App', () => {
     const source = screen.getByRole('link', { name: 'SchaleDB' });
     expect(source.getAttribute('href')).toBe('https://schaledb.com/');
     expect(source.closest('li')?.textContent).toBe(
-      '학생·보스·시즌·일정 정보와 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
+      '학생·보스·시즌·일정·이벤트 스테이지 정보와 이벤트 보너스 학생·이벤트 재화 이름, 능력치 계산 수치, 학생 아이콘·상반신 이미지, 지형·타입 아이콘: SchaleDB',
     );
     // On the references page, no longer in the footer.
     expect(screen.getByRole('main').contains(source)).toBe(true);
@@ -167,9 +167,9 @@ describe('the 총력전·대결전 screen', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
 
     const main = screen.getByRole('main');
-    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('시즌·보스 정보');
+    expect(within(main).getByRole('heading', { level: 1 }).textContent).toBe('시즌 정보');
     expect(main.textContent).not.toContain('준비하고 있습니다');
-    expect(document.title).toBe('시즌·보스 정보 · 몰루 아카이브');
+    expect(document.title).toBe('시즌 정보 · 몰루 아카이브');
     // Opened by its address: the focus stays where the browser put it.
     expect(document.activeElement).toBe(document.body);
   });
@@ -181,7 +181,7 @@ describe('the 총력전·대결전 screen', () => {
     await within(sidebar()).findByRole('button', { name: '로그인' });
 
     await act(() => router.navigate('/raids'));
-    const heading = screen.getByRole('heading', { level: 1, name: '시즌·보스 정보' });
+    const heading = screen.getByRole('heading', { level: 1, name: '시즌 정보' });
     expect(heading.tabIndex).toBe(-1);
     expect(document.activeElement).toBe(heading);
     // Back and forward leave the focus alone.
@@ -388,7 +388,8 @@ describe('App by address', () => {
     ['/privacy', '개인정보 처리방침'],
     ['/references', '참고 자료'],
     ['/tactics', '택틱 목록'],
-    ['/raids', '시즌·보스 정보'],
+    ['/raids', '시즌 정보'],
+    ['/bosses', '보스 정보'],
   ])('%s shows %s', (path, title) => {
     openAt(path);
     stubFetch({});

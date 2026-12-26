@@ -65,8 +65,12 @@ const SEASONS: Season[] = [
 
 /** Made-up skills (spec 11.1 allows the real ones on this page only). */
 const SKILLS: BossSkill[] = [
-  { name: '가짜 스킬 하나', description: '<b:가짜 능력치>이 오르는 가짜 설명<?1>\n둘째 줄' },
-  { name: '가짜 스킬 둘', description: '두 번째 가짜 설명' },
+  {
+    name: '가짜 스킬 하나',
+    description: '<b:가짜 능력치>이 오르는 가짜 설명<?1>\n둘째 줄',
+    descriptions: [],
+  },
+  { name: '가짜 스킬 둘', description: '두 번째 가짜 설명', descriptions: [] },
 ];
 
 function serve(skills: BossSkill[] | null = SKILLS) {
@@ -97,8 +101,8 @@ const rowsOf = (name: string) => [...group(name).querySelectorAll<HTMLElement>('
 describe('/raids', () => {
   it('groups the seasons, pages 지난 시즌 by 20 and links each row', async () => {
     serve();
-    await open('/raids', '시즌·보스 정보');
-    expect(document.title).toBe('시즌·보스 정보 · 몰루 아카이브');
+    await open('/raids', '시즌 정보');
+    expect(document.title).toBe('시즌 정보 · 몰루 아카이브');
     // The beta tag only after the h1, on no card (88.6).
     const main = screen.getByRole('main');
     expect(within(main).getByRole('heading', { level: 1 }).nextElementSibling?.textContent).toBe(
@@ -139,9 +143,33 @@ describe('/raids', () => {
     expect(screen.queryByRole('button', { name: '더 보기' })).toBeNull();
   });
 
+  // direction.md 88.7: the kind is a word in its kind ink, not a tag; the state stays a tag.
+  it('names the kind with a plain word in its ink and keeps the state tag', async () => {
+    serve();
+    await open('/raids', '시즌 정보');
+    const line = (row: HTMLElement) => row.querySelector('.raid-kind') as HTMLElement;
+    const now = line(rowsOf('진행 중')[0] as HTMLElement);
+    const soon = line(rowsOf('예정')[0] as HTMLElement);
+    for (const [kindLine, word, tone] of [
+      [now, '총력전', 'k-total'],
+      [soon, '대결전', 'k-grand'],
+    ] as const) {
+      expect(
+        [...kindLine.querySelectorAll('.kind-word')].map((each) => [
+          each.className,
+          each.textContent,
+        ]),
+      ).toEqual([[`kind-word ${tone}`, word]]);
+      expect(
+        [...kindLine.querySelectorAll('.plate-tag')].map((tag) => tag.textContent),
+      ).not.toContain(word);
+    }
+    expect(within(now).getByText('진행 중').closest('.plate-tag')).not.toBeNull();
+  });
+
   it('writes the filters to the address, reads them back, and 초기화 clears both', async () => {
     serve();
-    const router = await open('/raids?content=grand_assault', '시즌·보스 정보');
+    const router = await open('/raids?content=grand_assault', '시즌 정보');
     expect(screen.getByRole('button', { name: '대결전' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -169,7 +197,7 @@ describe('/raids', () => {
       'GET /api/v1/forecast': () =>
         Response.json({ lastImportAt: null, collectingSince: null, hiddenKinds: [], items: [] }),
     });
-    await open('/raids', '시즌·보스 정보');
+    await open('/raids', '시즌 정보');
     expect(screen.getByText('아직 불러온 시즌이 없습니다.')).toBeTruthy();
     expect(screen.getByRole('link', { name: '택틱 보기' }).getAttribute('href')).toBe('/tactics');
   });
@@ -221,6 +249,26 @@ describe('/raids/{key}', () => {
     expect(screen.queryByRole('link', { name: '보스 정보' })).toBeNull();
     // Both contents: only one here, so no toggle.
     expect(screen.queryByRole('group', { name: '콘텐츠' })).toBeNull();
+  });
+
+  // direction.md 88.7: the 콘텐츠 line and the dated rows show the kind word with its strip piece.
+  it('names the contents and each dated row with the kind word and its piece, not a tag', async () => {
+    serve();
+    await open('/raids/drum', '드럼통 게');
+    const contents = document.querySelector('.raid-facts dd') as HTMLElement;
+    expect(
+      [...contents.querySelectorAll('.kind-word')].map((each) => [
+        each.className,
+        each.textContent,
+      ]),
+    ).toEqual([['kind-word k-total has-piece', '총력전']]);
+    expect(contents.querySelector('.plate-tag')).toBeNull();
+    const kinds = [...document.querySelectorAll('.raid-dated-kind')];
+    expect(kinds).toHaveLength(20);
+    for (const kind of kinds) {
+      expect(kind.querySelector('.plate-tag')).toBeNull();
+      expect(kind.querySelector('.kind-word')?.className).toBe('kind-word k-total has-piece');
+    }
   });
 
   it('leaves out 보스 스킬 without skills', async () => {

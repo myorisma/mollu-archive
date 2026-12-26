@@ -190,7 +190,7 @@ test('the tabs keep one growth state; a 폼 swap keeps the tab, one history entr
 
 // 68.17, 68.20: part 1 at y 32 after a 400px scroll, the back link inside it; a short window
 // scrolls it with the page.
-for (const height of [927, 768]) {
+for (const height of [927, 820]) {
   test(`at 1920 × ${height} part 1 stays at 32px with the back link in it`, async ({
     page,
   }, info) => {
@@ -251,7 +251,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(
         await cutLines(
           main(page).locator(
-            '.sd-school-line, .sd-badge, .sd-quiet, .sd-terrain-tile > *, .sd-form-plate > .segment, .sd-tab, .sd-tactic-link a',
+            '.sd-school-text > b, .sd-club, .sd-badge, .sd-quiet, .sd-terrain-tile > *, .sd-form-plate > .segment, .sd-tab, .sd-tactic-link a',
           ),
         ),
       ).toEqual([]);
@@ -570,3 +570,332 @@ for (const [width, id] of [
     expect(Math.abs(gap ?? 0)).toBeLessThanOrEqual(1);
   });
 }
+
+// The tabs are 44px high with 16px words (the one control height, direction.md 96): the words on
+// one line and centred, the selected 3px line flush on the tab's foot, all four fit at 390.
+for (const width of [390, 1280, 1920]) {
+  test(`the detail tabs are 44px high with their words on one line at ${width}`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/students/96001');
+    const tabs = main(page).getByRole('tab');
+    // Four tabs below 96rem; the wide layout shows the profile beside them, so three.
+    await expect(tabs).toHaveCount(width >= 1536 ? 3 : 4);
+    const found = await tabs.evaluateAll((all) =>
+      all.map((element) => {
+        const box = element.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const words = range.getClientRects();
+        const style = getComputedStyle(element);
+        return {
+          height: box.height,
+          lines: words.length,
+          size: style.fontSize,
+          offset: words[0] ? words[0].top + words[0].height / 2 - (box.top + box.height / 2) : 99,
+          right: box.right,
+          line: style.boxShadow,
+          selected: element.getAttribute('aria-selected'),
+        };
+      }),
+    );
+    for (const each of found) {
+      expect(each.height).toBeCloseTo(44, 1);
+      expect(each.lines).toBe(1);
+      expect(each.size).toBe('16px');
+      expect(each.offset).toBeGreaterThanOrEqual(-0.5);
+      expect(each.offset).toBeLessThanOrEqual(1);
+      expect(each.right).toBeLessThanOrEqual(width);
+      if (each.selected === 'true') expect(each.line).toContain('0px -3px 0px 0px');
+    }
+    expect(await sideways(page)).toBe(0);
+  });
+}
+
+// User report 2026-12-26: after a 다른 의상 the 「‹ 학생부」 went back one costume instead.
+test('「‹ 학생부」 after a costume opens the list with its filters and scroll place', async ({
+  page,
+}) => {
+  await serve(page);
+  const first = detailStudent(96_060, '히히', {
+    alts: [{ id: 96_061, name: '히히(수영복)', imageUrl: null }],
+  });
+  const second = detailStudent(96_061, '히히(수영복)', {
+    alts: [{ id: 96_060, name: '히히', imageUrl: null }],
+  });
+  for (const each of [first, second]) {
+    await page.route(`**/api/v1/students/${each.id}`, (route) => route.fulfill({ json: each }));
+  }
+  // Enough students before 히히 (by name) for the grid to scroll.
+  const students = [
+    first,
+    ...Array.from({ length: 60 }, (_, i) => ({ ...first, id: 96_100 + i, name: `학생${i}` })),
+  ];
+  await page.route('**/api/v1/students', (route) =>
+    route.fulfill({ json: { students, anyReleasedOn: true } }),
+  );
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto('/students?sort=name');
+  const card = main(page).getByRole('link', { name: '히히' });
+  await card.scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => window.scrollY);
+  expect(place).toBeGreaterThan(0);
+  await card.click();
+  await main(page)
+    .getByRole('list', { name: '다른 의상' })
+    .getByRole('link', { name: '히히(수영복)' })
+    .click();
+  await expect(page).toHaveURL(/\/students\/96061$/);
+
+  await main(page).getByRole('link', { name: '학생부' }).click();
+  await expect(page).toHaveURL(/\/students\?sort=name$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(place);
+});
+
+// User report 2026-12-26: the whole 전신 looked squeezed, head and feet against the frame (68.13).
+// The stubs stand for a tall student (10067) and a short one with much empty picture above (10017).
+for (const [width, height] of [
+  [390, 844],
+  [1280, 800],
+  [1920, 927],
+]) {
+  test(`the 전신 opens with room over the head and under the feet at ${width}`, async ({
+    page,
+  }) => {
+    await serve(page);
+    await page.setViewportSize({ width, height });
+    for (const [id, box] of [
+      [10067, { x: 100, y: 40, w: 300, h: 930, centerX: 250 }],
+      [10017, { x: 80, y: 420, w: 340, h: 540, centerX: 250 }],
+    ] as const) {
+      const student = detailStudent(id, '가나', {
+        portraitUrl: '/assets/e2e-made-up/full.svg',
+        portraitBox: box,
+        imageUrl: null,
+      });
+      await page.route(`**/api/v1/students/${id}`, (route) => route.fulfill({ json: student }));
+      await page.goto(`/students/${id}`);
+      const img = main(page).locator('.sd-zoom img');
+      await expect(img).toBeVisible();
+      // The gaps between the inside of the frame's border and the drawn box (500 × 1000 picture).
+      await expect
+        .poll(() =>
+          img.evaluate((e, { y, h }) => {
+            const frame = e.parentElement as HTMLElement;
+            const outer = frame.getBoundingClientRect();
+            const drawn = e.getBoundingClientRect();
+            const head = drawn.top + (y / 1000) * drawn.height;
+            const feet = drawn.top + ((y + h) / 1000) * drawn.height;
+            const top = outer.top + frame.clientTop;
+            return Math.floor(Math.min(head - top, top + frame.clientHeight - feet) + 0.5);
+          }, box),
+        )
+        .toBeGreaterThanOrEqual(24);
+    }
+  });
+}
+
+// User pick 2026-12-26 (68.21 "The school row"): a bigger emblem, the school over the club.
+// A made-up 150 × 90 emblem file with wide empty margins, as the real ones.
+const EMBLEM =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="150" height="90"><path d="M29 84L76 8l48 76z"/></svg>';
+const RIDING = detailStudent(96_070, '시로코(라이딩)', {
+  familyName: '스나오오카미',
+  school: 'Hyakkiyako',
+  clubName: '가짜 동아리',
+  schoolEmblemUrl: '/assets/e2e-made-up/emblem.svg',
+});
+
+async function serveEmblem(page: Page): Promise<void> {
+  await serve(page);
+  await page.route('**/api/v1/students/96070', (route) => route.fulfill({ json: RIDING }));
+  await page.route('**/assets/e2e-made-up/emblem.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: EMBLEM }),
+  );
+}
+
+/** The emblem's box height and width, and how its mask is scaled. */
+const emblemBox = (emblem: Locator) =>
+  emblem.evaluate((e) => {
+    const box = e.getBoundingClientRect();
+    return [Math.round(box.height), Math.round(box.width), getComputedStyle(e).maskSize];
+  });
+
+for (const [width, height, head, profile] of [
+  [390, 844, 44, 56],
+  [1280, 800, 52, 64],
+  [1920, 927, 52, 56],
+]) {
+  test(`the school emblem at ${width}: ${head}px in the head, ${profile}px in 프로필`, async ({
+    page,
+  }, info) => {
+    await serveEmblem(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/students/96070?tab=profile');
+    const row = main(page).locator('.sd-school-line');
+    const size = (h: number) => [h, Math.round(h * 1.68), 'auto 114%'];
+    await expect.poll(() => emblemBox(row.locator('.school-emblem'))).toEqual(size(head));
+    await expect
+      .poll(() => emblemBox(main(page).locator('.sd-school .school-emblem')))
+      .toEqual(size(profile));
+    // The school over the club, beside the emblem.
+    const mark = await row.locator('.school-emblem').boundingBox();
+    const school = await row.locator('b').boundingBox();
+    const club = await row.locator('.sd-club').boundingBox();
+    if (!mark || !school || !club) throw new Error('no row');
+    expect(school.x - (mark.x + mark.width)).toBeCloseTo(12, 0);
+    expect(club.y).toBeGreaterThanOrEqual(school.y + school.height);
+    const name = main(page).locator('.sd-name');
+    await expect(name).not.toHaveAttribute('data-fit', 'cut');
+    expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(await sideways(page)).toBe(0);
+    await shot(page, info, `emblem-${width}`);
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the school emblem shows in forced colours, ${theme}`, async ({ page }) => {
+    if (theme === 'dark') await applyDarkTheme(page);
+    await serveEmblem(page);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.goto('/students/96070');
+    const emblem = main(page).locator('.sd-school-line .school-emblem');
+    await expect(emblem).toBeVisible();
+    const text = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'CanvasText';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    await expect(emblem).toHaveCSS('background-color', text);
+  });
+}
+
+test('a school with no emblem shows its names only', async ({ page }) => {
+  await serve(page);
+  await page.goto('/students/96010');
+  const row = main(page).locator('.sd-school-line');
+  await expect(row.locator('b')).toBeVisible();
+  await expect(main(page).locator('.school-emblem')).toHaveCount(0);
+});
+
+// User 2026-12-26: "팝업 띄워서 화면 전체로 볼 수 있는 기능 필요" (68.22, "B 학교 색 바탕").
+const pageFrame = (page: Page) => page.locator('.sd-pictures > .sd-zoom');
+const artWindow = (page: Page) => page.getByRole('dialog', { name: '가나(크리스마스) 전신 그림' });
+
+for (const [width, height, wide, tall] of [
+  [390, 844, 358, 812],
+  [1440, 900, 1392, 852],
+  [1920, 1080, 1872, 1032],
+]) {
+  test(`크게 보기 at ${width}: ${wide} × ${tall}, by the button, a press and Enter`, async ({
+    page,
+  }, info) => {
+    await serve(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/students/96010');
+    const frame = pageFrame(page);
+    await expect(frame.locator('img')).toBeVisible();
+    const opener = frame.getByRole('button', { name: '크게 보기' });
+    const dialog = artWindow(page);
+    const inner = dialog.locator('.sd-zoom');
+
+    await opener.click();
+    await expect(inner).toBeFocused();
+    const box = await dialog.boundingBox();
+    // A classic scrollbar's gutter stays reserved (33.2), and `%` leaves it out.
+    const gutter = await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position: fixed; left: 0; width: 100%';
+      document.body.append(probe);
+      const lost = window.innerWidth - probe.getBoundingClientRect().width;
+      probe.remove();
+      return lost;
+    });
+    expect([Math.round(box?.width ?? 0), Math.round(box?.height ?? 0)]).toEqual([
+      wide - gutter,
+      tall,
+    ]);
+    // The school's ground, the picture with 32px of room, no second opener.
+    const ground = (e: Element) => getComputedStyle(e).backgroundImage;
+    expect(await inner.evaluate(ground)).toBe(await frame.evaluate(ground));
+    await expect(inner.locator('img')).toBeVisible();
+    await expect
+      .poll(() =>
+        inner.locator('img').evaluate((e) => {
+          const outer = (e.parentElement as HTMLElement).getBoundingClientRect();
+          const drawn = e.getBoundingClientRect();
+          return Math.round(Math.min(drawn.top - outer.top, outer.bottom - drawn.bottom));
+        }),
+      )
+      .toBeGreaterThanOrEqual(32);
+    await expect(dialog.getByRole('button', { name: '크게 보기' })).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await inner.click({ position: { x: 40, y: 40 } });
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    expect(await sideways(page)).toBe(0);
+    expect(await seriousViolations(page)).toEqual([]);
+    await shot(page, info, `art-window-${width}`);
+    await dialog.getByRole('button', { name: '닫기' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+
+    await frame.click({ position: { x: 60, y: 60 } });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(frame).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(dialog).toHaveCount(0);
+    await expect(frame).toBeFocused();
+
+    const at = await frame.boundingBox();
+    if (!at) throw new Error('no frame');
+    await page.mouse.move(at.x + 60, at.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 90, at.y + 90, { steps: 3 });
+    await page.mouse.up();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
+
+test('the art window keeps its borders in forced colours', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Chromium is what emulates forced colours in full');
+  await serve(page);
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/students/96010');
+  await pageFrame(page).getByRole('button', { name: '크게 보기' }).click();
+  const dialog = artWindow(page);
+  // The ×'s border is on its plate, the ::before.
+  for (const [each, part] of [
+    [dialog, ''],
+    [dialog.getByRole('button', { name: '닫기' }), '::before'],
+    [dialog.getByRole('button', { name: '확대' }), ''],
+  ] as const) {
+    const [style, color] = await each.evaluate(
+      (e, part) => [
+        getComputedStyle(e, part).borderTopStyle,
+        getComputedStyle(e, part).borderTopColor,
+      ],
+      part,
+    );
+    expect(style).toBe('solid');
+    expect(color).not.toBe('rgba(0, 0, 0, 0)');
+  }
+});
+
+test('a student with no full-body picture has no 크게 보기', async ({ page }) => {
+  await serve(page);
+  await page.goto('/students/96001');
+  await expect(pageFrame(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: '크게 보기' })).toHaveCount(0);
+  await pageFrame(page).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

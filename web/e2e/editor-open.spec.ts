@@ -379,11 +379,11 @@ for (const theme of ['light', 'dark'] as const) {
       const box = await noticeButton(page, name).boundingBox();
       // Firefox gives 43.99997 when the box starts at a fractional y (the bar's saved line).
       expect(box?.height, `${name} is 44px high`).toBeGreaterThanOrEqual(43.99);
-      // The compact size (direction.md 29.1): a 34px drawn plate inside the 44px press box.
+      // The compact size (direction.md 29.1): the one 36px drawn plate inside the 44px press box (96).
       const plate = await noticeButton(page, name).evaluate(
         (button) => getComputedStyle(button, '::before').height,
       );
-      expect(plate, `${name} draws a 34px plate`).toBe('34px');
+      expect(plate, `${name} draws a 36px plate`).toBe('36px');
     }
     // 버리기 is the red ig-danger, its word the same red-brown in both themes (direction.md 5.2).
     await expect(noticeButton(page, '버리기')).toHaveCSS('color', 'rgb(74, 11, 3)');

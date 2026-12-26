@@ -38,6 +38,8 @@ export type Timing = components['schemas']['Timing'];
 export type Block = components['schemas']['Block'];
 export type Target = components['schemas']['Target'];
 export type ArmorType = TacticContent['armorType'];
+/** A stage enemy's armour: the [ArmorType]s and `normal` (일반). */
+export type EventStageArmor = components['schemas']['EventStageResponse']['armorTypes'][number];
 export type Content = TacticContent['content'];
 export type Terrain = TacticContent['terrain'];
 export type Difficulty = TacticContent['difficulty'];
@@ -107,6 +109,10 @@ export type EventRun = components['schemas']['EventRunResponse'];
 export type EventPeriod = components['schemas']['EventPeriodResponse'];
 export type EventDetail = components['schemas']['EventDetailResponse'];
 export type EventCurrency = components['schemas']['EventCurrencyResponse'];
+export type EventStageDetail = components['schemas']['EventStageDetailResponse'];
+export type StageRun = components['schemas']['StageRunResponse'];
+export type StageReward = components['schemas']['StageRewardResponse'];
+export type StageEnemy = components['schemas']['StageEnemyResponse'];
 
 export type Me = components['schemas']['MeResponse'];
 /** Since when and why the admin suspended the member's writing (spec 11.3). */
@@ -355,6 +361,15 @@ export function fetchEvents(signal?: AbortSignal): Promise<{ events: EventItem[]
 /** @throws ApiError 404 `eventNotFound` for an event the list does not have. */
 export function fetchEvent(id: number, signal?: AbortSignal): Promise<EventDetail> {
   return getJson<EventDetail>(`/api/v1/events/${id}`, signal);
+}
+
+/** One stage's details per run (spec 7 "Stage details"), read when the stage is chosen. */
+export function fetchEventStage(
+  eventId: number,
+  stageId: number,
+  signal?: AbortSignal,
+): Promise<EventStageDetail> {
+  return getJson<EventStageDetail>(`/api/v1/events/${eventId}/stages/${stageId}`, signal);
 }
 
 /** This Korean month's birthdays and the latest three Korean notices (spec 8 `GET /home`). */
@@ -1130,6 +1145,7 @@ export type RecruitmentList = components['schemas']['RecruitmentResponse'];
 export type RecruitmentPeriodRecords = components['schemas']['RecruitmentPeriodRecords'];
 export type RecruitmentRecord = components['schemas']['RecruitmentRecord'];
 export type RecruitmentPeriodExchanges = components['schemas']['RecruitmentPeriodExchanges'];
+export type RecruitmentExchangeRequest = components['schemas']['RecruitmentExchangeRequest'];
 export type RecruitmentBanner = components['schemas']['RecruitmentBanner'];
 export type RecruitmentBanners = components['schemas']['RecruitmentBannersResponse'];
 export type RecruitmentRecordPage = components['schemas']['RecruitmentRecordPage'];
@@ -1202,16 +1218,20 @@ export function saveRecruitmentSettings(
  * The old rule's exchanges of a period before 2026-11-10, the whole list in order (empty clears it);
  * answers the period's block again.
  *
- * @throws ApiError 400 `invalidExchange` (a student who is no pickup of the period), `noExchange`.
+ * New per student as `isNew` (left out: as stored, or the automatic rule); the answer has the New
+ * students offered for 내 학생 (old-rule plan 12.1).
+ *
+ * @throws ApiError 400 `invalidExchange` (a student who is no pickup of the period), `tooManyExchanges`
+ * (more than one per 200 recorded pulls, or than are stored), `noExchange`.
  */
 export function saveRecruitmentExchanges(
   periodId: number,
-  studentIds: number[],
+  students: RecruitmentExchangeRequest[],
 ): Promise<RecruitmentPeriodExchanges> {
   return sendJson<RecruitmentPeriodExchanges>(
     'PUT',
     `/api/v1/me/recruitment/periods/${periodId}/exchanges`,
-    { studentIds },
+    { students },
   );
 }
 

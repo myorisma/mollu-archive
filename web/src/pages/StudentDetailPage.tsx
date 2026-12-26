@@ -10,14 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useNavigationType,
-  useParams,
-  useSearchParams,
-} from 'react-router';
+import { Link, useLocation, useNavigationType, useParams, useSearchParams } from 'react-router';
 import { useAccount } from '../account';
 import {
   ApiError,
@@ -26,11 +19,12 @@ import {
   type MemberSpec,
   type StudentDetail,
 } from '../api';
+import { Dialog } from '../components/Dialog';
 import { maskStyle, RoleName, TerrainIcon, useIcons } from '../components/GameIcons';
 import { GoHome } from '../components/Guards';
 import { EnglishWords, POSITIONS, RoleIcon } from '../components/mystudents/StudentFilters';
 import { useFace, usePicture } from '../components/StudentFace';
-import { ProfileTab } from '../components/student/ProfileTab';
+import { ProfileTab, SchoolEmblem } from '../components/student/ProfileTab';
 import { SkillTab, WeaponTab } from '../components/student/SkillTab';
 import { StatTab } from '../components/student/StatTab';
 import { ZoomFrame } from '../components/student/ZoomFrame';
@@ -49,6 +43,7 @@ import { schoolName } from '../studentBook';
 import {
   aliasLine,
   allTacticsHref,
+  bookEntry,
   calculatorStudent,
   clubShown,
   costumeFaces,
@@ -57,7 +52,6 @@ import {
   fullName,
   growthFromMyStudent,
   maxGrowth,
-  openedFromBook,
   type PageGrowth,
   parseStudentId,
   parseTab,
@@ -317,21 +311,16 @@ function useArrivalFocusOnData(heading: RefObject<HTMLElement | null>, drawn: bo
 // Header (68.17, 68.21) ------------------------------------------------------------------------
 
 /**
- * "‹ 학생부" (68.17): the quiet text action at the top of part 1. Opened from 학생부's grid it goes
- * back to that entry, its filters and scroll place, as the browser's Back; otherwise to 학생부.
+ * "‹ 학생부" (68.17): the quiet text action at the top of part 1. Always a link to 학생부, never a
+ * step back in history; opened from its grid, with that entry's filters and scroll place.
  */
 function BackLink() {
-  const location = useLocation();
-  const navigate = useNavigate();
+  const entry = bookEntry(useLocation().state);
   return (
     <Link
       className="text-action sd-back"
-      to={BOOK_PATH}
-      onClick={(event) => {
-        if (!openedFromBook(location.state)) return;
-        event.preventDefault();
-        navigate(-1);
-      }}
+      to={`${BOOK_PATH}${entry?.search ?? ''}`}
+      state={entry && { scrollOf: entry.key }}
     >
       <span aria-hidden="true">‹ </span>학생부
     </Link>
@@ -398,23 +387,50 @@ function Header({
 function FullPicture({ student }: { student: StudentDetail }) {
   const full = useFace(student.portraitUrl);
   const face = useFace(student.imageUrl);
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const art = full.src && {
+    src: full.src,
+    box: student.portraitBox ?? undefined,
+    onError: full.fail,
+  };
   return (
     <div
       className="sd-pictures"
       style={{ '--school': schoolColour(student.school) } as CSSProperties}
     >
-      {full.src ? (
+      {art ? (
         <ZoomFrame
-          key={full.src}
-          src={full.src}
-          box={student.portraitBox ?? undefined}
-          onError={full.fail}
+          key={art.src}
+          {...art}
+          onOpen={(from) => {
+            opener.current = from;
+            setOpen(true);
+          }}
         />
       ) : (
         <div className="sd-zoom is-empty">
           {face.src && <img src={face.src} alt="" width={96} height={96} onError={face.fail} />}
           <p>전신 그림이 아직 없습니다</p>
         </div>
+      )}
+      {/* The large window (68.22), inside .sd-pictures for the school's ground. */}
+      {open && art && (
+        <Dialog
+          className="sd-art"
+          title={
+            <>
+              {student.name}
+              <span className="visually-hidden"> 전신 그림</span>
+            </>
+          }
+          closeButton
+          initialFocus=".sd-zoom"
+          returnFocus={opener}
+          onClose={() => setOpen(false)}
+        >
+          <ZoomFrame {...art} />
+        </Dialog>
       )}
     </div>
   );
@@ -531,27 +547,28 @@ function Aliases({ aliases }: { aliases: readonly string[] }) {
   );
 }
 
-/** The school line (68.21): the emblem in ink, the school Bold, then the club muted ("없음": none). */
+/** The school row (68.21): the emblem, then the school over the club ("없음": no club). */
 function SchoolLine({ student }: { student: StudentDetail }) {
   const school = schoolName(student.school) ?? student.school ?? null;
   const club = clubShown(student.clubName);
-  const emblem = usePicture(student.schoolEmblemUrl);
   if (!school) return null;
   return (
-    <p className="sd-school-line">
-      {emblem && (
-        <span className="game-icon sd-emblem" style={maskStyle(emblem)} aria-hidden="true" />
-      )}
-      <b>{school}</b>
-      {club && (
-        <>
-          <span aria-hidden="true"> · </span>
-          <span className="visually-hidden">, </span>
-          <span className="sd-club" title={club}>
-            {club}
-          </span>
-        </>
-      )}
+    <p
+      className="sd-school-line"
+      style={{ '--school': schoolColour(student.school) } as CSSProperties}
+    >
+      <SchoolEmblem url={student.schoolEmblemUrl} />
+      <span className="sd-school-text">
+        <b>{school}</b>
+        {club && (
+          <>
+            <span className="visually-hidden">, </span>
+            <span className="sd-club" title={club}>
+              {club}
+            </span>
+          </>
+        )}
+      </span>
     </p>
   );
 }

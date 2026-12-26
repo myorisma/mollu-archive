@@ -395,70 +395,66 @@ export const OFFICIAL_LINKS: { country: string; owners: OfficialOwner[] }[] = [
 
 type Marks = Home['officialMarks'];
 
-/** A mark as the owner's file at [url], or the word with the external-link icon (74.2 fallback). */
-function MarkImage({ url, word }: { url: string | null | undefined; word: string }) {
+/** A mark as the owner's file at [url], or the external-link icon (74.2 fallback). */
+function MarkImage({ url }: { url: string | null | undefined }) {
   const mark = useFace(url);
   return mark.src !== null ? (
     <img src={mark.src} alt="" aria-hidden="true" onError={mark.fail} />
   ) : (
-    <>
-      <ExternalIcon />
-      {word}
-    </>
+    <ExternalIcon />
   );
 }
 
 /**
- * A mark link (74.2): no visible words, the name "{owner} X (새 탭)" and a title without "(새 탭)".
- * The X has a black file for the light theme and a white one for the dark; each side falls back to
- * the word on its own. With neither file, one text link.
+ * A mark link (74.2, 74.4): the mark, then its word, named "{owner} {word} (새 탭)". The X has a
+ * black file for the light theme and a white one for the dark; each side falls back to the
+ * external-link icon on its own; with neither file, one icon.
  */
 function MarkLink({
   href,
-  label,
+  owner,
   word,
   kind,
   urls,
 }: {
   href: string;
-  label: string;
+  owner: string;
   word: string;
   kind: 'x' | 'youtube';
   urls: (string | null | undefined)[];
 }) {
-  const shown = urls.some((url) => url != null);
   return (
     <a
-      // The text stand-in keeps the mark's box, so its target width stays 44px / 32px (74.2).
       className={`home-links-mark is-${kind}`}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${label} (새 탭)`}
-      title={label}
+      aria-label={`${owner} ${word} (새 탭)`}
     >
-      {!shown ? (
-        <MarkImage url={null} word={word} />
+      {urls.every((url) => url == null) ? (
+        <ExternalIcon />
       ) : urls.length === 1 ? (
-        <MarkImage url={urls[0]} word={word} />
+        <MarkImage url={urls[0]} />
       ) : (
         <>
           <span className="is-light">
-            <MarkImage url={urls[0]} word={word} />
+            <MarkImage url={urls[0]} />
           </span>
           <span className="is-dark">
-            <MarkImage url={urls[1]} word={word} />
+            <MarkImage url={urls[1]} />
           </span>
         </>
       )}
+      {word}
     </a>
   );
 }
 
 /**
- * The 공식 링크 panel (design 74): a `dl` by country, one line per owner: its name, the X mark,
- * the YouTube mark, then the text link to its site. The mark addresses come from `GET /home`;
- * while they are null (or the home failed) the marks are the words "X" and "유튜브".
+ * The 공식 링크 panel (design 74.4): a `dl` by country, the country's tag heading its owners, each
+ * owner's name then its links: X and YouTube with their words beside the marks, then its site. The
+ * mark addresses come from `GET /home`; while they are null (or the home failed) each mark is the
+ * external-link icon.
  */
 export function HomeLinks({ marks }: { marks?: Marks }) {
   return (
@@ -466,7 +462,11 @@ export function HomeLinks({ marks }: { marks?: Marks }) {
       <dl>
         {OFFICIAL_LINKS.map((group) => (
           <div key={group.country}>
-            <dt>{group.country}</dt>
+            <dt>
+              <Tag tone={group.country === '한국' ? 'muted' : 'warn'} look="soft" size="s">
+                {group.country}
+              </Tag>
+            </dt>
             <dd>
               {group.owners.map((owner) => (
                 <div key={owner.site[1]} className="home-links-owner">
@@ -475,7 +475,7 @@ export function HomeLinks({ marks }: { marks?: Marks }) {
                     {owner.x && (
                       <MarkLink
                         href={owner.x}
-                        label={`${owner.owner} X`}
+                        owner={owner.owner}
                         word="X"
                         kind="x"
                         urls={[marks?.xBlackUrl, marks?.xWhiteUrl]}
@@ -484,15 +484,20 @@ export function HomeLinks({ marks }: { marks?: Marks }) {
                     {owner.youtube && (
                       <MarkLink
                         href={owner.youtube}
-                        label={`${owner.owner} 유튜브`}
+                        owner={owner.owner}
                         word="유튜브"
                         kind="youtube"
                         urls={[marks?.youtubeUrl]}
                       />
                     )}
-                    <a href={owner.site[1]} target="_blank" rel="noopener noreferrer">
+                    <a
+                      href={owner.site[1]}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${owner.owner} ${owner.site[0]} (새 탭)`}
+                    >
                       <ExternalIcon />
-                      {owner.site[0]} <span className="visually-hidden">(새 탭)</span>
+                      {owner.site[0]}
                     </a>
                   </span>
                 </div>

@@ -480,6 +480,9 @@ const NAME_SELECTOR = [
   '.future-lane-name',
   '.home-hero-name',
   '.ev-line',
+  '.ev-stage-name',
+  '.ev-stage-title',
+  '.ev-pickup-line',
   '.rr-event-name',
   '.account-name',
   '.namecard-name',
@@ -493,7 +496,6 @@ const NAME_SELECTOR = [
   '.kind-tag',
   '.lock-tag',
   '.schedule-tag',
-  '.rr-band-tab',
   '.sd-tab',
 ].join(', ');
 

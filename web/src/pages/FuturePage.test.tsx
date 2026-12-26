@@ -224,10 +224,11 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
     const { container } = render(<App />);
     await screen.findByRole('region', { name: '진행 중' });
 
-    // The kind word is the shared tag, info soft s, no glyph (direction.md 69).
+    // The kind word is the shared tag, info soft s, no glyph (direction.md 69); 총력전 and 대결전
+    // are their kind word instead (direction.md 88.7).
     expect(
-      [...container.querySelectorAll('.future-kind > .plate-tag:first-child')].map(
-        (tag) => tag.className,
+      container.querySelectorAll(
+        '.future-kind > .plate-tag:first-child, .future-kind > .kind-word:first-child',
       ),
     ).toHaveLength(container.querySelectorAll('.future-row').length);
     for (const tag of container.querySelectorAll('.future-kind > .plate-tag:first-child'))
@@ -490,6 +491,26 @@ describe('the 미래시 screen (direction.md 5.14)', () => {
   });
 
   // 52.1–52.3: the My tactics card's band, a data place; the terrain gradient without pictures.
+  // direction.md 88.7: 총력전 and 대결전 are words in their kind ink, not tags; the other kinds keep
+  // their tag.
+  it('names a Total or Grand Assault row with a plain word in its ink, the other kinds with a tag', async () => {
+    stubFetch(json(sampleForecast()));
+    const { container } = render(<App />);
+    await screen.findByRole('region', { name: '진행 중' });
+
+    const words = [...container.querySelectorAll('.future-row .future-kind .kind-word')];
+    expect(words.map((each) => [each.className, each.textContent])).toEqual([
+      ['kind-word k-total', '총력전'],
+      ['kind-word k-grand', '대결전'],
+    ]);
+    const tags = [...container.querySelectorAll('.future-row .future-kind .plate-tag')].map(
+      (tag) => tag.textContent,
+    );
+    expect(tags).not.toContain('총력전');
+    expect(tags).not.toContain('대결전');
+    expect(tags).toContain('이벤트');
+  });
+
   it('draws each boss row as a card: its pictures or the gradient, the season, terrain and types', async () => {
     const forecast = sampleForecast();
     const assault = forecast.items.find((each) => each.kind === 'total_assault')?.assault;

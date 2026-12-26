@@ -1,8 +1,10 @@
 package mollu.archive.basedata.schaledb
 
+import mollu.archive.assets.DetailPictureKind
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.BossSkillKind
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Position
@@ -56,40 +58,52 @@ class SchaleDbParser(
         val seasonLists = seasonLists(raidSeasons)
         val details = SchaleDbDetailParser(config, files.items, files.equipment, files.localization)
         val raidSkills = raidSkills(raids)
+        val schedule =
+            SchaleDbScheduleParser.parse(
+                config,
+                raids,
+                files.events,
+                files.localization,
+                files.items,
+                welfareStudents(students),
+            )
+        val (enemyStats, enemyProblem) = SchaleDbEnemyParser.parse(files.enemies, raids)
+        val (rewardGroups, groupProblem) = SchaleDbStageDetails.groups(files.groups)
+        val bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details)
+        val (rewards, rewardProblems) = SchaleDbRewardParser.parse(raidSeasons, files, bosses.items)
 
         return SchaleDbData(
             sourceVersion = sourceVersion(config),
             students = parseStudents(students, details),
-            bosses = parseBosses(bossList, grandAssaultRaidIds(seasonLists), raidSkills.orEmpty(), details),
+            bosses = bosses,
             seasons = parseSeasons(seasonLists),
             schedule =
-                SchaleDbScheduleParser
-                    .parse(
-                        config,
-                        raids,
-                        files.events,
-                        files.localization,
-                        files.items,
-                        welfareStudents(students),
-                    ).let { schedule ->
-                        // One ERROR per unreadable file: no clubs or skill marks problem when the
-                        // names already failed.
-                        val extra =
-                            details.problems().filter {
-                                it.source !in LOCALIZATION_PROBLEMS ||
-                                    schedule.eventNames != null
-                            }
-                        val skills =
-                            listOfNotNull(
-                                ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
-                                    .takeIf { raidSkills == null },
-                            )
-                        schedule.copy(problems = schedule.problems + extra + skills)
-                    },
+                run {
+                    // One ERROR per unreadable file: no clubs or skill marks problem when the
+                    // names already failed.
+                    val extra =
+                        details.problems().filter {
+                            it.source !in LOCALIZATION_PROBLEMS ||
+                                schedule.eventNames != null
+                        }
+                    val skills =
+                        listOfNotNull(
+                            ScheduleProblem(BOSS_SKILLS, "raids: RaidSkills is missing or has no usable skill")
+                                .takeIf { raidSkills == null },
+                        )
+                    schedule.copy(
+                        problems =
+                            schedule.problems + extra + skills +
+                                listOfNotNull(enemyProblem, groupProblem) + rewardProblems,
+                    )
+                },
             equipmentProblem = details.equipmentProblem,
             giftsRead = details.giftsUsable,
             clubsRead = details.clubsUsable,
             bossSkillsRead = raidSkills != null,
+            enemyStats = enemyStats,
+            rewardGroups = rewardGroups,
+            rewards = rewards,
         )
     }
 
@@ -317,7 +331,11 @@ class SchaleDbParser(
             .mapNotNull { (id, skill) ->
                 val name = skill.skillText("Name", MAX_NAME) ?: return@mapNotNull null
                 val desc = skill.skillText("Desc", MAX_SKILL_TEXT) ?: return@mapNotNull null
-                id to BossSkillText(name, desc)
+                val kind = skill.skillText("SkillType", MAX_NAME)?.let(BossSkillKind::fromSchaleDb)
+                // An Icon that cannot be a picture code is none; the skill still comes.
+                val icon =
+                    skill.skillText("Icon", MAX_NAME)?.lowercase()?.takeIf(DetailPictureKind.BOSS_SKILL.code::matches)
+                id to BossSkillText(name, desc, kind, icon = icon)
             }.toMap()
             .ifEmpty { null }
     }
@@ -335,24 +353,36 @@ class SchaleDbParser(
     /**
      * `RaidSkillList`: one list of skill IDs per difficulty, Normal first. A difficulty may give a
      * skill another ID with the same name and other numbers, so each name comes once, where it first
-     * appears, with the text of the highest difficulty that has it. The marks are named and the
-     * formatting tags (`<b>`, `<up>`) dropped. Lenient, as [searchTags]: an unknown ID is left out.
+     * appears, with the kind and text of the highest difficulty that has it, and its text on each
+     * difficulty that has it. The marks are named and the formatting tags (`<b>`, `<up>`) dropped.
+     * Lenient, as [searchTags]: an unknown ID is left out.
      */
     private fun JsonNode.bossSkills(
         byId: Map<String, BossSkillText>,
         details: SchaleDbDetailParser,
     ): List<BossSkillText> {
         val lists = field("RaidSkillList")?.takeIf { it.isArray } ?: return emptyList()
-        val byName = linkedMapOf<String, String>()
-        for (list in lists.values().filter { it.isArray }) {
+        // By name, then difficulty: the skill as that difficulty gives it.
+        val byName = linkedMapOf<String, MutableMap<Int, BossSkillText>>()
+        lists.values().forEachIndexed { difficulty, list ->
+            if (!list.isArray) return@forEachIndexed
             for (id in list.values().filter { it.isString }) {
                 val skill = byId[id.stringValue()] ?: continue
-                byName[skill.name] = skill.description
+                byName.getOrPut(skill.name) { sortedMapOf() }[difficulty] = skill
             }
         }
-        return byName
-            .map { (name, desc) -> BossSkillText(name, details.nameMarks(desc).replace(FORMAT_TAG, "")) }
-            .filter { it.description.length <= MAX_SKILL_TEXT }
+        return byName.mapNotNull { (name, versions) ->
+            val texts = versions.mapValues { (_, it) -> details.nameMarks(it.description).replace(FORMAT_TAG, "") }
+            val highest = texts.getValue(versions.keys.last())
+            if (highest.length > MAX_SKILL_TEXT) return@mapNotNull null
+            BossSkillText(
+                name,
+                highest,
+                versions.getValue(versions.keys.last()).kind,
+                texts.filterValues { it.length <= MAX_SKILL_TEXT },
+                versions.getValue(versions.keys.last()).icon,
+            )
+        }
     }
 
     private fun parseBosses(

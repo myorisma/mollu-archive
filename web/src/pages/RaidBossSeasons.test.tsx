@@ -91,7 +91,10 @@ describe('the boss page 시즌 list', () => {
     expect(section().querySelector('ol')?.getAttribute('role')).toBe('list');
     expect(screen.queryByRole('heading', { name: '진행 중' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '지난 시즌' })).toBeNull();
-    expect(section().querySelectorAll('a')).toHaveLength(0);
+    // The one link is 「시즌 정보에서 보기」 in the heading row (88.12).
+    expect([...section().querySelectorAll('a')].map((each) => each.textContent)).toEqual([
+      '시즌 정보에서 보기',
+    ]);
     // No cards and no 대결전 open difficulty per armor here (the list page keeps them).
     expect(section().querySelector('.future-card, .raid-open')).toBeNull();
     const [forecast, ahead, now, past] = items();

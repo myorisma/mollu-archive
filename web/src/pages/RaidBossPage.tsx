@@ -1,12 +1,24 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError, type Boss, type BossSkill, fetchBossSkills } from '../api';
+import { ApiError, type Boss, type BossSkill, type Difficulty, fetchBossSkills } from '../api';
+import { difficultyOptions, skillsFor, skillText } from '../bossStats';
 import { TerrainIcon, useIcons } from '../components/GameIcons';
+import { KindWord } from '../components/KindWord';
 import { Toggles } from '../components/list/FilterPanel';
 import { BossSeasons } from '../components/raids/BossSeasons';
+import { BossStats, DifficultyWord } from '../components/raids/BossStats';
+import { DifficultyPicker } from '../components/raids/DifficultyPicker';
+import { usePicture } from '../components/StudentFace';
 import { Tag } from '../components/Tag';
 import { ARMOR_TYPE_LABELS, CONTENT_LABELS, TERRAIN_LABELS, TYPE_COLORS } from '../labels';
-import { bossTacticsHref, RAIDS_PATH, type RaidContent, raidRows } from '../raids';
+import {
+  BOSSES_PATH,
+  bossTacticsHref,
+  RAIDS_PATH,
+  type RaidContent,
+  raidFilterQuery,
+  raidRows,
+} from '../raids';
 import { describeSkill } from '../studentDetail';
 import { bossPictures } from '../tactic/editor/preview';
 import { useArrivalFocus } from '../useArrivalFocus';
@@ -47,8 +59,8 @@ export function RaidBossPage({ bossKey }: { bossKey: string }) {
   const retry = () => setReloads((n) => n + 1);
   const back = (
     <p className="raid-back">
-      <Link className="text-action" to={RAIDS_PATH}>
-        ‹ 시즌·보스 정보
+      <Link className="text-action" to={BOSSES_PATH}>
+        ‹ 보스 정보
       </Link>
     </p>
   );
@@ -82,8 +94,8 @@ function MissingBoss({ back }: { back: ReactNode }) {
         없는 보스입니다.
       </h1>
       <p>
-        <Link className="text-action" to={RAIDS_PATH}>
-          시즌·보스 정보로 가기
+        <Link className="text-action" to={BOSSES_PATH}>
+          보스 정보로 가기
         </Link>
       </p>
     </div>
@@ -121,6 +133,11 @@ function BossView({
   const contents = (Object.keys(CONTENT_LABELS) as RaidContent[]).filter((each) =>
     each === 'total_assault' ? boss.supportsTotalAssault : boss.supportsGrandAssault,
   );
+  // One picker for 보스 스킬 and 상세 능력치, from the boss's highest difficulty (88.12).
+  const options = difficultyOptions(boss.stats, skills);
+  const [chosen, setChosen] = useState<Difficulty | null>(null);
+  const picked = chosen ?? options.at(-1) ?? null;
+  const shownSkills = skillsFor(skills, picked);
 
   return (
     <div className="raids">
@@ -161,11 +178,9 @@ function BossView({
           </div>
           <dl className="details raid-facts">
             <dt>콘텐츠</dt>
-            <dd className="raid-inline">
+            <dd className="raid-inline raid-contents">
               {contents.map((each) => (
-                <Tag key={each} tone="info" look="soft">
-                  {CONTENT_LABELS[each]}
-                </Tag>
+                <KindWord key={each} content={each} piece />
               ))}
             </dd>
             <dt>방어 타입</dt>
@@ -205,28 +220,54 @@ function BossView({
           </p>
         </div>
         <div className="raid-main">
-          {skills.length > 0 && (
+          {picked && <DifficultyPicker options={options} value={picked} onChange={setChosen} />}
+          {shownSkills.length > 0 && (
             <section className="surface raid-skills">
               <h2>보스 스킬</h2>
+              {/* Only where a text follows the difficulty (none before the next import). */}
+              {picked && skills.some((skill) => skill.descriptions.length > 0) && (
+                <p className="raid-basis">
+                  <DifficultyWord difficulty={picked} /> 기준
+                </p>
+              )}
               <ul>
-                {skills.map((skill) => (
+                {shownSkills.map((skill) => (
                   // Two skills may share a name, never a name and a text (the import drops twins).
                   <li key={`${skill.name}\n${skill.description}`}>
-                    <h3 title={skill.name}>{skill.name}</h3>
-                    {/* A mark as its word. A `<?n>` number slot is dropped: no Parameters are kept (spec
-                        11.1); SchaleDB's boss texts have none today. */}
-                    <p>
-                      {describeSkill(skill.description, null, 1)
-                        .map((part) => part.text)
-                        .join('')}
-                    </p>
+                    <SkillIcon url={skill.iconUrl} />
+                    <div className="raid-skill-body">
+                      <div className="raid-skill-name">
+                        <h3 title={skill.name}>{skill.name}</h3>
+                        {skill.kind && (
+                          <Tag tone="info" look="solid" size="s">
+                            {skill.kind === 'ex' ? 'EX' : '강화'}
+                          </Tag>
+                        )}
+                      </div>
+                      {/* A mark as its word. A `<?n>` number slot is dropped: no Parameters are kept
+                          (spec 11.1); SchaleDB's boss texts have none today. */}
+                      <p>
+                        {describeSkill(skillText(skill, picked), null, 1)
+                          .map((part) => part.text)
+                          .join('')}
+                      </p>
+                    </div>
                   </li>
                 ))}
               </ul>
             </section>
           )}
+          <BossStats stats={boss.stats} picked={picked} />
           <section className="raid-seasons">
-            <h2>시즌</h2>
+            <div className="raid-seasons-head">
+              <h2>시즌</h2>
+              <Link
+                className="text-action"
+                to={`${RAIDS_PATH}${raidFilterQuery({ content: null, boss: boss.key })}`}
+              >
+                시즌 정보에서 보기
+              </Link>
+            </div>
             {both && (
               <div className="filter-row">
                 <Toggles
@@ -246,5 +287,23 @@ function BossView({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The 48px picture column (88.12): the icon whole, with its own colours (a background, not a mask),
+ * or empty without one or once it fails to load.
+ */
+function SkillIcon({ url }: { url: string | null | undefined }) {
+  const src = usePicture(url);
+  const picture = src
+    ? ({ '--skill-icon': `url(${JSON.stringify(src)})` } as CSSProperties)
+    : undefined;
+  return (
+    <span
+      className={src ? 'raid-skill-icon has-picture' : 'raid-skill-icon'}
+      style={picture}
+      aria-hidden="true"
+    />
   );
 }

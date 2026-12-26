@@ -5,7 +5,11 @@ import type { ForecastItem, Home } from '../api';
 import { notLoggedIn, openAt } from '../testing/fakeServer';
 import { item, pickup, sampleForecast, student } from '../testing/forecastFixtures';
 
-function stubFetch(items: ForecastItem[], campaigns: Home['campaigns'] = []) {
+function stubFetch(
+  items: ForecastItem[],
+  campaigns: Home['campaigns'] = [],
+  more: Record<string, () => Response> = {},
+) {
   const home: Home = {
     birthdays: [],
     updateNews: { kr: [], jp: [] },
@@ -17,6 +21,7 @@ function stubFetch(items: ForecastItem[], campaigns: Home['campaigns'] = []) {
     '/api/v1/me': notLoggedIn,
     '/api/v1/forecast': () => Response.json(sampleForecast({ items })),
     '/api/v1/home': () => Response.json(home),
+    ...more,
   };
   vi.stubGlobal(
     'fetch',
@@ -134,10 +139,20 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       '종합전술시험 일정 없음',
       '제약해제결전 일정 없음',
     ]);
-    // The kind word is the shared tag, info soft s (direction.md 69).
-    expect(slots.map((slot) => slot.querySelector('.future-kind .plate-tag')?.className)).toEqual(
-      slots.map(() => 'plate-tag is-info is-soft is-s is-plain'),
-    );
+    // 총력전 and 대결전 are words in their kind ink (direction.md 88.7); the other kinds keep the
+    // shared tag, info soft s (direction.md 69); 예상 stays a tag.
+    const kind = (slot: HTMLElement) => slot.querySelector('.future-kind')?.firstElementChild;
+    expect(slots.map((slot) => [kind(slot)?.className, kind(slot)?.textContent])).toEqual([
+      ['kind-word k-total', '총력전'],
+      ['kind-word k-grand', '대결전'],
+      ['plate-tag is-info is-soft is-s is-plain', '종합전술시험'],
+      ['plate-tag is-info is-soft is-s is-plain', '제약해제결전'],
+    ]);
+    expect(
+      slots
+        .slice(0, 2)
+        .map((slot) => slot.querySelectorAll('.future-kind .plate-tag.is-info').length),
+    ).toEqual([0, 0]);
     const tactical = await panel('전술 대회');
     // Design 81.2: one slot, the running season only.
     expect(within(tactical).getAllByRole('listitem').map(said)).toEqual(['전술 대회 일정 없음']);
@@ -261,6 +276,63 @@ describe('the home 전투 콘텐츠 and 전술 대회 (direction.md 62.5, 62.7)'
       const li = await slot();
       expect(li.querySelector('.home-slot-date b')?.textContent).toBe('12월 9일부터 다음 시즌까지');
       expect(li.querySelector('.future-kind')?.textContent).toBe('전술 대회');
+    });
+
+    // Design 81.2 "Map not known: the terrain only" (sheet 1, A).
+    it('draws the terrain alone on its ground when the map is not known', async () => {
+      stubFetch(
+        [running({ terrain: 'street', mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')],
+        [],
+        {
+          '/api/v1/icons': () =>
+            Response.json({
+              terrain: { street: '/terrain/street.png' },
+              type: {},
+              class: {},
+              role: {},
+              tacticRole: {},
+              card: {},
+              common: {},
+              block: {},
+              button: {},
+              spec: {},
+              startSkill: {},
+              comingSoon: {},
+              gacha: {},
+            }),
+        },
+      );
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.className).toBe('ig-bg is-fallback is-street');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('시가지');
+      // The icon is a CSS mask on a span (GameIcons.tsx), not an <svg> or <img>.
+      await waitFor(() =>
+        expect(li.querySelector('.ig-meta .terrain-icon')?.getAttribute('style')).toContain(
+          '/terrain/street.png',
+        ),
+      );
+    });
+
+    it('keeps the 「?」 map with neither a terrain nor a map', async () => {
+      stubFetch([running({ mapUrl: '/obscured.png' }, '2026-12-08T15:00:00Z')]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/obscured.png');
+      expect(li.querySelector('.ig-meta')).toBeNull();
+    });
+
+    it('draws the map when there is a map key', async () => {
+      stubFetch([
+        running(
+          { mapKey: 'Outdoor_01', terrain: 'outdoor', mapUrl: '/outdoor_01.png' },
+          '2026-12-08T15:00:00Z',
+        ),
+      ]);
+      render(<App />);
+      const li = await slot();
+      expect(li.querySelector('.ig-bg')?.getAttribute('style')).toContain('/outdoor_01.png');
+      expect(li.querySelector('.ig-meta')?.textContent).toBe('야외');
     });
 
     it('says 진행 중 when the start is not known', async () => {

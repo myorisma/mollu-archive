@@ -153,17 +153,28 @@ data class RecruitmentPeriodExchanges(
      * (a banner correction) is left out here, from the exchange count behind [pointsLeft] and
      * [canExchange], and from the stats; a save of the list drops it. [points] stays the recorded pulls.
      */
-    val students: List<RecruitmentPickup>,
+    val students: List<RecruitmentExchange>,
     /** Toward the next exchange: points − 200 × exchanges, not below 0 (at the period's end, 기동석 조각). */
     val pointsLeft: Int,
-    /** The points allow one more exchange. */
+    /** The points allow one more exchange: fewer exchanges than floor(points / 200), the cap (plan 12.1). */
     val canExchange: Boolean,
-    /** `exchangesBeyondPoints` when there are more exchanges than floor(points / 200); never a refusal. */
+    /** `exchangesBeyondPoints` when more exchanges than the cap are left, after records were deleted or corrected. */
     val warnings: List<RecruitmentWarning>,
     /** "이 기간의 교환 학생을 확인해 주세요": the rule change cleared a 천장 here; saving the exchanges clears it. */
     val checkNeeded: Boolean,
     /** The period's pickup students, as its banners name them: the students an exchange may take. */
     val pickups: List<RecruitmentPickup>,
+    /** Only in the answer of a save: the New students offered for 내 학생, as a record's save; null in the list. */
+    val newStudents: RecruitmentNewStudents? = null,
+)
+
+/** An exchanged student (plan 12.1); 초회 is the screen's, worked out from the records. */
+data class RecruitmentExchange(
+    val id: Int,
+    val name: String,
+    val collectionUrl: String?,
+    /** NEW, as on a record's student (plan 7.3): on the student's first exchange of the period only. */
+    val isNew: Boolean,
 )
 
 /**
@@ -320,10 +331,23 @@ data class RecruitmentRecordRequest(
     val memo: String? = null,
 )
 
-/** `PUT /me/recruitment/periods/{periodId}/exchanges`: the whole list; empty clears it. */
+/**
+ * `PUT /me/recruitment/periods/{periodId}/exchanges`: the whole list; empty clears it. Required, so a
+ * tab from before 2026-12-26 that sends `studentIds` gets a 400 and deletes nothing (plan 12.2).
+ */
 data class RecruitmentExchangesRequest(
-    /** One per exchange, in order; each a pickup student of the period's banners (either 폼). */
-    val studentIds: List<Int> = emptyList(),
+    /**
+     * One per exchange, in order; each a pickup student of the period's banners (either 폼). At most
+     * floor(points / 200), or as many as are stored and shown (`tooManyExchanges`).
+     */
+    val students: List<RecruitmentExchangeRequest>,
+)
+
+/** One exchange of [RecruitmentExchangesRequest]. */
+data class RecruitmentExchangeRequest(
+    val studentId: Int,
+    /** As [RecruitmentStudentRequest.isNew], per period: null keeps it as stored, or takes the automatic rule. */
+    val isNew: Boolean? = null,
 )
 
 /** `POST /admin/recruitment/banners` and `PUT /admin/recruitment/banners/{id}` (plan 3.1, 7). */
@@ -387,6 +411,11 @@ enum class RecruitmentError(
         HttpStatus.BAD_REQUEST,
         "noSplit",
         "Only a period from 2026-11-10 11:00 KST with a record of the member has a split.",
+    ),
+    TOO_MANY_EXCHANGES(
+        HttpStatus.BAD_REQUEST,
+        "tooManyExchanges",
+        "At most one exchange per 200 recorded pulls of the period, or as many as are stored and shown.",
     ),
     INVALID_SPLIT(HttpStatus.BAD_REQUEST, "invalidSplit", "Each count of a split is 0 to 99999."),
     INVALID_FILTER(HttpStatus.BAD_REQUEST, "invalidFilter", "Unknown banner type."),

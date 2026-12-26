@@ -19,18 +19,23 @@ import {
   WHOLE,
   zoomAbout,
 } from '../../student/zoomView';
+import { useGameButton } from '../GameButton';
 
 // The 전신 frame (user 2026-12-22): a fixed frame, the picture fitted, + / − / 처음 크기 buttons,
 // Ctrl + wheel and pinch to zoom, drag (and the arrow keys) to move a cut picture. A plain wheel
-// scrolls the page.
+// scrolls the page. With [onOpen], 「크게 보기」, a press that does not move and Enter open the large
+// window (68.22).
 
 const STEP = 1.5;
 const WHEEL_NOTCH = 1.25;
+/** A press that moves less than this is a press, not a drag. */
+const PRESS_SLOP = 6;
 
 export function ZoomFrame({
   src,
   box,
   onError,
+  onOpen,
 }: {
   src: string;
   /**
@@ -39,6 +44,8 @@ export function ZoomFrame({
    */
   box?: Box;
   onError: () => void;
+  /** Opens the large window, given what takes the focus back; without it nothing opens. */
+  onOpen?: (from: HTMLElement) => void;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState<Size>({ w: 0, h: 0 });
@@ -50,6 +57,7 @@ export function ZoomFrame({
   // One finger scrolls the page until the picture can move up and down (68.13).
   const pans = isCutUpDown(view, frame, picture);
   const max = maxScale(frame, picture);
+  const opener = useGameButton('sub', { small: true, className: 'sd-zoom-open' });
 
   useLayoutEffect(() => {
     const node = frameRef.current;
@@ -95,13 +103,23 @@ export function ZoomFrame({
 
   // One pointer drags a cut picture; two pinch.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
+  // Where a lone pointer went down, while it has not moved: its click opens the window.
+  const press = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest('button')) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    press.current =
+      pointers.current.size === 1 && event.button === 0
+        ? { x: event.clientX, y: event.clientY }
+        : null;
     // Captured, so the release reaches the frame wherever it happens.
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = press.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= PRESS_SLOP) {
+      press.current = null;
+    }
     const before = pointers.current.get(event.pointerId);
     if (!before) return;
     // A mouse with no button down was released where the frame did not hear it.
@@ -134,9 +152,20 @@ export function ZoomFrame({
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(event.pointerId);
   };
+  // A touch the browser took over to scroll the page is no press.
+  const onPointerCancel = (event: PointerEvent<HTMLDivElement>) => {
+    press.current = null;
+    onPointerUp(event);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Ctrl + / − / 0 is the browser's own zoom (WCAG 1.4.4).
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // On the frame itself: a tool's Enter is that button's.
+    if (event.key === 'Enter' && onOpen && event.target === event.currentTarget) {
+      event.preventDefault();
+      onOpen(event.currentTarget);
+      return;
+    }
     const moves: Record<string, [number, number]> = {
       ArrowLeft: [40, 0],
       ArrowRight: [-40, 0],
@@ -175,7 +204,12 @@ export function ZoomFrame({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('button')) return;
+        if (press.current) onOpen?.(event.currentTarget);
+        press.current = null;
+      }}
     >
       <img
         src={src}
@@ -192,6 +226,19 @@ export function ZoomFrame({
           visibility: fit ? 'visible' : 'hidden',
         }}
       />
+      {onOpen && (
+        <button
+          type="button"
+          className={opener.className}
+          style={opener.style}
+          onClick={(event) => onOpen(event.currentTarget)}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
+          </svg>
+          크게 보기
+        </button>
+      )}
       <div className="sd-zoom-tools">
         <button
           type="button"

@@ -1,6 +1,6 @@
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import type { Boss, Season } from '../../api';
-import { CONTENT_LABELS, DIFFICULTY_LABELS } from '../../labels';
+import { DIFFICULTY_LABELS } from '../../labels';
 import { type ConditionsDraft, completeConditions } from '../../tactic/editor/conditions';
 import { setBossConditions } from '../../tactic/editor/edit';
 import { bossAttackType } from '../../tactic/editor/preview';
@@ -8,6 +8,7 @@ import { Dialog } from '../Dialog';
 import { focusMissing } from '../focusMissing';
 import { useGameButton } from '../GameButton';
 import { BossArmor, BossAttack, TerrainName } from '../GameIcons';
+import { KindWord } from '../KindWord';
 import { Tag } from '../Tag';
 import { BossConditionsFields } from './BossConditionsFields';
 import { errorsAt, FieldErrors, useEditor } from './EditorContext';
@@ -17,9 +18,9 @@ const HIGH_DIFFICULTIES: ReadonlySet<string> = new Set(['insane', 'torment', 'lu
 
 /**
  * The boss line under the editor's bar (direction.md 5.8 "보스 줄"): the boss's name, the content
- * and the difficulty as tags, the terrain, the 방어 타입 and the 공격 타입 (direction.md 64.3), and
- * "보스 조건 바꾸기", which opens
- * the new tactic screen's choices in a window.
+ * as its kind word (88.7), the difficulty as a tag, the terrain, the 방어 타입 and the 공격 타입
+ * (direction.md 64.3), and "보스 조건 바꾸기", which opens the new tactic screen's choices in a
+ * window.
  */
 export function BossLine({
   bosses,
@@ -41,9 +42,7 @@ export function BossLine({
     <>
       <p className="boss-line">
         <strong>{boss?.name ?? content.bossKey}</strong>{' '}
-        <Tag tone="info" look="soft">
-          {CONTENT_LABELS[content.content]}
-        </Tag>{' '}
+        <KindWord content={content.content} piece />{' '}
         <Tag tone={HIGH_DIFFICULTIES.has(content.difficulty) ? 'bad' : 'muted'} look="soft">
           {DIFFICULTY_LABELS[content.difficulty]}
         </Tag>{' '}

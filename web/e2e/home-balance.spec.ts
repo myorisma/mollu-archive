@@ -483,8 +483,8 @@ for (const [width, form] of [
   });
 }
 
-// 7.3 and 71.5: the head link "전체 보기 ›" and the 공식 링크 links are press targets of 44px under a
-// 40rem window and 28px from there, as the 공지 게시판 links, with their text as it was.
+// 7.3 and 71.5: the head link "전체 보기 ›" is a press target of 44px under a 40rem window and 28px
+// from there, as the 공지 게시판 links, with its text as it was; the 공식 링크 links are 44px (74.4).
 for (const [width, least] of [
   [390, 44],
   [1440, 28],
@@ -511,30 +511,23 @@ for (const [width, least] of [
     });
     const plain = await head.evaluate((row) => row.getBoundingClientRect().height);
     expect(Math.abs(tall - plain), `head ${tall} vs plain ${plain}`).toBeLessThanOrEqual(0.5);
+    // 74.4: the 공식 링크 links are 44px at every width, xs 14px.
     const links = await heights('.home-links a');
     expect(links).toHaveLength(8);
-    expect(links.every((height) => height >= least)).toBe(true);
-    // 74.2 with no brand file: the mark's text stand-in ("X") keeps the mark's target width,
-    // 44px under a 40rem window and 32px from there.
-    const words = await page
-      .getByRole('link', { name: / X \(새 탭\)$/ })
-      .evaluateAll((each) => each.map((link) => link.getBoundingClientRect().width));
-    expect(words.length).toBeGreaterThan(0);
-    expect(words.every((w) => w >= (width < 640 ? 44 : 32))).toBe(true);
-    // The text keeps its size.
+    expect(links.every((height) => height >= 44)).toBe(true);
     expect(
       await page
         .locator('.home-links a')
         .first()
         .evaluate((link) => getComputedStyle(link).fontSize),
-    ).toBe('13px');
+    ).toBe('14px');
   });
 }
 
-// 74: the 공식 링크 marks, made-up stand-ins at the owners' file ratios (the X about 2400×2453,
-// YouTube's icon with its clear space 43×37). Each mark keeps its ratio at its height (X 20px,
-// YouTube 37px), the X follows the theme, and the targets are 44px under a 40rem window, the
-// image box from there. Owner names stay on one line and nothing scrolls sideways.
+// 74.2 and 74.4: the 공식 링크 marks, made-up stand-ins at the owners' file ratios (the X about
+// 2400×2453, YouTube's icon with its clear space 43×37, the icon 27×20 inside). The X is 18px
+// tall, YouTube's icon 18px (its file box with the clear space about 33px), each at its ratio, the
+// X following the theme, the word beside each mark.
 const MARK_X = svg(2400, 2453, '<rect width="2400" height="2453" fill="#000"/>');
 const MARK_YT = svg(430, 370, '<rect x="80" y="85" width="270" height="200" fill="#f00"/>');
 const MARKS: Home['officialMarks'] = {
@@ -543,12 +536,79 @@ const MARKS: Home['officialMarks'] = {
   youtubeUrl: '/images/brand/youtube-000000000000.png',
 };
 
+/** The panel's content width at which it turns two columns (74.4, a container query). */
+const WIDE_FROM = 28 * 16;
+
+/** The 공식 링크 panel's layout: its columns, its lines, its link boxes and sideways overflow. */
+function measureLinks(page: Page) {
+  return page.getByRole('region', { name: '공식 링크' }).evaluate((root) => {
+    // A text that wraps has its text pieces on more than one line.
+    const wraps = (element: Element) => {
+      const tops: number[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) if (rect.width > 0) tops.push(rect.top);
+      }
+      return tops.length > 0 && Math.max(...tops) - Math.min(...tops) > 2;
+    };
+    const style = getComputedStyle(root);
+    const content =
+      root.clientWidth -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
+    const box = (element: Element | null) => element?.getBoundingClientRect();
+    const group = root.querySelector('dl > div');
+    const dt = box(group?.querySelector('dt') ?? null);
+    const dd = box(group?.querySelector('dd') ?? null);
+    const owner = root.querySelector('.home-links-owner');
+    const name = box(owner?.querySelector('.home-links-name') ?? null);
+    const link = box(owner?.querySelector('a') ?? null);
+    const marks = [...root.querySelectorAll<HTMLImageElement>('img')]
+      .filter((img) => img.getBoundingClientRect().width > 0)
+      .map((img) => {
+        const shown = img.getBoundingClientRect();
+        return { w: shown.width, h: shown.height, ratio: img.naturalWidth / img.naturalHeight };
+      });
+    return {
+      content,
+      // The country beside its owners (wide) or above them (narrow).
+      countryBeside: !!dt && !!dd && dt.right <= dd.left && dt.top < dd.bottom,
+      // The owner's name beside its links (wide) or above them (narrow).
+      nameBeside: !!name && !!link && name.right <= link.left + 8 && link.top < name.bottom,
+      wrapped: [...root.querySelectorAll('.home-links-name, a')]
+        .filter(wraps)
+        .map((each) => each.textContent),
+      heights: [...root.querySelectorAll('a')].map((a) => a.getBoundingClientRect().height),
+      ruleWidth: getComputedStyle(root.querySelector('dd') as Element).borderLeftWidth,
+      marks,
+      sideways: root.scrollWidth > root.clientWidth + 0.5,
+      // Links that run past the panel's content box (a row too long for it and not wrapping).
+      past: [...root.querySelectorAll('a')]
+        .filter(
+          (a) =>
+            a.getBoundingClientRect().right >
+            root.getBoundingClientRect().right - Number.parseFloat(style.paddingRight) + 0.5,
+        )
+        .map((a) => a.getAttribute('aria-label')),
+    };
+  });
+}
+
+/** How far the page scrolls sideways (a Chromium scrollbar hides up to 15px from scrollWidth). */
+async function pageSideways(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    window.scrollTo(9999, window.scrollY);
+    const x = window.scrollX;
+    window.scrollTo(0, window.scrollY);
+    return x;
+  });
+}
+
 for (const theme of THEMES) {
-  for (const [width, least] of [
-    [390, 44],
-    [1440, 32],
-  ] as const) {
-    test(`74 at ${width} in ${theme}: the official marks keep their ratio and targets`, async ({
+  for (const width of [320, 390, 1280, 1440, 1920]) {
+    test(`74.4 at ${width} in ${theme}: one line each, 44px links, the columns at 28rem`, async ({
       page,
     }) => {
       if (theme === 'dark') await applyDarkTheme(page);
@@ -562,44 +622,87 @@ for (const theme of THEMES) {
       await open(page, { ...home(8, 'none'), officialMarks: MARKS }, tactical(true));
       const panel = page.getByRole('region', { name: '공식 링크' });
       const x = panel.getByRole('link', { name: '블루 아카이브 X (새 탭)' }).first();
-      const youtube = panel.getByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' }).first();
       await expect(x.locator('img:visible')).toHaveCount(1);
       await expect(x.locator('img:visible')).toHaveAttribute(
         'src',
         theme === 'dark' ? (MARKS.xWhiteUrl ?? '') : (MARKS.xBlackUrl ?? ''),
       );
-      const measured = await panel.evaluate((root) => {
-        const shown = (img: HTMLImageElement) => {
-          const box = img.getBoundingClientRect();
-          return { w: box.width, h: box.height, ratio: img.naturalWidth / img.naturalHeight };
-        };
-        const marks = [...root.querySelectorAll<HTMLImageElement>('img')]
-          .filter((img) => img.getBoundingClientRect().width > 0)
-          .map(shown);
-        const links = [...root.querySelectorAll('a')].map((a) => a.getBoundingClientRect());
-        const names = [...root.querySelectorAll('.home-links-name')].map(
-          (name) => name.getBoundingClientRect().height,
-        );
-        return {
-          marks,
-          heights: links.map((box) => box.height),
-          widths: links.map((box) => box.width),
-          names,
-          sideways: root.scrollWidth > root.clientWidth + 0.5,
-        };
-      });
-      // Three X marks and two YouTube marks, each at its own ratio.
+      await expect(
+        panel.getByRole('link', { name: '블루 아카이브 유튜브 (새 탭)' }).first(),
+      ).toHaveText('유튜브');
+      const measured = await measureLinks(page);
+      // Three X marks and two YouTube marks, each at its own ratio and size.
       expect(measured.marks).toHaveLength(5);
       for (const mark of measured.marks) {
         expect(Math.abs(mark.w / mark.h - mark.ratio)).toBeLessThan(0.02);
-        expect([20, 37]).toContain(Math.round(mark.h));
+        expect([18, 33]).toContain(Math.round(mark.h));
       }
-      expect(measured.heights.every((height) => height >= least)).toBe(true);
-      expect(measured.widths.every((each) => each >= least)).toBe(true);
-      // 13px Bold at line-height 1.6: one line.
-      expect(measured.names.every((height) => height < 25)).toBe(true);
+      expect(measured.wrapped).toEqual([]);
+      expect(measured.heights).toHaveLength(8);
+      expect(measured.heights.every((height) => height >= 44)).toBe(true);
+      expect(measured.ruleWidth).toBe('2px');
       expect(measured.sideways).toBe(false);
-      await expect(youtube.locator('img')).toHaveAttribute('src', MARKS.youtubeUrl ?? '');
+      expect(measured.past).toEqual([]);
+      expect(await pageSideways(page)).toBe(0);
+      // 320, 390 and the right column at 1280 and 1440 are narrow, 1920's is wide.
+      const wide = measured.content >= WIDE_FROM;
+      expect(wide, `content ${measured.content}`).toBe(width === 1920);
+      expect(measured.countryBeside).toBe(wide);
+      expect(measured.nameBeside).toBe(wide);
     });
   }
 }
+
+// 74.4: at 320 a long row breaks between links, and the first link of every line, the wrapped
+// ones too, puts its mark under the owner's name.
+test('74.4 at 320: the first mark of every line lines up with the name', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 1000 });
+  await page.route('**/images/brand/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: route.request().url().includes('youtube') ? MARK_YT : MARK_X,
+    }),
+  );
+  await open(page, { ...home(8, 'none'), officialMarks: MARKS }, tactical(true));
+  const panel = page.getByRole('region', { name: '공식 링크' });
+  await expect(panel.locator('img:visible')).toHaveCount(5);
+  const owners = await panel.locator('.home-links-owner').evaluateAll((elements) =>
+    elements.map((owner) => {
+      const name = owner.querySelector('.home-links-name')?.getBoundingClientRect().left ?? NaN;
+      const lines = new Map<number, number>();
+      for (const link of owner.querySelectorAll('a')) {
+        const mark = [...link.querySelectorAll('img, svg')].find(
+          (each) => each.getBoundingClientRect().width > 0,
+        );
+        const top = Math.round(link.getBoundingClientRect().top);
+        if (mark && !lines.has(top)) lines.set(top, mark.getBoundingClientRect().left);
+      }
+      return { name, lines: [...lines.values()] };
+    }),
+  );
+  // The 한국 블루 아카이브 row (X, 유튜브, 넥슨 커뮤니티) does not fit on one line at 320.
+  expect(owners[0]?.lines.length ?? 0).toBeGreaterThan(1);
+  for (const owner of owners)
+    for (const left of owner.lines) expect(Math.abs(left - owner.name)).toBeLessThanOrEqual(1);
+});
+
+// 74.4: the switch is the panel's own width at 28rem, not the window's.
+test('74.4: the panel turns two columns at 28rem of its own width', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await open(page, home(8, 'none'), tactical(true));
+  const at = async (content: string) => {
+    await page.addStyleTag({
+      content: `.home-links { box-sizing: content-box; width: ${content}; justify-self: start; }`,
+    });
+    return measureLinks(page);
+  };
+  const narrow = await at('calc(28rem - 1px)');
+  expect(narrow.content).toBeCloseTo(WIDE_FROM - 1, 0);
+  expect(narrow.countryBeside).toBe(false);
+  expect(narrow.nameBeside).toBe(false);
+  const wide = await at('28rem');
+  expect(wide.content).toBeCloseTo(WIDE_FROM, 0);
+  expect(wide.countryBeside).toBe(true);
+  expect(wide.nameBeside).toBe(true);
+  expect(wide.wrapped).toEqual([]);
+});

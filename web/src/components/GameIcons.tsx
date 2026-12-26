@@ -2,6 +2,7 @@ import { type CSSProperties, createContext, type ReactNode, use, useEffect, useS
 import {
   type ArmorType,
   type BossAttackType,
+  type EventStageArmor,
   fetchIcons,
   type Icons,
   type Student,
@@ -12,6 +13,7 @@ import {
   BOSS_ATTACK_COLORS,
   BOSS_ATTACK_LABELS,
   ROLE_LABELS,
+  STAGE_ARMOR_COLORS,
   TERRAIN_LABELS,
   TYPE_COLORS,
 } from '../labels';
@@ -115,6 +117,11 @@ function TypeIcon({
 /** The defense icon in the color of the boss's armor (방어 타입, direction.md 64.1), or nothing. */
 export function BossArmorIcon({ armorType, size = 16 }: { armorType: ArmorType; size?: 16 | 20 }) {
   return <TypeIcon url={useIcons()?.type.defense} color={TYPE_COLORS[armorType]} size={size} />;
+}
+
+/** The defense icon in the color of a stage enemy's armour, 일반 in gray (90.8), or nothing. */
+export function StageArmorIcon({ armor }: { armor: EventStageArmor }) {
+  return <TypeIcon url={useIcons()?.type.defense} color={STAGE_ARMOR_COLORS[armor]} size={16} />;
 }
 
 /** The attack icon in the color of the boss's attack type (공격 타입, direction.md 64.2), or nothing. */

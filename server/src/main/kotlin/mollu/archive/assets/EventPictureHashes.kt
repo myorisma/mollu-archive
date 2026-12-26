@@ -221,16 +221,36 @@ object EventPictureHashes {
 
     /**
      * The home's event key art (spec 11.1 v1.207), by the SHA-256 of the WebP the upload makes
-     * ([EventMainPicture]), each with the address of the official Korean notice it was taken from (the
-     * row's source). Each file is fetched only after the user's OK; an event without one shows its main
-     * picture.
+     * ([EventMainPicture]), each with the address of the official notice it was taken from (the row's
+     * source): Korean, or Japan for an event not yet in Korea (spec 11.1 "Key art"). Each file is
+     * fetched only after the user's OK; an event without one shows its main picture.
      */
     val KEY_ART: Map<Int, KeyArtPin> =
         mapOf(
+            811 to
+                KeyArtPin(
+                    sha256 = "9f582e6b3aeb71a91b6f3695132854a58cabd666d69571bf006db8ae07cd6ce5",
+                    noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1053&thread=1862616",
+                ),
             848 to
                 KeyArtPin(
                     sha256 = "943ed73bda5c97c6088b486b05d6d3656300072339e2f2bf99828b89a09397fe",
                     noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952",
+                ),
+            858 to
+                KeyArtPin(
+                    sha256 = "ddc61b43564403c2f8f670d06447ab91d7c828f62d40f3a68df6ac6fe4f44f5e",
+                    noticeUrl = "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3536012",
+                ),
+            863 to
+                KeyArtPin(
+                    sha256 = "2bd7ac7992aeb9eefd70eba8aed8100fe530cceabac7907d0b1241d4c22a533c",
+                    noticeUrl = "https://bluearchive.jp/news/newsJump/702",
+                ),
+            866 to
+                KeyArtPin(
+                    sha256 = "6f08826e8292262164524904aae8ef256d4336e4fc93b71b01df650fb136d464",
+                    noticeUrl = "https://bluearchive.jp/news/newsJump/725",
                 ),
         )
 }

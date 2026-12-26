@@ -325,12 +325,12 @@ class ClassImageFillTest : BaseDataDbTest() {
                 "where kind = 'gacha'",
         )
 
-    /** Design standard 55: "Pick Up!" and "New" go up under ui/gacha/ and fill-ui-sprites records them. */
+    /** Design standard 55 and 103: "Pick Up!", "New" and 초회 go up under ui/gacha/ and fill-ui-sprites records them. */
     @Test
     fun `the gacha pictures are uploaded under ui-gacha and the sprite fill records them`() {
         gachaRows()
         val pictures =
-            listOf("pickup", "new").mapIndexed { index, code ->
+            listOf("pickup", "new", "first").mapIndexed { index, code ->
                 val bytes = TestPng.bytes(20 + index)
                 folder.resolve("$code.png").writeBytes(bytes)
                 ClassImageUpload.Picture(code, sha256(bytes))
@@ -343,12 +343,12 @@ class ClassImageFillTest : BaseDataDbTest() {
         )
         assertTrue(lines.last().contains("fill-ui-sprites"), lines.toString())
         val keys = store.list(AssetPrefixes.UI_GACHA)
-        assertEquals(2, keys.size, keys.toString())
-        assertTrue(keys.all { Regex("^ui/gacha/(pickup|new)-[0-9a-f]{12}\\.png$").matches(it) }, keys.toString())
+        assertEquals(3, keys.size, keys.toString())
+        assertTrue(keys.all { Regex("^ui/gacha/(pickup|new|first)-[0-9a-f]{12}\\.png$").matches(it) }, keys.toString())
 
         val result = filler.run(store, pictures, UiIconKind.GACHA)
 
-        assertEquals(listOf(0, 2), listOf(result.exitCode, result.copied), result.toString())
+        assertEquals(listOf(0, 3), listOf(result.exitCode, result.copied), result.toString())
         val rows =
             dsl
                 .selectFrom(UI_ICONS)
@@ -376,16 +376,17 @@ class ClassImageFillTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `the gacha pins are the two pictures, and both rows are in the migration`() {
+    fun `the gacha pins are the three pictures, and every row is in the migration`() {
         assertEquals(
             listOf(
                 "pickup" to "d20964142d2790e4fa5b2d4aa7267709f7feba9bb7c663afef3eae6e18567c58",
                 "new" to "da53995a3726462914581b27410c8c259eb104204fdbf3e744e3bb22f05e481b",
+                "first" to "de6e3143575ea609f3773f1ff1c5866716ecba7af380753b3b3087024287f9ea",
             ),
             ClassImageUpload.picturesOf(UiIconKind.GACHA).map { it.code to it.sha256 },
         )
         val rows = dsl.fetchValues("select code from ui_icons where kind = 'gacha'").toSet()
-        assertEquals(setOf("pickup", "new"), rows)
+        assertEquals(setOf("pickup", "new", "first"), rows)
         assertEquals(rows, UiIconKind.GACHA.codes.toSet())
     }
 

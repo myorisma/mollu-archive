@@ -114,8 +114,11 @@ const STUDENT_BOOK = /[\\/]student-book\.spec\.ts$/;
 /** The student detail: the 폼 swap's replace, Back to 학생부's scroll place, the picture fallbacks (68.2). */
 const STUDENT_DETAIL = /[\\/]student-detail\.spec\.ts$/;
 
-/** 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11). */
-const RECRUITMENT = /[\\/]recruitment\.spec\.ts$/;
+/**
+ * 내 모집 기록: the form's fields, radios and the delete dialog in WebKit too (direction.md 63.11),
+ * and the 초회 mark's place (103).
+ */
+const RECRUITMENT = /[\\/]recruitment(-first-copy)?\.spec\.ts$/;
 
 /** Signing up, 내 정보 and logging out. */
 const ACCOUNT = /[\\/]account\.spec\.ts$/;
@@ -153,11 +156,17 @@ const TAG_COLOURS = /[\\/]tag-colours\.spec\.ts$/;
 /** The 업데이트 kind tag of the news (direction.md 69): one line beside the date, in WebKit too. */
 const NEWS_TAG = /[\\/]news-update-tag\.spec\.ts$/;
 
-/** 이벤트 스토리 (direction.md 90): the event page's owned and 미보유 bonus lists in WebKit too. */
-const EVENTS = /[\\/]events\.spec\.ts$/;
+/**
+ * 이벤트 스토리 (direction.md 90): the event page's owned and 미보유 bonus lists in WebKit too, and
+ * its stage panel (90.9), whose kept row place matters where there is no scroll anchoring (Safari).
+ */
+const EVENTS = /[\\/]event(s|-page)\.spec\.ts$/;
 
 /** 쿠폰 (direction.md 89): a code's line at 320 differs in WebKit, whose glyphs run wider. */
 const COUPONS = /[\\/]coupons\.spec\.ts$/;
+
+/** The 총력전·대결전 kind word (direction.md 88.7): one line in its ink, in WebKit too. */
+const KIND_WORD = /[\\/]kind-word\.spec\.ts$/;
 
 /** 보스 스킬 (direction.md 88.6): a description wraps by the engine's own line breaking. */
 const BOSS_SKILLS = /[\\/]raid-skills\.spec\.ts$/;
@@ -224,6 +233,7 @@ export default defineConfig({
         TAG_COLOURS,
         NEWS_TAG,
         COUPONS,
+        KIND_WORD,
         EVENTS,
         BOSS_SKILLS,
         RAID_DATES,

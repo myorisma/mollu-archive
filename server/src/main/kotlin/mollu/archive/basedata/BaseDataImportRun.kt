@@ -43,7 +43,35 @@ internal class BaseDataImportRun(
         importOfficialLines()
         importBirthdays()
         importDetails()
+        importEnemyStats()
         importBossSkills()
+        importRewards()
+    }
+
+    /**
+     * Last: the boss page's rewards (spec 4.1 "점수 보상", "Reward pictures and 순위 보상"), after the
+     * bosses and seasons they point at. Each part a file or list could not give keeps its stored rows,
+     * and so does each season or boss this run does not give.
+     * While `game_text_hidden` `rewards` is on, no name is written and every stored one is deleted.
+     */
+    private fun importRewards() {
+        val rewards = data.rewards
+        tables.replaceRewardItems(if (tables.rewardsHidden()) null else rewards.names)
+        rewards.scoreTiers?.let { tiers ->
+            val ids = tables.seasonIdsByKey()
+            tables.replaceScoreRewards(tiers.mapNotNull { (key, list) -> ids[key]?.let { it to list } }.toMap())
+        }
+        rewards.trophies?.let { trophies ->
+            val keys = tables.bossKeysByExternalId()
+            tables.replaceBossTrophies(
+                data.bosses.items
+                    .mapNotNull { keys[it.externalId] }
+                    .toSet(),
+                trophies.mapNotNull { t ->
+                    keys[t.raidId]?.let { StoredTrophy(it, t.terrain, t.grade, t.furnitureId) }
+                },
+            )
+        }
     }
 
     /**
@@ -749,6 +777,25 @@ internal class BaseDataImportRun(
         log.info(
             "Student detail: {} students, detail {}, school {}, adaptations {}, favor_alts {}; equipment tiers {}, gifts {}",
             *tables.detailSummary().toTypedArray(),
+        )
+    }
+
+    /**
+     * Last: the raid enemies' stats (spec 11.2 "Enemy stats from SchaleDB"). Without a usable
+     * enemies file the stored rows stay; the problem is in the run details and the log. While
+     * `game_text_hidden` `enemy_names` is on, every stored name is cleared and none written (spec 11.1).
+     */
+    private fun importEnemyStats() {
+        val namesHidden = tables.enemyNamesHidden()
+        if (namesHidden) tables.clearEnemyNames()
+        val stats = data.enemyStats ?: return
+        tables.replaceEnemyStats(stats, withNames = !namesHidden)
+        log.info(
+            "Enemy stats: {} enemies ({} listed but missing or unreadable), {} raid enemy rows, {} extra stats",
+            stats.enemies.size,
+            stats.droppedEnemies,
+            stats.raidEnemies.size,
+            stats.extraStats.size,
         )
     }
 

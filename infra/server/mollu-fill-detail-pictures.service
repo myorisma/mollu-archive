@@ -37,7 +37,7 @@ LogsDirectory=mollu-copy
 LogsDirectoryMode=0750
 Environment=LOGGING_FILE_NAME=/var/log/mollu-copy/detail-pictures.log
 ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/mollu/current.jar fill-detail-pictures
-# Six lists and one read per picture (about 1,000 at most) of the bucket.
+# Eleven lists and one read per picture (about 1,200 at most) of the bucket.
 TimeoutStartSec=15min
 NoNewPrivileges=yes
 PrivateTmp=yes

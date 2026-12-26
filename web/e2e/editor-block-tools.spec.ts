@@ -731,10 +731,17 @@ for (const width of [390, 320]) {
     );
     expect(Math.max(...heights)).toBeLessThanOrEqual(Math.min(...heights) + 1);
     // Each label holds its word, and the row ends inside the window (the plate's lean is no overflow).
+    // By the word's text box: Firefox reports extra scrollWidth with the word inside its part.
     const cut = await labels.evaluateAll((all) =>
-      all.map((each) => each.scrollWidth - each.clientWidth),
+      all.map((each) => {
+        const range = document.createRange();
+        range.selectNodeContents(each);
+        const words = range.getBoundingClientRect();
+        const part = each.getBoundingClientRect();
+        return Math.max(part.left - words.left, words.right - part.right);
+      }),
     );
-    expect(Math.max(...cut)).toBeLessThanOrEqual(0);
+    expect(Math.max(...cut)).toBeLessThanOrEqual(0.5);
     const end = await box(labels.last());
     expect(end.x + end.width).toBeLessThanOrEqual(width);
     const field = page.locator('.timing-value-box');

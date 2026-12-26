@@ -25,18 +25,20 @@ import { GoHome, VisitorGuide } from '../components/Guards';
 import { IgField, IgTextArea } from '../components/IgField';
 import { InlineHelp } from '../components/InlineHelp';
 import { BannerPicker } from '../components/recruitment/BannerPicker';
+import { FirstMark } from '../components/recruitment/FirstMark';
 import { GuideLink } from '../components/recruitment/GuideLink';
 import {
   ChipFace,
   Dotted,
-  EventBand,
+  EventLine,
   ResultTags,
   ScopeLabel,
   StackChange,
   scopeClass,
 } from '../components/recruitment/RecordParts';
 import { StackGauge } from '../components/recruitment/StackGauge';
-import { StarPicks } from '../components/recruitment/StarPicks';
+import { NewSticker, StarPicks } from '../components/recruitment/StarPicks';
+import { StudentPortrait } from '../components/StudentPortrait';
 import { Tag } from '../components/Tag';
 import { useToast } from '../components/Toast';
 import { TogglePlate } from '../components/TogglePlate';
@@ -46,6 +48,7 @@ import {
   bannerLabel,
   bannerStack,
   digitsOnly,
+  exchangeTiles,
   type FieldError,
   type FieldName,
   type FormStudent,
@@ -133,8 +136,8 @@ type Context = {
   keptId: (studentId: number) => number;
   /** Every recorded banner by ID, for the names in the prefill line and the warnings. */
   banners: Map<number, RecruitmentBanner>;
-  /** The old rule's exchanged students by period ID (72.6). */
-  exchanges: Map<number, string[]>;
+  /** The old rule's exchanged students by period ID, with 초회 and New (72.6). */
+  exchanges: Map<number, ReturnType<typeof exchangeTiles>>;
   /** 천장 결과 자동 계산 (63.7). */
   pityAuto: boolean;
   /** New 학생을 내 학생에 (72.6). */
@@ -149,8 +152,8 @@ export type AskState = { ask?: { studentIds: number[]; recruitedOn: string } };
 const KST = 9 * 60 * 60 * 1000;
 const kstDay = (at: number) => new Date(at + KST).toISOString().slice(0, 10);
 
-/** 모집한 날 of an added New student: the banner's Korean start, not after today (plan 7.2). */
-function recruitedOnOf(banner: RecruitmentBanner): string {
+/** 모집한 날 of an added New student: the banner's (or period's) Korean start, not after today (plan 7.2). */
+export function recruitedOnOf(banner: Pick<RecruitmentBanner, 'startsAt'>): string {
   const start = kstDay(Date.parse(banner.startsAt));
   const today = kstDay(Date.now());
   // ISO dates order as text: the earlier of the two.
@@ -214,7 +217,7 @@ function RecruitmentForm({ bannerId }: { bannerId: number | null }) {
           exchanges: new Map(
             list.periods.flatMap((period) =>
               period.exchanges
-                ? [[period.id, period.exchanges.students.map((each) => each.name)] as const]
+                ? [[period.id, exchangeTiles({ ...period, exchanges: period.exchanges })] as const]
                 : [],
             ),
           ),
@@ -726,7 +729,7 @@ function ChosenBanner({
         <span className="rr-pick-name" title={name}>
           {name}
         </span>
-        <EventBand banner={banner} />
+        <EventLine banner={banner} />
         <span className="rr-pick-meta">
           <Dotted
             parts={[
@@ -1148,8 +1151,12 @@ function StarPart({
                 before.students,
                 studentId,
                 kindOf(studentId, pickupIds, otherPickupIds),
-                // New by default when the student is not in 내 학생 (old-rule plan 7.3).
-                !context.owned.has(studentId),
+                // New by default when the student is not in 내 학생 (old-rule plan 7.3), and not when
+                // an exchange of the period already marks it (plan 12.1 "the other way round").
+                !context.owned.has(studentId) &&
+                  !(context.exchanges.get(page.banner.periodId) ?? []).some(
+                    (tile) => tile.id === studentId && tile.isNew,
+                  ),
               ),
             }))
           }
@@ -1272,18 +1279,37 @@ function SettingsPart({
         )}
         {old && (
           <div className="rr-old-rule has-help">
-            {exchanged.map((name, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
-              <span key={index} className="rr-exchange-chip">
-                천장 교환: {name}
-              </span>
-            ))}
             <span className="rr-quiet">11월 10일 이전 규칙</span>
             <InlineHelp
               label="11월 10일 이전 규칙"
               {...oldRule(pickupNames(page.banner))}
               more={MORE}
             />
+            {/* Shown only: exchanges are set in the list, where the cap counts saved pulls (72.6). */}
+            {exchanged.length > 0 && (
+              <ul className="rr-exchange-list" aria-label={`천장 교환 ${exchanged.length}명`}>
+                {exchanged.map((tile, index) => {
+                  const student = context.students.get(tile.id);
+                  return (
+                    <StudentPortrait
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the same student may be exchanged twice
+                      key={index}
+                      name={student?.name ?? '알 수 없는 학생'}
+                      collectionUrl={student?.collectionUrl}
+                      imageUrl={student?.imageUrl}
+                      size="list"
+                      sticker={
+                        <>
+                          {tile.isNew && <NewSticker />}
+                          {tile.isNew && <span className="visually-hidden">New</span>}
+                          {tile.isFirst && <FirstMark />}
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            )}
           </div>
         )}
       </div>
@@ -1694,7 +1720,7 @@ function Summary({
   const actions = (
     <>
       {asked && asked.studentIds.length > 0 && (
-        <AddConfirm asked={asked} context={context} onAnswered={onAnswered} />
+        <AddConfirm asked={asked} students={context.students} onAnswered={onAnswered} />
       )}
       {dropped > 0 && <p className="rr-dropped">고른 학생 {dropped}명은 저장되지 않아요</p>}
       <p className="rr-actions">
@@ -1739,7 +1765,7 @@ function Summary({
           <span className="rr-pick-name" title={name}>
             {name}
           </span>
-          <EventBand banner={banner} small />
+          <EventLine banner={banner} />
           <span className="rr-pick-meta rr-nowrap">
             {periodText(banner.startsAt, banner.endsAt)}
           </span>
@@ -1870,15 +1896,18 @@ function DeleteRecord({
  * The add-to-내 학생 confirmation (direction.md 72.7; old-rule plan 7.3), in the save area after a
  * save with New students to offer: 추가 (★3, the banner's start) with the box that turns 바로 추가
  * on, or 건너뛰기. The server marked them offered at the save, so the question never comes back.
+ * [skipScope] names where it is not asked again: this record, or the list's period.
  */
-function AddConfirm({
+export function AddConfirm({
   asked,
-  context,
+  students,
   onAnswered,
+  skipScope = '이 기록',
 }: {
   asked: NonNullable<AskState['ask']>;
-  context: Context;
-  onAnswered: () => void;
+  students: ReadonlyMap<number, Student>;
+  onAnswered: (added: boolean) => void;
+  skipScope?: '이 기록' | '이 기간';
 }) {
   const id = useId();
   const add = useGameButton('final', { small: true });
@@ -1906,7 +1935,9 @@ function AddConfirm({
         toast('error', `설정을 바로 추가로 바꾸지 못했습니다.${httpText(error)}`);
       }
     }
-    onAnswered();
+    // A box that stays open (a student saved meanwhile) keeps a live 추가.
+    setSending(false);
+    onAnswered(true);
   }
   return (
     // biome-ignore lint/a11y/useSemanticElements: the question reads as a paragraph, not a legend
@@ -1916,7 +1947,7 @@ function AddConfirm({
       </p>
       <ul className="rr-ask-faces">
         {studentIds.map((studentId) => {
-          const student = context.students.get(studentId);
+          const student = students.get(studentId);
           return (
             <li key={studentId}>
               <ChipFace url={student?.imageUrl} size={40} />
@@ -1926,31 +1957,36 @@ function AddConfirm({
         })}
       </ul>
       <div className="rr-ask-actions">
-        <div className="rr-ask-add">
-          <button
-            type="button"
-            className={add.className}
-            style={add.style}
-            aria-disabled={sending || undefined}
-            onClick={onAdd}
-          >
-            추가
-          </button>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={always}
-              onChange={(event) => setAlways(event.target.checked)}
-            />
-            <span>앞으로 모든 모집 기록에서 묻지 않고 바로 추가</span>
-          </label>
-          <span className="rr-ask-note">설정에서 다시 바꿀 수 있어요</span>
-        </div>
-        <button type="button" className={skip.className} style={skip.style} onClick={onAnswered}>
+        <button
+          type="button"
+          className={add.className}
+          style={add.style}
+          aria-disabled={sending || undefined}
+          onClick={onAdd}
+        >
+          추가
+        </button>
+        <button
+          type="button"
+          className={skip.className}
+          style={skip.style}
+          onClick={() => onAnswered(false)}
+        >
           건너뛰기
         </button>
       </div>
-      <p className="hint">건너뛰면 이 기록에서는 다시 묻지 않아요.</p>
+      <div className="rr-ask-auto">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={always}
+            onChange={(event) => setAlways(event.target.checked)}
+          />
+          <span>앞으로 모든 모집 기록에서 묻지 않고 바로 추가</span>
+        </label>
+        <span className="rr-ask-note">설정에서 다시 바꿀 수 있어요</span>
+      </div>
+      <p className="hint">건너뛰면 {skipScope}에서는 다시 묻지 않아요.</p>
     </div>
   );
 }

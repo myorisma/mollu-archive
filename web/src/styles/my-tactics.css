@@ -537,8 +537,8 @@
 /* 390: the boss gets a band of its own on top, in the flow (a full party leaves no room beside the
    words): the whole picture across the card, a little shorter than the picture and cropped around
    the face's height. The words and the party follow. The scale is not used here. A 미래시 card
-   goes by its column instead (52.1), so these window rules leave it alone (:where keeps the
-   selectors' weight). */
+   goes by its column instead (52.1), and a 보스 정보 card keeps its 7.5rem band (88.12), so these
+   window rules leave both alone (:where keeps the selectors' weight). */
 @media (width < 40rem) {
   .mine-item {
     --card-h: auto;
@@ -548,7 +548,7 @@
     padding: 0 var(--space-3) var(--space-2) var(--space-4);
   }
 
-  .ig-art:where(:not(.future-card *)) {
+  .ig-art:where(:not(.future-card *, .boss-card-band *)) {
     position: relative;
     inset: auto;
     display: block;
@@ -558,14 +558,14 @@
     mask-image: linear-gradient(to bottom, #000 80%, transparent);
   }
 
-  .ig-boss:where(:not(.future-card *)) {
+  .ig-boss:where(:not(.future-card *, .boss-card-band *)) {
     top: clamp(-29%, 50% - var(--fy) * 1.29%, 0%);
     left: 0;
     width: 100%;
     height: auto;
   }
 
-  .ig-none:where(:not(.future-card *)) {
+  .ig-none:where(:not(.future-card *, .boss-card-band *)) {
     /* At the top of the band, above the strip's fade, so the longest name fits (direction.md 5.8). */
     top: 1.25rem;
     right: var(--space-4);

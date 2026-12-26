@@ -1,5 +1,5 @@
 import type { MyStudent } from './api';
-import { offReason, type SpecForm, withStar } from './myStudents';
+import { type SpecForm, withStar } from './myStudents';
 import { objectOf } from './tactic/particles';
 
 // 내 학생's selection mode and compact popup (direction.md 84.4, 84.5): the picks, the words and
@@ -67,17 +67,8 @@ export function starPress(form: SpecForm, star: number): SpecForm {
   return withWeaponLevel(form, withStar(form, String(star)));
 }
 
-/** The nth blue star pressed (only at ★5): 전무 ★n; the set one lowers by one, ★1 clears. */
+/** The nth blue star pressed: ★5 and 전무 ★n; the set one lowers by one, ★1 clears. */
 export function weaponPress(form: SpecForm, weapon: number): SpecForm {
-  if (!atFive(form)) return form;
   const next = weaponOf(form) === weapon ? weapon - 1 : weapon;
   return withWeaponLevel(form, { ...form, star: next === 0 ? '5' : `w${next}` });
-}
-
-/** Why 전무 레벨 is off in the popup: under ★5, or 전무 without a star. */
-export function weaponOff(form: SpecForm): string | null {
-  return (
-    offReason(form, 'weaponLevel', true) ??
-    (weaponOf(form) === 0 ? '전무 ★1부터 입력할 수 있습니다.' : null)
-  );
 }

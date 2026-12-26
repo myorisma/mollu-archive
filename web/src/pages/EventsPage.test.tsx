@@ -36,6 +36,14 @@ const JAPAN_ONLY: EventItem = {
   name: '가짜 원정',
   runs: [{ runType: 'first', global: null, jp: span('2026-10-01T02:00:00Z') }],
 };
+const PERMANENT: EventItem = {
+  eventId: 803,
+  name: '가짜 상설',
+  runs: [
+    { runType: 'first', global: span('2025-03-01T02:00:00Z', '2025-03-15T02:00:00Z') },
+    { runType: 'permanent', global: span('2026-11-01T02:00:00Z') },
+  ],
+};
 const PAST = (index: number): EventItem => ({
   eventId: 700 + index,
   name: `지난 가짜 이벤트 ${index}`,
@@ -68,7 +76,12 @@ const cards = (name: string) => within(section(name)).getAllByRole('listitem');
 describe('the list (90.1)', () => {
   it('shows its title with the beta tag, and the cards in three sections', async () => {
     openAt('/stories/events');
-    const events = [RUNNING, JAPAN_ONLY, ...Array.from({ length: 13 }, (_, i) => PAST(i + 1))];
+    const events = [
+      RUNNING,
+      JAPAN_ONLY,
+      PERMANENT,
+      ...Array.from({ length: 13 }, (_, i) => PAST(i + 1)),
+    ];
     stubFetch({ '/api/v1/events': () => Response.json({ events }) });
     render(<App />);
 
@@ -83,7 +96,7 @@ describe('the list (90.1)', () => {
         .map((h) => h.textContent),
     ).toEqual(['진행 중', '예정', '지난 이벤트']);
 
-    // The lone running card: its name on two lines, its period, a link to its page.
+    // The lone running card keeps its layout: its name on two lines, a link to its page, no date.
     const now = cards('진행 중');
     expect(now).toHaveLength(1);
     expect(section('진행 중').querySelector('.ev-grid.is-lone')).not.toBeNull();
@@ -91,23 +104,33 @@ describe('the list (90.1)', () => {
       '가짜 축제',
       '~첫눈의 약속~',
     ]);
-    expect(now[0].textContent).toContain('12월 3일 ~ 12월 17일');
+    expect(now[0].textContent).toBe('가짜 축제~첫눈의 약속~');
     expect(within(now[0]).getByRole('link').getAttribute('href')).toBe('/stories/events/801');
 
-    // Not in Korea yet: 예정 with its Japan start; the fallback card stands in for no picture.
+    // Not in Korea yet: only the 예정 tag, no Japan date; the fallback card stands in for no picture.
     const soon = cards('예정')[0];
-    expect(soon.textContent).toContain('예정');
-    expect(soon.textContent).toContain('일본 10월 1일 시작');
+    expect(soon.querySelector('.ev-card-text')?.textContent).toBe('가짜 원정예정');
     expect(soon.querySelector('.ev-fallback')?.getAttribute('aria-hidden')).toBe('true');
 
-    // 지난 이벤트: 12, then 더 보기 adds the rest. A rerun says 복각; no card says 신규.
+    // 지난 이벤트: 12, then 더 보기 adds the rest. No date, 복각, 예상 or 신규 on any card.
+    // Permanently open: in 지난 이벤트 by its last run (2025-03), with 상시 개방.
     expect(cards('지난 이벤트')).toHaveLength(12);
-    expect(cards('지난 이벤트')[0].textContent).toContain('복각');
-    expect(main.textContent).not.toContain('신규');
+    const text = (card: HTMLElement) => card.querySelector('.ev-card-text')?.textContent;
+    expect(text(cards('지난 이벤트')[0])).toBe('가짜 상설상시 개방');
+    expect(text(cards('지난 이벤트')[1])).toBe('지난 가짜 이벤트 13');
+    const sections = [...main.querySelectorAll('.ev-section')].map((each) => each.textContent);
+    for (const word of ['복각', '예상', '신규', '월', '일본'])
+      expect(sections.join('')).not.toContain(word);
+
+    // The page help names no source (90.1).
+    fireEvent.click(within(main).getByRole('button', { name: '이벤트 스토리 도움말' }));
+    expect(within(main).getByRole('note').textContent).toBe(
+      '한국 서버 목록이 없는 재화는 일본 서버 목록에서 한국에 나온 학생만 보여 줘요.',
+    );
     await act(async () => {
       fireEvent.click(within(main).getByRole('button', { name: '더 보기' }));
     });
-    expect(cards('지난 이벤트')).toHaveLength(13);
+    expect(cards('지난 이벤트')).toHaveLength(14);
     expect(within(main).queryByRole('button', { name: '더 보기' })).toBeNull();
     // The button is gone: the focus goes to the first card it brought (59.1), not to the body.
     expect(document.activeElement).toBe(within(cards('지난 이벤트')[12]).getByRole('link'));
@@ -115,6 +138,27 @@ describe('the list (90.1)', () => {
     const treasure = within(main).getByRole('link', { name: '보물찾기 시뮬레이터' });
     expect(treasure.classList.contains('text-action')).toBe(true);
     expect(treasure.getAttribute('href')).toBe('/stories/events/861/treasure');
+  });
+
+  it('shows the banner on a card, else the key art, else the name card (90.1)', async () => {
+    openAt('/stories/events');
+    const keyArtUrl = '/images/events/key-art/801.webp';
+    const events = [
+      { ...PAST(3), keyArtUrl, bannerUrl: '/images/events/banner/703.webp' },
+      { ...PAST(2), keyArtUrl },
+      PAST(1),
+    ];
+    stubFetch({ '/api/v1/events': () => Response.json({ events }) });
+    render(<App />);
+    await screen.findByRole('region', { name: '지난 이벤트' });
+    const [both, keyArtOnly, neither] = cards('지난 이벤트');
+    const picture = (card: HTMLElement) => card.querySelector('img')?.getAttribute('src');
+    expect(picture(both)).toBe('/images/events/banner/703.webp');
+    expect(picture(keyArtOnly)).toBe(keyArtUrl);
+    expect(neither.querySelector('.ev-fallback')).not.toBeNull();
+    // A banner that fails gives way to the key art.
+    fireEvent.error(both.querySelector('img') as HTMLImageElement);
+    expect(picture(both)).toBe(keyArtUrl);
   });
 
   it('says so when there are no events, and offers 다시 불러오기 on a failure', async () => {
@@ -173,6 +217,9 @@ const DETAIL: EventDetail = {
       students: [{ studentId: 3, bonusBp: 1250 }],
     },
   ],
+  pickups: [],
+  stages: [],
+  rerunDiffers: false,
 };
 
 const STUDENTS = {
@@ -184,7 +231,22 @@ const STUDENTS = {
 };
 
 describe('the event page (90.2, 90.3)', () => {
-  it('shows the head, then each currency with a bonus list and its source line', async () => {
+  it('keeps the key art first in the head, then the banner', async () => {
+    openAt('/stories/events/801');
+    const keyArtUrl = '/images/events/key-art/801.webp';
+    stubFetch({
+      '/api/v1/events/801': () => Response.json({ ...DETAIL, keyArtUrl }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    const picture = () => document.querySelector('.ev-head > .ev-art > img') as HTMLImageElement;
+    expect(picture().getAttribute('src')).toBe(keyArtUrl);
+    fireEvent.error(picture());
+    expect(picture().getAttribute('src')).toBe(RUNNING.bannerUrl);
+  });
+
+  it('shows the head, then each currency with a bonus list and no source line', async () => {
     openAt('/stories/events/801');
     stubFetch({
       '/api/v1/events/801': () => Response.json(DETAIL),
@@ -204,16 +266,23 @@ describe('the event page (90.2, 90.3)', () => {
     const runs = [...main.querySelectorAll('.ev-runs li')].map((li) => li.textContent);
     expect(runs).toEqual(['2024년 3월 5일 ~ 3월 19일', '복각2026년 12월 3일 ~ 12월 17일']);
 
-    // The empty currency is not drawn; the others keep their "재화 n" by order.
+    // One h2 per block (90.8): no pickups, so no 픽업 학생; 스테이지 keeps its h2 with one line.
     expect(
       within(main)
         .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(['보너스 학생', '스테이지']);
+    expect(main.textContent).toContain('이 이벤트의 스테이지 정보가 아직 없어요.');
+    // The empty currency is not drawn; the others keep their "재화 n" by order, each an h3.
+    expect(
+      within(main)
+        .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
     ).toEqual(['재화 1', '가짜 재화']);
     // Cut with "…" on a narrow page: the whole heading, the fallback too, is in its title.
     expect(
       within(main)
-        .getAllByRole('heading', { level: 2 })
+        .getAllByRole('heading', { level: 3 })
         .map((h) => h.getAttribute('title')),
     ).toEqual(['재화 1', '가짜 재화']);
     const first = screen.getByRole('region', { name: '재화 1' });
@@ -222,11 +291,12 @@ describe('the event page (90.2, 90.3)', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual(['두리+20%', '하나+10%']);
-    expect(first.textContent).toContain('SchaleDB 자료, 일본 서버 목록 기준');
     const named = screen.getByRole('region', { name: '가짜 재화' });
     // A student the list lacks: "학생 {ID}".
     expect(named.textContent).toContain('학생 3+12.5%');
-    expect(named.textContent).toContain('SchaleDB 자료, 한국 서버 기준');
+    // No source line and no SchaleDB name on the event page (90.1); 참고 자료 carries the credit.
+    expect(main.textContent).not.toContain('SchaleDB');
+    expect(main.querySelector('.ev-source')).toBeNull();
   });
 
   it('reloads after a failure and keeps the focus on the h1', async () => {
@@ -308,6 +378,255 @@ describe('the event page (90.2, 90.3)', () => {
     expect(await screen.findByText('없는 주소라 홈으로 왔어요')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
   });
+  it('gives each rate its step tag (90.8): 1–3 soft, 4–5 solid, the number always in words', async () => {
+    openAt('/stories/events/801');
+    const rates = [1000, 1200, 1500, 2000, 2200, 2500, 3000, 5000, 1750, 800];
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          currencies: [
+            {
+              ...DETAIL.currencies[0],
+              students: rates.map((bonusBp, index) => ({ studentId: 100 + index, bonusBp })),
+            },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '가짜 축제' });
+    const tags = [
+      ...screen.getByRole('region', { name: '재화 1' }).querySelectorAll('.ev-bonus'),
+    ].map(
+      (bonus) =>
+        `${bonus.textContent} ${bonus.className.replace('ev-bonus ', '')} ${bonus.firstElementChild?.className}`,
+    );
+    expect(tags).toEqual([
+      '+50% is-step-5 plate-tag is-regular is-solid is-s is-plain',
+      '+30% is-step-5 plate-tag is-regular is-solid is-s is-plain',
+      '+25% is-step-4 plate-tag is-regular is-solid is-s is-plain',
+      '+22% is-step-3 plate-tag is-regular is-soft is-s is-plain',
+      '+20% is-step-3 plate-tag is-regular is-soft is-s is-plain',
+      // Another rate takes the nearest lower step, one under 10% step 1.
+      '+17.5% is-step-2 plate-tag is-regular is-soft is-s is-plain',
+      '+15% is-step-2 plate-tag is-regular is-soft is-s is-plain',
+      '+12% is-step-1 plate-tag is-muted is-soft is-s is-plain',
+      '+10% is-step-1 plate-tag is-muted is-soft is-s is-plain',
+      '+8% is-step-1 plate-tag is-muted is-soft is-s is-plain',
+    ]);
+  });
+
+  it('shows 픽업 학생 in the head: one panel per run when they differ, 예상 for a forecast (90.8)', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          runs: [
+            ...DETAIL.runs,
+            { runType: 'permanent', global: null, jp: span('2027-01-01T02:00:00Z') },
+          ],
+          pickups: [
+            { runType: 'first', state: 'confirmed', studentIds: [1] },
+            { runType: 'rerun', state: 'confirmed', studentIds: [2, 9] },
+            { runType: 'permanent', state: 'forecast', studentIds: [1] },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '픽업 학생' });
+    // In the head, before 보너스 학생.
+    expect(region.closest('.ev-head')).toBeTruthy();
+    const runs = [...region.querySelectorAll('.ev-pickup-run')];
+    expect(runs.map((run) => run.querySelector('.ev-pickup-line')?.textContent)).toEqual([
+      '2024년 3월 5일 ~ 3월 19일',
+      '복각2026년 12월 3일 ~ 12월 17일',
+      '예상일본 서버 기준',
+    ]);
+    expect(runs.map((run) => run.querySelectorAll('.portrait-name').length)).toEqual([1, 2, 1]);
+    // The band says the run: 신규 on the first, 복각 on the rerun; a student the list lacks is 학생 {ID}.
+    expect(runs[0].textContent).toContain('신규');
+    expect(runs[1].textContent).toContain('복각');
+    expect(runs[1].textContent).toContain('학생 9');
+  });
+
+  it('draws one panel without dates when every run has the same students, none without pickups', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          pickups: [
+            { runType: 'first', state: 'confirmed', studentIds: [1, 2] },
+            { runType: 'rerun', state: 'confirmed', studentIds: [2, 1] },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '픽업 학생' });
+    expect(region.querySelectorAll('.ev-pickup-run').length).toBe(1);
+    expect(region.querySelector('.ev-pickup-line')).toBeNull();
+  });
+
+  it('lists 퀘스트 rows and 챌린지 cards with their facts, the 도전과제 goal and the 챌린지 ★ (90.8)', async () => {
+    openAt('/stories/events/801');
+    const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+      stageId: (kind === 'quest' ? 100 : 200) + number,
+      kind,
+      mark: null,
+      number,
+      name,
+      level: 23,
+      terrain: 'outdoor',
+      armorTypes: ['light'],
+      seconds: 75,
+      turns: null,
+      starSeconds: null,
+      ...more,
+    });
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          stages: [
+            stage('quest', 1, '가짜 퀘스트 하나'),
+            stage('quest', 2, '가짜 퀘스트 둘', {
+              armorTypes: ['heavy', 'light'],
+              seconds: 360,
+              turns: 3,
+            }),
+            stage('quest', 3, null),
+            stage('challenge', 1, '가짜 챌린지', { seconds: null }),
+            stage('challenge', 2, null, { starSeconds: 180 }),
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['퀘스트 3개', '챌린지 2개']);
+    const rows = [...region.querySelectorAll('.ev-stage')];
+    expect(rows.map((row) => row.querySelector('.ev-stage-name')?.textContent)).toEqual([
+      '가짜 퀘스트 하나',
+      '가짜 퀘스트 둘',
+      // Taken down: the number name, muted, with no title.
+      '퀘스트 3',
+    ]);
+    expect(rows[0].querySelector('.ev-stage-name')?.getAttribute('title')).toBe('가짜 퀘스트 하나');
+    expect(rows[2].querySelector('.ev-stage-name')?.classList.contains('is-number')).toBe(true);
+    expect(rows[2].querySelector('.ev-stage-name')?.hasAttribute('title')).toBe(false);
+    // Read as "도전과제: 360초, 3턴", the shown 「도전과제」 hidden from the reader; no ★ on a 퀘스트.
+    expect(rows[1].querySelector('.ev-facts')?.textContent).toBe(
+      '레벨 Lv.23지형 야외적 방어 타입 중장적 방어 타입 경장도전과제: 도전과제\u00a0360초, 3턴',
+    );
+    expect(rows.some((row) => row.textContent?.includes('★'))).toBe(false);
+    const cards = [...region.querySelectorAll('.ev-challenge')];
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 4 })
+        .map((h) => h.textContent),
+    ).toEqual(['가짜 챌린지', '챌린지 2']);
+    // A challenge without a goal shows none; no guide picked yet.
+    expect(cards[0].querySelector('.ev-goal')).toBeNull();
+    expect(cards[0].textContent).toContain('아직 고른 공략 영상이 없어요.');
+    // The ★ time at the card head end, read as "별 조건: 180초"; none without starSeconds.
+    expect(cards[0].querySelector('.ev-head-star')).toBeNull();
+    const star = cards[1].querySelector('.ev-challenge-head > .ev-head-star');
+    expect(star?.textContent).toBe('별 조건: ★\u00a0180초');
+    expect(star?.querySelector('[aria-hidden="true"]')?.textContent).toBe('★\u00a0');
+  });
+
+  it('boxes 「Ex」 and 「필드」, names 일반 armour, and shows no armour for a stage with none (90.8)', async () => {
+    openAt('/stories/events/801');
+    const challenge = (stageId: number, more = {}) => ({
+      stageId,
+      kind: 'challenge',
+      mark: null,
+      number: 1,
+      name: null,
+      level: 23,
+      terrain: 'outdoor',
+      armorTypes: ['light'],
+      seconds: null,
+      turns: null,
+      starSeconds: null,
+      ...more,
+    });
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          // In the order the server sends: numbers, Ex, then the field stages in file order.
+          stages: [
+            challenge(201, { armorTypes: ['normal', 'light'], seconds: 90 }),
+            challenge(202, { number: 2, armorTypes: [] }),
+            challenge(203, { mark: 'ex', number: 3, name: '가짜 엑스', starSeconds: 90 }),
+            challenge(271, { mark: 'field', number: 1, name: '가짜 필드 하나' }),
+            challenge(272, { mark: 'field', number: 2 }),
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    const cards = [...region.querySelectorAll('.ev-challenge')];
+    expect(cards.map((card) => card.querySelector('.ev-stage-no')?.textContent)).toEqual([
+      '1',
+      '2',
+      'Ex',
+      '필드',
+      '필드',
+    ]);
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 4 })
+        .map((h) => h.textContent),
+    ).toEqual(['챌린지 1', '챌린지 2', '가짜 엑스', '가짜 필드 하나', '필드 2']);
+    expect(cards[0].querySelector('.ev-facts')?.textContent).toBe(
+      '레벨 Lv.23지형 야외적 방어 타입 일반적 방어 타입 경장도전과제: 도전과제\u00a090초',
+    );
+    expect(cards[1].querySelector('.ev-facts')?.textContent).not.toContain('방어 타입');
+    for (const card of cards.slice(2)) expect(card.querySelector('.ev-goal')).toBeNull();
+    // The Ex stage keeps its ★ time; the server sends none for a 필드 stage.
+    expect(cards[2].querySelector('.ev-head-star')?.textContent).toBe('별 조건: ★\u00a090초');
+    expect(cards[3].querySelector('.ev-head-star')).toBeNull();
+  });
+
+  it('says so when an event has no challenge', async () => {
+    openAt('/stories/events/801');
+    stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          stages: [
+            {
+              stageId: 101,
+              kind: 'quest',
+              mark: null,
+              number: 1,
+              name: '가짜 퀘스트',
+              level: 1,
+              terrain: 'street',
+              armorTypes: ['light'],
+              seconds: null,
+              turns: null,
+            },
+          ],
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    expect(region.textContent).toContain('챌린지 0개');
+    expect(region.textContent).toContain('챌린지가 없는 이벤트예요.');
+  });
 });
 
 describe('owned and not owned in the bonus lists (90.3, from 2026-12-24)', () => {
@@ -369,5 +688,334 @@ describe('owned and not owned in the bonus lists (90.3, from 2026-12-24)', () =>
     const first = await screen.findByRole('region', { name: '재화 1' });
     expect(rows(first)).toEqual(['두리+20%', '하나+10%']);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/v1/me/students');
+  });
+});
+
+describe('the stage details (90.9)', () => {
+  const stage = (kind: string, number: number, name: string | null, more = {}) => ({
+    stageId: (kind === 'quest' ? 100 : 200) + number,
+    kind,
+    mark: null,
+    number,
+    name,
+    level: 23,
+    terrain: 'outdoor',
+    armorTypes: ['light'],
+    seconds: 75,
+    turns: null,
+    starSeconds: null,
+    runs: ['first'],
+    ...more,
+  });
+  const enemy = (enemyId: number, more = {}) => ({
+    enemyId,
+    formation: 0,
+    level: 6,
+    grade: 1,
+    attackType: 'explosion',
+    armorType: 'light',
+    size: 'medium',
+    hp: 42858,
+    attack: 300,
+    defense: 20,
+    ...more,
+  });
+  const run = (runType: string, more = {}) => ({
+    runType,
+    level: 23,
+    terrain: 'outdoor',
+    armorTypes: ['light'],
+    seconds: 75,
+    turns: null,
+    starSeconds: 120,
+    entryCost: { kind: 'currency', itemId: 5, amount: 20 },
+    rewards: [
+      { kind: 'item', itemId: 1, amount: 1200, rewardType: 'default' },
+      { kind: 'currency', itemId: 2, amount: 40, rewardType: 'first_clear' },
+      { kind: 'equipment', itemId: 3, amount: 1, chanceBp: 3000, rewardType: 'default' },
+      {
+        kind: 'group',
+        itemId: 500,
+        amount: 2,
+        chanceBp: 5000,
+        rewardType: 'default',
+        groupItems: [
+          { kind: 'item', itemId: 7, amountMin: 1, amountMax: 3, chanceBp: 1250 },
+          { kind: 'furniture', itemId: 8, amountMin: 1, amountMax: 1, chanceBp: null },
+        ],
+      },
+      { kind: 'group', itemId: 501, amount: 1, rewardType: 'default', groupItems: null },
+    ],
+    // 14 enemies, one of them twice: 13 kinds.
+    enemies: [
+      ...Array.from({ length: 13 }, (_, index) => enemy(index + 1, { level: 6 + index })),
+      enemy(1),
+    ],
+    ...more,
+  });
+
+  function serveStages(
+    event = {},
+    detail: Answer = () => Response.json({}),
+    more: Record<string, Answer> = {},
+  ) {
+    openAt('/stories/events/801');
+    return stubFetch({
+      '/api/v1/events/801': () =>
+        Response.json({
+          ...DETAIL,
+          stages: [stage('quest', 1, '가짜 퀘스트 하나'), stage('challenge', 1, null)],
+          ...event,
+        }),
+      '/api/v1/students': () => Response.json(STUDENTS),
+      '/api/v1/events/801/stages/101': detail,
+      ...more,
+    });
+  }
+
+  /** The details under the chosen row (both places are drawn; the stylesheet shows one). */
+  const under = (region: HTMLElement) =>
+    region.querySelector('.ev-detail-place.is-under') as HTMLElement;
+
+  it('opens a stage on its press: the facts, the ★ conditions, rewards and enemies', async () => {
+    const fetchMock = serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    // Nothing is chosen at first; beside the list a line says what to do.
+    expect(region.querySelector('.ev-detail')).toBeNull();
+    expect(region.textContent).toContain('스테이지를 고르면 자세한 정보가 여기에 나와요.');
+    const press = within(region).getByRole('button', { name: '가짜 퀘스트 하나' });
+    expect(press.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(press);
+    expect(press.getAttribute('aria-pressed')).toBe('true');
+    expect(press.closest('li')?.classList.contains('is-chosen')).toBe(true);
+    const details = under(region);
+    expect(await within(details).findByText('모든 적 격파')).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/events/801/stages/101', expect.anything());
+    // Drawn in both places: beside the list and under the row.
+    expect(region.querySelectorAll('.ev-detail').length).toBe(2);
+    expect(within(details).getByRole('heading', { level: 4 }).textContent).toBe(
+      '퀘스트 1 가짜 퀘스트 하나',
+    );
+    expect(
+      [...details.querySelectorAll('.ev-detail-facts > div')].map((each) => each.textContent),
+    ).toEqual(['추천 레벨Lv.23', '지형야외', '입장 비용AP 20']);
+    expect([...details.querySelectorAll('.ev-stars > li')].map((li) => li.textContent)).toEqual([
+      '모든 적 격파',
+      '모든 학생 생존',
+      '120초 안에 클리어',
+    ]);
+    expect(details.querySelector('.ev-detail-goal')?.textContent).toBe(
+      '도전과제: 도전과제\u00a075초',
+    );
+    // Under the h4 the facts line keeps only the enemies' armour (docs 726); level, terrain and goal are below.
+    expect(details.querySelector('.ev-facts')?.textContent).toBe('적 방어 타입 경장');
+    expect(
+      within(details)
+        .getAllByRole('heading', { level: 5 })
+        .map((h) => h.textContent),
+    ).toEqual(['★ 조건', '보상 5개', '적 정보 13종']);
+    const rewards = [...details.querySelectorAll('.ev-tiles:not(.is-enemies) > li')];
+    expect(rewards.map((li) => li.textContent)).toEqual([
+      '아이템1,200',
+      '재화40초회',
+      '장비130%',
+      '?랜덤 보상',
+      '?랜덤 보상',
+    ]);
+    // The first 12 enemies, then 「1종 더 보기」.
+    const enemies = () => details.querySelectorAll('.is-enemies > li');
+    expect(enemies().length).toBe(12);
+    expect(enemies()[0].textContent).toBe('1Lv.6 적 1');
+    fireEvent.click(within(details).getByRole('button', { name: '1종 더 보기' }));
+    expect(enemies().length).toBe(13);
+    // The press removes itself: the focus goes to the first enemy it brought.
+    expect(document.activeElement).toBe(enemies()[12].querySelector('button'));
+    expect(within(details).queryByRole('button', { name: '1종 더 보기' })).toBeNull();
+  });
+
+  it('opens one enemy or random reward at a time; a second press closes it', async () => {
+    serveStages({}, () => Response.json({ stageId: 101, runs: [run('first')] }));
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('모든 적 격파');
+    const first = within(details).getByRole('button', { name: 'Lv.6 적 1' });
+    fireEvent.click(first);
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    const pop = () => details.querySelector('.ev-pop') as HTMLElement;
+    expect(pop().querySelector('.ev-pop-name')?.textContent).toBe('적 1');
+    expect([...pop().querySelectorAll('.sd-badge')].map((each) => each.textContent)).toEqual([
+      '공격 타입 폭발',
+      '방어 타입 경장',
+    ]);
+    expect(pop().textContent).toContain('크기 중형');
+    expect([...pop().querySelectorAll('.ev-stats > div')].map((each) => each.textContent)).toEqual([
+      '체력42,858',
+      '공격력300',
+      '방어력20',
+    ]);
+    // A random reward closes the enemy and opens its items, with a chance only where one is known.
+    const [random, unknown] = within(details).getAllByRole('button', { name: '랜덤 보상' });
+    fireEvent.click(random);
+    expect(first.getAttribute('aria-expanded')).toBe('false');
+    expect(details.querySelectorAll('.ev-pop').length).toBe(1);
+    // The reward's own amount (not 1) and chance head its panel.
+    expect(pop().querySelector('.ev-pop-line')?.textContent).toBe('2개, 50%');
+    expect([...pop().querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      '아이템1~\u200b312.5%',
+      '가구1',
+    ]);
+    fireEvent.click(unknown);
+    // Amount 1 and no chance: no head line.
+    expect(pop().textContent).toBe('어떤 보상이 나오는지 아직 정보가 없어요.');
+    fireEvent.click(unknown);
+    expect(details.querySelector('.ev-pop')).toBeNull();
+    // A second press on the row closes the details.
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    expect(region.querySelector('.ev-detail')).toBeNull();
+  });
+
+  it('leaves out the ★ part of a map stage but keeps its 도전과제; unknown stats read 없음', async () => {
+    serveStages({}, () =>
+      Response.json({
+        stageId: 101,
+        runs: [
+          run('first', {
+            starSeconds: null,
+            entryCost: null,
+            rewards: [],
+            enemies: [enemy(1, { hp: null, attackType: null, armorType: null, size: null })],
+          }),
+        ],
+      }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    await within(details).findByText('보상 정보가 없어요.');
+    expect(
+      within(details)
+        .getAllByRole('heading', { level: 5 })
+        .map((h) => h.textContent),
+    ).toEqual(['보상 0개', '적 정보 1종']);
+    expect(details.querySelector('.ev-detail-goal')?.textContent).toContain('75초');
+    expect(details.querySelector('.ev-detail-facts > div:last-child')?.textContent).toBe(
+      '입장 비용—없음',
+    );
+    fireEvent.click(within(details).getByRole('button', { name: 'Lv.6 적 1' }));
+    const pop = details.querySelector('.ev-pop') as HTMLElement;
+    expect(pop.querySelector('.ev-pop-types')).toBeNull();
+    expect(pop.querySelector('.ev-stats > div')?.textContent).toBe('체력—없음');
+  });
+
+  it('switches 원본 | 복각 on an event whose rerun differs, opening on the latest Korean run', async () => {
+    serveStages(
+      {
+        rerunDiffers: true,
+        runs: [
+          { runType: 'first', global: span('2024-03-05T02:00:00Z', '2024-03-19T02:00:00Z') },
+          { runType: 'rerun', global: span('2025-08-01T02:00:00Z', '2025-08-15T02:00:00Z') },
+        ],
+        stages: [
+          stage('quest', 1, '가짜 퀘스트 하나', {
+            runs: ['first', 'rerun'],
+            rerun: {
+              level: 70,
+              terrain: 'street',
+              armorTypes: ['heavy'],
+              seconds: 90,
+              turns: 2,
+              starSeconds: null,
+            },
+          }),
+          stage('quest', 2, '가짜 원본 퀘스트'),
+          stage('quest', 3, '가짜 복각 퀘스트', { runs: ['rerun'] }),
+        ],
+      },
+      () =>
+        Response.json({
+          stageId: 101,
+          runs: [run('first'), run('rerun', { level: 70, starSeconds: 90 })],
+        }),
+    );
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    const plate = within(region).getByRole('group', { name: '회차' });
+    expect(within(plate).getByRole('button', { name: '복각' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const names = () =>
+      [...region.querySelectorAll('.ev-stage-name')].map((each) => each.textContent);
+    expect(names()).toEqual(['가짜 퀘스트 하나', '가짜 복각 퀘스트']);
+    // On 복각 a row shows the rerun's own values (spec 7, docs 726).
+    const firstFacts = () => region.querySelector('.ev-stage .ev-facts')?.textContent;
+    expect(firstFacts()).toBe(
+      '레벨 Lv.70지형 시가지적 방어 타입 중장도전과제: 도전과제\u00a090초, 2턴',
+    );
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    expect(await within(details).findByText('90초 안에 클리어')).toBeTruthy();
+    expect(details.querySelector('.ev-detail-facts dd')?.textContent).toBe('Lv.70');
+    // Pressing the part already on keeps the details open.
+    fireEvent.click(within(plate).getByRole('button', { name: '복각' }));
+    expect(region.querySelector('.ev-detail')).not.toBeNull();
+    // 원본: its own list, and nothing chosen.
+    fireEvent.click(within(plate).getByRole('button', { name: '원본' }));
+    expect(names()).toEqual(['가짜 퀘스트 하나', '가짜 원본 퀘스트']);
+    expect(firstFacts()).toBe('레벨 Lv.23지형 야외적 방어 타입 경장도전과제: 도전과제\u00a075초');
+    expect(region.querySelector('.ev-detail')).toBeNull();
+  });
+
+  it('shows no 원본 | 복각 when the rerun is the same', async () => {
+    serveStages();
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    expect(within(region).queryByRole('group', { name: '회차' })).toBeNull();
+  });
+
+  it('says so when the details cannot be read, and reads them again on 다시 불러오기', async () => {
+    let calls = 0;
+    serveStages({}, () => {
+      calls += 1;
+      return calls === 1
+        ? problem(500, 'internal')
+        : Response.json({ stageId: 101, runs: [run('first')] });
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    const details = under(region);
+    expect((await within(details).findByRole('alert')).textContent).toBe(
+      '스테이지 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+    );
+    fireEvent.click(within(details).getByRole('button', { name: '다시 불러오기' }));
+    expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
+    // The press removed itself: the focus waits on the details' h4.
+    expect(document.activeElement).toBe(within(under(region)).getByRole('heading', { level: 4 }));
+  });
+
+  it('keeps the focus on the h4 through a retry that fails again, and never moves it on a later choice', async () => {
+    serveStages({}, () => problem(500, 'internal'), {
+      '/api/v1/events/801/stages/201': () => Response.json({ stageId: 201, runs: [run('first')] }),
+    });
+    render(<App />);
+    const region = await screen.findByRole('region', { name: '스테이지' });
+    fireEvent.click(within(region).getByRole('button', { name: '가짜 퀘스트 하나' }));
+    await within(under(region)).findByRole('alert');
+    fireEvent.click(within(under(region)).getByRole('button', { name: '다시 불러오기' }));
+    const head = () => within(under(region)).getByRole('heading', { level: 4 });
+    expect(document.activeElement).toBe(head());
+    // It fails again: the focus stays on the h4, not the page.
+    await within(under(region)).findByRole('alert');
+    expect(document.activeElement).toBe(head());
+    // Another stage chosen by keyboard keeps the focus on its press.
+    const other = within(region).getByRole('button', { name: '챌린지 1' });
+    other.focus();
+    fireEvent.click(other);
+    expect(await within(under(region)).findByText('모든 적 격파')).toBeTruthy();
+    expect(document.activeElement).toBe(other);
   });
 });

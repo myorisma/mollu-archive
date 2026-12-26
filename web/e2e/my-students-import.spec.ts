@@ -233,15 +233,18 @@ const brokenLines = (page: Page) =>
   });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the import dialog's states fit and pass axe in ${theme}`, async ({ page }, testInfo) => {
-    test.setTimeout(180_000);
-    if (theme === 'dark') await applyDarkTheme(page);
-    await signUp(page, MEMBER_SUBJECT, '학생회원');
-    await serveStudents(page);
-    let answer: (path: string) => Answer = () => ({});
-    await serveMollulog(page, (path) => answer(path));
+  for (const width of [1920, 1440, 1280, 800, 390, 360, 320]) {
+    // One test per width: all seven in one took most of a 180 s limit.
+    test(`the import dialog's states fit and pass axe at ${width} in ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(90_000);
+      if (theme === 'dark') await applyDarkTheme(page);
+      await signUp(page, MEMBER_SUBJECT, '학생회원');
+      await serveStudents(page);
+      let answer: (path: string) => Answer = () => ({});
+      await serveMollulog(page, (path) => answer(path));
 
-    for (const width of [1920, 1440, 1280, 800, 390, 360, 320]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/me/students');
       const main = page.getByRole('main');
@@ -350,8 +353,8 @@ for (const theme of ['light', 'dark'] as const) {
       await check('nothing');
       await dialog(page).getByRole('button', { name: '닫기' }).click();
       await expect(dialog(page)).toBeHidden();
-    }
-  });
+    });
+  }
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string, theme: string): Promise<void> {

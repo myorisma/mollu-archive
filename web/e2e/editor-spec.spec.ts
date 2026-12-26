@@ -376,6 +376,9 @@ test('a focused cell or star stops right of the sticky columns', async ({ page, 
   // columns is narrower than the chip, its start edge still stops at them; the screen cuts its tail.
   for (const width of [390, 375, 360, 320]) {
     await page.setViewportSize({ width, height: 844 });
+    // The cell turns into the chip on the media query's change event, which WebKit can send after
+    // the resize has returned: a Tab before it lands on a radio that the swap then takes away.
+    await expect(starChip(page, who)).toBeVisible();
     await pushRight();
     await perfect(page, who).focus();
     await page.keyboard.press('Tab');

@@ -98,6 +98,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/gimmicks/common", permitAll)
                 // The boss page's 보스 스킬 (spec 11.1): public, like the base data.
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/skills", permitAll)
+                // The boss page's 순위 보상 and 점수 보상 (spec 4.1): public, like the base data.
+                authorize(HttpMethod.GET, "/api/v1/bosses/*/rewards", permitAll)
                 // One student (Step 12 plan 3.1): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/students/*", permitAll)
                 // The reverse lookup by student (spec 8, Step 12): public tactics only, for everyone.
@@ -106,6 +108,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/stats/students/*/partners", permitAll)
                 // One event of the 이벤트 스토리 (spec 8, S-events): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/events/*", permitAll)
+                // One stage's details (spec 7 "Stage details"): public, like the event.
+                authorize(HttpMethod.GET, "/api/v1/events/*/stages/*", permitAll)
                 authorize(HttpMethod.GET, "/api/v1/me", hasRole(MEMBER))
                 // The member's own tactics (plan step 8, section 3.2).
                 authorize(HttpMethod.GET, "/api/v1/me/tactics", hasRole(MEMBER))

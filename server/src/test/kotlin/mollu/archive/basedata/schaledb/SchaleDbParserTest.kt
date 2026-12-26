@@ -3,6 +3,7 @@ package mollu.archive.basedata.schaledb
 import mollu.archive.basedata.ArmorType
 import mollu.archive.basedata.AttackType
 import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.BossSkillKind
 import mollu.archive.basedata.Content
 import mollu.archive.basedata.Difficulty
 import mollu.archive.basedata.Position
@@ -278,8 +279,9 @@ class SchaleDbParserTest {
     }
 
     @Test
-    fun `a boss's skills follow RaidSkillList to RaidSkills - each name once, the highest difficulty's text`() {
-        // FakeSkill02 has another ID per difficulty: its Hard text wins. 03 has no Desc, 99 is unknown.
+    fun `a boss's skills follow RaidSkillList to RaidSkills - each name once, by difficulty, the highest wins`() {
+        // FakeSkill02 has another ID per difficulty: its Hard text and kind win, and each text is kept by
+        // difficulty (an unknown SkillType is none). 03 has no Desc, 99 is unknown.
         // The mark is named; the formatting tags go.
         assertEquals(ALPHA_SKILLS, bosses.getValue("alpha").skills)
         assertEquals(emptyList(), bosses.getValue("bravo").skills, "an empty RaidSkillList")
@@ -298,6 +300,16 @@ class SchaleDbParserTest {
             data.schedule.problems.filter { it.source == SchaleDbParser.BOSS_SKILLS },
         )
         assertEquals(true, this.data.bossSkillsRead)
+
+        // An Icon that cannot be a picture code is none; the skill still comes.
+        val odd = raids.replace("SKILLICON_FAKE_EX01", "fake icon!")
+        check(odd != raids)
+        val oddAlpha =
+            parser
+                .parse(SchaleDbFixtures.files().copy(raids = odd.toByteArray()))
+                .bosses.items
+                .first { it.pathName == "alpha" }
+        assertEquals(listOf(null, "skillicon_fake_passive02"), oddAlpha.skills.map { it.icon })
     }
 
     @Test
@@ -433,6 +445,10 @@ class SchaleDbParserTest {
                         localization = SchaleDbFixtures.optional("localization.min.json"),
                         items = SchaleDbFixtures.optional("items.min.json"),
                         equipment = SchaleDbFixtures.optional("equipment.min.json"),
+                        enemies = SchaleDbFixtures.optional("enemies.min.json"),
+                        groups = SchaleDbFixtures.optional("groups.min.json"),
+                        currency = SchaleDbFixtures.optional("currency.min.json"),
+                        furniture = SchaleDbFixtures.optional("furniture.min.json"),
                     ),
                 )
             }
@@ -546,8 +562,21 @@ class SchaleDbParserTest {
         /** The fixture's made-up skills of alpha, the mark named from the localization's BuffName. */
         val ALPHA_SKILLS =
             listOf(
-                BossSkillText("가짜 스킬", "가짜 설명"),
-                BossSkillText("가짜 스킬 둘", "<b:가짜 능력치>이 오르는 가짜 설명!"),
+                BossSkillText(
+                    "가짜 스킬",
+                    "가짜 설명",
+                    BossSkillKind.EX,
+                    mapOf(0 to "가짜 설명", 1 to "가짜 설명"),
+                    "skillicon_fake_ex01",
+                ),
+                // "FakeKind" is no kind; the highest difficulty's Passive and Icon win, the icon in lower case.
+                BossSkillText(
+                    "가짜 스킬 둘",
+                    "<b:가짜 능력치>이 오르는 가짜 설명!",
+                    BossSkillKind.PASSIVE,
+                    mapOf(0 to "약한 가짜 설명", 1 to "<b:가짜 능력치>이 오르는 가짜 설명!"),
+                    "skillicon_fake_passive02",
+                ),
             )
     }
 }

@@ -359,3 +359,17 @@
   height: 44px;
   margin-top: 0;
 }
+
+/* The update notice button's two words in one cell: the button keeps the wider one's width, so
+   the row does not move while a notice is sent. */
+.notice-submit-words {
+  display: inline-grid;
+}
+
+.notice-submit-words > span {
+  grid-area: 1 / 1;
+}
+
+.notice-submit-words > .is-hidden {
+  visibility: hidden;
+}

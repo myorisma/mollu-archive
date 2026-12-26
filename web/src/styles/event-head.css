@@ -1,0 +1,83 @@
+/* The event page's head (direction.md 90.2, 90.8; rework plan 7.3). After events.css, whose
+   .ev-art it sizes for the head. */
+
+/* The head (90.9), one shape for every event: the picture in a band the full width of the head,
+   the words under it, never beside it or on it. */
+.ev-head {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.ev-head > .ev-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+/* Each picture whole in a box of its kind's shape, never cropped and never enlarged (scale-down);
+   the box is there before the picture loads. */
+.ev-head > .ev-art > img {
+  position: static;
+  height: auto;
+  object-fit: scale-down;
+}
+
+.ev-head > .ev-art.is-keyArt > img {
+  width: min(100%, 780px);
+  aspect-ratio: 780 / 440;
+}
+
+.ev-head > .ev-art.is-banner > img {
+  width: min(100%, 612px);
+  aspect-ratio: 612 / 288;
+}
+
+.ev-head .ev-fallback {
+  position: static;
+  width: min(100%, 612px);
+  aspect-ratio: 612 / 288;
+}
+
+.ev-head-text,
+.ev-head-words {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.ev-head .ev-title {
+  flex-wrap: nowrap;
+  margin-bottom: 0;
+}
+
+.page .ev-head h1.ev-line {
+  flex: 0 1 auto;
+}
+
+.ev-head p.ev-line {
+  margin: calc(-1 * var(--space-2)) 0 0;
+}
+
+/* From 60rem of content the words and 픽업 학생 sit side by side under the band. */
+@container events (inline-size >= 60rem) {
+  .ev-head-text {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-5);
+    align-items: start;
+  }
+}
+
+@container events (inline-size >= 40rem) {
+  .ev-head > .ev-art {
+    padding: var(--space-4);
+  }
+
+  .ev-head > .ev-art > img {
+    border-radius: var(--radius-s);
+  }
+}

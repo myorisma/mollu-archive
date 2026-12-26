@@ -49,6 +49,32 @@ function pointer(type: string, target: Element, init: Record<string, number | st
 }
 
 describe('ZoomFrame', () => {
+  it('opens by a still press, Enter and 「크게 보기」, not by a drag or a pinch', () => {
+    const onOpen = vi.fn();
+    render(<ZoomFrame src="/made-up.webp" onError={() => {}} onOpen={onOpen} />);
+    const frame = screen.getByRole('group', { name: /^전신 그림/ });
+    const at = (type: string, id: number, x: number) =>
+      pointer(type, frame, { pointerId: id, clientX: x, clientY: 0, button: 0, buttons: 1 });
+    at('pointerdown', 1, 0);
+    at('pointermove', 1, 6);
+    at('pointerup', 1, 6);
+    fireEvent.click(frame);
+    at('pointerdown', 1, 0);
+    at('pointerdown', 2, 50);
+    at('pointerup', 2, 50);
+    at('pointerup', 1, 0);
+    fireEvent.click(frame);
+    expect(onOpen).not.toHaveBeenCalled();
+    at('pointerdown', 1, 0);
+    at('pointermove', 1, 5);
+    at('pointerup', 1, 5);
+    fireEvent.click(frame);
+    fireEvent.keyDown(frame, { key: 'Enter' });
+    fireEvent.click(button('크게 보기'));
+    fireEvent.keyDown(button('확대'), { key: 'Enter' });
+    expect(onOpen).toHaveBeenCalledTimes(3);
+  });
+
   it('lets one finger scroll the page while only the sides are cut', () => {
     const frame = draw();
     fireEvent.click(button('확대'));

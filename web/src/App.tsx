@@ -24,6 +24,7 @@ import { AdminInquiriesPage } from './pages/AdminInquiriesPage';
 import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminSchedulePage } from './pages/AdminSchedulePage';
 import { AdminSettingsPage } from './pages/AdminSettingsPage';
+import { BossesPage } from './pages/BossesPage';
 import { CouponsPage } from './pages/CouponsPage';
 import { EditorPage } from './pages/EditorPage';
 import { EventPage } from './pages/EventPage';
@@ -164,6 +165,7 @@ export const routes: RouteObject[] = [
       // Reached from the home only; no menu item (spec 7).
       { path: NEWS_PATH.slice(1), caseSensitive: true, element: <NewsPage /> },
       { path: 'raids', caseSensitive: true, element: <RaidsPage /> },
+      { path: 'bosses', caseSensitive: true, element: <BossesPage /> },
       { path: 'raids/:bossKey', caseSensitive: true, element: <RaidBossRoute /> },
       { path: 'stories/events', caseSensitive: true, element: <EventsPage /> },
       // The address before the presets went per event: on to the newest one, in place.

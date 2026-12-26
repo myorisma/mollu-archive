@@ -4,11 +4,14 @@ import { useLocation, useNavigationType } from 'react-router';
 /** The window's scroll place per history entry (the router's location key), for this page load. */
 const places = new Map<string, number>();
 
+const scrollOf = (state: unknown) => (state as { scrollOf?: string } | null)?.scrollOf;
+
 /**
  * Back to a page comes back to its scroll place (direction.md 68.1: Back from a student detail
  * finds 학생부 where it was). The page loads its data after it is drawn, so the browser's own
  * restoring finds it too short; this keeps the place of each entry while the page is shown and
- * scrolls there again once [ready] (the data is drawn), on Back or Forward only. Other pages and
+ * scrolls there again once [ready] (the data is drawn), on Back or Forward, and on a link that
+ * names an earlier entry's key in its state as `scrollOf` (the detail's "‹ 학생부"). Other pages and
  * other moves are left as they are.
  */
 export function useScrollPlace(ready: boolean): void {
@@ -16,7 +19,8 @@ export function useScrollPlace(ready: boolean): void {
   const key = useRef(location.key);
   key.current = location.key;
   // Read once, before this page writes anything under the entry.
-  const target = useRef(useNavigationType() === 'POP' ? places.get(location.key) : undefined);
+  const from = useNavigationType() === 'POP' ? location.key : scrollOf(location.state);
+  const target = useRef(places.get(from ?? ''));
   const restored = useRef(false);
 
   // Each entry the page is shown under (a filter replaces it) keeps the place from its start.

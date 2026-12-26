@@ -479,7 +479,9 @@ class SchaleDbScheduleParserTest {
         val schedule = parse(welfare("""{"1": {"Id": 1, "EventId": 903, "EventBonus": {"Jp": [[91018, 2000]]}}}"""))
 
         assertEquals(emptyMap(), schedule.welfareEvents)
-        assertEquals(emptyList(), schedule.problems.filter { it.source != SchaleDbDetailParser.GIFTS })
+        // This items file has no names: the gifts and the reward names give their own lines.
+        val others = setOf(SchaleDbDetailParser.GIFTS, SchaleDbRewardParser.REWARDS)
+        assertEquals(emptyList(), schedule.problems.filter { it.source !in others })
     }
 
     private fun currencies(items: String) =
@@ -556,5 +558,237 @@ class SchaleDbScheduleParserTest {
         val missing = parse(SchaleDbFixtures.files().copy(items = OptionalFile.Unavailable("test")))
         assertNull(missing.eventCurrencies)
         assertTrue(missing.problems.any { it.source == SchaleDbScheduleParser.EVENT_CURRENCY })
+    }
+
+    private fun stages(events: String) = parse(SchaleDbFixtures.files(events = SchaleDbFixtures.text(events)))
+
+    @Test
+    fun `the fixture's Difficulty 1 and 2 stages are 퀘스트 and 챌린지, and Difficulty 0 is left out`() {
+        val read = assertNotNull(parse().eventStages)
+
+        assertEquals(
+            listOf(
+                SchaleDbEventStage(
+                    9010101,
+                    901,
+                    EventStageKind.QUEST,
+                    1,
+                    "가짜 퀘스트 하나",
+                    23,
+                    Terrain.OUTDOOR,
+                    listOf(EventStageArmor.LIGHT),
+                    listOf(120, 1),
+                    75,
+                    null,
+                    rewards = listOf(StageReward("item", 7001, 1, null, null, null, "default")),
+                    enemies = listOf(StageEnemyPlace(0, 0, 9, mapOf("Minion" to 23))),
+                ),
+                SchaleDbEventStage(
+                    9010102,
+                    901,
+                    EventStageKind.QUEST,
+                    2,
+                    "가짜 퀘스트 둘",
+                    45,
+                    Terrain.STREET,
+                    listOf(EventStageArmor.HEAVY, EventStageArmor.LIGHT),
+                    listOf(6, 5),
+                    360,
+                    3,
+                ),
+                SchaleDbEventStage(
+                    9010201,
+                    901,
+                    EventStageKind.CHALLENGE,
+                    1,
+                    "가짜 챌린지",
+                    50,
+                    Terrain.INDOOR,
+                    listOf(EventStageArmor.SPECIAL),
+                    listOf(150, 1),
+                    null,
+                    null,
+                ),
+            ),
+            read.stages,
+        )
+        assertEquals(emptyMap<Int, String>(), read.unread)
+    }
+
+    @Test
+    fun `a stage row that does not read is unread, a rerun ID is its event's, a bad name is none`() {
+        val read =
+            assertNotNull(
+                stages(
+                    """{"Events": [], "Stages": {""" +
+                        """"1": {"Id": 1, "EventId": 10905, "Difficulty": 2, "Stage": 3, "Name": " ", "Level": 9, """ +
+                        """"Terrain": "Street", "ArmorTypes": ["LightArmor"], "StarCondition": ["x"], """ +
+                        """"ChallengeCondition": [[1, 2], ["Turns", 4]]}, """ +
+                        """"2": {"Id": 2, "EventId": 905, "Difficulty": 1, "Stage": 1, "Level": 9, """ +
+                        """"Terrain": "Moon", """ +
+                        """"ArmorTypes": ["LightArmor"]}, """ +
+                        """"3": {"Id": 3, "EventId": 905, "Difficulty": 1, "Stage": 2, "Level": 9, """ +
+                        """"Terrain": "Street", """ +
+                        """"ArmorTypes": ["LightArmor", "Paper"]}}}""",
+                ).eventStages,
+            )
+
+        assertEquals(
+            listOf(
+                SchaleDbEventStage(
+                    stageId = 1,
+                    eventId = 905,
+                    kind = EventStageKind.CHALLENGE,
+                    number = 3,
+                    name = null,
+                    level = 9,
+                    terrain = Terrain.STREET,
+                    armorTypes = listOf(EventStageArmor.LIGHT),
+                    starCondition = null,
+                    challengeSeconds = null,
+                    challengeTurns = 4,
+                ),
+                // An armour we have no code for is kept by its name.
+                SchaleDbEventStage(
+                    stageId = 3,
+                    eventId = 905,
+                    kind = EventStageKind.QUEST,
+                    number = 2,
+                    name = null,
+                    level = 9,
+                    terrain = Terrain.STREET,
+                    armorTypes = listOf(EventStageArmor.LIGHT),
+                    starCondition = null,
+                    challengeSeconds = null,
+                    challengeTurns = null,
+                    otherArmor = listOf("Paper"),
+                ),
+            ),
+            read.stages,
+        )
+        assertEquals(setOf(2), read.unread.keys)
+    }
+
+    // The shapes of the real 챌린지 rows (SchaleDB 2026-12-24), in made-up rows.
+    private val shapes =
+        """{"Events": [], "Stages": {""" +
+            """"1": {"Id": 1, "EventId": 905, "Difficulty": 2, "Stage": "EX", "Name": "가짜 EX", "Level": 90, """ +
+            """"Terrain": "Indoor", "ArmorTypes": ["HeavyArmor"], "StarCondition": [180, 1]}, """ +
+            """"2": {"Id": 2, "EventId": 905, "Difficulty": 2, "Stage": 2, "Level": 70, "Terrain": "Street", """ +
+            """"ArmorTypes": ["Normal", "LightArmor"]}, """ +
+            """"3": {"Id": 3, "Field": true, "EventId": 906, "Difficulty": 2, "Area": 3, "Level": 50, """ +
+            """"Terrain": "Indoor", "ArmorTypes": ["LightArmor"]}, """ +
+            """"4": {"Id": 4, "EventId": 905, "Difficulty": 2, "Stage": 1, "Level": 60, "Terrain": "Outdoor", """ +
+            """"ArmorTypes": []}}}"""
+
+    @Test
+    fun `an EX stage keeps its label, Normal armour is 일반, a field row keeps its area, no armour is none`() {
+        val read = assertNotNull(stages(shapes).eventStages)
+
+        assertEquals(emptyMap<Int, String>(), read.unread)
+        val byId = read.stages.associateBy { it.stageId }
+        assertEquals(listOf(null to "EX"), listOf(byId.getValue(1).let { it.number to it.stageLabel }))
+        assertEquals(listOf(EventStageArmor.NORMAL, EventStageArmor.LIGHT), byId.getValue(2).armorTypes)
+        assertEquals(emptyList(), byId.getValue(2).otherArmor)
+        assertEquals(3, byId.getValue(3).area)
+        assertNull(byId.getValue(3).number)
+        assertEquals(emptyList(), byId.getValue(4).armorTypes)
+        assertEquals(1, byId.getValue(4).number)
+    }
+
+    @Test
+    fun `an unread stage row says why, and long names or an unknown label are problems`() {
+        val long = "가".repeat(101)
+        val longArmor = "A".repeat(17)
+        val schedule =
+            stages(
+                """{"Events": [], "Stages": {""" +
+                    """"1": {"Id": 1, "EventId": 905, "Difficulty": 1, "Stage": 1, "Level": 9, "Terrain": "Moon", """ +
+                    """"ArmorTypes": []}, """ +
+                    """"2": {"Id": 2, "EventId": 905, "Difficulty": 1, "Stage": 2, "Terrain": "Street", """ +
+                    """"ArmorTypes": []}, """ +
+                    """"3": {"Id": 3, "EventId": 905, "Difficulty": 1, "Stage": 3, "Level": 9, "Name": "$long", """ +
+                    """"Terrain": "Street", "ArmorTypes": []}, """ +
+                    // An armour name over the 16 characters other_armor keeps does not read.
+                    """"4": {"Id": 4, "EventId": 905, "Difficulty": 1, "Stage": 4, "Level": 9, """ +
+                    """"Terrain": "Street", "ArmorTypes": ["$longArmor"]}, """ +
+                    // A label other than "EX" is stored, and said, as the API does not show it.
+                    """"5": {"Id": 5, "EventId": 905, "Difficulty": 2, "Stage": "SP", "Level": 9, """ +
+                    """"Terrain": "Street", "ArmorTypes": []}}}""",
+            )
+        val read = assertNotNull(schedule.eventStages)
+
+        assertEquals(mapOf(1 to "Terrain", 2 to "Level", 4 to "ArmorTypes"), read.unread)
+        assertEquals(listOf(3, 5), read.stages.map { it.stageId })
+        assertNull(read.stages.first().name)
+        val lines = schedule.problems.filter { it.source == SchaleDbScheduleParser.EVENT_STAGE }.map { it.message }
+        assertEquals(
+            listOf(
+                "events: 3 stage rows not read: 1 (Terrain), 2 (Level), 4 (ArmorTypes)",
+                "events: stage 3 has a name over 100 characters",
+                "events: stage 5 has a Stage label we do not show: SP",
+                // None of these rows lists a reward or an enemy.
+                "events: no stage gives a reward: the stored stay",
+                "events: no stage gives an enemy: the stored stay",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `stages that do not read are an event stage problem, and no file or no Stages key is none`() {
+        val files =
+            listOf(
+                """{"Events": [], "Stages": []}""",
+                """{"Events": [], "Stages": {"1": {"Id": 1, "Difficulty": 1}}}""",
+            )
+        for (events in files) {
+            val schedule = stages(events)
+            assertNull(schedule.eventStages)
+            assertTrue(schedule.problems.any { it.source == SchaleDbScheduleParser.EVENT_STAGE }, events)
+        }
+        val noKey = stages("""{"Events": []}""")
+        assertNull(noKey.eventStages)
+        assertTrue(noKey.problems.none { it.source == SchaleDbScheduleParser.EVENT_STAGE })
+        val missing = parse(SchaleDbFixtures.files(events = OptionalFile.Unavailable("test")))
+        assertNull(missing.eventStages)
+        assertTrue(missing.problems.none { it.source == SchaleDbScheduleParser.EVENT_STAGE })
+    }
+
+    @Test
+    fun `Versions tells the runs, an unread rerun keeps the first run, and left-out rewards are counted`() {
+        val reward =
+            """"Rewards": [{"Type": "Item", "Id": 7, "Amount": 1}, {"Type": "Sticker", "Id": 1, "Amount": 1}], """
+        val enemy = """"Formations": [{"Id": 1, "LevelMinion": 9, "EnemyList": [9]}]"""
+        val base = """"EventId": 905, "Level": 9, "Terrain": "Street", "ArmorTypes": []"""
+        val schedule =
+            stages(
+                """{"Events": [], "Stages": {""" +
+                    """"1": {"Id": 1, "Difficulty": 2, "Stage": 1, $base, "Versions": ["Rerun"], $reward$enemy}, """ +
+                    """"2": {"Id": 2, "Difficulty": 1, "Stage": 1, $base, "Versions": ["Original", "Rerun"], """ +
+                    """$reward$enemy, "VersionData": {"Rerun": {"Terrain": "Moon"}}}, """ +
+                    """"3": {"Id": 3, "Difficulty": 1, "Stage": 2, $base, "Versions": ["Later"]}, """ +
+                    """"4": {"Id": 4, "Difficulty": 1, "Stage": 3, $base}}}""",
+            )
+        val read = assertNotNull(schedule.eventStages)
+
+        assertEquals(mapOf(3 to "Versions"), read.unread)
+        assertEquals(
+            listOf(Triple(1, false, true), Triple(2, true, true), Triple(4, true, false)),
+            read.stages.map { Triple(it.stageId, it.inFirst, it.inRerun) },
+        )
+        val both = read.stages.first { it.stageId == 2 }
+        assertNull(both.rerun)
+        assertEquals("Terrain", both.rerunUnread)
+        assertEquals(listOf(StageReward("item", 7, 1, null, null, null, "default")), both.rewards)
+        assertEquals(1, both.skippedRewards)
+        assertEquals(
+            listOf(
+                "events: 1 stage rows not read: 3 (Versions)",
+                "events: stage 2's rerun not read (Terrain): its stored rerun stays",
+                "events: 2 stage rewards left out (unknown Type or shape)",
+            ),
+            schedule.problems.filter { it.source == SchaleDbScheduleParser.EVENT_STAGE }.map { it.message },
+        )
     }
 }

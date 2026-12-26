@@ -65,7 +65,7 @@ class RecruitmentEventFillTest : TacticDbTest() {
 
     /** Loads [rows] as the import does, with no event, as every loaded banner is today. */
     private fun load(vararg rows: RecruitmentBannerRow) {
-        banners.import(rows.map { it.copy(event = null).toInput() })
+        banners.import(rows.map { it.copy(event = null) })
     }
 
     private fun eventOf(student: Int): Int? =

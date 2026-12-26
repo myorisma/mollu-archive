@@ -544,7 +544,7 @@ function AddSetting({
  * After a save with 바로 추가 (direction.md 72.7): the students it added, with 되돌리기, which takes
  * out of 내 학생 only the rows this add made and nothing has changed since (old-rule plan 7.3).
  */
-function AddedNotice({ added }: { added: AddedStudent[] }) {
+export function AddedNotice({ added }: { added: AddedStudent[] }) {
   const toast = useToast();
   const [state, setState] = useState<'shown' | 'undoing' | 'gone'>('shown');
   if (state === 'gone') return null;
@@ -606,19 +606,30 @@ const RULE_CHANGE = '2026년 11월 10일 모집 규칙 변경';
 /** The records by period, newest first, with the search (63.3 "Records"). */
 function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentList) => void }) {
   const toast = useToast();
+  // Only the newest refetch is drawn: a late old answer would show an old list, and the next save
+  // of the exchanges would send it back whole.
+  const fetches = useRef(0);
+  async function refresh() {
+    const at = ++fetches.current;
+    try {
+      const fresh = await fetchRecruitment();
+      if (at === fetches.current) onList(fresh);
+    } catch (error) {
+      if (at === fetches.current) {
+        toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
+      }
+    }
+  }
   // A saved exchange shows at once; the list comes again for 통계, which counts it (plan 3.6).
-  async function exchangesSaved(periodId: number, exchanges: RecruitmentPeriodExchanges) {
+  function exchangesSaved(periodId: number, exchanges: RecruitmentPeriodExchanges) {
+    fetches.current++;
     onList({
       ...data.list,
       periods: data.list.periods.map((each) =>
         each.id === periodId ? { ...each, exchanges } : each,
       ),
     });
-    try {
-      onList(await fetchRecruitment());
-    } catch (error) {
-      toast('error', `모집 기록을 다시 불러오지 못했습니다.${httpText(error)}`);
-    }
+    refresh();
   }
   // 직접 고치기 (78.2): the period whose dialog is open, and its button to take the focus back.
   const [fixing, setFixing] = useState<number | null>(null);
@@ -633,6 +644,8 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
     firstOld > 0 && shown(periods.slice(0, firstOld)) && shown(periods.slice(firstOld))
       ? firstOld
       : -1;
+  const wholeOf = (period: (typeof periods)[number]) =>
+    data.list.periods.find((each) => each.id === period.id) ?? period;
   const total = data.list.periods.reduce((sum, period) => sum + period.records.length, 0);
   const headingId = useId();
   const saved = (useLocation().state as SavedState | null)?.savedBanner;
@@ -702,9 +715,11 @@ function Records({ data, onList }: { data: Loaded; onList: (list: RecruitmentLis
               )}
               {period.exchanges && (
                 <PeriodExchanges
-                  period={{ ...period, exchanges: period.exchanges }}
+                  // The whole period: the search must not move 초회 onto an exchange (plan 12.1).
+                  period={{ ...wholeOf(period), exchanges: period.exchanges }}
                   students={data.students}
                   onSaved={(exchanges) => exchangesSaved(period.id, exchanges)}
+                  onRefresh={refresh}
                 />
               )}
               {eventGroups(period.records).map((group) => (

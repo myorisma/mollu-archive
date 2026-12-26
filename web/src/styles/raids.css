@@ -233,7 +233,9 @@
 
   /* A card is at most 50rem (rules §8). */
   .raid-side > *,
-  .raid-skills {
+  .raid-picker,
+  .raid-skills,
+  .raid-stats {
     max-width: 50rem;
   }
 }
@@ -274,7 +276,8 @@
 }
 
 @container raid-main (inline-size >= 52rem) {
-  .raid-main > .raid-skills {
+  .raid-main > .raid-skills,
+  .raid-main > .raid-stats {
     max-width: none;
   }
 
@@ -311,6 +314,11 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* The 콘텐츠 line's kind words, each with its strip piece, 12px apart (88.7). */
+.raid-inline.raid-contents {
+  gap: 12px;
 }
 
 .raid-inline > .icon-name {
@@ -516,4 +524,19 @@
 /* The facts' badges at 24px (rules §2). */
 .raid-boss .sd-badge {
   height: 24px;
+}
+
+/* The 콘텐츠 toggle on a phone, /raids' and the boss page's: as wide as its words, 12px beside each,
+   not equal columns. */
+@media (width < 40rem) {
+  .raid-filters .segments.is-plate,
+  .raid-seasons .segments.is-plate {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+
+  .raid-filters .segments.is-plate > .segment,
+  .raid-seasons .segments.is-plate > .segment {
+    padding-inline: var(--space-3);
+  }
 }

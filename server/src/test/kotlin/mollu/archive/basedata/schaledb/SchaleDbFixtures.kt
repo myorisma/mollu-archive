@@ -17,6 +17,10 @@ object SchaleDbFixtures {
         localization: OptionalFile? = null,
         items: OptionalFile? = null,
         equipment: OptionalFile? = null,
+        enemies: OptionalFile? = null,
+        groups: OptionalFile? = null,
+        currency: OptionalFile? = null,
+        furniture: OptionalFile? = null,
     ): SchaleDbFiles =
         SchaleDbFiles(
             config = read(config?.let { "variants/$it" } ?: "config.min.json"),
@@ -26,6 +30,10 @@ object SchaleDbFixtures {
             localization = localization ?: optional("localization.min.json"),
             items = items ?: optional("items.min.json"),
             equipment = equipment ?: optional("equipment.min.json"),
+            enemies = enemies ?: optional("enemies.min.json"),
+            groups = groups ?: optional("groups.min.json"),
+            currency = currency ?: optional("currency.min.json"),
+            furniture = furniture ?: optional("furniture.min.json"),
         )
 
     /** A fixture as an optional file: `events.min.json` or `variants/<name>`. */
@@ -49,4 +57,9 @@ fun SchaleDbFiles.copy(
     localization: OptionalFile = this.localization,
     items: OptionalFile = this.items,
     equipment: OptionalFile = this.equipment,
-): SchaleDbFiles = SchaleDbFiles(config, students, raids, events, localization, items, equipment)
+    enemies: OptionalFile = this.enemies,
+    groups: OptionalFile = this.groups,
+    currency: OptionalFile = this.currency,
+    furniture: OptionalFile = this.furniture,
+): SchaleDbFiles =
+    SchaleDbFiles(config, students, raids, events, localization, items, equipment, enemies, groups, currency, furniture)

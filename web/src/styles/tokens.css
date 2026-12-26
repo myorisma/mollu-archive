@@ -81,6 +81,8 @@
   --band-edge: #5bbbff;
   --on-band: light-dark(#2d4664, #e5e8f3);
   --band-hover: light-dark(#f3f8fd, #10243d);
+  /* Under the light logo where forced colors hide the ground's lightness (frame.css). */
+  --logo-ground: #ffffff;
 
   --ink: light-dark(#2d4664, #e5e8f3);
   --text: light-dark(#3e444a, #d3dbe4);
@@ -139,8 +141,10 @@
   --tag-welfare: #127a5f;
   --tag-archive: #8a4fb0;
   --tag-info: light-dark(#2d4664, #7f9fc6);
-  /* A soft tag (direction.md 69): its word, its notch and its lit band per theme; only 예정 (info)
-     is soft so far. */
+  /* 예정: the ink turned over (--ink's values the plate, --paper's the word). */
+  --tag-soon: light-dark(#2d4664, #e5e8f3);
+  --tag-soon-word: light-dark(#ffffff, #0b1a2e);
+  /* A soft tag (direction.md 69): its word, its notch and its lit band per theme. */
   --tag-info-word: light-dark(
     color-mix(in srgb, #2d4664 82%, #000),
     color-mix(in srgb, #7f9fc6 40%, #fff)
@@ -268,6 +272,10 @@
   --kind-total: light-dark(#d9486f, #ff8fae);
   --kind-grand: light-dark(#6a4fe0, #b6a4ff);
   --kind-pickup: light-dark(#e0952b, #f2b14a);
+  /* The 총력전·대결전 word (direction.md 88.7): as the soft tag's word, the kind 82% over black in
+     light, the strip colour itself in dark; at least 4.97:1 on --paper, --fog and --ground. */
+  --kind-total-ink: light-dark(color-mix(in srgb, #d9486f 82%, #000), #ff8fae);
+  --kind-grand-ink: light-dark(color-mix(in srgb, #6a4fe0 82%, #000), #b6a4ff);
   /* The "Pick Up!" words without the picture (55.1 A): white on navy, the same in both themes;
      dark drops the stroke (.pickup-word). */
   --pickup-word: #fff;
@@ -359,7 +367,7 @@
   --school-tokiwadai: #8a6a40;
   --school-sakugawa: #4a7ab0;
   --school-etc: #7f8ea3;
-  /* The white the 프로필 emblem's school colour is mixed toward in dark (68.19). */
+  /* The white the school emblem's school colour is mixed toward in dark (68.19). */
   --school-emblem-lift: #ffffff;
   /* The yellow final button's word (direction.md 5.2 "Word colour"): the brown of the game's yellow
      button, the same in both themes as the plate is; 8.22:1 or more over the plate and pattern. */
@@ -367,6 +375,9 @@
   /* The red danger button's word (direction.md 5.2 "Four colours by role"): dark red-brown in both
      themes, as the plate is; 5.53:1 on the plate, 5.19:1 or more over the pattern. */
   --danger-ink: #4a0b03;
+  /* The drawn 초회 mark's circle (direction.md 103): one value in both themes, as it sits on the
+     portrait; the white hand is 4.60:1 on it. */
+  --first-mark: #d6336f;
   /* The edit bar (direction.md 5.8 "Edit bar buttons"): the line between 공유 설정 and 미리보기 on
      their joined plate (3.33:1 or more on the light plate, 3.71:1 on the dark one), a half's hover
      fill and pressed shade, and 저장's yellow edge, 3.15:1 on light paper. */
@@ -406,6 +417,10 @@
   --tile-drop: light-dark(#c4d8ee, #0a1626);
   --tile-icon: light-dark(#2a72b8, #8fd0ff);
   --tile-hover: light-dark(#eef6ff, #1c3a5e);
+  /* The 보너스 rate steps 3 and 5 (direction.md 90.8). */
+  --bonus-3-word: light-dark(color-mix(in srgb, #1a72c9 60%, #000), #fff);
+  --bonus-5: light-dark(#0b3f7a, #8dd0ff);
+  --bonus-5-word: light-dark(#fff, #0b1a2e);
   --tile-current-edge: #3aa9dc;
   --tile-current-drop: #2f8fc4;
   /* The panel's triangle fields (direction.md 31.4): sky triangles drawn by us as SVG, made by
@@ -460,6 +475,20 @@
   /* A raised surface (direction.md 51.1). */
   --radius-surface: 14px;
 
+  /* One control height (direction.md 96): every button, field and filter part keeps a 44px press
+     box and draws its plate --control-h (36px) tall inside it, on a --control-foot drop band. */
+  --control-hit: 2.75rem;
+  --control-h: 2.25rem;
+  --control-foot: 2px;
+  /* A text action's ground under the pointer (96.1): 32px, centred in its 44px box. */
+  --control-h-s: 2rem;
+  --plate-inset: calc((var(--control-hit) - var(--control-h)) / 2);
+  /* The stack rule (96.3): two stacked press boxes stand --control-stack-gap apart, so their plates
+     show 4 + 2 x 4 = 12px between them; a label, text or container edge meeting a box gives back
+     --plate-give once per box edge, so the distance it shows stays as before. */
+  --control-stack-gap: 4px;
+  --plate-give: var(--plate-inset);
+
   /* The space at the screen's left and right edges (direction.md 4.6). */
   --gutter: 1rem;
 }
@@ -478,7 +507,7 @@
 /*
  * Browsers without light-dark() draw light. A custom property whose value they do not understand is
  * not dropped for an earlier one, it only fails where it is used, so every token above that uses
- * light-dark() is written again here with its light value (styles.test.ts checks this). The
+ * light-dark() is written again here with its light value (styles/tokens.test.ts checks this). The
  * attribute cannot make these browsers dark: their tokens could not follow.
  */
 @supports not (color: light-dark(#fff, #000)) {
@@ -525,6 +554,8 @@
     --tag-fes-soft-edge: #e0c040;
     --tag-fes-soft-word: #662d16;
     --tag-info: #2d4664;
+    --tag-soon: #2d4664;
+    --tag-soon-word: #ffffff;
     --tag-info-word: color-mix(in srgb, #2d4664 82%, #000);
     --tag-info-notch: #2d4664;
     --tag-limited-word: color-mix(in srgb, #c8346f 82%, #000);
@@ -569,6 +600,8 @@
     --kind-total: #d9486f;
     --kind-grand: #6a4fe0;
     --kind-pickup: #e0952b;
+    --kind-total-ink: color-mix(in srgb, #d9486f 82%, #000);
+    --kind-grand-ink: color-mix(in srgb, #6a4fe0 82%, #000);
     --slot-empty-edge: transparent;
     --skill-empty-edge: #b6bbc2;
     --skill-empty-ink: #5a6e82;
@@ -625,5 +658,8 @@
     --tile-drop: #c4d8ee;
     --tile-icon: #2a72b8;
     --tile-hover: #eef6ff;
+    --bonus-3-word: color-mix(in srgb, #1a72c9 60%, #000);
+    --bonus-5: #0b3f7a;
+    --bonus-5-word: #fff;
   }
 }

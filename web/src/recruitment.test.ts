@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { RecruitmentPeriodRecords, Student } from './api';
 import {
   addCopy,
+  type BannerType,
   bannerLabel,
   bannerStack,
   digitsOnly,
   eventGroups,
   eventLine,
+  exchangeTiles,
   filterPeriods,
   formOf,
   groupCopies,
@@ -217,6 +219,32 @@ describe('the periods', () => {
     expect(filterPeriods(periods, 'diveinto').map((p) => p.records.length)).toEqual([1]);
     expect(filterPeriods(periods, ' 코토 ').map((p) => p.records.length)).toEqual([1, 1]);
     expect(filterPeriods(periods, '수영복')[0].records[0]).toBe(ocean);
+  });
+});
+
+describe('the exchanges (old-rule plan 12.1)', () => {
+  it('gives 초회 once per student, to a pulled copy first, and New on the first exchange only', () => {
+    const pulled = record({
+      students: [
+        { studentId: 101, kind: 'pickup', pityTag: 'natural', tagSource: 'auto', isNew: false },
+      ],
+    });
+    const other = record({
+      students: [{ studentId: 7, kind: 'other', pityTag: null, tagSource: 'auto', isNew: false }],
+    });
+    const exchanges = {
+      students: [
+        { id: 7, isNew: true },
+        { id: 101, isNew: false },
+        { id: 7, isNew: true },
+      ],
+    };
+    expect(exchangeTiles({ records: [pulled, other], exchanges })).toEqual([
+      // A copy of 7 pulled as no pickup does not hold 초회.
+      { id: 7, isNew: true, isFirst: true },
+      { id: 101, isNew: false, isFirst: false },
+      { id: 7, isNew: false, isFirst: false },
+    ]);
   });
 });
 
@@ -589,12 +617,33 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       }),
     );
     expect(tiles).toEqual([
-      { studentId: 7, kind: 'other', isNew: false },
-      { studentId: 8, kind: 'otherPickup', isNew: true },
-      { studentId: 101, kind: 'pickup', isNew: true },
-      { studentId: 7, kind: 'other', isNew: false },
-      { studentId: 101, kind: 'pickup', isNew: false },
+      { studentId: 7, kind: 'other', isNew: false, isFirst: false },
+      { studentId: 8, kind: 'otherPickup', isNew: true, isFirst: false },
+      { studentId: 101, kind: 'pickup', isNew: true, isFirst: true },
+      { studentId: 7, kind: 'other', isNew: false, isFirst: false },
+      { studentId: 101, kind: 'pickup', isNew: false, isFirst: false },
     ]);
+  });
+
+  it('marks 초회 on the first copy of each pickup, on every banner kind (spec 11.1)', () => {
+    const copy = (studentId: number, kind: 'pickup' | 'other') => ({
+      studentId,
+      kind,
+      pityTag: null,
+      tagSource: 'auto' as const,
+      isNew: false,
+    });
+    const students = [
+      copy(7, 'other'),
+      copy(101, 'pickup'),
+      copy(102, 'pickup'),
+      copy(101, 'pickup'),
+    ];
+    const firsts = (type: BannerType) =>
+      resultTiles(record({ banner: banner({ type }), students })).map((tile) => tile.isFirst);
+    for (const type of ['pickup', 'special_pickup', 'fes', 'recollect', 'encore'] as const) {
+      expect(firsts(type), type).toEqual([false, true, true, false]);
+    }
   });
 });
 

@@ -149,6 +149,48 @@ test('a member adds a student, writes its values, and the table saves a row', as
   });
 });
 
+test('a 전무 star pressed at ★3 fills 성급 and is saved', async ({ page }) => {
+  await signUp(page, MEMBER_SUBJECT, '학생회원');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/me/students');
+  await main(page)
+    .getByRole('button', { name: card(', 미보유, 눌러서 보유로 추가') })
+    .click();
+  const dialog = page.getByRole('dialog', { name: STUDENT });
+  const stars = dialog.getByRole('radiogroup', { name: '성급' });
+  const weapon = dialog.getByRole('radiogroup', { name: '전무' });
+  await stars.getByRole('radio', { name: '3성' }).click();
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(dialog).toBeHidden();
+
+  await main(page)
+    .getByRole('button', { name: card(', ★3') })
+    .click();
+  // Under ★5 the blue stars are not off, and without the 전무 레벨 box the popup is shorter (84.5).
+  await expect(weapon).toBeVisible();
+  await expect(
+    dialog.locator('.mys-pop-weapon[aria-disabled], .mys-pop-weapon [aria-disabled]'),
+  ).toHaveCount(0);
+  const height = async () => Math.round((await dialog.boundingBox())?.height ?? 0);
+  await expect.poll(height, { message: 'sheet height at 390' }).toBe(373);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect.poll(height, { message: 'popup height at 1280' }).toBe(321);
+  await weapon.getByRole('radio', { name: '전무 2' }).click();
+  await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute('aria-checked', 'true');
+  await dialog.getByRole('button', { name: '저장' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.reload();
+  await main(page)
+    .getByRole('button', { name: card(', 전무 ★2') })
+    .click();
+  await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute('aria-checked', 'true');
+  await expect(weapon.getByRole('radio', { name: '전무 2' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+});
+
 test('the filters follow the main column at each width', async ({ page }) => {
   test.setTimeout(120_000);
   await signUp(page, MEMBER_SUBJECT, '학생회원');
@@ -1232,7 +1274,6 @@ for (const theme of ['light', 'dark'] as const)
         expect(await name.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
         const stars = popup.getByRole('radiogroup', { name: '성급' });
         const weapon = popup.getByRole('radiogroup', { name: '전무' });
-        const level = popup.getByRole('textbox', { name: '레벨 전무 레벨' });
         await expect(stars.getByRole('radio', { name: '5성' })).toBeFocused();
         await weapon.getByRole('radio', { name: '전무 3' }).click();
         await expect(weapon.getByRole('radio', { name: '전무 3' })).toHaveAttribute(
@@ -1251,18 +1292,21 @@ for (const theme of ['light', 'dark'] as const)
           'aria-checked',
           'true',
         );
-        await expect(weapon).toHaveAttribute('aria-disabled', 'true');
-        await expect(level).toHaveAttribute('aria-disabled', 'true');
-        await page.keyboard.press('ArrowRight');
+        // Under ★5 전무 is cleared but still pressable: a press fills 성급 again.
+        await expect(weapon.getByRole('radio', { checked: true })).toHaveCount(0);
         await weapon.getByRole('radio', { name: '전무 1' }).click();
-        await expect(level).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(stars.getByRole('radio', { name: '5성' })).toHaveAttribute(
+          'aria-checked',
+          'true',
+        );
+        await expect(popup.getByRole('textbox', { name: /전무 레벨/ })).toHaveCount(0);
 
         const more = popup.getByRole('button', { name: /더 보기|접기/ });
         if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
         await expect(more).toHaveText(/접기/);
         await expect(popup.getByRole('textbox', { name: '모집한 날' })).toBeVisible();
         await expectFits(page, width, `compact popup ${theme}`);
-        // Nothing in a row lies over another part of it (the stars and 「레벨」 at 320).
+        // Nothing in a row lies over another part of it (the stars at 320).
         const overlaps = await popup.evaluate((root) =>
           [...root.querySelectorAll('.mys-pop-row')].flatMap((row) => {
             const parts = [...row.children]
@@ -1312,6 +1356,29 @@ for (const theme of ['light', 'dark'] as const)
             .getByRole('dialog', { name: '이오리(수영복)' })
             .getByRole('button', { name: /접기/ }),
         ).toHaveAttribute('aria-expanded', 'true');
+        // The last star of both rows stays inside the body's content box;
+        // under 24rem the head word has its own line (my-students-scrollbar.spec.ts: a real scrollbar).
+        const rows = await page.getByRole('dialog', { name: '이오리(수영복)' }).evaluate((root) => {
+          const body = root.querySelector('.mys-dialog-body') as HTMLElement;
+          const style = getComputedStyle(body);
+          const end =
+            body.getBoundingClientRect().left + body.clientWidth - parseFloat(style.paddingRight);
+          return {
+            sideways: body.scrollWidth - body.clientWidth,
+            stars: [...body.querySelectorAll('.mys-pop-stars')].map((stars) => {
+              const last = stars.querySelector('.star-pick-s:last-child') as HTMLElement;
+              const head = stars.parentElement?.querySelector('.mys-pop-head') as HTMLElement;
+              return {
+                past: Math.max(0, Math.round(last.getBoundingClientRect().right - end)),
+                stacked:
+                  head.getBoundingClientRect().bottom <= stars.getBoundingClientRect().top + 1,
+              };
+            }),
+          };
+        });
+        const row = { past: 0, stacked: width < 384 };
+        expect.soft(rows.stars, `star rows at ${width}`).toEqual([row, row]);
+        expect.soft(rows.sideways, `sideways scroll at ${width}`).toBe(0);
         await page.keyboard.press('Escape');
 
         // A 보유 press asks before 빼기; a 미보유 press adds and undoes at once.
@@ -1432,7 +1499,7 @@ test('the phone bar keeps each final on one line inside its edge with 2 and 3 di
       [`${owned}명 빼기`, 1, true, true],
       [`${total - owned}명 등록`, 1, true, true],
     ]);
-    // 12px side padding everywhere; a 3 digit count drops to xs only in the 320 bar (84.4 phone rule).
+    // 12px side padding everywhere, sm words (the one control height, 96).
     const looks = await bar
       .locator('.mys-bar-actions > button')
       .evaluateAll((buttons) =>
@@ -1441,7 +1508,8 @@ test('the phone bar keeps each final on one line inside its edge with 2 and 3 di
             `${getComputedStyle(button).paddingLeft} ${getComputedStyle(button).fontSize}`,
         ),
       );
-    const size = total >= 100 && width === 320 ? '16px' : '18px';
+    // A 3 digit count steps down to xs only in the 320 bar (84.4 phone rule).
+    const size = total >= 100 && width === 320 ? '14px' : '16px';
     expect(looks, `padding and size at ${width}`).toEqual(Array(3).fill(`12px ${size}`));
     await expectFits(page, width, `phone bar with ${total}`);
   }

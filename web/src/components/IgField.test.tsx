@@ -51,7 +51,7 @@ describe('IgField (direction.md 51.2a)', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe('why');
     expect(input.readOnly).toBe(true);
-    // The plate draws these states from the input (styles.test.ts), so the input is its child.
+    // The plate draws these states from the input (styles/controls.test.ts), so the input is its child.
     expect(input.matches('.ig-field > .ig-field-input[aria-invalid="true"]:read-only')).toBe(true);
   });
 

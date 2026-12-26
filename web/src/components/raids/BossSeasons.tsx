@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CONTENT_LABELS, TERRAIN_LABELS } from '../../labels';
+import { TERRAIN_LABELS } from '../../labels';
 import {
   newestFirst,
   PAGE_SIZE,
@@ -10,6 +10,7 @@ import {
 } from '../../raids';
 import { useGameButton } from '../GameButton';
 import { TerrainIcon } from '../GameIcons';
+import { KindWord } from '../KindWord';
 import { SoonTag, Tag } from '../Tag';
 
 /** "—" for the eye, "없음" for a screen reader (rules §12). */
@@ -73,9 +74,7 @@ export function BossSeasons({ rows, now }: { rows: readonly RaidRow[]; now: Date
                 {row.state === 'soon' && <SoonTag size="s" />}
               </span>
               <span className="raid-dated-kind">
-                <Tag tone="info" look="soft" size="s">
-                  {CONTENT_LABELS[row.season.content]}
-                </Tag>
+                <KindWord content={row.season.content} piece />
               </span>
               <span className="raid-dated-terrain">
                 <TerrainIcon terrain={row.season.terrain} />

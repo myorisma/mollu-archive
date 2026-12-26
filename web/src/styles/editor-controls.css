@@ -55,7 +55,8 @@
 /*
  * The popup button (direction.md 5.2 "Popup button", the q1 plate): opens a page in a new window.
  * Only the plate (::before) leans 10°, 6px round; the picture and the word stay upright and the
- * press area is the upright box, 44px high. White in light, navy in dark.
+ * press area is the upright box, 44px high, the plate --control-h inside it (direction.md 96.3).
+ * White in light, navy in dark.
  */
 .popup-button {
   position: relative;
@@ -65,7 +66,7 @@
   justify-content: center;
   gap: 6px;
   box-sizing: border-box;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 1.1rem;
   border: 0;
   background: none;
@@ -80,13 +81,13 @@
 .popup-button::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: var(--plate-inset) 0;
   z-index: -1;
   border-radius: 6px;
   background: linear-gradient(to bottom, var(--popup-top), var(--popup-bottom));
   box-shadow:
     inset 0 0 0 1px var(--popup-edge),
-    0 3px 0 var(--button-drop);
+    0 var(--control-foot) 0 var(--button-drop);
   transform: skewX(-10deg);
 }
 
@@ -116,7 +117,7 @@
 .popup-button:focus-visible::before {
   box-shadow:
     inset 0 0 0 1px var(--popup-edge),
-    0 3px 0 var(--button-drop),
+    0 var(--control-foot) 0 var(--button-drop),
     0 0 0 2px var(--paper),
     0 0 0 4px var(--focus);
 }
@@ -149,7 +150,7 @@
   --ig-facet: rgb(185 203 224 / 0.45);
   --ig-facet-far: rgb(185 203 224 / 0.25);
   --ig-ink: var(--sub-ink);
-  --ig-drop: 0 3px 0 var(--sub-drop);
+  --ig-drop: 0 var(--control-foot) 0 var(--sub-drop);
   --ig-art: 0.6;
   position: relative;
   isolation: isolate;
@@ -158,17 +159,18 @@
   justify-content: center;
   box-sizing: border-box;
   min-width: 8rem;
-  min-height: 3rem;
+  min-height: var(--control-hit);
   padding: 0 2rem;
   border: none;
   background: none;
   color: var(--ig-ink);
   font: inherit;
-  font-size: var(--size-md);
+  font-size: var(--size-sm);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: var(--tracking-text);
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -217,7 +219,8 @@
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger)::after {
   content: "";
   position: absolute;
-  inset: 0;
+  /* The plate is drawn --control-h tall inside the 44px press box (direction.md 96.1). */
+  inset: var(--plate-inset) 0;
   border-radius: 6px;
   transform: skewX(-10deg);
 }
@@ -332,18 +335,19 @@
   }
 }
 
-/* The compact size of the family (direction.md 5.2, 29.1): a 34px drawn plate in a 44px press box,
-   for the buttons inside notices (the draft notice's 이어서 편집 and 버리기). */
+/* The compact size of the family (direction.md 5.2, 29.1): the one 36px drawn plate in a 44px
+   press box (96), for the buttons inside notices and the read page's bars; their contexts keep
+   their own words and side padding. */
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact {
   min-width: 6.5rem;
-  min-height: 2.75rem;
+  min-height: var(--control-hit);
   padding: 0 1.25rem;
   font-size: var(--size-sm);
 }
 
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::before,
 :is(.ig-sub, .ig-ok, .ig-final, .ig-danger).is-compact::after {
-  inset-block: 5px;
+  inset-block: var(--plate-inset);
 }
 
 /* A choice box: the picked chip's grammar, --mist, 2px --ink, a check. The radio is hidden. */
@@ -815,15 +819,59 @@
   border-block-start: 3px solid var(--title-plate);
 }
 
+/* The three sign-in buttons stand on the one control height (direction.md 96): a 44px press box
+   with the plate 36px tall inside it, so the boxes sit --control-stack-gap apart and the plates show 12px between them. */
 .login-popup .login-methods {
-  gap: var(--space-2);
+  gap: var(--control-stack-gap);
 }
 
 .login-popup .login-provider.is-google,
 .login-popup .login-provider.is-discord {
+  position: relative;
+  isolation: isolate;
   justify-content: center;
+  border: 0;
+  background: none;
+  font-size: var(--size-sm);
+  white-space: nowrap;
+}
+
+/* The words keep one line down to 320: a narrow window takes less side padding and gap. */
+@media (width < 24rem) {
+  .login-popup .login-provider:is(.is-google, .is-discord) {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+}
+
+/* The focus ring goes round the plate, 2px out like every ring, not round the 44px box. */
+.login-popup .login-provider:is(.is-google, .is-discord):focus-visible {
+  outline: none;
+}
+
+.login-popup .login-provider:is(.is-google, .is-discord):focus-visible::before {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.login-popup .login-provider:is(.is-google, .is-discord)::before {
+  content: "";
+  position: absolute;
+  inset: var(--plate-inset) 0;
+  z-index: -1;
+  box-sizing: border-box;
+  border: 1px solid;
   border-radius: 8px;
-  font-size: var(--size-md);
+}
+
+.login-popup .login-provider.is-google::before {
+  border-color: #747775;
+  background: #ffffff;
+}
+
+.login-popup .login-provider.is-discord::before {
+  border-color: #5865f2;
+  background: #5865f2;
 }
 
 /* The passkey is the game's white button, full width; the provider rules above give way to it. */
@@ -835,7 +883,7 @@
   border: none;
   border-radius: 0;
   background: none;
-  font-size: var(--size-md);
+  font-size: var(--size-sm);
 }
 
 /* The plate is white in both themes: the words and the key mark take its word colour, not --ink.
@@ -855,5 +903,9 @@
 @media (forced-colors: active) {
   .login-popup .dialog-head .dialog-title {
     forced-color-adjust: none;
+  }
+
+  .login-popup .login-provider:is(.is-google, .is-discord)::before {
+    border-color: CanvasText;
   }
 }

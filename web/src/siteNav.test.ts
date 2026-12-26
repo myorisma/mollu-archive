@@ -16,7 +16,8 @@ const TOP = [
   [
     '홈 /',
     '미래시 /future',
-    '시즌·보스 정보 /raids',
+    '시즌 정보 /raids',
+    '보스 정보 /bosses',
     '택틱 /tactics',
     '학생부 /students',
     '메인 스토리 /stories/main',
@@ -80,6 +81,7 @@ describe('SITE_NAV', () => {
     const items = SITE_NAV.flatMap((group) => group.items);
     expect(items.filter((item) => item.beta).map((item) => item.href)).toEqual([
       '/raids',
+      '/bosses',
       '/stories/events',
       '/coupons',
     ]);
@@ -128,7 +130,7 @@ describe('comingSoonScreens', () => {
 });
 
 describe('isCurrentItem', () => {
-  const tactics = SITE_NAV[0].items[3];
+  const tactics = SITE_NAV[0].items[4];
 
   it.each([
     ['/tactics', true],
@@ -143,16 +145,20 @@ describe('isCurrentItem', () => {
   });
 });
 
-describe('isCurrentItem below its address', () => {
-  const raids = SITE_NAV[0].items[2];
+describe('isCurrentItem below another address', () => {
+  const [, , raids, bosses] = SITE_NAV[0].items;
 
+  // A boss page keeps its address under /raids and belongs to 보스 정보 (direction.md 88.12).
   it.each([
-    ['/raids', true],
-    ['/raids/binah', true],
-    ['/raidsx', false],
-  ])('marks 시즌·보스 정보 on %s: %s', (path, current) => {
-    expect(raids.href).toBe('/raids');
-    expect(isCurrentItem(raids, path)).toBe(current);
+    ['/raids', 'raids'],
+    ['/raids/binah', 'bosses'],
+    ['/bosses', 'bosses'],
+    ['/raidsx', null],
+    ['/bosses/binah', null],
+  ])('on %s marks %s', (path, current) => {
+    expect([raids?.label, bosses?.label]).toEqual(['시즌 정보', '보스 정보']);
+    expect(raids && isCurrentItem(raids, path)).toBe(current === 'raids');
+    expect(bosses && isCurrentItem(bosses, path)).toBe(current === 'bosses');
   });
 });
 

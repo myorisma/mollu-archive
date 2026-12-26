@@ -53,6 +53,8 @@ async function fakeEvent861(page: Page) {
             students: [{ studentId: 1, bonusBp: 1000 }],
           },
         ],
+        pickups: [],
+        stages: [],
       },
     }),
   );

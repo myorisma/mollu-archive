@@ -23,6 +23,7 @@ const answer = (students: MyStudent[]) => () => Response.json({ students });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -160,8 +161,11 @@ describe('내 학생으로 채우기', () => {
 
   it('reads once for two quick presses, and fills what is there when the answer comes', async () => {
     const { server, release } = await openHeld();
+    // The button itself: on a slow machine it reads 불러오는 중… by the second press.
+    const button = fillButton();
     await pressFill();
-    await pressFill();
+    fireEvent.click(button);
+    await act(() => settle());
     expect(server.requests().filter((each) => each === MINE)).toHaveLength(2);
     expect(undo()).toBeNull();
     // Typing goes on meanwhile: it stays, and the fill is no part of its undo step.
@@ -227,13 +231,22 @@ describe('내 학생으로 채우기', () => {
   /** Longer than the 150ms the button keeps its words for. */
   const pass = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
 
+  /** From here the clock moves only as told, so a busy machine makes no read a slow one. */
+  const holdClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  /** Waits for a step that lets the timers run, on the held clock: well under the 150ms. */
+  const onClock = async (step: Promise<unknown>) => {
+    await vi.advanceTimersByTimeAsync(10);
+    await step;
+  };
+
   it('says it is reading once the read takes longer than 150ms, and keeps the focus', async () => {
     const { server, release } = await openHeld();
     const button = fillButton();
     act(() => button.focus());
-    await pressFill();
+    holdClock();
+    await onClock(pressFill());
     expect(waitingButton()).toBeNull();
-    await pass();
+    await act(() => vi.advanceTimersByTimeAsync(200));
     expect(waitingButton()).toBe(button);
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect((button as HTMLButtonElement).disabled).toBe(false);
@@ -241,11 +254,11 @@ describe('내 학생으로 채우기', () => {
     expect(document.querySelectorAll('.toast')).toHaveLength(0);
 
     fireEvent.click(button);
-    await act(() => settle());
+    await onClock(act(() => settle()));
     expect(server.requests().filter((each) => each === MINE)).toHaveLength(2);
     expect(waitingButton()).toBe(button);
 
-    await release();
+    await onClock(release());
     expect(fillButton()).toBe(button);
     expect(button.hasAttribute('aria-disabled')).toBe(false);
     expect(document.activeElement).toBe(button);
@@ -254,12 +267,13 @@ describe('내 학생으로 채우기', () => {
 
   it('never says so for a fast read', async () => {
     const { release } = await openHeld();
+    holdClock();
     const said: string[] = [];
     const watch = new MutationObserver(() => said.push(document.body.textContent ?? ''));
     watch.observe(document.body, { childList: true, characterData: true, subtree: true });
-    await pressFill();
-    await release();
-    await pass();
+    await onClock(pressFill());
+    await onClock(release());
+    await act(() => vi.advanceTimersByTimeAsync(200));
     watch.disconnect();
     expect(said.length).toBeGreaterThan(0);
     expect(said.filter((each) => each.includes(WAITING))).toEqual([]);
