@@ -2099,6 +2099,7 @@
 /* One width in the form and the list (rule 21). */
 .rr-ask {
   display: grid;
+  box-sizing: border-box;
   max-width: 40rem;
   gap: var(--space-3);
   padding: var(--space-4);
