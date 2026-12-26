@@ -214,7 +214,11 @@ for (const theme of THEMES) {
   });
 }
 
-test('forced colours keep the card edges, the rules and the field plates', async ({ page }) => {
+test('forced colours keep the card edges, the rules and the field plates', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === 'webkit', 'WebKit has no forced colours mode to emulate');
   await member(page);
   await page.emulateMedia({ forcedColors: 'active' });
   for (const width of [390, 1920]) {
