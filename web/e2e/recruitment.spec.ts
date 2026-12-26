@@ -2163,7 +2163,8 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
 }) => {
   await signUp(page, MEMBER_SUBJECT, '모집회원');
   await serve(page, { more: [MISAKI], gacha: true });
-  const state = await serveOldPeriod(page, { points: 400, students: [] });
+  // One exchange already: a period with no record and no exchange draws no row.
+  const state = await serveOldPeriod(page, { points: 600, students: [LONG.pickups[0].id] });
   state.answer = (added) => ({ offered: added, added: [] });
   await page.goto('/me/recruitment');
   const block = page.locator('.rr-period:has(.is-points)');
@@ -2185,11 +2186,15 @@ test('a New exchange asks to add it to 내 학생 for the period, and with 바�
   await expect(ask).toHaveCount(0);
   await expect(add).toBeFocused();
 
+  // Taken out and exchanged again, now with 바로 추가.
+  state.answer = () => ({ offered: [], added: [] });
+  await block.getByRole('button', { name: `${MISAKI.name} 교환 지우기` }).click();
+  await expect(block.locator('.rr-exchange-list > .portrait')).toHaveCount(1);
   state.answer = (added) => ({
     offered: [],
     added: added.map((studentId) => ({ studentId, updatedAt: '2026-12-26T00:00:00Z' })),
   });
-  await pick('세리나', LONG_STUDENT);
+  await pick('쇼쿠호', MISAKI.name);
   const notice = block.locator('.rr-added');
   await expect(notice).toContainText('내 학생에 추가했어요.');
   await notice.getByRole('button', { name: '되돌리기' }).click();
