@@ -175,10 +175,14 @@ class SchaleDbEnemyParserTest {
             links(""""EnemyList": [[1, 2], [2, 1]]""").all { it.terrain == null },
             "bosses on every difficulty fight together",
         )
+        assertTrue(
+            links(""""EnemyList": [[1], [1, 2, 3]]""").all { it.terrain == null },
+            "enemy 3 cannot be read and may be a boss: no alternatives are guessed",
+        )
     }
 
     private companion object {
         /** An enemy file without any other stat: the defaults. */
-        val DEFAULTS = SchaleDbEnemyDetails(0, 0, 0, 0, 0, 0, 0, 100, 0, 5000, 0, 0, 10000, 100, 100, 0, 0)
+        val DEFAULTS = SchaleDbEnemyDetails(0, 0, 0, 0, 0, 0, 0, 100, 20000, 5000, 0, 0, 10000, 100, 100, 0, 0)
     }
 }

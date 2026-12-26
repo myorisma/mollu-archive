@@ -653,6 +653,15 @@ internal class BaseDataTables(
         dsl.deleteFrom(BOSS_SKILLS).execute()
     }
 
+    /** Clears every enemy name (V81), as the takedown asks. */
+    fun clearEnemyNames() {
+        dsl
+            .update(ENEMY_STATS)
+            .set(ENEMY_STATS.NAME, null as String?)
+            .where(ENEMY_STATS.NAME.isNotNull)
+            .execute()
+    }
+
     /** Sets each listed student's birthday, none for null; a student not listed keeps its own. */
     fun setBirthdays(days: Map<Int, MonthDay?>) {
         if (days.isEmpty()) return

@@ -9,9 +9,9 @@ import tools.jackson.databind.JsonNode
  * each raid enemy's `Rank`, `StatLevelUpType`, level 1 and 100 HP, attack and defense, the other
  * stats and 그로기 of [DETAILS] and its `ServerData.Global` override, and from `raids.min.json`
  * `Raid[].EnemyList`, `Raid[].Terrain` and `Raid[].EnemyExtraStats`, and the enemy's `Name` (spec
- * 11.1 "Exception: enemy names"). Nothing else: no `Icon`. Lenient per entry: an enemy whose six stats are not all whole numbers from 0, a list item
- * or an extra stat of another shape is left out; an enemy with an other stat of another shape has
- * no details.
+ * 11.1 "Exception: enemy names"). Nothing else: no `Icon`. Lenient per entry: an enemy whose six
+ * stats are not all whole numbers from 0, a list item or an extra stat of another shape is left out;
+ * an enemy with an other stat of another shape has no details.
  */
 internal object SchaleDbEnemyParser {
     /** The [ScheduleProblem.source] of an unusable enemies file. */
@@ -47,7 +47,8 @@ internal object SchaleDbEnemyParser {
             return null to ScheduleProblem(ENEMIES, "enemies: no enemy of any raid could be read")
         }
         val bosses = read.filter { it.rank == BOSS_RANK }.map { it.id }.toSet()
-        val raidEnemies = raidList.flatMap { raid -> withTerrains(raid, listed, bosses) }
+        val readIds = read.map { it.id }.toSet()
+        val raidEnemies = raidList.flatMap { raid -> withTerrains(raid, listed, bosses, readIds) }
         return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), wanted.size - read.size) to null
     }
 
@@ -80,9 +81,12 @@ internal object SchaleDbEnemyParser {
         raid: JsonNode,
         listed: List<SchaleDbRaidEnemy>,
         bosses: Set<Int>,
+        readIds: Set<Int>,
     ): List<SchaleDbRaidEnemy> {
         val raidId = raid.get("Id").intValue()
         val links = listed.filter { it.raidId == raidId }
+        // An enemy we could not read may be a boss: counting without it could make false alternatives.
+        if (links.any { it.enemyId !in readIds }) return links
         val terrains =
             raid
                 .get("Terrain")
@@ -242,7 +246,7 @@ internal object SchaleDbEnemyParser {
             "DodgePoint" to 0L,
             "CriticalPoint" to 0L,
             "CriticalResistPoint" to 100L,
-            "CriticalDamageRate" to 0L,
+            "CriticalDamageRate" to 20000L,
             "CriticalDamageResistRate" to 5000L,
             "StabilityPoint" to 0L,
             "Range" to 0L,

@@ -646,7 +646,7 @@ class BaseDataApiTest : BaseDataDbTest() {
     }
 
     @Test
-    fun `a boss enemy carries its other stats at the level, its terrain where stored, and its name`() {
+    fun `a boss enemy carries its other stats at the level, and its terrain where stored`() {
         // Made-up rows: enemy 21 has every other stat (V81), 22 is a row from before V81.
         dsl.execute("delete from enemy_stats")
         dsl.execute("delete from raid_enemies")
@@ -662,11 +662,12 @@ class BaseDataApiTest : BaseDataDbTest() {
 
         val bosses = getJson("/api/v1/bosses").get("bosses").values().associateBy { it.get("key").stringValue() }
 
+        // Alternatives by terrain: their names are not shown (spec 11.1).
         // INSANE is level 80: 100 + 99 * 79 / 99 = 179, and 0 + 99 * 79 / 99 = 79.
         val expected =
             """
             [{"difficulty": "insane", "level": 80, "enemies": [
-               {"name": "가짜 적 이름", "terrain": "indoor", "hp": 100, "attack": 10, "defense": 1, "hpBars": null, "details": {
+               {"name": null, "terrain": "indoor", "hp": 100, "attack": 10, "defense": 1, "hpBars": null, "details": {
                  "healPower": 179, "defensePenetration": 79, "accuracy": 5, "dodge": 6, "critical": 7,
                  "criticalResist": 8, "criticalDamageRate": 9, "criticalDamageResistRate": 10, "stability": 11,
                  "range": 12, "damagedRatio": 13, "oppressionPower": 14, "oppressionResist": 15,
@@ -693,10 +694,14 @@ class BaseDataApiTest : BaseDataDbTest() {
         )
         dsl.execute(
             "insert into raid_enemies (raid_id, difficulty, position, enemy_id) values " +
-                "(802, 1, 0, 31), (802, 6, 0, 33), (802, 7, 0, 31), (802, 7, 1, 32), (803, 7, 0, 34)",
+                "(802, 1, 0, 31), (802, 6, 0, 33), (802, 7, 0, 31), (802, 7, 1, 32), (803, 7, 0, 34), " +
+                "(803, 6, 0, 99), (803, 6, 1, 34)",
         )
         // A typed count for bravo LUNATIC's second enemy, whose HP does not divide by 200,000.
         dsl.execute("insert into boss_hp_bars values ('bravo', 7, 1, 5, 'a made-up video')")
+        // charlie TORMENT lists enemy 99, which has no stats: enemy 34 moves to index 0, and index 0's
+        // typed count is not its own, so none is used there.
+        dsl.execute("insert into boss_hp_bars values ('charlie', 6, 0, 9, 'a made-up video')")
 
         fun enemies(key: String) =
             getJson("/api/v1/bosses")
@@ -723,7 +728,10 @@ class BaseDataApiTest : BaseDataDbTest() {
             enemies("bravo"),
         )
         assertEquals(
-            mapOf("lunatic" to listOf("""null {"count":2,"source":"computed"}""")),
+            mapOf(
+                "torment" to listOf("""null {"count":2,"source":"computed"}"""),
+                "lunatic" to listOf("""null {"count":2,"source":"computed"}"""),
+            ),
             enemies("charlie"),
             "one enemy: no name",
         )
@@ -739,6 +747,8 @@ class BaseDataApiTest : BaseDataDbTest() {
     fun `the four bosses that count per part are not worked out until checked, but a typed count shows`() {
         assertNull(bossHpBars(null, "kaiten", Difficulty.LUNATIC, 400_000))
         assertNull(bossHpBars(null, "shirokuro", Difficulty.TORMENT, 400_000))
+        assertNull(bossHpBars(null, "yesod", Difficulty.TORMENT, 400_000))
+        assertNull(bossHpBars(null, "kaiten", Difficulty.TORMENT, 400_000))
         assertEquals(BossHpBars(2, HpBarSource.COMPUTED), bossHpBars(null, "shirokuro", Difficulty.LUNATIC, 400_000))
         assertEquals(BossHpBars(7, HpBarSource.TYPED), bossHpBars(7, "yesod", Difficulty.TORMENT, 400_000))
         assertNull(bossHpBars(null, "alpha", Difficulty.INSANE, 400_000), "below TORMENT")
