@@ -1182,8 +1182,12 @@ for (const theme of ['light', 'dark'] as const) {
       }, name);
     const highlight = await system('Highlight');
     const highlightText = await system('HighlightText');
+    // After the hover's color transition: a read at its start still sees the old plate.
     const plate = (locator: Locator) =>
-      locator.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
+      locator.evaluate(async (element) => {
+        await Promise.all(element.getAnimations({ subtree: true }).map((each) => each.finished));
+        return getComputedStyle(element, '::before').backgroundColor;
+      });
     const current = sideOf(page).locator('a[aria-current="page"]');
 
     await expect.poll(() => plate(current)).toBe(highlight);
@@ -1201,10 +1205,26 @@ for (const theme of ['light', 'dark'] as const) {
     await sideOf(page).getByRole('button', { name: '사이드 메뉴 접기' }).click();
     await expect(sideOf(page)).toHaveAttribute('data-collapsed');
     await expect.poll(() => plate(current)).toBe(highlight);
+    // Hovered, as right after a press: the rail's hover grounds must not take the plate.
+    await current.hover();
+    await expect.poll(() => plate(current)).toBe(highlight);
+    const label = current.locator('.frame-word');
+    await expect(label).toHaveCSS('position', 'fixed');
+    await expect(label).toHaveCSS('color', await system('CanvasText'));
+    await expect(label).toHaveCSS('background-color', await system('Canvas'));
     await page.goto('/raids');
     const head = sideOf(page).locator('.frame-nav-group[data-current] > .frame-nav-head');
     await expect.poll(() => plate(head)).toBe(highlight);
     await expect(head.locator('.frame-nav-icon')).toHaveCSS('color', highlightText);
+    await head.hover();
+    await expect.poll(() => plate(head)).toBe(highlight);
+    await expect(head.locator('.frame-word')).toHaveCSS('color', await system('CanvasText'));
+    await expect(head.locator('.frame-word')).toHaveCSS('background-color', await system('Canvas'));
+    // The current row in the group's flyout.
+    await head.click();
+    await current.hover();
+    await expect.poll(() => plate(current)).toBe(highlight);
+    await expect(current).toHaveCSS('color', highlightText);
   });
 }
 

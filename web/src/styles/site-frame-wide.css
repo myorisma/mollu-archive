@@ -194,7 +194,11 @@
     }
 
     .frame-side.panel .frame-nav a[aria-current="page"]::before,
-    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head::before {
+    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head::before,
+    .frame-side.panel .frame-nav a[aria-current="page"]:hover::before,
+    .frame-side.panel[data-collapsed]
+      .frame-nav-group[data-current]
+      > .frame-nav-head:hover::before {
       border-color: Highlight;
       background: Highlight;
       box-shadow: none;
@@ -222,9 +226,11 @@
       color: CanvasText;
     }
 
-    /* The rail's name label is repainted as every other one. */
-    .frame-side.panel[data-collapsed] .frame-nav .frame-word {
-      forced-color-adjust: auto;
+    /* The rail's name label, under none with its row: the colors of every other label. */
+    .frame-side.panel[data-collapsed] .frame-nav a[aria-current="page"] .frame-word,
+    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head .frame-word {
+      background: Canvas;
+      color: CanvasText;
     }
   }
 

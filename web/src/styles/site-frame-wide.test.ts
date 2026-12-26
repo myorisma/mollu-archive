@@ -85,13 +85,20 @@ describe("the sidebar's current mark and edge in forced colors", () => {
       ['forced-color-adjust', 'none'],
       ['color', 'highlighttext'],
     ]);
-    expect(onlyRule(`${item}::before, ${head}::before`, forced).get('background')).toBe(
-      'highlight',
-    );
+    // Hovered too: the rail's hover grounds are more specific than the plain plate.
+    const plates = `${item}::before, ${head}::before, ${item}:hover::before, ${head}:hover::before`;
+    expect(onlyRule(plates, forced).get('background')).toBe('highlight');
   });
 
   it('keeps the beta tag and the badge CanvasText on Canvas', () => {
     const rule = onlyRule(`${item} :is(.plate-tag, .nav-badge)`, forced);
+    expect([rule.get('background'), rule.get('color')]).toEqual(['canvas', 'canvastext']);
+  });
+
+  it("keeps the rail's name label CanvasText on Canvas", () => {
+    const at = '.frame-side.panel[data-collapsed]';
+    const labels = `${at} .frame-nav a[aria-current="page"] .frame-word, ${head} .frame-word`;
+    const rule = onlyRule(labels, forced);
     expect([rule.get('background'), rule.get('color')]).toEqual(['canvas', 'canvastext']);
   });
 
