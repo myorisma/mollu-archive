@@ -456,7 +456,7 @@ class BaseDataController(
                     val typedHere = (enemies.first()[r.RAID_ID]!! to index) !in unreadable
 
                     // Linear from level 1 to 100, rounded up. Raid bosses today have the same value at both,
-                    // except healing power: 14 have 100 at level 1 and 10,000 at level 100.
+                    // except 비나's healing power: 100 at level 1, 10,000 at level 100.
                     fun at(
                         lv1: Field<Long?>,
                         lv100: Field<Long?>,
