@@ -194,11 +194,7 @@
     }
 
     .frame-side.panel .frame-nav a[aria-current="page"]::before,
-    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head::before,
-    .frame-side.panel .frame-nav a[aria-current="page"]:hover::before,
-    .frame-side.panel[data-collapsed]
-      .frame-nav-group[data-current]
-      > .frame-nav-head:hover::before {
+    .frame-side.panel[data-collapsed] .frame-nav-group[data-current] > .frame-nav-head::before {
       border-color: Highlight;
       background: Highlight;
       box-shadow: none;
@@ -296,6 +292,17 @@
 
 :root[data-theme="dark"] .frame-mark .frame-mark-dark {
   display: block;
+}
+
+/* Forced colors: the light mark, which has its own white tile (the logo's rule, frame.css). */
+@media (forced-colors: active) {
+  :root .frame-logo-row .frame-mark .frame-mark-light {
+    display: block;
+  }
+
+  :root .frame-logo-row .frame-mark .frame-mark-dark {
+    display: none;
+  }
 }
 
 .frame-collapse,

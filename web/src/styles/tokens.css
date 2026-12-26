@@ -81,6 +81,8 @@
   --band-edge: #5bbbff;
   --on-band: light-dark(#2d4664, #e5e8f3);
   --band-hover: light-dark(#f3f8fd, #10243d);
+  /* Under the light logo where forced colors hide the ground's lightness (frame.css). */
+  --logo-ground: #ffffff;
 
   --ink: light-dark(#2d4664, #e5e8f3);
   --text: light-dark(#3e444a, #d3dbe4);

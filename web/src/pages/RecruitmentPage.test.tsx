@@ -5,6 +5,7 @@ import { App, routes } from '../App';
 import type {
   RecruitmentList,
   RecruitmentPeriodRecords,
+  RecruitmentRecord,
   RecruitmentRecordPage,
   Student,
 } from '../api';
@@ -484,6 +485,51 @@ describe('the record card (63.4, 2026-12-22 rework)', () => {
       ['학생가(수영복)', '코토네'],
       ['코토네', '코토네'],
     ]);
+  });
+
+  // The head shows the event's banner, never the key art; a card and the form show neither (63.0).
+  const BANNER_ART = '/images/events/banner/5.webp';
+  const KEY_ART = '/images/events/key-art/5.webp';
+  const pictured = (art: { bannerUrl?: string; keyArtUrl?: string }) => ({
+    ...SAVED.banner,
+    event: { id: 5, name: '시험 이벤트', ...art },
+  });
+  const openPictured = (art: { bannerUrl?: string; keyArtUrl?: string }, path: string) => {
+    const shown = record({ banner: pictured(art) });
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(list({ periods: [{ ...list().periods[0], records: [shown] }] })),
+      'GET /api/v1/me/recruitment/records/1': () =>
+        Response.json(recordPage({ banner: shown.banner, record: shown })),
+    });
+    return open(path);
+  };
+  const eventArt = () =>
+    [...document.querySelectorAll('img')].filter((img) =>
+      [BANNER_ART, KEY_ART].includes(img.getAttribute('src') ?? ''),
+    );
+
+  it('shows the event banner once in the group head, and none on a card', async () => {
+    await openPictured({ bannerUrl: BANNER_ART, keyArtUrl: KEY_ART }, '/me/recruitment');
+    expect(eventArt().map((img) => img.getAttribute('src'))).toEqual([BANNER_ART]);
+    const head = document.querySelector('.rr-event-head') as HTMLElement;
+    expect(head.contains(eventArt()[0])).toBe(true);
+    expect(eventArt()[0].getAttribute('alt')).toBe('');
+    expect(head.textContent).toBe('시험 이벤트');
+    fireEvent.error(eventArt()[0]);
+    expect(head.querySelector('img')).toBeNull();
+  });
+
+  it('leaves the head as text with no event banner, key art or not', async () => {
+    await openPictured({ keyArtUrl: KEY_ART }, '/me/recruitment');
+    expect(document.querySelector('.rr-event-head')?.textContent).toBe('시험 이벤트');
+    expect(eventArt()).toEqual([]);
+  });
+
+  it('shows no event picture on the form, only the line', async () => {
+    await openPictured({ bannerUrl: BANNER_ART, keyArtUrl: KEY_ART }, '/me/recruitment/1');
+    expect(document.querySelector('.rr-event-line')?.textContent).toBe('시험 이벤트 픽업');
+    expect(eventArt()).toEqual([]);
   });
 
   it('shows the kinds, the scopes and the results as shared tags with no glyph, and no 복각', async () => {
@@ -1783,10 +1829,10 @@ describe('the form, live (63.6)', () => {
   });
 });
 
-describe('the old-rule period block (direction.md 78.1)', () => {
+describe('the old-rule period block (direction.md 78.1, plan 12.1)', () => {
   type Block = NonNullable<RecruitmentList['periods'][number]['exchanges']>;
-  const KOTONE = { id: 7, name: '코토네' };
-  const LONG = { id: 101, name: '학생가(수영복)' };
+  const KOTONE = { id: 7, name: '코토네', isNew: false };
+  const LONG = { id: 101, name: '학생가(수영복)', isNew: false };
 
   function block(over: Partial<Block> = {}): Block {
     return {
@@ -1801,7 +1847,10 @@ describe('the old-rule period block (direction.md 78.1)', () => {
     };
   }
 
-  function oldList(exchanges: Block, pulls = exchanges.points): RecruitmentList {
+  function oldList(
+    exchanges: Block,
+    records: RecruitmentPeriodRecords['records'] = [],
+  ): RecruitmentList {
     const now = list();
     return {
       ...now,
@@ -1811,39 +1860,104 @@ describe('the old-rule period block (direction.md 78.1)', () => {
           id: 20,
           startsAt: '2026-10-27T02:00:00Z',
           endsAt: '2026-11-10T02:00:00Z',
-          pulls,
+          pulls: exchanges.points,
           mileageTickets: null,
           exchanges,
-          records: [],
+          records,
         },
       ],
     };
   }
 
-  const oldPeriod = () => document.querySelectorAll<HTMLElement>('.rr-period')[1];
+  /** An old-rule record of the period, [students] its ★3. */
+  const oldRecord = (students: RecruitmentRecord['students'] = []) =>
+    record({
+      banner: banner({
+        id: 30,
+        periodId: 20,
+        recorded: true,
+        pickups: [{ id: 101, name: '학생가(수영복)' }],
+      }),
+      students,
+      star3Count: students.length,
+      startStack: null,
+      endStack: null,
+    });
 
-  it('ends the heading with the recorded pulls and the points toward the next exchange', async () => {
+  const oldPeriod = () => document.querySelectorAll<HTMLElement>('.rr-period')[1];
+  const row = () => within(oldPeriod()).getByRole('group', { name: /천장 교환/ });
+  const addButton = () => within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' });
+  const marks = (item: HTMLElement) => ({
+    first: item.querySelector('.first-mark') !== null,
+    isNew: item.querySelector('.rr-new-corner')?.getAttribute('aria-pressed') ?? null,
+  });
+
+  it('shows the exchanged students as portraits under the label, then the add button', async () => {
     serve({ 'GET /api/v1/me/recruitment': () => Response.json(oldList(block())) });
     await open('/me/recruitment');
     expect(oldPeriod().querySelector('.rr-period-head')?.textContent).toContain(
       '기록한 모집 450회 · 모집 포인트 250 / 200',
     );
-    expect(within(oldPeriod()).getByText('천장 교환: 코토네')).toBeTruthy();
-    expect(within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' })).toBeTruthy();
+    expect(row().querySelector('.rr-exchange-label')?.textContent).toBe('천장 교환 1명');
+    const items = within(row()).getAllByRole('listitem');
+    expect(items.map((item) => item.querySelector('.portrait-name')?.textContent)).toEqual([
+      '코토네',
+    ]);
+    expect(addButton().getAttribute('aria-disabled')).toBeNull();
+    expect(oldPeriod().textContent).not.toContain('모집 200회마다 1명');
   });
 
-  it('adds an exchange from the period pickups and saves the whole list', async () => {
-    // The list comes again after the save (통계 counts the exchange): the server's new state.
+  it('marks 초회 once per student, on the pulled copy when there is one, and New once', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(
+            block({
+              points: 600,
+              students: [{ ...KOTONE, isNew: true }, LONG, KOTONE],
+              canExchange: false,
+            }),
+            [
+              oldRecord([
+                {
+                  studentId: 101,
+                  kind: 'pickup',
+                  pityTag: 'natural',
+                  tagSource: 'auto',
+                  isNew: false,
+                },
+              ]),
+            ],
+          ),
+        ),
+    });
+    await open('/me/recruitment');
+    const items = within(row()).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    // 학생가 was pulled in the period: that copy keeps 초회, not the exchange.
+    expect(items.map(marks)).toEqual([
+      { first: true, isNew: 'true' },
+      { first: false, isNew: 'false' },
+      { first: false, isNew: null },
+    ]);
+    expect(oldPeriod().querySelectorAll('.rr-card .first-mark')).toHaveLength(1);
+  });
+
+  it('adds an exchange, sends the whole list, and turns the button off at the cap', async () => {
     let now = block();
     const { sent } = serve({
       'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
       'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
-        now = block({ students: [KOTONE, LONG], pointsLeft: 50, canExchange: false });
-        return Response.json(now);
+        now = block({
+          students: [KOTONE, { ...LONG, isNew: true }],
+          pointsLeft: 50,
+          canExchange: false,
+        });
+        return Response.json({ ...now, newStudents: { offered: [], added: [] } });
       },
     });
     await open('/me/recruitment');
-    await click(within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' }));
+    await click(addButton());
     const dialog = screen.getByRole('dialog', { name: /천장 교환$/ });
     expect(within(dialog).getByText('이 기간 픽업 학생 중 한 명을 고릅니다.')).toBeTruthy();
     const input = within(dialog).getByRole('combobox');
@@ -1856,16 +1970,272 @@ describe('the old-rule period block (direction.md 78.1)', () => {
       fireEvent.change(input, { target: { value: '학생가' } });
     });
     await click(within(dialog).getByRole('option', { name: /학생가\(수영복\)/ }));
-    const put = sent.find((each) => each.method === 'PUT');
-    expect(put?.body).toEqual({ studentIds: [7, 101] });
+    expect(sent.find((each) => each.method === 'PUT')?.body).toEqual({
+      students: [{ studentId: 7 }, { studentId: 101 }],
+    });
     expect(doneToast()).toBe('천장 교환을 저장했습니다.');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(oldPeriod()).getByText('천장 교환: 학생가(수영복)')).toBeTruthy();
-    expect(oldPeriod().querySelector('.rr-period-head')?.textContent).toContain(
-      '모집 포인트 50 / 200',
+    expect(row().querySelector('.rr-exchange-label')?.textContent).toBe('천장 교환 2명');
+    // floor(450 / 200) = 2: the button stays, off, with its reason; a press opens nothing.
+    expect(addButton().getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(addButton().getAttribute('aria-describedby') ?? '');
+    expect(reason?.textContent).toBe('모집 200회마다 1명');
+    expect(document.activeElement).toBe(
+      within(row()).getByRole('button', { name: '학생가(수영복) 교환 지우기' }),
     );
-    // Fewer than floor(450 / 200) = 2 no more: the add button goes.
-    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+    await click(addButton());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('with 199 pulls shows the button off with its reason, and no portrait', async () => {
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          oldList(block({ points: 199, students: [], pointsLeft: 199, canExchange: false }), [
+            oldRecord(),
+          ]),
+        ),
+    });
+    await open('/me/recruitment');
+    expect(row().querySelector('.rr-exchange-label')).toBeNull();
+    expect(addButton().getAttribute('aria-disabled')).toBe('true');
+    expect(addButton().getAttribute('aria-describedby')).not.toBeNull();
+    expect(oldPeriod().textContent).toContain('모집 200회마다 1명');
+  });
+
+  it('turns New off on the portrait and sends it for that student only', async () => {
+    let now = block({ students: [{ ...KOTONE, isNew: true }, LONG] });
+    const { sent } = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [KOTONE, LONG] });
+        return Response.json(now);
+      },
+    });
+    await open('/me/recruitment');
+    await click(within(row()).getByRole('button', { name: '코토네 New 표시' }));
+    expect(sent.find((each) => each.method === 'PUT')?.body).toEqual({
+      students: [{ studentId: 7, isNew: false }, { studentId: 101 }],
+    });
+    expect(
+      within(row()).getByRole('button', { name: '코토네 New 표시' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+  });
+
+  it('asks to add a New student offered by the save to 내 학생', async () => {
+    let now = block({ students: [] });
+    const { sent } = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now, [oldRecord()])),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [{ ...LONG, isNew: true }] });
+        return Response.json({ ...now, newStudents: { offered: [101], added: [] } });
+      },
+      'POST /api/v1/me/students/add': () => Response.json({ students: [] }),
+    });
+    await open('/me/recruitment');
+    await click(addButton());
+    const dialog = screen.getByRole('dialog', { name: /천장 교환$/ });
+    await act(async () => {
+      fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '학생가' } });
+    });
+    await click(within(dialog).getByRole('option', { name: /학생가\(수영복\)/ }));
+    const ask = within(oldPeriod()).getByRole('group', { name: /New 학생 1명을 내 학생에도/ });
+    await click(within(ask).getByRole('button', { name: '추가' }));
+    expect(sent.find((each) => each.url.endsWith('/api/v1/me/students/add'))?.body).toEqual({
+      studentIds: [101],
+      star: 3,
+      recruitedOn: '2026-10-27',
+    });
+    expect(within(oldPeriod()).queryByRole('group', { name: /New 학생/ })).toBeNull();
+  });
+
+  /** Picks [name] in the exchange picker. */
+  async function pick(name: string) {
+    await click(addButton());
+    const dialog = screen.getByRole('dialog', { name: /천장 교환$/ });
+    await act(async () => {
+      fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: name } });
+    });
+    await click(within(dialog).getByRole('option', { name: new RegExp(name) }));
+  }
+  const ask = () =>
+    within(oldPeriod()).queryByRole('group', { name: /New 학생 \d명을 내 학생에도/ });
+
+  it('keeps an unanswered question and adds the next save’s students to it', async () => {
+    const saves = [
+      { students: [{ ...KOTONE, isNew: true }], offered: [7] },
+      {
+        students: [
+          { ...KOTONE, isNew: true },
+          { ...LONG, isNew: true },
+        ],
+        offered: [101],
+      },
+    ];
+    let now = block({ points: 400, students: [] });
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now, [oldRecord()])),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        const next = saves.shift();
+        now = block({ points: 400, students: next?.students ?? [] });
+        return Response.json({ ...now, newStudents: { offered: next?.offered ?? [], added: [] } });
+      },
+    });
+    await open('/me/recruitment');
+    await pick('코토네');
+    await pick('학생가');
+    const group = ask();
+    expect(group?.querySelector('.rr-ask-question')?.textContent).toContain('New 학생 2명');
+    expect(group?.textContent).toContain('코토네');
+    expect(group?.textContent).toContain('학생가(수영복)');
+    // The list's question is about the period (design, 2026-12-26).
+    expect(group?.textContent).toContain('건너뛰면 이 기간에서는 다시 묻지 않아요.');
+  });
+
+  it('keeps a student saved while 추가 is sending asked, with 추가 working again', async () => {
+    const saves = [
+      { students: [{ ...KOTONE, isNew: true }], offered: [7] },
+      {
+        students: [
+          { ...KOTONE, isNew: true },
+          { ...LONG, isNew: true },
+        ],
+        offered: [101],
+      },
+    ];
+    let now = block({ points: 400, students: [] });
+    let finish: () => void = () => {};
+    const { sent } = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now, [oldRecord()])),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        const next = saves.shift();
+        now = block({ points: 400, students: next?.students ?? [] });
+        return Response.json({ ...now, newStudents: { offered: next?.offered ?? [], added: [] } });
+      },
+      'POST /api/v1/me/students/add': () =>
+        sent.filter((each) => each.url.endsWith('/students/add')).length > 1
+          ? Response.json({ students: [] })
+          : new Promise<Response>((resolve) => {
+              finish = () => resolve(Response.json({ students: [] }));
+            }),
+    });
+    await open('/me/recruitment');
+    await pick('코토네');
+    await click(within(ask() as HTMLElement).getByRole('button', { name: '추가' }));
+    await pick('학생가');
+    await act(async () => finish());
+    await act(() => settle());
+    // 코토네 is answered; 학생가, saved meanwhile, is still asked, and 추가 works.
+    const left = ask() as HTMLElement;
+    expect(left.querySelector('.rr-ask-question')?.textContent).toContain('New 학생 1명');
+    expect(left.textContent).toContain('학생가(수영복)');
+    const again = within(left).getByRole('button', { name: '추가' });
+    expect(again.getAttribute('aria-disabled')).toBeNull();
+    await click(again);
+    expect(
+      sent.filter((each) => each.url.endsWith('/students/add')).map((each) => each.body),
+    ).toEqual([
+      { studentIds: [7], star: 3, recruitedOn: '2026-10-27' },
+      { studentIds: [101], star: 3, recruitedOn: '2026-10-27' },
+    ]);
+  });
+
+  it('drops a student from the open question once its New is turned off', async () => {
+    let now = block({ students: [] });
+    serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now, [oldRecord()])),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': (request) => {
+        const off =
+          (request.body as { students: { isNew?: boolean }[] }).students[0]?.isNew === false;
+        now = block({ students: [{ ...LONG, isNew: !off }] });
+        return Response.json({ ...now, newStudents: { offered: off ? [] : [101], added: [] } });
+      },
+    });
+    await open('/me/recruitment');
+    await pick('학생가');
+    expect(ask()).not.toBeNull();
+    await click(within(row()).getByRole('button', { name: '학생가(수영복) New 표시' }));
+    expect(ask()).toBeNull();
+  });
+
+  it('after 건너뛰기 moves the focus to the add button and fetches nothing', async () => {
+    let now = block({ students: [] });
+    const { sent } = serve({
+      'GET /api/v1/me/recruitment': () => Response.json(oldList(now, [oldRecord()])),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        now = block({ students: [{ ...LONG, isNew: true }] });
+        return Response.json({ ...now, newStudents: { offered: [101], added: [] } });
+      },
+    });
+    await open('/me/recruitment');
+    await pick('학생가');
+    const lists = () => sent.filter((each) => each.url === '/api/v1/me/recruitment').length;
+    const before = lists();
+    await click(within(ask() as HTMLElement).getByRole('button', { name: '건너뛰기' }));
+    expect(ask()).toBeNull();
+    expect(document.activeElement).toBe(addButton());
+    expect(lists()).toBe(before);
+  });
+
+  it('shows the added notice again for the next automatic add after a 되돌리기', async () => {
+    const adds = [
+      { students: [{ ...LONG, isNew: true }], added: 101 },
+      {
+        students: [
+          { ...LONG, isNew: true },
+          { ...KOTONE, isNew: true },
+        ],
+        added: 7,
+      },
+    ];
+    let now = block({ points: 400, students: [] });
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json({ ...oldList(now, [oldRecord()]), addNewStudents: 'auto' }),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
+        const next = adds.shift();
+        now = block({ points: 400, students: next?.students ?? [] });
+        return Response.json({
+          ...now,
+          newStudents: {
+            // As the server answers with 바로 추가: offered, and added at once.
+            offered: [next?.added ?? 0],
+            added: [{ studentId: next?.added ?? 0, updatedAt: '2026-12-26T00:00:00Z' }],
+          },
+        });
+      },
+    });
+    await open('/me/recruitment');
+    const notice = () => oldPeriod().querySelector('.rr-added');
+    await pick('학생가');
+    expect(notice()?.textContent).toContain('학생가(수영복)');
+    // Already added: not asked as well.
+    expect(ask()).toBeNull();
+    await click(within(notice() as HTMLElement).getByRole('button', { name: '되돌리기' }));
+    expect(notice()).toBeNull();
+    await pick('코토네');
+    expect(notice()?.textContent).toContain('코토네');
+    expect(ask()).toBeNull();
+  });
+
+  it('opens no picker while a save is still running', async () => {
+    let finish: () => void = () => {};
+    serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(oldList(block({ students: [KOTONE, LONG], points: 600 }))),
+      'PUT /api/v1/me/recruitment/periods/20/exchanges': () =>
+        new Promise<Response>((resolve) => {
+          finish = () => resolve(Response.json(block({ students: [LONG], points: 600 })));
+        }),
+    });
+    await open('/me/recruitment');
+    await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
+    await click(addButton());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => finish());
+    await act(() => settle());
+    await click(addButton());
+    expect(screen.getByRole('dialog', { name: /천장 교환$/ })).toBeTruthy();
   });
 
   it('removes one exchange with its ×, keeping the others in order', async () => {
@@ -1879,25 +2249,27 @@ describe('the old-rule period block (direction.md 78.1)', () => {
     });
     await open('/me/recruitment');
     await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
-    expect(sent.find((each) => each.method === 'PUT')?.body).toEqual({ studentIds: [101] });
-    expect(within(oldPeriod()).queryByText('천장 교환: 코토네')).toBeNull();
-    expect(within(oldPeriod()).getByText('천장 교환: 학생가(수영복)')).toBeTruthy();
+    expect(sent.find((each) => each.method === 'PUT')?.body).toEqual({
+      students: [{ studentId: 101 }],
+    });
+    expect(within(row()).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(row()).getByRole('button', { name: '학생가(수영복) 교환 지우기' })).toBeTruthy();
   });
 
-  it('keeps the chips and shows the error line when the save fails', async () => {
+  it('keeps the portraits and shows the error line when the save fails', async () => {
     serve({
       'GET /api/v1/me/recruitment': () => Response.json(oldList(block())),
       'PUT /api/v1/me/recruitment/periods/20/exchanges': () => problem(500, 'internal'),
     });
     await open('/me/recruitment');
     await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
-    expect(within(oldPeriod()).getByText('천장 교환: 코토네')).toBeTruthy();
+    expect(within(row()).getAllByRole('listitem')).toHaveLength(1);
     expect(within(oldPeriod()).getByRole('alert').textContent).toContain(
       '천장 교환을 저장하지 못했습니다.',
     );
   });
 
-  it('warns past the points, and under 200 says no exchange is possible yet', async () => {
+  it('keeps exchanges over the cap removable, with the button off and no warning row', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
@@ -1913,82 +2285,41 @@ describe('the old-rule period block (direction.md 78.1)', () => {
         ),
     });
     await open('/me/recruitment');
-    expect(oldPeriod().textContent).toContain('모집 포인트로는 1번까지 교환할 수 있어요.');
-    cleanup();
-    serve({
-      'GET /api/v1/me/recruitment': () =>
-        Response.json(
-          oldList(
-            block({
-              points: 199,
-              students: [KOTONE, LONG],
-              pointsLeft: 0,
-              canExchange: false,
-              warnings: [{ code: 'exchangesBeyondPoints', value: 0 }],
-            }),
-          ),
-        ),
-    });
-    await open('/me/recruitment');
-    expect(oldPeriod().textContent).toContain(
-      '기록한 모집이 200회가 안 돼서 아직 교환할 수 없어요.',
-    );
-    expect(oldPeriod().textContent).not.toContain('0번까지');
+    expect(within(row()).getAllByRole('button', { name: /교환 지우기/ })).toHaveLength(2);
+    expect(addButton().getAttribute('aria-disabled')).toBe('true');
+    expect(oldPeriod().querySelector('.rr-warning')).toBeNull();
   });
 
-  it('draws no row with no exchange and fewer than 200 points', async () => {
+  it('draws no row with no record and no exchange', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
-          oldList(block({ points: 150, students: [], pointsLeft: 150, canExchange: false })),
+          oldList(block({ points: 0, students: [], pointsLeft: 0, canExchange: false })),
         ),
     });
     await open('/me/recruitment');
     expect(oldPeriod().querySelector('.rr-exchanges')).toBeNull();
-    expect(oldPeriod().querySelector('.rr-period-head')?.textContent).toContain(
-      '모집 포인트 150 / 200',
-    );
-  });
-
-  it('moves the focus to the new chip × when the add used the last exchange', async () => {
-    let now = block();
-    serve({
-      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
-      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
-        now = block({ students: [KOTONE, LONG], pointsLeft: 50, canExchange: false });
-        return Response.json(now);
-      },
-    });
-    await open('/me/recruitment');
-    await click(within(oldPeriod()).getByRole('button', { name: '천장 교환 추가' }));
-    const dialog = screen.getByRole('dialog', { name: /천장 교환$/ });
-    await act(async () => {
-      fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: '학생가' } });
-    });
-    await click(within(dialog).getByRole('option', { name: /학생가\(수영복\)/ }));
-    expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
-    expect(document.activeElement).toBe(
-      within(oldPeriod()).getByRole('button', { name: '학생가(수영복) 교환 지우기' }),
-    );
   });
 
   it.each([
-    ['the next chip ×', [KOTONE, LONG], 0, { canExchange: false }, '학생가(수영복) 교환 지우기'],
-    ['the chip × before', [KOTONE, LONG], 1, { canExchange: false }, '코토네 교환 지우기'],
-    ['천장 교환 추가 once it is back', [KOTONE], 0, {}, '천장 교환 추가'],
-    ['the heading with nothing left', [KOTONE], 0, { points: 150, canExchange: false }, null],
-  ] as const)('after a ×, moves the focus to %s', async (_, chips, at, over, name) => {
-    let now = block({ ...over, students: [...chips], canExchange: false });
+    ['the next ×', [KOTONE, LONG], 0, {}, '학생가(수영복) 교환 지우기'],
+    ['the × before', [KOTONE, LONG], 1, {}, '코토네 교환 지우기'],
+    ['천장 교환 추가 with a record of the period', [KOTONE], 0, { points: 450 }, '천장 교환 추가'],
+    ['the heading with nothing left', [KOTONE], 0, { points: 150 }, null],
+  ] as const)('after a ×, moves the focus to %s', async (_, shown, at, over, name) => {
+    let now = block({ ...over, students: [...shown], canExchange: false });
     serve({
-      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
+      // The period keeps a row after its last exchange only with a record.
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(oldList(now, name === '천장 교환 추가' ? [oldRecord()] : [])),
       'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
-        now = block({ ...over, students: chips.filter((__, index) => index !== at) });
+        now = block({ ...over, students: shown.filter((__, index) => index !== at) });
         return Response.json(now);
       },
     });
     await open('/me/recruitment');
     await click(
-      within(oldPeriod()).getByRole('button', { name: `${chips[at]?.name} 교환 지우기` }),
+      within(oldPeriod()).getByRole('button', { name: `${shown[at]?.name} 교환 지우기` }),
     );
     expect(document.activeElement).toBe(
       name === null
@@ -1998,20 +2329,7 @@ describe('the old-rule period block (direction.md 78.1)', () => {
   });
 
   it('asks to check the exchanges under the heading, and a save clears it', async () => {
-    let now = block({ students: [], checkNeeded: true, points: 150, canExchange: false });
-    serve({
-      'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
-      'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
-        now = block({ students: [KOTONE], checkNeeded: false });
-        return Response.json(now);
-      },
-    });
-    await open('/me/recruitment');
-    // No chips: the row sits right under the heading.
-    expect(oldPeriod().querySelector('.rr-exchange-row')).toBeNull();
-    const rows = () => [...oldPeriod().querySelectorAll('.rr-warning')].map((li) => li.textContent);
-    expect(rows()).toEqual(['!이 기간의 교환 학생을 확인해 주세요.']);
-    cleanup();
+    let now = block({ checkNeeded: true });
     serve({
       'GET /api/v1/me/recruitment': () => Response.json(oldList(now)),
       'PUT /api/v1/me/recruitment/periods/20/exchanges': () => {
@@ -2019,39 +2337,17 @@ describe('the old-rule period block (direction.md 78.1)', () => {
         return Response.json(now);
       },
     });
-    now = block({ checkNeeded: true });
     await open('/me/recruitment');
+    const rows = () => [...oldPeriod().querySelectorAll('.rr-warning')].map((li) => li.textContent);
+    expect(rows()).toEqual(['!이 기간의 교환 학생을 확인해 주세요.']);
     await click(within(oldPeriod()).getByRole('button', { name: '코토네 교환 지우기' }));
     expect(oldPeriod().textContent).not.toContain('이 기간의 교환 학생을 확인해 주세요.');
-  });
-
-  it('puts the check row after the too-many warning', async () => {
-    serve({
-      'GET /api/v1/me/recruitment': () =>
-        Response.json(
-          oldList(
-            block({
-              points: 250,
-              students: [KOTONE, LONG],
-              pointsLeft: 0,
-              canExchange: false,
-              warnings: [{ code: 'exchangesBeyondPoints', value: 1 }],
-              checkNeeded: true,
-            }),
-          ),
-        ),
-    });
-    await open('/me/recruitment');
-    const rows = [...oldPeriod().querySelectorAll('.rr-warning')].map((li) => li.textContent);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toContain('모집 포인트로는 1번까지 교환할 수 있어요.');
-    expect(rows[1]).toBe('!이 기간의 교환 학생을 확인해 주세요.');
   });
 
   it('offers no add button for a period with no pickup student', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
-        Response.json(oldList(block({ students: [], pickups: [] }))),
+        Response.json(oldList(block({ students: [], pickups: [] }), [oldRecord()])),
     });
     await open('/me/recruitment');
     expect(within(oldPeriod()).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();

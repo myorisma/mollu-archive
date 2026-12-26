@@ -549,7 +549,7 @@ describe('설정 and the old rule (72.6)', () => {
     expect(link.closest('.rr-head')?.querySelector('h1')).not.toBeNull();
   });
 
-  it('shows the period’s exchange as its chip', async () => {
+  it('shows the period’s exchanged students as portraits with 초회 and New, and no control', async () => {
     serve({
       'GET /api/v1/me/recruitment': () =>
         Response.json(
@@ -562,8 +562,11 @@ describe('설정 and the old rule (72.6)', () => {
                 pulls: 200,
                 mileageTickets: null,
                 exchanges: {
-                  points: 200,
-                  students: [{ id: 101, name: '학생가(수영복)' }],
+                  points: 400,
+                  students: [
+                    { id: 101, name: '학생가(수영복)', isNew: true },
+                    { id: 101, name: '학생가(수영복)', isNew: false },
+                  ],
                   pointsLeft: 0,
                   canExchange: false,
                   warnings: [],
@@ -579,9 +582,62 @@ describe('설정 and the old rule (72.6)', () => {
         Response.json(page({ banner: OLD, prefill: { value: null } })),
     });
     await open('/me/recruitment/5');
+    const settings = screen.getByRole('region', { name: '설정' });
+    const row = within(settings).getByRole('list', { name: '천장 교환 2명' });
+    const items = within(row).getAllByRole('listitem');
     expect(
-      within(screen.getByRole('region', { name: '설정' })).getByText('천장 교환: 학생가(수영복)'),
-    ).toBeTruthy();
+      items.map((item) => [
+        item.querySelector('.first-mark') !== null,
+        item.querySelector('.pickup-new') !== null,
+      ]),
+    ).toEqual([
+      [true, true],
+      [false, false],
+    ]);
+    // Shown only (72.6): no add, no ×, no New toggle.
+    expect(within(row).queryAllByRole('button')).toHaveLength(0);
+    expect(within(settings).queryByRole('button', { name: '천장 교환 추가' })).toBeNull();
+  });
+
+  it('starts a pulled student New-off when an exchange of the period already marks it (12.1)', async () => {
+    const server = serve({
+      'GET /api/v1/me/recruitment': () =>
+        Response.json(
+          list({
+            periods: [
+              {
+                id: 20,
+                startsAt: OLD.startsAt,
+                endsAt: OLD.endsAt,
+                pulls: 0,
+                mileageTickets: null,
+                exchanges: {
+                  points: 200,
+                  students: [{ id: 101, name: '학생가(수영복)', isNew: true }],
+                  pointsLeft: 0,
+                  canExchange: false,
+                  warnings: [],
+                  checkNeeded: false,
+                  pickups: [{ id: 101, name: '학생가(수영복)' }],
+                },
+                records: [],
+              },
+            ],
+          }),
+        ),
+      'GET /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: OLD, prefill: { value: null } })),
+      'PUT /api/v1/me/recruitment/records/5': () =>
+        Response.json(page({ banner: { ...OLD, recorded: true }, record: record() })),
+    });
+    await open('/me/recruitment/5');
+    type('청휘석', '10');
+    await add('학생가');
+    expect(
+      screen.getByRole('button', { name: '학생가(수영복) New 표시' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    await click(screen.getByRole('button', { name: '저장' }));
+    expect(putOf(server)?.students).toEqual([{ studentId: 101, pityTag: null, isNew: false }]);
   });
 
   it('saves New 학생을 내 학생에 and 천장 계산 from the form', async () => {
@@ -643,11 +699,11 @@ describe('after the save: New students and 내 학생 (72.7; old-rule plan 7.3)'
     expect(within(ask).getByText('코토네')).toBeTruthy();
     expect(within(ask).getByText('건너뛰면 이 기록에서는 다시 묻지 않아요.')).toBeTruthy();
     expect(within(ask).getByText('설정에서 다시 바꿀 수 있어요')).toBeTruthy();
-    // Tab order: 추가, the box, 건너뛰기.
+    // Tab order: 추가, 건너뛰기, then the box on its own row (design, 2026-12-26).
     const controls = [
       within(ask).getByRole('button', { name: '추가' }),
-      within(ask).getByRole('checkbox', { name: '앞으로 모든 모집 기록에서 묻지 않고 바로 추가' }),
       within(ask).getByRole('button', { name: '건너뛰기' }),
+      within(ask).getByRole('checkbox', { name: '앞으로 모든 모집 기록에서 묻지 않고 바로 추가' }),
     ];
     const inOrder = [...ask.querySelectorAll('button, input')];
     expect(controls.map((each) => inOrder.indexOf(each))).toEqual([0, 1, 2]);
