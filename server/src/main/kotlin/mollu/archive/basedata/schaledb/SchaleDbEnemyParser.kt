@@ -1,17 +1,20 @@
 package mollu.archive.basedata.schaledb
 
 import mollu.archive.basedata.BossAttackType
+import mollu.archive.basedata.Terrain
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 
 /**
  * Reads what the boss stats need (spec 11.2 "Enemy stats from SchaleDB"): from `enemies.min.json`
- * each raid enemy's `Rank`, `StatLevelUpType` and level 1 and 100 HP, attack and defense, and
- * from `raids.min.json` `Raid[].EnemyList` and `Raid[].EnemyExtraStats`; also each enemy's `BulletType`,
- * `ArmorType`, `Size` and `Transcendence`, and every other enemy of the file, as the event stages
- * list them (spec 7 "Stage details"). Nothing else: no `Name`,
- * no `Icon`. Lenient per entry: an enemy whose six stats are not all whole numbers from 0, a list
- * item or an extra stat of another shape is left out.
+ * each raid enemy's `Rank`, `StatLevelUpType`, level 1 and 100 HP, attack and defense, the other
+ * stats and 그로기 of [DETAILS] and its `ServerData.Global` override, and from `raids.min.json`
+ * `Raid[].EnemyList`, `Raid[].Terrain` and `Raid[].EnemyExtraStats`, and the enemy's `Name` (spec
+ * 11.1 "Exception: enemy names"); also each enemy's `BulletType`, `ArmorType`, `Size` and
+ * `Transcendence`, and every other enemy of the file, as the event stages list them (spec 7 "Stage
+ * details"). Nothing else: no `Icon`. Lenient per entry: an enemy whose six stats are not all whole
+ * numbers from 0, a list item or an extra stat of another shape is left out; an enemy with an other
+ * stat of another shape has no details.
  */
 internal object SchaleDbEnemyParser {
     /** The [ScheduleProblem.source] of an unusable enemies file. */
@@ -37,7 +40,7 @@ internal object SchaleDbEnemyParser {
                 .filter { (id, list) -> id != null && list.size == 1 }
                 .values
                 .flatten()
-        val raidEnemies = raidList.flatMap(::raidEnemies)
+        val listed = raidList.flatMap(::raidEnemies)
         // Every enemy: the event stages list far more than the raids. Only plain-number keys.
         val ids = enemies.propertyNames().mapNotNull { key -> key.toIntOrNull()?.takeIf { it > 0 && "$it" == key } }
         val read =
@@ -47,7 +50,10 @@ internal object SchaleDbEnemyParser {
         if (read.isEmpty()) {
             return null to ScheduleProblem(ENEMIES, "enemies: no enemy could be read")
         }
-        val dropped = raidEnemies.map { it.enemyId }.toSet() - read.map { it.id }.toSet()
+        val bosses = read.filter { it.rank == BOSS_RANK }.map { it.id }.toSet()
+        val readIds = read.map { it.id }.toSet()
+        val raidEnemies = raidList.flatMap { raid -> withTerrains(raid, listed, bosses, readIds) }
+        val dropped = listed.map { it.enemyId }.toSet() - readIds
         return SchaleDbEnemyStats(read, raidEnemies, raidList.flatMap(::extraStats), dropped.size) to null
     }
 
@@ -70,11 +76,51 @@ internal object SchaleDbEnemyParser {
         return root?.takeIf { it.isObject } ?: onProblem("enemies: the top level is not a JSON object")
     }
 
+    /**
+     * The raid's links, each Boss enemy with its terrain where the enemies are alternatives by
+     * terrain: on a difficulty that lists one Boss enemy per terrain of the raid, in `Terrain`'s
+     * order, when another difficulty of the raid has a single one (페로로지라 INSANE). A raid whose
+     * every difficulty has several (시로&쿠로) fights them together.
+     */
+    private fun withTerrains(
+        raid: JsonNode,
+        listed: List<SchaleDbRaidEnemy>,
+        bosses: Set<Int>,
+        readIds: Set<Int>,
+    ): List<SchaleDbRaidEnemy> {
+        val raidId = raid.get("Id").intValue()
+        val links = listed.filter { it.raidId == raidId }
+        // An enemy we could not read may be a boss: counting without it could make false alternatives.
+        if (links.any { it.enemyId !in readIds }) return links
+        val terrains =
+            raid
+                .get("Terrain")
+                ?.takeIf { it.isArray }
+                ?.values()
+                .orEmpty()
+                .mapNotNull { node -> node.takeIf { it.isString }?.let { Terrain.fromSchaleDb(it.stringValue()) } }
+                .distinct()
+        val bossesBy = links.filter { it.enemyId in bosses }.groupBy { it.difficulty }
+        if (terrains.size < 2 || bossesBy.values.none { it.size == 1 }) return links
+        val terrainOf =
+            bossesBy.values
+                .filter { it.size == terrains.size }
+                .flatMap { it.zip(terrains) }
+                .toMap()
+        return links.map { link -> terrainOf[link]?.let { link.copy(terrain = it) } ?: link }
+    }
+
+    /**
+     * The enemy's stats: its `ServerData.Global` override where it has one (boss info plan 4), else
+     * the plain value; a missing other stat takes [DETAILS]' default.
+     */
     private fun enemy(
         id: Int,
         node: JsonNode,
     ): SchaleDbEnemy? {
-        val stats = STATS.map { node.get(it)?.takeIf(::isStat)?.longValue() ?: return null }
+        val global = node.get("ServerData")?.get(GLOBAL)?.takeIf { it.isObject }
+        val value = { key: String -> global?.get(key) ?: node.get(key) }
+        val stats = STATS.map { value(it)?.takeIf(::isStat)?.longValue() ?: return null }
         return SchaleDbEnemy(
             id = id,
             rank = node.text("Rank", MAX_RANK),
@@ -90,6 +136,35 @@ internal object SchaleDbEnemyParser {
             size = node.text("Size", MAX_RANK)?.lowercase()?.takeIf { it in SIZES },
             attackGradeBp = gradeRates(node, ATTACK_ROW),
             hpGradeBp = gradeRates(node, HP_ROW),
+            details = details(value),
+            name = node.text("Name", MAX_NAME),
+        )
+    }
+
+    /** Null when a present value is not a whole number from 0: a changed format, not a default. */
+    private fun details(value: (String) -> JsonNode?): SchaleDbEnemyDetails? {
+        val v =
+            DETAILS.map { (key, default) ->
+                value(key)?.let { it.takeIf(::isStat)?.longValue() ?: return null } ?: default
+            }
+        return SchaleDbEnemyDetails(
+            healPowerLv1 = v[0],
+            healPowerLv100 = v[1],
+            defensePenetrationLv1 = v[2],
+            defensePenetrationLv100 = v[3],
+            accuracy = v[4],
+            dodge = v[5],
+            critical = v[6],
+            criticalResist = v[7],
+            criticalDamageRate = v[8],
+            criticalDamageResistRate = v[9],
+            stability = v[10],
+            range = v[11],
+            damagedRatio = v[12],
+            oppressionPower = v[13],
+            oppressionResist = v[14],
+            groggyGauge = v[15],
+            groggyTime = v[16],
         )
     }
 
@@ -177,6 +252,41 @@ internal object SchaleDbEnemyParser {
     /** In the order of [SchaleDbEnemy]'s six stats. */
     private val STATS =
         listOf("MaxHP1", "MaxHP100", "AttackPower1", "AttackPower100", "DefensePower1", "DefensePower100")
+
+    /**
+     * In the order of [SchaleDbEnemyDetails], each with the value a missing key stands for. The
+     * defaults are SchaleDB's own (its site code); they are checked against its raid page before
+     * they are shown (boss info plan 4).
+     */
+    private val DETAILS =
+        listOf(
+            "HealPower1" to 0L,
+            "HealPower100" to 0L,
+            "DefensePenetration1" to 0L,
+            "DefensePenetration100" to 0L,
+            "AccuracyPoint" to 0L,
+            "DodgePoint" to 0L,
+            "CriticalPoint" to 0L,
+            "CriticalResistPoint" to 100L,
+            "CriticalDamageRate" to 20000L,
+            "CriticalDamageResistRate" to 5000L,
+            "StabilityPoint" to 0L,
+            "Range" to 0L,
+            "DamagedRatio" to 10000L,
+            "OppressionPower" to 100L,
+            "OppressionResist" to 100L,
+            "GroggyGauge" to 0L,
+            "GroggyTime" to 0L,
+        )
+
+    /** The `ServerData` key of the Global service, which Korea plays on. */
+    private const val GLOBAL = "Global"
+
+    /** `Rank` of a raid's boss, as [mollu.archive.basedata.BaseDataController] reads it. */
+    private const val BOSS_RANK = "Boss"
+
+    /** `enemy_stats.name` (V81). */
+    private const val MAX_NAME = 100
 
     /** `enemy_stats.rank` (V83: DestructibleProjectile is 22), `stat_level_up_type`; `raid_enemy_extra_stats.stat`. */
     private const val MAX_RANK = 32

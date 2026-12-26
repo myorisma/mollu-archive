@@ -74,7 +74,7 @@ const TAG_CLASSES = `boss-row-tags form-badge future-kind home-chip home-chip-no
   inquiry-kinds kind-word lock-chip lock-chip-go lock-chip-sub lock-tag mys-badge nav-badge
   pal-ex-tag pal-ex-tag-name pal-ex-tag-words palette-chips picker-picked-pill plate-tag
   plate-tag-icon plate-tag-word portrait-badge raid-dated-kind raid-kind report-chips rr-chip-face
-  rr-exchange-chip rr-gauge-tags rr-spick-tag sd-badge sd-badge-icon sd-skill-kind sd-tags
+  rr-gauge-tags rr-spick-tag sd-badge sd-badge-icon sd-skill-kind sd-tags
   skill-band-tag star-chip star-chip-caret star-chip-i star-chip-none star-chip-value student-chip
   student-chip-badge student-chip-image`;
 

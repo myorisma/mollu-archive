@@ -479,7 +479,9 @@ class SchaleDbScheduleParserTest {
         val schedule = parse(welfare("""{"1": {"Id": 1, "EventId": 903, "EventBonus": {"Jp": [[91018, 2000]]}}}"""))
 
         assertEquals(emptyMap(), schedule.welfareEvents)
-        assertEquals(emptyList(), schedule.problems.filter { it.source != SchaleDbDetailParser.GIFTS })
+        // This items file has no names: the gifts and the reward names give their own lines.
+        val others = setOf(SchaleDbDetailParser.GIFTS, SchaleDbRewardParser.REWARDS)
+        assertEquals(emptyList(), schedule.problems.filter { it.source !in others })
     }
 
     private fun currencies(items: String) =

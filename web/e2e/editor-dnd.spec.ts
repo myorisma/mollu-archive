@@ -142,6 +142,11 @@ async function scrollSettled(page: Page, scroll: () => Promise<void>): Promise<v
 
 const card = (page: Page, id: string) => page.locator(`#card-${id}:not([data-dnd-placeholder])`);
 
+/** [point] is above the window's bottom fifth, where dnd-kit scrolls the page under the pointer. */
+function clearOfEdge(page: Page, point: { y: number }): void {
+  expect(point.y).toBeLessThan((page.viewportSize()?.height ?? 0) * 0.8);
+}
+
 /** Chooses the first card, whose blocks can then be dragged. */
 async function chooseFirstCard(page: Page): Promise<void> {
   await card(page, 's1').locator('.card-toggle').click();
@@ -209,8 +214,9 @@ async function draftKept(page: Page): Promise<void> {
   await expect(page.locator('.draft-note')).toHaveText(/^임시저장됨 \d\d:\d\d$/);
 }
 
-// A tall window: no drag has to scroll, nor comes near enough to an edge for the page to scroll
-// by itself (the library scrolls within a fifth of the height from it).
+// A tall window: no drag has to scroll. Drops stay out of the window's bottom fifth, where dnd-kit
+// scrolls the page by itself under a held pointer (clearOfEdge); a test whose drops sit lower sets
+// its own height.
 test.use({ viewport: { width: 1280, height: 2400 } });
 
 test('the mouse drags a card by its handle, and one draft follows', async ({ page, context }) => {
@@ -341,6 +347,9 @@ test('the block copy stays under the pointer beside the open sidebar or the rail
 });
 
 test('the mouse drags a block in its card and to another card', async ({ page, context }) => {
+  // The cards below sit in the bottom fifth of a 2400px window, where the library scrolls the page
+  // under a still pointer: a slow release then landed past d (QA 343).
+  await page.setViewportSize({ width: 1280, height: 3200 });
   const drafts = await open(page, context);
   await chooseFirstCard(page);
 
@@ -369,7 +378,9 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
   // Before the block of the card below, which is not the chosen one.
   const d = await page.locator('#card-s2 li.block').boundingBox();
   if (!d) throw new Error('not drawn');
-  await carry(page, blockButton(page, 'b'), { x: d.x + 4, y: d.y + d.height / 2 });
+  const beforeD = { x: d.x + 4, y: d.y + d.height / 2 };
+  clearOfEdge(page, beforeD);
+  await carry(page, blockButton(page, 'b'), beforeD);
   await expect(
     page.locator('#card-s2.is-drop-card .block-list > li.block-slot:first-child'),
   ).toHaveCount(1);
@@ -382,6 +393,7 @@ test('the mouse drags a block in its card and to another card', async ({ page, c
 
   // Into the empty card.
   const empty = await center(card(page, 's4'));
+  clearOfEdge(page, empty);
   await carry(page, blockButton(page, 'b'), empty);
   await expect(page.locator('#card-s4.is-drop-card')).toHaveCount(1);
   await page.mouse.up();
@@ -402,7 +414,9 @@ test('the mouse drags a palette chip into a card and between cards', async ({ pa
   // Before the block of a card that is not chosen.
   const d = await page.locator('#card-s2 li.block').boundingBox();
   if (!d) throw new Error('not drawn');
-  await carry(page, chip, { x: d.x + 4, y: d.y + d.height / 2 });
+  const beforeD = { x: d.x + 4, y: d.y + d.height / 2 };
+  clearOfEdge(page, beforeD);
+  await carry(page, chip, beforeD);
   await expect(
     page.locator('#card-s2.is-drop-card .block-list > li.block-slot:first-child'),
   ).toHaveCount(1);

@@ -154,9 +154,8 @@ describe('the type', () => {
       '.nav-badge: 11px',
       // The record card's text stand-in for the Pick Up! picture, the picture's size (63.4).
       '.rr-pu.is-text: 18px',
-      // 내 모집 기록's event line and the name on the event band, 13px Bold (direction.md 63.0).
+      // 내 모집 기록's event line, 13px Bold (direction.md 63.0).
       '.rr-event-line: 13px',
-      '.rr-band-tab: 13px',
       // 통계 layout b: the summary values 17px, a card's name 15px, its rates 19px and the result
       // counts 18px, all Bold (direction.md 63.3).
       '.rr-stat-sum dd: 17px',
@@ -299,6 +298,8 @@ describe('the type', () => {
       // The guide page's meta line, and its track labels in a guide under 24rem (direction.md 72.8).
       '.guide-meta: var(--size-2xs)',
       '@container guide (inline-size < 24rem) .guide-track-zero, .guide-track-text: var(--size-2xs)',
+      // The pity exchange row's count (direction.md 78.1).
+      '.rr-exchange-count: var(--size-2xs)',
       // The byline from 14 letters (direction.md 53).
       '.read-by.is-long: var(--size-2xs)',
       // The read screen head's 수정일 and the docked player's bar on a phone (direction.md 5.10c).

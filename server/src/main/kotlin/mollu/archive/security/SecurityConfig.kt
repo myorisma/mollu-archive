@@ -98,6 +98,8 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/api/v1/gimmicks/common", permitAll)
                 // The boss page's 보스 스킬 (spec 11.1): public, like the base data.
                 authorize(HttpMethod.GET, "/api/v1/bosses/*/skills", permitAll)
+                // The boss page's 순위 보상 and 점수 보상 (spec 4.1): public, like the base data.
+                authorize(HttpMethod.GET, "/api/v1/bosses/*/rewards", permitAll)
                 // One student (Step 12 plan 3.1): public, like the list.
                 authorize(HttpMethod.GET, "/api/v1/students/*", permitAll)
                 // The reverse lookup by student (spec 8, Step 12): public tactics only, for everyone.

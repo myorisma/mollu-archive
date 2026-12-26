@@ -163,13 +163,13 @@ class RecruitmentBannerImportTest : TacticDbTest() {
         put("records/${bannerOf(STRIKER_9001)}", """{"gemPulls": 250}""").andExpect { status { isOk() } }
         put("records/${bannerOf(SPECIAL_20001)}", """{"gemPulls": 150}""").andExpect { status { isOk() } }
         put("records/${bannerOf(SPECIAL_20002)}", """{"gemPulls": 60}""").andExpect { status { isOk() } }
-        put("periods/$main/exchanges", """{"studentIds": []}""").andExpect {
+        put("periods/$main/exchanges", """{"students": []}""").andExpect {
             status { isOk() }
             jsonPath("$.points") { value(250) }
             jsonPath("$.pickups.length()") { value(1) }
             jsonPath("$.pickups[0].id") { value(STRIKER_9001) }
         }
-        put("periods/$recollect/exchanges", """{"studentIds": [$SPECIAL_20002]}""").andExpect {
+        put("periods/$recollect/exchanges", """{"students": [{"studentId": $SPECIAL_20002}]}""").andExpect {
             status { isOk() }
             jsonPath("$.points") { value(210) }
             jsonPath("$.pickups.length()") { value(2) }
@@ -177,7 +177,7 @@ class RecruitmentBannerImportTest : TacticDbTest() {
             jsonPath("$.pickups[1].id") { value(SPECIAL_20002) }
         }
         // A 리콜렉트 candidate is no pickup of the usual period.
-        put("periods/$main/exchanges", """{"studentIds": [$SPECIAL_20001]}""")
+        put("periods/$main/exchanges", """{"students": [{"studentId": $SPECIAL_20001}]}""")
             .andExpect { problem(400, "invalidExchange") }
     }
 

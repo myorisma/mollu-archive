@@ -288,7 +288,8 @@ call "%GRADLE%" -p "%ROOT%server" --console=plain fillRaidPictures
 exit /b %ERRORLEVEL%
 
 :gradle_detailPictures
-rem The kind (school, weapon, skill, equipment, gear or gift) and the folder (<code>.png each) are
+rem The kind (school, weapon, skill, equipment, gear, gift, reward_item, reward_equipment,
+rem reward_currency, reward_furniture or raid_grade) and the folder (<code>.png each) are
 rem required. Without a store it uploads to storage\assets and records the pictures in the dev database;
 rem with s3://<bucket>/ it only uploads.
 if "%~2"=="" goto usage
@@ -391,7 +392,7 @@ echo   raid-pictures ^<multi-floor-raid^|drill-enemy^|timeattack-rule^|arena-map
 echo   raid-pictures-fill  Record the uploaded card pictures in the dev database
 echo   story-pictures main_chapter ^<folder^> [store]  Upload the home's main story chapter key art from a local folder (^<name^>.png or ^<name^>.jpg each, scaled to a 1600px WebP; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   coupon-picture ^<file^> [store]  Upload one coupon picture (.png or .jpg, scaled to a WebP at most 1600px wide) and print its key for the coupon draft (store: file:^<folder^> or s3://^<bucket^>/, default storage\assets)
-echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^> ^<folder^> [store]  Upload the student detail pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
+echo   detail-pictures ^<school^|weapon^|skill^|equipment^|gear^|gift^|reward_item^|reward_equipment^|reward_currency^|reward_furniture^|raid_grade^> ^<folder^> [store]  Upload the student detail or boss reward pictures of one kind from a local folder (^<code^>.png each; store: s3://^<bucket^>/ uploads only, default storage\assets and the dev database)
 echo   detail-pictures-fill  Record the uploaded student detail pictures in the dev database
 echo   portrait-boxes [store]  Record the opaque box of each stored full-body picture that has none in the dev database (store: file:^<folder^>, default storage\assets)
 echo   card-picture-worker  Carry out the card picture jobs in the spool folder (storage\card-picture-spool)

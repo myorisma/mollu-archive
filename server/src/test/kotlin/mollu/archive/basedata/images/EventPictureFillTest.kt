@@ -462,9 +462,33 @@ class EventPictureFillTest : BaseDataDbTest() {
             listOf(
                 EventPicture(
                     EventPictureKind.KEY_ART,
+                    811,
+                    "9f582e6b3aeb71a91b6f3695132854a58cabd666d69571bf006db8ae07cd6ce5",
+                    "https://forum.nexon.com/bluearchive/board_view?board=1053&thread=1862616",
+                ),
+                EventPicture(
+                    EventPictureKind.KEY_ART,
                     848,
                     "943ed73bda5c97c6088b486b05d6d3656300072339e2f2bf99828b89a09397fe",
                     "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3598952",
+                ),
+                EventPicture(
+                    EventPictureKind.KEY_ART,
+                    858,
+                    "ddc61b43564403c2f8f670d06447ab91d7c828f62d40f3a68df6ac6fe4f44f5e",
+                    "https://forum.nexon.com/bluearchive/board_view?board=1076&thread=3536012",
+                ),
+                EventPicture(
+                    EventPictureKind.KEY_ART,
+                    863,
+                    "2bd7ac7992aeb9eefd70eba8aed8100fe530cceabac7907d0b1241d4c22a533c",
+                    "https://bluearchive.jp/news/newsJump/702",
+                ),
+                EventPicture(
+                    EventPictureKind.KEY_ART,
+                    866,
+                    "6f08826e8292262164524904aae8ef256d4336e4fc93b71b01df650fb136d464",
+                    "https://bluearchive.jp/news/newsJump/725",
                 ),
             ),
             EventPictureKind.KEY_ART.pictures,
