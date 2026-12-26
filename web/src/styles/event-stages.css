@@ -373,9 +373,24 @@
   margin: 0;
 }
 
+/* The login link's words start under the rate line; the 12px padding keeps its press area. */
+.ev-bonus-login .text-action {
+  margin-inline-start: -12px;
+}
+
 /* Before a press the status line is empty and takes no room. */
 .ev-bonus-why:has(> p:empty) {
   margin: 0;
+}
+
+/* Forced colours give the browser's own box back (controls.css), so the dashed off edge would go:
+   while 내 학생 is not there, the whole check keeps a dashed GrayText edge instead. */
+@media (forced-colors: active) {
+  .ev-reward-head .check:has(> input[aria-disabled="true"]) {
+    padding-inline: var(--space-1);
+    border: 1px dashed GrayText;
+    border-radius: var(--radius-s);
+  }
 }
 
 /* On a phone the tags take their own line. */

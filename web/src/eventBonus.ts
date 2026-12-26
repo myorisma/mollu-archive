@@ -17,12 +17,12 @@ export type BonusRates = {
 // Only default rewards for now: add 'first_clear' once the game fact F10 (spec 14 item 84) says so.
 const BONUS_REWARD_TYPES: readonly StageReward['rewardType'][] = ['default'];
 
-/** A reward the bonus raises (spec 7, 3): a page currency, a bonus type, one fixed amount. */
+/** A reward the bonus raises (spec 7, 3): a page currency item, a bonus type, one fixed amount. */
 export function isBonusReward(reward: StageReward, currencies: { has(id: number): boolean }) {
   const ranged =
     reward.amountMin != null && reward.amountMax != null && reward.amountMin !== reward.amountMax;
   return (
-    reward.kind !== 'group' &&
+    reward.kind === 'item' &&
     !ranged &&
     BONUS_REWARD_TYPES.includes(reward.rewardType) &&
     currencies.has(reward.itemId)
